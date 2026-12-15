@@ -17,7 +17,7 @@ html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 #cinema.held #holdFilm{top:45%;right:50%;transform:translate(50%,-50%);background:var(--accent);color:var(--ink);font-size:1.34em}
 #medal{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);font-size:.94em;padding:.38em .95em;z-index:900;border-radius:.3em;background:#08101ee0;color:#fff;white-space:nowrap;max-width:95vw;text-align:center}
 #medal.won{background:var(--accent);color:var(--ink)}
-#journey[data-game=ve] #medal{bottom:auto;top:calc(50% - min(20vw,35.55vh));left:calc(50% - min(47vw,83.55vh));transform:none;font-size:clamp(11px,min(1.55vw,2.75vh),36px)}
+#journey[data-game=ve] #medal{bottom:auto;top:calc(50% - min(18vw,32vh));left:calc(50% - min(47vw,83.55vh));transform:none;font-size:clamp(10px,min(1.55vw,2.75vh),36px)}
 #journey[data-game=vu] #medal{bottom:3.5%}
 #studio{pointer-events:auto;margin:auto;width:min(92vw,46em);padding:1.35em;max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--ink);border:1px solid #ffffff47;color:white;border-radius:.6em;text-align:left;font:inherit;box-shadow:0 2em 6em #000b;color-scheme:dark}
 #studio::backdrop{background:#020a18c9}

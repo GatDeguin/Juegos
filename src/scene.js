@@ -40,7 +40,7 @@ function corner(scene){
   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   mat.vertexColors=true
   return (time,raised)=>{
-    cloth.visible=raised
+    cloth.visible=Boolean(raised)
     if(!raised)return
     cloth.rotation.z=.12+.26*sin(time*5.5)
     cloth.position.y=1.71+.16*sin(time*4.5)
@@ -317,6 +317,7 @@ export class Stage {
       }
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
+    if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
     this.gloves?.forEach(({root,side,bones},i)=>{
       const h=hands?.[i]
