@@ -1,0 +1,22 @@
+Tenis POV
+
+Mallas humanas de base de MakeHuman (CC0), integradas en el HTML.
+https://www.makehumancommunity.org/
+
+Texturas del estadio y cielos HDRI de Poly Haven (CC0).
+https://polyhaven.com/license
+
+Mapas de color, normales OpenGL y rugosidad a 1K
+https://polyhaven.com/a/concrete_wall_008
+https://polyhaven.com/a/painted_concrete
+https://polyhaven.com/a/metal_plate
+https://polyhaven.com/a/corrugated_iron_02
+
+Cielos a 1K y 2K
+https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+https://polyhaven.com/a/belfast_sunset_puresky
+https://polyhaven.com/a/kloppenheim_02_puresky
+
+Three.js r160 (three-tenis.txt)
+Barlow y Barlow Condensed (barlow.txt, barlow-condensed.txt)
+MediaPipe Tasks Vision (Apache-2.0.txt)

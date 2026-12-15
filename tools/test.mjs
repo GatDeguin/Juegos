@@ -24,12 +24,7 @@ const games=[
 const errors=[]
 fs.mkdirSync('qa',{recursive:true})
 const fixture=process.env.CAM_FIXTURE
-async function testGame([id,name,play,settings,open,activate]){
-  const p=await browser.newPage({viewport:{width:1280,height:720}})
-  const snap=label=>p.screenshot({path:'qa/'+id+'-'+label+'.jpg',quality:90,timeout:18000})
-  p.setDefaultTimeout(15000)
-  p.on('pageerror',e=>{errors.push(e);console.error(id,e.stack?.slice(0,500))})
-  p.on('console',m=>{if(m.type()==='error'&&!/favicon|404|XNNPACK/.test(m.text()))console.log(m.text().slice(0,210))})
+async function setupCamera(p){
   if(fixture)await p.addInitScript(src=>{
     navigator.mediaDevices.getUserMedia=async()=>{
       const img=new Image();img.src=src;await img.decode()
@@ -41,6 +36,14 @@ async function testGame([id,name,play,settings,open,activate]){
       return canvas.captureStream(16)
     }
   },'data:image/png;base64,'+fs.readFileSync(fixture).toString('base64'))
+}
+async function testGame([id,name,play,settings,open,activate]){
+  const p=await browser.newPage({viewport:{width:1280,height:720}})
+  const snap=label=>p.screenshot({path:'qa/'+id+'-'+label+'.jpg',quality:90,timeout:18000})
+  p.setDefaultTimeout(15000)
+  p.on('pageerror',e=>{errors.push(e);console.error(id,e.stack?.slice(0,500))})
+  p.on('console',m=>{if(m.type()==='error'&&!/favicon|404|XNNPACK/.test(m.text()))console.log(m.text().slice(0,210))})
+  await setupCamera(p)
   const dest=(process.env.OFFLINE?pathToFileURL(name).href:url+name)+'#qa'
   try{
     await p.goto(dest,{timeout:90000})
@@ -114,14 +117,87 @@ async function testGame([id,name,play,settings,open,activate]){
     }
   }finally{await p.close()}
 }
+async function testMenu(){
+  const p=await browser.newPage({viewport:{width:1280,height:720}})
+  const offline=!!process.env.OFFLINE
+  const tennis=offline?'Tenis-Offline.html':'Tenis.html'
+  const fail=reason=>{errors.push(reason);console.error('menú/tenis',String(reason).slice(0,260))}
+  p.on('pageerror',fail)
+  p.on('response',r=>{if(r.status()>=400)fail(r.status()+' '+r.url())})
+  p.on('requestfailed',r=>fail(r.url().slice(0,180)+' '+r.failure()?.errorText))
+  if(offline)await p.context().setOffline(true)
+  await setupCamera(p)
+  try{
+    await p.goto(offline?pathToFileURL('Jugar.html').href:url+'index.html')
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis])
+    assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
+    for(const [width,height] of [[390,844],[1280,720]]){
+      await p.setViewportSize({width,height})
+      assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+      await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
+    }
+    for(const [key,expected] of [['ArrowLeft',tennis],['ArrowRight',games[0][1]],['ArrowRight',games[1][1]],['ArrowLeft',games[0][1]],['ArrowLeft',tennis]]){
+      await p.keyboard.press(key)
+      assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
+    }
+    if(process.env.ONLY&&process.env.ONLY!=='te')return
+    await p.keyboard.press('Enter')
+    await p.waitForURL('**/'+tennis,{timeout:90000})
+    await p.waitForFunction(()=>window.__tenis?.hdr&&!document.querySelector('#load'),null,{timeout:90000})
+    const choose=(k,v)=>p.click('[data-k="'+k+'"] [data-v="'+v+'"]')
+    await choose('voice',0)
+    await choose('replays',0)
+    for(const [mode,n] of [['single',1],['coop',2],['vs',2],['practice',1]]){
+      await choose('mode',mode)
+      await p.click('#play')
+      assert.deepEqual(await p.evaluate(()=>[__tenis.S.mode,__tenis.S.input,__tenis._t.humans.length,__tenis.prac?.tot||0]),[mode,'mouse',n,mode==='practice'?20:0])
+      assert.equal(await p.isVisible('#split'),mode==='vs')
+      assert.equal(await p.isVisible('#prac'),mode==='practice')
+      assert.equal(await p.isVisible('#score'),mode!=='practice')
+      if(mode==='single'){
+        await p.keyboard.press('Space')
+        await p.waitForFunction(()=>__tenis.S.toss&&__tenis.S.gt-__tenis.S.toss.t0>.18)
+        const gap=await p.evaluate(()=>{
+          const player=__tenis.S.toss.p, rig=player.rig
+          const side=rig.hand==='right'?'R':'L', w=rig.A.bi['wrist.'+side]
+          const palm=rig.A.grip[side].c.clone().sub(rig.A.B[w].h).applyQuaternion(rig.Wq[w])
+            .add(rig.P[w]).applyMatrix4(rig.g.matrixWorld)
+          return player.racket.localToWorld(new __tenis.THREE_V(0,-.5,0)).distanceTo(palm)
+        })
+        assert.ok(gap<.001,'Mango separado de la mano durante el saque')
+        await p.keyboard.press('Space')
+        await p.waitForFunction(()=>__tenis.S.phase==='rally')
+        await p.keyboard.press('Escape')
+        await p.click('#resume')
+        assert.ok(await p.evaluate(()=>!__tenis.S.paused&&!__tenis.S.menu))
+      }
+      if(mode==='vs'){
+        assert.ok(await p.evaluate(()=>{
+          const [photo,left,right,hint]=['photoBtn','tag0','tag1','hint'].map(id=>document.getElementById(id).getBoundingClientRect())
+          return photo.right<left.left&&left.right<innerWidth/2&&right.left>innerWidth/2&&hint.bottom<Math.min(left.top,right.top)
+        }),'Se superponen los controles de pantalla dividida')
+        await p.screenshot({path:'qa/te-versus.jpg',quality:91})
+      }
+      await p.keyboard.press('Escape')
+      await p.waitForSelector('#resume:visible')
+    }
+    console.log('te menú, saque, pausa, individual, dobles, versus y práctica OK')
+    if(fixture){
+      await choose('mode','single')
+      await p.click('#camBtn')
+      await p.waitForFunction(()=>document.querySelector('#camBtn').textContent==='Cámara activa'||!document.querySelector('#camBtn').disabled,null,{timeout:115000})
+      assert.match(await p.innerText('#status'),/Cámara lista/)
+      await p.click('#play')
+      await p.waitForFunction(()=>__tenis.S.input==='camera'&&__tenis.S.phase==='calib')
+      await p.waitForFunction(()=>__tenis._t.humans[0].sw0>0&&__tenis.S.phase==='serve',null,{timeout:90000})
+      console.log('te cámara simulada, postura y calibración hasta el saque OK')
+    }
+  }finally{await p.close()}
+}
 try{
-  if(!process.env.OFFLINE){
-    const menu=await browser.newPage()
-    await menu.goto(url+'index.html')
-    assert.equal(await menu.locator('nav a').count(),3)
-    await menu.keyboard.press('ArrowRight');await menu.keyboard.press('ArrowRight')
-    assert.equal(await menu.evaluate(()=>document.activeElement.getAttribute('href')),games[1][1])
-    await menu.close()
+  try{await testMenu()}catch(e){
+    console.error(String(e.stack).slice(0,640))
+    errors.push(e)
   }
   for(const game of games)if(!process.env.ONLY||process.env.ONLY===game[0]){
     try{await testGame(game)}catch(e){console.error(game[0],String(e).slice(0,450));errors.push(e)}

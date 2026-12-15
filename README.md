@@ -2,11 +2,18 @@
 
 [Elegí un juego](https://gatdeguin.github.io/Juegos/) en Chrome o Edge con aceleración gráfica. Podés empezar sin cámara. Si preferís jugar de pie frente al televisor, activá **Webcam** desde el menú de cada juego, aceptá el permiso y seguí la calibración. Usá la pantalla completa o duplicá la pantalla en el televisor.
 
-| Juego | Historia | Controles |
+| Juego | Qué podés jugar | Controles |
 | --- | --- | --- |
 | [Pulso Boxing](https://gatdeguin.github.io/Juegos/Pulso.html) | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. Con webcam, alcanzá los círculos y volvé al centro entre gestos. |
 | [Vector Zero](https://gatdeguin.github.io/Juegos/VectorZero-Webcam.html) | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
+| [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
+
+## Tenis POV en la versión 2.1
+
+Para familiarizarte con los golpes, elegí **Práctica** y apuntá a las dianas. En los partidos podés elegir dificultad, viento, hora del día, mano hábil y duración. **Esc** pausa la partida. **F** abre el modo foto.
+
+Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá **Jugar**. Parate a unos dos o tres metros y dejá que se vean los hombros y las manos. En parejas, J1 va a la izquierda y J2 a la derecha. Levantá la raqueta para lanzar la pelota y bajala rápido para sacar. Con ambas manos en alto podés pausar.
 
 ## Novedades de la versión 2.0
 
@@ -18,7 +25,7 @@
 
 ## Historia y guardado
 
-La opción **Historia** reúne la campaña de cada juego. Las estrellas son desafíos opcionales. No bloquean el avance. Los otros modos siguen disponibles para practicar.
+La opción **Historia** reúne las campañas de Pulso Boxing, Vector Zero y Vuelo Salvaje. Las estrellas son desafíos opcionales. No bloquean el avance. Los otros modos siguen disponibles para practicar.
 
 Hay 41 escenas animadas, 84 intervenciones y 15 consejos de partida con siete voces sintéticas en español. El texto sigue el idioma elegido en el juego. Las escenas se reproducen completas. **Esc** pausa y reanuda la imagen y el audio. Si cerrás una escena y volvés a esa etapa, la escena comienza de nuevo. Al terminar, queda guardada. El volumen de las voces se puede bajar a cero sin acortar las escenas.
 
@@ -32,19 +39,23 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el ZIP desde [Versiones](https://github.com/GatDeguin/Juegos/releases), extraelo y abrí **Jugar.html**. También podés abrir cada HTML individual. Los modelos y el audio están incluidos. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.1.0/Juegos-2.1.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
-El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. El juego no envía los fotogramas ni pide acceso al micrófono. Se estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión. Cuando usás una sola mano, mantenela dentro del encuadre.
+El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
 
 ## Compilar y verificar
 
-Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los cuatro HTML autónomos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los cinco HTML autónomos (menú y cuatro juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+
+`Tenis.html` en la raíz es el original con dependencias externas. `tools/tenis.mjs` conserva Three.js r160 para este juego, incorpora las fuentes y usa los archivos locales de MediaPipe y del estadio. Genera `docs/Tenis.html` para servir por HTTP y `Tenis-Offline.html` para abrir como archivo. Las copias compiladas también ajustan la posición del mango a la mano al lanzar la pelota.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Los originales eran tres archivos HTML con el motor ya empaquetado. Las bases editables se conservan en `src/base/`. El módulo compartido está en `src/story.js`, `src/scene.js` y `src/vision/`. La compilación usa las tomas incluidas en `src/voces/`. El generador opcional `tools/doblaje.py` requiere el entorno local de Supertonic y los pesos de voz del proyecto Laser.
+Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas.
+
+Los tres primeros juegos eran archivos HTML con el motor ya empaquetado. Las bases editables se conservan en `src/base/`. El módulo compartido está en `src/story.js`, `src/scene.js` y `src/vision/`. La compilación usa las tomas incluidas en `src/voces/`. El generador opcional `tools/doblaje.py` requiere el entorno local de Supertonic y los pesos de voz del proyecto Laser.
 
 Los tres modelos nuevos se hicieron en Blender 5.3.0. Las escenas editables y sus exportaciones GLB están en `src/props/`. Para regenerarlas, ejecutá `blender --background --factory-startup --python-exit-code 1 --python tools/props.py`. El script vuelve a importar las mallas y verifica nombres, coordenadas y presupuestos de triángulos. Las articulaciones, la iluminación, las partículas y las reacciones a eventos se calculan en el navegador. Los GLB ya vienen incluidos para compilar sin Blender.
 
@@ -53,5 +64,7 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 `node tools/test-hands.mjs` genera un recorrido sintético con temblor y desplazamiento rápido. Verifica la estabilidad, la distancia de la pinza y el reinicio del filtro cuando se recupera la señal.
 
 ## Créditos
+
+Tenis POV utiliza mallas de MakeHuman y texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos del estadio](docs/licencias/tenis.txt).
 
 Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. El seguimiento usa MediaPipe Tasks Vision. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.

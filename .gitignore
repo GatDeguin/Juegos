@@ -1,6 +1,7 @@
 /.work/
 /node_modules/
 /*.html
+!/Tenis.html
 /*.zip
 /qa/
 *.log

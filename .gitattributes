@@ -2,5 +2,6 @@
 *.wasm binary
 *.task binary
 *.jpg binary
+*.hdr binary
 *.woff2 binary
 *.ogg binary
