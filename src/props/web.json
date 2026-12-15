@@ -1,0 +1,6 @@
+{
+  "pu":{"root":"Vega","sections":["Cuero","Pulgar","Puno"],"triangles":18000,"pose":"camera child at 0.6 m, FOV 61, fingers toward +Y, thumb -X, contact flex","glow":[]},
+  "ve":{"root":"Cenit","sections":["Vagon","Cristal"],"triangles":12000,"pose":"rail across X, windows toward +Z, side view","glow":["Cristal"]},
+  "vu":{"root":"Molino","sections":["Casco","Aspas"],"triangles":9000,"pose":"shoreline at 62 percent, shaft along Z, FOV 44","glow":[]},
+  "export":"src/props/<game>.glb"
+}

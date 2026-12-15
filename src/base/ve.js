@@ -28,9 +28,11 @@
     constructor(e, t = { ...Cd }, n = es()) {
       this.scene = e, this.rules = t, this.stats = n, this.clock = e.seconds * t.clock, this.actors = e.targets.map((s, r) => {
         let a = s.period * [1.42, 1, 0.84][t.level];
+        if(t.intro&&t.level<2)a*=1.22
         return { ...s, id: r, age: -s.delay, life: s.hp, warn: 0, hit: 0, attack: a, interval: a, death: 0, pos: { x: s.x, y: s.y } };
       }), this.left = this.actors.filter((s) => ol(s.k)).length;
     }
+    panels=[{x:.073,y:.54},{x:.927,y:.54}]
     get playing() {
       return this.phase === "open" || this.phase === "cover";
     }
@@ -76,7 +78,10 @@
           t.attack -= e;
           let s = Math.min(t.interval - 0.35, [2.5, 1.85, 1.55][this.rules.level]);
           if (t.attack < s && t.warn === 0 && this.event("danger", t.pos, 0, t.k), t.warn = Ct(1 - t.attack / s), t.attack <= 0) {
-            if (this.phase === "cover") this.stats.blocked++, this.event("blocked", t.pos);
+            if (this.phase === "cover") {
+              this.stats.blocked++, this.event("blocked", t.pos)
+              if(this.rules.link&&this.covered<.44){this.charged=true;this.event("charge",t.pos)}
+            }
             else if (!this.guard && (this.stats.life--, this.stats.combo = 0, this.guard = 1.1, this.event("damage", t.pos), this.stats.life <= 0)) {
               this.phase = "dead", this.event("lose");
               return;
@@ -102,6 +107,16 @@
       let t = this.stats;
       t.shots++, this.event("shot", e);
       let n = this.pick(e);
+      if(!n&&this.rules.link){
+        const panel=this.panels.find(p=>!p.broken&&Math.abs(p.x-e.x)<.029&&Math.abs(p.y-e.y)<.061)
+        if(panel){
+          panel.broken=true
+          this.charged=true
+          t.hits++;t.score+=80
+          this.event("break",panel,80)
+          return true
+        }
+      }
       if (!n) return t.combo = 0, t.errors++, t.score = Math.max(0, t.score - 25), this.event("miss", e, -25), true;
       if (n.hit = 1, n.life--, n.k === 20) return t.score = Math.max(0, t.score - 500), t.errors++, t.combo = 0, this.cost++, this.event("protected", e, -500), true;
       if (t.hits++, n.k === 21) {
@@ -118,6 +133,16 @@
         }
         this.event("bonus",e,350)
         return true
+      }
+      if(this.charged){
+        this.charged=false
+        const next=this.actors.filter(p=>p!==n&&p.life>0&&p.age>=0&&ol(p.k))
+          .sort((a,b)=>a.attack-b.attack)[0]||n
+        if(next.life>0){
+          if(next.life>1)next.life--
+          next.hit=1;next.attack+=2.25;next.warn=0
+          this.event('cascade',next.pos,0,next.k)
+        }
       }
       t.combo++, t.best = Math.max(t.best, t.combo);
       let s = (n.life ? 30 : Kn(n.k) ? 600 : 100) * Math.min(5, 1 + Math.floor(t.combo / 4));
@@ -632,7 +657,7 @@ rt", 22, 1.35, 1.46, 0.62, B(10, 0.756, 0.345, 0, 0.036), B(8, 0.307, 0.569), B(
           o={...o,targets:[...o.targets,B(21,x,y,1.64)]}
         }
       }
-      this.e = new zr(o, { link:t==="campaign", size: e.size, assist: e.assist, clock: e.clock, level: e.level, motion: e.motion, training: c }, a), t === "tutorial" && (this.e.ammo = 2);
+      this.e = new zr(o, { link:t==="campaign",intro:t==="campaign"&&n===0&&s<2, size: e.size, assist: e.assist, clock: e.clock, level: e.level, motion: e.motion, training: c }, a), t === "tutorial" && (this.e.ammo = 2);
     }
     restart() {
       let e = this.checkpoint;
@@ -14515,7 +14540,7 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
         g.rotation.z = -C, y.rotation.z = C;
       }
     }
-    return { root: e, animate: P, dispose() {
+    return { root: e, wings:[g,y], animate: P, dispose() {
       e.removeFromParent(), E?.geometry.dispose(), E?.material.dispose(), u.dispose(), f?.dispose(), m?.dispose(), a.dispose();
     } };
   }
@@ -14563,6 +14588,7 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       this.scene.add(t.root), this.scene.background = t.bg, this.scene.fog = t.fog;
       for (let n of e.e.actors) {
         let s = this.pool.get(n.k)?.pop() || sd(n.k);
+        for(const wing of s.wings)wing.visible=true
         s.root.userData.type = n.k, this.units.push(s), this.scene.add(s.root);
         let r = new nt(this.plane, this.shadow);
         r.rotation.x = -Math.PI / 2, this.decals.push(r), this.scene.add(r);
@@ -14578,11 +14604,14 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       this.camera.position.set(a, 2.6, o), this.camera.rotation.set(-0.021 * o, 0.095 * a, -0.024 * a);
       for (let c of e.actors) {
         let l = this.units[c.id], h = l.root, d = this.decals[c.id];
+        if(c.life<=0&&c.k<20&&e.rules.motion&&this.quality&&story.options.cinematic&&h.visible&&l.wings[0].visible){
+          story.stage.fx?.detach(l)
+        }
         if (d.visible = h.visible = !e.moving && c.age >= 0 && (c.life > 0 || c.death < 0.21), !h.visible) continue;
         let u = 6.15 + (1 - c.pos.y) * 3.1, f = c.r * u * rd * e.rules.size, g = c.life === 0 ? 1 - Qi(c.death / 0.21) : 1;
         h.position.set((c.pos.x - 0.5) * u * rd, 2.6 + (0.5 - c.pos.y) * u * ad, -u), h.scale.setScalar(f * g * (e.rules.motion ? 0.85 + 0.15 * Qi(c.age / 0.16) : 1)), d.position.set(h.position.x, 0.018, -u), d.scale.set(f * 2.4 * g, f * 1.4 * g, 1), l.animate(e.rules.motion ? t : 0, c.warn, c.hit, c.id);
       }
-      story.render(this,Tt==="game"), this.gl.render(this.scene, this.camera);
+      story.stage.state=e;story.stage.aim=n;story.render(this,Tt==="game")
     }
   };
   var Ko = (i) => Number.isFinite(i) ? Math.min(1, Math.max(0, i)) : 0, Ii = (i) => 440 * 2 ** ((i - 69) / 12);
@@ -15312,7 +15341,7 @@ modes", Gs = 0, el = 0, Nr = 0, Tn = 0, fd = 0, pd = Ae.master || 0.75, Wc = fal
 
   const story=createStory('ve',CHAPTERS,{
     targets:()=>Math.max(1,at.e.actors.filter(a=>a.k<20).length),
-    en:()=>!!Ae.lang,volume:()=>Ae.master,still:()=>!Ae.motion,quality:()=>Ae.quality,
+    en:()=>!!Ae.lang,volume:()=>Ae.master,effects:()=>Ae.sfx,still:()=>!Ae.motion,flash:()=>Ae.flash,quality:()=>Ae.quality,
     summary:()=>Ht("Misión ","Mission ")+(story.progress.finished?10:(Ae.checkpoint?.m??0)+1)+' / 10',
     camera:()=>xt,playing:()=>Tt==='game',pause:()=>Ws(),home:()=>{Ae.checkpoint=null;Jn();Ye('home')},
     erase:()=>{Object.assign(Ae,{unlocked:0,checkpoint:null,records:{}});Jn()},
@@ -15598,6 +15627,8 @@ ulsos.", "1 / 3    Make a fist until all 8 pulses reload.");
       return Tn ? Tn === 1 ? Ht("2 / 3    Salí de la cobertura para volver a disparar.", "2 / 3    Leave cover to enable firing.") : Ht("3 / 3    El reloj corre. Tocá o hacé clic en los drones. Evitá la cruz.", "3 / 3    Timer running. Tap or click the drones. Spare the cross.") : Ht("1 / 3    Cubrite con " + t + " o el botón inferior hasta cargar 8 pulsos.", "1 / 3    Use " + t + " or the bo\
 ttom button to take cover until 8 pulses are charged.");
     }
+    if(e.charged)return Ht("Enlace cargado   ·   El próximo pulso frena otro dron","Link charged   ·   Next pulse slows a second drone")
+    if(e.rules.link&&e.elapsed>7&&e.elapsed<11&&e.panels.some(p=>!p.broken))return Ht("Rompé el cristal turquesa para cargar el enlace","Break turquoise glass to charge your link")
     if(e.rules.link && e.elapsed>3.5&&e.elapsed<7 && e.actors.some(a=>a.k===21&&a.life))return Ht("Prisma  ·  +3 s y pausa de los drones", "Prism  ·  +3 s and drone delay");
     return xt.active && e.elapsed < 3 ? xt.lens.dwell ? Ht("Mantené la mira para disparar   •   Puño para recargar", "Dwell to fire   •   Fist to reload") : Ht("Pinza para disparar   •   Puño para recargar", "Pinch to fire   •   Fist to reload") : i.mode === "campaign" && i.m === 0 && !i.i && e.elapsed < 4 && !e.stats.shots ? Ht("Clic o toque para disparar  •  Evitá la cruz", "Click \
 or tap to fire  •  Spare the cross") : i.mode === "duo" && e.elapsed < 2 ? Fn.player[Ae.lang] + " " + i.player : "";
@@ -15615,7 +15646,7 @@ or tap to fire  •  Spare the cross") : i.mode === "duo" && e.elapsed < 2 ? Fn.
     if (Tt !== "game" ? tl.menu(Tt, n, tn) : at && tl.play(n, at.e, Vc, Dx, Ws), Tt === "game" && at && ln) {
       let s = at, r = s.e;
       for (Gs += t; Gs >= Xs; ) r.playing || r.moving ? (Ae.auto && Sn.triggers.size && r.ammo && r.phase === "open" && Vc(), r.update(), r.phase === "open" && !Ae.toggle && Sn.covers.size && _d(true), s.mode === "tutorial" && r.loaded && r.phase === "cover" && Tn === 0 && (Tn = 1)) : Nr += Xs, Gs -= Xs;
-      for (let a of r.events.splice(0)) a.name === "shot" && (ln.fireTime = r.elapsed + r.rail + Nr + Gs), On.play(a.name), Ur.signal(a,Ae.lang),story.event(a.name,r.stats.combo),["kill","hit","bonus","rescue"].includes(a.name)&&story.stage.hit(a.p.x,a.p.y,["rescue","bonus"].includes(a.name),6.15+(1-a.p.y)*3.1), a.name === "damage" && Sn.vibrate();
+      for (let a of r.events.splice(0)) a.name === "shot" && (ln.fireTime = r.elapsed + r.rail + Nr + Gs), story.foley.play(a.name,a.p.x),story.stage.fx?.signal(a.name,a.p.x,a.p.y),!["charge","cascade","break"].includes(a.name)&&(On.play(a.name), Ur.signal(a,Ae.lang)),story.event(a.name,r.stats.combo),["kill","hit","bonus","rescue","break","cascade"].includes(a.name)&&story.stage.hit(a.p.x,a.p.y,["rescue","bonus"].includes(a.name),6.15+(1-a.p.y)*3.1), a.name === "damage" && Sn.vibrate();
       On.update(s.m, Math.max(...r.actors.map((a) => a.life ? a.warn : 0)), r.actors.some((a) => Kn(a.k) && a.life > 0), false), ln.draw(r, r.elapsed + r.rail + Nr + Gs, Sn.aim), Ur.draw(s, Sn.aim, t, Fx(), Sn.touch, xt.active), tl.draw(Ur, r), Ni.draw(il, Hc), Nr > (Ae.motion ? 0.75 : 0.36) && Nx();
     } else On.update(-1, 0, false, Tt === "paused" || Tt === "exit" || document.hidden || lt.fromGame && ["settings", "rules", "cal"].includes(Tt));
     requestAnimationFrame(yd);

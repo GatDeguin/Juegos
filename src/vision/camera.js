@@ -60,8 +60,14 @@ export class Camera {
       this.busy=false
       const now=performance.now()
       tracking.ingest(data,now)
-      if(now-tracking.seen[this.preferred]>200&&now-tracking.seen[1-this.preferred]<100)this.preferred=1-this.preferred
-      const pts=now-tracking.seen[this.preferred]<1?tracking.points[this.preferred]:[]
+      const before=this.preferred
+      if(this.options.dominant)this.preferred=this.options.dominant-1
+      else if(now-tracking.seen[before]>Math.min(390,tracking.timeout)&&tracking.seen[1-before]===now)this.preferred=1-before
+      if(this.preferred!==before){
+        owner.palm?.lose()
+        owner.motion?.reset()
+      }
+      const pts=now===tracking.seen[this.preferred]?tracking.filtered[this.preferred]:[]
       // Both original reticle controllers mirror raw image coordinates themselves.
       const points=pts.map(p=>({...p,x:1-p.x}))
       port.onmessage?.({data:{points,list:points,aspect:tracking.ratio,stamp:data.time,t:data.time,elapsed:now-data.time}})
@@ -121,7 +127,7 @@ export class Camera {
       if(!this.lastCenter)this.lastCenter=now
       if(now-this.lastCenter>550){t.calibrate();this.centered=true}
     }
-    const high=t.hands.every(h=>h.active&&h.open&&h.y>.42)
+    const high=t.hands.every((h,i)=>h.active&&h.open&&h.y>.42&&now-t.seen[i]<Math.min(240,t.interval*2))
     if(high&&this.options.palms){
       if(playing&&!this.locked&&(this.gesture+=dt)>1.45){this.locked=true;pause()}
     }else{this.gesture=0;this.locked=false}
@@ -134,8 +140,8 @@ export class Camera {
     for(const z of sensor.zones){
       let power=0
       for(let i=0;i<2;i++){
-        if(!t.hands[i].active)continue
-        const p=t.points[i],x=(p[0].x+p[9].x*2)/3,y=(p[0].y+p[9].y*2)/3
+        if(!t.hands[i].active||performance.now()-t.seen[i]>Math.min(205,t.timeout*.78))continue
+        const p=t.filtered[i],x=(p[0].x+p[9].x*2)/3,y=(p[0].y+p[9].y*2)/3
         const distance=Math.hypot(80+(x-.5)*160*zoom-z.cx,45+(y-.5)*90*zoom-z.cy)
         power=Math.max(power,3.1-distance/(5.8*this.owner.sensitivity))
       }

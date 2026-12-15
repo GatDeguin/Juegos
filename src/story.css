@@ -19,6 +19,10 @@ html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 #medal.won{background:var(--accent);color:var(--ink)}
 #journey[data-game=ve] #medal{bottom:auto;top:calc(50% - min(18vw,32vh));left:calc(50% - min(47vw,83.55vh));transform:none;font-size:clamp(10px,min(1.55vw,2.75vh),36px)}
 #journey[data-game=vu] #medal{bottom:3.5%}
+#radio,#highHands{position:fixed;left:50%;transform:translateX(-50%);bottom:18%;padding:.42em .9em;border-left:.21em solid var(--accent);text-shadow:0 1px 3px #000;background:#03101deb;color:white;z-index:905;width:max-content;max-width:78vw;text-align:center;border-radius:.18em;line-height:1.1}
+#journey[data-game=vu] #radio{bottom:9%}
+#highHands{top:22%;bottom:auto;color:var(--accent)}
+#journey[data-game=ve] #radio{bottom:calc(50% - min(14.5vw,26vh));font-size:clamp(11px,min(1.6vw,2.82vh),36px)}
 #studio{pointer-events:auto;margin:auto;width:min(92vw,46em);padding:1.35em;max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--ink);border:1px solid #ffffff47;color:white;border-radius:.6em;text-align:left;font:inherit;box-shadow:0 2em 6em #000b;color-scheme:dark}
 #studio::backdrop{background:#020a18c9}
 #studio header,#studio .actions,#studio label{display:flex;align-items:center;justify-content:space-between;gap:.45em;position:static;height:auto;padding:0;margin:0}
@@ -37,6 +41,10 @@ html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 #studio button{font-size:.94em}
 #studio [data-job=listen]{margin-top:.7em}
 #studio .danger{color:#ffb5a0}
+#studio .prints{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10em),1fr));gap:.76em}
+#studio .prints>*{display:flex;flex-direction:column;gap:.36em;background:#ffffff0d;border-radius:.4em;padding:.44em;color:#b7cbce;text-decoration:none}
+#studio .prints a{color:var(--accent);background:#0005}
+#studio .prints img{width:100%;aspect-ratio:1.6;object-fit:cover;border-radius:.25em}
 #studio .actions{padding-top:.83em;margin-top:1em;border-top:1px solid #ffffff36}
 @media(max-aspect-ratio:1/1),(max-width:680px){#studio .mixers{grid-template-columns:1fr;gap:1em}#studio{padding:1em}#studio label{min-height:2.55em}#speech{max-width:93vw}}
 @media(prefers-reduced-motion:reduce){#journey *{animation:none!important;transition:none!important}}

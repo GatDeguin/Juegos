@@ -1,8 +1,10 @@
 import {Camera} from './vision/camera.js'
 import {Stage} from './scene.js'
+import {Foley} from './audio.js'
+import {clearAlbum,viewAlbum} from './album.js'
 
 const $=s=>document.querySelector(s)
-const defaults={voice:.92,depth:.88,stability:.62,shade:.74,font:1,reading:1,palms:true,gloves:true,goals:true,pov:1}
+const defaults={voice:.92,depth:.88,stability:.62,shade:.74,font:1,reading:1,palms:true,gloves:true,goals:true,pov:1,dominant:0,coach:true,cinematic:true}
 const objectives={
   pu:[['Esquivá','Dodge','dodge'],['Bloqueá','Block','block'],['Contraatacá','Counter','counter']],
   ve:[['Interceptá drones','Intercept drones','kill'],['Encadená aciertos','Chain hits','combo'],['Evitá daños','Avoid damage','clean']],
@@ -24,11 +26,33 @@ export function createStory(id,scenes,api){
     round:Number.isInteger(state.round)&&state.round>=0&&state.round<40?state.round:null}
   const total={pu:18,ve:10,vu:40}[id]
   const cam=new Camera(id,options),stage=new Stage(id,cam,options)
+  const foley=new Foley(id,()=>api.volume()*api.effects())
   const host=document.createElement('div')
   host.id='journey'
   host.dataset.game=id
   host.innerHTML='<div id="medal" hidden></div><div id="cinema" hidden><div class="shade"></div><div id="frameName"></div><div id="speech"><strong></strong><span></span></div><button id="holdFilm"></button></div><dialog id="studio"></dialog>'
   document.body.append(host)
+  host.insertAdjacentHTML('beforeend','<div id="radio" hidden role="status"></div><div id="highHands" hidden></div>')
+  const caption=$('#radio'),gesture=$('#highHands')
+  const spoken=new Set()
+  let call=null,quietUntil=0,expires=0
+  function silence(){
+    call?.pause();call=null;caption.hidden=true
+  }
+  function cue(kind){
+    const line=RADIO[kind],now=performance.now()
+    if(!line||!task||cut||!options.coach||!api.playing()||spoken.has(kind)||now<quietUntil)return
+    if(stage.chapter>2&&!['wind','flow','cascade','focus','breath','empty'].includes(kind))return
+    silence()
+    spoken.add(kind)
+    call=new Audio(line.audio)
+    call.volume=options.voice*api.volume()
+    if(call.volume)call.play().catch(()=>{})
+    caption.textContent=line.who+'   ·   '+tr(line.es,line.en)
+    caption.hidden=false
+    expires=now+Math.max(2250,caption.textContent.length*57)
+    quietUntil=expires+1800
+  }
   const cine=$('#cinema'),panel=$('#studio'),hold=$('#holdFilm'),goal=$('#medal')
   const tr=(es,en)=>api.en()?en:es
   const pref=()=>{try{localStorage.setItem(prefix+'ajustes',JSON.stringify(options))}catch{}}
@@ -85,6 +109,7 @@ export function createStory(id,scenes,api){
       return
     }
     cut.line=line
+    if(!cut.index){foley.play('film');if(id==='ve')foley.play('train');if(id==='vu')foley.play('chirp',.75)}
     cut.elapsed=0;cut.progress=0
     const msg=api.en()?line.en:line.es
     cut.duration=Math.max(line.time+.38,msg.length*.045*options.reading+.48)
@@ -103,6 +128,7 @@ export function createStory(id,scenes,api){
     last=performance.now()
   }
   function show(scene,end,done){
+    silence()
     task=null;goal.hidden=true
     progress.pending=end;save()
     cut={scene,index:-1,t:0,progress:0,elapsed:0,level:0,end,done}
@@ -119,7 +145,15 @@ export function createStory(id,scenes,api){
   }
   function frame(){
     const now=performance.now()
-    cam.tick(api.camera(),!cut&&!panel.open&&api.playing(),api.pause)
+    const playing=!cut&&!panel.open&&api.playing()
+    cam.tick(api.camera(),playing,api.pause)
+    foley.mix(playing||cut&&!paused)
+    gesture.hidden=!playing||cam.gesture<.22
+    if(!gesture.hidden){
+      gesture.textContent=tr('Pausa','Pause')+'  '+Math.round(Math.min(1,cam.gesture/1.45)*100)+'%'
+    }
+    if(!playing&&call)silence()
+    else if(now>expires)caption.hidden=true
     if(panel.open)return true
     if(!cut){
       goal.hidden=!task||!options.goals||!api.playing()||now>task.until
@@ -176,6 +210,7 @@ export function createStory(id,scenes,api){
     goal.classList.toggle('won',task.won)
   }
   function event(kind,combo,fast){
+    cue(kind)
     if(!task||task.won||cut)return
     if(kind===task.kind||task.kind==='block'&&kind==='parry'||task.kind==='quick'&&kind==='hit'&&fast)task.count++
     else if(task.kind==='combo'&&['kill','hit','miss','protected','damage','escape'].includes(kind)){
@@ -186,6 +221,7 @@ export function createStory(id,scenes,api){
     else return
     if(task.count>=task.target){
       task.won=true
+      foley.play('award')
       progress.medals[task.key]=true;save()
     }
     task.until=performance.now()+(task.won?2600:1150)
@@ -193,6 +229,9 @@ export function createStory(id,scenes,api){
   }
   function start(level,sector=0){
     stage.clear()
+    stage.chapter=level
+    stage.sector=sector
+    silence();spoken.clear();quietUntil=0
     task=null;goal.hidden=true
     if(level<0)return
     const scene=scenes.filter(s=>s.no<=level).at(-1)
@@ -221,9 +260,12 @@ export function createStory(id,scenes,api){
       '<div class="mixers"><section><h3>'+tr('Diálogo','Dialogue')+'</h3>'+
       label('voice','Voces en español','Spanish voices')+label('font','Subtítulos','Subtitle size',.85,1.45)+
       label('shade','Fondo del texto','Subtitle backdrop',.2,1)+label('reading','Tiempo de lectura','Reading time',1,2,.1)+
-      '<button data-job="listen">▷　'+tr('Probar voz','Test voice')+'</button></section><section><h3>'+tr('Juego y seguimiento','Game & tracking')+'</h3>'+
+      toggle('coach','Consejos en vivo','Live coaching')+toggle('cinematic','Efectos de cine','Cinematic effects')+
+      '<button data-job="listen">▷　'+tr('Probar voz','Test voice')+'</button>'+
+      (id==='vu'?' <button data-job="album">'+tr('Cuaderno de campo','Field journal')+'</button>':'')+'</section><section><h3>'+tr('Juego y seguimiento','Game & tracking')+'</h3>'+
       label('depth','Paralaje','Parallax',0,1.4)+label('stability','Estabilidad','Stability')+
       toggle('palms','Pausa con dos palmas','Two-palm pause')+toggle('goals','Desafíos extra','Bonus challenges')+
+      (id==='pu'?'':'<label>'+tr('Mano de control','Tracking hand')+'<select data-opt="dominant">'+[tr('Automática','Auto'),tr('Izquierda','Left'),tr('Derecha','Right')].map((s,i)=>'<option value="'+i+'" '+(options.dominant===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>')+
       (id==='pu'?'<label>'+tr('Perspectiva','View')+'<select data-opt="pov">'+[tr('Tribuna','Ringside'),tr('POV con cámara','Webcam POV'),tr('Primera persona','First person')].map((s,i)=>'<option value="'+i+'" '+(options.pov===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':toggle('gloves','Guantes articulados','Articulated gloves'))+
       '</section></div><div class="actions"><button data-job="defaults">'+tr('Restaurar estos ajustes','Restore these settings')+'</button><button class="danger" data-job="zero">'+resetLabel()+'</button></div>'
     if(!panel.open)panel.showModal()
@@ -242,6 +284,7 @@ export function createStory(id,scenes,api){
     if(!job)return
     preview?.pause()
     if(job==='close')panel.close()
+    if(job==='album')viewAlbum(panel,tr,api.place)
     if(job==='listen'){
       preview=new Audio(scenes[0].lines[0].audio)
       preview.volume=api.volume()*options.voice
@@ -249,18 +292,20 @@ export function createStory(id,scenes,api){
     }
     if(job==='defaults'||job==='zero'){
       const zero=job==='zero'
-      panel.innerHTML='<h2>'+tr('¿Confirmás el cambio?','Confirm this change?')+'</h2><p>'+(zero?tr('Se borrarán la historia, los récords y los desbloqueos de este juego. Se conservan los ajustes y la calibración.','Clears this game’s story, scores and unlocks. Settings and calibration are kept.'):tr('Se restauran solo los ajustes de esta pantalla. Tu progreso se conserva.','Only settings on this screen are restored. Progress is kept.'))+'</p><div class="actions"><button data-job="cancel">'+tr('Cancelar','Cancel')+'</button><button class="danger" data-job="'+(zero?'erase':'restore')+'">'+(zero?tr('Borrar todo el progreso','Erase all progress'):tr('Restaurar','Restore'))+'</button></div>'
+      panel.innerHTML='<h2>'+tr('¿Confirmás el cambio?','Confirm this change?')+'</h2><p>'+(zero?tr('Se borrarán la historia, los récords y los desbloqueos de este juego.'+(id==='vu'?' También se borran las fotos del cuaderno.':'')+' Se conservan los ajustes y la calibración.','Clears this game’s story, scores and unlocks.'+(id==='vu'?' Field journal photos will be erased too.':'')+' Settings and calibration are kept.'):tr('Se restauran solo los ajustes de esta pantalla. Tu progreso se conserva.','Only settings on this screen are restored. Progress is kept.'))+'</p><div class="actions"><button data-job="cancel">'+tr('Cancelar','Cancel')+'</button><button class="danger" data-job="'+(zero?'erase':'restore')+'">'+(zero?tr('Borrar todo el progreso','Erase all progress'):tr('Restaurar','Restore'))+'</button></div>'
       panel.querySelector('button').focus()
     }
     if(job==='restore'){Object.assign(options,defaults);pref();settings()}
     if(job==='cancel')settings()
     if(job==='erase'){
+      if(id==='vu')clearAlbum()
       progress.medals={};renew();task=null;panel.close();api.erase();api.home()
     }
   }
-  return {start,end,event,frame,cam,stage,options,settingsName,settings,renew,progress,
+  return {start,end,event,frame,cam,stage,options,settingsName,settings,renew,progress,cue,foley,
+    album:()=>{previous=document.activeElement;viewAlbum(panel,tr,api.place)},
     recordRound:n=>{progress.round=Math.min(39,n);save()},
-    render:(w,gameplay)=>stage.draw(w,gameplay,cut,api.still(),api.quality()),
+    render:(w,gameplay)=>{stage.flash=api.flash?.()??true;stage.draw(w,gameplay,cut,api.still(),api.quality())},
     title:(resume=false)=>progress.pending?tr('Epílogo','Epilogue'):resume?tr('Continuar historia','Continue story'):tname(),
     get active(){return !!cut},get cut(){return cut}}
 }

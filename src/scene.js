@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {glove,articulate} from './vision/glove.ts'
+import {gauntlets,poseHands} from './props.js'
+import {Effects} from './effects.js'
 
 const sin=Math.sin,cos=Math.cos
 const paint=(color,metalness=.18,roughness=.42)=>new T.MeshStandardMaterial({color,metalness,roughness})
@@ -146,18 +147,6 @@ class Debris {
     if(m.instanceColor)m.instanceColor.needsUpdate=true
   }
 }
-function gauntlets(camera,id){
-  const materials=[.62,.26,.43].map((r,i)=>new T.MeshStandardMaterial({vertexColors:true,metalness:i===1?.64:.1,roughness:r}))
-  materials[0].color.set(id==='vu'?0x9feab1:0xc2d9ff)
-  return [-1,1].map(side=>{
-    const root=new T.Group()
-    const bones=glove(root,materials)
-    const sleeve=mesh(root,new T.CylinderGeometry(.075,.095,.41,12),paint(id==='vu'?0x254c41:0x172232),0,-.265,0)
-    sleeve.scale.z=.86
-    camera.add(root)
-    return {root,bones,side}
-  })
-}
 export class Stage {
   constructor(id,cam,prefs){
     this.id=id;this.cam=cam;this.prefs=prefs;this.bursts=[]
@@ -174,6 +163,8 @@ export class Stage {
     if(this.id==='pu'){this.key=key(scene);this.towel=corner(scene)}
     if(this.id==='ve')this.bot=riel(scene)
     if(this.id==='vu')this.feather=plume(scene)
+    this.gloves=null
+    this.fx=new Effects(w,this)
   }
   clear(){
     this.bursts=[]
@@ -181,6 +172,7 @@ export class Stage {
     this.last=0
     this.impact=0
     this.fall=null
+    this.fx?.clear()
   }
   hit(x,y,success,z){
     if(this.bursts.length<8)this.bursts.push({x,y,success,z})
@@ -191,20 +183,21 @@ export class Stage {
     const c=w.camera,v=this.cam.view,hands=this.cam.tracker?.hands
     const dt=Math.min(.06,(performance.now()-(this.last||performance.now()))*.001)
     this.last=performance.now()
-    const time=cut?cut.t:this.last*.001
+    const time=reduced?0:cut?cut.t:this.last*.001
     const motion=reduced?0:1,depth=motion*this.prefs.depth
-    const t=cut?.t||0,p=cut?.progress||0,j=cut?.index||0,n=cut?.scene.no||0
+    const t=reduced?0:cut?.t||0,p=reduced?.5:cut?.progress||0,j=cut?.index||0,n=cut?.scene.no||0
+    const ease=p*p*(3-2*p)
     const voice=cut?.level||0,beat=motion*sin(time*1.78)
     const first=this.id==='pu', wild=this.id==='vu'
     const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!hands)
     if(first){
       this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1))
-      this.key.visible=!!cut&&(n===0||n===6||n===12||n===18)&&j===0
+      this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
       const actor=w.hero
-      actor.leather.roughness=.245;w.foe.leather.roughness=.26
+      actor.leather.roughness=.31;w.foe.leather.roughness=.32
       if(cut){
         c.clearViewOffset()
-        const end=n===18,showHero=cut.line.who==='Vega'||end
+        const end=n===18,showHero=cut.line.who==='Vega'||end||this.key.visible||[4,9,10,14].includes(n)
         const star=showHero?actor:w.foe
         actor.root.visible=showHero
         w.foe.root.visible=!showHero
@@ -225,14 +218,49 @@ export class Stage {
         c.fov=(close?32:37)+Math.max(0,1.2-c.aspect)*26
         c.position.set(close?-.22:dir*(.93-.65*p*motion),close?1.82:1.61+.35*p*motion,close?1.98:(j%2?2.22:3.55)-.51*p*motion)
         c.lookAt(close?-.19:0,close?1.74:1.64+.13*p*motion,close?.3:0)
+        if([5,8,11,15,17].includes(n)&&j===0){
+          c.position.set(.77-.44*ease,1.6+.23*ease,1.9+.78*ease)
+          c.lookAt(.28,1.5+ease*.18,.61)
+          star.root.position.x=-.29
+        }else if(!close&&j===0&&[1,3,7,9,14].includes(n)){
+          actor.root.visible=w.foe.root.visible=true
+          const other=showHero?w.foe:actor
+          other.root.scale.setScalar(1)
+          other.root.position.set(-.74,0,-.26)
+          other.root.rotation.y=1.2
+          other.pose({time:t,action:'guard',side:-1,t:.61,fatigue:.22,low:false,special:false})
+          star.root.position.set(.7,0,.15);star.root.rotation.y=-1.03
+          c.position.set(-.8+.9*ease,1.34+.77*ease,3.28-.54*ease)
+          c.lookAt(0,1.51,0)
+        }else if(end){
+          actor.root.visible=j===0
+          actor.root.position.x=.46
+          this.key.position.x=-.16
+          if(j){
+            c.position.set(.12,1.57,1.67-.71*ease)
+            c.lookAt(0,1.56,-1.45)
+          }
+        }else if(j===1&&n%3===1){
+          c.position.set(-.66-.56*ease,1.63+.43*ease,2.15)
+          star.root.rotation.y=-.34
+          c.lookAt(0,1.74,0)
+        }
         c.updateProjectionMatrix()
       }else{
         actor.root.rotation.y=Math.PI
         w.foe.root.visible=true
         if(pov){
           actor.root.visible=false
-          c.position.set(-.02,1.81,1.68)
-          c.lookAt(0,1.69,0)
+          const player=this.player
+          const phase=Math.min(1,player.t/Math.max(1,player.duration))
+          const slip=motion*(player.action==='dodge'?sin(phase*Math.PI):0)
+          const hit=motion*(player.action==='stun'?sin(phase*Math.PI)**2:0)
+          const duck=player.side===0?slip:0
+          const lean=player.side*(slip*.37+hit*.092)
+          const down=player.action==='down'?T.MathUtils.smoothstep(player.t,1,40)*motion:0
+          c.position.set(-.02+lean,1.81+.013*beat-.43*duck-1.29*down,1.68+.21*hit+.48*down)
+          c.lookAt(.18*lean,1.69-.16*duck-.28*down,0)
+          c.rotateZ(-.18*lean+.32*down)
           c.fov=61+Math.max(0,1.18-c.aspect)*18
           c.updateProjectionMatrix()
         }
@@ -243,6 +271,7 @@ export class Stage {
       if(cut){
         const far=j%2===0,red=cut.line.who==='Ícaro',dir=(n+j)%2?1:-1
         const sign=dir*(far?1:-1)
+        root.visible=!red
         w.hand.root.visible=false
         const d=far?2.9-1.05*p*motion:1.42+.28*p*motion
         root.position.set(sign*(far?.6:.29)+.084*beat,2.54+.09*sin(t*2.7),-d)
@@ -252,11 +281,17 @@ export class Stage {
         bulb.emissiveIntensity=1.3+voice*3
         pupil.position.x=.062*sin(t*2)
         pupil.scale.y=.95+.24*voice-.85*Math.pow(Math.max(0,cos(t*2.8)),50)
-        c.position.set(-sign*(1-p)*.47*motion,2.5+.16*p,0)
+        c.position.set(-sign*(1-ease)*.47*motion,2.5+.16*ease,0)
         c.lookAt(0,2.46,-3)
+        if(n===10&&j===2){
+          root.position.set(-.65+.34*ease,2.26-.55*ease,-2.22-3.21*ease)
+          root.rotation.y=Math.PI*ease
+          c.position.set(-.36,2.07,-2.64*ease)
+          c.lookAt(0,1.76,-6)
+        }
         w.units.forEach(({root:r},i)=>{
-          r.visible=true
-          r.position.set((i%2?1:-1)*(1.88+i*.85),2.1+sin(i+t)*.5,-6-i*.81)
+          r.visible=n!==10&&i<=2&&r.userData.type<20
+          r.position.set((i%2?sign:-sign)*(2.23+i*.85),3.43+sin(i+t)*.41,-5.92-i*.45)
           r.scale.setScalar(.52)
         })
       }
@@ -278,7 +313,8 @@ export class Stage {
       if(cut){
         const {w:a,h:b,dog,birds}=w,wide=j%2===0,final=n===40
         const f=Math.min(b,a*.92)
-        w.place(dog.root,a*(wide?.246:.31),b*.945,4,f*(wide?.234:.321))
+        const look=n===28&&j===1
+        w.place(dog.root,a*(wide?.246:.31),b*(look?1.04:.945),4,f*(wide?.234:.296)*(1+.087*ease))
         dog.root.rotation.y=.52+.17*sin(t)
         dog.pose(t,final?'win':wide?'point':'idle',.64*sin(t))
         if(n===0||n===16||n===40){
@@ -290,9 +326,10 @@ export class Stage {
         }
         birds.forEach((bird,i)=>{
           bird.root.visible=final||i<2
-          const frac=(p*.77+i*.25)%1
-          const x=wide?a*(.95-frac*.68):a*(.69+.097*sin(t*.98+i))
-          w.place(bird.root,x,b*(.36+.14*i+.073*sin(t*2.6+i*3)),7+i,f*(wide?.124:.19)*(i?.62:1))
+          const chick=n===28&&i===1
+          const x=wide?a*(.82-p*.58+i*.11):a*(.68+.097*sin(t*.98+i))
+          const hop=chick?.65-.31*ease-.05*Math.abs(sin(t*7)):.35+.12*i+.066*sin(t*2.6+i*3)
+          w.place(bird.root,x,b*hop,7+i,f*(wide?.116:.167)*(i?.62:1))
           bird.root.rotation.set(.14*sin(t*1.46),-.41,-.087)
           bird.pose(t*.74+i,-1)
         })
@@ -319,22 +356,7 @@ export class Stage {
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
-    this.gloves?.forEach(({root,side,bones},i)=>{
-      const h=hands?.[i]
-      root.visible=!!show&&(pov||!!h?.active)
-      if(!root.visible)return
-      const a=h?.active?h:{x:side*.53,y:0,tilt:0,roll:0,depth:0,curl:[.8,.86,.9,.92,.96]}
-      const scale=pov?.88:.58
-      const player=this.player
-      const punch=pov&&player&&player.side===side&&['hit','recover'].includes(player.action)?player.action==='hit'?1:1-player.t/player.duration:0
-      const guard=pov&&player?.action==='guard'
-      root.position.set((side*(guard?.107:.24)+a.x*.092)*(1-.36*punch)*Math.min(1,c.aspect),
-        (pov?guard?-.132:-.278:-.303)+a.y*(pov?.133:.057)+punch*(player?.high?.24:.072),-.62-a.depth*.11-.56*punch)
-      if(wild)root.position.x=(side*.126+a.x*.044)*Math.min(1,c.aspect)
-      root.scale.set(side*scale,scale,scale)
-      root.rotation.set(-.43-.77*punch,-.27*side+.43*(a.roll||0),.28*side+.29*a.tilt)
-      articulate(bones,a,pov?.92:0,.066,sin(time*3.1)*.018)
-    })
+    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt)
     this.fill.color.set(first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat
@@ -346,11 +368,12 @@ export class Stage {
       this.spark.burst(pos,b.success,quality)
       this.lamp.position.copy(pos)
       this.lamp.color.set(b.success?0xffcb43:0x69dbff)
-      this.impact=first?1.3:7
+      this.impact=this.flash?(first?1.3:7):0
     }
     this.bursts.length=0
     this.impact=(this.impact||0)*Math.exp(-dt*13)
     this.lamp.intensity=this.impact
     this.spark.update(gameplay&&!cut?dt:0)
+    this.fx.render(w,gameplay,cut,quality,reduced,dt,pov)
   }
 }

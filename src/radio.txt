@@ -1,0 +1,18 @@
+# pu
+warn|Inés|Mirá el hombro. ¡Ahora esquivá!|Watch the shoulder. Dodge now!
+dodge|Inés|¡Ahí está! Ahora te toca a vos.|That’s it! Your turn.
+parry|Inés|Probá cambiar la altura.|Try changing height.
+breath|Inés|Soltá los brazos. Respirá.|Relax your arms. Breathe.
+flow|Inés|¡Ese es tu ritmo!|That’s your rhythm!
+# ve
+start|Riel|Drones rojos. Mi cruz es celeste.|Red drones. My cross is blue.
+empty|Riel|Cubrite un momento para recargar.|Take cover for a moment to recharge.
+bonus|Riel|¡Prisma abierto! Ganamos tres segundos.|Prism open! We gained three seconds.
+blocked|Mara|Bien. Salí cuando se apague el rojo.|Good. Come out when the red fades.
+cascade|Riel|¡Se cortó la cadena!|We broke the chain!
+# vu
+fly|Alma|Seguí el vuelo y marcá las alas.|Follow the flight and tag the wings.
+miss|Tomi|Despacio. Esperá el giro.|Slow down. Wait for the turn.
+focus|Alma|¡Qué foto! Se ve cada pluma.|What a shot! I can see every feather.
+wind|Tomi|Mirá el viento en las aspas.|Watch the wind in the sails.
+hit|Alma|La primera marca del mapa.|Our first mark on the map.

@@ -13522,9 +13522,11 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
       let t = e.position.clone().project(this.camera);
       return { x: (t.x + 1) * 0.5 * this.w, y: (1 - t.y) * 0.5 * this.h };
     }
-    hit(e, t) {
+    hit(e, t, click=false) {
       this.ray.setFromCamera(new _e(2 * e.x / this.w - 1, 1 - 2 * e.y / this.h), this.camera);
-      let s = this.ray.intersectObjects(t.filter((r) => r.visible), true).find((r) => {
+      const round=H.game
+      const targets=t.filter((r,j)=>r.visible&&round?.live[j])
+      let s = this.ray.intersectObjects(targets, true).find((r) => {
         let a = r.object;
         for (; a; ) {
           if (!a.visible) return false;
@@ -13533,10 +13535,30 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
         return true;
       })?.object ?? null;
       for (; s && !t.includes(s); ) s = s.parent;
-      return s ? t.indexOf(s) : -1;
+      if(s)return t.indexOf(s)
+      // Early flights include the gap between beating wings. Ease out the
+      // tolerance by round six, preserving the exact mesh in competitive play.
+      if(round?.cfg.mode==="arcade"&&(click||round.cfg.level<=5)){
+        let best=-1,distance=round.radius*(round.cfg.level<=5?.78-.065*round.cfg.level:.38)
+        for(const bird of targets){
+          const p=this.coords(bird),d=Math.hypot(p.x-e.x,p.y-e.y)
+          if(d<distance){distance=d;best=t.indexOf(bird)}
+          // Input can land while the GPU is compiling the first burst or
+          // encoding a photo. Only manual clicks can use the last visible pose.
+          const last=this.lastPose?.get(bird)
+          if(click&&last&&last.round===round&&last.wave===round.n&&performance.now()-last.time<165){
+            const dx=last.x-p.x,dy=last.y-p.y
+            const f=Yi(((e.x-p.x)*dx+(e.y-p.y)*dy)/(dx*dx+dy*dy||1))
+            const gap=Math.hypot(e.x-p.x-f*dx,e.y-p.y-f*dy)
+            if(gap<distance){distance=gap;best=t.indexOf(bird)}
+          }
+        }
+        return best
+      }
+      return -1;
     }
     draw() {
-      story.render(this,H.page==="game"), this.gl.render(this.scene, this.camera);
+      story.stage.state=H.game;story.stage.aim=Dt;story.render(this,H.page==="game")
     }
   };
   function Vr(i = false, e = false) {
@@ -17263,6 +17285,10 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
       this.quality = e, this.resize(Math.min([0.55, 1, 1.75][e], devicePixelRatio, Math.sqrt(31e5 / (innerWidth * innerHeight))));
     }
     paint(e, t, n, s, r = false) {
+      if(t?.cfg.mode==="arcade"){
+        this.lastPose=this.visiblePose
+        this.visiblePose=new Map()
+      }
       let { w: a, h: o, birds: c, dog: l, stars: h, plates: u, biome: d, quality: f } = this, g = r ? 0 : e, x = a / o, m = x < 0.94, p = this.surface.uniforms, R = this.photo.width / this.photo.height;
       p.cover.value.set(Math.min(1, x / R), Math.min(1, R / x)), this.surface.root.visible = f > 0 && [0, 1, 4].includes(d % 5) && !r, p.clock.value = g, this.weather.update(g, d, x, r ? 0 : f), this.flora.update(g, x, d, r ? 0 : f);
       let E = t ? Math.min(o * 0.111, a * 0.146) : Math.min(o * 0.215, a * (m ? 0.226 : 0.161));
@@ -17284,6 +17310,11 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
         Math.cos(g * 2.5)), 10, Math.min(a * 0.084, o * 0.118));
       }
       this.draw();
+      if(t?.cfg.mode==="arcade"&&t.stage==="live"){
+        const time=performance.now()
+        for(const [index,bird] of this.current.entries())if(t.live[index]&&bird.visible)
+          this.visiblePose.set(bird,{...this.coords(bird),round:t,wave:t.n,time})
+      }
     }
   };
   var ki = (i) => document.getElementById(i), Hn = (i, e, t, n = "") => '<button data-a="' + i + '" class="' + n + '">' + Ct(t) + "<span>" + ye(e) + "</span></button>", rh = (i, e, t) => '<button aria-pressed="' + t + '" class="camToggle" data-a="' + i + '">' + ye(e) + '<b class="switch ' + (t ? "yes" : "") + '"></b></button>', hf = [], uf;
@@ -17434,7 +17465,7 @@ Lago Nevado", en: "Snow Lake", weather: "snow", art: 0 }, { es: "Laguna Lunar", 
     layout(e, t) {
       this.w = e, this.h = t, this.left = e * 0.035, this.top = Math.min(Math.max(75, t * 0.14), t * 0.25);
       let n = e * 0.93, s = t * 0.81 - this.top;
-      this.radius = Math.min(0.141 * Math.min(n, s), Math.max(19, 0.067 * Math.min(e, t)) * this.size), this.paths = xf(this.cfg.seed + this.n * 337, this.cfg.level, this.cfg.count, this.cfg.kind, this.speed, n, s, this.radius), this.live.length || (this.live = this.paths.map(() => true));
+      this.radius = Math.min(0.141 * Math.min(n, s), Math.max(19, 0.067 * Math.min(e, t)) * this.size*(this.cfg.mode==="arcade"?1+.18*Math.max(0,1-(this.cfg.level-1)/5):1)), this.paths = xf(this.cfg.seed + this.n * 337, this.cfg.level, this.cfg.count, this.cfg.kind, this.speed, n, s, this.radius), this.live.length || (this.live = this.paths.map(() => true));
     }
     at(e, t = 0) {
       let n = this.paths[e], s = this.stage === "live" ? this.age + t : 0, r = _f(n, s);
@@ -17521,7 +17552,7 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
         let u = typeof l.sequence == "string" && /^[+-]{1,24}$/.test(l.sequence) ? l.sequence.replaceAll("+", "✓").replaceAll("-", "×") : "";
         return "<li><span>" + ye(l.mode) + (l.mode === "arcade" ? " " + l.level : "") + "<small>" + Us(l.scene) + '</small><small class="sequence">' + u + "</small></span><b>" + Xn(l.score) + "</b><em>" + (l.mode === "track" ? (l.score / 100).toFixed(1) + " s" : l.accuracy + "%") + "</em>" + ct("repeat:" + h, "", "retry", "flat", "retry") + "</li>";
       }).join("");
-      o = Zt("history", $t(zt("best", Xn(Je.best)) + zt("record", Math.max(0, ...Object.values(Je.records).map((l) => l.accuracy)) + "%")) + (c ? "<ul>" + c + "</ul>" : "<p>" + ye("nohistory") + "</p>"));
+      o = Zt("history", ct("album",fe.lang==="en"?"Field journal":"Cuaderno de campo","map","flat") + $t(zt("best", Xn(Je.best)) + zt("record", Math.max(0, ...Object.values(Je.records).map((l) => l.accuracy)) + "%")) + (c ? "<ul>" + c + "</ul>" : "<p>" + ye("nohistory") + "</p>"));
     } else if (i === "pause") o = Zt("pause", "<h3>" + ye(a) + " · " + Us(e.cfg.scene) + "</h3>" + pi("resume", "resume") + $t(ct("retry", "retry", "retry") + ct("settings", "settings", "gear")) + $t(ct("webcam", "webcam", "video") + (ae.active ? ct("camOff", "camOff", "camOff", "camEnd") : "")) + $t(ct("cal", "calibrate", "target", "flat") + ct("home", "menu", "map", "flat")), false, false);
     else if (i === "cal") o = '<div class="top"><div class="strip">' + ct("device", "" + ye(H.device), "target") + "<span>" + ye("calhelp") + " <b>" + (H.calStep + 1) + "/3</b></span></div>" + Ns("back", "close", "back") + '</div><div id="bull"></div><div class="bottom">' + ct("reset", "reset", "retry") + "</div>";
     else if (i === "calOK") {
@@ -17952,10 +17983,29 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
     bh = "", Sh = 0, yh = 0, Mh = 0, rn = "point", Vi = 0, Th = 0, bt.land(r.cfg.scene), bt.fit(fe.quality), dc(), r.onEvent = (a, o) => {
       let c = i === "duel";
       if(a==="win"&&i==="arcade"&&!story.progress.finished)story.recordRound(e+1)
-      if(a==="hit"){const p=r.at(o,r.rem);story.stage.hit(p.x/innerWidth,p.y/innerHeight,true,p.z)} story.event(a,r.combo,r.age<r.paths[0].duration*.55)
+      if(a==="hit"){
+        const p=r.at(o,r.rem),x=p.x/innerWidth,y=p.y/innerHeight
+        story.stage.hit(x,y,true,p.z)
+        story.stage.fx?.signal('hit',x,y)
+        story.foley.play('hit',x)
+        if(r.cfg.kind==="bird")story.stage.fx?.depart((r.n+o+r.cfg.scene)%3,p)
+        if(i==="arcade"&&r.focus===o&&r.steady>=.095){
+          r.score+=65
+          story.cue("focus");story.foley.play("focus",x);story.stage.fx?.signal("focus",x,y)
+        }
+        r.steady=0
+      }else if(a==="miss"){
+        story.foley.play('miss',Dt.x/innerWidth)
+        story.stage.fx?.signal("miss",Dt.x/innerWidth,Dt.y/innerHeight)
+      }else if(a==="fly"){
+        story.foley.play('fly',.82)
+        r.focus=-1;r.steady=0
+        if(e===12)story.cue("wind")
+      }
+      story.event(a,r.combo,r.age<r.paths[0].duration*.55)
       if ((a === "miss" || a === "hit") && (bh += a === "hit" ? "+" : "-"), a === "win" || a === "lose") {
         let l = c ? t === 1 || r.score >= H.prev : r.win;
-        zh({ mode: i, level: r.cfg.level, seed: r.cfg.seed, score: r.score, sequence: bh, accuracy: r.accuracy, hits: r.hits, scene: r.cfg.scene, rule: [r.size, r.speed, +(ae.ready ? !ae.prefs.manual : fe.auto), +ae.ready].join("-") }, r.win), Mh = 0.61, rn = l ? "win" : "lose", Vt.cue(l ? "win" : "lose"), l && Vt.cue("bark");
+        zh({ mode: i, level: r.cfg.level, seed: r.cfg.seed, score: r.score, sequence: bh, accuracy: r.accuracy, hits: r.hits, scene: r.cfg.scene, rule: [r.size, r.speed, +(ae.ready ? !ae.prefs.manual : fe.auto), +ae.ready].join("-") }, r.win), Mh = i==="arcade"&&!fe.still?1.18:.61, rn = l ? "win" : "lose", Vt.cue(l ? "win" : "lose"), l && Vt.cue("bark");
       } else if (a === "hit") {
         let l = r.at(o, r.rem);
         vh(l, "+" + (r.score - yh), true), yh = r.score, Vt.cue(r.combo > 1 ? "combo" : "hit", l.x / innerWidth * 2 - 1), rn = "hit", vc = Gi + 0.65, xc("hits"), ph();
@@ -17970,7 +18020,7 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
     }
     let i = H.game;
     if (ae.ready && !ae.tracked || H.page !== "game" || !i || i.stage !== "live" || H.mode === "track" || Kr) return;
-    let e = bt.hit(Dt, bt.current);
+    let e = bt.hit(Dt, bt.current,true);
     i.fire(e) && (e >= 0 && (bt.current[e].visible = false), _c(i), Vi = 0);
   }
   function Jr() {
@@ -17987,7 +18037,7 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
     Rn("arcade", story.progress.pending ? 39 : story.progress.round ?? Je.unlocked - 1)
   }
   function Ah(i) {
-    if(i==="studio")return story.settings();if(i==="camCal")story.cam.resetCenter()
+    if(i==="album")return story.album();if(i==="studio")return story.settings();if(i==="camCal")story.cam.resetCenter()
     let [e, t] = i.split(":");
     e !== "fire" && Vt.cue("click");
     let n = () => {
@@ -18196,8 +18246,12 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
       else if (s.stage === "done") (Mh -= e) <= 0 && mv();
       else if (ae.ready && !n) ae.press = 0, Vi = 0;
       else {
-        let r = (H.mode === "track" || fe.auto || ae.ready) && s.stage === "live" ? bt.hit(Dt, bt.current) : -1, a = r >= 0;
-        ae.ready && Af(i, r, Wi), !ae.ready && a && fe.auto && H.mode !== "track" ? (Vi += e, Vi > 0.13 && Wi()) : Vi = 0, s.tick(e, a), H.mode === "track" && Math.floor(s.track) > Sh && (Sh = Math.floor(s.track), Vt.cue("tick"), ph()), _c(s), (rn === "hit" || rn === "miss") && Gi > vc && (rn = "idle");
+        let r = (H.mode === "track" || H.mode === "arcade" || fe.auto || ae.ready) && s.stage === "live" ? bt.hit(Dt, bt.current) : -1, a = r >= 0;
+        if(H.mode==="arcade"){
+          s.steady=r>=0&&s.focus===r?(s.steady||0)+Math.min(e,.05):0
+          s.focus=r
+        }
+        ae.ready && Af(i, r, Wi), !ae.ready && a && fe.auto && H.mode !== "track" ? (Vi += e, Vi > 0.13 && Wi()) : Vi = 0, s.tick(H.mode==="arcade"?Math.min(e,.064):e, a), H.mode === "track" && Math.floor(s.track) > Sh && (Sh = Math.floor(s.track), Vt.cue("tick"), ph()), _c(s), (rn === "hit" || rn === "miss") && Gi > vc && (rn = "idle");
       }
     }
     if (!Kr && H.page !== "exit" && (H.page === "game" || H.page === "home" || H.page === "cal" || i > Th)) {
@@ -18211,13 +18265,16 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
   }
 
   const story=createStory('vu',CHAPTERS,{
-    en:()=>fe.lang==='en',volume:()=>fe.quiet?0:1,still:()=>fe.still,quality:()=>fe.quality,
+    place:i=>Us(i),en:()=>fe.lang==='en',volume:()=>fe.quiet?0:1,effects:()=>fe.fx,still:()=>fe.still,quality:()=>fe.quality,
     summary:()=>{const r=story.progress.round??Je.unlocked-1;return ye("round")+' '+(r+1)+' / 40  ·  '+Us(Math.floor(r/4))},
     camera:()=>ae,playing:()=>H.page==='game',pause:()=>Gs(),home:()=>Ch(),
     erase:()=>{Object.assign(Je,{best:0,unlocked:1,history:[],records:{},completed:false});fn()},
     resetTime:()=>{wh=performance.now()},pump:now=>ae.pump(now),
     duck:on=>{if(on){Vt.mix(fe.quiet?0:fe.music*.23,0,fe.quiet?0:fe.amb*.39);zs()}else{wc();ae.press=0;Bs()}},
-    film:t=>bt.paint(t,null,'point',0,fe.still)
+    film:(t,dt,cut)=>{
+      if(cut.end)bt.land(0)
+      bt.paint(t,null,'point',0,fe.still)
+    }
   })
   if(location.hash==='#qa')window.storyTest={story,get world(){return bt},start:n=>Rn('arcade',n),cam:ae,get game(){return H.game}}
  

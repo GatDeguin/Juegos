@@ -20,6 +20,28 @@ export class Tracking {
   response=1
   sampleAt=[0,0]
   points:Landmark[][]=[[],[]]
+  filtered:Landmark[][]=[[],[]]
+  center=[{x:0,y:0,vx:0,vy:0},{x:0,y:0,vx:0,vy:0}]
+  // Translate all joints together. Filtering individual tips would change
+  // the actual pinch distance and could synthesize a click during a sweep.
+  filter(i:number,p:Landmark[],stamp:number,latency:number,reset:boolean){
+    const c=this.center[i]
+    const center=(key:'x'|'y')=>(p[0][key]*2+p[5][key]+p[9][key]+p[13][key]+p[17][key])/6
+    const x=center('x'),y=center('y'),dt=clamp((stamp-this.sampleAt[i])*.001,.009,.18)
+    const dx=x-c.x,dy=y-c.y,d=Math.hypot(dx*this.ratio,dy)
+    if(reset||d>.19||stamp<=this.sampleAt[i]){
+      Object.assign(c,{x,y,vx:0,vy:0})
+      return p
+    }
+    const motion=clamp((d-.003)/(.013+dt*.26))
+    const gain=mix(1-Math.exp(-dt*this.response*8),1,motion)
+    const rate=1-Math.exp(-dt*28)
+    c.vx=mix(c.vx,dx*gain/dt,rate);c.vy=mix(c.vy,dy*gain/dt,rate)
+    c.x+=gain*dx;c.y+=gain*dy
+    const lead=motion*clamp(latency*.00055+.006,0,.032)
+    const sx=c.x-x+clamp(lead*c.vx,-.013,.013),sy=c.y-y+clamp(lead*c.vy,-.019,.019)
+    return p.map(q=>({...q,x:q.x+sx,y:q.y+sy}))
+  }
   history:number[][]=[[],[]]
   reference=[0,0]
   face:Landmark[]|null=null
@@ -119,6 +141,7 @@ export class Tracking {
         v.x=mix(v.x,clamp(gain*dx/dt,-4,4),alpha)
         v.y=mix(v.y,clamp(gain*dy/dt,-4,4),alpha)
       }
+      this.filtered[i]=this.filter(i,p,data.time??now,now-(data.time??now),stale)
       this.sampleAt[i]=data.time??now
       this.seen[i]=now
       this.points[i]=p

@@ -13,7 +13,9 @@ out.mkdir(exist_ok=True)
 tts=TTS(model_dir=cache/'model',auto_download=False,intra_op_num_threads=5,inter_op_num_threads=1)
 voices={k:tts.get_voice_style(voice_name=v) for k,(v,*_) in actors.items()}
 manifest={}
-for line in Path('src/guion.txt').read_text('utf8').splitlines():
+script=Path('src/guion.txt').read_text('utf8').splitlines()
+script.extend(line.split('|',1)[1] for line in Path('src/radio.txt').read_text('utf8').splitlines() if '|' in line)
+for line in script:
     if '|' not in line:continue
     who,text,_=line.split('|')
     if who not in actors:continue

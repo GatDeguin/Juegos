@@ -112,6 +112,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       let { enemy: e, move: t, foe: n, opts: s } = this;
       e.side = t.side, e.high = t.high;
       let r = Math.max($r[s.difficulty], t.warn + [13, 0, -7][s.difficulty] - n.pace - (e.hp <= e.maxHp / 2 ? 3 : 0));
+      if(s.rhythm&&s.rival<3&&s.difficulty<2)r+=Math.max(0,14-4*s.rival-3*this.stats.dodges)
       bt(e, "wind", r), this.emit("warn", "enemy", t.id);
     }
     charge() {
@@ -122,13 +123,14 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       bt(t, "hit", 5), this.emit("swing", "enemy", n.id), t.stamina = Math.max(0, t.stamina - 18);
       let r = e.action === "dodge" ? e.side === 0 ? Ge.Duck : e.side < 0 ? Ge.Left : Ge.Right : e.action === "guard" ? Ge.Guard : 0, a = r === n.dodge && e.t >= 2 && e.t < 29, o = r === Ge.Guard && e.stamina >= 24;
       if (this.history.push({ frame: this.frame, round: this.round, move: n.id, key: r, ok: a || o }), a) {
-        this.open = n.recover + 5, this.stats.dodges++, this.emit("dodge", "player", n.id), e.t <= 10 && this.charge(), e.points++;
+        this.open = n.recover + 5 + (this.opts.rhythm&&this.opts.rival<3?10:0), this.stats.dodges++, this.emit("dodge", "player", n.id), e.t <= 10 && this.charge(), e.points++;
         return;
       }
       if (o) {
         e.stamina -= 24, this.stats.blocks++, this.emit("block", "player", n.id), this.open = Math.ceil(n.recover / 2), e.t <= 5 && this.charge();
         return;
       }
+      this.streak=0
       let c = Math.min(e.hp, n.power + s.force + [-4, 0, 3][this.opts.difficulty]);
       e.hp -= c, e.side = n.side, e.high = n.high, e.special = false, this.stats.received++, t.points += c, bt(e, "stun", 17), this.emit("hurt", "player", c), e.hp || this.fall("player");
     }
@@ -141,6 +143,13 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         return;
       }
       let s = Math.min(t.hp, e.special ? 30 : n ? 19 : e.high ? 9 : 8);
+      if(n&&this.opts.rhythm){
+        this.streak=(this.streak||0)+1
+        if(this.streak%2===0){
+          e.stamina=Math.min(100,e.stamina+20)
+          this.emit("flow","player",this.streak)
+        }
+      }
       if (t.hp -= s, e.points += s, this.stats.landed++, this.emit(n ? "counter" : "land", "player", s), n && (this.stats.counters++, e.special || this.charge()), this.open = 0, t.side = e.side, t.high = e.high, !t.hp) {
         this.fall("enemy");
         return;
@@ -13114,7 +13123,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
         let u = a < 0.92;
         c.fov = 34, c.position.set(0, 1.87, 2.96 + (u ? 0.42 : 0)), c.lookAt(0, u ? 1.64 : 1.786, 0), c.setViewOffset(s, r, -s * (u ? 0.14 : 0.235), 0, s, r), h.root.position.set(0, 0, 0), h.root.rotation.y = -0.4 + (this.reduced ? 0 : 0.07 * Math.sin(this.time * 0.75)), h.pose({ time: this.time, action: "idle", side: 1, low: false, t: 0, fatigue: 0, special: false });
       }
-      c.updateProjectionMatrix(), story.stage.breathing=!!t?.breathing,story.stage.player=t?.player, story.render(this,!!t&&ke==="fight"), this.renderer.render(this.scene, c);
+      c.updateProjectionMatrix(), story.stage.breathing=!!t?.breathing,story.stage.player=t?.player, story.stage.state=t, story.render(this,!!t&&ke==="fight");
     }
   };
   var kc = ["Puerto Sur", "Distrito Neón", "Gran Coliseo"], qo = { campaign: ["Campaña", "Career"], arcade: ["Arcade", "Arcade"], training: ["Entrenamiento", "Training"], trial: ["Contrarreloj", "Time attack"], tutorial: ["Tutorial", "Tutorial"], practice: ["Sparring", "Sparring"], options: ["Ajustes", "Settings"], board: ["Clasificación", "Rankings"], exit: ["Salir", "Exit"], credits: ["Crédit\
@@ -13854,7 +13863,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
   Y.replay && !dd(Y.replay) && (Y.replay = null, Wn(Y));
 
   const story=createStory('pu',CHAPTERS,{
-    en:()=>!!Y.lang,volume:()=>Y.volume,still:()=>Y.reduced,quality:()=>Y.quality,
+    en:()=>!!Y.lang,volume:()=>Y.volume,effects:()=>Y.effects,still:()=>Y.reduced,flash:()=>Y.flashes,quality:()=>Y.quality,
     summary:()=>Y.cleared+' / 18  ·  '+kc[Math.min(2,Math.floor(Y.cleared/6))],
     camera:()=>Je,playing:()=>ke==='fight',pause:()=>Ws(),home:()=>at('home'),
     erase:()=>{Object.assign(Y,{cleared:0,wins:0,losses:0,draws:0,last:0,training:false,board:[],replay:null});Wn(Y)},
@@ -13959,6 +13968,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
   function ji(i, e = 0, t = -1, n) {
     let s = { rival: e, seed: n ?? crypto.getRandomValues(new Uint32Array(1))[0], difficulty: i === "tutorial" ? 0 : Y.difficulty, rounds: Y.rounds, seconds: Y.seconds, mode: i, fixedMove: i === "tutorial" ? 0 : t, holdRise: Y.assist };
     s.corner=i==="campaign"
+    s.rhythm=s.corner
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
@@ -14251,8 +14261,11 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     for (let n of e.events) Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side), ["hurt", "land", "counter", "block", "parry"].includes(n.kind) && (Kc = true, i.playback || Bt.rumble(n.kind === "hurt" ? 0.83 : 0.39)), hi.event(n, e);
     if(!i.playback)for(const ev of e.events){
       story.event(ev.kind)
+      story.foley.play(ev.kind,.5+.27*e[ev.who].side)
+      story.stage.fx?.signal(ev.kind,.5+.068*e.player.side,e.player.high?.42:.62)
       if(['counter','land','parry','block'].includes(ev.kind))story.stage.hit(.5+e.player.side*.045,e.player.high?.41:.61,ev.kind!=='block',story.options.pov===2||story.cam.tracker?1.28:3.64)
     }
+    if(e.breathing&&!i.playback)story.cue('breath')
     return i.done || e.opts.mode === "tutorial" && hi.lesson === 4 ? (i.playback || (e.opts.mode === "tutorial" && (Y.training = true, Wn(Y)), i.commit(Y), e.winner !== "draw" && Un.play(e.winner === "enemy" ? "lose" : "win")), Gs = performance.now(), false) : true;
   }
   var Xn = [], xd = 0;

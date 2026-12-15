@@ -8,7 +8,6 @@ const roots=[[-52,-54,-13],[-63,47,-3],[-20,57,1],[22,52,0],[60,37,-6]]
 const bones=[[53,47,44],[71,46,40],[76,51,43],[71,46,40],[56,36,34]]
 const radii=[27,21.5,22,20.5,18]
 const V=T.Vector3
-const umber=0x533930,ink=0x211f25,hide=0x4c413b,graphite=0x434248,brass=0xfbbc74,copper=0xbd6838
 type Section=[y:number,x:number,z:number,width:number,depth:number,flatten?:number]
 type Weight=(y:number,x:number,z:number)=>[number,number,number]
 
@@ -39,7 +38,10 @@ function loft(rows:Section[],n=16){
   return g
 }
 
-function pattern(){
+function pattern(wild:boolean){
+  const [umber,ink,hide,graphite,brass,copper]=wild
+    ?[0x704131,0x25231f,0x785134,0x38493e,0xe3bb74,0x9c6d3d]
+    :[0x164466,0x101b2c,0x16324a,0x627c91,0xe5f2ff,0xff5d2b]
   const batches:T.BufferGeometry[][]=[[],[],[]]
   function part(src:T.BufferGeometry,mat:number,color:number,skin:number|Weight){
     const g=src.index?src.toNonIndexed():src,v=g.attributes.position
@@ -83,6 +85,9 @@ function pattern(){
   // Inset dorsal shield, stitched leather side panels, brass rail and enamel badge.
   plate(0,0,ink,-1,-13,34,142,91,22,10,-.044)
   plate(0,1,graphite,-1,-14,44,130,76,10,5,-.044)
+  if(wild){
+    for(let j=0;j<3;j++)piping([[-24,1-9*j,54],[0,-12-9*j,55],[24,1-9*j,54]],brass,2,0)
+  }
   for(const s of [-1,1]){
     piping([[s*52,-88,31],[s*67,-55,32],[s*76,-17,30],[s*73,26,25]],0x976442,2.5)
     for(let j=0;j<12;j++)plate(0,0,0xe3b17c,s*(66-6*Math.abs(j-6)/6),-66+7*j,37,2,4.5,3)
@@ -116,12 +121,12 @@ function pattern(){
       const radius=k*r
       // Rigid shell follows one bone, bellows interpolate on both sides.
       plate(id+j,0,ink,x,at-1,z+radius*.79,1.45*radius,len*.64,9,4)
-      plate(id+j,1,j===0?0xa69a88:graphite,x,at,z+radius*.92,1.27*radius,len*.53,7,3)
+      plate(id+j,1,j===0?brass:graphite,x,at,z+radius*.92,1.27*radius,len*.53,7,3)
       plate(id+j,1,j===2?brass:copper,x,at+len*.125,z+radius*1.085,1.14*radius,3.5,2.6,1)
       if(j===2)plate(id+j,2,i<=1?0x75fff3:0xffb061,x,at-3,z+radius*1.13,9,2.4,1.8)
       pad(id+j,ink,x,at,z-radius*.76,radius*.74,len*.35,radius*.32)
       for(let n=-1;n<=1;n++)plate(id+j,0,hide,x,at+n*5,z-radius*1.055,radius*1.08,2,2)
-      if(j<2){
+      if(j<2&&!wild){
         const seam=dy+len
         for(let n=-1;n<=1;n++){
           const rib=new T.TorusGeometry(radius*.938,1.35,5,16).rotateX(Math.PI/2).scale(1,1,.955)
@@ -137,7 +142,7 @@ function pattern(){
       const k=T.MathUtils.smoothstep(d-t,-r*.67,r*.67)
       return [id+joint,joint?id+joint-1:0,k]
     })
-    if(i){
+    if(i&&!wild){
       const X=x*.92,Y=y-28,Z=44-Math.abs(x)*.084
       plate(0,0,ink,X,Y,Z,36,50,20,8,-x*.0014,-.19)
       plate(0,1,copper,X,Y,Z+6,32,45,18,7,-x*.0014,-.19)
@@ -150,10 +155,10 @@ function pattern(){
   return merged.scale(.001,.001,.001)
 }
 let geometry:T.BufferGeometry|undefined
-export function glove(root:T.Group,materials:T.Material[]){
-  geometry??=pattern()
+export function glove(root:T.Group,materials:T.Material[],wild=false){
+  geometry??=pattern(wild)
   const hand=new T.SkinnedMesh(geometry,materials)
-  hand.name='Orun · Guante'
+  hand.name=wild?'Guante de campo':'Guante de enlace'
   const palm=new T.Bone()
   hand.add(palm)
   const fingers=roots.map(([x,y,z],i)=>{

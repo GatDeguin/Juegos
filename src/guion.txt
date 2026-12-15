@@ -3,21 +3,54 @@
 Inés|¿Te acordás de esta llave, Vega? El lunes nos cierran el gimnasio.|Remember this key, Vega? They’re closing our gym on Monday.
 Vega|La tengo desde los doce. Con el premio del circuito podemos comprar el local.|I’ve had it since I was twelve. With the circuit prize we can buy the place.
 Inés|Entonces, escuchá. Rocco marca el ritmo. Dejalo empezar a él.|Then listen. Rocco sets the rhythm. Let him start.
+1|Dos veces|Twice
+Vega|¿Por qué pegaste dos cintas en mi guante?|Why did you put two strips of tape on my glove?
+Inés|Para que te acuerdes de Nael. Cuando parece que terminó, repite.|To remind you of Nael. When he looks done, he goes again.
+2|El primer peso|The first coin
+Inés|Los chicos juntaron plata para el gimnasio. Mirá, hasta una moneda de hace veinte años.|The kids raised money for the gym. Look, even a twenty-year-old coin.
+Vega|Era mía. Se la di a mi hermana cuando aprendió a saltar la soga.|That was mine. I gave it to my sister when she learned to jump rope.
 3|El ruido del puerto|The roar of the docks
 Vega|En el fondo de la tribuna... ¡son los chicos del gimnasio!|In the back row... those are the kids from our gym!
 Inés|Vinieron a pie desde el barrio. Ahora, ojo con Dante. Amaga antes de entrar.|They walked all the way here. Now watch Dante. He likes to feint.
+4|El cartel|The sign
+Vega|¿Qué dice ese cartel al fondo? No llego a leer.|What does that sign at the back say? I can’t read it.
+Inés|Dice que aflojes los hombros. Te conocen bien.|It says to relax your shoulders. They know you well.
+5|La bisagra|The hinge
+Inés|Atlas cierra el circuito del puerto. Guardate una estrella para el final.|Atlas closes the harbor circuit. Save a star for the end.
+Vega|Una para la final y otra para la puerta. Sigue chirriando.|One for the final and another for the door. It’s still squeaking.
 6|Distrito Neón|Neon District
 Inés|Pasamos la primera rueda. Me ofrecen plata por llevarte a otro club.|We’re through the first circuit. They offered me money to move you to another club.
 Vega|Yo me quedo. ¿Quién le va a abrir la puerta a los pibes si nos vamos?|I’m staying. Who’ll open up for the kids if we leave?
+7|En casa|Home turf
+Vega|Bruno me prestaba los guantes cuando entrenábamos juntos.|Bruno used to lend me his gloves when we trained together.
+Inés|Y vos le enseñaste a esperar. A ver quién aguanta más.|And you taught him patience. Let’s see who waits longer.
+8|Redoble|Drumroll
+Inés|Escuchá cómo aplauden. Kael entra de a dos, igual que esas palmas.|Listen to the crowd. Kael moves in pairs, just like those claps.
+Vega|Una, dos. Y ahora yo.|One, two. Now it’s my turn.
 9|Otra esquina|A different corner
 Vega|Las piernas me pesan. En este estadio no te oigo, Inés.|My legs feel heavy. I can’t hear you in this arena, Inés.
 Inés|Buscá mi toalla amarilla. Cuando la levante, respirá y volvé a tu guardia.|Look for my yellow towel. When I lift it, breathe and reset your guard.
+10|La colecta|The collection
+Inés|Con lo de la colecta ya cubrimos los arreglos del techo.|The collection will cover the roof repairs.
+Vega|¿Y qué vamos a hacer con los baldes cuando llueva?|What will we do with all the buckets when it rains?
+11|A oscuras|In the dark
+Vega|Se apagó media tribuna. ¿Me ves?|Half the stands went dark. Can you see me?
+Inés|Sí. Y vos mirá a Volta. Si te distraés con las luces, te pasa por arriba.|Yes. Keep your eyes on Volta. Watch the lights and he’ll walk right over you.
 12|Gran Coliseo|Grand Coliseum
 Inés|Llegó el contrato del local. Nos respetan el precio hasta la final.|The contract came. They’ll hold the price through the final.
 Vega|Seis peleas más. Y esta vez hay lugar para todos en la tribuna.|Six more bouts. And this time there are seats for everyone.
+13|Una firma|A signature
+Vega|Hay dos renglones vacíos al pie del contrato.|There are two blank lines at the bottom of the contract.
+Inés|Uno para cada uno. Ya era hora de que fuéramos socios.|One for each of us. About time we became partners.
+14|Cuatro pasos|Four steps
+Inés|Damián puede hacer cuatro seguidos. Si te cansás, buscá mi toalla.|Damián can go four in a row. If you get tired, look for my towel.
+Vega|Ya la vi. Amarilla como la puerta del club.|I see it. Yellow like the club door.
 15|A contratiempo|Off beat
 Vega|Anoche soñé que abría la puerta. No había nadie adentro.|I dreamed I opened the door last night. Nobody was inside.
 Inés|Era temprano, Vega. Vos siempre llegás primero.|It was early, Vega. You always get there first.
+16|La copia|The spare
+Inés|Mandé a hacer otra llave. ¿A quién querés dársela?|I had another key made. Who should get it?
+Vega|A mi hermana. Mañana da su primera clase.|My sister. She teaches her first class tomorrow.
 17|La campana|The bell
 Inés|Titán cambia el ritmo cuando estás cansado. No corras detrás de él.|Titan changes tempo when you’re tired. Don’t chase him.
 Vega|Ya sé qué voy a escuchar. La campana de nuestro gimnasio.|I know what I’ll listen for. The bell back home.

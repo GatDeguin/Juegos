@@ -4,3 +4,4 @@
 /*.zip
 /qa/
 *.log
+*.blend[0-9]*

@@ -23,6 +23,14 @@ for(const line of read('src/guion.txt').split(/\r?\n/)){
   if(!(times[k]>0))throw Error('Falta duración '+line)
   chapter.lines.push({who,es,en,audio,time:times[k]})
 }
+const radio={pu:{},ve:{},vu:{}}
+for(const row of read('src/radio.txt').split(/\r?\n/)){
+  if(!row)continue
+  if(row.startsWith('# ')){id=row.slice(2);continue}
+  const [cue,who,es,en]=row.split('|')
+  const key=createHash('sha1').update([who,es,en].join('|')).digest('hex').slice(0,12)
+  radio[id][cue]={who,es,en,audio:'data:audio/ogg;base64,'+fs.readFileSync('src/voces/'+key+'.ogg').toString('base64')}
+}
 const common=esbuild.buildSync({entryPoints:['src/story.js'],nodePaths:[path.resolve(modules)],target:'es2022',format:'iife',globalName:'JuegosTV',bundle:true,write:false,minify:true,legalComments:'inline',charset:'utf8'}).outputFiles[0].text
 const style=read('src/story.css')
 let offline=''
@@ -53,7 +61,8 @@ if(portable){
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
-  const js=common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+';\n'+base
+  const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
+  const js=common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+',RADIO='+JSON.stringify(radio[k])+',PROP="'+model+'";\n'+base
   new vm.Script(js,{filename:name})
   const html=read('src/base/'+k+'.html').replace('</style>',()=>'</style><style>'+style+'</style>')
   const code='<script>'+js.replaceAll('</script','<\\/script')+'</script>'
