@@ -1,0 +1,12 @@
+{
+  "name": "juegos-tv",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "web": "node tools/build.mjs --web",
+    "test": "node tools/test.mjs"
+  },
+  "dependencies": { "three": "0.180.0" },
+  "devDependencies": { "esbuild": "0.28.2", "playwright": "1.62.1" }
+}

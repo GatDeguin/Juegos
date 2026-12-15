@@ -1,0 +1,63 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import {createRequire} from 'node:module'
+import {gzipSync} from 'node:zlib'
+import {createHash} from 'node:crypto'
+import vm from 'node:vm'
+
+const modules=process.env.GAMES_DEPS||'node_modules'
+const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
+const portable=!process.argv.includes('--web')
+const read=f=>fs.readFileSync(f,'utf8')
+const games={pu:'Pulso.html',ve:'VectorZero-Webcam.html',vu:'Vuelo-Salvaje-Webcam.html'}
+const times=JSON.parse(read('src/voces/duraciones.json'))
+const scripts={}
+let chapter,id
+for(const line of read('src/guion.txt').split(/\r?\n/)){
+  if(line.startsWith('# ')){id=line.slice(2);scripts[id]=[];continue}
+  if(!line)continue
+  const [who,es,en]=line.split('|')
+  if(!isNaN(+who)){chapter={no:+who,title:es,en,lines:[]};scripts[id].push(chapter);continue}
+  const k=createHash('sha1').update(line).digest('hex').slice(0,12)
+  const audio='data:audio/ogg;base64,'+fs.readFileSync('src/voces/'+k+'.ogg').toString('base64')
+  if(!(times[k]>0))throw Error('Falta duración '+line)
+  chapter.lines.push({who,es,en,audio,time:times[k]})
+}
+const common=esbuild.buildSync({entryPoints:['src/story.js'],nodePaths:[path.resolve(modules)],target:'es2022',format:'iife',globalName:'JuegosTV',bundle:true,write:false,minify:true,legalComments:'inline',charset:'utf8'}).outputFiles[0].text
+const style=read('src/story.css')
+let offline=''
+if(portable){
+  const menu=read('docs/index.html').replace(/(pu|ve|vu)\.jpg|[\w-]+\.woff2/g,file=>{
+    const mime=file.endsWith('.jpg')?'image/jpeg':'font/woff2'
+    return 'data:'+mime+';base64,'+fs.readFileSync('docs/'+file).toString('base64')
+  })
+  fs.writeFileSync('Jugar.html',menu)
+  const pack={}
+  for(const f of ['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/hand.task','models/face.task','models/pose.task']){
+    pack[f]=gzipSync(fs.readFileSync('docs/'+f),{level:7}).toString('base64')
+  }
+  const worker=read('docs/vision/tasks.js')+'\n'+read('docs/tracker.js')
+    .replace("const asset=path=>new URL(path,self.location.href).href","const urls={}, asset=path=>urls[path]")
+    .replace("importScripts(asset('vision/tasks.js'))",'')
+    .replace('async function setup(role){',`async function setup(role,pack){
+      for(const [key,value] of Object.entries(JSON.parse(pack))){
+        if(role==='view'&&key.includes('hand.task')||role==='hands'&&/face|pose/.test(key))continue
+        const body=new Blob([Uint8Array.from(atob(value),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
+        const type=key.endsWith('.js')?'text/javascript':key.endsWith('.wasm')?'application/wasm':'application/octet-stream'
+        urls[key]=URL.createObjectURL(new Blob([await new Response(body).arrayBuffer()],{type}))
+      }`)
+    .replace("await FilesetResolver.forVisionTasks(asset('vision/wasm'))","{wasmLoaderPath:asset('vision/wasm/vision_wasm_internal.js'),wasmBinaryPath:asset('vision/wasm/vision_wasm_internal.wasm')}")
+    .replace('image,time,role','image,time,role,pack').replace('setup(role).catch','setup(role,pack).catch')
+  offline='<script id="offline-worker" type="text/plain">'+worker.replaceAll('</script','<\\/script')+'</script><script id="offline-models" type="application/json">'+JSON.stringify(pack)+'</script>'
+}
+for(const [k,name] of Object.entries(games)){
+  const raw=read('src/base/'+k+'.js')
+  const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
+  const js=common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+';\n'+base
+  new vm.Script(js,{filename:name})
+  const html=read('src/base/'+k+'.html').replace('</style>',()=>'</style><style>'+style+'</style>')
+  const code='<script>'+js.replaceAll('</script','<\\/script')+'</script>'
+  fs.writeFileSync('docs/'+name,html.replace('<!--MODULE-->',()=>code))
+  if(portable)fs.writeFileSync(name,html.replace('<!--MODULE-->',()=>offline+code))
+  console.log(name,scripts[k].length,'escenas',Math.round(fs.statSync('docs/'+name).size/1024),'KiB web')
+}

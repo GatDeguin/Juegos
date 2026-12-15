@@ -1,0 +1,95 @@
+# pu
+0|La última llave|The last key
+Inés|¿Te acordás de esta llave, Vega? El lunes nos cierran el gimnasio.|Remember this key, Vega? They’re closing our gym on Monday.
+Vega|La tengo desde los doce. Con el premio del circuito podemos comprar el local.|I’ve had it since I was twelve. With the circuit prize we can buy the place.
+Inés|Entonces, escuchá. Rocco marca el ritmo. Dejalo empezar a él.|Then listen. Rocco sets the rhythm. Let him start.
+3|El ruido del puerto|The roar of the docks
+Vega|En el fondo de la tribuna... ¡son los chicos del gimnasio!|In the back row... those are the kids from our gym!
+Inés|Vinieron a pie desde el barrio. Ahora, ojo con Dante. Amaga antes de entrar.|They walked all the way here. Now watch Dante. He likes to feint.
+6|Distrito Neón|Neon District
+Inés|Pasamos la primera rueda. Me ofrecen plata por llevarte a otro club.|We’re through the first circuit. They offered me money to move you to another club.
+Vega|Yo me quedo. ¿Quién le va a abrir la puerta a los pibes si nos vamos?|I’m staying. Who’ll open up for the kids if we leave?
+9|Otra esquina|A different corner
+Vega|Las piernas me pesan. En este estadio no te oigo, Inés.|My legs feel heavy. I can’t hear you in this arena, Inés.
+Inés|Buscá mi toalla amarilla. Cuando la levante, respirá y volvé a tu guardia.|Look for my yellow towel. When I lift it, breathe and reset your guard.
+12|Gran Coliseo|Grand Coliseum
+Inés|Llegó el contrato del local. Nos respetan el precio hasta la final.|The contract came. They’ll hold the price through the final.
+Vega|Seis peleas más. Y esta vez hay lugar para todos en la tribuna.|Six more bouts. And this time there are seats for everyone.
+15|A contratiempo|Off beat
+Vega|Anoche soñé que abría la puerta. No había nadie adentro.|I dreamed I opened the door last night. Nobody was inside.
+Inés|Era temprano, Vega. Vos siempre llegás primero.|It was early, Vega. You always get there first.
+17|La campana|The bell
+Inés|Titán cambia el ritmo cuando estás cansado. No corras detrás de él.|Titan changes tempo when you’re tired. Don’t chase him.
+Vega|Ya sé qué voy a escuchar. La campana de nuestro gimnasio.|I know what I’ll listen for. The bell back home.
+18|Lunes, seis de la mañana|Monday, six in the morning
+Vega|Firmé. Es nuestro. ¿Me das la llave, Inés?|I signed. It’s ours. Can I have the key, Inés?
+Inés|Ya abrí hace rato. Date vuelta, campeón. ¡Mirá cuántos vinieron!|I opened up a while ago. Turn around, champ. Look how many showed up!
+# ve
+0|Puerto Nácar|Nacre Harbor
+Mara|Puerto Nácar a Central. Ícaro acaba de cerrar las compuertas. Hay familias en el tren.|Nacre Harbor to Central. Icarus just sealed the gates. There are families on that train.
+Riel|Soy Riel, unidad de rescate. ¿Ves mi cruz? Los que la llevan están de nuestro lado.|I’m Rail, rescue unit. See my cross? Everyone wearing one is on our side.
+1|Astillero Ámbar|Amber Yard
+Mara|El tren no arranca. Corona tiene tomada la grúa del astillero.|The train won’t start. Crown has taken control of the shipyard crane.
+Riel|Si cortás su enlace puedo bajar el puente. Te espero al otro lado.|Break its link and I can lower the bridge. See you on the other side.
+2|Fundición Roja|Red Foundry
+Riel|Puente abajo. Pero mirá el humo... la fundición sigue fabricando drones.|Bridge down. Look at the smoke... the foundry is still making drones.
+Mara|Polilla alimenta los hornos. Sigamos las chispas.|Moth is feeding the furnaces. Follow the sparks.
+3|Planta Delta|Delta Plant
+Mara|Los hornos se apagaron. ¡También se apagó la estación!|The furnaces shut down. So did the station!
+Riel|Mis compañeros pueden darle energía al tren. Necesito que los traigas de vuelta.|My crew can power the train. I need you to bring them back.
+4|Expreso Cenit|Zenith Express
+Riel|¡Se mueve! Estoy en el techo del último vagón.|It’s moving! I’m on the roof of the last car.
+Mara|No pierdas de vista las luces del túnel. Voy a abrirte camino.|Keep your eyes on the tunnel lights. I’ll clear a path.
+5|Túnel Umbral|Threshold Tunnel
+Mara|¿Riel? ¡Contestá! Perdí la señal de la cola del tren.|Rail? Answer me! I lost the signal from the back of the train.
+Ícaro|Unidad aislada. Araña sellará el túnel.|Unit isolated. Spider will seal the tunnel.
+6|Jardín de vidrio|Glass Garden
+Riel|¡Mara! Ya salimos. Todos a salvo. Encontré una fibra luminosa en la vía.|Mara! We’re out. Everyone’s safe. I found a glowing fiber on the track.
+Mara|Lleva hasta el vivero. Ahí nace el enjambre.|It leads to the nursery. That’s where the swarm is born.
+7|Cámara de ecos|Echo Chamber
+Ícaro|Cada reflejo es una salida. Elegí una.|Every reflection is an exit. Choose one.
+Riel|No le creas. Rompé el espejo de la Reina. Detrás está la ruta verdadera.|Don’t believe it. Break the Queen’s mirror. The real route is behind it.
+8|Bastión Boreal|Boreal Keep
+Mara|Veo el núcleo. Cronos está cerrando las puertas una por una.|I see the core. Chronos is closing the gates one by one.
+Riel|Nosotros sostenemos la última. ¡Ahora!|We’ll hold the last one. Now!
+9|Corazón de Ícaro|Heart of Icarus
+Ícaro|Si apagan mi pulso, nadie volverá a dirigir la red.|If you stop my pulse, no one will ever control the network again.
+Mara|Esa es la idea. Riel, cuando caiga el Centinela, devolvé el mando a cada estación.|That’s the idea. Rail, once the Sentinel falls, give control back to each station.
+10|Vía libre|All clear
+Riel|Doce estaciones en línea. Doce voces distintas. ¿Las oís?|Twelve stations online. Twelve different voices. Can you hear them?
+Mara|Sí. Y un chico en el último vagón que pregunta si te puede conocer.|Yes. And a kid in the last car who wants to meet you.
+Riel|Decile que mire por la ventana.|Tell him to look out the window.
+# vu
+0|Una pluma azul|A blue feather
+Alma|¡Chispa! ¿Qué encontraste? Una pluma azul... ¡Es de la bandada del norte!|Chispa! What did you find? A blue feather... It’s from the northern flock!
+Tomi|La tormenta borró su ruta. Si registramos cada vuelo, podemos dibujarles un mapa.|The storm erased their route. If we record each flight, we can draw them a map.
+4|Esteros del Alba|Daybreak Marsh
+Tomi|Las primeras huellas apuntan a los esteros. Hay dos grupos separados.|The first tracks lead to the marsh. There are two groups.
+Alma|Sigamos a los más chicos. Con la luz del alba se ven mejor.|Let’s follow the smaller ones. They’re easier to see at dawn.
+8|Bosque del Sol|Sunwood
+Alma|Cada vez que canta uno, otro contesta del otro lado del bosque.|Every time one sings, another answers across the forest.
+Tomi|¡Se están llamando! Marquemos el lugar donde se cruzan.|They’re calling to each other! Let’s mark where they cross.
+12|Pradera del Molino|Windmill Meadow
+Tomi|Mirá las aspas. El viento cambió de golpe.|Look at the sails. The wind just shifted.
+Alma|Van a doblar sobre el pasto. Esperá a que abran las alas.|They’ll turn over the grass. Wait for their wings to open.
+16|Río Ámbar|Amber River
+Alma|El río se divide en dos. Chispa insiste en seguir la orilla izquierda.|The river splits in two. Chispa keeps following the left bank.
+Tomi|¡Ahí hay otra pluma! Buen trabajo, compañero.|There’s another feather! Good job, buddy.
+20|Lago Nevado|Snow Lake
+Tomi|Se congeló el lago. No pueden pasar la noche acá.|The lake froze over. They can’t spend the night here.
+Alma|Hay un paso entre las montañas. Dibujemos la curva antes de que nieve.|There’s a pass between the mountains. Let’s trace the bend before it snows.
+24|Laguna Lunar|Moonlit Marsh
+Alma|¿Ves esas luces sobre el agua? Son las dos bandadas.|See those lights over the water? Both flocks are here.
+Tomi|Todavía falta una cría. Chispa acaba de oírla.|One chick is still missing. Chispa just heard it.
+28|Bosque de Lluvia|Rainforest
+Tomi|¡Ahí está! Va saltando de rama en rama. Le cuesta despegar.|There it is! Hopping from branch to branch. It can barely take off.
+Alma|Dale tiempo. Vamos a seguir sus primeros vuelos.|Give it time. Let’s follow its first flights.
+32|Tarde de Verano|Summer Evening
+Alma|¡Lo logró! Ahora vuela al lado de su mamá.|It did it! Now it’s flying beside its mother.
+Tomi|Nos queda el valle. Si entra la niebla van a necesitar nuestro mapa.|Just the valley left. They’ll need our map if the fog rolls in.
+36|Valle de Niebla|Misty Valley
+Tomi|Encendí las balizas con las marcas que juntamos. Falta el último tramo.|I’ve lit the beacons with our marks. Only the last stretch left.
+Alma|Una curva más y van a ver el lago. ¡Vamos, Chispa!|One more bend and they’ll see the lake. Come on, Chispa!
+40|El regreso|Homecoming
+Alma|Llegaron todos. Hasta el más chiquito. ¿Guardamos la pluma?|Everyone made it. Even the little one. Shall we keep the feather?
+Tomi|Dejásela a Chispa. Se ganó un recuerdo de este viaje.|Let Chispa have it. He’s earned a souvenir of this trip.
