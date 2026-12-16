@@ -20,3 +20,8 @@ https://polyhaven.com/a/kloppenheim_02_puresky
 Three.js r160 (three-tenis.txt)
 Barlow y Barlow Condensed (barlow.txt, barlow-condensed.txt)
 MediaPipe Tasks Vision (Apache-2.0.txt)
+
+Tiro Libre · Material gráfico original generado con OpenAI ImageGen
+cancha-tl.png · textura de césped
+retratos-tl.png · atlas de rostros ficticios para los modelos de los jugadores
+tribuna-tl.png · atlas de espectadores ficticios para las gradas

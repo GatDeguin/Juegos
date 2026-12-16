@@ -127,8 +127,15 @@ window.tiro={
   rates.push({hz,age:ball.t,...sample()})
  }
  const cameras=this.sampleSet();
+ this.reset();this.kick();tickN(54)
+ const frame=rec.find(f=>f.spray?.length&&f.mark.y>0)
+ if(!frame)throw Error('No se registraron las partículas del impacto')
+ const saved=Array.from(frame.spray)
+ pA.fill(0);surface.scuff.value.set(0,0,0);replayFx(frame)
+ const check={};recordFx(check)
+ const fx={count:saved.length/11,match:saved.length===check.spray.length&&saved.every((v,i)=>v===check.spray[i]),mark:frame.mark.equals(check.mark)}
  const net={color:netMat.alphaTest,depth:netDepth.alphaTest,mask:netDepth.alphaMap===netMat.alphaMap};
- return {shots,trace,cams,cameras,rates,net,bootTriangles:group.count/3}
+ return {fx,shots,trace,cams,cameras,rates,net,bootTriangles:group.count/3}
 
 }
 }
@@ -144,6 +151,7 @@ await p.waitForFunction(()=>document.querySelector('#lightSel').dataset.sky)
 const data=await p.evaluate(()=>{tiro.init();return tiro.measure()})
 fs.writeFileSync(dir+'mediciones.json',JSON.stringify(data,null,1))
 assert.ok(data.net.mask&&data.net.color===data.net.depth&&data.net.depth>0)
+assert.ok(data.fx.count>0&&data.fx.match&&data.fx.mark)
 assert.equal(data.shots.length,27)
 for(const s of data.shots){
  assert.equal(s.state,'flight')

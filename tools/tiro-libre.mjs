@@ -17,7 +17,7 @@ export function buildFreeKick(options){
     .replace('modelAssetPath:MODEL',"modelAssetPath:asset('models/pose.task')")
   if(!code.includes('await poseFiles()')||!code.includes("asset('models/pose.task')"))
     throw Error('Revisar el cargador de cámara de Tiro Libre')
-  const extras=['kloppenheim_02_puresky_1k.hdr','belfast_sunset_puresky_1k.hdr','kloofendal_48d_partly_cloudy_puresky_1k.hdr',
+  const extras=['cancha-tl.png','tribuna-tl.png','retratos-tl.png','kloppenheim_02_puresky_1k.hdr','belfast_sunset_puresky_1k.hdr','kloofendal_48d_partly_cloudy_puresky_1k.hdr',
     'kloppenheim_02_puresky_2k.hdr','belfast_sunset_puresky_2k.hdr','kloofendal_48d_partly_cloudy_puresky_2k.hdr',
     'concrete_wall_008_rough_1k.jpg','corrugated_iron_02_diff_1k.jpg','corrugated_iron_02_rough_1k.jpg',
     'concrete_wall_008_diff_1k.jpg','concrete_wall_008_nor_gl_1k.jpg','corrugated_iron_02_nor_gl_1k.jpg']

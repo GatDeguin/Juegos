@@ -20,7 +20,9 @@ Con **T** mostrá u ocultá la trayectoria. La guía celeste tiene en cuenta el 
 
 **H** alterna entre la transmisión y las ayudas. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás. Mientras aparece el resultado, tocá **Ver jugada** o pulsá **L** para repetir el tiro. Para saltar la repetición, usá **Continuar** o **Enter**. Al terminar la ronda, **Enter** inicia otra.
 
-Con **I** o **Ajustes → Guardar foto sin ayudas** descargás un PNG de la vista actual. El archivo incluye solo el estadio y la acción. Su nombre indica la cámara, la calidad, la resolución, el campo visual vertical y el multiplicador de exposición. Para comparar tomas con la misma calidad, elegila en Ajustes antes de patear. Podés sacar fotos en pausa y durante la repetición.
+Con **I** o **Ajustes → Guardar foto sin ayudas** descargás un PNG de la vista actual. El archivo incluye solo el estadio y la acción. Su nombre indica la cámara, la calidad, la resolución, el campo visual vertical y el multiplicador de exposición. Para comparar tomas con la misma calidad, elegila en Ajustes antes de patear. Podés sacar fotos en pausa y durante la repetición. El bloque de texto **TiroLibre** del PNG guarda la posición y orientación de la cámara, el foco, el estado del tiro, la pelota, el viento y la iluminación. No incluye video ni datos de seguimiento corporal. En **Ajustes** podés volver a activar **Ajustar calidad al rendimiento**.
+
+En esta versión, la repetición recupera la posición de las partículas, las pisadas, la marca de la pelota, la reacción del público y los flashes. El estadio y los jugadores se renderizan en 3D. Las texturas del césped, los retratos y los espectadores incluyen ilustraciones generadas para este juego.
 
 En **Ajustes** podés elegir el día, el atardecer o la noche. El césped húmedo reduce el pique y favorece el deslizamiento. Hay tres modalidades.
 
@@ -76,7 +78,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.7.0/Juegos-2.7.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.8.0/Juegos-2.8.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -92,7 +94,7 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, las tres técnicas de remate, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las seis cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, el efecto, los piques, las atajadas, los postes, la red y la línea de gol sin depender del navegador.
+Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, las tres técnicas de remate, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las seis cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, el efecto, los piques, las atajadas, los postes, la red y la línea de gol sin depender del navegador. Después de compilar, `node tools/test-tiro-realismo.mjs` mide los contactos con la pelota en el navegador, prueba los encuadres y verifica que se recuperen las partículas en la repetición.
 
 `node tools/test-tiro-realismo.mjs` contrasta la superficie del botín con la pelota deformada en 27 tiros. También compara la compresión en cuatro frecuencias de simulación, la máscara de sombra de la red y el encuadre en nueve posiciones y cuatro cámaras. Genera `qa/tiro-realismo/mediciones.json`.
 

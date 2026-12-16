@@ -41,7 +41,7 @@ function model(index){
  geo.computeVertexNormals()
  return geo
 }
-export function fans(scene,material,uniforms,people,seats){
+export function fans(scene,material,uniforms,people,seats,atlas){
  let seed=394279
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const choose=a=>a[Math.floor(rand()*a.length)]
@@ -70,9 +70,26 @@ export function fans(scene,material,uniforms,people,seats){
   .replace('#include <color_vertex>','vColor=vec3(1.);')
   sh.fragmentShader='varying vec3 tint;\n'+sh.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=tint;')
  }
- const bins=new Map(),figures=[0,1,2,3].map(model)
+ const bins=new Map(),figures=[0,1,2].map(model),blocks=new Map()
+ const prevSeat=new Map()
  for(const o of people){
-  const index=o.r<8?(rand()<.14?2:rand()<.47?0:1):3
+  const aisle=Math.floor((o.p.x+o.p.z)*.085)
+  const energy=.5+.5*sinSector(aisle,o.r)
+  if(atlas&&rand()<.986-.016*energy){
+   const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23)].join('/')
+   const block=blocks.get(sector)||[]
+   const near=prevSeat.get(o.yaw)||[]
+   const blue=[0,1,3,7,8,16,18,19,20,22,23],neutral=[2,4,5,6,9,10,11,12,13,14,15,17,21]
+   let id=0
+   for(let t=0;t<9;t++){
+    id=choose(rand()<.25+.49*energy?blue:neutral)
+    if(!near.includes(id))break
+   }
+   near.push(id);if(near.length>10)near.shift();prevSeat.set(o.yaw,near)
+   block.push({...o,id});blocks.set(sector,block)
+   continue
+  }
+  const index=rand()<.47?0:1
   const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/29),index].join('-')
   if(!bins.has(sector))bins.set(sector,{index,group:[]})
   bins.get(sector).group.push(o)
@@ -98,6 +115,7 @@ export function fans(scene,material,uniforms,people,seats){
   crowd.userData.noAO=true;crowd.computeBoundingSphere();crowd.boundingSphere.radius+=1
   scene.add(crowd)
  }
+ if(atlas) terrace(scene,blocks,atlas,rand,uniforms)
  const chairs=seats.concat(people.filter(o=>o.r<8))
  const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.64}),chairs.length*3)
  let i=0
@@ -110,4 +128,58 @@ export function fans(scene,material,uniforms,people,seats){
   }
  }
  scene.add(batch)
+}
+// Volumen por asiento. Los perfiles incluyen espalda, pecho, cuello y cara.
+// Las UV corresponden a los 24 retratos y las piernas quedan detrás de la fila inferior.
+function sinSector(k,r){return Math.sin(k*1.87+Math.floor(r/5)*.92)}
+function terrace(scene,blocks,atlas,rand,uniforms){
+ const profile=[[-.02,.314,.085],[.135,.28,.105],[.315,.201,.108],[.467,.19,.104],[.551,.149,.064],[.594,.177,.071],[.641,.213,.091],[.704,.17,.074],[.789,.102,.07],[.841,.044,.02]]
+ const points=[],uv=[],indices=[],count=8
+ for(let j=0;j<profile.length;j++){
+  const [h,z,lobe]=profile[j]
+  for(let i=0;i<=count;i++){
+   const u=i/count,x=(u-.5)*.558,face=j>4,curve=1-Math.sqrt(Math.max(0,1-(2*u-1)**2))
+   const nose=face?Math.max(0,1-Math.abs(x)*6):0
+   const knees=j<2?.063*Math.cos(x*24+Math.PI):0
+   points.push(x,.411+h,z-lobe*curve+.036*nose+knees)
+   uv.push(.019+.962*u,.014+.972*(h+.02)/.861)
+   if(i&&j){const a=points.length/3-1,b=a-count-1;indices.push(b-1,b,a-1,b,a,a-1)}
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setIndex(indices);g.computeVertexNormals()
+ const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
+ mat.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,uniforms)
+  sh.vertexShader='attribute vec4 place; uniform float uE,uT;\n'+sh.vertexShader
+   .replace('#include <uv_vertex>',`#include <uv_vertex>
+    vec2 cell=vec2(mod(place.x,6.),3.-floor(place.x/6.));
+    vMapUv=(vec2(place.y<0.?1.-uv.x:uv.x,uv.y)+cell)/vec2(6.,4.);`)
+   .replace('#include <begin_vertex>',`#include <begin_vertex>
+    float wake=smoothstep(place.z*.64,place.z*.64+.32,uE);
+    float pitch=(.027*sin(uT*(1.+place.z)+place.x)+wake*(place.w-.4)*.24);
+    transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
+    transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
+  sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   diffuseColor.rgb*=.68+.21*vMapUv.y+.16*smoothstep(.12,.8,fract(vMapUv.y*4.));`)
+ }
+ const m=new T.Object3D(),tone=new T.Color()
+ for(const group of blocks.values()){
+  const geo=g.clone(),seated=new T.InstancedMesh(geo,mat,group.length),slots=[]
+  group.forEach(({p,yaw,r,id},i)=>{
+   const h=.85+.24*rand(),jitter=rand()-.5
+   m.position.copy(p);m.position.y+=.35*(1-h);m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.15-.054)
+   m.scale.set(.865+.118*rand(),h,.91+rand()*.13)
+   m.rotation.set(.065*rand()-.027,yaw+jitter*.46,(rand()-.5)*.105,'YXZ');m.updateMatrix()
+   seated.setMatrixAt(i,m.matrix)
+   const l=(.32+.53*rand())*(1-.38*r/32)
+   tone.setRGB(l*(.85+rand()*.24),l*(.92+.09*rand()),l*(.85+.34*rand()))
+   seated.setColorAt(i,tone)
+   slots.push(id,rand()-.5,rand(),rand())
+  })
+  geo.setAttribute('place',new T.InstancedBufferAttribute(new Float32Array(slots),4))
+  seated.userData.noAO=true;seated.computeBoundingSphere();seated.boundingSphere.radius+=.5
+  scene.add(seated)
+ }
 }

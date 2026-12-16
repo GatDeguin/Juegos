@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
 export async function testFreeKick(p,fixture){
@@ -50,6 +51,14 @@ export async function testFreeKick(p,fixture){
   assert.match(photo.suggestedFilename(),/^Tiro-Libre-.+-\d+x\d+-FOV[\d.]+-EVx[\d.]+-\d+\.png$/)
   await photo.saveAs('qa/tl-foto.png')
   assert.equal(await photo.failure(),null)
+  const png=fs.readFileSync(await photo.path())
+  const k=png.indexOf('tEXtTiroLibre\0')
+  assert.ok(k>4)
+  const meta=JSON.parse(png.subarray(k+14,k+4+png.readUInt32BE(k-4)).toString())
+  assert.equal(meta.width,png.readUInt32BE(16))
+  assert.equal(meta.height,png.readUInt32BE(20))
+  assert.equal(meta.wet,true)
+  assert.ok(meta.fov>0&&meta.exposure>0&&meta.position.length===3&&meta.orientation.length===4)
   assert.equal(await p.inputValue('#vSel'),'juego')
   assert.ok(await p.isChecked('#trajChk'))
   console.log('tl descarga de foto y conservación de ayudas OK')

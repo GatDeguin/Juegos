@@ -10,11 +10,16 @@ const bones=data.bones.map(b=>V(-b.h[0],b.h[1],-b.h[2]))
 const lens=document.createElement('canvas')
 lens.width=lens.height=256
 const ctx=lens.getContext('2d'),pigment=ctx.createRadialGradient(128,128,0,128,128,128)
-for(const [stop,color] of [[0,'#0a0908'],[.14,'#15110e'],[.17,'#ac7943'],[.3,'#573d29'],[.39,'#281814'],[.42,'#cbbdbc'],[.62,'#ece0ce'],[1,'#956d65']])pigment.addColorStop(stop,color)
+for(const [stop,color] of [[0,'#0a0908'],[.16,'#15110e'],[.17,'#ac7943'],[.3,'#573d29'],[.39,'#281814'],[.42,'#cbbdbc'],[.62,'#ece0ce'],[1,'#956d65']])pigment.addColorStop(stop,color)
 ctx.fillStyle=pigment;ctx.fillRect(0,0,256,256)
+for(let i=0;i<136;i++){
+ const a=i*PI/68,r=22+5*sin(i*19.2)
+ ctx.strokeStyle=i%3?'#2a171349':'#c49d6736'
+ ctx.beginPath();ctx.moveTo(128+r*cos(a),128+r*sin(a));ctx.lineTo(128+49*cos(a),128+49*sin(a));ctx.stroke()
+}
 const eyeTexture=new T.CanvasTexture(lens)
 eyeTexture.colorSpace=T.SRGBColorSpace
-export const iris=new T.MeshPhysicalMaterial({map:eyeTexture,color:0xefe4de,roughness:.32,clearcoat:.38,clearcoatRoughness:.18})
+export const iris=new T.MeshPhysicalMaterial({map:eyeTexture,color:0xbcafa3,roughness:.38,clearcoat:.32,clearcoatRoughness:.26})
 export const lashes=new T.MeshStandardMaterial({color:0x493427,roughness:.77,transparent:true,opacity:.54,depthWrite:false,side:T.DoubleSide})
 export const studs=new T.MeshStandardMaterial({color:0xe6edf3,metalness:.18,roughness:.44,vertexColors:true})
 
@@ -76,6 +81,7 @@ const tint=(a,t)=>a.map((v,i)=>clamp((v/[214,159,129][i])**2.05*t,.11,1.6))
 export function athlete(B,opt){
  const {remap,axis}=limbMap(B),body=new Surface(),head=new Surface(),chest=new Surface()
  const variant=opt.variant||0,g=opt.g||1,thin=variant%3*.012
+ const faceUV=[]
  const blue=[.06,.38,.65],white=[.87,.92,.96]
  function mapped(p,b){
   const seg=axis.get(b)
@@ -90,13 +96,14 @@ export function athlete(B,opt){
   return V(p.x*((.936+thin)*g*(1-upper)+(.94+.025*(variant%4))*upper),sy,(p.z+.023+.027*upper)*(.92+.05*g))
  }
  for(const {name,p,c,ix,si,sw,uv} of raw){
-  const face=name==='eyes'||name==='hair'||name==='lash',jersey=name==='shirt',pants=name==='shorts'
+  const face=name==='eyes'||name==='hair'||name==='lash',jersey=name==='shirt'
+  if(name==='shorts')continue
   const rec=[],ids=new Map()
   for(let i=0;i<p.length/3;i++){
    const src=V(-p[3*i],p[3*i+1],-p[3*i+2]),x=abs(src.x),y=src.y,z=src.z,dominant=si[i*4]
    let cut=false
    if(name==='skin'){
-    if(y<.373||x<.238&&y>.734&&y<1.081)cut=true
+    if(y<.745||x<.24&&y<1.09)cut=true
     if(x>.34&&y>.82){
      const a=axis.get(src.x<0?10:14)
      if(src.clone().sub(a.from).dot(a.d)>bones[src.x<0?11:15].distanceTo(a.from)-.012)cut=true
@@ -122,25 +129,31 @@ export function athlete(B,opt){
     const brow=exp(-((x-.033)**2/.00063+(y-1.744)**2/.00025))*smooth(-z,.105,.135)
     if(name==='skin'){
      v.x*=1+jaw*(.024*(variant%5)-.014);v.z+=jaw*thin*.52
+     const morph=(variant%5)-2
+     v.x*=1+.037*morph*jaw+.041*sin(variant*2.23)*smooth(y,1.625,1.66)
+     v.z+=.0045*sin(variant+1)*jaw
+     v.x*=1-.044*smooth(y,1.735,1.785)
+     if(y>1.716)v.y-=.00067*eye
+     if(y>1.75)v.y-=.004*smooth(y,1.75,1.79)
      const lip=mouth*exp(-(((y-1.637)/.006)**2))
      tone=tint(rgb,1-.11*jaw*(variant%4));tone[1]*=1-.32*lip;tone[2]*=1-.2*lip
      const cheek=exp(-(((x-.054)/.029)**2+((y-1.679)/.028)**2))*smooth(-z,.058,.128)
      const beard=jaw*(.05+.018*(variant%4))*(.6+.4*sin(1720*x+1231*z))
      v.x*=1+cheek*((variant%3)-1)*.048
      v.y-=.002*cheek*src.x/.065
-     tone=tone.map((n,i)=>n*(1-.125*brow-.115*eye-beard+(i===0?.055:-.062)*cheek))
+     tone=tone.map((n,i)=>n*(1-.03*brow-.058*eye-beard*.28+(i===0?.055:-.062)*cheek))
     }
     if(name==='hair'){
      mat=6;const crest=smooth(y,1.70,1.81)
-     v.y+=crest*(variant%4)*.007;v.x+=crest*thin*.46
+     v.y+=crest*(.002+.006*(variant%4))+.003*sin(130*x+variant)*crest;v.x*=1.038+.024*crest;v.z-=.001*crest
      const temple=smooth(abs(src.x),.042,.081)
      v.y+=.003*sin(77*src.x+variant)*smooth(-src.z,.031,.105)+.006*temple*smooth(y,1.7,1.76)
-     const shade=.76+.74*rgb[0]/58+.27*sin(x*1080+z*370)
+     const shade=.39+.42*rgb[0]/58+.27*sin(x*1080+z*370)
      tone=[shade,shade,shade];u=src.x*2+src.z*1.25;vt=y*.4+src.z
     }
     if(name==='eyes'){mat=8;u=.5+(src.x-Math.sign(src.x)*.0304)/.0315;vt=.5+(y-1.718)/.031}
     if(name==='lash'){mat=9;v.z+=.0005}
-    const eyelid=name==='eyes'?0:(y>1.716?-.0155:.006)*eye
+    const eyelid=name==='eyes'?0:(y>1.716?-.0118:.005)*eye
     m=[[0,eyelid,-eye*.003],[Math.sign(src.x)*mouth*.008,-jaw*.012+(y>1.639?.003:-.007)*mouth+mouth*src.x*.072,-.002*jaw],[0,-.006*brow+.002*eye,-.001*brow]]
    }else if(name==='skin'){
     tone=tint(rgb,.99)
@@ -149,30 +162,42 @@ export function athlete(B,opt){
      v.x=side*.1+(v.x-side*.1)*shrink;v.z*=shrink
     }
     if(x>.255&&opt.long){mat=1;tone=[1,1,1]}
-   }else if(jersey||pants){
-    mat=jersey?(x>.213&&y<1.502?1:0):2
-    const wave=.0041*sin(63*y+27*src.x)*sin(47*src.x-4*y)+.002*cos(118*y+50*z)
-    if(jersey){
-     const sleeve=dominant===9||dominant===13,edge=smooth(1.3-y,.04,.25)
-     v.z*=1.07+.1*edge;v.x*=sleeve?1.012:1.045;v.z+=wave*1.3;v.y+=wave*.43
-     if(y<1.051)v.y-=.009
-     if(y>1.49&&x<.137){
-      const d=Math.hypot(v.x/.102,(v.z+.015)/.079)
-      const tuck=1-smooth(d,.8,1.18)
-      v.y-=.004+.018*tuck
-      tone=[.9,.9,.9]
+   }else if(jersey){
+    mat=x>.213&&y<1.502?1:0
+    const wave=.005*sin(63*y+27*src.x+variant)*sin(47*src.x-4*y)+.0016*cos(118*y+50*z)+.0012*cos(71*y-35*src.x+variant)
+    const sleeve=dominant===9||dominant===13,edge=smooth(1.3-y,.04,.25)
+    v.z*=1.07+.1*edge;v.x*=sleeve?1.012:1.045;v.z+=wave*1.4;v.y+=wave*.43
+    const tension=smooth(y,1.02,1.11)*(1-smooth(y,1.31,1.47))
+    v.z+=.005*sin(y*78+17*src.x+sin(31*src.x+variant))*tension
+    v.x+=.004*cos(y*58+36*v.z+variant)*tension
+    if(y<1.095){
+     const tuck=1-smooth(y,1.012,1.092)
+     v.x*=1-.071*tuck;v.z*=1-.093*tuck
+     const lock=1-smooth(y,1.04,1.111)
+     v.y+=(.943+.002*sin(43*src.x)-v.y)*lock
+     if(lock>.15){
+      const a=Math.atan2(v.x,v.z-.012),t=smooth(lock,.15,.96)
+      v.x+=(.156*sin(a)-v.x)*t
+      v.z+=(.012+.09*cos(a)-v.z)*t
      }
-     u=.5+Math.atan2(src.x,z+.02)/(2*PI);vt=(v.y-.85)/.7
-     const shade=(1+wave*12)*(y<1.015?.8:1)*tone[0]
-     tone=[shade,shade,shade]
-    }else{
-     const width=clamp((1.02-y)*5,0,1)
-     v.z*=1.12;v.x*=1.04;v.z+=wave;v.y+=.055*width
-     const stripe=x>.192&&z<.045&&z>-.043
-     tone=stripe?[1.4,1.55,1.65]:[1+wave*10,1+wave*10,1+wave*10]
+     if(lock>.65){bi.splice(0,4,0,15,0,0);pw.splice(0,4,.97,.03,0,0)}
     }
+    if(x>.135&&y>1.35)v.y-=(.068+.005*(variant%3))*smooth(x,.135,.285)*smooth(y,1.35,1.51)
+    if(x>.21&&y>1.21&&y<1.45){const b=smooth(x,.21,.275);v.x-=Math.sign(src.x)*.028*b;v.z*=1-.27*b}
+    if(y>1.483&&x<.137){
+     const d=Math.hypot(v.x/.102,(v.z+.015)/.079)
+     const tuck=1-smooth(d,.8,1.18)
+     v.y-=.004+.024*tuck
+     tone=[.9,.9,.9]
+    }
+    u=.5+Math.atan2(src.x,z+.02)/(2*PI);vt=(v.y-.85)/.7
+    const shade=(1+wave*19+.093*tension*sin(y*56+25*src.x+sin(31*src.x+variant)))*(y<1.015?.8:1)*tone[0]
+    tone=[shade,shade,shade]
    }
-   rec.push({v,bi,pw,u,vt,tone,m,h,mat,cut})
+   const front=smooth(-z,.058,.118)*(1-smooth(x,.056,.075))*smooth(y,1.58,1.616)*(1-smooth(y,1.781,1.81))
+   const eyeZone=exp(-(((x-.032)/.018)**4+((y-1.717)/.009)**4))
+   const projection=[.5+src.x*5.12,.38+(1.717-y)*(y>1.718?4.93:4.38),front*(1-eyeZone)]
+   rec.push({v,bi,pw,u,vt,tone,m,h,mat,cut,projection})
   }
   if(name==='hair'){
    const edges=new Map(),adj=rec.map(()=>[])
@@ -194,14 +219,14 @@ export function athlete(B,opt){
    for(let i=0;i<ix.length;i+=3){
     const a=rec[ix[i]].v,b=rec[ix[i+1]].v,c=rec[ix[i+2]].v
     const area=V().subVectors(c,a).cross(V().subVectors(b,a)).length()
-    const amount=Math.min(11,Math.round(area*(variant<2?40000:11000)))
+    const amount=Math.min(18,Math.round(area*(variant<2?76000:24000)))
     for(let j=0;j<amount;j++){
      const p=a.clone().lerp(b,dice()).lerp(c,1-Math.sqrt(dice()))
-     const n=p.clone().sub(center).normalize(),dir=V(.18*(variant%3-1)+.36*(dice()-.5),-.57,.76)
+     const n=p.clone().sub(center).normalize(),dir=V(.18*(variant%3-1)+.36*(dice()-.5),-.29+variant%2*.49,.76)
      dir.addScaledVector(n,-dir.dot(n)).normalize()
      const high=smooth(p.y,1.67,1.78),side=V().crossVectors(n,dir).setLength(.00045+.0011*dice())
-     const tip=p.clone().addScaledVector(n,.0013+high*.005*dice()).addScaledVector(dir,.002+high*(.003+.009*dice()))
-     const shade=.5+1.8*dice(),col=[shade,shade,shade]
+     const tip=p.clone().addScaledVector(n,.0013+high*(.013+.005*cos(variant))*dice()).addScaledVector(dir,.002+high*(.003+.009*dice()))
+     const shade=.28+1.95*dice(),col=[shade,shade,shade]
      const k=head.vertex(p.clone().sub(side),bone,w,0,0,col)
      head.vertex(p.clone().add(side),bone,w,.03,0,col)
      head.vertex(tip,bone,w,.015,.1,col)
@@ -212,7 +237,8 @@ export function athlete(B,opt){
   const id=(i,isHead,seam,torso)=>{
    const key=i*8+2*Number(isHead)+Number(seam)+4*Number(torso);if(ids.has(key))return ids.get(key)
    const it=rec[i],o=isHead?head:torso?chest:body
-   const k=o.vertex(it.v,it.bi,it.pw,it.u+(seam?1:0),it.vt,it.tone,it.m);ids.set(key,k);return k
+   const k=o.vertex(it.v,it.bi,it.pw,it.u+(seam?1:0),it.vt,it.tone,it.m);if(isHead&&it.mat===3)faceUV[k]=it.projection
+   ids.set(key,k);return k
   }
   for(let i=0;i<ix.length;i+=3){
    const t=[ix[i],ix[i+1],ix[i+2]],a=rec[t[0]],b=rec[t[1]],c=rec[t[2]]
@@ -224,13 +250,74 @@ export function athlete(B,opt){
    o.groups[mat].push(...t.map(j=>id(j,h,seam&&rec[j].u<.5,torso)))
   }
  }
+ // Cada pernera se une a su media cintura. Las dos comparten la costura central
+ // por encima de la entrepierna y reciben pesos independientes en el ruedo.
+ for(const s of [-1,1]){
+  const arc=32,n=48,thigh=s===1?6:3
+  const rows=[
+   [.641,.081,.082],[.622,.087,.089],[.622,.09,.093],[.626,.091,.094],[.631,.09,.094],
+   [.651,.09,.093],[.677,.091,.095],[.708,.092,.099],[.734,.094,.104],[.756,.095,.108],
+   [.779,.098,.113],[.803,.099,.118],[.833,.099,.122],[.864,.097,.122],[.891,.095,.119],
+   [.919,.092,.116],[.939,.09,.112],[.944,.089,.111],[.959,.087,.109],[.964,.084,.104],[.957,.065,.071]]
+  let prev
+  rows.forEach(([y,w,d],j)=>{
+   const join=smooth(y,.735,.833),power=1-smooth(y,.691,.833)
+   const ring=[]
+   for(let i=0;i<(join===1?arc+1:n);i++){
+    const t=i*PI*2/n-PI/6,theta=PI*Math.min(1,i/arc)
+    const fold=.0042*sin((5+variant%3)*t+variant+12*y)+.0021*cos(16*t+23*y)+.0033*sin(62*y+4*t+s*variant)
+    const bottom=1-smooth(y,.65,.83),lip=(1-join)*(.004*cos(t*2-.6+variant)+.003*sin(4*t+variant))
+    const qx=(.101+(w+fold)*sin(t))*(1-join)+2*w*sin(theta)*join
+    const qz=-(d+fold*(1-join*.6))*(cos(t)*(1-join)+cos(theta)*join)
+    const pt=V(s*qx,y+lip+.011*bottom*(variant%3-1),qz-.018*bottom+.007*join)
+    if(join===1&&(i===0||i===arc))pt.z=(i===0?-d:d)+.012
+    const grain=1+.085*cos(9*t-variant)*bottom+fold*16
+    const tone=(i>arc?.62:1)*(j<2?.31:j===3?.76:j===17?.63:1)*grain
+    const trim=i===15||i===17
+    const a=body.vertex(pt,[thigh,0,0,0],[power,1-power,0,0],i/n,y*3,trim?[tone*.79,tone,1.43*tone]:[tone,tone,tone])
+    ring.push(a)
+   }
+   if(prev)for(let i=0;i<(join===1?arc:n);i++){
+    const k=(i+1)%n,a=prev[i],b=prev[k],c=ring[i],d=ring[k]
+    if(s>0)body.groups[2].push(a,c,b,b,c,d)
+    else body.groups[2].push(a,b,c,b,d,c)
+   }
+   prev=ring
+  })
+ }
  for(const s of [-1,1]){
   const x=s*.1,shin=s<0?4:7,foot=shin+1,hand=s<0?11:14
-  const knit=(j,i)=>Array(3).fill((j<2?.58:j===8?.77:1)*(i%2?.93:1))
-  body.section([[.044,x,.039,.043],[.09,x,.039,.043],[.127,x,.036,.04],[.18,x,.039,.043],[.251,x,.053,.057],[.31,x,.061,.068],[.365,x,.058,.067,-.009],[.402,x,.056,.061,-.014],[.418,x,.056,.061,-.014],[.424,x,.057,.062,-.014],[.432,x,.056,.06,-.014],[.434,x,.042,.045,-.014]],shin,4,32,false,knit)
+  // Rótula sobre el eje de flexión. Dos pesos continuos desde la caña hasta el muslo.
+  const leg=[[.384,.034,.034,-.014],[.415,.045,.05,-.016],[.438,.047,.051,-.016],[.46,.052,.055,-.017],[.484,.055,.061,-.017],[.506,.054,.058,-.015],[.534,.056,.061,-.013],[.568,.062,.067,-.011],[.61,.069,.076,-.009],[.655,.075,.081,-.006],[.677,.047,.051,.003],[.69,.012,.019,.008]]
+  const n=40
+  const profile=leg.slice()
+  for(let i=leg.length-3;i>1;i--){
+   const [a,b,c,d]=profile.slice(i-2,i+2)
+   leg.splice(i,0,b.map((v,j)=>(9*v+9*c[j]-a[j]-d[j])/16))
+  }
+  leg.forEach(([y,w,d,z],j)=>{
+   const t=smooth(y,.438,.539)
+   for(let i=0;i<n;i++){
+    const a=i*2*PI/n,knee=exp(-(((y-.485)/.032)**2)),wide=1+.029*((variant%4)-1)
+    const enter=smooth(y,.569,.677)
+    const q=V(x+.009*s*enter+sin(a)*w*wide*(1-.34*enter)+.004*s*knee,y,z-.011*enter+cos(a)*d*(1-.42*enter)-.008*knee*Math.max(-cos(a),0)**6)
+    q.x+=s*(.004*exp(-(((y-.514)/.019)**2))-.004*knee*cos(a)**2)
+    q.z+=.006*sin(2*a+.72*s)*knee
+    const shade=(.77+.09*cos(a*2+y*28)+.057*sin(a*4+y*58+variant))*(1-.42*smooth(y,.584,.679))
+    const k=body.vertex(q,[shin-1,shin,0,0],[t,1-t,0,0],i/n,y*3,[shade,shade*(1-.102*knee),shade*(1-.096*knee)])
+    if(j){const e=k+(i===n-1?1-n:1);body.groups[3].push(k-n,e-n,k,e-n,e,k)}
+   }
+  })
+  const knit=(j,i)=>Array(3).fill((j<2?.48:j===8?.43:j===10?.58:1)*(i%2?.86:1))
+  body.section([[.044,x,.039,.043],[.09,x,.039,.043],[.127,x,.036,.04],[.18,x,.039,.043],[.251,x,.053,.057],[.31,x,.061,.068],[.365,x,.058,.067,-.009],[.402,x,.056,.061,-.014],[.418,x,.056,.061,-.014],[.424,x,.057,.062,-.014],[.432,x,.056,.06,-.014],[.434,x,.048,.054,-.014],[.428,x,.043,.045,-.014]],shin,4,32,false,knit)
   const boot=[[.066,x,.002,.002,.052],[.061,x,.026,.036,.054],[.043,x,.038,.045,.06],[.008,x,.044,.052,.067],[-.034,x,.045,.049,.064],[-.077,x,.045,.039,.053],[-.121,x,.051,.029,.044],[-.155,x-.003*s,.05,.026,.041],[-.188,x-.009*s,.044,.023,.04],[-.21,x-.015*s,.028,.017,.04],[-.22,x-.018*s,.003,.003,.04]]
-  body.section(boot,foot,5,26,true,(j,i,t)=>Array(3).fill((j===2?1.34:.96)*(.92+.08*cos(9*t))))
-  body.section(boot.map(([z,x,r],i)=>[z*.98,x,r*.95,i===0||i===10?.002:.008,.018+(i>=8?.006*(i-8):0)]),foot,10,24,true,()=>variant%2?blue:white)
+  body.section(boot,foot,5,26,true,(j,i,t)=>Array(3).fill((j===2?1.5:.94)*(.84+.3*cos(9*t)+.14*cos(21*t+j*1.8))))
+  // Costuras en relieve sobre los paneles de puntera y bandas del talón.
+  for(const [j,rise] of [[3,.001],[6,.002],[7,.001],[8,.001]]){
+   const [z,c,wx,wy,cy]=boot[j]
+   body.section([.0014,0,-.0014].map((dz,f)=>[z+dz,c,wx+(f===1?rise:-.0006),wy+(f===1?rise:-.0006),cy]),foot,10,26,true,()=>[.12,.17,.19])
+  }
+  body.section(boot.map(([z,x,r],i)=>[z*.98,x,r*.95,i===0||i===10?.002:.008,.018+(i>=8?.006*(i-8):0)]),foot,10,24,true,(j,i)=>Array(3).fill((variant%2?.21:.59)*(.65+.26*sin(j*4+i*.83))))
   for(const z of [.038,-.012,-.112,-.159,-.185])for(const a of [-1,1]){
    const b=x+(z<-.18?-.009*s:0)+a*(z<-.18?.02:.025)
    body.section([[.001,b,.001,.001,z],[.002,b,.006,.007,z],[.015,b,.009,.011,z],[.021,b,.01,.011,z]],foot,10,9,false,()=>[.125,.19,.19])
@@ -240,22 +327,45 @@ export function athlete(B,opt){
   for(let j=0;j<5;j++){
    const thumb=j===4,k=20+(s>0?5:0)+j,L=[.073,.081,.075,.06,.062][j]*pad
    const z=(thumb?-.036:(j-1.5)*.021)*pad,y=thumb?.887:.853
-   const rows=[1,.92,.82,.67,.5,.36,.19,0].map((f,i)=>{
-    const d=[.001,.007,.008,.008,.009,.009,.01,.011][i]*pad*(thumb?1.26:1)
-    return [y-f*L,h-s*(thumb?.011+.023*f:.003+.012*f*f),d,d*1.06,z+f*(thumb?-.029:(j-1.6)*.004)]
+   const rows=[1,.978,.937,.877,.73,.6,.52,.43,.36,.19,0].map((f,i)=>{
+    const d=[.0015,.0055,.0071,.0076,.007,.0083,.0085,.008,.0082,.009,.0104][i]*pad*(thumb?1.26:1)
+    return [y-f*L,h-s*(thumb?.011+.023*f:.001+.009*f*f+(.034+.009*j)*Math.max(0,f-.38)**2*2),d,d*1.09,z+f*(thumb?-.029:(j-1.6)*(.002+.002*sin(variant+j)))]
    })
-   body.section(rows,k,mt,10,false,(r,i)=>opt.glove?(r<2||i<4?white:[.46,.73,.72]):Array(3).fill(r===4?.79:1))
+   body.section(rows,k,mt,10,false,(r,i)=>opt.glove?(r<2||i<4?white:[.17,.31,.4]):Array(3).fill(r===4?.79:1))
    if(opt.glove&&!thumb)body.section(rows.slice(2).map(([y,h,r,d,z])=>[y,h+s*r*.77,r*.45,d*.85,z]),k,10,8,false,()=>blue)
+  }
+  if(opt.glove){
+   for(const dir of [-1,1])for(let j=0;j<3;j++){
+    const y=.854+j*.018,d=h+dir*.023*pad
+    body.section([[y,d,.004,.035],[y+.007,d,.006,.042],[y+.014,d,.003,.04]],hand,10,14,false,()=>dir*s>0?(j===2?blue:[.43,.57,.74]):[.7,.68,.61])
+   }
   }
   if(opt.glove||s<0)body.section([[.902,h,.026*pad,.033*pad],[.905,h,.03*pad,.037*pad],[.931,h-.002*s,.03*pad,.037*pad],[.936,h-.003*s,.027*pad,.034*pad]],hand,10,20,false,()=>opt.glove?blue:white)
  }
-  // Cuello acanalado cerrado. Sus vértices acompañan el giro de los hombros.
+ // Manga con dobladillo en el eje de cada húmero. El brazo arrastra la bocamanga
+ // y el hombro conserva la transición con la clavícula cuando se eleva el codo.
+ for(const s of [-1,1]){
+  const key=s<0?'l':'r',idx=s<0?9:12,base=B[key+'s'],along=B[key+'e'].clone().sub(base).normalize()
+  const across=V().crossVectors(V(0,0,1),along).normalize(),back=V().crossVectors(along,across)
+  const length=.202+.009*(variant%3),n=36
+  const rows=[[length-.009,.054,.24],[length,.067,.52],[length-.003,.071,1],[length-.012,.072,.58],[length-.018,.073,.89],[length-.021,.073,.48],[.156,.073,.96],[.117,.074,1],[.084,.077,.91],[.045,.079,1],[.016,.079,1],[-.008,.074,1],[-.031,.059,1],[-.046,.034,1],[-.051,.012,1]]
+  for(const [j,[u,w,sat]] of rows.entries())for(let i=0;i<n;i++){
+   const a=i*2*PI/n,wrinkle=.003*sin(7*a+32*u+variant)+.0018*cos(14*a-13*u)
+   const radius=(w+wrinkle)*(.54+.4*g)*(.9+.1*smooth(u,.01,.137)),amount=.21+.79*smooth(u,-.02,.126)
+   const p=base.clone().addScaledVector(along,u+.0024*cos(4*a)).addScaledVector(across,sin(a)*radius).addScaledVector(back,cos(a)*radius*1.075)
+   p.x-=s*.027*(1-smooth(u,.014,.14));p.y-=.005*(1-smooth(u,.018,.122))
+   const c=sat*(.89+19*wrinkle+.129*sin(a)*s)
+   const k=chest.vertex(p,[idx,1,0,0],[amount,1-amount,0,0],i/n,j*.063,[c,c,c])
+   if(j){const e=k+(i===n-1?1-n:1);chest.groups[1].push(k-n,e-n,k,e-n,e,k)}
+  }
+ }
+ // Cuello acanalado cerrado. Sus vértices acompañan el giro de los hombros.
  const collarStart=chest.v.length/3,N=56
- const rows=[[.113,.09,1.501],[.102,.079,1.519],[.092,.071,1.528],[.081,.064,1.533],[.064,.05,1.525]]
+ const rows=[[.101,.079,1.503],[.093,.076,1.517],[.087,.07,1.522],[.081,.064,1.524],[.064,.05,1.519]]
  for(const [k,[rx,rz,y]] of rows.entries()){
   for(let i=0;i<N;i++){
    const a=i*2*PI/N,frontal=.5-.5*cos(a)
-   const pt=V(rx*sin(a),y+.016*cos(a)-frontal**7*.012,rz*cos(a)-.015)
+   const pt=V(rx*sin(a),y+.011+.014*cos(a)-frontal**7*.009,rz*cos(a)-.015)
    const col=k===2?[.92,.95,.98]:k===0?[.38,.48,.55]:[.07,.16,.24]
    chest.vertex(pt,[1,15,0,0],[.92,.08,0,0],i/N,k*.05,col)
    if(k){
@@ -270,9 +380,12 @@ export function athlete(B,opt){
  for(let i=0;i<chest.v.length;i+=3){
   const [x,y,z]=chest.v.slice(i,i+3),t=exp(-((y-1.07)**2)/.019)+.67*exp(-((y-1.35)**2)/.009)*smooth(abs(x),.14,.22)
   const air=exp(-((y-1.31)**2)/.027-((x/.187)**4))
-  breath.push(.012*x*air,.004*air,.006*Math.sign(z)*air)
-  fold.push(.002*sin(42*y)*t,.0015*t*cos(41*x),.006*t*sin(65*y+21*x))
+  breath.push(.013*x*air,.003*air,.005*Math.sign(z)*air)
+  fold.push(.002*sin(42*y)*t,.0015*t*cos(41*x),.006*t*sin(65*y+21*x)+.005*sin(38*y+42*abs(x))*smooth(y,1.15,1.36)*smooth(abs(x),.08,.213))
  }
  mesh.morphAttributes.position=[new T.Float32BufferAttribute(fold,3),new T.Float32BufferAttribute(breath,3)]
- return {body:body.done(),head:head.done(true),upper:mesh,variant}
+ const cranial=head.done(true),uvFace=new Float32Array(3*cranial.attributes.position.count)
+ faceUV.forEach((p,i)=>uvFace.set(p,i*3))
+ cranial.setAttribute('ink',new T.BufferAttribute(uvFace,3))
+ return {body:body.done(),head:cranial,upper:mesh,variant}
 }
