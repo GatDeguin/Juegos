@@ -12,7 +12,15 @@
 
 ## Tiro Libre
 
-Con teclado, soltá **Espacio** en la franja verde de la barra. Ajustá el efecto lateral con **Q/E** y la caída con **W/S**. Pulsá **H** para ver las ayudas y **T** para mostrar la trayectoria en esa vista. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás y con **Enter** empezás otra ronda al terminar.
+Apuntá con las **flechas** y mantené **Shift** para afinar la mira. Cargá con **Espacio** y soltá en la zona verde. **Q/E** ajustan el efecto lateral y **W/S** cambian la caída. **R** centra la mira y quita el efecto. **T** abre la vista de juego con la trayectoria prevista y permite ocultarla. La guía incluye el viento y el pique. La precisión de la patada, un tiro con poca rotación o un desvío pueden cambiar el resultado.
+
+**H** alterna entre la transmisión y las ayudas. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás y con **Enter** empezás otra ronda al terminar.
+
+En **Ajustes** podés elegir el día, el atardecer o la noche. El césped húmedo reduce el pique y favorece el deslizamiento. Hay tres modalidades.
+
+- **Ronda** aumenta la dificultad a lo largo de la serie.
+- **Repetir posición** mantiene el punto de tiro, el viento, la mira y el efecto. Probá dos potencias distintas y compará el resultado.
+- **Precisión** suma 100 puntos extra si hacés un gol dentro de la diana dorada.
 
 Con **Jugar con cámara**, dejá espacio libre a tu alrededor y ubicate a unos tres metros de la webcam, con los pies dentro del encuadre. Levantá las dos manos para empezar. Mové una mano para apuntar y hacé el gesto de patear sin pelota. La velocidad del pie controla la potencia. En **Ajustes** podés cambiar la sensibilidad, la dificultad y los tiros por ronda, o volver al teclado.
 
@@ -62,7 +70,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.4.0/Juegos-2.4.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.5.0/Juegos-2.5.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -72,11 +80,11 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los seis HTML autónomos (menú y cinco juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de los juegos deportivos. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` incorpora los recursos del estadio de tenis. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
+`tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de los juegos deportivos. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban las seis cámaras, la carga de potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado.
+Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, las ayudas, las modalidades, las seis cámaras, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica el vuelo, el efecto, los piques, los postes, la red y la línea de gol sin depender del navegador.
 
 Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
 
@@ -92,6 +100,6 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 
 ## Créditos
 
-Tenis POV utiliza mallas de MakeHuman y texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos del estadio](docs/licencias/tenis.txt).
+Tenis POV utiliza mallas de MakeHuman. Tenis POV y Tiro Libre comparten texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos de los estadios](docs/licencias/tenis.txt).
 
 Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. El seguimiento usa MediaPipe Tasks Vision. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.

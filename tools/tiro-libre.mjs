@@ -10,13 +10,16 @@ export function buildFreeKick(options){
     .replace(/<link rel="preconnect"[\s\S]*?<link [^>]*rel="stylesheet">/,'<!--FONTS-->')
     .replace(/<script type="importmap">.*?<\/script>/,'')
   const code=html.slice(start+marker.length,end)
+    .replace(/^const stadiumFile=.*;$/m,"const stadiumFile=name=>asset('tenis/'+name);")
     .replace(/^const (?:MP|MODEL)=.*;$/gm,'')
     .replace(/const vision=await import\([^;]+;const fs=await vision\.FilesetResolver\.forVisionTasks\([^;]+;/,
       'const vision=window.vision;const fs=await poseFiles();')
     .replace('modelAssetPath:MODEL',"modelAssetPath:asset('models/pose.task')")
   if(!code.includes('await poseFiles()')||!code.includes("asset('models/pose.task')"))
     throw Error('Revisar el cargador de cámara de Tiro Libre')
-  buildSport({...options,name:'tiro-libre.html',portable:'Tiro-Libre-Offline.html',
+  const extras=['kloppenheim_02_puresky_1k.hdr','belfast_sunset_puresky_1k.hdr','kloofendal_48d_partly_cloudy_puresky_1k.hdr',
+    'concrete_wall_008_diff_1k.jpg','concrete_wall_008_nor_gl_1k.jpg','corrugated_iron_02_nor_gl_1k.jpg']
+  buildSport({...options,name:'tiro-libre.html',portable:'Tiro-Libre-Offline.html',extras:extras.map(f=>'tenis/'+f),
     fonts:[['Barlow',[500,700]],['Barlow Condensed',[600,800]]],
     head,code,tail:html.slice(end)})
 }

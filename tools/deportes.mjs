@@ -4,7 +4,7 @@ import path from 'node:path'
 const read = file => fs.readFileSync(file,'utf8')
 
 // Both sports use the r160 addons and the local pose detector.
-export function buildSport({modules,esbuild,pack,name,portable,code,fonts,head,tail,stadium=false}){
+export function buildSport({modules,esbuild,pack,name,portable,code,fonts,head,tail,stadium=false,extras=[]}){
   const src = read('src/pose-assets.js')+'\n'+code
   const output = esbuild.buildSync({
     stdin:{contents:src,sourcefile:name+'.js',resolveDir:process.cwd()},
@@ -30,6 +30,7 @@ export function buildSport({modules,esbuild,pack,name,portable,code,fonts,head,t
   if(pack){
     const data={}
     for(const name of ['models/pose.task','vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm'])data[name]=pack[name]
+    for(const file of extras)data[file]=fs.readFileSync('docs/'+file).toString('base64')
     if(stadium)for(const name of fs.readdirSync('docs/tenis')){
       if(/\.(hdr|jpg)$/.test(name))data['tenis/'+name]=fs.readFileSync('docs/tenis/'+name).toString('base64')
     }
