@@ -9,7 +9,13 @@
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 
-## Tenis POV en la versión 2.2
+## Tenis POV en la versión 2.3
+
+El saque ahora termina de armarse durante los 58 milisegundos posteriores al segundo gesto. La pelota y el encordado comparten el punto de contacto. La ayuda corrige la posición de la raqueta dentro del alcance del brazo. Al desactivarla también se ocultan los aros, los destellos y las estelas de golpe.
+
+Pulsá **F** durante el punto para congelar la acción. Elegí teleobjetivo, lateral, tribuna, cámara alta o primera persona. Podés cambiar el jugador, enfocar la pelota o la red y ajustar el obturador. Probá 1/250 s para ver el movimiento o 1/2000 s para examinar el contacto. **Guardar foto** descarga un PNG sin indicadores, dianas ni vista de la webcam. Elegí **Full HD** o **QHD** para exportar a 1920 × 1080 o 2560 × 1440 independientemente del tamaño de la ventana. **Volver al juego** retoma ese instante.
+
+La calidad media y alta incorpora reflejos del estadio y sombras de los focos. La primera carga y los cambios de iluminación pueden tardar mientras la GPU prepara los materiales. Las poses de los dedos se calculan a partir del agarre y del movimiento de la muñeca.
 
 Empezá en **Práctica** con la ayuda activada. Hay cinco series de cuatro pelotas. Seguí el aro con la raqueta y esperá a que se ponga verde. La devolución es automática. La diana dorada cambia en cada serie y vale el doble. Para darle efecto liftado, mové la raqueta de abajo hacia arriba. Para cortar la pelota, hacé el gesto inverso.
 
@@ -49,7 +55,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.2.0/Juegos-2.2.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.3.0/Juegos-2.3.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -64,6 +70,8 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
 Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
+
+Con la edición web compilada, `node tools/test-tenis-realismo.mjs` comprueba 18 saques, golpes durante el intercambio, apoyo del calzado, el programa de sombras y la exportación PNG. Deja las mediciones y las tomas de inspección en `qa/tenis-realismo/`.
 
 Los tres primeros juegos eran archivos HTML con el motor ya empaquetado. Las bases editables se conservan en `src/base/`. El módulo compartido está en `src/story.js`, `src/scene.js` y `src/vision/`. La compilación usa las tomas incluidas en `src/voces/`. El generador opcional `tools/doblaje.py` requiere el entorno local de Supertonic y los pesos de voz del proyecto Laser.
 
