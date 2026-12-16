@@ -55,7 +55,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.3.0/Juegos-2.3.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.3.1/Juegos-2.3.1-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 

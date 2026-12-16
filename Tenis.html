@@ -894,9 +894,32 @@ function updNet(dt){if(!waves.length)return;for(const w of waves)w.t+=dt;while(w
  for(const [g,tp] of[[netG,0],[tapeG,1],[netCable.geometry,2]]){const p=g.attributes.position,b=g.userData.base;for(let i=0;i<p.count;i++){const x=b[i*3],y=b[i*3+1],f=tp?1:clamp(y/.9,0,1);let z=0;for(const w of waves){const d=Math.abs(x-w.x);z+=w.a*Math.exp(-w.t*3.4)*Math.sin(Math.max(0,w.t-d/7.5)*27)*Math.exp(-d*.54)*f*sm((6.4-Math.abs(x))/.44);}p.setZ(i,z+b[i*3+2]);}p.needsUpdate=true;g.computeVertexNormals();if(tp===1){const offset=p.getZ(64);strap.position.z=offset*.5;strap.rotation.x=Math.atan2(offset,.918)}}}
 
 /* ================= ball ================= */
-const ballC=cnv(512,256,(x,w,h)=>{x.fillStyle='#d2ec38';x.fillRect(0,0,w,h);for(let i=0;i<20500;i++){x.strokeStyle=Math.random()<.5?'rgba(255,255,190,.35)':'rgba(120,140,0,.25)';x.lineWidth=.52;const a=Math.random()*w,b=Math.random()*h,t=Math.random()*6.28;x.beginPath();x.moveTo(a,b);x.lineTo(a+Math.cos(t)*4,b+Math.sin(t)*4);x.stroke();}
+const ballC=cnv(512,256,(x,w,h)=>{x.fillStyle='#e4ff08';x.fillRect(0,0,w,h);for(let i=0;i<20500;i++){x.strokeStyle=Math.random()<.5?'rgba(255,255,126,.32)':'rgba(146,171,0,.23)';x.lineWidth=.52;const a=Math.random()*w,b=Math.random()*h,t=Math.random()*6.28;x.beginPath();x.moveTo(a,b);x.lineTo(a+Math.cos(t)*4,b+Math.sin(t)*4);x.stroke();}
  for(const [lw,c] of[[8,'rgba(150,170,90,.7)'],[4,'#f8f8ee']]){x.strokeStyle=c;x.lineWidth=lw;x.beginPath();for(let u=0;u<=w;u+=2){const y=h/2+h*.3*Math.sin(u/w*Math.PI*4);u?x.lineTo(u,y):x.moveTo(u,y);}x.stroke();}});
-const ballMat=phys({map:tex(ballC),normalMap:fuzzN,normalScale:new THREE.Vector2(.27,.27),roughness:.89,emissive:0x90b300,emissiveIntensity:0,sheen:.77,sheenRoughness:.5,sheenColor:new THREE.Color(0xf2ff9a),envMapIntensity:.8});
+const felt={map:tex(ballC),normalMap:fuzzN,normalScale:new THREE.Vector2(.27,.27),roughness:.89,sheen:.55,sheenRoughness:.5,sheenColor:new THREE.Color(0xedff55),envMapIntensity:.8};
+const ballMat=phys(felt),playBallMat=phys(felt);
+// Sólo en primera persona. La pelota de repuesto, las sombras y la cámara de fotos conservan la escala física.
+const ballMinDiameter={value:0},lightFelt=playBallMat.onBeforeCompile;
+playBallMat.customProgramCacheKey=()=>'pelota.enJuego';
+playBallMat.onBeforeCompile=sh=>{
+ lightFelt(sh);
+ sh.uniforms.ballMinDiameter=ballMinDiameter;
+ sh.vertexShader='uniform float ballMinDiameter; varying float farBall;\n'+sh.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
+  vec3 center=modelViewMatrix[3].xyz;
+  float growth=ballMinDiameter*max(0.,-center.z)/(${VR}*projectionMatrix[1][1]);
+  farBall=smoothstep(.32,1.25,growth);
+  gl_Position.xy+=(projectionMatrix*vec4(mvPosition.xyz-center,0.)).xy*max(0.,growth-1.);
+ `);
+ sh.fragmentShader='varying float farBall;\n'+sh.fragmentShader.replace('#include <opaque_fragment>',`
+  // Recuperar el amarillo óptico que comprime AgX en las altas luces. Respetar la costura blanca.
+  float fiber=1.-smoothstep(.05,.80,diffuseColor.b);
+  outgoingLight+=diffuseColor.rgb*(.83+1.65*farBall);
+  outgoingLight.b-=outgoingLight.g*mix(.16,.25,farBall)*fiber;
+  float facing=dot(normalize(vNormal),normalize(vViewPosition));
+  outgoingLight*=mix(1.,.035+.965*smoothstep(.43,.74,facing),farBall);
+  #include <opaque_fragment>
+ `);
+};
 const ballM=mesh(new THREE.SphereGeometry(VR,48,28),ballMat,true,true); const ballG=new THREE.Group(); ballG.add(ballM); scene.add(ballG);
 const SQ={t:9,k:0,ax:new THREE.Vector3(0,1,0)};function squash(x,y,z,k){SQ.t=0;SQ.k=clamp(k,0,1);SQ.ax.set(x,y,z).normalize();ballG.quaternion.setFromUnitVectors(UP,SQ.ax);}
 const streak=new THREE.Mesh(new THREE.CapsuleGeometry(VR*.8,1,4,12),new THREE.MeshBasicMaterial({color:0xeaff8a,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false}));streak.frustumCulled=false;scene.add(streak);
@@ -929,7 +952,7 @@ function knitBall(){
  const P=[],C=[];
  for(let i=0;i<5600;i++){
   const y=1-2*(i+.5)/5600,a=i*2.39996,b=Math.sqrt(1-y*y),k=RB+rnd(.00008,.00066);
-  P.push(b*k*Math.cos(a),y*k,b*k*Math.sin(a));C.push(.71,.87,.25);
+  P.push(b*k*Math.cos(a),y*k,b*k*Math.sin(a));C.push(.82,1,.045);
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
  g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
@@ -2717,6 +2740,8 @@ function render(dt){
  else if(S.mode==='vs'){humans.forEach((p,i)=>{placePOV(camP[i],p,dt,false);views.push({cam:camP[i],x:i*w/2,w:w/2,fov:86+S.fovKick});});}
  else{const p=humans[0];placePOV(camP[0],p,dt,S.mode==='coop');views.push({cam:camP[0],x:0,w,fov:(S.mode==='coop'?72:76)+S.fovKick});}
  const Q=QUAL[S.gfx],pr=renderer.getPixelRatio();
+ ballM.material=views[0].cam===camB?ballMat:playBallMat;
+ ballMinDiameter.value=2*Math.max(.0055,3.1/(h*pr));
  const key=views.map(v=>v.w).join(',')+S.gfx+'@'+pr+':'+w+'x'+h;const T=curT;tiltV=lerp(tiltV,0,.08);$('#vig').style.display=Q.post?'none':'';
  if(Q.post&&key!==compKey){comps.forEach(c=>{for(const pass of c.passes)pass.dispose?.();c.dispose()});comps=views.map(v=>mkComposer(v.w,h,views.length===1&&Q.ao,v.cam));compKey=key;}
  renderer.setScissorTest(views.length>1);
@@ -2927,7 +2952,7 @@ function frame(t){if(S.photoOpen||(!hdr&&S.demo&&S.menu&&!$('#skyMsg').classList
  if(S.phase==='rally'&&S.rally>=8&&!S.demo)S.wave=Math.min(1,S.wave+rdt*.5);else if(S.phase!=='rally')S.wave=Math.max(0,S.wave-rdt*.6);
  crowdU.uTime.value=now;crowdU.uCheer.value=sm(S.cheer);crowdU.uWave.value=sm(S.wave);
  if(S.tod==='din'&&!S.photoOpen){if(S.demo&&S.menu)S.dynT=(1-Math.cos(now*.035))/2;else if(active&&!S.menu)S.dynT=clamp(S.dynT+rdt/(S.mode==='practice'?102:S.games*80),0,1);if(cycle)mixSky(S.dynT);applyLights(todParams());if(!cycle&&now>envNext){envNext=now+2.5;rebuildProcedural();}}
- ballMat.emissiveIntensity=S.photoRun?0:.045+.075*curT.flood;approachExposure(rdt);updFloods(rdt);if(!S.paused&&!S.photoOpen)updWind(rdt);flagU.uT.value=now;flagU.uW.value=clamp(wind.mag/7,0,1);const fa=-Math.atan2(wind.z,wind.x);for(const f of flags)f.rotation.y=fa;
+ approachExposure(rdt);updFloods(rdt);if(!S.paused&&!S.photoOpen)updWind(rdt);flagU.uT.value=now;flagU.uW.value=clamp(wind.mag/7,0,1);const fa=-Math.atan2(wind.z,wind.x);for(const f of flags)f.rotation.y=fa;
  if(!S.menu&&!S.demo&&S.wind!=='sin'){const p=humans[0];const a=Math.atan2(wind.x,-wind.z)*(p&&p.side<0?-1:1)+(p&&p.side<0?Math.PI:0);$('#windA').style.transform=`rotate(${a}rad)`;$('#windV').textContent=Math.round(wind.mag*3.6);}
  if(active)updKids(rdt);
  ledMat.emissiveIntensity=.72+.38*curT.flood;
@@ -3135,14 +3160,14 @@ async function takePhoto(key=photoPreset){
  const wasCord=!!cordNet?.visible;
  const hidden=[streak,aimLanding,...aims,hawkMark,hawkFill,spark.pts,...targets.map(t=>t.g),...players.map(p=>p.trail.o),...rings.map(r=>r.m),...ghosts];
  if(key==='pov'&&S.mode==='coop')hidden.push(s.rig.g);
- const visibility=hidden.map(o=>o.visible),light=ballMat.emissiveIntensity,showFuzz=fuzzShell.visible;
+ const visibility=hidden.map(o=>o.visible),liveFelt=ballM.material,showFuzz=fuzzShell.visible;
  const glow=players.map(p=>p.racket.userData.fm.emissiveIntensity),shutter=+$('#phSpeed').value||P.sh;
  const ghost=S.mode==='coop'?humans.map(p=>p.rig):[],trails=players.map(p=>p.trail.hist.slice());
  let pass=null;
  try{
   await yieldFrame();S.photoRun=true;S.photoPlayer=key==='pov'?s:null;hidden.forEach(o=>o.visible=false);ghost.forEach(r=>rigGhost(r,false));
   for(const p of players)p.racket.userData.fm.emissiveIntensity=0;
-  ballMat.emissiveIntensity=0;fuzzShell.visible=true;
+  ballM.material=ballMat;fuzzShell.visible=true;
   showCords(S.gfx!=='bajo');
   renderer.setPixelRatio(1);renderer.setSize(W,H,false);renderer.setScissorTest(false);
   const {c,fd,focal}=composeStill(P,s,W,H),origin=c.position.clone();
@@ -3166,7 +3191,7 @@ async function takePhoto(key=photoPreset){
   renderer.setPixelRatio(prevPr);renderer.setSize(size.x,size.y,false);renderer.setScissor(scissor);renderer.setScissorTest(test);renderer.setViewport(view);restore(0);
   hidden.forEach((o,i)=>o.visible=visibility[i]);ghost.forEach(r=>rigGhost(r,true));
   players.forEach((p,i)=>{p.racket.userData.fm.emissiveIntensity=glow[i];p.trail.hist=trails[i]});
-  showCords(wasCord);ballMat.emissiveIntensity=light;fuzzShell.visible=showFuzz;
+  showCords(wasCord);ballM.material=liveFelt;fuzzShell.visible=showFuzz;
   ui.classList.remove('busy');photoBusy=false;
  }
 }
