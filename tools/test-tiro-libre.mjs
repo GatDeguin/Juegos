@@ -2,6 +2,8 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 
 export async function testFreeKick(p,fixture){
+  // Al cambiar de cielo, el primer cuadro puede compilar todos los materiales.
+  p.setDefaultTimeout(95000)
   const snap=key=>p.screenshot({path:'qa/tl-'+key+'.jpg',quality:92,timeout:90000})
   const wait=(fn,arg)=>p.waitForFunction(fn,arg,{timeout:90000})
   const errors=[]
@@ -127,7 +129,7 @@ export async function testFreeKick(p,fixture){
   assert.equal(data.foot,'L')
   assert.deepEqual(data.kick,[0,0,22])
   assert.equal(data.wind[0],-5.5)
-  assert.equal(data.version,'3.3.0')
+  assert.equal(data.version,'3.4.0')
   assert.equal(data.shutter,1/1250)
   assert.ok(data.focus>1&&data.apertureMm>0)
   assert.equal(data.width,plate.readUInt32BE(16))

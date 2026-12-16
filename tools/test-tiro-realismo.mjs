@@ -162,6 +162,27 @@ window.tiro={
  if(time<=0)throw Error('Sin vuelo para probar los eventos')
  ball.events=[{label:'Golpe',time:0},{label:'Desvío',time},{label:'Pique',time}];
  prepareReplay();seekTo(kickT);
+ // La exportación puede ocurrir en el mismo turno que la búsqueda.
+ const freeze=()=>({pel:avatar.J.pel.toArray(),foot:avatar.J.ra.toArray(),pos:ballG.position.toArray(),
+   orientation:ballMesh.quaternion.toArray(),frame:camera.position.toArray(),scale:ballG.scale.toArray(),
+   light:renderer.toneMappingExposure,net:nets[0].p.slice(0,9).join(),wet:filmAge.value})
+ const checks=[]
+ for(const rig of RIGS)if(rig.g.visible)for(const k of KEYS){
+  if(!rig.J[k].toArray().every(Number.isFinite))throw Error('Pose no válida '+k+' en '+rig.variant)
+ }
+ const teams=[[roster.striker,roster.support],[roster.goalie,...roster.wall]]
+ for(const [number,team] of roster.field)teams[team].push(number)
+ if(teams.some(list=>list.length!==new Set(list).size))throw Error('Dos jugadores con el mismo dorsal')
+ for(const dt of [time,-.28,0]){
+  seekTo(kickT+dt)
+  setPause(true);const immediate=freeze()
+  setPause(false);tickN(1)
+  const current=freeze()
+  const setup=opticalCamera('prensa',camera,focusPt,ballG,shot,avatar,GW)
+  pressFrame(setup,rep.velocity)
+  const view=ballG.position.clone().project(setup.camera)
+  checks.push({dt,immediate,current,position:setup.camera.position.toArray(),view:view.toArray()})
+ }
  const sequence=[1,1,-1,-1].map(direction=>{nextEvent(direction);syncDeck();return eventName.textContent})
  paused=pauseBackup;
  endReplay();state='aim';S.drill='serie';series=null;setupShot();
@@ -182,7 +203,7 @@ window.tiro={
   const normal=V(j?-1:1,0,0).transformDirection(m)
   return {forward:normal.z,up:g.fingers[1].tip.y-g.center.y,inside:Math.abs(g.center.x)-Math.abs(g.fingers[4].tip.x)}
  })
- return {substeps,sequence,palms,fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
+ return {checks,substeps,sequence,palms,fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
 
 }
 }
@@ -200,6 +221,11 @@ fs.writeFileSync(dir+'mediciones.json',JSON.stringify(data,null,1))
 assert.ok(data.net.mask&&data.net.color===data.net.depth&&data.net.depth>0)
 assert.ok(data.fx.count>0&&data.fx.match&&data.fx.mark)
 assert.deepEqual(data.again,data.contact)
+for(const {immediate,current,position,view} of data.checks){
+ assert.deepEqual(immediate,current,'La pausa cambió la pose, los efectos o la cámara')
+ assert.ok(Math.abs(position[0])>34||position[2]<0)
+ assert.ok(view.every(c=>Math.abs(c)<1),'La pelota sale del encuadre de prensa')
+}
 assert.deepEqual(data.sequence,['Desvío','Pique','Desvío','Golpe'])
 assert.deepEqual(data.original,data.repeated)
 for(const key of data.substeps){

@@ -35,7 +35,10 @@ export function stadiumRain(surface){
     float age=t-travel;
     vec3 anchor=vec3(loc.x,.012,loc.y);
     float width=.00056+.00122*size;
-    float exposure=shutter;
+    float exposure=min(shutter,mix(.0028,.007,smoothstep(.46,2.4,distance(cameraPosition,anchor))));
+    // Intersección de la línea de caída con el alero de la cubierta.
+    vec2 atRoof=loc-drift*(19.15/speed);
+    float openSky=smoothstep(-1.81,-1.47,atRoof.y)*(1.-smoothstep(34.47,34.82,abs(atRoof.x)));
     float wet=1.;
     if(age>=0.){
      // Después de tocar el pasto queda un destello balístico, en el
@@ -61,7 +64,8 @@ export function stadiumRain(surface){
     gl_Position=projectionMatrix*view;
     shape=vec2(position.x,position.y*2.-1.);
     float fade=smoothstep(.36,1.15,dist)*(1.-smoothstep(28.,62.,dist));
-    float alpha=wet*fade*min(1.,width/w)*(.36+.64*size);
+    float alpha=openSky*wet*fade*min(1.,width/w)*(.36+.64*size);
+    alpha*=1.+.42*(1.-smoothstep(.0007,.004,shutter));
     float glint=.62+.55*pow(abs(dot(normalize(dv),normalize(view.xyz))),2.);
     vec3 led=mix(west,east,smoothstep(-4.,4.,pos.x))*exp(-.3*max(0.,pos.z+4.));
     ink=vec4(glint*light+led*(1.-sunShare),alpha*(.42+.31*rain));

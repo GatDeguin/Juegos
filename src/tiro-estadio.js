@@ -60,13 +60,23 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    float y=position.y-stand*.51;
    float strength=smoothstep(.24,.8,y);
    float w=clamp(arm,0.,1.);
-   float lift=cheer*(1.7+amp*.74+beat*.22)*w;
+   float oneSide=step(0.,position.x*(phase-.5));
+   float held=step(.51,amp)*mix(.36,2.42,fract(amp*13.41))*mix(step(.85,phase),1.,oneSide);
+   float bend=smoothstep(.42,.94,y);
+   float yaw=sin(amp*17.3+phase*4.8+uT*.37)*(.14*bend+.42*smoothstep(.92,1.17,y));
+   float lift=mix(held+.16*beat,1.7+amp*.74+beat*.22,cheer)*w;
    vec2 delta=transformed.yz-vec2(.94+stand*.51,.03);
    transformed.yz+=mat2(cos(lift)-1.,-sin(lift),sin(lift),cos(lift)-1.)*delta;
-   transformed.x+=strength*(.044*sin(uT*(1.+phase)+amp*30.)+person.z*.022);
+   transformed.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*transformed.xz;
+   transformed.x+=strength*(.051*sin(uT*(1.+phase)+amp*30.)+person.z*.022+.129*(phase-.5));
+   transformed.z+=strength*(.19*amp-.045);
+   transformed.y+=strength*(.078*sin(phase*51.)+.05*position.x);
    transformed.y+=strength*cheer*(.058+.09*amp)*(.7+.3*beat);
    vec3 cloth=instanceColor;
-   if(phase<.27&&mod(floor(position.x*21.),2.)>.1)cloth=mix(cloth,vec3(.83,.91,.94),.83);
+   float stripe=step(.5,fract((position.x+position.y*.07)*10.));
+   if(phase<.22)cloth=mix(cloth,vec3(.83,.91,.94),stripe*.68);
+   if(phase>.61&&amp>.39)cloth*=mix(.26,1.,smoothstep(.035,.071,abs(position.x)));
+   if(phase>.93)cloth=mix(cloth,vec3(.092,.27,.46),.77*smoothstep(.84,.91,y));
    tint=(part<.5?skin:part<1.5?cloth:part<2.5?vec3(.026,.041,.066):part<3.5?skin*(.033+.33*amp*amp):vec3(.04));
    tint*=mix(.36,.88,smoothstep(.12,1.45,position.y))*(.74+.26*person.z);
   `)
@@ -78,7 +88,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  for(const o of people){
   const aisle=Math.floor((o.p.x+o.p.z)*.085)
   const energy=.5+.5*sinSector(aisle,o.r)
-  if(atlas&&rand()<.986-.016*energy){
+  if(atlas&&rand()<1-(o.r<5?.31:o.r<12?.125:.046)*(.76+.49*energy)){
    const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23),o.r<6?0:o.r<16?1:2].join('/')
    const block=blocks.get(sector)||[]
    const near=prevSeat.get(o.yaw)||[]
@@ -87,11 +97,11 @@ export function fans(scene,material,uniforms,people,seats,atlas){
     id=Math.floor(rand()*faces.length)
     if(!near.includes(id))break
    }
-   near.push(id);if(near.length>35)near.shift();prevSeat.set(o.yaw,near)
+   near.push(id);if(near.length>82)near.shift();prevSeat.set(o.yaw,near)
    block.push({...o,id});blocks.set(sector,block)
    continue
   }
-  const index=rand()<.47?0:1
+  const index=rand()<.18+.49*energy?2:rand()<.47?0:1
   const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/29),index].join('-')
   if(!bins.has(sector))bins.set(sector,{index,group:[]})
   bins.get(sector).group.push(o)
@@ -103,10 +113,12 @@ export function fans(scene,material,uniforms,people,seats,atlas){
   g.setIndex(figures[index].index)
   const crowd=new T.InstancedMesh(g,material,group.length),ids=[],colors=[]
   group.forEach(({p,yaw,r},i)=>{
-   const k=.86+rand()*.15
+   const k=.83+rand()*.206
    m.position.copy(p)
    m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),index===2?.18:-.069)
-   m.rotation.set(0,yaw+(rand()-.5)*.62,0);m.scale.set(k*(.85+rand()*.17),k,k*.92);m.updateMatrix()
+   const heading=rand()-.5
+   m.rotation.set(.24*heading,yaw+heading*.93,.125*Math.sin(p.x*11.8+p.z*7.37),'YXZ')
+   m.scale.set(k*(.851+rand()*.189),k,k*.92);m.updateMatrix()
    crowd.setMatrixAt(i,m.matrix)
    crowd.setColorAt(i,new T.Color(choose(shirt)).multiplyScalar(.7+rand()*.3))
    ids.push(rand(),rand(),1-r/32,index===2?1:0)
@@ -118,7 +130,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
   scene.add(crowd)
  }
  if(atlas) terrace(scene,blocks,atlas,rand,uniforms)
- const chairs=seats.concat(people.filter(o=>o.r<8))
+ const chairs=seats.concat(people.filter(o=>o.r<10))
  const batch=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshStandardMaterial({roughness:.64}),chairs.length*3)
  let i=0
  for(const {p,yaw} of chairs){
@@ -160,12 +172,20 @@ function terrace(scene,blocks,atlas,rand,uniforms){
     level=position.y;
     vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*115.,1024.-centerPx.y+uv.y*123.)/vec2(1536.,1024.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
-    float wake=smoothstep(place.z*.64,place.z*.64+.32,uE);
+    float wake=smoothstep(.18+place.z*.48,.49+place.z*.48,uE);
+    float turned=sin(place.x*9.63+place.w*33.41)*.54*smoothstep(.91,1.13,position.y);
+    transformed.xz=mat2(cos(turned),sin(turned),-sin(turned),cos(turned))*(transformed.xz-vec2(0.,.175))+vec2(0.,.175);
     float pitch=(.09*(place.w-.5)+.039*sin(uT*(1.+place.z)+place.x)+wake*(place.w-.4)*.24);
     float lean=smoothstep(.24,.9,position.y);
-    transformed.x+=lean*(place.z-.5)*.178;
+    // El hombro se desplaza con el torso. La cabeza compensa el movimiento al seguir la jugada.
+    float shoulder=smoothstep(.54,.84,position.y)*(1.-smoothstep(.96,1.13,position.y));
+    float slant=sin(place.x*42.8+place.y*27.);
+    transformed.y+=position.x*shoulder*slant*.29;
+    transformed.x*=1.+.184*slant*shoulder;
+    transformed.x+=lean*(place.z-.5)*.255-.053*slant*smoothstep(.93,1.23,position.y);
     transformed.z+=lean*(place.w-.5)*.15;
-    transformed.y+=lean*.074*sin(place.x+place.z*9.2);
+    transformed.y+=lean*(.135*sin(place.x+place.z*9.2)+.024*cos(uT*1.76+place.w*8.));
+    transformed.x+=.079*lean*sin(place.x+place.w*4.66+uT*.61);
     transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
     transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
   sh.fragmentShader='varying float cloth,level;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -175,7 +195,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    if(cloth>.89)dye=vec3(1.65,.46,.33);
    if(cloth<.067)dye=vec3(.55,.53,.49);
    diffuseColor.rgb*=mix(vec3(1.),dye,torso);
-   diffuseColor.rgb*=.11+.76*smoothstep(.24,.77,h);`)
+   diffuseColor.rgb*=.17+.67*smoothstep(.12,.72,h);`)
  }
  const m=new T.Object3D(),tone=new T.Color()
  // Distintas densidades por fila, sin cambios abruptos al mover la cámara.
@@ -191,12 +211,12 @@ function terrace(scene,blocks,atlas,rand,uniforms){
   if(row>=6)geo.setIndex(row<16?middle:far)
   const seated=new T.InstancedMesh(geo,mat,group.length),slots=[],centers=[]
   group.forEach(({p,yaw,r,id},i)=>{
-   const h=.79+.36*rand()+.084*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
+   const h=.78+.4*rand()+.084*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
    m.position.copy(p);m.position.y+=.35*(1-h)+.045*jitter;m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.22-.084)
    m.scale.set(.816+.21*rand(),h,.91+rand()*.13)
    m.rotation.set(.065*rand()-.027,yaw+jitter*.7,(rand()-.5)*.205,'YXZ');m.updateMatrix()
    seated.setMatrixAt(i,m.matrix)
-   const l=(.31+.41*rand())*(1-.47*r/32)
+   const l=(.33+.46*rand())*(1-.39*r/32)
    tone.setRGB(l*(.85+rand()*.24),l*(.92+.09*rand()),l*(.85+.34*rand()))
    seated.setColorAt(i,tone)
    slots.push(id,rand()-.5,rand(),rand())

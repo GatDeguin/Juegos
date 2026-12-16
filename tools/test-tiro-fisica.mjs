@@ -20,7 +20,7 @@ const sim=vm.runInNewContext([
   between('function blockedView(', 'function keeperUpdate('),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart})'
+  '({drainageAt,V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart})'
 ].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet,rain},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
 const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart}=sim
@@ -210,6 +210,18 @@ function lowPoint(precip,speed,rolling){
  const v=V(0,rolling?0:-6,-speed),spin=V(rolling?-speed/R:0,0,0)
  advanceBall(V(1.64,R,2.22),v,spin,0,h,0,null,true,false)
  return v
+}
+// El antiguo campo de dos ondas repetía la misma humedad en toda la cancha.
+for(const [dx,dz] of [[4.237,1.065],[-.818,3.469]]){
+ let difference=0
+ for(let i=-20;i<=20;i++){
+  const x=i*.42,z=11+3*Math.sin(i)
+  const d=sim.drainageAt(x,z)
+  assert.ok(d>=0&&d<=1)
+  difference+=Math.abs(d-sim.drainageAt(x+dx,z+dz))
+  assert.ok(Math.abs(d-sim.drainageAt(x+.0001,z))<.001)
+ }
+ assert.ok(difference/41>.06,'Se repite el drenaje a escala métrica')
 }
 const fast=lowPoint(1,21),damp=lowPoint(0,21)
 assert(fast.y<damp.y&&fast.z<damp.z,'resbalón en la depresión inundada')

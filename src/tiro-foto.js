@@ -16,7 +16,7 @@ export function broadcastFrame(aspect,base,runner,ball,follow,sign=1){
  target.lerp(ball,.26*follow)
  const forward=target.clone().sub(position).normalize(),right=forward.clone().cross(V(0,1,0)).normalize()
  const up=right.clone().cross(forward)
- let slope=.118
+ let slope=.097
  const test=(p)=>{
   const d=p.clone().sub(position)
   slope=Math.max(slope,Math.max(Math.abs(d.dot(right))/aspect,Math.abs(d.dot(up)))/Math.max(d.dot(forward),1))
@@ -24,7 +24,7 @@ export function broadcastFrame(aspect,base,runner,ball,follow,sign=1){
  for(const x of [-4.25,4.25]){test(V(x,2.78,0));test(V(x,0,-2.25))}
  test(base.clone().lerp(ball,follow));test(ball)
  if(runner&&follow<1)test(runner.clone().setY(0).lerp(ball,follow))
- return {position,target,fov:Math.min(87,2*T.MathUtils.radToDeg(Math.atan(slope*1.13)))}
+ return {position,target,fov:Math.min(87,2*T.MathUtils.radToDeg(Math.atan(slope*(aspect<.84?1.076:1.096))))}
 }
 export function opticalCamera(type,source,focus,ball,shot,avatar,post){
  const camera=source.clone(),b=ball.position.clone(),r=shot.lane||shot.r,f=shot.f
@@ -45,11 +45,11 @@ export function opticalCamera(type,source,focus,ball,shot,avatar,post){
  }else if(type==='vuelo'){
   // Teleobjetivo con seguimiento. El encuadre se anticipa al viaje hacia el arco.
   const progress=T.MathUtils.clamp(1-b.z/Math.max(shot.B.z,1),0,1)
-  camera.position.copy(shot.B).addScaledVector(r,21.8).addScaledVector(f,shot.B.z*.53)
-  camera.position.y=1.14
+  camera.position.copy(shot.B).addScaledVector(r,22.6).addScaledVector(f,shot.B.z*.43)
+  camera.position.y=1.38
   target.copy(b).addScaledVector(f,.063+.158*Math.cos(4.51*progress))
   target.y+=.034-.079*Math.sin(7.13*progress)
-  camera.fov=2.48-.36*progress;radius=.075
+  camera.fov=2.32-.27*progress;radius=.048
  }else if(type==='palo'){
   const sign=Math.sign(shot.B.x)||1
   camera.position.set(sign*(post+1.25),1.21,-2.73)
@@ -64,7 +64,7 @@ export function opticalCamera(type,source,focus,ball,shot,avatar,post){
  }else if(type==='altura'){
   camera.position.copy(shot.B).addScaledVector(r,-9.8).addScaledVector(f,-16.4).setY(11.53)
   target.copy(b).lerp(V(0,1.3,.5),.39)
-  camera.fov=27;radius=.024
+  camera.fov=2*T.MathUtils.radToDeg(Math.atan2(4.3+.19*shot.B.z,target.distanceTo(camera.position)));radius=.024
  }else if(type==='area'){
   camera.position.set(.34,1.75,.48);target.copy(b).addScaledVector(f,-.13);target.y=Math.max(.84,target.y)
   // Buscar hueco en la barrera dentro de los límites de la línea de gol.
@@ -103,7 +103,7 @@ export function expose(renderer,scene,settings,step){
    float noise(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
    void main(){
     vec2 d=coord-.5;float dist=dot(d,d);vec2 uv=coord+d*(dist-.25)*.006;
-    vec2 o=texel*d*(.39+dist);
+    vec2 o=texel*d*(.17+.45*dist);
     // Filtrar los huecos entre rayos en las zonas desenfocadas según la profundidad.
     float z=texture2D(zmap,uv).r,inv=mix(1./cam.x,1./cam.y,z);
     float spread=clamp(cam.w*abs(inv-1./cam.z),0.,5.);
@@ -117,7 +117,9 @@ export function expose(renderer,scene,settings,step){
       for(int j=0;j<3;j++){
        float r=bound*(1.+float(j))/3.;
        float other=mix(1./cam.x,1./cam.y,texture2D(zmap,uv+texel*vec2(cos(a),sin(a))*r).r);
-       if(cam.w*abs(other-inv)>1.05)bound=min(bound,max(0.,r-2.));
+       // Una transición continua evita un segundo contorno en el limbo del balón.
+       float mismatch=smoothstep(.32,1.24,cam.w*abs(other-inv));
+       bound=min(bound,mix(bound,max(0.,r-2.5),mismatch));
       }
      }
      spread=bound*.55;
@@ -130,23 +132,40 @@ export function expose(renderer,scene,settings,step){
       vec2 q=uv+spread*texel*ray*sqrt((float(i)+.5)*.19);
       float z2=mix(1./cam.x,1./cam.y,texture2D(zmap,q).r);
       // Evitar que el color de un objeto enfocado se duplique fuera de su silueta.
-      float coverage=smoothstep(.12,.65,cam.w*abs(z2-1./cam.z));
+      float coverage=smoothstep(.12,.65,cam.w*abs(z2-1./cam.z))*(1.-smoothstep(.19,1.06,cam.w*abs(z2-inv)));
       c+=texture2D(source,q).rgb*coverage;samples+=coverage;
      }
      c/=samples;
     }
-    c*=1.-.46*dist;gl_FragColor=vec4(max(c,vec3(.00001)),1.);
+    // Dispersión interna de altas luces. Las luces cruzan el diafragma
+    // antes de la curva tonal. La señal de baja intensidad queda intacta.
+    vec3 flare=vec3(0.);
+    for(int i=0;i<12;i++){
+     float a=2.39996323*float(i),r=(1.+float(i))*.79;
+     vec3 pixel=texture2D(source,uv+texel*r*vec2(cos(a),sin(a))).rgb;
+     flare+=min(vec3(4.),max(vec3(0.),pixel-1.75))/(r+2.);
+    }
+    c+=flare*vec3(.0045,.0037,.0033);
+    // Respuesta de un píxel con filtro óptico de paso bajo.
+    vec2 px=texel*.94;
+    vec3 adjacent=texture2D(source,uv+vec2(px.x,0.)).rgb+texture2D(source,uv-vec2(px.x,0.)).rgb
+     +texture2D(source,uv+vec2(0.,px.y)).rgb+texture2D(source,uv-vec2(0.,px.y)).rgb;
+    // Suavizar el escalonado de los perfiles de alto contraste en el plano focal.
+    vec3 residual=abs(c-adjacent*.25);
+    float edge=smoothstep(.012,.145,max(max(residual.r,residual.g),residual.b));
+    c=mix(c,adjacent*.25,(.291+.26*edge)*(1.-smoothstep(.3,1.55,spread)));
+    c*=1.-.42*dist;gl_FragColor=vec4(max(c,vec3(.00001)),1.);
     #include <tonemapping_fragment>
     gl_FragColor.rgb=max(vec3(0.),gl_FragColor.rgb);
     #include <colorspace_fragment>
     vec3 rgb=gl_FragColor.rgb;
-    rgb*=vec3(1.01,1.,.985);
+    rgb*=vec3(1.013,1.,.987);
     rgb=clamp(rgb,0.,1.);
     float l=dot(rgb,vec3(.2126,.7152,.0722));
-    rgb=mix(vec3(l),rgb,.934);
+    rgb=mix(vec3(l),rgb,.95);
     rgb=mix(rgb,smoothstep(vec3(0.),vec3(1.),rgb),.237);
     float grain=(noise(gl_FragCoord.xy)+noise(gl_FragCoord.yx*1.31)-1.);
-    gl_FragColor.rgb=clamp(rgb+grain*(.021-.009*l),0.,1.);
+    gl_FragColor.rgb=clamp(rgb+grain*(.018+.007*sqrt(l)-.018*l),0.,1.);
    }`
  })
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),blend),ortho=new T.OrthographicCamera(-1,1,1,-1,0,2)
@@ -161,10 +180,11 @@ export function expose(renderer,scene,settings,step){
    camera.position.copy(ref).addScaledVector(x,dx).addScaledVector(y,dy)
    camera.updateProjectionMatrix()
    const a=camera.projectionMatrix.elements
-   a[8]=-a[0]*dx/distance+2*(radical(i+1,2)-.5)/w
-   a[9]=-a[5]*dy/distance+2*(radical(i+1,3)-.5)/h
+   a[8]=-a[0]*dx/distance+2*(i===n-1?0:radical(i+1,2)-.5)/w
+   a[9]=-a[5]*dy/distance+2*(i===n-1?0:radical(i+1,3)-.5)/h
    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-   const dt=mix(-.5,.5,i===n-1?.5:radical(i+1,5))*settings.shutter
+   // El último rayo conserva centro, tiempo y profundidad de referencia.
+   const dt=(i===n-1?0:((i*(n/2))%(n-1)+.5)/(n-1)-.5)*settings.shutter
    if(settings.tracking)camera.position.addScaledVector(settings.tracking,dt)
    step(dt)
    renderer.autoClear=true;renderer.setRenderTarget(targetA);renderer.render(scene,camera)
