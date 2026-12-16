@@ -51,7 +51,7 @@ window.tiro={
  sampleSet(){
  let all=[];
  const aimPositions=[[-8,19],[2,19],[8,19],[-11,25],[5.5,22],[11,25],[-12,30],[2,30],[12,30]];
- for(const cam of ['primera','cinematica','tv','tercera'])for(const coord of aimPositions){
+ for(const cam of ['primera','cinematica','tv','tercera','senal'])for(const coord of aimPositions){
   this.reset(...coord);syncFrame(cam);tickN(45);const start=probe();this.kick();let total=0,atImpact=null,left=0;
   for(let f=1;f<=77;f++){
    tickN(1);
@@ -184,7 +184,7 @@ for(const t of data.rates){
  assert.equal(t.age,0)
  assert.ok(t.axes_mm.every((v,i)=>Math.abs(v-data.rates[0].axes_mm[i])<2))
 }
-assert.equal(data.cameras.length,36)
+assert.equal(data.cameras.length,45)
 for(const track of data.cameras){
  assert.equal(track.total,0,JSON.stringify(track))
  assert.deepEqual(track.atImpact.obstructions,[])
@@ -193,5 +193,5 @@ for(const track of data.cameras){
   assert.ok(center.every(k=>Math.min(k,1-k)-radius>=.05))
  }
 }
-console.log('Tiro Libre · 27 contactos, 4 frecuencias, 36 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
+console.log('Tiro Libre · 27 contactos, 4 frecuencias, 45 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
 }finally{await browser.close();serve.close()}

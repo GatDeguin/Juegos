@@ -25,3 +25,6 @@ Tiro Libre · Material gráfico original generado con OpenAI ImageGen
 cancha-tl.png · textura de césped
 retratos-tl.png · atlas de rostros ficticios para los modelos de los jugadores
 tribuna-tl.png · atlas de espectadores ficticios para las gradas
+popular-tl.png · atlas de público para las tribunas de Tiro Libre 3.0
+fibra-tl.png · textura de césped para las vistas cercanas
+cuero-tl.png · grano y desgaste del revestimiento de la pelota

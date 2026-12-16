@@ -79,9 +79,28 @@ export async function testFreeKick(p,fixture){
   console.log('tl tres cielos HDRI, césped, precisión, trayectoria y práctica OK')
   await p.keyboard.press('p')
   await p.waitForSelector('#pause.on')
+  await p.selectOption('#pauseLens','area')
+  assert.equal(await p.inputValue('#photoLens'),'area')
+  await p.selectOption('#printN','8',{force:true})
+  const result=p.waitForEvent('download',{timeout:90000})
+  await p.click('#pausePhoto')
+  const optic=await result
+  assert.match(optic.suggestedFilename(),/^Tiro-Libre-area-/)
+  const plate=fs.readFileSync(await optic.path()),ix=plate.indexOf('tEXtTiroLibre\0')
+  assert.ok(ix>4)
+  const data=JSON.parse(plate.subarray(ix+14,ix+4+plate.readUInt32BE(ix-4)).toString())
+  assert.equal(data.samples,8)
+  assert.equal(data.preset,'area')
+  assert.equal(data.wet,false)
+  assert.equal(data.shutter,1/1250)
+  assert.ok(data.focus>1&&data.apertureMm>0)
+  assert.equal(data.width,plate.readUInt32BE(16))
+  assert.equal(data.height,plate.readUInt32BE(20))
+  await p.selectOption('#pauseLens','actual')
+  console.log('tl captura con lente, 8 muestras y metadatos en pausa OK')
   await p.click('#resumeBtn')
   await p.waitForSelector('#pause.on',{state:'hidden'})
-  for(const [i,view] of ['tv','tercera','primera','cinematica','arquero','dron'].entries()){
+  for(const [i,view] of ['tv','tercera','primera','cinematica','arquero','dron','senal'].entries()){
     await p.keyboard.press(String(i+1))
     assert.equal(await p.inputValue('#cSel'),view)
   }
@@ -113,7 +132,7 @@ export async function testFreeKick(p,fixture){
   await p.keyboard.press('Enter')
   await shot(1)
   assert.equal(await p.locator('#dots i').count(),3)
-  console.log('tl teclado, permiso denegado, pausa, seis vistas, tres tiros y otra ronda OK')
+  console.log('tl teclado, permiso denegado, pausa, siete vistas, tres tiros y otra ronda OK')
   if(fixture){
     await p.click('#gearBtn')
     await p.click('#swBtn')
