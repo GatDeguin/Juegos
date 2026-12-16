@@ -1,4 +1,4 @@
-Tenis POV
+Tenis POV y Tiro Libre
 
 Mallas humanas de base de MakeHuman (CC0), integradas en el HTML.
 https://www.makehumancommunity.org/
