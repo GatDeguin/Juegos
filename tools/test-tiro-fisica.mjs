@@ -17,10 +17,10 @@ const sim=vm.runInNewContext([
   ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4='].map(declaration),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep})'
+  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable})'
 ].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
-const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep}=sim
+const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable}=sim
 
 function reset(p,v,w=V()){
   Object.keys(flags).forEach(k=>delete flags[k])
@@ -70,4 +70,28 @@ assert(flags.goal,'cruce completo')
 reset(V(GW+.7,1,.02),V(0,0,-12))
 for(let i=0;i<4;i++)physStep(h)
 assert(flags.miss&&!flags.goal,'afuera')
+// La técnica cambia la trayectoria real, no solo la animación.
+const gloveCenter={l:{center:V(-.106,1,.19)},r:{center:V(.106,1,.19)}}
+const save={side:'l',part:'hand',vn:12},contact=V(0,1,.26)
+assert.ok(catchable(save,gloveCenter,contact,14,0))
+assert.ok(!catchable({...save,part:'arm'},gloveCenter,contact,14,0))
+assert.ok(!catchable({...save,vn:15},gloveCenter,contact,18,1))
+assert.ok(!catchable(save,gloveCenter,V(-.24,1,.26),14,0))
+let runs=0
+for(const kind of ['empeine','interior','rasante'])for(const wetness of [0,1])for(const px of [-7,0,7])for(const curve of [-.63,.63]){
+  const p=V(px,R,23)
+  wet.value=wetness
+  const shot=strikePlan(p,2.19,1.42,.81,curve,.14,kind),{yaw,pitch,speed,top}=shot
+  const vel=dirV(yaw,pitch,speed),omega=spinFor(vel.clone().normalize(),shot.curve,top,pitch),track=[]
+  const predicted=fly(p,vel,omega,-R,0,track)
+  assert.ok(predicted,kind)
+  if(kind==='rasante')assert.ok(Math.max(...track.map(t=>t.y))<.24,'altura de la rasante')
+  if(kind==='interior')assert.ok(Math.abs(shot.curve)>Math.abs(curve),'efecto de interior')
+  assert.ok(Math.abs(predicted.p.x-2.19)<.04,kind+' dirección')
+  reset(p,vel,omega)
+  for(let frame=0;frame<960&&!flags.crossed;frame++)physStep(h)
+  assert.ok(Math.hypot(flags.goalX-predicted.p.x,flags.goalY-predicted.p.y)<1e-5,kind+' guía y vuelo')
+  runs++
+}
+console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con tres técnicas en seco y húmedo')
 console.log('Tiro Libre OK · efecto, viento, guía y vuelo, giro, red, césped, palos, travesaño y línea de gol')

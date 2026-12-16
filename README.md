@@ -12,9 +12,13 @@
 
 ## Tiro Libre
 
-Apuntá con las **flechas** y mantené **Shift** para afinar la mira. Cargá con **Espacio** y soltá en la zona verde. **Q/E** ajustan el efecto lateral y **W/S** cambian la caída. **R** centra la mira y quita el efecto. **T** abre la vista de juego con la trayectoria prevista y permite ocultarla. La guía incluye el viento y el pique. La precisión de la patada, un tiro con poca rotación o un desvío pueden cambiar el resultado.
+Con **Jugar sin cámara**, tocá el arco o arrastrá la mira con el mouse o el dedo. Mantené **Patear** y soltá cuando el indicador llegue a la zona verde. Con teclado, apuntá con las **flechas**, mantené **Shift** para afinar la mira y cargá con **Espacio**. **Q/E** ajustan el efecto lateral y **W/S** cambian la caída. **R** centra la mira y quita el efecto.
 
-**H** alterna entre la transmisión y las ayudas. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás y con **Enter** empezás otra ronda al terminar.
+Cambiá la técnica con **B**, el botón **Técnica** o desde **Ajustes**. Usá el **empeine** para pegarle con potencia, el **interior** para rodear la barrera y el **rasante** para buscar el hueco cuando salta. La técnica queda guardada para la próxima vez.
+
+Con **T** mostrá u ocultá la trayectoria. La guía celeste tiene en cuenta el viento, el efecto, la humedad y el pique. La precisión del golpe, un tiro con poca rotación o un desvío pueden cambiar el resultado. En **Repetir posición**, la curva ámbar muestra el tiro anterior.
+
+**H** alterna entre la transmisión y las ayudas. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás. Mientras aparece el resultado, tocá **Ver jugada** o pulsá **L** para repetir el tiro. Para saltar la repetición, usá **Continuar** o **Enter**. Al terminar la ronda, **Enter** inicia otra.
 
 Con **I** o **Ajustes → Guardar foto sin ayudas** descargás un PNG de la vista actual. El archivo incluye solo el estadio y la acción. Su nombre indica la cámara, la calidad, la resolución, el campo visual vertical y el multiplicador de exposición. Para comparar tomas con la misma calidad, elegila en Ajustes antes de patear. Podés sacar fotos en pausa y durante la repetición.
 
@@ -72,7 +76,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.6.0/Juegos-2.6.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.7.0/Juegos-2.7.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -84,11 +88,11 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 `tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de los juegos deportivos. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
-`src/tiro-personas.js` adapta el esqueleto y el vestuario de los futbolistas. `src/tiro-estadio.js` genera las tribunas. Si se modifican las mallas de origen en Tenis, `node tools/tiro-atletas.mjs` regenera `src/tiro-atletas.js` antes de compilar.
+`src/tiro-personas.js` adapta el esqueleto y el vestuario de los futbolistas. `src/tiro-estadio.js` genera las tribunas. `src/tiro-luz.js` analiza el cielo HDRI y prepara dos mapas de iluminación del estadio, uno cerca del tiro y otro en el arco. La calidad alta usa cielos de 2K. Si se modifican las mallas de origen en Tenis, `node tools/tiro-atletas.mjs` regenera `src/tiro-atletas.js` antes de compilar.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, las ayudas, las modalidades, las seis cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica el vuelo, el efecto, los piques, los postes, la red y la línea de gol sin depender del navegador.
+Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, las tres técnicas de remate, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las seis cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, el efecto, los piques, las atajadas, los postes, la red y la línea de gol sin depender del navegador.
 
 `node tools/test-tiro-realismo.mjs` contrasta la superficie del botín con la pelota deformada en 27 tiros. También compara la compresión en cuatro frecuencias de simulación, la máscara de sombra de la red y el encuadre en nueve posiciones y cuatro cámaras. Genera `qa/tiro-realismo/mediciones.json`.
 

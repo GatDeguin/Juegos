@@ -15,7 +15,7 @@ ctx.fillStyle=pigment;ctx.fillRect(0,0,256,256)
 const eyeTexture=new T.CanvasTexture(lens)
 eyeTexture.colorSpace=T.SRGBColorSpace
 export const iris=new T.MeshPhysicalMaterial({map:eyeTexture,color:0xefe4de,roughness:.32,clearcoat:.38,clearcoatRoughness:.18})
-export const lashes=new T.MeshStandardMaterial({color:0x301c15,roughness:.73,side:T.DoubleSide})
+export const lashes=new T.MeshStandardMaterial({color:0x493427,roughness:.77,transparent:true,opacity:.54,depthWrite:false,side:T.DoubleSide})
 export const studs=new T.MeshStandardMaterial({color:0xe6edf3,metalness:.18,roughness:.44,vertexColors:true})
 
 class Surface {
@@ -124,18 +124,24 @@ export function athlete(B,opt){
      v.x*=1+jaw*(.024*(variant%5)-.014);v.z+=jaw*thin*.52
      const lip=mouth*exp(-(((y-1.637)/.006)**2))
      tone=tint(rgb,1-.11*jaw*(variant%4));tone[1]*=1-.32*lip;tone[2]*=1-.2*lip
-     tone=tone.map(n=>n*(1-.15*brow-.13*eye))
+     const cheek=exp(-(((x-.054)/.029)**2+((y-1.679)/.028)**2))*smooth(-z,.058,.128)
+     const beard=jaw*(.05+.018*(variant%4))*(.6+.4*sin(1720*x+1231*z))
+     v.x*=1+cheek*((variant%3)-1)*.048
+     v.y-=.002*cheek*src.x/.065
+     tone=tone.map((n,i)=>n*(1-.125*brow-.115*eye-beard+(i===0?.055:-.062)*cheek))
     }
     if(name==='hair'){
      mat=6;const crest=smooth(y,1.70,1.81)
      v.y+=crest*(variant%4)*.007;v.x+=crest*thin*.46
-     const shade=.7+.64*rgb[0]/58+.19*sin(x*1080+z*370)
+     const temple=smooth(abs(src.x),.042,.081)
+     v.y+=.003*sin(77*src.x+variant)*smooth(-src.z,.031,.105)+.006*temple*smooth(y,1.7,1.76)
+     const shade=.76+.74*rgb[0]/58+.27*sin(x*1080+z*370)
      tone=[shade,shade,shade];u=src.x*2+src.z*1.25;vt=y*.4+src.z
     }
     if(name==='eyes'){mat=8;u=.5+(src.x-Math.sign(src.x)*.0304)/.0315;vt=.5+(y-1.718)/.031}
-    if(name==='lash')mat=9
-    const eyelid=name==='eyes'?0:(y>1.716?-.014:.005)*eye
-    m=[[0,eyelid,-eye*.003],[Math.sign(src.x)*mouth*.006,-jaw*.013+(y>1.639?.002:-.006)*mouth,-.002*jaw],[0,-.006*brow+.002*eye,-.001*brow]]
+    if(name==='lash'){mat=9;v.z+=.0005}
+    const eyelid=name==='eyes'?0:(y>1.716?-.0155:.006)*eye
+    m=[[0,eyelid,-eye*.003],[Math.sign(src.x)*mouth*.008,-jaw*.012+(y>1.639?.003:-.007)*mouth+mouth*src.x*.072,-.002*jaw],[0,-.006*brow+.002*eye,-.001*brow]]
    }else if(name==='skin'){
     tone=tint(rgb,.99)
     if(y<.822){
@@ -150,7 +156,12 @@ export function athlete(B,opt){
      const sleeve=dominant===9||dominant===13,edge=smooth(1.3-y,.04,.25)
      v.z*=1.07+.1*edge;v.x*=sleeve?1.012:1.045;v.z+=wave*1.3;v.y+=wave*.43
      if(y<1.051)v.y-=.009
-     if(y>1.532&&x<.11){v.y+=.007;tone=[.84,.84,.84]}
+     if(y>1.49&&x<.137){
+      const d=Math.hypot(v.x/.102,(v.z+.015)/.079)
+      const tuck=1-smooth(d,.8,1.18)
+      v.y-=.004+.018*tuck
+      tone=[.9,.9,.9]
+     }
      u=.5+Math.atan2(src.x,z+.02)/(2*PI);vt=(v.y-.85)/.7
      const shade=(1+wave*12)*(y<1.015?.8:1)*tone[0]
      tone=[shade,shade,shade]
@@ -238,13 +249,30 @@ export function athlete(B,opt){
   }
   if(opt.glove||s<0)body.section([[.902,h,.026*pad,.033*pad],[.905,h,.03*pad,.037*pad],[.931,h-.002*s,.03*pad,.037*pad],[.936,h-.003*s,.027*pad,.034*pad]],hand,10,20,false,()=>opt.glove?blue:white)
  }
-  const mesh=chest.done()
+  // Cuello acanalado cerrado. Sus vértices acompañan el giro de los hombros.
+ const collarStart=chest.v.length/3,N=56
+ const rows=[[.113,.09,1.501],[.102,.079,1.519],[.092,.071,1.528],[.081,.064,1.533],[.064,.05,1.525]]
+ for(const [k,[rx,rz,y]] of rows.entries()){
+  for(let i=0;i<N;i++){
+   const a=i*2*PI/N,frontal=.5-.5*cos(a)
+   const pt=V(rx*sin(a),y+.016*cos(a)-frontal**7*.012,rz*cos(a)-.015)
+   const col=k===2?[.92,.95,.98]:k===0?[.38,.48,.55]:[.07,.16,.24]
+   chest.vertex(pt,[1,15,0,0],[.92,.08,0,0],i/N,k*.05,col)
+   if(k){
+    const u=collarStart+N*(k-1)+i,v=collarStart+N*(k-1)+(i+1)%N
+    chest.groups[1].push(u,v,u+N,v,v+N,u+N)
+   }
+  }
+ }
+ const mesh=chest.done()
  mesh.morphTargetsRelative=true
- const fold=[]
+ const fold=[],breath=[]
  for(let i=0;i<chest.v.length;i+=3){
   const [x,y,z]=chest.v.slice(i,i+3),t=exp(-((y-1.07)**2)/.019)+.67*exp(-((y-1.35)**2)/.009)*smooth(abs(x),.14,.22)
+  const air=exp(-((y-1.31)**2)/.027-((x/.187)**4))
+  breath.push(.012*x*air,.004*air,.006*Math.sign(z)*air)
   fold.push(.002*sin(42*y)*t,.0015*t*cos(41*x),.006*t*sin(65*y+21*x))
  }
- mesh.morphAttributes.position=[new T.Float32BufferAttribute(fold,3)]
+ mesh.morphAttributes.position=[new T.Float32BufferAttribute(fold,3),new T.Float32BufferAttribute(breath,3)]
  return {body:body.done(),head:head.done(true),upper:mesh,variant}
 }
