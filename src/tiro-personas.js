@@ -331,8 +331,34 @@ export function athlete(B,opt){
     if(j){const e=k+(i===n-1?1-n:1);body.groups[3].push(k-n,e-n,k,e-n,e,k)}
    }
   })
-  const knit=(j,i)=>Array(3).fill((j<2?.45:j===11?.52:j===13?.81:1)*(i%2?.92:1)*(.91+.074*cos(i*2.1+j)))
-  body.section([[.044,x,.039,.043],[.09,x,.039,.043],[.127,x,.036,.04],[.146,x,.038,.041],[.153,x,.037,.04],[.157,x,.04,.043],[.18,x,.039,.043],[.251,x,.053,.057],[.31,x,.061,.068],[.365,x,.058,.067,-.009],[.402,x,.056,.061,-.014],[.418,x,.056,.061,-.014],[.424,x,.057,.062,-.014],[.432,x,.056,.06,-.014],[.434,x,.048,.054,-.014],[.428,x,.043,.045,-.014]],shin,4,32,false,knit)
+  // El puño dobla hacia dentro. El exceso de punto se acumula en el
+  // tobillo, con la tensión más alta sobre la espinillera.
+  const sock=[
+   [.044,.039,.043],[.09,.04,.044],[.116,.037,.041],[.125,.04,.044],
+   [.13,.039,.042],[.134,.036,.04],[.142,.039,.043],[.15,.041,.044],
+   [.157,.038,.041],[.169,.041,.043],[.176,.039,.042],[.185,.042,.045],
+   [.197,.043,.046],[.207,.045,.049],[.226,.049,.054],[.256,.055,.061],
+   [.286,.06,.067,-.001],[.321,.062,.069,-.003],[.352,.06,.068,-.008],
+   [.385,.057,.064,-.012],[.401,.056,.062,-.014],[.404,.054,.061,-.014],
+   [.406,.057,.062,-.014],[.411,.057,.062,-.014],[.415,.056,.061,-.014],
+   [.419,.057,.062,-.014],[.43,.057,.061,-.014],[.433,.056,.06,-.014],
+   [.434,.048,.054,-.014],[.428,.043,.045,-.014]]
+  const columns=36,phase=variant*1.87+s
+  for(let j=0;j<sock.length;j++){
+   const [y,w,d,z=0]=sock[j],band=smooth(y,.401,.411)
+   for(let i=0;i<columns;i++){
+    const a=i*2*PI/columns,shinPad=smooth(y,.15,.24)*(1-smooth(y,.351,.405))*Math.max(0,-cos(a))**5
+    const tension=exp(-(((y-.152)/.055)**2)),rib=(i%2?-.00032:.00032)*(1+band)
+    const fold=sin(3*a+y*68+phase)+.48*cos(a*5-y*76+phase)
+    const height=y+.0038*tension*fold+.0017*sin(2*a+phase)+.0021*band*sin(a+phase)
+    const r=rib+.0017*tension*fold
+    const q=V(x+(w+r)*sin(a),height,z+(d+r)*cos(a)-.005*shinPad)
+    const value=(.94+.06*cos(5*a+y*38+phase)+.061*fold*tension)*(j===21?.48:j===24?.77:j===28?.52:1)
+    const ink=(j===24||j===25)?[.26,.34,.46]:[1,1,1]
+    const k=body.vertex(q,[shin,0,0,0],[1,0,0,0],i/columns,y*3,ink.map(c=>c*value))
+    if(j){const e=k+(i===columns-1?1-columns:1);body.groups[4].push(k-columns,e-columns,k,e-columns,e,k)}
+   }
+  }
   const boot=[[.066,x,.002,.002,.052],[.061,x,.026,.036,.054],[.043,x,.038,.045,.06],[.008,x,.044,.052,.067],[-.034,x,.045,.049,.064],[-.077,x,.045,.039,.053],[-.121,x,.051,.029,.044],[-.155,x-.003*s,.05,.026,.041],[-.188,x-.009*s,.044,.023,.04],[-.21,x-.015*s,.028,.017,.04],[-.22,x-.018*s,.003,.003,.04]]
   // Suavizar talón y puntera y variar el ancho de la horma con el jugador.
   const last=boot.map(([z,c,w,h,y],j)=>[z,c,w*(1+.052*sin(variant*4+j*.38)),h*(1+.048*cos(variant+j*.33)),y])

@@ -3,7 +3,7 @@
 import * as T from 'three'
 const {fromHalfFloat:unpack,toHalfFloat:pack}=T.DataUtils
 const {cos,sin,PI}=Math
-export function meterSky(texture,day){
+export function meterSky(texture,day,rain=0){
  const {data,width,height}=texture.image
  const sky=new T.Color(0,0,0),sun=new T.Vector3()
  // Centro de energía de la región más luminosa. No perder el disco solar
@@ -42,6 +42,24 @@ export function meterSky(texture,day){
   const max=Math.max(r,g,b)
   const factor=limit*(1+.57*Math.tanh((max/limit-1)/.57))/max
   data[k]=pack(r*factor);data[k+1]=pack(g*factor);data[k+2]=pack(b*factor)
+ }
+ // El estrato de nubes dispersa la luz directa. Redistribuir energía en
+ // RGB lineal antes de calcular las armónicas y de filtrar los reflejos.
+ // Conservar el azimut medido incluso si se pierde el disco en la bruma.
+ if(rain>0){
+  const haze=rain*(.48+.24*day),transmission=1-rain*(.13+.26*day)
+  const color=[.852,.968,1.084]
+  for(let y=0;y<height;y++){
+   const polar=PI*(y+.5)/height
+   const dome=mean*(.72+.62*Math.max(0,cos(polar)))
+   for(let x=0;x<width;x++){
+    const k=(y*width+x)*4
+    const scattered=(.51*dome+.49*Math.min(luma(k),mean*2.5))*haze
+    for(let c=0;c<3;c++)data[k+c]=pack(transmission*(unpack(data[k+c])*(1-haze)+color[c]*scattered))
+   }
+  }
+  sky.lerp(new T.Color(.44,.51,.58),haze)
+  direct.lerp(new T.Color(.84,.91,1),haze)
  }
  texture.needsUpdate=true
  return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day),field:skyField(texture)}

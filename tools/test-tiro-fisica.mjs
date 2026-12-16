@@ -11,19 +11,19 @@ const between=(a,b)=>{
   return src.slice(start,end)
 }
 const declaration=start=>between(start,'\n')
-const flags={},wet={value:0},sound=()=>{}
+const flags={},wet={value:0},rain={value:0},sound=()=>{}
 const sim=vm.runInNewContext([
   between('const clamp=','const MP='),
-  ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4='].map(declaration),
+  ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4=','function closest(','const _a=V(),_b=V()'].map(declaration),
   'const scene=new THREE.Scene(),netMat=new THREE.MeshStandardMaterial(),netDepth=new THREE.MeshDepthMaterial();',
   between('const ribbonOrigin=', '// ---------- estadio:'),
   between('function blockedView(', 'function keeperUpdate('),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet})'
-].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet},
+  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart})'
+].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet,rain},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
-const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet}=sim
+const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart}=sim
 
 function reset(p,v,w=V()){
   Object.keys(flags).forEach(k=>delete flags[k])
@@ -168,3 +168,50 @@ for(const wetness of [0,1])for(const spin of [-38,0,38]){
  assert.ok(energy<865&&first.distanceTo(ball.w)>2&&ball.v.z>0,'absorción de giro y velocidad')
 }
 console.log('Tiro Libre OK · deformación de la red, anclajes, giro y energía en seis goles')
+
+
+// Balón y guante casi tangentes. Ambos extremos del subpaso quedan fuera.
+const tipStart=V(0,1,.04),tipEnd=V(0,1.1,.04),reach=R+.012
+const normal=V(),p0=V(reach-.003,1.045,.104),d=V(0,0,-.13)
+const first=sweepLimb(p0,d,tipStart,tipEnd,reach,normal)
+assert(first>0&&first<.5&&normal.z>0&&Math.abs(normal.length()-1)<1e-6)
+assert(Math.abs(Math.hypot(p0.x,p0.z+d.z*first-.04)-reach)<1e-6)
+assert.equal(sweepLimb(p0,d.clone().negate(),tipStart,tipEnd,reach,normal),2)
+assert.equal(sweepLimb(p0.clone().setX(reach+.002),d,tipStart,tipEnd,reach,normal),2)
+for(const y of [.95,1.05,1.15]){
+ const t=sweepLimb(V(0,y,.25),V(0,0,-.28),tipStart,tipEnd,reach,normal)
+ assert(Math.abs(.21-Math.sqrt(reach**2-(y-THREE.MathUtils.clamp(y,1,1.1))**2)-.28*t)<1e-6)
+}
+const keys='pel chest head nose ls le lw rs re rw lh lk la lt rh rk ra rt'.split(' ')
+const mock={
+ J:Object.fromEntries(keys.map(k=>[k,V(-.45,.74,.04)])),
+ V:Object.fromEntries(keys.map(k=>[k,V()])),
+ gloves:{l:{center:V(-.45,.7,.05),fingers:[{base:V(0,.85,.04),mid:tipStart,tip:tipEnd}]}}
+}
+for(const shift of [-.002,.001]){
+ mock.V.lw.x=shift/h
+ subStart.copy(p0).setX(reach+.00035)
+ reset(subStart.clone().add(d),d.clone().divideScalar(h))
+ ball.t=h
+ const hit=collideRig(mock,.32,h,0)
+ if(shift<0)assert.equal(hit,null)
+ else{
+  assert(hit?.finger&&hit.side==='l'&&hit.time>0&&hit.time<h)
+  assert(ball.v.x>0&&ball.v.z<0)
+  assert(!catchable({...save,finger:true},gloveCenter,contact,8,0))
+ }
+}
+assert(catchable(save,gloveCenter,contact,16,1))
+rain.value=1
+assert(!catchable(save,gloveCenter,contact,16,1))
+wet.value=1
+function lowPoint(precip,speed,rolling){
+ rain.value=precip
+ const v=V(0,rolling?0:-6,-speed),spin=V(rolling?-speed/R:0,0,0)
+ advanceBall(V(1.64,R,2.22),v,spin,0,h,0,null,true,false)
+ return v
+}
+const fast=lowPoint(1,21),damp=lowPoint(0,21)
+assert(fast.y<damp.y&&fast.z<damp.z,'resbalón en la depresión inundada')
+assert(lowPoint(1,2,true).z>lowPoint(0,2,true).z,'resistencia de la película a la rodadura')
+console.log('Tiro Libre OK · contacto continuo, dedos en movimiento, agarre y película de agua')
