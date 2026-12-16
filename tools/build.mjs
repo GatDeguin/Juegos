@@ -5,6 +5,7 @@ import {gzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
 import vm from 'node:vm'
 import {buildTennis} from './tenis.mjs'
+import {buildFreeKick} from './tiro-libre.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
@@ -37,7 +38,10 @@ const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
 if(portable){
-  const menu=read('docs/index.html').replace('href="Tenis.html"','href="Tenis-Offline.html"').replace(/(pu|ve|vu|te)\.jpg|[\w-]+\.woff2/g,file=>{
+  const menu=read('docs/index.html')
+    .replace('href="Tenis.html"','href="Tenis-Offline.html"')
+    .replace('href="tiro-libre.html"','href="Tiro-Libre-Offline.html"')
+    .replace(/[\w-]+\.(?:jpg|woff2)/g,file=>{
     const mime=file.endsWith('.jpg')?'image/jpeg':'font/woff2'
     return 'data:'+mime+';base64,'+fs.readFileSync('docs/'+file).toString('base64')
   })
@@ -60,6 +64,7 @@ if(portable){
   offline='<script id="offline-worker" type="text/plain">'+worker.replaceAll('</script','<\\/script')+'</script><script id="offline-models" type="application/json">'+JSON.stringify(pack)+'</script>'
 }
 buildTennis({modules,esbuild,pack})
+buildFreeKick({modules,esbuild,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code

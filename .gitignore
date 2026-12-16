@@ -1,7 +1,8 @@
 /.work/
 /node_modules/
 /*.html
-!/Tenis.html
+!/tenis-pov.html
+!/tiro-libre.html
 /*.zip
 /qa/
 *.log

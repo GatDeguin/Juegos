@@ -1,6 +1,6 @@
-// GitHub Pages loads the stadium by demand. The single-file edition uses the
-// very same names as keys and decodes only the requested sky and textures.
-const embedded = document.querySelector('#tenis-assets')
+// Web and standalone editions share the same asset names. Only decode the
+// pose model when the player chooses camera controls.
+const embedded = document.querySelector('#pose-assets')
 const localUrls = new Map()
 let files
 function bytes(data) {

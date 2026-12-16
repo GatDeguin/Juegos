@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {testCourts,testRallies} from './test-tenis.mjs'
+import {testFreeKick} from './test-tiro-libre.mjs'
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.GAMES_DEPS||'node_modules','playwright'))
 const site=resolve('docs')
 const serve=createServer((req,res)=>{
@@ -122,26 +123,38 @@ async function testMenu(){
   const p=await browser.newPage({viewport:{width:1280,height:720}})
   const offline=!!process.env.OFFLINE
   const tennis=offline?'Tenis-Offline.html':'Tenis.html'
-  const fail=reason=>{errors.push(reason);console.error('menú/tenis',String(reason).slice(0,260))}
+  const football=offline?'Tiro-Libre-Offline.html':'tiro-libre.html'
+  const fail=reason=>{errors.push(reason);console.error('menú/deportes',String(reason).slice(0,260))}
   p.on('pageerror',fail)
   p.on('response',r=>{if(r.status()>=400)fail(r.status()+' '+r.url())})
   p.on('requestfailed',r=>fail(r.url().slice(0,180)+' '+r.failure()?.errorText))
   if(offline)await p.context().setOffline(true)
   await setupCamera(p)
   try{
-    await p.goto(offline?pathToFileURL('Jugar.html').href:url+'index.html')
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis])
+    const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
+    await p.goto(menu)
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
     for(const [width,height] of [[390,844],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',tennis],['ArrowRight',games[0][1]],['ArrowRight',games[1][1]],['ArrowLeft',games[0][1]],['ArrowLeft',tennis]]){
+    for(const [key,expected] of [['ArrowLeft',football],['ArrowRight',games[0][1]],['ArrowRight',games[1][1]],['ArrowLeft',games[0][1]],['ArrowLeft',football]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
     }
+    if(!process.env.ONLY||process.env.ONLY==='tl'){
+      await p.keyboard.press('Enter')
+      await p.waitForURL('**/'+football,{timeout:90000})
+      await testFreeKick(p,fixture)
+      if(process.env.ONLY)return
+      await p.goto(menu)
+      await p.keyboard.press('ArrowLeft')
+    }
     if(process.env.ONLY&&process.env.ONLY!=='te')return
+    await p.keyboard.press('ArrowLeft')
+    assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),tennis)
     await p.keyboard.press('Enter')
     await p.waitForURL('**/'+tennis,{timeout:90000})
     await p.waitForFunction(()=>window.__tenis?.hdr&&!document.querySelector('#load'),null,{timeout:90000})

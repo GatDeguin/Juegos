@@ -8,6 +8,13 @@
 | [Vector Zero](https://gatdeguin.github.io/Juegos/VectorZero-Webcam.html) | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
+| [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para un jugador. Rondas de 3, 5 o 10 tiros con barrera, arquero y viento. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
+
+## Tiro Libre
+
+Con teclado, soltá **Espacio** en la franja verde de la barra. Ajustá el efecto lateral con **Q/E** y la caída con **W/S**. Pulsá **H** para ver las ayudas y **T** para mostrar la trayectoria en esa vista. **V** cambia de cámara y las teclas **1 a 6** eligen TV, tercera persona, primera persona, cinemática, arquero o dron. Con **P** pausás y con **Enter** empezás otra ronda al terminar.
+
+Con **Jugar con cámara**, dejá espacio libre a tu alrededor y ubicate a unos tres metros de la webcam, con los pies dentro del encuadre. Levantá las dos manos para empezar. Mové una mano para apuntar y hacé el gesto de patear sin pelota. La velocidad del pie controla la potencia. En **Ajustes** podés cambiar la sensibilidad, la dificultad y los tiros por ronda, o volver al teclado.
 
 ## Tenis POV en la versión 2.3
 
@@ -55,19 +62,21 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.3.1/Juegos-2.3.1-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.4.0/Juegos-2.4.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
-El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
+El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
 
 ## Compilar y verificar
 
-Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los cinco HTML autónomos (menú y cuatro juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los seis HTML autónomos (menú y cinco juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`Tenis.html` en la raíz es la fuente editable con dependencias externas. `tools/tenis.mjs` conserva Three.js r160 para este juego, incorpora las fuentes y usa los archivos locales de MediaPipe y del estadio. Genera `docs/Tenis.html` para servir por HTTP y `Tenis-Offline.html` para abrir como archivo. El original se conserva en la etiqueta `v2.1.0`.
+`tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de los juegos deportivos. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` incorpora los recursos del estadio de tenis. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
+
+Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban las seis cámaras, la carga de potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado.
 
 Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
 

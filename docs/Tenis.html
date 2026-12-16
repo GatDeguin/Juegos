@@ -377,10 +377,10 @@ body:has(#split:not(.hide)) #serveBeat{bottom:calc(6vh + 115px)}
 #endif`,Xv=`#ifdef USE_AOMAP
 	float ambientOcclusion = ( texture2D( aoMap, vAoMapUv ).r - 1.0 ) * aoMapIntensity + 1.0;
 	reflectedLight.indirectDiffuse *= ambientOcclusion;
-	#if defined( USE_CLEARCOAT ) 
+	#if defined( USE_CLEARCOAT )
 		clearcoatSpecularIndirect *= ambientOcclusion;
 	#endif
-	#if defined( USE_SHEEN ) 
+	#if defined( USE_SHEEN )
 		sheenSpecularIndirect *= ambientOcclusion;
 	#endif
 	#if defined( USE_ENVMAP ) && defined( STANDARD )
@@ -833,7 +833,7 @@ vec4 LinearTosRGB( in vec4 value ) {
 	#else
 		uniform sampler2D envMap;
 	#endif
-	
+
 #endif`,y1=`#ifdef USE_ENVMAP
 	uniform float reflectivity;
 	#if defined( USE_BUMPMAP ) || defined( USE_NORMALMAP ) || defined( PHONG ) || defined( LAMBERT )
@@ -850,7 +850,7 @@ vec4 LinearTosRGB( in vec4 value ) {
 		#define ENV_WORLDPOS
 	#endif
 	#ifdef ENV_WORLDPOS
-		
+
 		varying vec3 vWorldPosition;
 	#else
 		varying vec3 vReflect;
@@ -1667,7 +1667,7 @@ IncidentLight directLight;
 	vec4 sampledDiffuseColor = texture2D( map, vMapUv );
 	#ifdef DECODE_VIDEO_TEXTURE
 		sampledDiffuseColor = vec4( mix( pow( sampledDiffuseColor.rgb * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), sampledDiffuseColor.rgb * 0.0773993808, vec3( lessThanEqual( sampledDiffuseColor.rgb, vec3( 0.04045 ) ) ) ), sampledDiffuseColor.w );
-	
+
 	#endif
 	diffuseColor *= sampledDiffuseColor;
 #endif`,Y1=`#ifdef USE_MAP
@@ -4248,7 +4248,7 @@ void main() {
 			gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
 
 		}`,fragmentShader:`
-	
+
 		precision highp float;
 
 		uniform sampler2D tDiffuse;
@@ -4310,7 +4310,7 @@ void main() {
 		uniform float cameraNear;
 		uniform float cameraFar;
 		uniform mat4 cameraProjectionMatrix;
-		uniform mat4 cameraProjectionMatrixInverse;		
+		uniform mat4 cameraProjectionMatrixInverse;
 		uniform mat4 cameraWorldMatrix;
 		uniform float radius;
 		uniform float distanceExponent;
@@ -4321,7 +4321,7 @@ void main() {
 			uniform vec3 sceneBoxMin;
 			uniform vec3 sceneBoxMax;
 		#endif
-		
+
 		#include <common>
 		#include <packing>
 
@@ -4335,11 +4335,11 @@ void main() {
 			return viewSpacePosition.xyz / viewSpacePosition.w;
 		}
 
-		float getDepth(const vec2 uv) {  
+		float getDepth(const vec2 uv) {
 			return textureLod(tDepth, uv.xy, 0.0).DEPTH_SWIZZLING;
 		}
 
-		float fetchDepth(const ivec2 uv) {   
+		float fetchDepth(const ivec2 uv) {
 			return texelFetch(tDepth, uv.xy, 0).DEPTH_SWIZZLING;
 		}
 
@@ -4389,7 +4389,7 @@ void main() {
 			float sampleSceneDepth = getDepth(sampleUv);
 			return vec3(sampleUv, sampleSceneDepth);
 		}
-		
+
 		void main() {
 			float depth = getDepth(vUv.xy);
 			if (depth >= 1.0) {
@@ -4415,7 +4415,7 @@ void main() {
 					return;
 				}
 			#endif
-			
+
 			vec2 noiseResolution = vec2(textureSize(tNoise, 0));
 			vec2 noiseUv = vUv * resolution / noiseResolution;
 			vec4 noiseTexel = textureLod(tNoise, noiseUv, 0.0);
@@ -4428,21 +4428,21 @@ void main() {
 			const int STEPS = (SAMPLES + DIRECTIONS - 1) / DIRECTIONS;
 			float ao = 0.0, totalWeight = 0.0;
 			for (int i = 0; i < DIRECTIONS; ++i) {
-				
+
 				float angle = float(i) / float(DIRECTIONS) * PI;
-				vec4 sampleDir = vec4(cos(angle), sin(angle), 0., 0.5 + 0.5 * noiseTexel.w); 
+				vec4 sampleDir = vec4(cos(angle), sin(angle), 0., 0.5 + 0.5 * noiseTexel.w);
 				sampleDir.xyz = normalize(kernelMatrix * sampleDir.xyz);
 
 				vec3 viewDir = normalize(-viewPos.xyz);
 				vec3 sliceBitangent = normalize(cross(sampleDir.xyz, viewDir));
 				vec3 sliceTangent = cross(sliceBitangent, viewDir);
 				vec3 normalInSlice = normalize(viewNormal - sliceBitangent * dot(viewNormal, sliceBitangent));
-				
+
 				vec3 tangentToNormalInSlice = cross(normalInSlice, sliceBitangent);
 				vec2 cosHorizons = vec2(dot(viewDir, tangentToNormalInSlice), dot(viewDir, -tangentToNormalInSlice));
-				
+
 				for (int j = 0; j < STEPS; ++j) {
-					vec3 sampleViewOffset = sampleDir.xyz * radiusToUse * sampleDir.w * pow(float(j + 1) / float(STEPS), distanceExponent);	
+					vec3 sampleViewOffset = sampleDir.xyz * radiusToUse * sampleDir.w * pow(float(j + 1) / float(STEPS), distanceExponent);
 
 					vec3 sampleSceneUvDepth = getSceneUvAndDepth(viewPos + sampleViewOffset);
 					vec3 sampleSceneViewPos = getViewPosition(sampleSceneUvDepth.xy, sampleSceneUvDepth.z);
@@ -4450,7 +4450,7 @@ void main() {
 					if (abs(viewDelta.z) < thickness) {
 						float sampleCosHorizon = dot(viewDir, normalize(viewDelta));
 						cosHorizons.x += max(0., (sampleCosHorizon - cosHorizons.x) * mix(1., 2. / float(j + 2), distanceFallOff));
-					}		
+					}
 
 					sampleSceneUvDepth = getSceneUvAndDepth(viewPos - sampleViewOffset);
 					sampleSceneViewPos = getViewPosition(sampleSceneUvDepth.xy, sampleSceneUvDepth.z);
@@ -4470,7 +4470,7 @@ void main() {
 				ao += occlusion;
 			}
 
-			ao = clamp(ao / float(DIRECTIONS), 0., 1.);		
+			ao = clamp(ao / float(DIRECTIONS), 0., 1.);
 		#if SCENE_CLIP_BOX == 1
 			ao = mix(ao, 1., smoothstep(0., radiusToUse, boxDistance));
 		#endif
@@ -4541,7 +4541,7 @@ void main() {
 		uniform float normalPhi;
 		uniform float radius;
 		uniform int index;
-		
+
 		#include <common>
 		#include <packing>
 
@@ -4564,9 +4564,9 @@ void main() {
 			vec4 viewSpacePosition = cameraProjectionMatrixInverse * clipSpacePosition;
 			return viewSpacePosition.xyz / viewSpacePosition.w;
 		}
-		
+
 		float getDepth(const vec2 uv) {
-		#if DEPTH_VALUE_SOURCE == 1    
+		#if DEPTH_VALUE_SOURCE == 1
 			return textureLod(tDepth, uv.xy, 0.0).a;
 		#else
 			return textureLod(tDepth, uv.xy, 0.0).r;
@@ -4574,7 +4574,7 @@ void main() {
 		}
 
 		float fetchDepth(const ivec2 uv) {
-			#if DEPTH_VALUE_SOURCE == 1    
+			#if DEPTH_VALUE_SOURCE == 1
 				return texelFetch(tDepth, uv.xy, 0).a;
 			#else
 				return texelFetch(tDepth, uv.xy, 0).r;
@@ -4621,7 +4621,7 @@ void main() {
 			vec3 sampleNormal = getViewNormal(sampleUv);
 			vec3 neighborColor = sampleTexel.rgb;
 			vec3 viewPosSample = getViewPosition(sampleUv, sampleDepth);
-			
+
 			float normalDiff = dot(viewNormal, sampleNormal);
 			float normalSimilarity = pow(max(normalDiff, 0.), normalPhi);
 			float lumaDiff = abs(getLuminance(neighborColor) - getLuminance(center));
@@ -4629,14 +4629,14 @@ void main() {
 			float depthDiff = abs(dot(viewPos - viewPosSample, viewNormal));
 			float depthSimilarity = max(1. - depthDiff / depthPhi, 0.);
 			float w = lumaSimilarity * depthSimilarity * normalSimilarity;
-		
+
 			denoised += w * neighborColor;
 			totalWeight += w;
 		}
-		
+
 		void main() {
-			float depth = getDepth(vUv.xy);	
-			vec3 viewNormal = getViewNormal(vUv);	
+			float depth = getDepth(vUv.xy);
+			vec3 viewNormal = getViewNormal(vUv);
 			if (depth == 1. || dot(viewNormal, viewNormal) == 0.) {
 				discard;
 				return;
@@ -4648,9 +4648,9 @@ void main() {
 			vec2 noiseResolution = vec2(textureSize(tNoise, 0));
 			vec2 noiseUv = vUv * resolution / noiseResolution;
 			vec4 noiseTexel = textureLod(tNoise, noiseUv, 0.0);
-      		vec2 noiseVec = vec2(sin(noiseTexel[index % 4] * 2. * PI), cos(noiseTexel[index % 4] * 2. * PI));
-    		mat2 rotationMatrix = mat2(noiseVec.x, -noiseVec.y, noiseVec.x, noiseVec.y);
-		
+          vec2 noiseVec = vec2(sin(noiseTexel[index % 4] * 2. * PI), cos(noiseTexel[index % 4] * 2. * PI));
+        mat2 rotationMatrix = mat2(noiseVec.x, -noiseVec.y, noiseVec.x, noiseVec.y);
+
 			float totalWeight = 1.0;
 			vec3 denoised = texel.rgb;
 			for (int i = 0; i < SAMPLES; i++) {
@@ -4659,8 +4659,8 @@ void main() {
 				vec2 sampleUv = vUv + offset;
 				denoiseSample(center, viewNormal, viewPos, sampleUv, denoised, totalWeight);
 			}
-		
-			if (totalWeight > 0.) { 
+
+			if (totalWeight > 0.) {
 				denoised /= totalWeight;
 			}
 			gl_FragColor = FRAGMENT_OUTPUT;
@@ -4668,7 +4668,7 @@ void main() {
 `))&&q<A&&ae<k.byteLength;)ne+=ie,q+=ie.length,ae+=128,ie+=String.fromCharCode.apply(null,new Uint16Array(k.subarray(ae,ae+128)));return-1<xe?(I!==!1&&(k.pos+=q+xe+1),ne+ie.slice(0,xe)):!1},E=function(k){let A=/^#\?(\S+)/,I=/^\s*GAMMA\s*=\s*(\d+(\.\d+)?)\s*$/,Z=/^\s*EXPOSURE\s*=\s*(\d+(\.\d+)?)\s*$/,ae=/^\s*FORMAT=(\S+)\s*$/,xe=/^\s*\-Y\s+(\d+)\s+\+X\s+(\d+)\s*$/,q={valid:0,string:"",comments:"",programtype:"RGBE",format:"",gamma:1,exposure:1,width:0,height:0},ne,ie;for((k.pos>=k.byteLength||!(ne=v(k)))&&l(1,"no header found"),(ie=ne.match(A))||l(3,"bad initial token"),q.valid|=1,q.programtype=ie[1],q.string+=ne+`
 `;ne=v(k),ne!==!1;){if(q.string+=ne+`
 `,ne.charAt(0)==="#"){q.comments+=ne+`
-`;continue}if((ie=ne.match(I))&&(q.gamma=parseFloat(ie[1])),(ie=ne.match(Z))&&(q.exposure=parseFloat(ie[1])),(ie=ne.match(ae))&&(q.valid|=2,q.format=ie[1]),(ie=ne.match(xe))&&(q.valid|=4,q.height=parseInt(ie[1],10),q.width=parseInt(ie[2],10)),q.valid&2&&q.valid&4)break}return q.valid&2||l(3,"missing format specifier"),q.valid&4||l(3,"missing image size specifier"),q},_=function(k,A,I){let Z=A;if(Z<8||Z>32767||k[0]!==2||k[1]!==2||k[2]&128)return new Uint8Array(k);Z!==(k[2]<<8|k[3])&&l(3,"wrong scanline width");let ae=new Uint8Array(4*A*I);ae.length||l(4,"unable to allocate buffer space");let xe=0,q=0,ne=4*Z,ie=new Uint8Array(4),ve=new Uint8Array(ne),ee=I;for(;ee>0&&q<k.byteLength;){q+4>k.byteLength&&l(1),ie[0]=k[q++],ie[1]=k[q++],ie[2]=k[q++],ie[3]=k[q++],(ie[0]!=2||ie[1]!=2||(ie[2]<<8|ie[3])!=Z)&&l(3,"bad rgbe scanline format");let Y=0,_e;for(;Y<ne&&q<k.byteLength;){_e=k[q++];let De=_e>128;if(De&&(_e-=128),(_e===0||Y+_e>ne)&&l(3,"bad scanline data"),De){let fe=k[q++];for(let be=0;be<_e;be++)ve[Y++]=fe}else ve.set(k.subarray(q,q+_e),Y),Y+=_e,q+=_e}let Te=Z;for(let De=0;De<Te;De++){let fe=0;ae[xe]=ve[De+fe],fe+=Z,ae[xe+1]=ve[De+fe],fe+=Z,ae[xe+2]=ve[De+fe],fe+=Z,ae[xe+3]=ve[De+fe],xe+=4}ee--}return ae},T=function(k,A,I,Z){let ae=k[A+3],xe=Math.pow(2,ae-128)/255;I[Z+0]=k[A+0]*xe,I[Z+1]=k[A+1]*xe,I[Z+2]=k[A+2]*xe,I[Z+3]=1},R=function(k,A,I,Z){let ae=k[A+3],xe=Math.pow(2,ae-128)/255;I[Z+0]=Do.toHalfFloat(Math.min(k[A+0]*xe,65504)),I[Z+1]=Do.toHalfFloat(Math.min(k[A+1]*xe,65504)),I[Z+2]=Do.toHalfFloat(Math.min(k[A+2]*xe,65504)),I[Z+3]=Do.toHalfFloat(1)},w=new Uint8Array(e);w.pos=0;let M=E(w),H=M.width,L=M.height,G=_(w.subarray(w.pos),H,L),$,W,f;switch(this.type){case Vn:f=G.length/4;let k=new Float32Array(f*4);for(let I=0;I<f;I++)T(G,I*4,k,I*4);$=k,W=Vn;break;case Jt:f=G.length/4;let A=new Uint16Array(f*4);for(let I=0;I<f;I++)R(G,I*4,A,I*4);$=A,W=Jt;break;default:throw new Error("THREE.RGBELoader: Unsupported type: "+this.type)}return{width:H,height:L,data:$,header:M.string,gamma:M.gamma,exposure:M.exposure,type:W}}setDataType(e){return this.type=e,this}load(e,t,n,r){function a(l,h){switch(l.type){case Vn:case Jt:l.colorSpace=Ti,l.minFilter=xn,l.magFilter=xn,l.generateMipmaps=!1,l.flipY=!0;break}t&&t(l,h)}return super.load(e,a,n,r)}};var Oc=document.querySelector("#tenis-assets"),La=new Map,dr;function r0(s){return Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),e=>e.charCodeAt(0))}function a0(){dr||(dr=JSON.parse(Oc.textContent),Oc.remove())}function Fc(s){if(!Oc)return new URL(s,document.baseURI).href;if(!La.has(s)){if(a0(),!dr[s])throw Error("Falta el recurso "+s);let e=s.endsWith(".jpg")?"image/jpeg":"application/octet-stream";La.set(s,URL.createObjectURL(new Blob([r0(dr[s])],{type:e}))),delete dr[s]}return La.get(s)}async function Ub(){if(!Oc)return window.vision.FilesetResolver.forVisionTasks(Fc("vision/wasm"));a0();let s={};for(let[e,t,n]of[["wasmLoaderPath","js","text/javascript"],["wasmBinaryPath","wasm","application/wasm"],["model","task","application/octet-stream"]]){let r=t==="task"?"models/pose.task":"vision/wasm/vision_wasm_internal."+t;if(!La.has(r)){let a=new Blob([r0(dr[r])]).stream().pipeThrough(new DecompressionStream("gzip")),l=await new Response(a).arrayBuffer();La.set(r,URL.createObjectURL(new Blob([l],{type:n}))),delete dr[r]}e!=="model"&&(s[e]=La.get(r))}return s}{let fe=function(){ee.setPixelRatio(Math.min(devicePixelRatio,G[f.gfx].pr)*(f.rs||1)),ee.setSize(innerWidth,innerHeight,!1),Lh=""},he=function(i){let o=i.metalness>.2||i.roughness<.5||i.clearcoat>.12;return i.customProgramCacheKey=()=>o?"recinto.reflejo":"recinto.difuso",i.onBeforeCompile=c=>{Object.assign(c.uniforms,{bounceColor:rt,isNight:at,arenaMap:Je,arenaReady:Ze}),c.vertexShader=`varying vec3 vArena;
+`;continue}if((ie=ne.match(I))&&(q.gamma=parseFloat(ie[1])),(ie=ne.match(Z))&&(q.exposure=parseFloat(ie[1])),(ie=ne.match(ae))&&(q.valid|=2,q.format=ie[1]),(ie=ne.match(xe))&&(q.valid|=4,q.height=parseInt(ie[1],10),q.width=parseInt(ie[2],10)),q.valid&2&&q.valid&4)break}return q.valid&2||l(3,"missing format specifier"),q.valid&4||l(3,"missing image size specifier"),q},_=function(k,A,I){let Z=A;if(Z<8||Z>32767||k[0]!==2||k[1]!==2||k[2]&128)return new Uint8Array(k);Z!==(k[2]<<8|k[3])&&l(3,"wrong scanline width");let ae=new Uint8Array(4*A*I);ae.length||l(4,"unable to allocate buffer space");let xe=0,q=0,ne=4*Z,ie=new Uint8Array(4),ve=new Uint8Array(ne),ee=I;for(;ee>0&&q<k.byteLength;){q+4>k.byteLength&&l(1),ie[0]=k[q++],ie[1]=k[q++],ie[2]=k[q++],ie[3]=k[q++],(ie[0]!=2||ie[1]!=2||(ie[2]<<8|ie[3])!=Z)&&l(3,"bad rgbe scanline format");let Y=0,_e;for(;Y<ne&&q<k.byteLength;){_e=k[q++];let De=_e>128;if(De&&(_e-=128),(_e===0||Y+_e>ne)&&l(3,"bad scanline data"),De){let fe=k[q++];for(let be=0;be<_e;be++)ve[Y++]=fe}else ve.set(k.subarray(q,q+_e),Y),Y+=_e,q+=_e}let Te=Z;for(let De=0;De<Te;De++){let fe=0;ae[xe]=ve[De+fe],fe+=Z,ae[xe+1]=ve[De+fe],fe+=Z,ae[xe+2]=ve[De+fe],fe+=Z,ae[xe+3]=ve[De+fe],xe+=4}ee--}return ae},T=function(k,A,I,Z){let ae=k[A+3],xe=Math.pow(2,ae-128)/255;I[Z+0]=k[A+0]*xe,I[Z+1]=k[A+1]*xe,I[Z+2]=k[A+2]*xe,I[Z+3]=1},R=function(k,A,I,Z){let ae=k[A+3],xe=Math.pow(2,ae-128)/255;I[Z+0]=Do.toHalfFloat(Math.min(k[A+0]*xe,65504)),I[Z+1]=Do.toHalfFloat(Math.min(k[A+1]*xe,65504)),I[Z+2]=Do.toHalfFloat(Math.min(k[A+2]*xe,65504)),I[Z+3]=Do.toHalfFloat(1)},w=new Uint8Array(e);w.pos=0;let M=E(w),H=M.width,L=M.height,G=_(w.subarray(w.pos),H,L),$,W,f;switch(this.type){case Vn:f=G.length/4;let k=new Float32Array(f*4);for(let I=0;I<f;I++)T(G,I*4,k,I*4);$=k,W=Vn;break;case Jt:f=G.length/4;let A=new Uint16Array(f*4);for(let I=0;I<f;I++)R(G,I*4,A,I*4);$=A,W=Jt;break;default:throw new Error("THREE.RGBELoader: Unsupported type: "+this.type)}return{width:H,height:L,data:$,header:M.string,gamma:M.gamma,exposure:M.exposure,type:W}}setDataType(e){return this.type=e,this}load(e,t,n,r){function a(l,h){switch(l.type){case Vn:case Jt:l.colorSpace=Ti,l.minFilter=xn,l.magFilter=xn,l.generateMipmaps=!1,l.flipY=!0;break}t&&t(l,h)}return super.load(e,a,n,r)}};var Oc=document.querySelector("#pose-assets"),La=new Map,dr;function r0(s){return Uint8Array.fromBase64?Uint8Array.fromBase64(s):Uint8Array.from(atob(s),e=>e.charCodeAt(0))}function a0(){dr||(dr=JSON.parse(Oc.textContent),Oc.remove())}function Fc(s){if(!Oc)return new URL(s,document.baseURI).href;if(!La.has(s)){if(a0(),!dr[s])throw Error("Falta el recurso "+s);let e=s.endsWith(".jpg")?"image/jpeg":"application/octet-stream";La.set(s,URL.createObjectURL(new Blob([r0(dr[s])],{type:e}))),delete dr[s]}return La.get(s)}async function Ub(){if(!Oc)return window.vision.FilesetResolver.forVisionTasks(Fc("vision/wasm"));a0();let s={};for(let[e,t,n]of[["wasmLoaderPath","js","text/javascript"],["wasmBinaryPath","wasm","application/wasm"],["model","task","application/octet-stream"]]){let r=t==="task"?"models/pose.task":"vision/wasm/vision_wasm_internal."+t;if(!La.has(r)){let a=new Blob([r0(dr[r])]).stream().pipeThrough(new DecompressionStream("gzip")),l=await new Response(a).arrayBuffer();La.set(r,URL.createObjectURL(new Blob([l],{type:n}))),delete dr[r]}e!=="model"&&(s[e]=La.get(r))}return s}{let fe=function(){ee.setPixelRatio(Math.min(devicePixelRatio,G[f.gfx].pr)*(f.rs||1)),ee.setSize(innerWidth,innerHeight,!1),Lh=""},he=function(i){let o=i.metalness>.2||i.roughness<.5||i.clearcoat>.12;return i.customProgramCacheKey=()=>o?"recinto.reflejo":"recinto.difuso",i.onBeforeCompile=c=>{Object.assign(c.uniforms,{bounceColor:rt,isNight:at,arenaMap:Je,arenaReady:Ze}),c.vertexShader=`varying vec3 vArena;
 `+c.vertexShader.replace("#include <project_vertex>",`#include <project_vertex>
  vArena=(modelMatrix*vec4(transformed,1.)).xyz;`);let d="varying vec3 vArena;uniform vec3 bounceColor;uniform float isNight;"+(o?"uniform samplerCube arenaMap;uniform float arenaReady;":"");c.fragmentShader=d+`
 `+c.fragmentShader.replace("#include <lights_fragment_end>",`#include <lights_fragment_end>
