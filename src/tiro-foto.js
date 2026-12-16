@@ -26,11 +26,49 @@ export function broadcastFrame(aspect,base,runner,ball,follow,sign=1){
  if(runner&&follow<1)test(runner.clone().setY(0).lerp(ball,follow))
  return {position,target,fov:Math.min(87,2*T.MathUtils.radToDeg(Math.atan(slope*(aspect<.84?1.076:1.096))))}
 }
+// Dos posiciones de partido. El encuadre se calcula en el espacio de la
+// cámara para incluir al ejecutante, el vuelo y los cuatro extremos del arco.
+export function matchFrame(type,aspect,shot,runner,ball,post){
+ const behind=type==='cabecera',base=shot.B
+ // Con el campo vertical más abierto, adelantar la cámara por encima de
+ // la valla. Desde la grada entrarían en cuadro las espaldas de la fila baja.
+ const span=T.MathUtils.clamp((aspect-.56)/1.22,0,1)
+ const position=behind?V(.23,4.7,-mix(7.36,9.67,span)):base.clone().addScaledVector(shot.f,-28)
+   .addScaledVector(shot.lane||shot.r,8.6).setY(1.17)
+ const target=behind?V(0,2.08,0):base.clone().multiplyScalar(.48).setY(1.22)
+ const anchors=[ball,base,runner,runner.clone().setY(.015),runner.clone().setY(2.03)]
+ for(const s of [-1,1]){
+  anchors.push(V(s*(post+.12),-.015,0),V(s*(post+.12),2.59,0))
+  if(behind)anchors.push(V(s*(post+.13),-.04,-2.16))
+ }
+ // Dejar aire sobre el arco opuesto y debajo de los trípodes, incluso con franjas de repetición.
+ if(behind)anchors.push(V(0,6.5,105),V(0,0,-3.02))
+ // Centrar el rectángulo proyectado sin perder plomo en los postes.
+ let slope=0
+ for(let i=0;i<3;i++){
+  const forward=target.clone().sub(position),d=forward.length()
+  forward.normalize()
+  const right=forward.clone().cross(V(0,1,0)).normalize(),up=right.clone().cross(forward)
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const anchor of anchors){
+   const p=anchor.clone().sub(position),z=Math.max(.3,p.dot(forward))
+   const x=p.dot(right)/z,y=p.dot(up)/z
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+  }
+  slope=Math.max(Math.abs(x0)/aspect,x1/aspect,Math.abs(y0),Math.abs(y1),behind?.247:.057)
+  if(i<2)target.addScaledVector(right,(x0+x1)*.5*d).addScaledVector(up,(y0+y1)*.5*d)
+ }
+ return {position,target,fov:2*T.MathUtils.radToDeg(Math.atan(slope*(behind?1.073:1.135+.105*span)))}
+}
 export function opticalCamera(type,source,focus,ball,shot,avatar,post){
  const camera=source.clone(),b=ball.position.clone(),r=shot.lane||shot.r,f=shot.f
  const target=focus.clone(),dir=source.getWorldDirection(V())
  let radius=.017
- if(type==='senal'){
+ if(type==='cabecera'||type==='frontal'){
+  const frame=matchFrame(type,camera.aspect,shot,avatar.J.pel,b,post)
+  camera.position.copy(frame.position);target.copy(frame.target);camera.fov=frame.fov
+  radius=type==='cabecera'?.006:.029
+ }else if(type==='senal'){
   const frame=broadcastFrame(camera.aspect,shot.B,avatar.J.pel,b,0,shot.sign)
   camera.position.copy(frame.position);target.copy(frame.target);camera.fov=frame.fov;radius=.032
  }else if(type==='ras'){
@@ -72,7 +110,7 @@ export function opticalCamera(type,source,focus,ball,shot,avatar,post){
  }else target.copy(source.position).addScaledVector(dir,Math.max(.18,dir.dot(focus.clone().sub(source.position))))
  if(type!=='optica'){
   camera.near=.026
-  if(camera.aspect<1&&type!=='senal')camera.fov=Math.min(86,camera.fov/Math.sqrt(camera.aspect))
+  if(camera.aspect<1&&!['senal','cabecera','frontal'].includes(type))camera.fov=Math.min(86,camera.fov/Math.sqrt(camera.aspect))
   camera.lookAt(target)
  }
  camera.updateProjectionMatrix();camera.updateMatrixWorld(true)

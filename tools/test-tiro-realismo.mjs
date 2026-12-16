@@ -53,8 +53,30 @@ window.tiro={
  const aimPositions=[[-8,19],[2,19],[8,19],[-11,25],[5.5,22],[11,25],[-12,30],[2,30],[12,30]];
  for(const foot of ['R','L'])for(const cam of ['primera','cinematica','tv','tercera','senal'])for(const coord of aimPositions){
   S.foot=foot;this.reset(...coord);syncFrame(cam);tickN(45);const start=probe();this.kick();let total=0,atImpact=null,left=0;
+  const angles=[];
   for(let f=1;f<=77;f++){
    tickN(1);
+   // En el golpe y el salto, probar ambas orientaciones, los dos pies y las nueve posiciones.
+   if(cam==='senal'&&(f===51||f===73)){
+    for(const preset of ['frontal','cabecera'])for(const aspect of [16/9,390/844]){
+     const source=camera.clone();source.aspect=aspect;
+     const c=opticalCamera(preset,source,focusPt,ballG,shot,avatar,GW).camera
+     const targets=[ballG.position,avatar.J.head,avatar.J.la,avatar.J.ra]
+     for(const s of [-1,1])targets.push(V(s*GW,GH,0),V(s*GW,0,0))
+     if(preset==='cabecera')targets.push(V(0,2.44,105),V(0,0,-3.02))
+     if(preset==='cabecera')for(const x of [-1,1]){
+      // El borde inferior debe pasar por delante de la primera fila.
+      const d=V(x,-1,.5).unproject(c).sub(c.position)
+      if(c.position.z+d.z*(3.1-c.position.y)/d.y< -7.77)throw Error('Grada en primer plano')
+     }
+     const bounds=targets.map(target=>target.clone().project(c))
+     angles.push({preset,aspect,f,edge:Math.max(...bounds.map(v=>Math.max(Math.abs(v.x),Math.abs(v.y)))),depth:bounds.every(v=>v.z>=-1&&v.z<=1)})
+    }
+    for(const w of wall)if(w.on){
+     const j=w.rig.J;
+     if(!KEYS.every(k=>j[k].toArray().every(Number.isFinite))||Math.min(j.la.y,j.ra.y)<0)throw Error('Apoyo inválido en la barrera')
+    }
+   }
    const b=ballG.position.clone().project(camera),out=Math.abs(b.x)>1||Math.abs(b.y)>1||Math.abs(b.z)>1;
    if(out)total++;if(out&&f<=51)left++;if(f===51||cam==='cinematica'&&f>=42&&f<=68){
    const ray=new THREE.Raycaster()
@@ -73,7 +95,7 @@ window.tiro={
    if(f===51)atImpact={out,center:probe().center,obstructions,radius:probe().px/(2*innerHeight)}
   }
   }
-  all.push({foot,cam,coord,start:start.center,total,left,atImpact})
+  all.push({foot,cam,coord,start:start.center,total,left,atImpact,angles})
  }
  return all
 },
@@ -162,6 +184,13 @@ window.tiro={
  if(time<=0)throw Error('Sin vuelo para probar los eventos')
  ball.events=[{label:'Golpe',time:0},{label:'Desvío',time},{label:'Pique',time}];
  prepareReplay();seekTo(kickT);
+ const previousView=rep.view;
+ for(const [view,preset] of [[5,'cabecera'],[6,'frontal']]){
+  setReviewView(view);seekTo(kickT+time);
+  const c=opticalCamera(preset,camera,focusPt,ballG,shot,avatar,GW).camera
+  if(c.position.distanceTo(camera.position)>1e-5||c.quaternion.angleTo(camera.quaternion)>1e-5||Math.abs(c.fov-camera.fov)>1e-5)throw Error('La repetición y el PNG difieren en '+preset)
+ }
+ setReviewView(previousView);seekTo(kickT);
  // La exportación puede ocurrir en el mismo turno que la búsqueda.
  const freeze=()=>({pel:avatar.J.pel.toArray(),foot:avatar.J.ra.toArray(),pos:ballG.position.toArray(),
    orientation:ballMesh.quaternion.toArray(),frame:camera.position.toArray(),scale:ballG.scale.toArray(),
@@ -246,6 +275,10 @@ for(const t of data.rates){
  assert.ok(t.axes_mm.every((v,i)=>Math.abs(v-data.rates[0].axes_mm[i])<2))
 }
 assert.equal(data.cameras.length,90)
+const angles=data.cameras.flatMap(t=>t.angles)
+assert.equal(angles.length,144)
+for(const frame of angles)assert.ok(frame.depth&&frame.edge<1,JSON.stringify(frame))
+console.log('Tiro Libre · 144 encuadres adicionales de cabecera y barrera correctos')
 for(const track of data.cameras){
  assert.equal(track.total,0,JSON.stringify(track))
  assert.deepEqual(track.atImpact.obstructions,[],JSON.stringify(track))

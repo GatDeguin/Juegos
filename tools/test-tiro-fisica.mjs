@@ -14,7 +14,7 @@ const declaration=start=>between(start,'\n')
 const flags={},wet={value:0},rain={value:0},sound=()=>{}
 const sim=vm.runInNewContext([
   between('const clamp=','const MP='),
-  ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4=','function closest(','const _a=V(),_b=V()'].map(declaration),
+  ...['const _A1=','const ball={p:','const hTop=','const rearCableY=','const wind=V()','const H_STEP=','const _m4=','function closest(','const _a=V(),_b=V()'].map(declaration),
   'const scene=new THREE.Scene(),netMat=new THREE.MeshStandardMaterial(),netDepth=new THREE.MeshDepthMaterial();',
   between('const ribbonOrigin=', '// ---------- estadio:'),
   between('function blockedView(', 'function keeperUpdate('),
@@ -25,6 +25,13 @@ const sim=vm.runInNewContext([
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
 const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart}=sim
 
+// El cable superior trasero es más bajo en el centro. La fila de
+// anclajes debe mantener esa curva y unirse a los dos paños laterales.
+const mesh=nets[0],rear=12*mesh.nx
+const heightAt=i=>mesh.rest[i*3+1]
+assert.ok(Math.abs(heightAt(rear)-nets[1].rest[(nets[1].nx-1)*3+1])<1e-6)
+assert.ok(Math.abs(heightAt(rear+mesh.nx-1)-nets[2].rest[(nets[2].nx-1)*3+1])<1e-6)
+assert.ok(Math.abs(heightAt(rear)-heightAt(rear+(mesh.nx-1)/2)-.096)<1e-5)
 function reset(p,v,w=V()){
   Object.keys(flags).forEach(k=>delete flags[k])
   ball.p.copy(p);ball.v.copy(v);ball.w.copy(w);ball.q.identity()

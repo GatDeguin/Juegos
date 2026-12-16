@@ -44,6 +44,66 @@ function model(index){
 // Centros individuales de las caras en popular-tl.png, en píxeles del atlas.
 // La silueta la define el perfil de cabeza, cuello, hombros y asiento.
 const faces=[[59,25],[109,27],[141,23],[180,22],[224,17],[279,27],[322,19],[377,26],[466,22],[505,28],[595,17],[642,30],[690,32],[753,19],[846,28],[921,30],[960,22],[1109,36],[1173,41],[1275,26],[1331,25],[1382,24],[1429,32],[1470,17],[1513,35],[30,78],[89,88],[133,91],[190,84],[225,79],[258,85],[321,98],[381,83],[418,67],[478,82],[546,102],[601,81],[664,98],[720,82],[761,98],[803,82],[852,101],[902,88],[969,79],[1006,77],[1055,90],[1110,89],[1169,90],[1217,99],[1262,84],[1308,78],[1360,93],[1404,93],[1453,85],[1503,98],[54,157],[115,155],[151,158],[205,148],[254,166],[312,145],[364,164],[397,157],[450,153],[493,144],[582,157],[626,147],[673,139],[722,163],[782,153],[819,157],[860,164],[928,163],[966,145],[1021,153],[1069,163],[1109,163],[1173,146],[1229,162],[1282,151],[1337,161],[1392,152],[1442,145],[1486,164],[72,218],[113,234],[178,216],[215,208],[251,232],[312,219],[374,214],[446,225],[490,221],[558,220],[590,213],[641,214],[706,217],[767,212],[809,213],[851,219],[901,208],[969,219],[1038,219],[1086,236],[1137,227],[1202,221],[1260,222],[1300,218],[1352,221],[1400,219],[1452,226],[1506,226],[60,428],[108,441],[165,444],[224,423],[278,438],[332,443],[383,435],[429,443],[490,430],[542,448],[598,430],[653,439],[695,436],[769,440],[820,438],[867,431],[914,429],[968,437],[1017,422],[1081,434],[1145,426],[1176,429],[1229,430],[1285,434],[1331,429],[1427,441],[1478,436]]
+// La línea de fondo reúne soportes, tensores y equipos de prensa.
+// Los cilindros, cajas y tapas se agrupan en tres llamadas de dibujo.
+export function goalLine(scene,post,height,depth,backHeight){
+ const rods=[],cases=[],caps=[],obj=new T.Object3D(),up=V(0,1,0)
+ const rod=(a,b,r,color)=>{
+  obj.position.lerpVectors(a,b,.5)
+  obj.quaternion.setFromUnitVectors(up,b.clone().sub(a).normalize())
+  obj.scale.set(r,a.distanceTo(b),r);obj.updateMatrix()
+  rods.push([obj.matrix.clone(),color])
+ }
+ const solid=(list,pos,w,h,d,color,yaw=0)=>{
+  obj.position.copy(pos);obj.rotation.set(0,yaw,0);obj.scale.set(w,h,d);obj.updateMatrix()
+  list.push([obj.matrix.clone(),color])
+ }
+ const metal=0x293039,cable=0x888d92,white=0xe6ebe8,rubber=0x10141a
+ for(const s of [-1,1]){
+  const x=(post+.54)*s,z=-depth-1.08,y=backHeight+.43
+  rod(V(x,0,z),V(x,y,z),.032,0x205087)
+  rod(V(x,.02,z),V(x,.17,z),.052,metal)
+  rod(V(x,y-.094,z),V(x,y-.048,z),.038,white)
+  rod(V(x,y-.072,z),V(s*post,backHeight,-depth),.0056,cable)
+  rod(V(s*post,backHeight,-depth),V(s*post,.013,-depth),.0057,white)
+  // Arco del otro extremo, visible por encima del travesaño en la cabecera.
+  rod(V(s*post,0,105),V(s*post,height,105),.06,white)
+  rod(V(s*post,0,105+depth),V(s*post,backHeight,105+depth),.021,white)
+  rod(V(s*post,height,105),V(s*post,backHeight,105+depth),.016,white)
+ }
+ rod(V(-post,height,105),V(post,height,105),.06,white)
+ rod(V(-post,backHeight,105+depth),V(post,backHeight,105+depth),.014,white)
+ rod(V(-post,.017,-depth),V(post,.017,-depth),.014,0xbabeb8)
+ for(let j=0;j<15;j++){
+  const x=(j/7-1)*post
+  rod(V(x,.003,-depth-.054),V(x,.029,-depth+.022),.0085,metal)
+ }
+ // Cámaras remotas sobre minitrípodes y un micrófono con paraviento.
+ for(const [x,z,h,yaw] of [[-2.56,-2.72,.191,.44],[-1.14,-2.52,.273,.29],[1.67,-2.86,.212,-.32],[3.14,-2.59,.138,-.42]]){
+  const mount=V(x,h,z),f=V(Math.sin(yaw),.105,Math.cos(yaw)).normalize()
+  for(let j=0;j<3;j++){
+   const a=yaw+j*Math.PI*2/3,foot=V(x+.183*Math.sin(a),.012,z+.183*Math.cos(a))
+   rod(foot,mount,.009,metal);solid(caps,foot,.038,.028,.038,rubber)
+  }
+  rod(mount,mount.clone().add(V(0,.053,0)),.033,metal)
+  mount.y+=.094
+  const at=t=>mount.clone().addScaledVector(f,t)
+  solid(cases,mount,.146,.107,.083,rubber,yaw)
+  solid(cases,at(-.047),.096,.071,.012,0x303942,yaw)
+  solid(cases,mount.clone().add(V(0,.059,0)),.055,.026,.052,metal,yaw)
+  rod(at(.025),at(.164),.047,0x252a31)
+  rod(at(.113),at(.128),.05,0xbdc4c9)
+  rod(at(.161),at(.211),.056,rubber)
+  rod(at(.211),at(.214),.047,0x182c3c)
+ }
+ rod(V(.02,0,-2.64),V(.02,.189,-2.64),.014,metal)
+ solid(caps,V(.02,.214,-2.64),.124,.136,.303,0xa4a2a4,.21)
+ for(const [records,geom] of [[rods,new T.CylinderGeometry(1,1,1,9)],[cases,new T.BoxGeometry()],[caps,new T.SphereGeometry(.5,10,8)]]){
+  const batch=new T.InstancedMesh(geom,new T.MeshStandardMaterial({roughness:.69,metalness:.12}),records.length)
+  records.forEach(([m,c],i)=>{batch.setMatrixAt(i,m);batch.setColorAt(i,new T.Color(c))})
+  batch.castShadow=batch.receiveShadow=true;scene.add(batch)
+ }
+}
 export function fans(scene,material,uniforms,people,seats,atlas){
  let seed=394279
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -88,7 +148,9 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  for(const o of people){
   const aisle=Math.floor((o.p.x+o.p.z)*.085)
   const energy=.5+.5*sinSector(aisle,o.r)
-  if(atlas&&rand()<1-(o.r<5?.31:o.r<12?.125:.046)*(.76+.49*energy)){
+  // Las primeras filas quedan a tamaño de retrato con el teleobjetivo.
+  // Usar allí la malla texturada también para los espectadores que se levantan.
+  if(atlas&&(o.r<18||rand()<1-.027*(.76+.49*energy))){
    const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23),o.r<6?0:o.r<16?1:2].join('/')
    const block=blocks.get(sector)||[]
    const near=prevSeat.get(o.yaw)||[]
@@ -98,7 +160,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
     if(!near.includes(id))break
    }
    near.push(id);if(near.length>82)near.shift();prevSeat.set(o.yaw,near)
-   block.push({...o,id});blocks.set(sector,block)
+   block.push({...o,id,standing:rand()<.09+.32*energy});blocks.set(sector,block)
    continue
   }
   const index=rand()<.18+.49*energy?2:rand()<.47?0:1
@@ -166,13 +228,15 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; varying float cloth,level; uniform float uE,uT;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level; uniform float uE,uT;\n'+sh.vertexShader
    .replace('#include <uv_vertex>',`#include <uv_vertex>
     cloth=fract(2.71*place.y+place.w*3.27);
     level=position.y;
     vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*115.,1024.-centerPx.y+uv.y*123.)/vec2(1536.,1024.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
     float wake=smoothstep(.18+place.z*.48,.49+place.z*.48,uE);
+    // Extender la base de las figuras de pie hasta la fila de apoyo.
+    transformed.y-=raised*(1.-smoothstep(.38,.79,position.y));
     float turned=sin(place.x*9.63+place.w*33.41)*.54*smoothstep(.91,1.13,position.y);
     transformed.xz=mat2(cos(turned),sin(turned),-sin(turned),cos(turned))*(transformed.xz-vec2(0.,.175))+vec2(0.,.175);
     float pitch=(.09*(place.w-.5)+.039*sin(uT*(1.+place.z)+place.x)+wake*(place.w-.4)*.24);
@@ -192,10 +256,10 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    float h=level-.41;
    float torso=smoothstep(.105,.33,h)*(1.-smoothstep(.59,.73,h));
    vec3 dye=mix(vec3(.71,.78,.87),vec3(1.24,1.07,.91),cloth);
-   if(cloth>.89)dye=vec3(1.65,.46,.33);
-   if(cloth<.067)dye=vec3(.55,.53,.49);
+   if(cloth>.858)dye=vec3(2.08,.49,.37);
+   if(cloth<.101)dye=vec3(.5,.47,.42);
    diffuseColor.rgb*=mix(vec3(1.),dye,torso);
-   diffuseColor.rgb*=.17+.67*smoothstep(.12,.72,h);`)
+   diffuseColor.rgb*=.22+.76*smoothstep(.08,.62,h);`)
  }
  const m=new T.Object3D(),tone=new T.Color()
  // Distintas densidades por fila, sin cambios abruptos al mover la cámara.
@@ -209,18 +273,19 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  for(const group of blocks.values()){
   const geo=g.clone(),row=group[0].r
   if(row>=6)geo.setIndex(row<16?middle:far)
-  const seated=new T.InstancedMesh(geo,mat,group.length),slots=[],centers=[]
-  group.forEach(({p,yaw,r,id},i)=>{
+  const seated=new T.InstancedMesh(geo,mat,group.length),slots=[],centers=[],raised=[]
+  group.forEach(({p,yaw,r,id,standing},i)=>{
    const h=.78+.4*rand()+.084*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
-   m.position.copy(p);m.position.y+=.35*(1-h)+.045*jitter;m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.22-.084)
+   m.position.copy(p);m.position.y+=.35*(1-h)+.045*jitter+(standing?.31:0);m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.22-.084)
    m.scale.set(.816+.21*rand(),h,.91+rand()*.13)
    m.rotation.set(.065*rand()-.027,yaw+jitter*.7,(rand()-.5)*.205,'YXZ');m.updateMatrix()
-   seated.setMatrixAt(i,m.matrix)
-   const l=(.33+.46*rand())*(1-.39*r/32)
+   seated.setMatrixAt(i,m.matrix);raised.push(standing?.39/h:0)
+   const l=(.49+.49*rand())*(1-.42*r/32)
    tone.setRGB(l*(.85+rand()*.24),l*(.92+.09*rand()),l*(.85+.34*rand()))
    seated.setColorAt(i,tone)
    slots.push(id,rand()-.5,rand(),rand())
   })
+  geo.setAttribute('raised',new T.InstancedBufferAttribute(new Float32Array(raised),1))
   geo.setAttribute('centerPx',new T.InstancedBufferAttribute(new Float32Array(centers),2))
   geo.setAttribute('place',new T.InstancedBufferAttribute(new Float32Array(slots),4))
   seated.userData.noAO=true;seated.computeBoundingSphere();seated.boundingSphere.radius+=.5
