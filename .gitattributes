@@ -5,3 +5,4 @@
 *.hdr binary
 *.woff2 binary
 *.ogg binary
+docs/golf/* binary

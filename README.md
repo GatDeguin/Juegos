@@ -9,6 +9,17 @@
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 | [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para un jugador. Rondas de 3, 5 o 10 tiros con barrera, arquero y viento. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
+| [Links Real](https://gatdeguin.github.io/Juegos/Golf.html) | Golf de tres hoyos, par 11. Tenés cinco vistas para seguir cada golpe. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
+
+## Golf · Links Real
+
+Elegí **Jugar sin cámara** para empezar con teclado, mouse o pantalla táctil. Tocá la cancha o pulsá Espacio para saltear el vuelo de presentación. Mirá la distancia al hoyo y la flecha del viento antes de elegir un palo.
+
+- **Teclado o mouse**. Con ← y → apuntás. Con ↑ y ↓ cambiás de palo. Mantené Espacio, Enter o el botón del mouse sobre la cancha y soltá al llegar a la potencia que buscás. Pulsá C para cambiar de vista, 1 a 5 para elegir una en particular y H para ocultar el marcador.
+- **Pantalla táctil**. Usá las flechas para apuntar y los botones de palo para elegir con qué pegar. Mantené el dedo sobre la cancha y soltá para golpear. Tocá **Cámara** para cambiar de vista.
+- **Jugar con cámara**. Ubicate a unos 2,5 a 3 metros de la webcam, de frente y de cuerpo entero. Extendé un brazo al costado para apuntar, levantá una mano para elegir el palo o las dos para cambiar de vista. Juntá las manos abajo, quedate quieto hasta ver **¡LISTO!** y hacé el swing con las manos libres. La velocidad de las manos al pasar por la pelota regula la potencia. Ajustá la sensibilidad con + y −.
+
+Con **← Biblioteca** volvés al menú de los seis juegos.
 
 ## Tiro Libre
 
@@ -98,21 +109,25 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.6.0/Juegos-3.6.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.0/Juegos-3.7.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
-El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
+El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Links Real sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
 
 ## Compilar y verificar
 
-Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los seis HTML autónomos (menú y cinco juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los siete HTML autónomos (menú y seis juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de los juegos deportivos. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
+`Golf.html` en la raíz es el original de Links Real. `tools/golf.mjs` agrega los controles y el enlace a la biblioteca al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
+
+`tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de Tenis POV y Tiro Libre. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
 `src/tiro-personas.js` adapta el esqueleto y el vestuario de los futbolistas. `src/tiro-estadio.js` genera las tribunas. `src/tiro-luz.js` analiza el cielo HDRI y prepara dos mapas de iluminación del estadio, uno cerca del tiro y otro en el arco. Los armónicos esféricos aproximan la luz difusa del cielo y el césped. La calidad alta usa cielos de 2K. Si se modifican las mallas de origen en Tenis, `node tools/tiro-atletas.mjs` regenera `src/tiro-atletas.js` antes de compilar.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
+
+Para probar el menú y Golf usá `ONLY=gf`. Se verifican el acceso desde la biblioteca, el cambio de palo, la puntería, la vista, un golpe y la vuelta al menú. Agregá `GOLF_CAMERA=1` para comprobar también la carga de MediaPipe con video simulado, la respuesta ante un permiso denegado y los controles en pantalla. Podés combinar estas opciones con `OFFLINE=1`.
 
 Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, la lluvia, la cámara orbital, el obturador, las cuatro técnicas de remate, los perfiles de izquierda y derecha, el mapa de práctica, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las siete cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, las ráfagas, la visibilidad del arquero, el efecto, los piques, las atajadas, los roces con los dedos en movimiento, la resistencia del agua, los postes, la deformación de la red, sus anclajes y la línea de gol sin depender del navegador. También prueba 216 combinaciones de técnica, carga, masa y presión, y controla el paso del deslizamiento a la rodadura a 120, 240 y 480 Hz.
 
@@ -136,6 +151,8 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 
 ## Créditos
 
+Links Real incluye Three.js r187 y MediaPipe Pose. Las bibliotecas y los modelos de seguimiento provienen del archivo original de Golf.
+
 Tenis POV y Tiro Libre comparten mallas de MakeHuman, texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos de los estadios](docs/licencias/tenis.txt).
 
-Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. El seguimiento usa MediaPipe Tasks Vision. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.
+Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. Los otros cinco juegos usan MediaPipe Tasks Vision para el seguimiento. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.
