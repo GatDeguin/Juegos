@@ -107,10 +107,10 @@ window.tiro={
   return {minLeft_mm:sole[0]*1000,minRight_mm:sole[1]*1000,ballMinY_mm:1000*(ballG.position.y-R*localY.length()),gapSphere_mm:1000*gap,gapLocal_mm:1000*delta,axes_mm:ballG.scale.toArray().map(n=>n*220),ankle:avatar.J.la.toArray(),nearest:nearest.toArray()}
  };
  const shots=[],trace=[],cams={};
- for(const pwr of [.3,.82,1])for(const spin of [-1,0,1])for(const top of [-.5,.25,1]){
-  this.reset();this.kick(pwr,spin,top);tickN(51);shots.push({pwr,spin,top,...sample(),state})
+ for(const kind of Object.keys(STROKES))for(const pwr of [.3,.82,1])for(const spin of [-1,0,1])for(const top of [-.5,.25,1]){
+  this.reset();S.strike=kind;this.kick(pwr,spin,top);tickN(51);shots.push({kind,pwr,spin,top,...sample(),state})
  }
- this.reset();this.kick(.84,.25,.5);
+ S.strike='empeine';this.reset();this.kick(.84,.25,.5);
  for(let i=1;i<=91;i++){
   tickN(1);if(i>=33)trace.push({i,t:i/60,...sample()})
  }
@@ -133,7 +133,7 @@ window.tiro={
  const saved=Array.from(frame.spray)
  pA.fill(0);surface.scuff.value.set(0,0,0);replayFx(frame)
  const check={};recordFx(check)
- const fx={count:saved.length/11,match:saved.length===check.spray.length&&saved.every((v,i)=>v===check.spray[i]),mark:frame.mark.equals(check.mark)}
+ const fx={count:saved.length/14,match:saved.length===check.spray.length&&saved.every((v,i)=>v===check.spray[i]),mark:frame.mark.equals(check.mark)}
  const net={color:netMat.alphaTest,depth:netDepth.alphaTest,mask:netDepth.alphaMap===netMat.alphaMap};
  // Volver al impacto después de cambiar de cámara y de instante.
  resultT=clock;startReplay('manual');rep.frozen=true;
@@ -145,6 +145,14 @@ window.tiro={
  }
  const contact=at(kickT,1);at(kickT-.25,3);at(kickT+.02,2);
  const again=at(kickT,1);
+ const pauseBackup=paused;
+ paused=false;
+ const time=Math.min(.04,(rep.t1-kickT)*.5);
+ if(time<=0)throw Error('Sin vuelo para probar los eventos')
+ ball.events=[{label:'Golpe',time:0},{label:'Desvío',time},{label:'Pique',time}];
+ prepareReplay();seekTo(kickT);
+ const sequence=[1,1,-1,-1].map(direction=>{nextEvent(direction);syncDeck();return eventName.textContent})
+ paused=pauseBackup;
  endReplay();state='aim';S.drill='serie';series=null;setupShot();
  const arrangement=()=>({wind:wind.toArray(),point:shot.B.toArray(),error:series.keeperError.slice(),
   wall:wall.filter(w=>w.on).map(w=>[...w.p.toArray(),w.flinch,w.h,w.delay]),field:field.map(f=>f.home.toArray())})
@@ -154,7 +162,16 @@ window.tiro={
   return ['l','r'].flatMap(s=>keeper.gloves[s].fingers.map(v=>v.base.distanceTo(v.tip)))
  }
  const open=hand(0),closed=hand(.88);
- return {fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
+ const pose=newJ()
+ body({pel:V(0,.85,0),up:V(0,1,0),fwd:V(0,0,1),fl:V(.2,.07,0),fr:V(-.2,.07,0),
+  hl:V(.11,1.73,.406),hr:V(-.11,1.73,.406),catchHigh:true},pose)
+ keeper.set(pose,0);hand(.105)
+ const palms=['l','r'].map((side,j)=>{
+  const hand=j?14:11,g=keeper.gloves[side],m=new THREE.Matrix4().multiplyMatrices(keeper.bones[hand].matrix,keeper.mesh.skeleton.boneInverses[hand])
+  const normal=V(j?-1:1,0,0).transformDirection(m)
+  return {forward:normal.z,up:g.fingers[1].tip.y-g.center.y,inside:Math.abs(g.center.x)-Math.abs(g.fingers[4].tip.x)}
+ })
+ return {sequence,palms,fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
 
 }
 }
@@ -172,10 +189,12 @@ fs.writeFileSync(dir+'mediciones.json',JSON.stringify(data,null,1))
 assert.ok(data.net.mask&&data.net.color===data.net.depth&&data.net.depth>0)
 assert.ok(data.fx.count>0&&data.fx.match&&data.fx.mark)
 assert.deepEqual(data.again,data.contact)
+assert.deepEqual(data.sequence,['Desvío','Pique','Desvío','Golpe'])
 assert.deepEqual(data.original,data.repeated)
 assert.equal(data.open.length,10)
+for(const g of data.palms)assert.ok(g.forward>.56&&g.up>.04&&g.inside>0,JSON.stringify(g))
 assert.ok(data.closed.every((length,i)=>length>0&&length<data.open[i]),JSON.stringify([data.open,data.closed]))
-assert.equal(data.shots.length,27)
+assert.equal(data.shots.length,108)
 for(const s of data.shots){
  assert.equal(s.state,'flight')
  assert.ok(Math.abs(s.gapLocal_mm)<=2&&Math.abs(s.ballMinY_mm)<=2,JSON.stringify(s))
@@ -193,5 +212,5 @@ for(const track of data.cameras){
   assert.ok(center.every(k=>Math.min(k,1-k)-radius>=.05))
  }
 }
-console.log('Tiro Libre · 27 contactos, 4 frecuencias, 45 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
+console.log('Tiro Libre · 108 contactos, 4 frecuencias, 45 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
 }finally{await browser.close();serve.close()}

@@ -105,10 +105,29 @@ export function stadiumProbes(renderer,scene){
  }
  function inject(sh,world){
   sh.uniforms.goalLight=local;sh.uniforms.probeWeight=weight
+  // Proyectar el reflejo especular sobre los límites de las gradas y el césped.
+  // El cielo abierto y el lóbulo difuso conservan la dirección de la muestra.
+  const box=`
+   vec3 pitchRay(vec3 origin, vec3 ray, vec3 eye, float blur){
+    vec3 bound=mix(vec3(-40.,-.015,-7.7),vec3(40.,19.,111.),step(vec3(0.),ray));
+    vec3 span=(bound-origin)*(step(vec3(0.),ray)*2.-1.)/max(abs(ray),vec3(.0001));
+    float t=min(span.x,min(span.y,span.z));
+    vec3 hit=origin+max(t,0.)*ray;
+    float strength=(1.-smoothstep(.25,.86,blur))*(1.-smoothstep(12.,18.,hit.y))*step(0.,t);
+    vec3 delta=hit-eye;
+    return normalize(mix(ray,delta*inversesqrt(max(.000001,dot(delta,delta))),strength));
+   }
+  `
   const physical=T.ShaderChunk.envmap_physical_pars_fragment
   const chunk=physical.replace(/(vec4 envMapColor = textureCubeUV\( envMap, ([^;]+) \);)/g,
-   (_,sample,args)=>sample+'\n float zone=probeWeight*(1.-smoothstep(2.5,15.,length('+world+'.xz*vec2(.63,1.))));\n if(zone>.002)envMapColor=mix(envMapColor,textureCubeUV(goalLight, '+args+'),zone);')
-  sh.fragmentShader='uniform sampler2D goalLight;uniform float probeWeight;\n'+sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',chunk)
+   (_,sample,args)=>{
+    const [ray,blur]=args.split(', ')
+    const project=eye=>ray==='reflectVec'?'pitchRay('+world+',reflectVec,vec3('+eye+'),'+blur+')':ray
+    return 'float zone=probeWeight*(1.-smoothstep(2.5,15.,length('+world+'.xz*vec2(.63,1.))));\n'+
+     'vec4 envMapColor=textureCubeUV(envMap, '+project('0.,2.25,21.')+', '+blur+');\n'+
+     'if(zone>.002)envMapColor=mix(envMapColor,textureCubeUV(goalLight, '+project('0.,1.38,1.8')+', '+blur+'),zone);'
+   })
+  sh.fragmentShader='uniform sampler2D goalLight;uniform float probeWeight;\n'+sh.fragmentShader.replace('#include <envmap_physical_pars_fragment>',box+chunk)
  }
  return {capture,inject,weight}
 }

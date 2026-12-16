@@ -136,7 +136,7 @@ export function athlete(B,opt){
      if(y>1.716)v.y-=.00067*eye
      if(y>1.75)v.y-=.004*smooth(y,1.75,1.79)
      const lip=mouth*exp(-(((y-1.637)/.006)**2))
-     tone=tint(rgb,1-.11*jaw*(variant%4));tone[1]*=1-.27*lip;tone[2]*=1-.21*lip;v.z-=lip*.0029;v.y+=lip*.0015*Math.sin(src.x*143)
+     tone=tint(rgb,1-.11*jaw*(variant%4));tone[1]*=1-.134*lip;tone[2]*=1-.11*lip;v.z+=lip*.0012+.0039*mouth;v.y+=lip*.0015*Math.sin(src.x*143)
      const cheek=exp(-(((x-.054)/.029)**2+((y-1.679)/.028)**2))*smooth(-z,.058,.128)
      const beard=jaw*(.05+.018*(variant%4))*(.6+.4*sin(1720*x+1231*z))
      v.x*=1+cheek*((variant%3)-1)*.048
@@ -154,7 +154,7 @@ export function athlete(B,opt){
     if(name==='eyes'){mat=8;u=.5+(src.x-Math.sign(src.x)*.0304)/.0315;vt=.5+(y-1.718)/.031}
     if(name==='lash'){mat=9;v.z+=.0005}
     const eyelid=name==='eyes'?0:(y>1.716?-.0118:.005)*eye
-    m=[[0,eyelid,-eye*.003],[Math.sign(src.x)*mouth*.008,-jaw*.012+(y>1.639?.003:-.007)*mouth+mouth*src.x*.072,-.002*jaw],[0,-.006*brow+.002*eye,-.001*brow]]
+    m=[[0,eyelid,-eye*.003],[Math.sign(src.x)*mouth*.006,-jaw*.009+(y>1.639?.0015:-.004)*mouth+mouth*src.x*.072,-.002*jaw],[0,-.006*brow+.002*eye,-.001*brow]]
    }else if(name==='skin'){
     tone=tint(rgb,.99)
     if(y<.822){
@@ -199,6 +199,28 @@ export function athlete(B,opt){
    const eyeZone=exp(-(((x-.032)/.018)**4+((y-1.717)/.009)**4))
    const projection=[.5+src.x*5.12,.38+(1.717-y)*(y>1.718?4.93:4.38),front*(1-eyeZone)]
    rec.push({v,bi,pw,u,vt,tone,m,h,mat,cut,projection})
+  }
+  if(name==='skin'){
+   // Relajar la transición antebrazo-codo siguiendo la malla y no el eje del hueso.
+   const edge=new Map()
+   for(let i=0;i<ix.length;i+=3)for(let j=0;j<3;j++){
+    const id=ix[i+j],q=rec[id]
+    if(q.h||q.cut||abs(q.v.x)<.206||q.v.y<1.04||q.v.y>1.34)continue
+    const neighbor=ix[i+(j+1)%3]
+    if(rec[neighbor].cut)continue
+    if(!edge.has(id))edge.set(id,new Set())
+    edge.get(id).add(neighbor)
+   }
+   const updates=[]
+   for(const [id,neighbors] of edge){
+    if(neighbors.size<4)continue
+    const q=rec[id],avg=V()
+    for(const k of neighbors)avg.add(rec[k].v)
+    avg.divideScalar(neighbors.size)
+    const weight=.28*exp(-(((q.v.y-1.181)/.119)**2))
+    updates.push([q.v,avg.sub(q.v).clampLength(0,.009).multiplyScalar(weight)])
+   }
+   for(const [p,relax] of updates)p.add(relax)
   }
   if(name==='hair'){
    const edges=new Map(),adj=rec.map(()=>[])
@@ -348,7 +370,10 @@ export function athlete(B,opt){
     const d=[.001,.0046,.0067,.0078,.0076,.0079,.0072,.008,.0085,.009,.0083,.0094,.0105,.011][i]
      *pad*(thumb?1.32:1)*(j===3?.89:1.025)
     const v=point(f)
-    return [v.y,v.x,d,d*1.095,v.z]
+    const joint=exp(-(((f-.46)/.061)**2))+.84*exp(-(((f-.76)/.048)**2))
+    const padEnd=exp(-(((f-.89)/.084)**2))
+    const lift=d*(.065*joint-.118*padEnd)*(opt.glove?.65:1)
+    return [v.y,v.x+s*lift,d*(1+.084*joint+.079*padEnd),d*(1.049+.055*padEnd+.027*joint),v.z]
    })
    const attach=(first,skip,segments)=>{
     for(let i=first;i<body.v.length/3;i++){
@@ -359,6 +384,15 @@ export function athlete(B,opt){
    }
    const start=body.v.length/3
    body.section(rows,k,mt,12,false,(r,i)=>opt.glove?(r<3||i<5?white:[.17,.31,.4]):r>=2&&r<6&&(s<0?i>=7&&i<=11:i>=1&&i<=5)?[1.21,1.11,1.07]:Array(3).fill(r===5||r===9?.75:.94))
+   // Las yemas son más planas por dentro. La cresta del nudillo sigue
+   // el dorso al flexionar, sin marcar un anillo en la palma.
+   for(let i=start;i<body.v.length/3;i++){
+    const ring=Math.floor((i-start)/12),[,center,d]=rows[ring],offset=s*(body.v[i*3]-center)/d
+    const pad=1-smooth(ring,4,7),knuckle=ring===5||ring===9
+    if(offset<-.51)body.v[i*3]+=s*d*(offset+.51)**2*(opt.glove?.66:.52)*pad
+    if(knuckle&&offset>.15)body.v[i*3]+=s*d*.115*offset*offset
+    if(knuckle)for(let ch=0;ch<3;ch++)body.c[i*3+ch]*=1+.132*offset
+   }
    attach(start,0,12)
    if(!opt.glove){
     const start=body.v.length/3

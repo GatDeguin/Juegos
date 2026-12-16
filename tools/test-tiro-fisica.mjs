@@ -15,17 +15,18 @@ const flags={},wet={value:0},sound=()=>{}
 const sim=vm.runInNewContext([
   between('const clamp=','const MP='),
   ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4='].map(declaration),
+  between('function blockedView(', 'function keeperUpdate('),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable})'
+  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView})'
 ].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
-const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable}=sim
+const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView}=sim
 
 function reset(p,v,w=V()){
   Object.keys(flags).forEach(k=>delete flags[k])
   ball.p.copy(p);ball.v.copy(v);ball.w.copy(w);ball.q.identity()
-  ball.t=0;ball.active=true;ball.held=false
+  ball.t=0;ball.bounces=0;ball.events=[];ball.active=true;ball.held=false
 }
 const start=V(0,R,23),v=dirV(0,.25,30)
 const bend=c=>fly(start,v,spinFor(v.clone().normalize(),c,0,.25),-R).p
@@ -78,7 +79,7 @@ assert.ok(!catchable({...save,part:'arm'},gloveCenter,contact,14,0))
 assert.ok(!catchable({...save,vn:15},gloveCenter,contact,18,1))
 assert.ok(!catchable(save,gloveCenter,V(-.24,1,.26),14,0))
 let runs=0
-for(const kind of ['empeine','interior','rasante'])for(const wetness of [0,1])for(const px of [-7,0,7])for(const curve of [-.63,.63]){
+for(const kind of ['empeine','interior','rasante','caida'])for(const wetness of [0,1])for(const px of [-7,0,7])for(const curve of [-.63,.63]){
   const p=V(px,R,23)
   wet.value=wetness
   const shot=strikePlan(p,2.19,1.42,.81,curve,.14,kind),{yaw,pitch,speed,top}=shot
@@ -86,14 +87,20 @@ for(const kind of ['empeine','interior','rasante'])for(const wetness of [0,1])fo
   const predicted=fly(p,vel,omega,-R,0,track)
   assert.ok(predicted,kind)
   if(kind==='rasante')assert.ok(Math.max(...track.map(t=>t.y))<.24,'altura de la rasante')
+  if(kind==='caida'){
+   const normal=strikePlan(p,2.19,1.42,.81,curve,.14,'empeine')
+   assert.ok(shot.top>1&&shot.pitch>normal.pitch,'la caída rápida necesita más elevación y giro')
+  }
   if(kind==='interior')assert.ok(Math.abs(shot.curve)>Math.abs(curve),'efecto de interior')
   assert.ok(Math.abs(predicted.p.x-2.19)<.04,kind+' dirección')
   reset(p,vel,omega)
   for(let frame=0;frame<960&&!flags.crossed;frame++)physStep(h)
   assert.ok(Math.hypot(flags.goalX-predicted.p.x,flags.goalY-predicted.p.y)<1e-5,kind+' guía y vuelo')
+  assert.ok(ball.events.some(e=>e.label==='Gol'))
+  assert.ok(ball.events.every((e,i)=>i===0||e.time>=ball.events[i-1].time))
   runs++
 }
-console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con tres técnicas en seco y húmedo')
+console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con cuatro técnicas en seco y húmedo')
 console.log('Tiro Libre OK · efecto, viento, guía y vuelo, giro, red, césped, palos, travesaño y línea de gol')
 // El segmento roza el tubo aunque las dos muestras estén fuera de su radio.
 for(const vertical of [true,false])for(const sign of [-1,1]){
@@ -119,3 +126,22 @@ const air=V(0,R+.003,10),velocity=V(0,-6,-18)
 advanceBall(air,velocity,V(),0,h,0,null,true,false)
 assert(air.y>R+.008&&velocity.y>0,'el pique quedó pegado al plano')
 console.log('Tiro Libre OK · roces, rebote parcial y separación del suelo')
+for(const x of [-9,0,8])for(const air of [-5,4]){
+ wind.set(air,0,-.68)
+ const p=V(x,R,22),vel=V(-x/.9,8,-28),omega=V(-37,11,0)
+ const predicted=fly(p,vel,omega,-R)
+ reset(p,vel,omega)
+ for(let i=0;i<900&&!flags.crossed;i++)physStep(h)
+ assert.ok(Math.abs(flags.goalX-predicted.p.x)<1e-5,'ráfagas en guía y vuelo')
+ assert.ok(ball.events.some(e=>e.label==='Altura máxima'))
+}
+console.log('Tiro Libre OK · guía con ráfagas y registro de eventos')
+
+const gaze=V(0,1.68,1),wallJ={chest:V(0,1.45,10),pel:V(0,.94,10),head:V(0,1.67,10),lk:V(-.12,.48,10),rk:V(.12,.48,10),la:V(-.13,.08,10),ra:V(.13,.08,10)}
+assert.equal(blockedView(gaze,V(0,R,20),wallJ),1)
+assert.equal(blockedView(gaze,V(0,2.68,20),wallJ),0)
+assert.equal(blockedView(gaze,V(1,R,20),wallJ),0)
+assert.equal(blockedView(gaze,V(0,R,9),wallJ),0)
+const partial=blockedView(gaze,V(.42,R,20),wallJ)
+assert.ok(partial>0&&partial<1)
+console.log('Tiro Libre OK · línea de visión del arquero y cobertura parcial')
