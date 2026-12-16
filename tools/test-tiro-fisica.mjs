@@ -95,3 +95,27 @@ for(const kind of ['empeine','interior','rasante'])for(const wetness of [0,1])fo
 }
 console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con tres técnicas en seco y húmedo')
 console.log('Tiro Libre OK · efecto, viento, guía y vuelo, giro, red, césped, palos, travesaño y línea de gol')
+// El segmento roza el tubo aunque las dos muestras estén fuera de su radio.
+for(const vertical of [true,false])for(const sign of [-1,1]){
+ const edge=.169,dx=vertical?sign*(GW-edge):1.4,dy=vertical?1.14:GH+sign*edge
+ reset(V(dx,dy,.07),V(0,0,-33.6))
+ physStep(h)
+ assert(flags.post,'se perdió un roce entre pasos')
+ assert.ok(vertical?Math.sign(ball.v.x)===-sign:Math.sign(ball.v.y)===sign)
+ assert.ok(ball.v.length()<34,'el marco añadió energía')
+ assert(Math.abs(ball.q.length()-1)<1e-6)
+}
+reset(V(GW-.171,1,.07),V(0,0,-33.6))
+physStep(h)
+assert(!flags.post,'falso positivo cerca del poste')
+// Después de un choque temprano debe avanzar durante lo que resta del paso.
+reset(V(-GW,1.4,.173),V(0,0,-30))
+physStep(h)
+assert.ok(ball.p.z>.245&&ball.p.z<.265,'falta recorrido después del impacto')
+reset(V(0,GH+.098,.175),V(0,0,-35))
+physStep(h)
+assert.ok(flags.post&&ball.v.y>0,'travesaño exterior')
+const air=V(0,R+.003,10),velocity=V(0,-6,-18)
+advanceBall(air,velocity,V(),0,h,0,null,true,false)
+assert(air.y>R+.008&&velocity.y>0,'el pique quedó pegado al plano')
+console.log('Tiro Libre OK · roces, rebote parcial y separación del suelo')

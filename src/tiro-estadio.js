@@ -76,7 +76,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
   const aisle=Math.floor((o.p.x+o.p.z)*.085)
   const energy=.5+.5*sinSector(aisle,o.r)
   if(atlas&&rand()<.986-.016*energy){
-   const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23)].join('/')
+   const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23),o.r<6?0:o.r<16?1:2].join('/')
    const block=blocks.get(sector)||[]
    const near=prevSeat.get(o.yaw)||[]
    const blue=[0,1,3,7,8,16,18,19,20,22,23],neutral=[2,4,5,6,9,10,11,12,13,14,15,17,21]
@@ -152,8 +152,9 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='attribute vec4 place; uniform float uE,uT;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec4 place; varying float cloth; uniform float uE,uT;\n'+sh.vertexShader
    .replace('#include <uv_vertex>',`#include <uv_vertex>
+    cloth=fract(2.71*place.y+place.w*3.27);
     vec2 cell=vec2(mod(place.x,6.),3.-floor(place.x/6.));
     vMapUv=(vec2(place.y<0.?1.-uv.x:uv.x,uv.y)+cell)/vec2(6.,4.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -161,12 +162,26 @@ function terrace(scene,blocks,atlas,rand,uniforms){
     float pitch=(.027*sin(uT*(1.+place.z)+place.x)+wake*(place.w-.4)*.24);
     transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
     transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
-  sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  sh.fragmentShader='varying float cloth;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   float h=fract(vMapUv.y*4.);
+   float torso=smoothstep(.13,.35,h)*(1.-smoothstep(.59,.73,h));
+   vec3 dye=mix(vec3(.54,.73,.95),vec3(1.16,1.08,.88),cloth);
+   diffuseColor.rgb*=mix(vec3(1.),dye,torso);
    diffuseColor.rgb*=.68+.21*vMapUv.y+.16*smoothstep(.12,.8,fract(vMapUv.y*4.));`)
  }
  const m=new T.Object3D(),tone=new T.Color()
+ // Distintas densidades por fila, sin cambios abruptos al mover la cámara.
+ function grid(cols,rows){
+  const ix=[],v=(i,j)=>rows[j]*(count+1)+cols[i]
+  for(let j=1;j<rows.length;j++)for(let i=1;i<cols.length;i++)
+   ix.push(v(i-1,j-1),v(i,j-1),v(i-1,j),v(i,j-1),v(i,j),v(i-1,j))
+  return ix
+ }
+ const middle=grid([0,2,4,6,8],[0,2,4,6,8,9]),far=grid([0,4,8],[0,3,6,9])
  for(const group of blocks.values()){
-  const geo=g.clone(),seated=new T.InstancedMesh(geo,mat,group.length),slots=[]
+  const geo=g.clone(),row=group[0].r
+  if(row>=6)geo.setIndex(row<16?middle:far)
+  const seated=new T.InstancedMesh(geo,mat,group.length),slots=[]
   group.forEach(({p,yaw,r,id},i)=>{
    const h=.85+.24*rand(),jitter=rand()-.5
    m.position.copy(p);m.position.y+=.35*(1-h);m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.15-.054)

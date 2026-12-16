@@ -19,6 +19,7 @@ export function buildFreeKick(options){
     throw Error('Revisar el cargador de cámara de Tiro Libre')
   const extras=['cancha-tl.png','tribuna-tl.png','retratos-tl.png','kloppenheim_02_puresky_1k.hdr','belfast_sunset_puresky_1k.hdr','kloofendal_48d_partly_cloudy_puresky_1k.hdr',
     'kloppenheim_02_puresky_2k.hdr','belfast_sunset_puresky_2k.hdr','kloofendal_48d_partly_cloudy_puresky_2k.hdr',
+    'metal_plate_diff_1k.jpg','metal_plate_rough_1k.jpg','metal_plate_nor_gl_1k.jpg',
     'concrete_wall_008_rough_1k.jpg','corrugated_iron_02_diff_1k.jpg','corrugated_iron_02_rough_1k.jpg',
     'concrete_wall_008_diff_1k.jpg','concrete_wall_008_nor_gl_1k.jpg','corrugated_iron_02_nor_gl_1k.jpg']
   buildSport({...options,name:'tiro-libre.html',portable:'Tiro-Libre-Offline.html',extras:extras.map(f=>'tenis/'+f),

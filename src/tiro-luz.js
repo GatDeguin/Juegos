@@ -6,22 +6,34 @@ const {cos,sin,PI}=Math
 export function meterSky(texture,day){
  const {data,width,height}=texture.image
  const sky=new T.Color(0,0,0),sun=new T.Vector3()
- let total=0,peak=0,xPeak=0,yPeak=0
- for(let y=0;y<height*.5;y+=3){
-  const weight=Math.sin(PI*y/height)
-  for(let x=0;x<width;x+=3){
+ // Centro de energía de la región más luminosa. No perder el disco solar
+ // al pasar de 2K a 1K ni inclinarlo para iluminar el césped bajo cubierta.
+ let peak=0
+ const luma=k=>unpack(data[k])*.2126+unpack(data[k+1])*.7152+unpack(data[k+2])*.0722
+ for(let k=0;k<data.length/2;k+=4)peak=Math.max(peak,luma(k))
+ const direct=new T.Color(0,0,0),moment=new T.Vector3()
+ let total=0,solarWeight=0
+ for(let y=0;y<height/2;y++){
+  const polar=PI*(y+.5)/height,weight=sin(polar),up=cos(polar)
+  for(let x=0;x<width;x++){
    const k=4*(y*width+x),r=unpack(data[k]),g=unpack(data[k+1]),b=unpack(data[k+2])
-   const luminance=r*.2126+g*.7152+b*.0722
-   if(luminance>peak){peak=luminance;xPeak=x;yPeak=y}
-   const w=weight/(1+luminance*.23)
+   const lum=.2126*r+.7152*g+.0722*b,w=weight/(1+lum*.23)
    sky.r+=r*w;sky.g+=g*w;sky.b+=b*w;total+=weight
+   if(lum<=peak*.32)continue
+   const a=PI*2*((x+.5)/width-.5),flux=weight*Math.pow(lum/peak,peak<100?24:3)
+   moment.set(weight*cos(a),up,weight*sin(a))
+   sun.addScaledVector(moment,flux);solarWeight+=flux
+   direct.r+=flux*r/lum;direct.g+=flux*g/lum;direct.b+=flux*b/lum
   }
+ }
+ if(solarWeight>0){
+  sun.normalize();direct.multiplyScalar(1/Math.max(direct.r,direct.g,direct.b))
+ }else{
+  sun.set(0,1,0);direct.setRGB(1,1,1)
  }
  sky.multiplyScalar(1/Math.max(total,1))
  const mean=Math.max(.04,sky.r*.2126+sky.g*.7152+sky.b*.0722)
  sky.multiplyScalar(.53/mean)
- const azimuth=PI*2*(xPeak/width-.5),altitude=PI*(.5-yPeak/height)
- sun.set(cos(altitude)*cos(azimuth),sin(altitude),cos(altitude)*sin(azimuth)).normalize()
  // Reconstruir solo los texeles con luminancia extrema.
  const limit=day===0?.76:day===1?6:7.5,threshold=pack(limit)
  for(let k=0;k<data.length;k+=4){
@@ -32,7 +44,32 @@ export function meterSky(texture,day){
   data[k]=pack(r*factor);data[k+1]=pack(g*factor);data[k+2]=pack(b*factor)
  }
  texture.needsUpdate=true
- return {sky,sun,mean}
+ return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day)}
+}
+
+// Radiancia difusa en nueve coeficientes RGB. El hemisferio inferior
+// representa el rebote del pasto, sin duplicar el sol ni el HDR especular.
+function projectSky({image:{width,height,data}},mean,day){
+ const sh=new T.SphericalHarmonics3(),basis=new Float32Array(9)
+ const dir=new T.Vector3(),rgb=new T.Vector3()
+ const step=Math.max(1,Math.floor(width/128)),factor=(2*PI*PI*step*step)/(width*height)
+ for(let y=0;y<height;y+=step){
+  const theta=PI*(y+step*.5)/height,t=sin(theta),h=cos(theta)
+  const aperture=.36+.64*T.MathUtils.smoothstep(h,0,.54)
+  for(let x=0;x<width;x+=step){
+   const a=2*PI*((x+step*.5)/width-.5)
+   dir.set(t*cos(a),h,t*sin(a))
+   if(h>=0){
+    const k=4*((y+(step>>1))*width+x+(step>>1))
+    rgb.set(unpack(data[k]),unpack(data[k+1]),unpack(data[k+2]))
+    const luminance=rgb.x*.2126+rgb.y*.7152+rgb.z*.0722
+    rgb.multiplyScalar(aperture*.46/(mean*(1+.23*luminance)))
+   }else rgb.set(.055,.103,.034).multiplyScalar(.73+.27*day)
+   T.SphericalHarmonics3.getBasisAt(dir,basis)
+   for(let i=0;i<9;i++)sh.coefficients[i].addScaledVector(rgb,t*factor*basis[i])
+  }
+ }
+ return sh
 }
 
 // Ambas sondas se hornean al cambiar el cielo. La interpolación en coordenadas

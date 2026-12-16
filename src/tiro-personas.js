@@ -81,7 +81,7 @@ const tint=(a,t)=>a.map((v,i)=>clamp((v/[214,159,129][i])**2.05*t,.11,1.6))
 export function athlete(B,opt){
  const {remap,axis}=limbMap(B),body=new Surface(),head=new Surface(),chest=new Surface()
  const variant=opt.variant||0,g=opt.g||1,thin=variant%3*.012
- const faceUV=[]
+ const faceUV=[],digits=[]
  const blue=[.06,.38,.65],white=[.87,.92,.96]
  function mapped(p,b){
   const seg=axis.get(b)
@@ -327,12 +327,31 @@ export function athlete(B,opt){
   for(let j=0;j<5;j++){
    const thumb=j===4,k=20+(s>0?5:0)+j,L=[.073,.081,.075,.06,.062][j]*pad
    const z=(thumb?-.036:(j-1.5)*.021)*pad,y=thumb?.887:.853
-   const rows=[1,.978,.937,.877,.73,.6,.52,.43,.36,.19,0].map((f,i)=>{
-    const d=[.0015,.0055,.0071,.0076,.007,.0083,.0085,.008,.0082,.009,.0104][i]*pad*(thumb?1.26:1)
-    return [y-f*L,h-s*(thumb?.011+.023*f:.001+.009*f*f+(.034+.009*j)*Math.max(0,f-.38)**2*2),d,d*1.09,z+f*(thumb?-.029:(j-1.6)*(.002+.002*sin(variant+j)))]
+   // Tres falanges sobre el mismo eje de referencia que las cápsulas de colisión.
+   const point=f=>V(h-s*(thumb?.011+.026*f:.001+.004*f+.006*f*f),y-f*L,z+f*(thumb?-.031:(j-1.6)*(.0026+.0017*sin(variant+j))))
+   digits[k-20]=[0,.46,.76,1].map(point)
+   const rings=[1,.988,.961,.916,.845,.76,.7,.596,.51,.46,.39,.22,.09,0]
+   const rows=rings.map((f,i)=>{
+    const d=[.001,.0046,.0067,.0078,.0076,.0079,.0072,.008,.0085,.009,.0083,.0092,.01,.0104][i]
+     *pad*(thumb?1.32:1)*(j===3?.86:1)
+    const v=point(f)
+    return [v.y,v.x,d,d*1.095,v.z]
    })
-   body.section(rows,k,mt,10,false,(r,i)=>opt.glove?(r<2||i<4?white:[.17,.31,.4]):Array(3).fill(r===4?.79:1))
-   if(opt.glove&&!thumb)body.section(rows.slice(2).map(([y,h,r,d,z])=>[y,h+s*r*.77,r*.45,d*.85,z]),k,10,8,false,()=>blue)
+   const attach=(first,skip,segments)=>{
+    for(let i=first;i<body.v.length/3;i++){
+     const f=rings[skip+Math.floor((i-first)/segments)],a=smooth(f,.36,.56),b=smooth(f,.68,.84)
+     body.b[i*4+1]=k+10;body.b[i*4+2]=k+20
+     body.w[i*4]=1-a;body.w[i*4+1]=a-b;body.w[i*4+2]=b
+    }
+   }
+   const start=body.v.length/3
+   body.section(rows,k,mt,12,false,(r,i)=>opt.glove?(r<3||i<5?white:[.17,.31,.4]):r>=2&&r<6&&(s<0?i>=7&&i<=11:i>=1&&i<=5)?[1.21,1.11,1.07]:Array(3).fill(r===5||r===9?.75:.94))
+   attach(start,0,12)
+   if(opt.glove&&!thumb){
+    const start=body.v.length/3
+    body.section(rows.slice(2).map(([y,h,r,d,z])=>[y,h+s*r*.77,r*.45,d*.85,z]),k,10,8,false,(i)=>i===3||i===7?white:blue)
+    attach(start,2,8)
+   }
   }
   if(opt.glove){
    for(const dir of [-1,1])for(let j=0;j<3;j++){
@@ -387,5 +406,5 @@ export function athlete(B,opt){
  const cranial=head.done(true),uvFace=new Float32Array(3*cranial.attributes.position.count)
  faceUV.forEach((p,i)=>uvFace.set(p,i*3))
  cranial.setAttribute('ink',new T.BufferAttribute(uvFace,3))
- return {body:body.done(),head:cranial,upper:mesh,variant}
+ return {body:body.done(),head:cranial,upper:mesh,variant,digits}
 }

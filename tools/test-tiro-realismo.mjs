@@ -135,7 +135,26 @@ window.tiro={
  const check={};recordFx(check)
  const fx={count:saved.length/11,match:saved.length===check.spray.length&&saved.every((v,i)=>v===check.spray[i]),mark:frame.mark.equals(check.mark)}
  const net={color:netMat.alphaTest,depth:netDepth.alphaTest,mask:netDepth.alphaMap===netMat.alphaMap};
- return {fx,shots,trace,cams,cameras,rates,net,bootTriangles:group.count/3}
+ // Volver al impacto después de cambiar de cámara y de instante.
+ resultT=clock;startReplay('manual');rep.frozen=true;
+ const at=(t,view)=>{
+  rep.view=view;rep.t=t;rep.seek=true;tickN(1);sampleGloves(keeper);
+  return {pos:camera.position.toArray(),fov:camera.fov,exposure:renderer.toneMappingExposure,
+    curl:keeper.fingerCurl,glove:keeper.gloves.l.fingers[1].tip.toArray(),ball:ballG.position.toArray(),
+    sky:sky.material.uniforms.uT.value,mark:surface.scuff.value.toArray()}
+ }
+ const contact=at(kickT,1);at(kickT-.25,3);at(kickT+.02,2);
+ const again=at(kickT,1);
+ endReplay();state='aim';S.drill='serie';series=null;setupShot();
+ const arrangement=()=>({wind:wind.toArray(),point:shot.B.toArray(),error:series.keeperError.slice(),
+  wall:wall.filter(w=>w.on).map(w=>[...w.p.toArray(),w.flinch,w.h,w.delay]),field:field.map(f=>f.home.toArray())})
+ const original=arrangement();setupShot();const repeated=arrangement();
+ const hand=curl=>{
+  poseBones(keeper.bones,keeper.J,keeper.gaze,curl);sampleGloves(keeper)
+  return ['l','r'].flatMap(s=>keeper.gloves[s].fingers.map(v=>v.base.distanceTo(v.tip)))
+ }
+ const open=hand(0),closed=hand(.88);
+ return {fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
 
 }
 }
@@ -152,6 +171,10 @@ const data=await p.evaluate(()=>{tiro.init();return tiro.measure()})
 fs.writeFileSync(dir+'mediciones.json',JSON.stringify(data,null,1))
 assert.ok(data.net.mask&&data.net.color===data.net.depth&&data.net.depth>0)
 assert.ok(data.fx.count>0&&data.fx.match&&data.fx.mark)
+assert.deepEqual(data.again,data.contact)
+assert.deepEqual(data.original,data.repeated)
+assert.equal(data.open.length,10)
+assert.ok(data.closed.every((length,i)=>length>0&&length<data.open[i]),JSON.stringify([data.open,data.closed]))
 assert.equal(data.shots.length,27)
 for(const s of data.shots){
  assert.equal(s.state,'flight')
@@ -170,5 +193,5 @@ for(const track of data.cameras){
   assert.ok(center.every(k=>Math.min(k,1-k)-radius>=.05))
  }
 }
-console.log('Tiro Libre · 27 contactos, 4 frecuencias, 36 encuadres y máscara de sombra correctos')
+console.log('Tiro Libre · 27 contactos, 4 frecuencias, 36 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
 }finally{await browser.close();serve.close()}
