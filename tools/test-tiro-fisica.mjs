@@ -20,7 +20,7 @@ const sim=vm.runInNewContext([
   between('function blockedView(', 'function keeperUpdate('),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({drainageAt,V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart})'
+  '({ballSpec,fitBall,accelBall,contactSpin,drainageAt,V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart})'
 ].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet,rain},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
 const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet,sweepLimb,collideRig,subStart}=sim
@@ -39,12 +39,12 @@ function reset(p,v,w=V()){
   ball.t=0;ball.bounces=0;ball.events=[];ball.active=true;ball.held=false
 }
 const start=V(0,R,23),v=dirV(0,.25,30)
-const bend=c=>fly(start,v,spinFor(v.clone().normalize(),c,0,.25),-R).p
+const bend=c=>fly(start,v,spinFor(v.clone().normalize(),c,0,.25,v.length()),-R).p
 assert(Math.abs(bend(1).x+bend(-1).x)<.0001)
 assert(Math.abs(bend(1).x)>1)
 for(const c of [-.8,0,.8]){
   const speed=shotSpeed(.81,c,.36),{yaw,pitch}=solve(start,2.3,1.71,speed,c,.36)
-  const vel=dirV(yaw,pitch,speed),spin=spinFor(vel.clone().normalize(),c,.36,pitch)
+  const vel=dirV(yaw,pitch,speed),spin=spinFor(vel.clone().normalize(),c,.36,pitch,speed)
   const target=fly(start,vel,spin,-R).p
   assert(target.distanceTo(V(2.3,1.71,-R))<.03,'puntería')
   wind.set(4,0,0)
@@ -93,7 +93,7 @@ for(const kind of ['empeine','interior','rasante','caida'])for(const wetness of 
   const p=V(px,R,23)
   wet.value=wetness
   const shot=strikePlan(p,2.19,1.42,.81,curve,.14,kind),{yaw,pitch,speed,top}=shot
-  const vel=dirV(yaw,pitch,speed),omega=spinFor(vel.clone().normalize(),shot.curve,top,pitch),track=[]
+  const vel=dirV(yaw,pitch,speed),omega=spinFor(vel.clone().normalize(),shot.curve,top,pitch,speed),track=[]
   const predicted=fly(p,vel,omega,-R,0,track)
   assert.ok(predicted,kind)
   if(kind==='rasante')assert.ok(Math.max(...track.map(t=>t.y))<.24,'altura de la rasante')
@@ -205,6 +205,8 @@ for(const shift of [-.002,.001]){
  else{
   assert(hit?.finger&&hit.side==='l'&&hit.time>0&&hit.time<h)
   assert(ball.v.x>0&&ball.v.z<0)
+  assert.ok(flags.yielding===mock.gloves.l.fingers[0]&&flags.yieldUntil>ball.t)
+  assert.equal(collideRig(mock,.32,h,0),null)
   assert(!catchable({...save,finger:true},gloveCenter,contact,8,0))
  }
 }
@@ -234,3 +236,87 @@ const fast=lowPoint(1,21),damp=lowPoint(0,21)
 assert(fast.y<damp.y&&fast.z<damp.z,'resbalón en la depresión inundada')
 assert(lowPoint(1,2,true).z>lowPoint(0,2,true).z,'resistencia de la película a la rodadura')
 console.log('Tiro Libre OK · contacto continuo, dedos en movimiento, agarre y película de agua')
+
+// Perfiles de pelota. En todos los casos, el mismo golpe y las mismas condiciones.
+rain.value=wet.value=0;wind.setScalar(0)
+const {ballSpec,fitBall,accelBall,contactSpin}=sim
+const energy=(v,w)=>.5*(ballSpec.mass*v.lengthSq()+ballSpec.I*w.lengthSq())
+const speeds=[],profiles=[]
+let count=0
+for(const grams of [410,430,450])for(const bar of [.65,.85,1.05]){
+ fitBall(grams,bar)
+ const impulse=shotSpeed(.8,0,0)*ballSpec.mass
+ const drag=accelBall(V(),V(0,0,-28),V(),0,0,null,false,V()).z
+ const up=V(0,-6,0)
+ advanceBall(V(0,R,9),up,V(),0,h,0,null,false,false)
+ profiles.push({grams,bar,impulse,drag,rebound:up.y,speed:shotSpeed(.8,0,0)})
+ for(const kind of ['empeine','interior','caida','rasante']){
+  let prev=0
+  for(const power of [.08,.26,.48,.63,.8,1]){
+   const a=strikePlan(start,1.6,1.55,power,.43,.2,kind)
+   const vel=dirV(a.yaw,a.pitch,a.speed),spin=spinFor(vel.clone().normalize(),a.curve,a.top,a.pitch,a.speed)
+   assert.ok(a.speed>prev&&a.speed<37&&a.pitch<.48,JSON.stringify(a))
+   prev=a.speed
+   const dots=[],target=fly(start,vel,spin,-R,0,dots)
+   if(power===.08){
+    assert.ok(!target&&Math.max(...dots.map(t=>t.y))<.25,'toque mínimo demasiado potente')
+   }
+   if(power===.8){
+    assert.ok(target&&Math.abs(target.p.x-1.6)<.045,JSON.stringify({kind,grams,bar,target}))
+    if(kind!=='rasante')assert.ok(Math.abs(target.p.y-1.55)<.045,JSON.stringify({kind,grams,bar,target}))
+   }
+   count++
+  }
+ }
+ // El impulso de rozamiento no puede aportar energía en una superficie fija.
+ for(const side of [-1,1])for(const spin of [-100,-20,0,37,88]){
+  ball.v.set(side*12,-7,19);ball.w.set(spin,spin*2,-spin)
+  const before=energy(ball.v,ball.w)
+  contactSpin(V(0,1,0),V(),12,.42)
+  assert.ok(energy(ball.v,ball.w)<=before+1e-9)
+ }
+}
+for(const mass of [410,430,450]){
+ const [a,b,c]=profiles.filter(p=>p.grams===mass)
+ assert.ok(a.rebound<b.rebound&&b.rebound<c.rebound&&a.speed<c.speed)
+}
+for(const pressure of [.65,.85,1.05]){
+ const [light,medium,heavy]=profiles.filter(p=>p.bar===pressure)
+ assert.ok(light.drag>medium.drag&&medium.drag>heavy.drag&&light.speed>heavy.speed&&heavy.impulse>light.impulse)
+}
+fitBall()
+for(const power of [.08,.25,.5,.8,1])speeds.push(Math.round(shotSpeed(power,0,0)*3.6))
+assert.ok(speeds[0]<35&&speeds[3]>98&&speeds[4]<130)
+console.log('Tiro Libre OK ·',count,'remates con 9 combinaciones de masa y presión. Empeine en km/h',speeds)
+// Una pelota que resbala sin giro adquiere giro por contacto. Al alcanzar
+// rodadura, la velocidad del punto apoyado es cero en los dos ejes.
+for(const damp of [0,1])for(const freq of [120,240,480]){
+ wet.value=damp
+ const p=V(0,R,20),v=V(2,0,-9),w=V(0,25,0),dt=1/freq
+ let old=energy(v,w),atRoll=0
+ for(let i=0;i<freq*12;i++){
+  advanceBall(p,v,w,i*dt,dt,0,null,false,false)
+  const actual=energy(v,w)
+  assert.ok(actual<=old+1e-7&&p.y>=R&&v.z<=1e-7,'la rodadura agregó energía o atravesó el pasto')
+  old=actual
+  if(!atRoll&&Math.hypot(v.x+R*w.z,v.z-R*w.x)<1e-4)atRoll=(i+1)*dt
+  if(i===2*freq)assert.ok(w.x< -10&&Math.hypot(v.x+R*w.z,v.z-R*w.x)<1e-5)
+ }
+ assert.ok(atRoll>.25&&atRoll<1.65&&old<1e-7,JSON.stringify({freq,damp,atRoll,old}))
+}
+wet.value=0
+const advancing=bounceSpin(-95),braking=bounceSpin(95)
+function bounceSpin(spin){
+ const v=V(0,-9,-6),w=V(spin,0,0),e=energy(v,w)
+ advanceBall(V(1,R,9),v,w,0,h,0,null,false,false)
+ assert.ok(energy(v,w)<e&&v.y>0)
+ return -v.z
+}
+assert.ok(advancing>6&&braking<6,'respuesta del pique al giro')
+assert.ok(!catchable({...save,skid:19},gloveCenter,contact,16,1))
+console.log('Tiro Libre OK · energía, agarre, fricción al ras, rodadura y frenado en 120/240/480 Hz')
+const flat=strikePlan(start,1.4,1.88,.83,0,0,'empeine')
+const flatV=dirV(flat.yaw,flat.pitch,flat.speed)
+const flatW=spinFor(flatV.clone().normalize(),flat.curve,flat.top,flat.pitch,flat.speed,flat.kn)
+assert.ok(flat.kn&&flatW.length()<.5)
+assert.ok(fly(start,flatV,flatW,-R).p.distanceTo(V(1.4,1.88,-R))<.03,'la puntería debe usar el giro reducido')

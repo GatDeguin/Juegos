@@ -387,6 +387,9 @@ body.orbiting #reviewDeck #viewReview{display:none}
   <label>Precipitaciones <select id="rainSel" aria-describedby="rainHint"><option value="0">Sin lluvia</option><option value="0.4">Llovizna</option><option value="1">Lluvia intensa</option></select></label>
   <div id="rainHint" hidden>Con lluvia hay menos agarre. Desmarcá Césped húmedo para volver a jugar en seco.</div>
   <label>Césped húmedo <input type="checkbox" id="wetChk"></label>
+  <label>Peso de la pelota <select id="massSel"><option value="410">410 g · liviana</option><option value="430">430 g · media</option><option value="450">450 g · pesada</option></select></label>
+  <label>Presión <select id="barSel"><option value="0.65">0,65 bar · blanda</option><option value="0.85">0,85 bar · media</option><option value="1.05">1,05 bar · firme</option></select></label>
+  <label>Cámara lenta cerca del arco <input type="checkbox" id="slowGoal"></label>
   <label>Modalidad <select id="drillSel"><option value="ronda">Ronda</option><option value="reto">Precisión</option><option value="serie">Repetir posición</option></select></label>
   <section id="spotPanel" hidden aria-label="Preparar el tiro">
    <header><strong>Punto de tiro</strong><output id="spotInfo"></output></header>
@@ -452,12 +455,26 @@ const easeOut=t=>1-(1-clamp(t,0,1))**3;
 const gauss=()=>{let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)};
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const UP=V(0,1,0);
-const R=.11,G=9.81,GW=3.66,GH=2.44,ND=2,BACKH=1.8,KAIR=.053;
+const R=.11,G=9.81,GW=3.66,GH=2.44,ND=2,BACKH=1.8;
+// SI. Cascarón esférico de pared fina. Presión manométrica en bar.
+// Los cambios de pelota se fijan antes del remate y no alteran una repetición.
+const ballSpec={};
+function fitBall(grams=430,bar=.85){
+ const mass=grams/1000,I=2/3*mass*R*R,spinRatio=mass*R*R/I;
+ Object.assign(ballSpec,{mass,bar,I,spinRatio,grip:1/(1+spinRatio),
+  air:1.21*Math.PI*R*R/(2*mass),firmness:(bar-.85)/.2,
+  compliance:Math.sqrt(mass/.43*.85/bar)})
+}
+fitBall();
 const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
 const MODEL='https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
 // ---------- ajustes
 const S=Object.assign({q:'alta',sens:6,shots:5,diff:'normal',traj:false,pv:true,vol:.8,autoQ:true,light:'noche',wet:false,rain:0,foot:'R',spot:null,strike:'empeine',drill:'ronda',view:'tv',cam:'tv'},(()=>{try{return JSON.parse(localStorage.getItem('tiroLibreCfg')||'{}')}catch(e){return{}}})());
+S.grams=[410,430,450].includes(S.grams)?S.grams:430;
+S.bar=[.65,.85,1.05].includes(S.bar)?S.bar:.85;
+S.slowGoal=S.slowGoal===true;
+fitBall(S.grams,S.bar);
 S.rain=[.4,1].includes(S.rain)?S.rain:0;if(S.rain)S.wet=true;
 const saveCfg=()=>{try{localStorage.setItem('tiroLibreCfg',JSON.stringify(S))}catch(e){}};
 const STROKES={
@@ -1511,15 +1528,16 @@ for(let i=1;i<=5;i++){
  const sample=new THREE.Mesh(ballMesh.geometry,mat);sample.renderOrder=6-i;blurMesh.add(sample)
 }
 function squashPose(obj,age,compression,v,normal=ball.normal){
- const kick=(ball.impulse||0)*Math.pow(1-clamp(age/.021,0,1),2);
- const amount=kick||compression*.105;
+ const kick=(ball.impulse||0)*Math.pow(1-clamp(age/(.015*ballSpec.compliance),0,1),2);
+ const amount=kick||compression*.105*ballSpec.compliance;
  obj.quaternion.identity();obj.scale.setScalar(1);
  if(amount>.0002){
   const axis=kick?ball.axis:normal||_A1.copy(v).normalize();if(!axis.lengthSq())return;
   obj.quaternion.setFromUnitVectors(V(0,0,1),axis);
-  const s=1-amount;obj.scale.set(1/s,1,s);
+  const s=1-amount,radial=kick?1/s:1/Math.sqrt(s);
+  obj.scale.set(radial,kick?1:radial,s);
   const support=_A2.copy(UP).applyQuaternion(_q.copy(obj.quaternion).invert()).multiply(obj.scale).length()*R;
-  obj.position.y=Math.max(obj.position.y,support)
+  obj.position.y=Math.max(support,obj.position.y+(kick?0:Math.min(0,support-R)))
  }
 }
 // mira: estilo juego y estilo gráfico de transmisión
@@ -2096,7 +2114,11 @@ const sfx={ctx:null,
  init(){if(this.ctx){this.ctx.resume?.();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;const c=this.ctx=new C();
   this.comp=c.createDynamicsCompressor();this.comp.threshold.value=-18;this.comp.ratio.value=4;this.master=c.createGain();this.master.gain.value=S.vol;this.master.connect(this.comp).connect(c.destination);
   const len=c.sampleRate*2,b=c.createBuffer(1,len,c.sampleRate),d=b.getChannelData(0);let p=0;for(let i=0;i<len;i++){p=.97*p+.03*(Math.random()*2-1);d[i]=p*3+(Math.random()*2-1)*.18}this.noise=b;
-  const bed=(f,q,g)=>{const s=c.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=rand(.9,1.1);const fl=c.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f;fl.Q.value=q;const gg=c.createGain();gg.gain.value=g;s.connect(fl).connect(gg).connect(this.master);s.start(0,Math.random()*2);return gg};
+  const bed=(f,q,g,dest=this.master)=>{const s=c.createBufferSource();s.buffer=b;s.loop=true;s.playbackRate.value=rand(.9,1.1);const fl=c.createBiquadFilter();fl.type='bandpass';fl.frequency.value=f;fl.Q.value=q;const gg=c.createGain();gg.gain.value=g;s.connect(fl).connect(gg).connect(dest);s.start(0,Math.random()*2);return gg};
+  this.ballPan=c.createStereoPanner?.();
+  if(this.ballPan)this.ballPan.connect(this.master);
+  this.rollBed=bed(285,1.27,0,this.ballPan);this.slipBed=bed(1880,1.08,0,this.ballPan);
+  this.airBed=bed(720,.66,0,this.ballPan);
   this.cg=bed(620,.45,.1);this.hg=bed(1900,.8,.02);this.rainBed=bed(4220,.64,.088*S.rain);this.roofBed=bed(1106,1.73,.07*S.rain);this.beat=0;this.nextT=c.currentTime+.4;this.chant=1},
  vol(v){if(this.master)this.master.gain.value=v},
  ramp(g,l,t){if(!this.ctx)return;const n=this.ctx.currentTime;g.gain.cancelScheduledValues(n);g.gain.setValueAtTime(g.gain.value,n);g.gain.linearRampToValueAtTime(l,n+t)},
@@ -2120,16 +2142,43 @@ const sfx={ctx:null,
  bombo(t,l){this.osc('sine',72,46,.32,.42*l,t)},
  clap(t,l){for(let i=0;i<3;i++)this.nz(t+i*.012,.11,'bandpass',1500,1.2,.2*l)},
  step(level){if(!this.ctx)return;const t=this.ctx.currentTime;this.osc('sine',110,52,.075,.14*level,t);this.nz(t,S.wet?.14:.084,'bandpass',S.wet?2300:860,.65,level*.22,400)},
- kick(p,kind){
+ kick(speed,kind,rate=1){
   if(!this.ctx)return;
-  const t=this.ctx.currentTime,contact=kind==='interior'?.76:kind==='rasante'?1.17:kind==='caida'?.91:1;
-  this.osc('sine',175*contact,42,.19,.55+.45*p,t);
-  this.nz(t,.04,'bandpass',1850*contact,.84,.48+p*.14);
-  this.osc('triangle',770*contact,260,.054,.115,t);
-  this.nz(t+.016,.112,'highpass',S.wet?3100:2200,1.3,S.wet?.24:.095);
-  for(const delay of [.091,.163])this.nz(t+delay,.10,'bandpass',540,.75,.082*p)
+  const t=this.ctx.currentTime,contact=kind==='interior'?.78:kind==='rasante'?1.08:kind==='caida'?.92:1;
+  const tone=rate/ballSpec.compliance,hit=clamp(ballSpec.mass*speed/13,.09,1.22);
+  // Golpe grave del cuerpo de la pelota, ataque del cuero y cola en la tribuna.
+  this.osc('sine',(123+65*hit)*tone,52*tone,.153/tone,.81*hit,t);
+  this.osc('sine',271*tone,159*tone,.093/tone,.24*hit,t+.003);
+  this.nz(t,.034/tone,'bandpass',(1220+1020*hit)*contact*tone,.78,.61*hit);
+  this.nz(t+.012,.099,'highpass',S.wet?3140:2200,1.3,(S.wet?.24:.102)*hit);
+  for(const delay of [.091,.163])this.nz(t+delay,.118,'bandpass',540,.75,.084*hit)
  },
- bounce(v){if(!this.ctx||v<1.5)return;this.at(ball.p,()=>this.nz(this.ctx.currentTime,.12,'lowpass',420,1,Math.min(.6,v/14)))},
+ turf(v,slip,film,rate=1){
+  const t=this.ctx.currentTime,k=rate/ballSpec.compliance,a=clamp(v/11,.02,1.25);
+  this.osc('sine',152*k,68*k,.117/k,a*.46,t);
+  this.nz(t,.095,'lowpass',570*k,.8,.38*a);
+  this.nz(t+.005,.12,'bandpass',S.wet?2430:1250,.92,(.09+.21*film)*Math.min(1,slip/8)*Math.sqrt(a))
+ },
+ bounce(v,slip,film){if(this.ctx)this.at(ball.p,()=>this.turf(v,slip,film))},
+ listenBall(p,v,w,audible){
+  if(!this.ctx||!audible&&!this.rolling)return;
+  const speed=Math.hypot(v.x,v.z),slip=Math.hypot(v.x+R*w.z,v.z-R*w.x);
+  const distance=camera.position.distanceTo(p);
+  const gain=audible?(1-ease((p.y-R)/.051))/(1+.092*distance):0;
+  const a=gain*clamp(speed/7,0,1),b=gain*clamp(slip/8,0,1);
+  // El aire se oye sobre todo al pasar cerca del oyente, en la vista del arquero.
+  const rush=audible?ease((v.length()-13)/21)/(1+.047*distance*distance):0;
+  if(!a&&!b&&!rush&&!this.rolling)return;
+  this.rolling=a+b+rush;
+  const t=this.ctx.currentTime;
+  if(this.ballPan){
+   const side=_A1.subVectors(p,camera.position).dot(_A2.setFromMatrixColumn(camera.matrixWorld,0));
+   this.ballPan.pan.setTargetAtTime(clamp(side/Math.max(1,distance),-.94,.94),t,.028)
+  }
+  this.airBed.gain.setTargetAtTime(.26*rush,t,.026);
+  this.rollBed.gain.setTargetAtTime(.124*a,t,.034);
+  this.slipBed.gain.setTargetAtTime((S.wet?.234:.159)*b,t,.017)
+ },
  post(impact=22,part='post',x=0){if(!this.ctx)return;this.at(ball.p,()=>{const t=this.ctx.currentTime,k=part==='bar'?.82:part==='corner'?1.13:1,level=clamp(impact/20,.08,1.2);[[523,1.4],[1307,.9],[2213,.7],[3390,.5]].forEach(([f,d])=>this.osc('sine',f*k,0,d,.138*level,t));this.nz(t+.062+.014*Math.abs(x),.21,'bandpass',1280,.9,.075*level)})},
  net(speed=12){
   if(!this.ctx)return;
@@ -2140,8 +2189,15 @@ const sfx={ctx:null,
    this.osc('sine',154,54,.19,.112*hit,t)
   })
  },
- glove(){if(!this.ctx)return;this.at(ball.p,()=>{const t=this.ctx.currentTime;this.nz(t,.08,'highpass',900,.7,.6);this.osc('sine',140,60,.12,.4,t)})},
- thud(){if(!this.ctx)return;this.nz(this.ctx.currentTime,.16,'lowpass',300,1,.7)},
+ bodyHit(v,hand,tip=false,catching=false,rate=1){
+  const a=clamp(v*ballSpec.mass/8,.065,1.22),t=this.ctx.currentTime;
+  if(hand)this.nz(t,.072,'highpass',(tip?2110:1010)*rate,.74,(tip?.43:.65)*a);
+  else this.nz(t,.12,'lowpass',380*rate,.98,.52*a);
+  this.osc('sine',(tip?205:hand?148:119)*rate,56*rate,.13,(tip?.13:.44)*a,t);
+  if(catching)this.nz(t+.055,.134,'bandpass',720,.6,.26*a)
+ },
+ glove(v,tip,caught){this.at(ball.p,()=>this.bodyHit(v,true,tip,caught))},
+ thud(v){this.at(v==null?keeper.J.pel:ball.p,()=>this.bodyHit(v??7,false))},
  whistle(n=1){if(!this.ctx)return;const c=this.ctx;for(let i=0;i<n;i++){const t=c.currentTime+i*.34,o=c.createOscillator(),l=c.createOscillator(),lg=c.createGain(),g=c.createGain();o.frequency.value=2950;l.frequency.value=28;lg.gain.value=120;l.connect(lg).connect(o.frequency);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.15,t+.02);g.gain.setValueAtTime(.15,t+.22);g.gain.linearRampToValueAtTime(0,t+.27);o.connect(g).connect(this.master);o.start(t);l.start(t);o.stop(t+.3);l.stop(t+.3)}},
  horn(){if(!this.ctx)return;const t=this.ctx.currentTime;[233,294,349].forEach(f=>this.osc('sawtooth',f,0,1.1,.05,t))},
  roar(){this.crowd(1,.6,.2);this.chant=0;setTimeout(()=>{this.crowd(.14,.03,3);this.chant=1.2},3200)},
@@ -2181,15 +2237,19 @@ try{best=+localStorage.getItem('tiroLibreBest')||0}catch(e){}
 const thr=()=>2.5+(10-S.sens)*.45;
 
 // ---------- física de la pelota
-function accelBall(p,v,w,t,kn,ph,windOn,out){_A1.copy(v);if(windOn&&wind.lengthSq()>1e-6)_A1.sub(airAt(p,t,airflow));const sp=_A1.length()||1e-6;const cd=lerp(.46,.19,ease((sp-9)/7));
- out.set(0,-G,0).addScaledVector(_A1,-KAIR*cd*sp);const ws=w.length();
- if(ws>.5){
-  _A2.crossVectors(w,_A1);const l=_A2.length();
-  // Solo el giro perpendicular al flujo desvía la trayectoria.
-  const ratio=R*l/(sp*sp),cl=.38*Math.tanh(3.1*ratio);
-  if(l>1e-6)out.addScaledVector(_A2,KAIR*cl*sp*sp/l)
- }
- if(kn&&sp>19){const amp=clamp((sp-19)/9,0,1)*3.2*clamp(1-ws/9,0,1);if(amp>0){_A2.set(-_A1.z,0,_A1.x).normalize();_A3.crossVectors(_A2,_A1).normalize();out.addScaledVector(_A2,amp*(Math.sin(7.3*t+ph[0])*.6+Math.sin(12.1*t+ph[1])*.4));out.addScaledVector(_A3,amp*.7*(Math.sin(6.1*t+ph[2])*.6+Math.sin(10.7*t+ph[3])*.4))}}
+function accelBall(p,v,w,t,kn,ph,windOn,out){
+ _A1.copy(v);if(windOn&&wind.lengthSq()>1e-6)_A1.sub(airAt(p,t,airflow));
+ const sp=_A1.length()||1e-6,ws=w.length(),re=2*R*sp/1.49e-5;
+ // Transición de la capa límite, seguida por una recuperación suave de Cd.
+ // El giro transversal modifica la estela. El giro axial no genera sustentación.
+ _A2.crossVectors(w,_A1);
+ const l=_A2.length(),ratio=R*l/(sp*sp),turn=Math.tanh(ratio*3.1);
+ const turbulent=ease((re-1.52e5+turn*1.8e4)/1.12e5);
+ const cd=lerp(.465,.151+.046*ease((re-2.64e5)/2.42e5)+.057*turn*turn,turbulent);
+ const q=ballSpec.air*sp*sp;
+ out.set(0,-G,0).addScaledVector(_A1,-q*cd/sp);
+ if(l>1e-6)out.addScaledVector(_A2,q*.38*turn/l);
+ if(kn&&sp>19){const amp=ease((sp-19)/8)*q*.081*ease(1-ws/9);if(amp>0){_A2.set(-_A1.z,0,_A1.x).normalize();_A3.crossVectors(_A2,_A1).normalize();out.addScaledVector(_A2,amp*(Math.sin(7.3*t+ph[0])*.6+Math.sin(12.1*t+ph[1])*.4));out.addScaledVector(_A3,amp*.7*(Math.sin(6.1*t+ph[2])*.6+Math.sin(10.7*t+ph[3])*.4))}}
  return out}
 // El anemómetro indica el viento de referencia. Una ráfaga avanza por el campo
 // y se debilita junto al césped. Su fase es reproducible desde el saque.
@@ -2220,7 +2280,7 @@ function advanceBall(p,v,w,t,dt,kn,ph,useWind,live){
  if(live)netForce(p,v,_ac,dt);
  const y0=p.y,v0=v.y;
  p.addScaledVector(halfV,dt);v.addScaledVector(_ac,dt);
- w.multiplyScalar(Math.exp(-(.067+.0021*halfV.length()+.00026*w.length())*dt));
+ w.multiplyScalar(Math.exp(-(.045+.003*halfV.length()+.00026*w.length())*(.43/ballSpec.mass)*dt));
  if(p.y>=R)return;
  // Momento de llegada al suelo bajo la aceleración de este subpaso.
  // La raíz racionalizada evita perder precisión en piques rasantes.
@@ -2228,31 +2288,42 @@ function advanceBall(p,v,w,t,dt,kn,ph,useWind,live){
  const hit=clamp(v0<=0?2*clearance/(down-v0||1):_ac.y<0?(-down-v0)/_ac.y:dt,0,dt);
  const rest=dt-hit,vin=Math.max(0,-(v0+hit*_ac.y)),bounce=vin>.62,wet=surface.wet.value;
  // La componente normal depende de la velocidad de llegada y de la humedad.
- const firm=drainageAt(p.x,p.z);
+ const firm=drainageAt(p.x-v.x*rest,p.z-v.z*rest);
  // Película de agua en las depresiones del terreno. El deslizamiento
  // veloz reduce el agarre. Al rodar despacio domina la resistencia del agua.
  const film=(surface.rain?.value||0)*(1-ease((firm-.04)/.315));
  const speedXZ=Math.hypot(v.x,v.z),skate=film*ease((speedXZ-1)/12);
- const cor=bounce?.642+.026*firm-Math.min(.166,.0087*vin)-(.066+.019*firm)*wet-.064*film:0;
+ const cor=bounce?(.642+.026*firm+.033*ballSpec.firmness-Math.min(.166,.0087*vin)-(.066+.019*firm)*wet-.064*film)*ease((vin-.62)/.78):0;
  p.y=R;v.y=vin*cor;
  const beforeX=v.x,beforeZ=v.z;
  // Impulso limitado por fricción. El contacto convierte deslizamiento en rodadura.
  const slipX=v.x+w.z*R,slipZ=v.z-w.x*R;
- const limit=(.464+.033*firm-(.18+.05*firm)*wet-.097*skate)*(1+cor)*vin;
- const k=Math.min(.4,limit/Math.max(.00001,Math.hypot(slipX,slipZ)));
+ // Incluso con velocidad vertical nula el césped sostiene el peso. Durante
+ // el apoyo actúa esa reacción además del impulso instantáneo del pique.
+ const normalDelta=(1+cor)*vin+(bounce?0:Math.max(0,-_ac.y)*rest);
+ const limit=(.464+.033*firm-(.18+.05*firm)*wet-.097*skate)*normalDelta;
+ const skidSpeed=Math.hypot(slipX,slipZ);
+ const k=Math.min(ballSpec.grip,limit/Math.max(.00001,skidSpeed));
  const fx=-slipX*k,fz=-slipZ*k;
- v.x+=fx;v.z+=fz;w.x-=fz*1.5/R;w.z+=fx*1.5/R;
+ v.x+=fx;v.z+=fz;w.x-=fz*ballSpec.spinRatio/R;w.z+=fx*ballSpec.spinRatio/R;
  p.x+=(v.x-beforeX)*rest;p.z+=(v.z-beforeZ)*rest;
  if(bounce){
   p.y+=Math.max(0,(v.y+.5*_ac.y*rest)*rest);v.y+=_ac.y*rest
  }
  if(!bounce){
-  const loss=(.976-.13*firm-.165*wet+.017*speedXZ+film*(.34+.057*speedXZ))*dt,drag=Math.max(0,1-loss/Math.max(.001,Math.hypot(v.x,v.z)));
-  v.x*=drag;v.z*=drag;w.z*=drag;w.x*=drag;w.y*=Math.exp(-3*dt)
+  // La resistencia a la rodadura disipa energía sin volver a separar
+  // la velocidad del centro de la velocidad periférica del balón.
+  const rolling=1-ease(skidSpeed/1.6);
+  const loss=((.952-.13*firm-.165*wet+.017*speedXZ)*(.21+.79*rolling)*ballSpec.compliance+film*(.34+.057*speedXZ))*rest;
+  const drag=Math.max(0,1-loss/Math.max(.001,Math.hypot(v.x,v.z)));
+  v.x*=drag;v.z*=drag;w.z*=drag;w.x*=drag;
+  w.y*=Math.exp(-(1.55+1.8*rolling+.62*film)*rest);
+  if(Math.abs(w.y)<.025)w.y=0;
  }else if(live){
-  sfx.bounce(vin);if(vin>1.48){
+  if(vin>1.48){
+    sfx.bounce(vin,skidSpeed,film);
     ball.normal=V(0,1,0);ball.squash=Math.max(ball.squash,Math.min(1,vin/12));
-    sampleBall(t+hit,V(p.x-rest*v.x,R,p.z-rest*v.z));logHit('Pique',t+hit)
+    sampleBall(t+hit,V(p.x-rest*v.x,R,p.z-rest*v.z));logHit('Pique',t+hit,vin,skidSpeed,film)
    }
    if(vin>2.8){
     const plume=V(v.x,0,v.z).multiplyScalar(.046);
@@ -2279,31 +2350,61 @@ function fly(p0,v0,w0,zEnd,t0=0,pts=null,windOn=true){
  return null
 }
 const dirV=(yaw,pitch,s)=>V(Math.cos(pitch)*Math.sin(yaw),Math.sin(pitch),-Math.cos(pitch)*Math.cos(yaw)).multiplyScalar(s);
-function spinFor(dir,curve,top,pitch){const w=V(0,curve*55,0);_A1.crossVectors(UP,dir).normalize();return w.addScaledVector(_A1,top*38-pitch*14)}
-function solve(p0,tx,ty,speed,curve,top){let yaw=Math.atan2(tx-p0.x,p0.z),pitch=.12;const Dd=Math.hypot(tx-p0.x,p0.z);
- for(let i=0;i<12;i++){const v=dirV(yaw,pitch,speed),r=fly(p0,v,spinFor(v.clone().normalize(),curve,top,pitch),-R,0,null,false);if(!r){pitch=Math.min(pitch+.08,.95);continue}const ex=tx-r.p.x,ey=ty-r.p.y;yaw+=ex/Dd*.95;pitch=clamp(pitch+ey/Dd,-.08,.95);if(Math.abs(ex)+Math.abs(ey)<.015)break}
- return{yaw,pitch}}
-function shotSpeed(power,curve,top){
- return (15+clamp(power,.08,1)*19)*(1-.062*curve*curve-.025*Math.abs(top))
+// Transferencia del pie al balón en la normal del impacto. Las masas
+// efectivas son parámetros de juego para el tobillo bloqueado o abierto.
+function bootSpeed(power){
+ const p=clamp(power,.08,1);
+ return 4.05+21.4*p*(1+.22*(1-p))
+}
+function shotSpeed(power,curve,top,kind='empeine'){
+ const placed=kind==='interior',dip=kind==='caida',low=kind==='rasante';
+ const footMass=placed?1.94:dip?2.21:low?2.93:2.75;
+ const e=.55+.029*ballSpec.firmness-.011*surface.wet.value;
+ const normal=bootSpeed(power)*(placed?.947:dip?.893:low?1.021:1);
+ const strike=normal*(1+e)*footMass/(footMass+ballSpec.mass);
+ // Una parte del trabajo del pie produce rotación y otra se pierde al rozar.
+ return strike/Math.sqrt(1+.139*curve*curve+.061*top*top)
+}
+function spinFor(dir,curve,top,pitch,speed,kn=false){
+ const leverage=clamp((speed/29)**.77,.22,1.14)*(1-.058*surface.wet.value-.03*(surface.rain?.value||0))*(1-.032*ballSpec.firmness);
+ const w=V(0,curve*55,0);
+ _A1.crossVectors(UP,dir).normalize();
+ return w.addScaledVector(_A1,top*38-pitch*14).multiplyScalar(kn?.1*leverage:leverage)
+}
+function solve(p0,tx,ty,speed,curve,top,kn=false){
+ const base=Math.atan2(tx-p0.x,p0.z),d=Math.hypot(tx-p0.x,p0.z);
+ // La asistencia deja cortos los toques débiles. No busca un globo
+ // imposible para acertar una mira que está fuera del alcance del pie.
+ const limit=.082+.386*ease((speed-8)/13);
+ let yaw=base,pitch=Math.min(limit,Math.atan2(ty-R,d)+.53*G*d/(speed*speed));
+ for(let i=0;i<12;i++){
+  const v=dirV(yaw,pitch,speed),r=fly(p0,v,spinFor(v.clone().normalize(),curve,top,pitch,speed,kn),-R,0,null,false);
+  if(!r){if(pitch===limit)break;pitch=limit;continue}
+  const ex=tx-r.p.x,ey=ty-r.p.y;
+  if(Math.abs(ex)+Math.abs(ey)<.015)break;
+  yaw=clamp(yaw+ex/d*.95,base-.34,base+.34);
+  if(pitch===limit&&ey>0&&Math.abs(ex)<.01)break;
+  pitch=clamp(pitch+ey/d,-.04,limit)
+ }
+ return{yaw,pitch}
 }
 // La guía y el remate comparten técnica, puntería, efecto y límites físicos.
 function strikePlan(p,tx,ty,power,side,dip,kind){
  const placed=kind==='interior',low=kind==='rasante',dipShot=kind==='caida';
  const curve=placed?Math.sign(side||-tx||p.x||1)*(.54+.46*Math.abs(side)):dipShot?side*.58:low?side*.3:side;
  const top=placed?clamp(.18+.8*dip,-.35,1):dipShot?clamp(1.28+.37*dip,1.07,1.65):low?.62:dip;
- // El empeine envuelve la cara alta. A distancia larga se conserva un mínimo de velocidad de salida.
- const speed=dipShot?Math.max(16.6+.19*(p.z-18),shotSpeed(power,curve,top)*.819):shotSpeed(power,curve,top)*(placed?.89:low?1.033:1);
+ const speed=shotSpeed(power,curve,top,kind);
+ const kn=kind==='empeine'&&Math.abs(curve)<.15&&Math.abs(top)<.25&&power>.72;
  let yaw,pitch;
  if(low){
   pitch=.011+.023*power;
   yaw=Math.atan2(tx-p.x,p.z);
   for(let i=0;i<5;i++){
-   const v=dirV(yaw,pitch,speed),pred=fly(p,v,spinFor(v.clone().normalize(),curve,top,pitch),-R,0,null,false);
+   const v=dirV(yaw,pitch,speed),pred=fly(p,v,spinFor(v.clone().normalize(),curve,top,pitch,speed),-R,0,null,false);
    if(!pred||Math.abs(pred.p.x-tx)<.008)break;
    yaw+=clamp((tx-pred.p.x)/Math.hypot(tx-p.x,p.z),-.15,.15)
   }
- }else ({yaw,pitch}=solve(p,tx,clamp(ty,R,3.3),speed,curve,top));
- const kn=kind==='empeine'&&Math.abs(curve)<.15&&Math.abs(top)<.25&&power>.72;
+ }else ({yaw,pitch}=solve(p,tx,clamp(ty,R,3.3),speed,curve,top,kn));
  return {kind,curve,top,speed,pitch,yaw,kn}
 }
 function launch(power,side,dip,q,kind=S.strike){
@@ -2313,27 +2414,29 @@ function launch(power,side,dip,q,kind=S.strike){
  const overload=ease((power-.9)/.1);
  const yaw=plan.yaw+gauss()*scatter;
  const pitch=plan.pitch+gauss()*scatter*(kind==='rasante'?.21:.8)+(kind==='rasante'?0:overload*rand(.014,.044));
- ball.v.copy(dirV(yaw,pitch,speed));ball.w.copy(spinFor(ball.v.clone().normalize(),curve,top,pitch));
- ball.w.x+=gauss()*1.5;ball.w.z+=gauss()*1.5;
- ball.kn=Number(plan.kn);if(ball.kn)ball.w.multiplyScalar(.1);
+ ball.v.copy(dirV(yaw,pitch,speed));ball.w.copy(spinFor(ball.v.clone().normalize(),curve,top,pitch,speed,plan.kn));
+ const spinError=plan.kn?.15:1.5;
+ ball.w.x+=gauss()*spinError;ball.w.z+=gauss()*spinError;
+ ball.kn=Number(plan.kn);
  ball.ph=[0,0,0,0].map(()=>rand(0,6.3));
- ball.t=0;ball.events=[];logHit('Golpe',0);ball.active=true;ball.squash=0;ball.impulse=.031+.106*clamp((speed-13)/21,0,1);ball.normal=null;ball.axis=ball.v.clone().setY(0).normalize();state='flight';stateT=0;kickT=clock;flags={};resolved=false;slowDone=false;kp.planned=false;kp.readAt=Infinity;kp.screenDelay=0;kp.hop=clock;lastKick={kind,power,curve,top,kn:ball.kn,speed:Math.round(speed*3.6),quality:q};
+ ball.t=0;ball.events=[];logHit('Golpe',0,speed);ball.active=true;ball.squash=0;ball.impulse=clamp(.0043*speed*ballSpec.compliance,.025,.174);ball.normal=null;ball.axis=ball.v.clone().setY(0).normalize();state='flight';stateT=0;kickT=clock;flags={};resolved=false;slowDone=false;kp.planned=false;kp.readAt=Infinity;kp.screenDelay=0;kp.hop=clock;lastKick={kind,power,curve,top,kn:ball.kn,speed:Math.round(speed*3.6),quality:q};
  acc=0;ballTrack.count=0;sampleBall(0);
  for(const w of wall)if(w.on&&mode==='cam')w.jumpAt=clock+.055+w.delay;
- sfx.at(ball.p,()=>sfx.kick(power,kind));sfx.hush();trauma=Math.min(.7,trauma+.12+power*.26);
- surface.scuff.value.copy(shot.B).setY(.74);
- imprint(shot.B,.93);
+ const impulse=ballSpec.mass*speed;
+ sfx.at(ball.p,()=>sfx.kick(speed,kind));sfx.hush();trauma=Math.min(.7,trauma+.39*impulse/14.8);
+ surface.scuff.value.copy(shot.B).setY(.27+.55*power);
+ imprint(shot.B,.31+.65*power);
  if(S.wet){avatar.kit.boot.color.multiplyScalar(.94);avatar.kit.boot.roughness=Math.max(.25,avatar.kit.boot.roughness-.036)}
  const skid=ball.p.clone().addScaledVector(shot.f,-.083).setY(.012),spray=ball.v.clone().setY(0).multiplyScalar(.038);
- emit(skid,Math.round(4+power*6),'clump',spray);emit(skid,Math.ceil((S.wet?18+13*S.rain:4)*power),S.wet?'drop':'dust',spray);
+ emit(skid,Math.round(1+power*9),'clump',spray);emit(skid,Math.ceil((S.wet?18+13*S.rain:4)*power),S.wet?'drop':'dust',spray);
  showChip(`${STROKES[kind].title} · ${ball.kn?'sin rotación':lastKick.speed+' km/h'} · ${Math.abs(curve)<.12?'recta':curve>0?'curva a la izquierda':'curva a la derecha'}`)}
 const _n=V(),_cp=V(),_vb=V(),_vr=V();
-function logHit(label,time=ball.t){
+function logHit(label,time=ball.t,impact=0,skid=0,film=0){
  const list=ball.events;
  if(!list||list.length>=14)return;
  const prev=list.at(-1);
  if(prev&&label===prev.label&&time-prev.time<.136)return;
- list.push({label,time:Math.max(time,prev?.time||0)})
+ list.push({label,time:Math.max(time,prev?.time||0),impact,skid,film})
 }
 
 // El vuelo se registra a la frecuencia del integrador, separado del esqueleto.
@@ -2366,7 +2469,9 @@ SEGS.push(['la','lt',.052,'foot'],['ra','rt',.052,'foot']);
 function palm(J,side,len=.092){const wrist=J[side+'w'];return V().subVectors(wrist,J[side+'e']).setLength(len).add(wrist)}
 function catchable(r,gloves,p,velocity,wet){
  const slick=(surface.rain?.value||0)*wet;
- if(!gloves||r.finger||!r.side||r.part!=='hand'||r.vn>17-4*wet-1.36*slick||velocity>21-4*wet-1.82*slick)return false;
+ // Capacidad de amortiguar el impulso y cerrar los dedos sobre una superficie que gira.
+ const load=ballSpec.mass/.43,slipPenalty=Math.max(0,(r.skid||0)-4)*(.11+.13*wet+.09*slick);
+ if(!gloves||r.finger||!r.side||r.part!=='hand'||r.vn*load>17-4*wet-1.36*slick||velocity*load+slipPenalty>21-4*wet-1.82*slick)return false;
  const a=gloves.l.center,b=gloves.r.center;
  if(a.distanceTo(b)>.42||Math.max(a.distanceTo(p),b.distanceTo(p))>.302)return false;
  // La pelota debe entrar en la zona de cierre de las dos manos.
@@ -2420,7 +2525,8 @@ function collideRig(rg,e,duration,elapsed){
    test(J[w],glove.center,.045,w,w,'hand',side);
    for(const f of glove.fingers){
     test(f.base,f.mid,.015,w,w,'hand',side);
-    test(f.mid,f.tip,.012,w,w,'hand',side,true)
+    // Tras ceder la punta, la pelota aún puede encontrar la falange o la palma.
+    if(flags.yielding!==f||ball.t>=flags.yieldUntil)test(f.mid,f.tip,.012,w,w,'hand',side,f)
    }
   }else test(J[w],palm(J,side,.129),.038,w,w,'hand',side)
  }
@@ -2429,22 +2535,27 @@ function collideRig(rg,e,duration,elapsed){
  if(vn>=0)return null;
  p.copy(_cp);
  const restitution=part==='hand'?clamp((finger?.234:.31)-.074*surface.wet.value+.003*(-vn),.21,.42):part==='head'?.48:part==='foot'?.46:part==='torso'?.26:e;
- ball.v.addScaledVector(_n,-(1+restitution)*vn);
- contactSpin(_n,_vb,-vn,(part==='hand'?(finger?.18:.31):part==='foot'?.23:.17)*(1-.21*surface.wet.value-.116*(surface.rain?.value||0)));
+ // La punta de un guante cede más que la palma y un torso más que el poste.
+ const mass=part==='hand'?(finger?.52:1.92):part==='head'?4.6:part==='torso'?18:part==='arm'?2.5:5.6;
+ if(finger){flags.yielding=finger;flags.yieldUntil=ball.t+.036}
+ const delta=-(1+restitution+.016*ballSpec.firmness)*vn/(1+ballSpec.mass/mass);
+ ball.v.addScaledVector(_n,delta);
+ const skid=contactSpin(_n,_vb,delta,(part==='hand'?(finger?.18:.31):part==='foot'?.23:.17)*(1-.21*surface.wet.value-.116*(surface.rain?.value||0)));
  ball.normal=_n.clone();ball.squash=Math.max(ball.squash,Math.min(.82,-vn/27));
  const remaining=duration*(1-first),time=ball.t-remaining;
  sampleBall(time,p);
  p.addScaledVector(ball.v,remaining);p.y=Math.max(R,p.y);
  subStart.copy(p);
- return{part,vn:-vn,side:sideHit,finger,time,normal:_n.clone()}
+ return{part,vn:-vn,skid,side:sideHit,finger:!!finger,time,normal:_n.clone()}
 }
 const slip=V(),fixedSurface=V();
 function contactSpin(normal,velocity,impact,friction){
  slip.crossVectors(ball.w,normal).multiplyScalar(-R).add(ball.v).sub(velocity);
  slip.addScaledVector(normal,-slip.dot(normal));
- const amt=Math.min(.4,friction*impact/Math.max(.0001,slip.length()));
+ const speed=slip.length(),amt=Math.min(ballSpec.grip,friction*impact/Math.max(.0001,speed));
  ball.v.addScaledVector(slip,-amt);
- ball.w.addScaledVector(_vr.crossVectors(normal,slip),1.5*amt/R)
+ ball.w.addScaledVector(_vr.crossVectors(normal,slip),ballSpec.spinRatio*amt/R);
+ return speed
 }
 // Posición efectiva e impulso distribuido entre los cuatro nodos de contacto.
 function netLimit(idx,u,v,axis,nominal,direction,value,speed){
@@ -2470,15 +2581,15 @@ function netLimit(idx,u,v,axis,nominal,direction,value,speed){
 const netNormal=V(),netSlip=V(),netTwist=V();
 function pressNet(normal,pen,rate,stiffness,damping,a,dt){
  if(pen<=0)return;
- const force=Math.max(0,(stiffness+Math.min(490,pen*pen*1170))*pen-damping*rate);
+ const force=Math.max(0,(stiffness+Math.min(490,pen*pen*1170))*pen-damping*rate)*.43/ballSpec.mass;
  if(!force)return;
  a.addScaledVector(normal,force);
  netSlip.crossVectors(ball.w,normal).multiplyScalar(-R).add(ball.v).addScaledVector(normal,-rate);
  const drag=Math.min(.38/dt,7.8+surface.wet.value*2.8,.23*force/Math.max(.001,netSlip.length()));
  a.addScaledVector(netSlip,-drag);
- ball.w.addScaledVector(netTwist.crossVectors(normal,netSlip),1.5*drag*dt/R);
+ ball.w.addScaledVector(netTwist.crossVectors(normal,netSlip),ballSpec.spinRatio*drag*dt/R);
  if(!flags.netS&&pen>.038){
-  flags.netS=1;logHit('Red');sfx.net(-rate);trauma+=.2
+  flags.netS=1;logHit('Red',ball.t,-rate);sfx.net(-rate);trauma+=.2*clamp(-rate/20,.12,1)
  }
 }
 function netForce(p,v,a,dt){const K=548,C=36.7+2.7*surface.wet.value;if(p.z>=0||p.z<-ND-1.4)return;const inX=Math.abs(p.x)<GW,ht=hTop(clamp(p.z,-ND,0));
@@ -2527,13 +2638,13 @@ function reboundFrame(p,v,h,x,y,z){
  const hit=frameContact(frameStart,frameDelta);if(!hit)return;
  const n=frameAxis,impact=-v.dot(n);if(impact<=0)return;
  p.copy(frameStart).addScaledVector(frameDelta,hit.time).addScaledVector(n,hit.depth+.00002);
- const restitution=.76-.067*ease(impact/35)-.048*surface.wet.value;
+ const restitution=.76+.031*ballSpec.firmness-.067*ease(impact/35)-.048*surface.wet.value;
  v.addScaledVector(n,(1+restitution)*impact);
- contactSpin(n,fixedSurface,impact,.13-.035*surface.wet.value);
+ contactSpin(n,fixedSurface,(1+restitution)*impact,.094-.026*surface.wet.value);
  ball.normal=n.clone();ball.squash=clamp(impact/23,0,1);
  if(!flags.post||clock-flags.postS>.12){
   sampleBall(ball.t-h*(1-hit.time),p);
-  logHit(hit.part==='post'?'Palo':hit.part==='corner'?'Ángulo':'Travesaño',ball.t-h*(1-hit.time));
+  logHit(hit.part==='post'?'Palo':hit.part==='corner'?'Ángulo':'Travesaño',ball.t-h*(1-hit.time),impact);
   sfx.post(impact,hit.part,p.x);trauma+=.36*clamp(impact/18,.13,1);
   crossbarShake=clamp(impact/32,.05,.94)*(hit.part==='post'?.38:1)
  }
@@ -2542,14 +2653,16 @@ function reboundFrame(p,v,h,x,y,z){
  return true
 }
 function physStep(h,elapsed=0){
+ ball.squash*=Math.exp(-h*86/ballSpec.compliance);
  if(ball.held){
   const g=keeper.gloves,hold=kp.grip;hold.age+=h;
   const mid=_A1.lerpVectors(g.l.center,g.r.center,.5),normal=_A2.subVectors(mid,keeper.J.chest).normalize();
   mid.addScaledVector(normal,.057+.035*Math.exp(-19*hold.age));
   ball.p.lerpVectors(hold.from,mid,ease(hold.age/.121));ball.p.y=Math.max(R,ball.p.y);
-  ball.v.set(0,0,0);ball.w.set(0,0,0);return
+  ball.v.set(0,0,0);ball.w.set(0,0,0);ball.t+=h;return
  }
- if(!ball.active)return;const p=ball.p,v=ball.v,w=ball.w,pz=p.z,px=p.x,py=p.y,vy0=v.y;
+ if(!ball.active)return;
+ const p=ball.p,v=ball.v,w=ball.w,pz=p.z,px=p.x,py=p.y,vy0=v.y;
  advanceBall(p,v,w,ball.t,h,ball.kn,ball.ph,true,true);ball.t+=h;
  if(vy0>0&&v.y<=0&&py>R+.23&&ball.bounces===0&&!flags.peak){
   flags.peak=true;logHit('Altura máxima',ball.t-h+h*vy0/(vy0-v.y))
@@ -2568,13 +2681,13 @@ function physStep(h,elapsed=0){
    }
    if(!flags.saved){
     if(r.side)kp.parry={side:r.side,t:clock,normal:r.normal,finger:r.finger,strength:clamp(r.vn/23,.23,1)};
-    logHit(flags.caught?'Atrapada':r.finger?'Punta de los dedos':'Atajada',r.time);sfx.glove();trauma+=.35;flags.savedBy=r.part
+    logHit(flags.caught?'Atrapada':r.finger?'Punta de los dedos':'Atajada',r.time,r.vn,r.skid);sfx.glove(r.vn,r.finger,flags.caught);trauma+=.35*clamp(r.vn/20,.12,1);flags.savedBy=r.part
     if(S.rain&&r.vn>4)emit(_cp,Math.ceil(10*S.rain),'drop',r.normal);
    }
    flags.saved=true
   }
-  for(const fp of field){const r=collideRig(fp.rig,.3,h,elapsed);if(r){if(!flags.block){logHit('Desvío',r.time);sfx.thud();kp.readAt=clock+clamp(D().react*.72,.112,.23)}flags.block=true;trauma+=.1}}
-  for(const wl of wall)if(wl.on){const r=collideRig(wl.rig,.3,h,elapsed);if(r){if(!flags.wall){logHit('Barrera',r.time);sfx.thud();kp.readAt=clock+clamp(D().react*.72,.112,.23)}flags.wall=true;wl.impact=clock;wl.response=r;trauma+=.15}}}
+  for(const fp of field){const r=collideRig(fp.rig,.3,h,elapsed);if(r){if(!flags.block){logHit('Desvío',r.time,r.vn);sfx.thud(r.vn);kp.readAt=clock+clamp(D().react*.72,.112,.23)}flags.block=true;trauma+=.1}}
+  for(const wl of wall)if(wl.on){const r=collideRig(wl.rig,.3,h,elapsed);if(r){if(!flags.wall){logHit('Barrera',r.time,r.vn);sfx.thud(r.vn);kp.readAt=clock+clamp(D().react*.72,.112,.23)}flags.wall=true;wl.impact=clock;wl.response=r;trauma+=.15}}}
  // línea de gol
  if(!flags.crossed&&pz>=-R&&p.z<-R){
   const t=(pz+R)/(pz-p.z),gx=lerp(px,p.x,t),gy=lerp(py,p.y,t);
@@ -2599,6 +2712,7 @@ function setApproach(){
  av.foot=shot.sign<0?'L':'R'
 }
 function setupShot(){
+ fitBall(S.grams,S.bar);
  const preset=S.drill==='serie'?S.spot:null,d=D(),difficulty=ease((shotIdx-1)/Math.max(1,S.shots-1)),Dd=series?.z??preset?.z??rand(d.dist[0],lerp(d.dist[0]+3,d.dist[1]+Math.min(roundNo,2),difficulty)),mx=Math.min(13,Dd*.5);let bx=series?.x??preset?.x??rand(-mx,mx);if(!series&&!preset&&Math.abs(bx)<1.5)bx=(Math.random()<.5?-1:1)*rand(1.5,3);
  shot.B.set(bx,0,Dd);shot.f.set(-bx,0,-Dd).normalize();shot.r.set(-shot.f.z,0,shot.f.x);shot.dist=Math.round(Math.hypot(bx,Dd));shot.th=Math.atan2(bx,Dd);
  setApproach();av.shift=null;
@@ -2688,15 +2802,16 @@ function startRunup(power,curve,top,q){state='runup';stateT=0;av.mode='run';av.r
  const PL=B.clone().addScaledVector(r,-.255-.026*Math.abs(curve)).addScaledVector(f,-.072),Kp=PL.clone().addScaledVector(r,.154).addScaledVector(f,-.097),A=(u)=>S0.clone().lerp(Kp,u),y=(p,h)=>p.clone().setY(h);
  const Rs=y(S0.clone().addScaledVector(r,.13).addScaledVector(f,-.05),.08),Ls=y(S0.clone().addScaledVector(r,-.13).addScaledVector(f,.03),.08),R1=y(A(.42).addScaledVector(r,.12),.08);
  const placed=av.kind==='interior',low=av.kind==='rasante';
+ const drive=clamp(bootSpeed(power)/25.45,0,1);
  const coil=(placed?.285:av.kind==='caida'?.39:.34)+.27*power,open=.31*curve+(placed?.33:0),wrap=(av.kind==='caida'?.24:.1)+.19*curve+(placed?.18:0);
  const impact=y(B.clone().addScaledVector(f,-.32*Math.cos(open)).addScaledVector(r,-.31*Math.sin(open)),(low?.105:.114)+.017*top);
  av.keys={R:[
   {t:0,p:Rs},{t:.3,p:R1,lift:.16},{t:.398,p:R1},
   {t:.66,p:y(Kp.clone().addScaledVector(r,.18).addScaledVector(f,-.61),coil)},
-  {t:.775,p:y(Kp.clone().addScaledVector(r,.14).addScaledVector(f,-.52),.29),lin:1},
+  {t:.775,p:y(Kp.clone().addScaledVector(r,.14).addScaledVector(f,-.31-.23*drive),.194+.105*drive),lin:1},
   {t:.85,p:impact,lin:1},
-  {t:.921,p:y(B.clone().addScaledVector(f,.2).addScaledVector(r,-.07*curve),low?.122:av.kind==='caida'?.303+.09*power:.185+.07*power),lin:1},
-  {t:1.066,p:y(B.clone().addScaledVector(f,.51).addScaledVector(r,-wrap),low?.265:.4+.31*power-.09*top)},
+  {t:.921,p:y(B.clone().addScaledVector(f,-.108+.346*drive).addScaledVector(r,-.07*curve),low?.122:av.kind==='caida'?.303+.09*power:.185+.07*power),lin:1},
+  {t:1.066,p:y(B.clone().addScaledVector(f,.29+.25*drive).addScaledVector(r,-wrap*drive),low?.16+.12*drive:.23+.51*drive-.09*top)},
   {t:1.36,p:y(B.clone().addScaledVector(f,.74).addScaledVector(r,.05),.08)}],
   L:[{t:0,p:Ls},{t:.27,p:Ls},{t:.64,p:y(PL,.08),lift:.21},{t:1.1,p:y(PL,.08)},{t:1.5,p:y(B.clone().addScaledVector(f,.55).addScaledVector(r,-.32),.08),lift:.15}],
   P:[{t:0,p:y(S0,.895)},{t:.3,p:y(A(.42),.879)},{t:.64,p:y(A(.86),.83)},{t:.73,p:y(A(.934),.809)},{t:.85,p:y(Kp,.87)},{t:1.06,p:y(Kp.clone().addScaledVector(f,.36),.956)},{t:1.36,p:y(B.clone().addScaledVector(f,.51).addScaledVector(r,-.048),.885)},{t:1.5,p:y(B.clone().addScaledVector(f,.55).addScaledVector(r,-.1),.929)}]};
@@ -2706,11 +2821,22 @@ function startRunup(power,curve,top,q){state='runup';stateT=0;av.mode='run';av.r
 const _p1=V(),_p2=V(),_p3=V(),_h1=V(),_h2=V(),_up=V(),_fw=V(),_pf=V();
 const CELS=['avion','rodillas','salto','cielo','escudo'];
 function avatarProc(dt){const t=clock-av.t,B=shot.B,f=shot.f,r=shot.lane,J=av.J;let o;
- if(av.mode==='run'){const elapsed=clock-av.runStart,u=state==='runup'?Math.min(.85,elapsed):elapsed;track(av.keys.P,u,_p1);track(av.keys.L,u,_p2);track(av.keys.R,u,_p3);
+ if(av.mode==='run'){const elapsed=clock-av.runStart,u=state==='runup'?Math.min(.85,elapsed):elapsed;track(av.keys.P,u,_p1);track(av.keys.L,u,_p2);
+  // Acelerar el último tramo del empeine y frenarlo al transferir el impulso.
+  // El instante de contacto permanece fijo en ambos perfiles.
+  let swingT=u;
+  if(u>.775&&u<.85){
+   const phase=(u-.775)/.075;
+   swingT=.775+.075*lerp(phase,phase**3,.38+.59*av.power)
+  }else if(u>.85&&u<.921){
+   const phase=(u-.85)/.071;
+   swingT=.85+.071*lerp(phase,1-(1-phase)**2,.31+.47*av.power)
+  }
+  track(av.keys.R,swingT,_p3);
   const steps=[.3,.64,1.36,1.5];
   if(u>=steps[av.stride]){
    const plant=av.stride===1;
-   sfx.at(av.stride%2?_p2:_p3,()=>sfx.step(plant?1.1:.63));
+   sfx.at(av.stride%2?_p2:_p3,()=>sfx.step(plant?.61+.56*av.power:.48+.18*av.power));
    if(plant)emit(_p2,6,S.wet?'drop':'clump',av.runDir);
    imprint(av.stride%2?_p2:_p3,plant?.87:.47);
    av.stride++
@@ -2734,7 +2860,7 @@ function avatarProc(dt){const t=clock-av.t,B=shot.B,f=shot.f,r=shot.lane,J=av.J;
   if(goalCel)return celebrate(dt,J);
   const base=av.mode==='idle'?shot.S0:av.base,fw=av.mode==='idle'?_fw.copy(f).lerp(_A1.subVectors(B,shot.S0).setY(0).normalize(),.3).normalize():f;
   const cel=state==='result'||state==='celebrate'||state==='replay',sad=cel&&av.mode==='after';
-  const load=charging?ease(kbPower*2):0,bob=Math.sin(t*2.35)*.006;
+  const load=charging?ease(kbPower/.92):0,bob=Math.sin(t*2.35)*.006;
   _p1.copy(base).addScaledVector(r,-.038+Math.sin(t*.9)*.043+.055*load).setY(.923+bob-load*.046-(sad?.04:0));
   _p2.copy(av.mode==='idle'?_A1.copy(base).addScaledVector(r,-.184).addScaledVector(f,.158):av.f1).setY(.08);_p3.copy(av.mode==='idle'?_A2.copy(base).addScaledVector(r,.14).addScaledVector(f,-.118):av.f2).setY(.08);
   if(av.mode==='after'){_p2.lerp(_A1.copy(base).addScaledVector(r,-.14).setY(.08),ease(t/.4));_p3.lerp(_A2.copy(base).addScaledVector(r,.14).setY(.08),ease(t/.4))}
@@ -3185,12 +3311,12 @@ function replayUpdate(rdt){
    const at=hit.time+kickT;
    if(at<=previous||at>rep.t||!sfx.ctx)continue;
    let j=rep.i;while(j+1<rec.length&&rec[j+1].t<=at)j++;
-   const impact=rec[j].v.length();
+   const impact=hit.impact||rec[j].v.length();
    sfx.at(rec[j].b,()=>{
     const t=sfx.ctx.currentTime,rate=.62+.38*rep.rate;
-    if(hit.label==='Golpe')sfx.kick(lastKick?.power??.76,lastKick?.kind);
-    else if(hit.label==='Pique')sfx.nz(t,.14,'lowpass',450*rate,1,.18);
-    else if(['Atajada','Punta de los dedos','Atrapada','Barrera','Desvío'].includes(hit.label))sfx.osc('sine',172*rate,54,.145,.36,t);
+    if(hit.label==='Golpe')sfx.kick(impact,lastKick?.kind,rate);
+    else if(hit.label==='Pique')sfx.turf(impact,hit.skid||0,hit.film||0,rate);
+    else if(['Atajada','Punta de los dedos','Atrapada','Barrera','Desvío'].includes(hit.label))sfx.bodyHit(impact,!['Barrera','Desvío'].includes(hit.label),hit.label==='Punta de los dedos',hit.label==='Atrapada',rate);
     else if(hit.label==='Red')sfx.nz(t,.34,'bandpass',2100*rate,1.3,.42,512);
     else if(['Palo','Travesaño','Ángulo'].includes(hit.label))sfx.osc('sine',595*rate,442*rate,.66,clamp(impact/140,.072,.18),t)
    },.68)
@@ -3327,6 +3453,17 @@ function setWet(wet){
  ballMesh.material.roughness=wet?.82:1;ballMesh.material.clearcoat=wet?.241+.113*S.rain:.164;
  ballMesh.material.clearcoatRoughness=wet?.34-.063*S.rain:.421;trajKey='';
 }
+const massSel=$('#massSel'),barSel=$('#barSel'),slowGoal=$('#slowGoal');
+massSel.value=String(S.grams);barSel.value=String(S.bar);slowGoal.checked=S.slowGoal;
+slowGoal.onchange=()=>{
+ S.slowGoal=slowGoal.checked;if(!S.slowGoal){ts=1;slowUntil=0}saveCfg()
+};
+massSel.onchange=barSel.onchange=()=>{
+ S.grams=Number(massSel.value);S.bar=Number(barSel.value);
+ if(['intro','calib','end','aim'].includes(state)){fitBall(S.grams,S.bar);trajKey=''}
+ else toast('La pelota cambia en el próximo tiro');
+ saveCfg()
+};
 const rainSel=$('#rainSel'),wetBox=$('#wetChk');
 function setWeather(rain,wet){
  const change=rain!==S.rain;
@@ -3559,7 +3696,7 @@ function photo(){
  const blades=shells.children[0].geometry,oldCount=blades.instanceCount,oldScale=sprayScale.value;
  if(paused)$('#pauseSaved').textContent='Guardando…';
  const tag=['Tiro-Libre',optical?preset:S.cam,S.q,canvas.width+'x'+canvas.height,'FOV'+angle,'EVx'+renderer.toneMappingExposure.toFixed(2),Date.now()].join('-');
- const meta={version:'3.5.0',foot:av.foot,camera:S.cam,preset,samples:optical?n:1,render:optical?'HDR · AgX · lente':composer?composer.passes.filter(p=>p.enabled).map(p=>p.constructor.name):'directo',
+ const meta={version:'3.6.0',massGrams:Math.round(ballSpec.mass*1000),pressureBar:ballSpec.bar,foot:av.foot,camera:S.cam,preset,samples:optical?n:1,render:optical?'HDR · AgX · lente':composer?composer.passes.filter(p=>p.enabled).map(p=>p.constructor.name):'directo',
   effects:{ao:!optical&&!!composer&&S.q==='alta',bloom:!optical&&S.q!=='baja'&&!!bloom?.enabled,depth:optical||!!bokeh?.enabled,shadows:lights.map(l=>l.castShadow?l.shadow.mapSize.x:0),lamps:activeLight.lamps,power:lights.map(l=>l.intensity)},shutter:optical?shutter:null,apertureMm:optical?2000*setup.radius:null,angle:rep.on?viewNames[rep.view]:null,replaySeconds:rep.on?rep.t-kickT:null,quality:S.q,auto,light:S.light,sky:$('#lightSel').dataset.sky,
   wet:S.wet,rain:S.rain,orbitMeters:rep.on&&rep.view===4?orbit.radius:null,wall:wall.filter(w=>w.on).length,exposure:renderer.toneMappingExposure,position:cam.position.toArray(),orientation:cam.quaternion.toArray(),
   fov:cam.fov,focus:optical?cam.position.distanceTo(setup.target):bokeh?.enabled?bokeh.uniforms.focus.value:null,width:canvas.width,height:canvas.height,
@@ -4113,7 +4250,7 @@ function update(dt,rdt,now){
  // física a paso fijo
  acc+=dt;while(acc>=H_STEP){const before=ball.t;physStep(H_STEP,Math.max(0,dt-acc));if(ball.t>before)sampleBall(ball.t);advanceNet();acc-=H_STEP}
  if(state==='flight'){checkResult();
-  if(!slowDone&&ball.p.z<6&&ball.p.z>0&&ball.v.z<0){const near=Math.abs(Math.abs(ball.p.x)-GW)<.7||Math.abs(ball.p.y-GH)<.4||ball.p.distanceTo(keeper.J.rw)<1.2||ball.p.distanceTo(keeper.J.lw)<1.2;if(near){slowDone=true;slowUntil=real+.65}}}
+  if(S.slowGoal&&!slowDone&&ball.p.z<6&&ball.p.z>0&&ball.v.z<0){const near=Math.abs(Math.abs(ball.p.x)-GW)<.7||Math.abs(ball.p.y-GH)<.4||ball.p.distanceTo(keeper.J.rw)<1.2||ball.p.distanceTo(keeper.J.lw)<1.2;if(near){slowDone=true;slowUntil=real+.65}}}
  if(state==='result'){const wait=lastResult==='goal'?1.6:2.6;if(stateT>wait){if(lastResult==='goal'){state='celebrate';stateT=0}else if((lastResult==='saved'||lastResult==='caught')&&kp.mode!=='ready'&&kp.mode!=='set'){if(!startReplay('save'))nextShot()}else nextShot()}}
  if(state==='celebrate'&&stateT>3.4){if(!startReplay('goal'))nextShot()}
  // animación de personajes
@@ -4159,7 +4296,7 @@ function visuals(rdt,dt){
  const replay=state==='replay',velocity=replay?rep.velocity||ball.v:ball.v,age=replay?rep.age:ball.t;
  squashPose(ballG,age,replay?rep.squash:ball.squash,velocity,replay?rep.normal:ball.normal);
  ballMesh.quaternion.premultiply(_q.copy(ballG.quaternion).invert());
- if(!replay)ball.squash*=Math.exp(-dt*61);
+
  const bp=ballG.position;blob.position.set(bp.x,.004,bp.z);const bh=bp.y;blob.scale.setScalar(.31+bh*.81);blob.material.opacity=clamp(1.01-bh*2.9,0,1);
  if(!replay&&age>.055&&bh<R+.018&&velocity.y>0){
   const contact=V(0,-1,0).applyQuaternion(_q.copy(ball.q).invert());
@@ -4190,8 +4327,7 @@ function visuals(rdt,dt){
    trajKey=k;
    const plan=strikePlan(ball.p,aimX,aimY,charging?clamp(kbPower,.08,1):series?.previous?.power??.75,mode==='kb'?kbCurve:0,mode==='kb'?kbTop:0,S.strike);
    const {yaw,pitch,speed,curve,top}=plan,v=dirV(yaw,pitch,speed),pts=[];
-   const spin=spinFor(v.clone().normalize(),curve,top,pitch);
-   if(plan.kn)spin.multiplyScalar(.1);
+   const spin=spinFor(v.clone().normalize(),curve,top,pitch,speed,plan.kn);
    const landing=fly(ball.p,v,spin,-R,0,pts);
    describeFlight(pts,landing);
    trajDots.count=Math.min(40,pts.length);trajDots.material.color.setHex(landing?0x89eaff:0xffb370);
@@ -4272,6 +4408,10 @@ function frame(now){requestAnimationFrame(frame);const rdt=clamp((now-last)/1000
  if(landmarker&&mode==='cam')detect(now);else pv.style.display='none';
  sfx.tick();
  if(!paused){ts=lerp(ts,real<slowUntil?.3:1,1-Math.exp(-rdt*10));const dt=rdt*ts;clock+=dt;update(dt,rdt,now);visuals(rdt,dt);cameraUpdate(rdt);hud(now,rdt)}
+ if(!paused){
+  const playback=state==='replay';
+  sfx.listenBall(ballG.position,playback?rep.velocity:ball.v,playback&&rep.omega?rep.omega:ball.w,playback?!rep.frozen&&rep.t>=kickT:ball.active)
+ }
  if(composer)composer.render();else renderer.render(scene,camera);
  // calidad automática
  if(S.autoQ&&state!=='intro'&&!paused){fpsAcc+=rdt;fpsN++;if(fpsAcc>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;fpsLow=fps<34?fpsLow+1:0;if(fpsLow>=2&&S.q!=='baja'){S.q=S.q==='alta'?'media':'baja';$('#qSel').value=S.q;applyQuality();saveCfg();fpsLow=0;toast('Bajé la calidad gráfica para que el juego vaya fluido')}}}}
