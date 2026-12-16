@@ -25,8 +25,11 @@ export async function testGolf(p,{menu,golf,fixture}){
     await p.waitForSelector('#bKey')
     if(!fixture)assert.equal(await p.evaluate(()=>videoRequests.length),0)
   }
+  const name='Golf Serrano'
+  assert.equal(await p.locator('nav a[href="'+golf+'"] h2').textContent(),name)
   await open(true)
-  assert.match(await p.innerText('#title h1'),/Links Real/i)
+  assert.equal(await p.title(),name+' · 3 hoyos')
+  assert.equal(await p.textContent('#title h1'),name)
   assert.equal(await p.evaluate(()=>document.activeElement.id),'bKey')
   await snap('inicio')
   await p.setViewportSize({width:390,height:844})

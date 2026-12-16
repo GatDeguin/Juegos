@@ -9,9 +9,9 @@
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 | [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para un jugador. Rondas de 3, 5 o 10 tiros con barrera, arquero y viento. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
-| [Links Real](https://gatdeguin.github.io/Juegos/Golf.html) | Golf de tres hoyos, par 11. Tenés cinco vistas para seguir cada golpe. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
+| [Golf Serrano](https://gatdeguin.github.io/Juegos/Golf.html) | Golf de tres hoyos, par 11. Tenés cinco vistas para seguir cada golpe. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
 
-## Golf · Links Real
+## Golf Serrano
 
 Elegí **Jugar sin cámara** para empezar con teclado, mouse o pantalla táctil. Tocá la cancha o pulsá Espacio para saltear el vuelo de presentación. Mirá la distancia al hoyo y la flecha del viento antes de elegir un palo.
 
@@ -109,17 +109,17 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.0/Juegos-3.7.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.1/Juegos-3.7.1-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
-El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Links Real sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
+El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Golf Serrano sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
 
 ## Compilar y verificar
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los siete HTML autónomos (menú y seis juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`Golf.html` en la raíz es el original de Links Real. `tools/golf.mjs` agrega los controles y el enlace a la biblioteca al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
+`Golf.html` en la raíz es la fuente de Golf Serrano. `tools/golf.mjs` agrega los controles y el enlace a la biblioteca al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
 
 `tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de Tenis POV y Tiro Libre. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
@@ -151,7 +151,7 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 
 ## Créditos
 
-Links Real incluye Three.js r187 y MediaPipe Pose. Las bibliotecas y los modelos de seguimiento provienen del archivo original de Golf.
+Golf Serrano incluye Three.js r187 y MediaPipe Pose. Las bibliotecas y los modelos de seguimiento provienen del archivo original de Golf.
 
 Tenis POV y Tiro Libre comparten mallas de MakeHuman, texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos de los estadios](docs/licencias/tenis.txt).
 

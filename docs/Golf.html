@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Links Real — Golf con webcam</title><link rel="icon" href="data:,">
+<title>Golf Serrano · 3 hoyos</title><link rel="icon" href="data:,">
 <style>
 #library{position:fixed;z-index:9;left:max(12px,2.2vw,env(safe-area-inset-left));top:max(12px,2.2vw,env(safe-area-inset-top));padding:.62em 1em;border:1px solid #ffffff52;border-radius:2em;color:white;background:#071610c9;text-decoration:none;font:600 clamp(13px,1.05vw,19px) system-ui}
 #library:is(:focus-visible,:hover){outline:2px solid #f2c416}
@@ -5309,7 +5309,7 @@ vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step
  console.warn("Detección de movimiento alternativa",e)}}zt=new Vd(s);try{return await zt.start(),zt.onSwing=e=>{A.state==="address"&&bm(e)},zt.onAim=(e,t)=>{A.state==="address"&&ym(-e*t*.35)},!0}catch{return zt=null,document.getElementById("cam").style.display="none",it.banner("Sin c\xE1mara","Jug\xE1 con ESPACIO / clic (mantener y soltar)",4e3),!1}}var Kd=null,Wc=0;function rE(s){let e=document.getElementById("handCursor");if(!at||!at.ok||!at.present||!at.cursor.visible){e.style.display="none",Kd=null;return}if(![...document.querySelectorAll(".btn")].filter(o=>o.offsetParent!==null).length){e.style.display="none",Kd=null;return}let n=at.cursor.x*window.innerWidth,i=at.cursor.y*window.innerHeight;e.style.display="block",e.style.left=n+"px",e.style.top=i+"px";let r=document.elementFromPoint(n,i);for(;r&&!(r.classList&&r.classList.contains("btn"));)r=r.parentElement;r!==Kd&&(Kd=r,Wc=0),r&&(Wc+=s,r.focus(),Wc>1.1&&(Wc=-1,r.click())),e.style.setProperty("--p",Math.max(0,Math.min(1,Wc/1.1)))}window.addEventListener("pagehide",()=>{
  for(const detector of [at,zt])detector?.video?.srcObject?.getTracks().forEach(track=>track.stop())
 });
-function oE(){A.title=!0,it.showPlayUI(!1);let s=document.createElement("div");s.id="title",s.innerHTML=`<h1>Links <span>Real</span></h1>
+function oE(){A.title=!0,it.showPlayUI(!1);let s=document.createElement("div");s.id="title",s.innerHTML=`<h1>Golf <span>Serrano</span></h1>
     <p><strong>3 hoyos · Par 11</strong></p>
     <p class="keyboardHelp">Con ← → apuntás y con ↑ ↓ cambiás de palo. Mantené Espacio, Enter o el clic y soltá para golpear. Cambiá de vista con C.</p>
     <p class="touchHelp">Apuntá con las flechas y elegí un palo. Mantené el dedo sobre la cancha para cargar potencia y soltá para golpear.</p>
