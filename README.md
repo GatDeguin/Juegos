@@ -14,6 +14,8 @@
 
 Con **Jugar sin cámara**, tocá el arco o arrastrá la mira con el mouse o el dedo. Mantené **Patear** y soltá cuando el indicador llegue a la zona verde. Sin soltar, arrastrá a izquierda o derecha para curvar la pelota. Arrastrá hacia arriba para que caiga o hacia abajo para que flote. En la técnica rasante se conserva la altura baja. Con las ayudas activas también podés elegir el efecto en el recuadro antes de cargar. Con teclado, apuntá con las **flechas**, mantené **Shift** para afinar la mira y cargá con **Espacio**. **Q/E** ajustan el efecto lateral y **W/S** cambian la caída. **R** centra la mira y quita el efecto.
 
+Con **Z** o **Ajustes → Pie de remate** elegí si querés patear de derecha o de zurda. Cambian la carrera, el apoyo, el perfil de la pegada y la posición de las cámaras. Con la cámara corporal se usa la pierna que movés.
+
 Cambiá la técnica con **B**, el botón **Técnica** o desde **Ajustes**. Usá el **empeine** para pegarle con potencia, el **interior** para rodear la barrera y el **rasante** para buscar el hueco cuando salta. La cuarta técnica, **Caída rápida**, le da más giro hacia adelante. Probá apuntar alto con tres cuartos de potencia y mirá cómo baja después de superar la barrera. La técnica queda guardada para la próxima vez.
 
 Con **T** mostrá u ocultá la trayectoria. La guía celeste comparte con la pelota el cálculo de las ráfagas según la altura y la posición, el efecto, la humedad y el pique. Antes de cargar usa un 75 % de potencia o la potencia anterior si repetís posición. Al cargar se actualiza y estima si el tiro pasaría al costado, por encima o por debajo de la barrera durante el salto. La precisión del golpe, un tiro con poca rotación o un desvío pueden cambiar el resultado. En **Repetir posición**, la curva ámbar muestra el tiro anterior y la marca en la barra indica cuánta potencia usaste.
@@ -31,7 +33,11 @@ El arquero tarda más en leer el tiro cuando la barrera le tapa la pelota. El al
 En **Ajustes** podés elegir el día, el atardecer o la noche. El césped húmedo reduce el pique y favorece el deslizamiento. Hay tres modalidades.
 
 - **Ronda** aumenta la dificultad a lo largo de la serie.
-- **Repetir posición** mantiene el punto de tiro, el viento, la mira, el efecto, la configuración de la barrera y el margen de error del arquero. Probá dos potencias distintas y compará el resultado.
+- **Repetir posición** mantiene el punto de tiro, el viento, la mira, el efecto, la configuración de la barrera y el margen de error del arquero. En **Ajustes → Modalidad → Repetir posición** arrastrá la pelota en el mapa. También podés enfocar el mapa con Tab y usar las flechas para moverla medio metro por vez, o dos metros con Mayús. Elegí de cero a cinco defensores y ajustá el viento cruzado entre 6 m/s hacia la izquierda y 6 m/s hacia la derecha. El punto y las condiciones se guardan al editar el ejercicio. **Al azar** los restablece.
+
+Para practicar, empezá a 22 m en el centro, sin viento ni barrera. Probá ambos pies. Después agregá tres defensores y usá **T** para buscar una trayectoria que los supere. La repetición guarda el vuelo de la pelota a 240 Hz y los contactos entre pasos. Al reproducirla, los sonidos de los impactos siguen la posición de la cámara. Avanzar por la barra en pausa permite revisar la jugada en silencio.
+
+El juego calcula cuánto cielo HDRI se ve desde 289 puntos de la cancha bajo la cubierta. Dos capturas del estadio corrigen la perspectiva de los reflejos entre la cancha y el arco. La luz que llega desde los carteles cambia según el color de cada tramo. La red se deforma también entre los nudos y absorbe parte del giro del balón.
 - **Precisión** suma 100 puntos extra si hacés un gol dentro de la diana dorada.
 
 Con **Jugar con cámara**, dejá espacio libre a tu alrededor y ubicate a unos tres metros de la webcam, con los pies dentro del encuadre. Levantá las dos manos para empezar. Mové una mano para apuntar y hacé el gesto de patear sin pelota. La velocidad del pie controla la potencia. En **Ajustes** podés cambiar la sensibilidad, la dificultad y los tiros por ronda, o volver al teclado.
@@ -54,7 +60,7 @@ Empezá en **Práctica** con la ayuda activada. Hay cinco series de cuatro pelot
 
 Para sacar, apuntá al círculo del cuadro opuesto. Hacé clic para lanzar y otra vez al llegar a la franja verde. También podés usar la barra espaciadora. Durante un intercambio, hacé clic justo antes del contacto para acelerar la devolución. J2 usa **Enter** para ambos gestos. **Esc** pausa la partida y **F** abre el modo foto. El aro de ayuda, la indicación del saque y las repeticiones pueden desactivarse desde el menú.
 
-En **Hora del partido**, elegí **Dinámica** y **HDRI real** para ver cómo cambian el cielo, los reflejos y los focos de las tribunas durante el partido. La versión web carga los tres panoramas de 1K para la transición. Para un horario fijo usa 2K en calidad media y alta. Dos capturas del estadio corrigen la perspectiva de los reflejos entre la cancha y el arco. La luz que llega desde los carteles cambia según el color de cada tramo. Si el equipo pierde fluidez, elegí gráficos bajos o cielo procedural.
+En **Hora del partido**, elegí **Dinámica** y **HDRI real** para ver cómo cambian el cielo, los reflejos y los focos de las tribunas durante el partido. La versión web carga los tres panoramas de 1K para la transición. Para un horario fijo usa 2K en calidad media y alta. Si el equipo pierde fluidez, elegí gráficos bajos o cielo procedural.
 
 Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá **Jugar**. Parate a unos dos o tres metros y dejá que se vean los hombros y las manos. En parejas, J1 va a la izquierda y J2 a la derecha. Levantá la raqueta para lanzar la pelota y bajala rápido para sacar. Con ambas manos en alto podés pausar.
 
@@ -82,7 +88,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.1.0/Juegos-3.1.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cinco juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.2.0/Juegos-3.2.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -98,9 +104,9 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, las cuatro técnicas de remate, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las siete cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, las ráfagas, la visibilidad del arquero, el efecto, los piques, las atajadas, los postes, la red y la línea de gol sin depender del navegador. `node tools/test-tiro-luz.mjs` compara la dirección solar y la irradiancia de cada cielo HDRI en 1K y 2K.
+Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, las cuatro técnicas de remate, los perfiles de izquierda y derecha, el mapa de práctica, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las siete cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, las ráfagas, la visibilidad del arquero, el efecto, los piques, las atajadas, los postes, la deformación de la red, sus anclajes y la línea de gol sin depender del navegador. `node tools/test-tiro-luz.mjs` compara la dirección solar y la irradiancia de cada cielo HDRI en 1K y 2K.
 
-`node tools/test-tiro-realismo.mjs` contrasta la superficie del botín con la pelota deformada en 108 tiros. También compara la compresión en cuatro frecuencias de simulación, la máscara de sombra de la red y el encuadre en nueve posiciones y cinco cámaras. Genera `qa/tiro-realismo/mediciones.json`.
+`node tools/test-tiro-realismo.mjs` contrasta la superficie del botín con la pelota deformada en 216 tiros con los dos pies y mide el apoyo de los tapones. También compara la compresión en cuatro frecuencias de simulación, la máscara de sombra de la red y el encuadre en nueve posiciones y cinco cámaras con ambos perfiles. Genera `qa/tiro-realismo/mediciones.json`.
 
 Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
 

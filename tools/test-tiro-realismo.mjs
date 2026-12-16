@@ -51,8 +51,8 @@ window.tiro={
  sampleSet(){
  let all=[];
  const aimPositions=[[-8,19],[2,19],[8,19],[-11,25],[5.5,22],[11,25],[-12,30],[2,30],[12,30]];
- for(const cam of ['primera','cinematica','tv','tercera','senal'])for(const coord of aimPositions){
-  this.reset(...coord);syncFrame(cam);tickN(45);const start=probe();this.kick();let total=0,atImpact=null,left=0;
+ for(const foot of ['R','L'])for(const cam of ['primera','cinematica','tv','tercera','senal'])for(const coord of aimPositions){
+  S.foot=foot;this.reset(...coord);syncFrame(cam);tickN(45);const start=probe();this.kick();let total=0,atImpact=null,left=0;
   for(let f=1;f<=77;f++){
    tickN(1);
    const b=ballG.position.clone().project(camera),out=Math.abs(b.x)>1||Math.abs(b.y)>1||Math.abs(b.z)>1;
@@ -73,7 +73,7 @@ window.tiro={
    if(f===51)atImpact={out,center:probe().center,obstructions,radius:probe().px/(2*innerHeight)}
   }
   }
-  all.push({cam,coord,start:start.center,total,left,atImpact})
+  all.push({foot,cam,coord,start:start.center,total,left,atImpact})
  }
  return all
 },
@@ -88,6 +88,10 @@ window.tiro={
    if(!vert.has(i))vert.set(i,V());const v=vert.get(i);avatar.mesh.getVertexPosition(i,v).applyMatrix4(avatar.mesh.matrixWorld);
    if(v.y<sole[j]){sole[j]=v.y}
   }
+  let studsMin=1
+  const side=shot.sign>0?5:8
+  mat.multiplyMatrices(avatar.bones[side].matrix,avatar.mesh.skeleton.boneInverses[side])
+  for(let i=0;i<pos.count;i++)if(geo.attributes.skinIndex.getX(i)===side&&pos.getY(i)<.003)studsMin=Math.min(studsMin,p.fromBufferAttribute(pos,i).applyMatrix4(mat).y)
   const inst=avatar.trim;
   for(let k=0;k<inst.count;k++){
    inst.getMatrixAt(k,mat);let j=V().setFromMatrixPosition(mat).distanceTo(avatar.J.la)<.255?0:V().setFromMatrixPosition(mat).distanceTo(avatar.J.ra)<.255?1:-1;
@@ -98,17 +102,17 @@ window.tiro={
    }
   }
   for(let i=group.start;i<group.start+group.count;i+=3){
-   if(!foot[1].has(ix[i]))continue;
+   if(!foot[shot.sign>0?1:0].has(ix[i]))continue;
    tri.set(vert.get(ix[i]),vert.get(ix[i+1]),vert.get(ix[i+2]));tri.closestPointToPoint(ballG.position,q);gap=Math.min(gap,q.distanceTo(ballG.position)-R);
    for(const v of [tri.a,tri.b,tri.c])v.applyMatrix4(bInv);
    tri.closestPointToPoint(zero,q);if(q.length()-R<delta){delta=q.length()-R;nearest.copy(q)}
   }
   const localY=V(0,1,0).applyQuaternion(ballG.quaternion.clone().invert()).multiply(ballG.scale);
-  return {minLeft_mm:sole[0]*1000,minRight_mm:sole[1]*1000,ballMinY_mm:1000*(ballG.position.y-R*localY.length()),gapSphere_mm:1000*gap,gapLocal_mm:1000*delta,axes_mm:ballG.scale.toArray().map(n=>n*220),ankle:avatar.J.la.toArray(),nearest:nearest.toArray()}
+  return {studsMin_mm:studsMin*1000,minLeft_mm:sole[0]*1000,minRight_mm:sole[1]*1000,ballMinY_mm:1000*(ballG.position.y-R*localY.length()),gapSphere_mm:1000*gap,gapLocal_mm:1000*delta,axes_mm:ballG.scale.toArray().map(n=>n*220),ankle:avatar.J.la.toArray(),nearest:nearest.toArray()}
  };
  const shots=[],trace=[],cams={};
- for(const kind of Object.keys(STROKES))for(const pwr of [.3,.82,1])for(const spin of [-1,0,1])for(const top of [-.5,.25,1]){
-  this.reset();S.strike=kind;this.kick(pwr,spin,top);tickN(51);shots.push({kind,pwr,spin,top,...sample(),state})
+ for(const side of ['L','R'])for(const kind of Object.keys(STROKES))for(const pwr of [.3,.82,1])for(const spin of [-1,0,1])for(const top of [-.5,.25,1]){
+  S.foot=side;this.reset();S.strike=kind;this.kick(pwr,spin,top);tickN(51);shots.push({side,kind,pwr,spin,top,...sample(),state})
  }
  S.strike='empeine';this.reset();this.kick(.84,.25,.5);
  for(let i=1;i<=91;i++){
@@ -145,6 +149,13 @@ window.tiro={
  }
  const contact=at(kickT,1);at(kickT-.25,3);at(kickT+.02,2);
  const again=at(kickT,1);
+ // Visitar tiempos entre dos fotogramas, en ambos sentidos.
+ const substeps=[9,3,8,1].map(i=>{
+  const key=ballTrack.frames[i]
+  if(!key||i>=ballTrack.count)throw Error('Falta el subpaso '+i)
+  at(kickT+key.t,1)
+  return {t:key.t,dt:key.t-ballTrack.frames[i-1].t,dist:ballG.position.distanceTo(key.b),speed:rep.velocity.distanceTo(key.v)}
+ })
  const pauseBackup=paused;
  paused=false;
  const time=Math.min(.04,(rep.t1-kickT)*.5);
@@ -171,7 +182,7 @@ window.tiro={
   const normal=V(j?-1:1,0,0).transformDirection(m)
   return {forward:normal.z,up:g.fingers[1].tip.y-g.center.y,inside:Math.abs(g.center.x)-Math.abs(g.fingers[4].tip.x)}
  })
- return {sequence,palms,fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
+ return {substeps,sequence,palms,fx,shots,trace,cams,cameras,rates,net,contact,again,original,repeated,open,closed,bootTriangles:group.count/3}
 
 }
 }
@@ -191,26 +202,31 @@ assert.ok(data.fx.count>0&&data.fx.match&&data.fx.mark)
 assert.deepEqual(data.again,data.contact)
 assert.deepEqual(data.sequence,['Desvío','Pique','Desvío','Golpe'])
 assert.deepEqual(data.original,data.repeated)
+for(const key of data.substeps){
+ assert.ok(Math.abs(key.dt-1/240)<1e-7,JSON.stringify(key))
+ assert.ok(key.dist<.0001&&key.speed<.0001,JSON.stringify(key))
+}
 assert.equal(data.open.length,10)
 for(const g of data.palms)assert.ok(g.forward>.56&&g.up>.04&&g.inside>0,JSON.stringify(g))
 assert.ok(data.closed.every((length,i)=>length>0&&length<data.open[i]),JSON.stringify([data.open,data.closed]))
-assert.equal(data.shots.length,108)
+assert.equal(data.shots.length,216)
 for(const s of data.shots){
  assert.equal(s.state,'flight')
+ assert.ok(s.studsMin_mm>=-4&&s.studsMin_mm<=3,JSON.stringify(s))
  assert.ok(Math.abs(s.gapLocal_mm)<=2&&Math.abs(s.ballMinY_mm)<=2,JSON.stringify(s))
 }
 for(const t of data.rates){
  assert.equal(t.age,0)
  assert.ok(t.axes_mm.every((v,i)=>Math.abs(v-data.rates[0].axes_mm[i])<2))
 }
-assert.equal(data.cameras.length,45)
+assert.equal(data.cameras.length,90)
 for(const track of data.cameras){
  assert.equal(track.total,0,JSON.stringify(track))
- assert.deepEqual(track.atImpact.obstructions,[])
+ assert.deepEqual(track.atImpact.obstructions,[],JSON.stringify(track))
  if(track.cam==='primera'){
   const {center,radius}=track.atImpact
   assert.ok(center.every(k=>Math.min(k,1-k)-radius>=.05))
  }
 }
-console.log('Tiro Libre · 108 contactos, 4 frecuencias, 45 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
+console.log('Tiro Libre · 216 contactos, 4 frecuencias, 90 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
 }finally{await browser.close();serve.close()}

@@ -44,7 +44,45 @@ export function meterSky(texture,day){
   data[k]=pack(r*factor);data[k+1]=pack(g*factor);data[k+2]=pack(b*factor)
  }
  texture.needsUpdate=true
- return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day)}
+ return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day),field:skyField(texture)}
+}
+
+// Irradiancia hemisférica visible bajo la cubierta. Se proyectan los rayos
+// del panorama sobre la abertura del techo y se guarda solo una relación
+// de energías para modular la luz indirecta ya integrada por las sondas.
+// Dominio del campo x [-32,32], z [-6,42], cada 4 m por 3 m.
+function skyField({image:{width,height,data}}){
+ const rays=[],out=new Uint8Array(17*17*4),total=[0,0,0]
+ const step=Math.max(1,Math.floor(width/128))
+ for(let y=0;y<height/2;y+=step){
+  const theta=PI*(y+.5*step)/height,t=sin(theta),up=cos(theta)
+  if(up<=0)continue
+  const offset=18.5*t/up
+  for(let x=0;x<width;x+=step){
+   const a=2*PI*((x+.5*step)/width-.5)
+   const k=4*(Math.min(height-1,y+(step>>1))*width+Math.min(width-1,x+(step>>1)))
+   const r=unpack(data[k]),g=unpack(data[k+1]),b=unpack(data[k+2])
+   const weight=t*up/(1+.23*(.2126*r+.7152*g+.0722*b))
+   rays.push([cos(a)*offset,sin(a)*offset,r*weight,g*weight,b*weight])
+   total[0]+=r*weight;total[1]+=g*weight;total[2]+=b*weight
+  }
+ }
+ const inv=total.map(v=>1/Math.max(.000001,v))
+ for(let row=0;row<=16;row++)for(let col=0;col<=16;col++){
+  const x=4*col-32,z=3*row-6,k=4*(row*17+col)
+  let r=0,g=0,b=0
+  for(const ray of rays){
+   const dx=34.8-Math.abs(x+ray[0]),dz=54.3-Math.abs(z+ray[1]-52.5)
+   const edge=Math.min(dx,dz)
+   if(edge<=-1.7)continue
+   const weight=edge>=1.7?1:.5+edge/3.4
+   r+=ray[2]*weight;g+=ray[3]*weight;b+=ray[4]*weight
+  }
+  r*=inv[0];g*=inv[1];b*=inv[2]
+  out[k]=Math.round(255*r);out[k+1]=Math.round(255*g);out[k+2]=Math.round(255*b)
+  out[k+3]=Math.round(255*(r*.2126+g*.7152+b*.0722))
+ }
+ return out
 }
 
 // Radiancia difusa en nueve coeficientes RGB. El hemisferio inferior

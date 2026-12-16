@@ -15,17 +15,20 @@ const flags={},wet={value:0},sound=()=>{}
 const sim=vm.runInNewContext([
   between('const clamp=','const MP='),
   ...['const _A1=','const ball={p:','const hTop=','const wind=V()','const H_STEP=','const _m4='].map(declaration),
+  'const scene=new THREE.Scene(),netMat=new THREE.MeshStandardMaterial(),netDepth=new THREE.MeshDepthMaterial();',
+  between('const ribbonOrigin=', '// ---------- estadio:'),
   between('function blockedView(', 'function keeperUpdate('),
   between('function accelBall(', 'function launch('),
   between('const _n=V(),_cp=', '// ---------- flujo de tiros'),
-  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView})'
+  '({V,R,GW,GH,H_STEP,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet})'
 ].join('\n'),{THREE,flags,clock:1,trauma:0,crossbarShake:0,field:[],wall:[],surface:{wet},
   keeper:{J:{pel:new THREE.Vector3(30,1,0)}},sfx:{post:sound,net:sound,bounce:sound},emit:sound})
-const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView}=sim
+const {V,R,GW,GH,H_STEP:h,ball,wind,dirV,spinFor,solve,fly,shotSpeed,advanceBall,physStep,strikePlan,catchable,blockedView,nets,advanceNet}=sim
 
 function reset(p,v,w=V()){
   Object.keys(flags).forEach(k=>delete flags[k])
   ball.p.copy(p);ball.v.copy(v);ball.w.copy(w);ball.q.identity()
+  for(const n of nets)n.reset()
   ball.t=0;ball.bounces=0;ball.events=[];ball.active=true;ball.held=false
 }
 const start=V(0,R,23),v=dirV(0,.25,30)
@@ -44,7 +47,7 @@ for(const c of [-.8,0,.8]){
   for(let i=0;i<480&&!flags.crossed;i++)physStep(h)
   assert(flags.goal&&Math.hypot(flags.goalX-guide.x,flags.goalY-guide.y)<1e-5,'trayectoria')
   assert(Math.abs(ball.q.length()-1)<1e-6)
-  for(let i=0;i<120;i++)physStep(h)
+  for(let i=0;i<120;i++){physStep(h);advanceNet()}
   assert(flags.netS&&ball.v.z>0,'red')
   wind.set(0,0,0)
 }
@@ -145,3 +148,23 @@ assert.equal(blockedView(gaze,V(0,R,9),wallJ),0)
 const partial=blockedView(gaze,V(.42,R,20),wallJ)
 assert.ok(partial>0&&partial<1)
 console.log('Tiro Libre OK · línea de visión del arquero y cobertura parcial')
+
+for(const wetness of [0,1])for(const spin of [-38,0,38]){
+ wet.value=wetness;wind.set(2.2,0,-.5)
+ reset(V(0,1.45,.09),V(.5,.4,-28),V(spin,16,0))
+ let peak=0,energy=0,first=null
+ for(let i=0;i<256;i++){
+  physStep(h);advanceNet()
+  const n=nets[0]
+  if(!first&&flags.netS)first=ball.w.clone()
+  for(let j=0;j<n.n;j++){
+   const k=3*j
+   if(n.pin[j])assert.equal(n.p[k+2],n.rest[k+2])
+   peak=Math.max(peak,Math.abs(n.p[k+2]-n.rest[k+2]))
+  }
+  energy=Math.max(energy,ball.v.lengthSq()+2/3*R*R*ball.w.lengthSq())
+ }
+ assert(flags.goal&&flags.netS&&peak>.12&&peak<1.38,JSON.stringify({peak,flags}))
+ assert.ok(energy<865&&first.distanceTo(ball.w)>2&&ball.v.z>0,'absorción de giro y velocidad')
+}
+console.log('Tiro Libre OK · deformación de la red, anclajes, giro y energía en seis goles')

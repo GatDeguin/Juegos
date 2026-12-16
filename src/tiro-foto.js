@@ -10,8 +10,8 @@ const radical=(n,b)=>{
 }
 // El eje de transmisión queda anclado sobre la banda. La distancia al arco
 // y al ejecutante determina el zoom, incluida la pantalla vertical.
-export function broadcastFrame(aspect,base,runner,ball,follow){
- const position=V(39,15.5,41.7-Math.max(0,base.x)*.84)
+export function broadcastFrame(aspect,base,runner,ball,follow,sign=1){
+ const position=V(39*sign,15.5,41.7-Math.max(0,sign*base.x)*.84)
  const target=base.clone().multiplyScalar(.49).setY(.68)
  target.lerp(ball,.26*follow)
  const forward=target.clone().sub(position).normalize(),right=forward.clone().cross(V(0,1,0)).normalize()
@@ -27,11 +27,11 @@ export function broadcastFrame(aspect,base,runner,ball,follow){
  return {position,target,fov:Math.min(87,2*T.MathUtils.radToDeg(Math.atan(slope*1.13)))}
 }
 export function opticalCamera(type,source,focus,ball,shot,avatar,post){
- const camera=source.clone(),b=ball.position.clone(),r=shot.r,f=shot.f
+ const camera=source.clone(),b=ball.position.clone(),r=shot.lane||shot.r,f=shot.f
  const target=focus.clone(),dir=source.getWorldDirection(V())
  let radius=.017
  if(type==='senal'){
-  const frame=broadcastFrame(camera.aspect,shot.B,avatar.J.pel,b,0)
+  const frame=broadcastFrame(camera.aspect,shot.B,avatar.J.pel,b,0,shot.sign)
   camera.position.copy(frame.position);target.copy(frame.target);camera.fov=frame.fov;radius=.032
  }else if(type==='ras'){
   // Cámara de césped apoyada sobre la línea de la pelota.
