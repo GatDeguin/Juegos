@@ -9,9 +9,19 @@
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 
-## Tenis POV en la versión 2.1
+## Tenis POV en la versión 2.2
 
-Para familiarizarte con los golpes, elegí **Práctica** y apuntá a las dianas. En los partidos podés elegir dificultad, viento, hora del día, mano hábil y duración. **Esc** pausa la partida. **F** abre el modo foto.
+Empezá en **Práctica** con la ayuda activada. Hay cinco series de cuatro pelotas. Seguí el aro con la raqueta y esperá a que se ponga verde. La devolución es automática. La diana dorada cambia en cada serie y vale el doble. Para darle efecto liftado, mové la raqueta de abajo hacia arriba. Para cortar la pelota, hacé el gesto inverso.
+
+| Cancha | Pique y movimiento |
+| --- | --- |
+| Cemento | Pique regular y frenadas cortas. Es una buena superficie para aprender. |
+| Polvo de ladrillo | La pelota pierde más velocidad y salta más alto. Anticipá las frenadas porque el jugador se desliza. |
+| Césped | Pique bajo y rápido. Prepará la raqueta antes y bajala para recibir. |
+
+Para sacar, apuntá al círculo del cuadro opuesto. Hacé clic para lanzar y otra vez al llegar a la franja verde. También podés usar la barra espaciadora. Durante un intercambio, hacé clic justo antes del contacto para acelerar la devolución. J2 usa **Enter** para ambos gestos. **Esc** pausa la partida y **F** abre el modo foto. El aro de ayuda, la indicación del saque y las repeticiones pueden desactivarse desde el menú.
+
+En **Hora del partido**, elegí **Dinámica** y **HDRI real** para ver cómo cambian el cielo, los reflejos y los focos de las tribunas durante el partido. La versión web carga los tres panoramas de 1K para la transición. Para un horario fijo usa 2K en calidad media y alta. Si el equipo pierde fluidez, elegí gráficos bajos o cielo procedural.
 
 Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá **Jugar**. Parate a unos dos o tres metros y dejá que se vean los hombros y las manos. En parejas, J1 va a la izquierda y J2 a la derecha. Levantá la raqueta para lanzar la pelota y bajala rápido para sacar. Con ambas manos en alto podés pausar.
 
@@ -39,7 +49,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.1.0/Juegos-2.1.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los cuatro juegos](https://github.com/GatDeguin/Juegos/releases/download/v2.2.0/Juegos-2.2.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -49,11 +59,11 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los cinco HTML autónomos (menú y cuatro juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`Tenis.html` en la raíz es el original con dependencias externas. `tools/tenis.mjs` conserva Three.js r160 para este juego, incorpora las fuentes y usa los archivos locales de MediaPipe y del estadio. Genera `docs/Tenis.html` para servir por HTTP y `Tenis-Offline.html` para abrir como archivo. Las copias compiladas también ajustan la posición del mango a la mano al lanzar la pelota.
+`Tenis.html` en la raíz es la fuente editable con dependencias externas. `tools/tenis.mjs` conserva Three.js r160 para este juego, incorpora las fuentes y usa los archivos locales de MediaPipe y del estadio. Genera `docs/Tenis.html` para servir por HTTP y `Tenis-Offline.html` para abrir como archivo. El original se conserva en la etiqueta `v2.1.0`.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas.
+Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
 
 Los tres primeros juegos eran archivos HTML con el motor ya empaquetado. Las bases editables se conservan en `src/base/`. El módulo compartido está en `src/story.js`, `src/scene.js` y `src/vision/`. La compilación usa las tomas incluidas en `src/voces/`. El generador opcional `tools/doblaje.py` requiere el entorno local de Supertonic y los pesos de voz del proyecto Laser.
 

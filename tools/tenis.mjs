@@ -6,7 +6,7 @@ const addons = ['objects/Sky','postprocessing/EffectComposer','postprocessing/Re
   'postprocessing/UnrealBloomPass','postprocessing/OutputPass','postprocessing/GTAOPass',
   'loaders/RGBELoader','postprocessing/ShaderPass']
 
-// Preserve Tenis.html as supplied. Bundle r160 separately from the other games' r180.
+// Keep the standalone game's Three.js r160 separate from the other games' r180.
 export function buildTennis({modules,esbuild,pack}) {
   const original = read('Tenis.html').replaceAll('\r\n','\n')
   const marker = '<script type="module">'
@@ -30,16 +30,6 @@ export function buildTennis({modules,esbuild,pack}) {
   swap('modelAssetPath:MODEL',"modelAssetPath:asset('models/pose.task')")
   swap("}catch(e){setStatus('No se pudo cargar el detector:",
     "}catch(e){video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;setStatus('No se pudo cargar el detector:")
-  // The backswing can exceed arm reach. Anchor the handle to the solved palm
-  // during the toss. Keep the gameplay target, timings and hit detection intact.
-  swap('poseRig(p.rig,v,G1,free);',`poseRig(p.rig,v,G1,free);
-    if(S.toss?.p===p){
-      const R=p.rig, side=R.hand==='right'?'R':'L', wrist=R.A.bi['wrist.'+side];
-      G1.copy(R.A.grip[side].c).sub(R.A.B[wrist].h).applyQuaternion(R.Wq[wrist])
-        .add(R.P[wrist]).applyMatrix4(R.g.matrixWorld);
-      HD.set(0,.5,0).applyQuaternion(p.racket.quaternion).add(G1);
-      p.racket.position.copy(HD);
-    }`)
   swap('Cielo procedural','Cielo procedural de respaldo')
   swap('no se pudo descargar el HDRI','no se pudo cargar el HDRI')
   swap('else{hdr=null;scene.backgroundIntensity=1;', "else{$('#skyMsg').classList.add('hide');hdr=null;scene.backgroundIntensity=1;")

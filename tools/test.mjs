@@ -4,6 +4,7 @@ import {extname,resolve,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+import {testCourts,testRallies} from './test-tenis.mjs'
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.GAMES_DEPS||'node_modules','playwright'))
 const site=resolve('docs')
 const serve=createServer((req,res)=>{
@@ -147,6 +148,8 @@ async function testMenu(){
     const choose=(k,v)=>p.click('[data-k="'+k+'"] [data-v="'+v+'"]')
     await choose('voice',0)
     await choose('replays',0)
+    if(process.env.TENIS_SIM){await testRallies(p);return}
+    if(process.env.TENIS_QA)await testCourts(p,choose)
     for(const [mode,n] of [['single',1],['coop',2],['vs',2],['practice',1]]){
       await choose('mode',mode)
       await p.click('#play')
