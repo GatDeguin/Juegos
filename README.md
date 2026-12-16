@@ -19,8 +19,6 @@ Elegí **Jugar sin cámara** para empezar con teclado, mouse o pantalla táctil.
 - **Pantalla táctil**. Usá las flechas para apuntar y los botones de palo para elegir con qué pegar. Mantené el dedo sobre la cancha y soltá para golpear. Tocá **Cámara** para cambiar de vista.
 - **Jugar con cámara**. Ubicate a unos 2,5 a 3 metros de la webcam, de frente y de cuerpo entero. Extendé un brazo al costado para apuntar, levantá una mano para elegir el palo o las dos para cambiar de vista. Juntá las manos abajo, quedate quieto hasta ver **¡LISTO!** y hacé el swing con las manos libres. La velocidad de las manos al pasar por la pelota regula la potencia. Ajustá la sensibilidad con + y −.
 
-Con **← Biblioteca** volvés al menú de los seis juegos.
-
 ## Tiro Libre
 
 Con **Jugar sin cámara**, tocá el arco o arrastrá la mira con el mouse o el dedo. Mantené **Patear** y soltá cuando el indicador llegue a la zona verde. Sin soltar, arrastrá a izquierda o derecha para curvar la pelota. Arrastrá hacia arriba para que caiga o hacia abajo para que flote. En la técnica rasante se conserva la altura baja. Con las ayudas activas también podés elegir el efecto en el recuadro antes de cargar. Con teclado, apuntá con las **flechas**, mantené **Shift** para afinar la mira y cargá con **Espacio**. **Q/E** ajustan el efecto lateral y **W/S** cambian la caída. **R** centra la mira y quita el efecto.
@@ -109,7 +107,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.1/Juegos-3.7.1-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.2/Juegos-3.7.2-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -119,7 +117,7 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los siete HTML autónomos (menú y seis juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`Golf.html` en la raíz es la fuente de Golf Serrano. `tools/golf.mjs` agrega los controles y el enlace a la biblioteca al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
+`Golf.html` en la raíz es la fuente de Golf Serrano. `tools/golf.mjs` agrega los controles al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
 
 `tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de Tenis POV y Tiro Libre. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
@@ -127,7 +125,7 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Para probar el menú y Golf usá `ONLY=gf`. Se verifican el acceso desde la biblioteca, el cambio de palo, la puntería, la vista, un golpe y la vuelta al menú. Agregá `GOLF_CAMERA=1` para comprobar también la carga de MediaPipe con video simulado, la respuesta ante un permiso denegado y los controles en pantalla. Podés combinar estas opciones con `OFFLINE=1`.
+Para probar el menú y Golf usá `ONLY=gf`. Se verifican el acceso desde la biblioteca, el cambio de palo, la puntería, la vista, un golpe y la vuelta al menú con el botón Atrás del navegador. Agregá `GOLF_CAMERA=1` para comprobar también la carga de MediaPipe con video simulado, la respuesta ante un permiso denegado y los controles en pantalla. Podés combinar estas opciones con `OFFLINE=1`.
 
 Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, la lluvia, la cámara orbital, el obturador, las cuatro técnicas de remate, los perfiles de izquierda y derecha, el mapa de práctica, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las siete cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, las ráfagas, la visibilidad del arquero, el efecto, los piques, las atajadas, los roces con los dedos en movimiento, la resistencia del agua, los postes, la deformación de la red, sus anclajes y la línea de gol sin depender del navegador. También prueba 216 combinaciones de técnica, carga, masa y presión, y controla el paso del deslizamiento a la rodadura a 120, 240 y 480 Hz.
 

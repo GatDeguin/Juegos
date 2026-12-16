@@ -149,7 +149,7 @@ async function testMenu(){
     if(!process.env.ONLY||process.env.ONLY==='gf'){
       await testGolf(p,{menu,golf,fixture})
       if(process.env.ONLY)return
-      await p.keyboard.press('ArrowLeft')
+      await p.locator('nav a[href="'+golf+'"]').focus()
     }
     await p.keyboard.press('ArrowLeft')
     if(!process.env.ONLY||process.env.ONLY==='tl'){

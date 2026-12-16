@@ -17,12 +17,22 @@ export async function testGolf(p,{menu,golf,fixture}){
       return screen.captureStream(10)
     }
   })
+  const checkNoLibraryButton=async()=>{
+    assert.equal(await p.locator('#library, a[href="index.html"], a[href="Jugar.html"]').count(),0)
+    assert.equal(await p.getByText(/biblioteca/i).count(),0)
+  }
+  const back=async()=>{
+    await checkNoLibraryButton()
+    await p.goBack()
+    await p.waitForURL(menu)
+  }
   const open=async key=>{
     if(key)await p.keyboard.press('Enter')
     else await p.locator('nav a[href="'+golf+'"]').click()
     await p.waitForURL('**/'+golf)
     await p.waitForSelector('#loading',{state:'detached'})
     await p.waitForSelector('#bKey')
+    await checkNoLibraryButton()
     if(!fixture)assert.equal(await p.evaluate(()=>videoRequests.length),0)
   }
   const name='Golf Serrano'
@@ -56,11 +66,11 @@ export async function testGolf(p,{menu,golf,fixture}){
   await p.keyboard.press('3')
   assert.equal(await p.evaluate(()=>GOLF.director.camMode),'tv')
   await p.keyboard.press('1')
-  const clearHUD=async()=>assert.ok(await p.evaluate(()=>{
-    const [link,score,label]=['library','topL','camLbl'].map(id=>document.getElementById(id).getBoundingClientRect())
-    return link.top>=score.bottom&&(link.right<label.left||link.top>label.bottom)
-  }),'El enlace de biblioteca tapa el marcador o la vista')
-  await clearHUD()
+  await p.keyboard.press('h')
+  assert.equal(await p.evaluate(()=>GOLF.G.hudOn),false)
+  await p.keyboard.press('h')
+  assert.equal(await p.evaluate(()=>GOLF.G.hudOn),true)
+  await checkNoLibraryButton()
   await snap('salida')
   await p.keyboard.down('Space')
   await wait(()=>parseInt(document.querySelector('#mVal').textContent)>51)
@@ -69,8 +79,7 @@ export async function testGolf(p,{menu,golf,fixture}){
   await snap('golpe')
   if(!fixture)assert.equal(await p.evaluate(()=>videoRequests.length),0)
   console.log('gf teclado, palo, puntería, vista y golpe OK')
-  await p.click('#library')
-  await p.waitForURL(menu)
+  await back()
   if(process.env.GOLF_CAMERA||fixture){
     await open(false)
     if(!fixture)await p.evaluate(()=>{window.allowTestVideo=true})
@@ -83,8 +92,7 @@ export async function testGolf(p,{menu,golf,fixture}){
     }
     await snap('camara')
     console.log('gf detector de postura con video simulado OK')
-    await p.click('#library')
-    await p.waitForURL(menu)
+    await back()
     if(!fixture){
       const session=await p.context().newCDPSession(p)
       await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
@@ -104,15 +112,14 @@ export async function testGolf(p,{menu,golf,fixture}){
       assert.notEqual(await p.innerText('#cName'),club)
       await p.click('[data-view]')
       assert.notEqual(await p.evaluate(()=>GOLF.director.camMode),start[1])
-      await clearHUD()
+      await checkNoLibraryButton()
       await snap('controles')
       await touch('touchStart',[{x:196,y:412}])
       await wait(()=>parseInt(document.querySelector('#mVal').textContent)>40)
       await touch('touchEnd')
       await wait(()=>GOLF.G.strokes>0&&GOLF.G.sim?.carry>1)
       await snap('movil-golpe')
-      await p.click('#library')
-      await p.waitForURL(menu)
+      await back()
       await session.send('Emulation.setTouchEmulationEnabled',{enabled:false})
       await session.detach()
       await p.setViewportSize({width:1280,height:720})

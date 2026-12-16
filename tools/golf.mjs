@@ -7,14 +7,10 @@ function patch(html,from,to){
   return html.replace(from,()=>to)
 }
 
-function integrate(html,menu){
+function integrate(html){
   html=patch(html,'</head>',`<link rel="icon" href="data:,">
 <style>
-#library{position:fixed;z-index:9;left:max(12px,2.2vw,env(safe-area-inset-left));top:max(12px,2.2vw,env(safe-area-inset-top));padding:.62em 1em;border:1px solid #ffffff52;border-radius:2em;color:white;background:#071610c9;text-decoration:none;font:600 clamp(13px,1.05vw,19px) system-ui}
-#library:is(:focus-visible,:hover){outline:2px solid #f2c416}
-body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + clamp(107px,11vw,228px))}
-body:has(#loading) #library{visibility:hidden}
-body #title{text-align:center;padding:56px 5vw 22px;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
+body #title{text-align:center;padding:22px 5vw;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
 body #title>*{flex-shrink:0}
 body #title .hint{max-width:52em;line-height:1.5;opacity:.94}
 body #title .row{flex-wrap:wrap;justify-content:center;gap:.85em}
@@ -35,8 +31,7 @@ body #gl,#golfPad{touch-action:none;user-select:none}
   body #title h1{font-size:clamp(36px,12vw,58px)}
   body #title .row{flex-direction:column}
   body #hud{font-size:clamp(11px,2.8vw,14px)}
-  body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + 107px);font-size:11px}
-  body #camLbl{top:calc(2.2vw + 108px);left:65%;white-space:nowrap;font-size:10px;letter-spacing:.04em}
+  body #camLbl{top:calc(2.2vw + 108px);white-space:nowrap;font-size:10px;letter-spacing:.04em}
   body #title{gap:.9em}
   body #meter{width:48vw}
   body #cam{width:32vw}
@@ -48,16 +43,10 @@ body #gl,#golfPad{touch-action:none;user-select:none}
   body #title .row{flex-direction:row}
   body #title .btn{padding:.6em .95em}
   body #hud{font-size:11px}
-  body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + 85px);font-size:11px}
   body #cam{width:16vw;bottom:8px}
   body #lower{max-width:21vw;bottom:8px}
 }
 </style></head>`)
-  html=patch(html,'<body>',`<body><a id="library" href="${menu}">← Biblioteca</a><script>
-const library=document.getElementById('library')
-if(new URLSearchParams(location.search).has('test')) library.hidden=true
-library.addEventListener('keydown',e=>e.stopPropagation())
-</script>`)
   // El panel usa los controles del juego, incluido el ajuste continuo al mantener la flecha.
   html=patch(html,'<div id="banner" class="panel">',`<div id="golfPad" role="group" aria-label="Controles de golf">
     <button data-aim="1" aria-label="Apuntar a la izquierda">←</button>
@@ -90,7 +79,6 @@ library.addEventListener('keydown',e=>e.stopPropagation())
   ev.target.blur()
  };
  bn.onSwing=`)
-  html=patch(html,'A.hudOn=!A.hudOn,','A.hudOn=!A.hudOn,document.getElementById("library").hidden=!A.hudOn,')
   html=patch(html,'"MANTEN\\xC9 ESPACIO"','(matchMedia("(max-width:680px),(pointer:coarse)").matches?"TOCÁ Y MANTENÉ":"MANTENÉ ESPACIO")')
   html=patch(html,'A.camPromise=sE();let e=async t=>{ti.init(),ti.resume();',`A.camPromise=null;
 const keyboard=document.getElementById("bKey"),webcam=document.getElementById("bCam");
@@ -146,10 +134,10 @@ export function buildGolf(portable){
   const end=web.indexOf('function Vw(s)',start)
   if(start<0||end<0)throw Error('Cambió el cargador de Golf')
   const local=web.slice(0,start)+'function Sv(s){return new URL("golf/"+s,document.baseURI).href}function wv(){return true}'+web.slice(end)
-  const site=integrate(local,'index.html').replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
+  const site=integrate(local).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
   fs.mkdirSync('docs/golf',{recursive:true})
   for(const [file,bytes] of files)fs.writeFileSync('docs/golf/'+file,bytes)
   fs.writeFileSync('docs/Golf.html',site)
-  if(portable)fs.writeFileSync('Golf-Offline.html',integrate(original,'Jugar.html'))
+  if(portable)fs.writeFileSync('Golf-Offline.html',integrate(original))
   console.log('Golf.html',Math.round(Buffer.byteLength(site)/1024),'KiB web')
 }

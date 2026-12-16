@@ -2,11 +2,7 @@
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Golf Serrano · 3 hoyos</title><link rel="icon" href="data:,">
 <style>
-#library{position:fixed;z-index:9;left:max(12px,2.2vw,env(safe-area-inset-left));top:max(12px,2.2vw,env(safe-area-inset-top));padding:.62em 1em;border:1px solid #ffffff52;border-radius:2em;color:white;background:#071610c9;text-decoration:none;font:600 clamp(13px,1.05vw,19px) system-ui}
-#library:is(:focus-visible,:hover){outline:2px solid #f2c416}
-body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + clamp(107px,11vw,228px))}
-body:has(#loading) #library{visibility:hidden}
-body #title{text-align:center;padding:56px 5vw 22px;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
+body #title{text-align:center;padding:22px 5vw;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
 body #title>*{flex-shrink:0}
 body #title .hint{max-width:52em;line-height:1.5;opacity:.94}
 body #title .row{flex-wrap:wrap;justify-content:center;gap:.85em}
@@ -27,8 +23,7 @@ body #gl,#golfPad{touch-action:none;user-select:none}
   body #title h1{font-size:clamp(36px,12vw,58px)}
   body #title .row{flex-direction:column}
   body #hud{font-size:clamp(11px,2.8vw,14px)}
-  body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + 107px);font-size:11px}
-  body #camLbl{top:calc(2.2vw + 108px);left:65%;white-space:nowrap;font-size:10px;letter-spacing:.04em}
+  body #camLbl{top:calc(2.2vw + 108px);white-space:nowrap;font-size:10px;letter-spacing:.04em}
   body #title{gap:.9em}
   body #meter{width:48vw}
   body #cam{width:32vw}
@@ -40,15 +35,10 @@ body #gl,#golfPad{touch-action:none;user-select:none}
   body #title .row{flex-direction:row}
   body #title .btn{padding:.6em .95em}
   body #hud{font-size:11px}
-  body:has(#topL:not(.hidden)) #library{top:calc(2.2vw + 85px);font-size:11px}
   body #cam{width:16vw;bottom:8px}
   body #lower{max-width:21vw;bottom:8px}
 }
-</style></head><body><a id="library" href="index.html">← Biblioteca</a><script>
-const library=document.getElementById('library')
-if(new URLSearchParams(location.search).has('test')) library.hidden=true
-library.addEventListener('keydown',e=>e.stopPropagation())
-</script>
+</style></head><body>
 
 
 
@@ -5299,7 +5289,7 @@ vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step
   }
   ev.target.blur()
  };
- bn.onSwing=t=>bm(t);let s=t=>{if(ti.init(),ti.resume(),A.state==="intro"){Mm();return}if((t.code==="Space"||t.code==="Enter"||t.code==="NumpadEnter")&&(A.state==="address"&&bn.press(),t.preventDefault()),A.state==="address"&&!bn.charging&&(t.code==="ArrowLeft"&&(A.aimKey=1),t.code==="ArrowRight"&&(A.aimKey=-1),(t.code==="ArrowUp"||t.code==="ArrowDown")&&(_m(t.code==="ArrowUp"?-1:1),t.preventDefault())),t.code==="KeyH"&&(A.hudOn=!A.hudOn,document.getElementById("library").hidden=!A.hudOn,it.showPlayUI(A.hudOn&&A.state!=="intro"),document.getElementById("cam").style.opacity=A.hudOn?1:0),t.code==="KeyC"&&Uv(),/^Digit[1-5]$/.test(t.code)&&Fv(jr[+t.code.slice(5)-1].id),t.code==="Equal"||t.code==="NumpadAdd"){let n=at||zt;n&&(n.sens=Math.min(2.5,n.sens*1.15),it.banner("Sensibilidad",Math.round(n.sens*100)+"%",900))}if(t.code==="Minus"||t.code==="NumpadSubtract"){let n=at||zt;n&&(n.sens=Math.max(.4,n.sens/1.15),it.banner("Sensibilidad",Math.round(n.sens*100)+"%",900))}},e=t=>{(t.code==="Space"||t.code==="Enter"||t.code==="NumpadEnter")&&bn.release(),(t.code==="ArrowLeft"||t.code==="ArrowRight")&&(A.aimKey=0,A.state==="address"&&tf())};window.addEventListener("keydown",s),window.addEventListener("keyup",e),Yt.domElement.addEventListener("pointerdown",t=>{if(ti.init(),ti.resume(),A.state==="intro"){Mm();return}A.state==="address"&&bn.press()}),window.addEventListener("pointerup",()=>bn.release())}function Mm(){A.state==="intro"&&!A.title&&(it.lower("",1),$c(!1))}async function sE(){let s=document.getElementById("camCv");if(document.getElementById("cam").style.display="block",wv()){it.camState("CARGANDO DETECCI\xD3N DE CUERPO\u2026","#ffd65a");try{return at=new Gd(s),await at.start(),at.onSwing=e=>{A.state==="address"&&!A.swing.anim&&wm(e)},at.onAim=(e,t)=>{A.state==="address"&&!A.swing.anim&&ym(e*t*.35)},at.onGesture=e=>{if(A.state==="intro"&&!A.title){Mm();return}e==="camera"&&Uv(),e==="clubUp"&&_m(-1),e==="clubDown"&&_m(1)},it.showGestureHelp(!0),it.camState("C\xC1MARA LISTA","#7dff8a"),!0}catch(e){
+ bn.onSwing=t=>bm(t);let s=t=>{if(ti.init(),ti.resume(),A.state==="intro"){Mm();return}if((t.code==="Space"||t.code==="Enter"||t.code==="NumpadEnter")&&(A.state==="address"&&bn.press(),t.preventDefault()),A.state==="address"&&!bn.charging&&(t.code==="ArrowLeft"&&(A.aimKey=1),t.code==="ArrowRight"&&(A.aimKey=-1),(t.code==="ArrowUp"||t.code==="ArrowDown")&&(_m(t.code==="ArrowUp"?-1:1),t.preventDefault())),t.code==="KeyH"&&(A.hudOn=!A.hudOn,it.showPlayUI(A.hudOn&&A.state!=="intro"),document.getElementById("cam").style.opacity=A.hudOn?1:0),t.code==="KeyC"&&Uv(),/^Digit[1-5]$/.test(t.code)&&Fv(jr[+t.code.slice(5)-1].id),t.code==="Equal"||t.code==="NumpadAdd"){let n=at||zt;n&&(n.sens=Math.min(2.5,n.sens*1.15),it.banner("Sensibilidad",Math.round(n.sens*100)+"%",900))}if(t.code==="Minus"||t.code==="NumpadSubtract"){let n=at||zt;n&&(n.sens=Math.max(.4,n.sens/1.15),it.banner("Sensibilidad",Math.round(n.sens*100)+"%",900))}},e=t=>{(t.code==="Space"||t.code==="Enter"||t.code==="NumpadEnter")&&bn.release(),(t.code==="ArrowLeft"||t.code==="ArrowRight")&&(A.aimKey=0,A.state==="address"&&tf())};window.addEventListener("keydown",s),window.addEventListener("keyup",e),Yt.domElement.addEventListener("pointerdown",t=>{if(ti.init(),ti.resume(),A.state==="intro"){Mm();return}A.state==="address"&&bn.press()}),window.addEventListener("pointerup",()=>bn.release())}function Mm(){A.state==="intro"&&!A.title&&(it.lower("",1),$c(!1))}async function sE(){let s=document.getElementById("camCv");if(document.getElementById("cam").style.display="block",wv()){it.camState("CARGANDO DETECCI\xD3N DE CUERPO\u2026","#ffd65a");try{return at=new Gd(s),await at.start(),at.onSwing=e=>{A.state==="address"&&!A.swing.anim&&wm(e)},at.onAim=(e,t)=>{A.state==="address"&&!A.swing.anim&&ym(e*t*.35)},at.onGesture=e=>{if(A.state==="intro"&&!A.title){Mm();return}e==="camera"&&Uv(),e==="clubUp"&&_m(-1),e==="clubDown"&&_m(1)},it.showGestureHelp(!0),it.camState("C\xC1MARA LISTA","#7dff8a"),!0}catch(e){
  const stream=at?.video?.srcObject;
  stream?.getTracks().forEach(track=>track.stop());at=null;
  if(!stream){
