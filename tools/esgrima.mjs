@@ -1,0 +1,108 @@
+import {foilControls} from '../src/esgrima-control.mjs'
+
+// Anclajes únicos de la exportación original. El juego y sus pruebas
+// comparten el controlador, las articulaciones y la misma punta física.
+export function integrateFoil(source,patch){
+  let html=source
+  const change=(a,b)=>{html=patch(html,a,b)}
+  function section(a,b,code){
+    const i=html.indexOf(a),j=html.indexOf(b,i+a.length)
+    if(i<0||i!==html.lastIndexOf(a)||j<0)throw Error('Revisá Esgrima en '+a)
+    html=html.slice(0,i)+code+html.slice(j)
+  }
+  section('var zr=class{constructor(e=1.2,t=.02,i=1)','async function u3(n){',`
+const foil=(${foilControls.toString()})(R,Pe,V0,()=>De,vm)
+const d3=foil.Pointer
+`)
+  change('var rE=new V0;function vm(', 'function vm(')
+  section('var oE=Array.from({length:21}', 'async init(e){e&&e(', `
+class l2 extends foil.Pose {
+  constructor(){
+    super()
+    this.crop=document.createElement('canvas')
+    this.crop.width=this.crop.height=256
+    this.cctx=this.crop.getContext('2d')
+  }
+  `)
+  section('g(e){return new R((this.lefty?1:-1)*e.x','drawPreview(e,t,i){if(!this.video)', '\n')
+  // Mantener la muñeca en el recorte cuando se extiende el brazo hacia
+  // cámara y su proyección en la imagen se acorta.
+  change('this.lastVT=t;let i=this.pl.detectForVideo(this.video,e);',`
+    this.lastVT=t
+    this.VW=this.video.videoWidth
+    this.VH=this.video.videoHeight
+    this.fpx=this.VW/2/Math.tan(Wt.degToRad(31))
+    const i=this.pl.detectForVideo(this.video,e)
+    `)
+  change('!i.landmarks||!i.landmarks.length','!i.landmarks?.[0]||!i.worldLandmarks?.[0]')
+  change('this.stats.pose++;let o=this.VW',`
+    if(!(this.lefty?[11,13,15]:[12,14,16]).every(k=>s[k]&&isFinite(s[k].x)&&isFinite(s[k].y))){
+      this.latest=null;this.roi=null;return
+    }
+    this.stats.pose++;let o=this.VW`)
+  section('x=Math.max(v*1.7,a*.16);this.roi&&this.roi.hand','let y=g-x/2,_=p-x/2,C=this.cctx;',`
+    x=Math.max(v*1.8,a*.25)
+    if(this.roi?.hand&&Math.hypot(g-this.roi.cx,p-this.roi.cy)<x*.5){
+      g=g*.72+this.roi.cx*.28
+      p=p*.72+this.roi.cy*.28
+      x=Math.max(x*.65+this.roi.size*.35,a*.23)
+    }
+    x=Math.min(x,a*.65)
+    `)
+  change('P>=0&&b<v*1.2+x*.15','P>=0&&b<x*.345&&w.worldLandmarks?.[P]')
+  change('this.latest={lm:s,w:r,hand:T,t:e}', 'this.latest={lm:s,w:r,hand:T,t:t*1000}')
+  section('let t=vn.latest,i=t&&t.lm[12]', 'function releaseDetector(input)',`
+    g3=vn.readyTime()
+    se("calstat").textContent=!vn.latest?"Buscando cuerpo…":g3>0?
+      "Quieto en guardia… "+Math.max(0,1.2-g3).toFixed(1)+" s":
+      "Asegurate de que se vean el hombro, el codo y la muñeca"
+    if(g3>=1.2)Em(vn.guard)
+  }
+  `)
+  change('function Em(){vn?.ready&&vn.calibrate()', 'function Em(sample){vn?.ready&&vn.calibrate(sample)')
+  change('se("calnow").onclick=Em','se("calnow").onclick=()=>Em()')
+  change('n.code==="KeyC"&&vn&&se("pip").classList.toggle("on")',`
+    n.code==="KeyC"&&vn&&se("pip").classList.toggle("on")
+    if(n.code==="KeyR"&&!n.repeat&&!n.ctrlKey&&!n.metaKey&&vn&&Gr===vn){
+      if(vn.calibrate())va("En garde","Guardia centrada",.85)
+      else va("En garde","Mostrá el brazo armado",1)
+    }`)
+
+  // Reflejar al tirador zurdo en el mundo, sin invertir su pantalla ni
+  // la posición del rival. Reiniciar las partículas entre tocados.
+  change('function _a(){q.score=', 'function _a(){Ri.reset();q.score=')
+  change('function ju(n){He.root.set(0,0,2)',`function ju(n){
+    He.g.scale.x=De.lefty?-1:1
+    nn.init=Ai.init=q.pl.init=false
+    q.pTipPrev=null
+    q.pTipVel.set(0,0,0)
+    He.root.set(0,0,2)`)
+  section('let w=D0().lerpVectors(ue.colliders.torso.a,ue.colliders.torso.b,.6);if(He.guardWorld)', 'i.lunge>0&&(r.z-=i.lunge*.1)', '\n')
+  change('x&&w("pl",x),y&&w("op",y)', 'x&&t?.tracked&&w("pl",x),y&&w("op",y)')
+  change('(i.lunge>.05||i.ext>.7&&q.pTipVel.z<-.6)', 't?.tracked&&(i.lunge>.05||i.ext>.7&&q.pTipVel.z<-.6)')
+
+  // Rotar también el perfil de acero alrededor de su eje. La tapa exterior
+  // del botón coincide con el último punto de la cadena de colisión.
+  change('nn.setBase(D0().lerpVectors(i.prevBase,f,P),D0().lerpVectors(i.prevDir,v,P).normalize(),D0(0,1,0))',
+    'nn.setBase(D0().lerpVectors(i.prevBase,f,P),D0().lerpVectors(i.prevDir,v,P).normalize(),D0(0,1,0).applyQuaternion(He.guardQuat))')
+  change('Ai.setBase(D0().lerpVectors(s.prevBase,m,P),D0().lerpVectors(s.prevDir,g,P).normalize(),D0(0,1,0))',
+    'Ai.setBase(D0().lerpVectors(s.prevBase,m,P),D0().lerpVectors(s.prevDir,g,P).normalize(),D0(0,1,0).applyQuaternion(ue.guardQuat))')
+  change('this.button.position.copy(e).addScaledVector(t,.004)','this.button.position.copy(e).addScaledVector(t,-.007)')
+  change('this.button.castShadow=!0,e.add(this.mesh,this.tape,this.button)',`
+    this.button.castShadow=true
+    this.button.add(new b0(new We(.0039,.0039,.004,12),new Ee({color:0xf1e7b4,roughness:.46})))
+    e.add(this.mesh,this.tape,this.button)`)
+  change('function EE(){se("menu")',`function EE(){
+    window.__stepFoil=(source,count=1)=>{
+      Gr=source
+      q.state="fight"
+      for(let k=0;k<count;k++)_3(1/120)
+    }
+    window.__resetFoil=()=>ju()
+    se("menu")`)
+  section('<b>Con webcam</b>', '<li>Solo el peto metálico', `<b>Con webcam</b> — Parate a 2–3 m de frente y con la mano vacía. Mové el brazo para ubicar la guarda, incliná la muñeca para apuntar y girá el puño para rotar la hoja. Da un paso para avanzar o retroceder. Para el fondo, avanzá rápido y extendé el brazo.
+      <ul><li><b>Mouse</b> — Mové para apuntar y mantené el clic para extender el brazo. Clic derecho o <kbd>Espacio</kbd> para el fondo. <kbd>W</kbd>/<kbd>S</kbd> o flechas para desplazarte.</li>
+      <li><kbd>Shift</kbd> + mouse mueve solo la guarda. La rueda o <kbd>Q</kbd>/<kbd>E</kbd> giran la hoja. <kbd>Shift</kbd> + rueda ajusta la extensión. <kbd>R</kbd> centra la guardia.</li>
+      `)
+  return html
+}

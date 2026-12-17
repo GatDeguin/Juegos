@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {testFencingMotion} from './test-esgrima.mjs'
 
 export async function testArcade(p,{menu,fair,foil,fixture}){
   p.setDefaultTimeout(150000)
@@ -102,6 +103,9 @@ export async function testArcade(p,{menu,fair,foil,fixture}){
       if(!fixture)assert.ok(await p.evaluate(()=>testStreams.length===1&&!testStreams[0].active))
       console.log('es calibración con video simulado y salida de cámara OK')
     }
+    const game=p.url()
+    await back()
+    await testFencingMotion(p,game)
     await back()
     await p.setViewportSize({width:1280,height:720})
   }

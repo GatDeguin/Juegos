@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
+import {integrateFoil} from './esgrima.mjs'
 
 // Los originales son exportaciones completas. Si cambia el formato, detener
 // el build para evitar una edición sin conexión que aún dependa de una CDN.
@@ -173,7 +174,7 @@ function Em(){vn?.ready&&vn.calibrate()`)
 `+html.slice(end)
   html=patch(html,'se("calcancel").onclick=()=>{se("calib").classList.remove("on"),De.mode="mouse",Gr=Ri,_a()}','se("calcancel").onclick=useMouse')
   html=patch(html,'n.code==="Escape"&&q.state!=="menu"&&(ya("menu"),','n.code==="Escape"&&(q.state!=="menu"||vn)&&(stopFencingCamera(),ya("menu"),')
-  html=patch(html,'i=t&&t.lm[12].visibility>.6&&t.lm[16].visibility>.5','i=t&&t.lm[vn.lefty?11:12].visibility>.6&&t.lm[vn.lefty?15:16].visibility>.5')
+  html=integrateFoil(html,patch)
   html=patch(html,'<div id="calib">',`<style>
 #c{touch-action:none}
 @media(max-height:820px){
@@ -218,11 +219,13 @@ async function u3(n){`)
 
 export function buildArcade({modules,pack}){
   const fair=fs.readFileSync('Feria_Nocturna.html','utf8')
-  const foil=fs.readFileSync('esgrima.html','utf8')
+  const foil=fs.readFileSync('src/base/esgrima.html','utf8')
   write('docs/Feria_Nocturna.html',feria(fair,modules,null))
   write('docs/esgrima.html',esgrima(foil,false))
   if(pack){
     write('Feria-Nocturna-Offline.html',feria(fair,modules,pack))
-    write('Esgrima-Offline.html',esgrima(foil,true))
+    const standalone=esgrima(foil,true)
+    write('esgrima.html',standalone)
+    write('Esgrima-Offline.html',standalone)
   }
 }

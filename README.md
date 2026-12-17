@@ -23,8 +23,10 @@ Con **Activar cámara**, apuntá con la palma y mantenela sobre una caseta para 
 
 Elegí **Principiante**, **Club** o **Élite**, la cantidad de tocados y la calidad de imagen. Si usás la mano izquierda, marcá **Soy zurdo/a**. Pulsá **En garde** y esperá la señal **Allez**. Apuntá al peto metálico del rival. Una parada seguida de una respuesta te da prioridad.
 
-- Con **Mouse y teclado**, usá W y S o ↑ y ↓ para avanzar y retroceder. Mové el mouse para parar, mantené el clic para extender el brazo y usá Espacio o el clic derecho para hacer una estocada.
-- Con **Webcam**, parate de frente a dos o tres metros, con el brazo visible y espacio para moverte. Quedate en guardia para calibrar. La punta sigue tu muñeca. Avanzá o retrocedé con un paso y extendé el brazo al hacer el fondo. C muestra u oculta la vista previa. Esc vuelve al menú y apaga la cámara.
+- Con **mouse y teclado**, apuntá moviendo el mouse. Mantené el clic para extender el brazo y usá Espacio o el clic derecho para hacer el fondo. Avanzá o retrocedé con W y S o ↑ y ↓.
+- Para **mover la guarda sin cambiar la dirección de la punta**, mantené Shift y mové el mouse. Con Shift y la rueda regulás la extensión. Con la rueda sola o Q y E girás el florete sobre su eje. Pulsá R para volver a la guardia inicial.
+- Con **webcam**, parate de frente a dos o tres metros y quedate en guardia, con la mano vacía y el brazo visible. Mové el brazo para desplazar la guarda. Incliná la muñeca para dirigir la punta y girá el puño para rotar la hoja. La cámara estima tres desplazamientos y tres rotaciones. Si deja de distinguir los nudillos, el antebrazo sigue guiando la hoja, con menos precisión para los giros. Para recalibrar, volvé a la guardia y pulsá R.
+- Avanzá o retrocedé con un paso y extendé el brazo al hacer el fondo. C muestra u oculta la vista previa de la cámara. Esc vuelve al menú y apaga la cámara.
 
 ## Golf Serrano
 
@@ -124,7 +126,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.9.0/Juegos-3.9.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.10.0/Juegos-3.10.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -134,7 +136,7 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los nueve HTML autónomos (menú y ocho juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-`Feria_Nocturna.html` y `esgrima.html` en la raíz son las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly.
+`Feria_Nocturna.html` y `src/base/esgrima.html` conservan las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. `tools/esgrima.mjs` integra los controles de `src/esgrima-control.mjs` con el brazo, la guarda y la hoja flexible. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly. `esgrima.html` en la raíz y `Esgrima-Offline.html` son idénticos.
 
 La exportación original de Golf Serrano se conserva en `src/base/golf.html`. `src/golf-camera.mjs` procesa los cuadros de MediaPipe y `src/golf-pose.mjs` reconoce la postura, los gestos y el swing. `src/golf-club.mjs` construye las cabezas de los palos y ajusta la inclinación de la cara. Al compilar, `tools/golf-avatar.mjs` conecta el seguimiento con las articulaciones y el golpe. `tools/golf.mjs` genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/` para descargarlos solo al jugar con cámara. Los archivos locales `Golf.html` y `Golf-Offline.html` son idénticos y llevan los recursos incorporados. La portada `docs/gf.jpg` es una captura del juego.
 
@@ -144,7 +146,7 @@ La exportación original de Golf Serrano se conserva en `src/base/golf.html`. `s
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
-Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red.
+Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red. En Esgrima se comprueban las seis componentes del movimiento para diestros y zurdos, la alineación del botón con la punta física y la recuperación del seguimiento a 12, 24, 30 y 60 cuadros por segundo.
 
 Para probar el menú y Golf usá `ONLY=gf`. Se verifican 805 posturas del avatar con cinco tipos de palo, la orientación y el contacto de los once palos en tres direcciones, 96 secuencias de swing y putt, los controles manuales y la navegación. Agregá `GOLF_CAMERA=1` para probar MediaPipe con video simulado, la pérdida y recuperación del seguimiento, el impacto único, los controles táctiles y el reintento tras un permiso denegado. Podés combinar estas opciones con `OFFLINE=1`. Después de compilar la edición local, ejecutá `node tools/test-golf-vision.mjs` para pasar una animación 3D del golfista por el modelo de MediaPipe incluido en el juego. Estas pruebas funcionan sin abrir una cámara física.
 
