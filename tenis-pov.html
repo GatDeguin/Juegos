@@ -961,6 +961,7 @@ function knitBall(){
 }
 const fuzzShell=knitBall();
 /* ================= rackets ================= */
+const GRIP_FROM_CENTER=.558;
 const carbonC=cnv(64,64,(x,w,h)=>{for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.fillStyle=(i+j)%2?'#1a1a1c':'#2c2d31';x.fillRect(i*8,j*8,8,8);x.fillStyle='rgba(255,255,255,.06)';x.fillRect(i*8,j*8,(i+j)%2?8:2,(i+j)%2?2:8);}});
 const carbonT=tex(carbonC,{rep:[6,1]});
 const gut=std({color:0xe1e3cf,roughness:.42});
@@ -975,7 +976,7 @@ function mkRacket(color,skin=0xd9a37f){
   const rim=cordGeo(ellipse(0,2*Math.PI,0,95).slice(0,-1),.0118,12,true).scale(1,1,1.24);
   const insert=cordGeo(ellipse(.59,Math.PI-.59,.009,44),.0051,10).scale(1,1,2.75);
   const arms=[-1,1].map(s=>cordGeo([Vt(s*.068,-.14),Vt(s*.052,-.205),Vt(s*.018,-.282),Vt(s*.005,-.325)],.011,10));
-  joinParts([rim,...arms,new THREE.CylinderGeometry(.021,.023,.019,8).translate(0,-.62,0)],fm,g);
+  joinParts([rim,...arms,new THREE.CylinderGeometry(.021,.023,.019,8,1,false,Math.PI/8).translate(0,-.62,0)],fm,g);
   const graphite=[insert,new THREE.CylinderGeometry(.016,.015,.102,10).translate(0,-.343,0)];
   // Cada par de pasacuerdas se obtiene de la intersección de la cuerda con la elipse.
   const wires=[],border=[],rows=19,cols=16;
@@ -1011,6 +1012,7 @@ function mkRacket(color,skin=0xd9a37f){
   joinParts(graphite,cm,g);
   joinParts([handle,cordGeo(spir,.00088,5)],std({map:gripT,roughness:.83,normalMap:leather,normalScale:new THREE.Vector2(.25,.25)}),g);
   fm.emissive=new THREE.Color(color);fm.emissiveIntensity=0;
+  g.userData.grip=GRIP_FROM_CENTER;
   g.userData.fm=fm;g.userData.st=st;scene.add(g);return g;
 }
 const M4=new THREE.Matrix4(), BX=new THREE.Vector3(), BY=new THREE.Vector3(), BZ=new THREE.Vector3();
@@ -1249,12 +1251,155 @@ function irisTex(A){const e=A.parts.find(p=>p.name==='eyes');if(!e)return eyeTex
    x.fillStyle='#050403';x.beginPath();x.arc(cx,cy,R*.33,0,7);x.fill();}T.needsUpdate=true;};
  paint();if(!eyeImg.complete)eyeImg.addEventListener('load',paint);return T;}
 const V3=new THREE.Vector3(),eyeImg=new Image();eyeImg.src=JSON.parse($('#edata').textContent);
+// Mano que empuña la raqueta, expresada en milímetros en el sistema del
+// mango. +X hacia el aro, Y desde la muñeca. La otra mano conserva su morph.
+// Construir una sola piel continua por talla y mano, también en la vista POV.
+const holdingHands=new Map();
+function gripSurface(len,offset,small,mirror){
+ const step=1.36,X=98,Y=157,Z=79,plane=X*Y,origin=[-65,-159,-53];
+ const field=new Float32Array(plane*Z).fill(60);
+ const ids=new Int32Array(field.length),stride=[1,X,plane];
+ const vertices=[],faces=[],colors=[],nails=[];
+ const handScale=small?.937:1;
+ function sweep(a,b,blend=2.7,sx=1,sz=1){
+  const bounds=(k,scale)=>[Math.max(0,Math.floor((Math.min(a[k],b[k])-(Math.max(a[3],b[3])+blend)*scale-origin[k])/step)),
+   Math.min([X,Y,Z][k]-1,Math.ceil((Math.max(a[k],b[k])+(Math.max(a[3],b[3])+blend)*scale-origin[k])/step))];
+  const [x0,x1]=bounds(0,sx),[y0,y1]=bounds(1,1),[z0,z1]=bounds(2,sz);
+  const dx=(b[0]-a[0])/sx,dy=b[1]-a[1],dz=(b[2]-a[2])/sz,inv=1/(dx*dx+dy*dy+dz*dz||1);
+  for(let k=z0;k<=z1;k++)for(let j=y0;j<=y1;j++){
+   const z=(k*step+origin[2]-a[2])/sz,y=j*step+origin[1]-a[1];
+   for(let i=x0;i<=x1;i++){
+    const id=k*plane+j*X+i,x=(i*step+origin[0]-a[0])/sx;
+    const t=clamp((dx*x+dy*y+dz*z)*inv,0,1);
+    const d=Math.sqrt((x-t*dx)**2+(y-t*dy)**2+(z-t*dz)**2)-lerp(a[3],b[3],t);
+    const h=Math.max(0,blend-Math.abs(field[id]-d));
+    field[id]=Math.min(field[id],d)-h*h/(4*blend);
+   }
+  }
+ }
+ function chain(points,k,sx,sz){
+  for(let i=1;i<points.length;i++)sweep(points[i-1],points[i],k,sx,sz);
+ }
+ function nail(center,ax,out,width,length){
+  const z=out.normalize(),x=ax.cross(z).normalize(),y=z.clone().cross(x);
+  const basis=new THREE.Matrix4().makeBasis(x,y,z);
+  const plate=ellipsoid(0,0,0,1,1,1,24),pos=plate.attributes.position;
+  for(let j=0;j<pos.count;j++){
+   const u=pos.getX(j),v=pos.getY(j),d=pos.getZ(j);
+   const curve=q=>Math.sign(q)*Math.pow(Math.abs(q),.74);
+   pos.setXYZ(j,curve(u)*width*.001,curve(v)*length*.001,(d*.85-.96*u*u-.72*v*v)*.001);
+  }
+  nails.push(plate.applyMatrix4(basis).translate(center.x*.001,center.y*.001,center.z*.001));
+ }
+ // Carpo, metacarpo, eminencias tenar e hipotenar.
+ const w=-offset,s=handScale;
+ chain([[w,-len-9,0,17*s],[w,-len,0,20*s],[w*.52,-len*.66,0,23*s],[-2,-42,2,22*s]],6,1.54,1);
+ sweep([-6,-len*.67,2,19*s],[0,-35,4,16*s],7,2.21,1.12);
+ sweep([w*.62,-len*.8,-4,18*s],[17*s,-44,-12,15*s],8,1.34,1);
+ sweep([16*s,-39,-9,13*s],[26*s,-21,-11,10*s],6,1.3,1);
+ sweep([27*s,-28,-11,11*s],[32*s,-15,-17,10*s],5);
+ sweep([w-7,-len+8,1,15*s],[-27*s,-37,10,12*s],6,1.14,1);
+ // Meñique a índice. La separación, el radio y el cierre de cada
+ // falange varían. Las yemas descansan contra el cuero, bajo el pulgar.
+ for(const [x,r,angle,skew] of [[-28.6,8.35,207,-.4],[-11,9.2,221,0],[8.4,9.7,225,1.6],[29.3,9.4,212,4.3]]){
+  const arc=(a,radius,x0)=>{
+   const q=a*Math.PI/180;
+   return [x0,-Math.cos(q)*(18.15+radius),Math.sin(q)*(18.15+radius),radius];
+  };
+  const start=[x*s-3,-44,7,r*s+1.6],base=[x*s,-26,18,r*s+1.25];
+  chain([start,base,arc(63,r*s+.35,x*s)],4.5);
+  let last;
+  for(let i=0;i<=14;i++){
+   const t=i/14,rad=r*s*(1-.127*t+.058*Math.cos(4*Math.PI*t));
+   const p=arc(63+(angle-63)*t,rad,x*s+skew*t);
+   if(last)sweep(last,p,.86);
+   last=p;
+  }
+  const a=(angle-10)*Math.PI/180,out=Vt(0,-Math.cos(a),Math.sin(a));
+  const center=out.clone().multiplyScalar(18.15+r*s*1.785);
+  center.x=x*s+skew;
+  nail(center,Vt(0,Math.sin(a),Math.cos(a)),out,r*s*.55,r*s*.73);
+ }
+ // El pulgar parte del lado del índice y cruza por fuera de los otros dedos.
+ chain([[14*s,-54,-9,15*s],[32*s,-35,-16,13*s],[37*s,-17,-23,11.2*s],
+   [31*s,-2,-27,10.5*s],[22*s,10,-32.8,10.4*s],[12*s,21,-36.1,9.4*s]],1.35);
+ nail(Vt(15*s,18,-35.2-9.6*s),Vt(-.75,.68,-.23),Vt(.12,-.11,-1),6.4*s,7.6*s);
+ // Hueco de la empuñadura octogonal. La piel cede menos de un
+ // milímetro en el relieve de la cinta.
+ for(let k=0;k<Z;k++)for(let j=0;j<Y;j++){
+  const d=Math.hypot(k*step+origin[2],j*step+origin[1]);
+  if(d>23)continue;
+  for(let i=0;i<X;i++){
+   const id=i+j*X+k*plane;
+   field[id]=Math.max(field[id],18.57-d);
+  }
+ }
+ // Surface nets. Un vértice por celda atravesada, con normales compartidas.
+ const corner=[0,1,X,X+1,plane,plane+1,plane+X,plane+X+1];
+ const edges=[];
+ for(let c=0;c<8;c++)for(let a=0;a<3;a++)if(!(c&(1<<a)))edges.push([c,c|(1<<a),a]);
+ const pt=[0,0,0];
+ for(let k=0;k<Z-1;k++)for(let j=0;j<Y-1;j++)for(let i=0;i<X-1;i++){
+  const id=i+j*X+k*plane;
+  if(Math.abs(field[id])>4)continue;
+  let count=0;
+  pt.fill(0);
+  for(const [a,b,axis] of edges){
+   const d=field[id+corner[a]],e=field[id+corner[b]];
+   if((d<0)===(e<0))continue;
+   pt[0]+=a&1;pt[1]+=(a>>1)&1;pt[2]+=a>>2;
+   pt[axis]+=d/(d-e);count++;
+  }
+  if(!count)continue;
+  const x=(i+pt[0]/count)*step+origin[0],y=(j+pt[1]/count)*step+origin[1],z=(k+pt[2]/count)*step+origin[2];
+  const rho=Math.hypot(y,z),push=Math.max(1,18.48/rho);
+  ids[id]=vertices.length/3;
+  vertices.push(x*.001,y*push*.001,z*push*.001);
+  const shade=sm((rho-18.5)/9),fold=sm((Math.abs(z)-14)/14);
+  const a=.69+.31*shade-.035*fold;
+  colors.push(a,a*(.93+.07*shade),a*(.9+.1*shade));
+  for(let axis=0;axis<3;axis++){
+   if((field[id]<0)===(field[id+stride[axis]]<0))continue;
+   const u=stride[(axis+1)%3],v=stride[(axis+2)%3];
+   const p=ids[id],q=ids[id-u],r=ids[id-u-v],t=ids[id-v];
+   if(field[id]<0)faces.push(p,q,r,p,r,t);else faces.push(p,t,r,p,r,q);
+  }
+ }
+ const g=new THREE.BufferGeometry();
+ g.setIndex(faces);
+ g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+ g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ const tips=mergeG(nails);
+ for(const geo of [g,tips]){
+  const pos=geo.attributes.position;
+  if(mirror){
+   geo.scale(1,1,-1);
+   const index=geo.index.array;
+   for(let i=0;i<index.length;i+=3){const t=index[i];index[i]=index[i+2];index[i+2]=t;}
+  }
+  geo.computeVertexNormals();
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(Array.from({length:pos.count*2},(_,i)=>{
+   const j=i>>1;
+   return (i%2?pos.getY(j)+.58*pos.getZ(j):pos.getX(j)+.35*pos.getZ(j))*13;
+  }),2));
+ }
+ return {g,tips};
+}
 function palmMesh(rig,side,skin){
  const A=rig.A,grip=A.grip[side],w=A.bi['wrist.'+side],u=grip.ax.clone().normalize();
  const fwd=grip.c.clone().sub(A.B[w].h),offset=u.dot(fwd);
  const v=fwd.clone().addScaledVector(u,-offset).normalize(),n=Vt().crossVectors(u,v);
  const orientation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u,v,n));
  const len=fwd.dot(v),sg=side==='L'?1:-1;
+ if(rig.opts.racketHand&&side===(rig.hand==='right'?'R':'L')){
+  const key=rig.sex+side;
+  if(!holdingHands.has(key))holdingHands.set(key,gripSurface(len*1000,offset*1000,rig.sex==='f',side==='R'));
+  const geo=holdingHands.get(key),mat=skin.clone();mat.vertexColors=true;
+  const o=mesh(geo.g,mat),tips=mesh(geo.tips,std({color:skin.color.clone().lerp(new THREE.Color(0xf1c4b0),.29),roughness:.46}),false);
+  o.name='hand';tips.name='kit';o.add(tips);o.position.copy(fwd);o.quaternion.copy(orientation);
+  rig.bones[w].add(o);
+  return {o,u,v,n,side,tips,fixed:true};
+ }
  const form=open=>{
   const pieces=[ellipsoid(-offset*.4,-len*.51,0,.043,len*.405,.0225),
     ellipsoid(-offset*.78,-len*.77,0,.034,len*.44,.024,24),
@@ -1299,6 +1444,7 @@ function finishKit(R,M,col,low){
  const hair=std({color:f?0x392319:0x281b18,roughness:.6,normalMap:grainN});
  const fabric=std({color:col,roughness:.86,normalMap:knitN});
  R.hands=['R','L'].map(s=>palmMesh(R,s,skin));R.details=[skin,trim,chalk,hair,fabric];R.detailRoot=[];
+ for(const h of R.hands)if(h.fixed)R.details.push(h.o.material);
  function add(b,g,m,headPart=false){
   const o=mesh(g,m);o.name=headPart?'headKit':'kit';b.add(o);if(headPart)R.detailRoot.push(o);return o;
  }
@@ -1388,7 +1534,7 @@ function animateKit(R,v){
  for(const e of R.eyes||[]){
   e.morphTargetInfluences[0]=v.gazeX||0;e.morphTargetInfluences[1]=v.gazeY||0;
  }
- for(const h of R.hands)h.tips.morphTargetInfluences[0]=h.o.morphTargetInfluences[0]=v.sit?.64:h.side===(R.hand==='right'?'R':'L')?.024:clamp(.52+(v.open||0)*.48-(v.hold||0)*.22,0,1);
+ for(const h of R.hands)if(!h.fixed)h.tips.morphTargetInfluences[0]=h.o.morphTargetInfluences[0]=v.sit?.64:h.side===(R.hand==='right'?'R':'L')?.024:clamp(.52+(v.open||0)*.48-(v.hold||0)*.22,0,1);
 }
 function mkRig(col,hand='right',o={}){
  const sex=o.sex||(Math.random()<.55?'m':'f'),A=hAsset(o.lod&&!o.seated?sex+'_lo':sex);
@@ -1414,7 +1560,11 @@ function mkRig(col,hand='right',o={}){
   const stripe=std({color:col,roughness:.67});
   for(const [offset,height,r,mat] of [[0,.069,.040,bandMat],[-.018,.006,.041,stripe],[.015,.004,.041,stripe]]){
    const size=r*(sex==='f'?.91:1);
-   const cuff=mesh(tailored([[-height*.5,size*.94,size*.94],[-height*.42,size*1.025,size*1.025],[0,size,size],[height*.42,size*.96,size*.96],[height*.5,size*.88,size*.88]],28),mat);
+   const rows=offset===0?
+    [[-.5,.54],[-.51,.9],[-.46,1.01],[-.38,1.025],[0,.96],[.4,.88],[.48,.85],[.51,.77],[.5,.44]]:
+    [[-.5,.995],[-.38,1],[.38,1],[.5,.988]];
+   const width=offset===0?size:size*(offset>0?.93:1.005);
+   const cuff=mesh(tailored(rows.map(([y,r])=>[y*height,width*r,width*r]),32),mat);
    cuff.quaternion.setFromUnitVectors(UP,dir);cuff.position.copy(dir).multiplyScalar(length-.062+offset);
    cuff.name='cuff';R.bones[elbow].add(cuff);
   }
@@ -1445,7 +1595,7 @@ function basisQ(a1,a2,b1,b2,out){X1.copy(a1).normalize();Y1.copy(a2).addScaledVe
 function aimBone(R,i,child,from,to,restSec,tgtSec){const B=R.A.B;U6.subVectors(B[child].h,B[i].h);U5.subVectors(to,from);basisQ(U6,restSec,U5,tgtSec,R.Wq[i]);}
 const SEC_ARM=new THREE.Vector3(0,0,-1),SEC_LEG=new THREE.Vector3(0,0,1);
 // v: {x,z,face,run,amp,mvx,mvz,crouch,yaw,lean,hop,look,sad,cele,sit,y0,dx,dy,dz}; grip/free: world targets (may be null)
-function poseRig(R,v,grip,free){
+function poseRig(R,v,grip,free,shaft){
  const A=R.A,B=A.B,bi=A.bi,Wq=R.Wq,P=R.P,loc=R.loc,dt=clamp(now-(R.lt??now),0,.05);R.lt=now;
  const cr=v.sit?0:clamp(v.crouch,0,1.2),hop=Math.sin(Math.PI*clamp(v.hop,0,1))*.075+(v.reach||0)*.087,bob=v.sit?0:Math.abs(Math.sin(v.run))*.03*v.amp;
  R.g.position.set(v.x,(v.y0||0)+hop,v.z);R.g.rotation.set(0,v.face,0);R.g.updateMatrixWorld();
@@ -1463,8 +1613,39 @@ function poseRig(R,v,grip,free){
  for(const s of['R','L']){const isR=s===ri,sg=s==='R'?-1:1,iu=bi['upperarm01.'+s],il=bi['lowerarm01.'+s],iw=bi['wrist.'+s],S=P[iu];
   let T=null,orient=false;const tw_=isR?grip:free;
   if(tw_){T=U1.copy(tw_).applyMatrix4(R.inv);
-   if(isR&&v.dx!==undefined){U2.set(v.dx,v.dy,v.dz).applyQuaternion(R.gq);const fore=T.x*sg>-.05;U3.set(0,0,fore?1:-1);const g=A.grip[s];basisQ(g.ax,g.n,U2,U3,R.qw);
-    T.sub(U4.copy(g.c).sub(B[iw].h).applyQuaternion(R.qw));orient=true;}}
+   if(isR&&v.dx!==undefined&&!shaft){
+    U2.set(v.dx,v.dy,v.dz).applyQuaternion(R.gq);
+    const g=A.grip[s];
+    basisQ(g.ax,g.n,U2,U3.set(0,0,T.x*sg>-.05?1:-1),R.qw);
+    T.sub(U4.copy(g.c).sub(B[iw].h).applyQuaternion(R.qw));orient=true;
+   }
+   if(isR&&shaft){
+    const h=R.hands[s==='R'?0:1];
+    const ax=U2.copy(shaft).applyQuaternion(R.gq).normalize();
+    // La palma sale del antebrazo. El codo determina el giro en torno
+    // al mango, sin invertir la mano al cruzar el centro del cuerpo.
+    U5.set(sg*(.62+(v.load||0)*.4),-1+(v.load||0)*.56,-.55);
+    ik(S,T,A.len.ua,A.len.la+h.o.position.length(),U5,UE,UF,false);
+    U3.subVectors(T,UE).addScaledVector(ax,-U3.dot(ax));
+    const prev=R.gripFrame;
+    if(prev){
+     const transport=U4.copy(prev.v).applyQuaternion(QA.setFromUnitVectors(prev.axis,ax));
+     if(U3.lengthSq()<.0004)U3.copy(transport);
+     else{
+      U3.normalize();
+      const angle=Math.atan2(ax.dot(U6.crossVectors(transport,U3)),transport.dot(U3));
+      const maxTurn=dt*14;
+      U3.copy(transport).applyAxisAngle(ax,clamp(angle,-maxTurn,maxTurn));
+     }
+    }else if(U3.lengthSq()<.0004){
+     U3.set(0,0,1);if(Math.abs(ax.z)>.93)U3.set(sg,0,0);
+     U3.addScaledVector(ax,-U3.dot(ax));
+    }
+    U3.normalize();
+    const frame=R.gripFrame??={axis:Vt(),v:Vt()};
+    frame.axis.copy(ax);frame.v.copy(U3);
+    basisQ(h.u,h.v,ax,U3,R.qw);
+    T.sub(U4.copy(h.o.position).applyQuaternion(R.qw));orient=true;}}
    if(tw_&&!isR&&(v.open||v.hold)){
     const h=R.hands[s==='R'?0:1];
     const up=clamp(v.open||0,0,1);
@@ -1900,7 +2081,7 @@ function mkPlayer(o){
  p.hs=p.side*(p.hand==='left'?-1:1); p.v.face=p.side>0?Math.PI:0;
  p.z=p.side*(L+.35); p.plane=p.side*(L-.4); p.r.set(p.x+p.hs*.4,1,p.plane); p.rt.copy(p.r);
  p.prevR=p.r.clone();p.racket=mkRacket(p.color); p.trail=mkTrail(p.color);
- p.rig=mkRig(p.color,p.hand,{sex:p.sex,shorts:p.sex==='f'?undefined:(p.cpu?0x1b2433:0x1d2230),skirt:0xf2f2f2});
+ p.rig=mkRig(p.color,p.hand,{racketHand:true,sex:p.sex,shorts:p.sex==='f'?undefined:(p.cpu?0x1b2433:0x1d2230),skirt:0xf2f2f2});
  if(!p.cpu&&!S.demo){p.povR=mkRig(p.color,p.hand,{...p.rig.opts});rigShadow(p.povR,false);p.povR.ao.visible=false;p.povR.g.traverse(o=>{if(['hair','eyes','cornea','lash','pony','headKit'].includes(o.name)){o.visible=false;o.layers.set(7);}});}
  if(p.cpu)p.dc=CPUD[p.dk||S.diff];
  return p;
@@ -2404,7 +2585,7 @@ function intercept(p,x,y,z,cx,cy,swing){
  const shoulder=Vt(p.x+p.hs*.18,h-.36*low+sm((y-1.55)/.63)*.16,p.z-p.side*(.12+.18*low));
  const dx=x-cx,dy=y-cy,len=Math.hypot(dx,dy),follow=len>0?Math.min(1,swing/len):1;
  const center=Vt(cx+dx*follow,cy+dy*follow,z);
- const max=p.rig.A.len.ua+p.rig.A.len.la+.5+.108;
+ const max=p.rig.A.len.ua+p.rig.A.len.la+GRIP_FROM_CENTER+.108;
  const reach=center.clone().sub(shoulder);
  if(reach.length()>max)center.copy(shoulder).addScaledVector(reach.normalize(),max);
  const axis=center.clone().sub(shoulder).normalize();axis.y+=.33;axis.normalize();
@@ -2668,14 +2849,14 @@ function drawPlayer(p,dt){
    pos.needsUpdate=true;strings.userData.last=deflection;
   }
  DR.copy(UP).applyQuaternion(p.racket.quaternion);
- G1.copy(HD).addScaledVector(DR,-.5);
+ G1.copy(HD).addScaledVector(DR,-GRIP_FROM_CENTER);
  const free=v.fon?FR.set(v.fx,v.fy,v.fz):null;
- poseRig(p.rig,v,G1,free);
+ poseRig(p.rig,v,G1,free,DR);
  // El mango sigue la palma resuelta incluso durante el armado y la recuperación.
  const R=p.rig,side=R.hand==='right'?'R':'L',wrist=R.A.bi['wrist.'+side];
  G1.copy(R.A.grip[side].c).sub(R.A.B[wrist].h).applyQuaternion(R.Wq[wrist])
    .add(R.P[wrist]).applyMatrix4(R.g.matrixWorld);
- HD.copy(G1).addScaledVector(DR,.5);
+ HD.copy(G1).addScaledVector(DR,GRIP_FROM_CENTER);
  p.racket.position.copy(HD);
  const speed=Math.hypot(p.vxNow||0,p.vyNow||0)+(p.cpu?(S.gt-(p.follow?.t0??-9)<.3?7:0)+(p.plan&&!p.plan.letGo&&p.plan.t-S.gt<.13&&p.plan.t-S.gt>0?7:0):0);
  updTrail(p.trail,HD,DR,S.phase==='replay'||!S.assist||S.photoRun?0:speed);
@@ -3199,7 +3380,7 @@ function openPhoto(){if(!photoBusy)takePhoto(photoPreset)}
 function closePhoto(){if(photoBusy)return;S.photoOpen=false;$('#photoUI').classList.add('hide');}
 for(const sel of $$('#phOptions select'))sel.onchange=()=>takePhoto(photoPreset);
 let loop=t=>{requestAnimationFrame(loop);frame(t);};
-window.__tenis={scene,get merge(){return MERGE_STATS;},camP,THREE_V:THREE.Vector3,eyePos,takePhoto,get photoURL(){return photoURL;},get prac(){return S.prac;},get hdr(){return hdr;},get envK(){return envK;},frame,S,ball,sc,get players(){return players;},startMatch,predictPath,solveShot,renderer,mouse,_t:{stepB,simLand,contactError,serveQuality,applyPose,startCalib,calibUpdate,endPoint,server,get humans(){return humans;}},tick:(n,dt=1/60)=>{dust.update(dt*n);spark.update(dt*n);for(let i=0;i<n;i++){now+=dt;if(S.phase==='replay')replayUpdate(dt);else if(S.phase==='hawk')hawkUpdate(dt);else if(!S.paused&&S.phase!=='over'){update(dt);for(const p of players)fillVis(p,dt);record();}if(msgT>0)msgT-=dt;}},stop:()=>{loop=()=>{};}};
+window.__tenis={scene,get merge(){return MERGE_STATS;},camP,THREE_V:THREE.Vector3,eyePos,takePhoto,get photoURL(){return photoURL;},get prac(){return S.prac;},get hdr(){return hdr;},get envK(){return envK;},frame,S,ball,sc,get players(){return players;},startMatch,predictPath,solveShot,renderer,mouse,_t:{drawPlayer,stepB,simLand,contactError,serveQuality,applyPose,startCalib,calibUpdate,endPoint,server,get humans(){return humans;}},tick:(n,dt=1/60)=>{dust.update(dt*n);spark.update(dt*n);for(let i=0;i<n;i++){now+=dt;if(S.phase==='replay')replayUpdate(dt);else if(S.phase==='hawk')hawkUpdate(dt);else if(!S.paused&&S.phase!=='over'){update(dt);for(const p of players)fillVis(p,dt);record();}if(msgT>0)msgT-=dt;}},stop:()=>{loop=()=>{};}};
 }
 </script>
 </body>

@@ -8,6 +8,7 @@ import {testCourts,testRallies} from './test-tenis.mjs'
 import {testFreeKick} from './test-tiro-libre.mjs'
 import {testGolf} from './test-golf.mjs'
 import {testArcade} from './test-arcade.mjs'
+import {checkGrip} from './test-tenis-grip.mjs'
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.GAMES_DEPS||'node_modules','playwright'))
 const site=resolve('docs')
 const serve=createServer((req,res)=>{
@@ -181,6 +182,7 @@ async function testMenu(){
     if(process.env.TENIS_QA)await testCourts(p,choose)
     for(const [mode,n] of [['single',1],['coop',2],['vs',2],['practice',1]]){
       await choose('mode',mode)
+      if(mode==='vs'){await choose('hand0','right');await choose('hand1','left')}
       await p.click('#play')
       assert.deepEqual(await p.evaluate(()=>[__tenis.S.mode,__tenis.S.input,__tenis._t.humans.length,__tenis.prac?.tot||0]),[mode,'mouse',n,mode==='practice'?20:0])
       assert.equal(await p.isVisible('#split'),mode==='vs')
@@ -194,7 +196,7 @@ async function testMenu(){
           const side=rig.hand==='right'?'R':'L', w=rig.A.bi['wrist.'+side]
           const palm=rig.A.grip[side].c.clone().sub(rig.A.B[w].h).applyQuaternion(rig.Wq[w])
             .add(rig.P[w]).applyMatrix4(rig.g.matrixWorld)
-          return player.racket.localToWorld(new __tenis.THREE_V(0,-.5,0)).distanceTo(palm)
+          return player.racket.localToWorld(new __tenis.THREE_V(0,-player.racket.userData.grip,0)).distanceTo(palm)
         })
         assert.ok(gap<.001,'Mango separado de la mano durante el saque')
         await p.keyboard.press('Space')
@@ -209,6 +211,7 @@ async function testMenu(){
           return photo.right<left.left&&left.right<innerWidth/2&&right.left>innerWidth/2&&hint.bottom<Math.min(left.top,right.top)
         }),'Se superponen los controles de pantalla dividida')
         await p.screenshot({path:'qa/te-versus.jpg',quality:91})
+        console.log('te agarre en ambas manos',await p.evaluate(checkGrip))
       }
       await p.keyboard.press('Escape')
       await p.waitForSelector('#resume:visible')

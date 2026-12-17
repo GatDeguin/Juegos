@@ -126,7 +126,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.10.0/Juegos-3.10.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.11.0/Juegos-3.11.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -158,7 +158,7 @@ El modelo físico usa el tamaño y la masa de la [Regla 2 de IFAB](https://www.t
 
 `node tools/test-tiro-realismo.mjs` contrasta la superficie del botín con la pelota deformada en 216 tiros con los dos pies y mide el apoyo de los tapones. Verifica el encuadre de prensa, la pausa inmediata al buscar un evento y la continuidad de la pelota, la red y la exposición. También compara la compresión en cuatro frecuencias de simulación, la máscara de sombra de la red y el encuadre en nueve posiciones y cinco cámaras con ambos perfiles. Comprueba otros 144 encuadres de Cabecera y Barrera en el golpe y el salto, en horizontal y vertical. Genera `qa/tiro-realismo/mediciones.json`.
 
-Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
+Para verificar solo el menú y los cuatro modos de Tenis POV, usá `ONLY=te` al ejecutar las pruebas. La prueba de agarre recorre 484 posturas entre derecha, revés y saque. Comprueba ambas manos dominantes, la alineación con la raqueta y la continuidad del giro en la vista del jugador y en la externa. Sumá `TENIS_QA=1` para comparar botes, trayectorias y cielos con capturas. En otra ejecución, `ONLY=te` y `TENIS_SIM=1` simulan dos sesiones de práctica y un partido. El paso de la pelota es de 1/240 s. Las superficies y el rebote de luz se modelan con aproximaciones para jugar en el navegador.
 
 Con la edición web compilada, `node tools/test-tenis-realismo.mjs` comprueba 18 saques, golpes durante el intercambio, apoyo del calzado, el programa de sombras y la exportación PNG. Deja las mediciones y las tomas de inspección en `qa/tenis-realismo/`.
 
