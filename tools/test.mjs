@@ -7,6 +7,7 @@ import assert from 'node:assert/strict'
 import {testCourts,testRallies} from './test-tenis.mjs'
 import {testFreeKick} from './test-tiro-libre.mjs'
 import {testGolf} from './test-golf.mjs'
+import {testArcade} from './test-arcade.mjs'
 const {chromium}=createRequire(import.meta.url)(resolve(process.env.GAMES_DEPS||'node_modules','playwright'))
 const site=resolve('docs')
 const serve=createServer((req,res)=>{
@@ -125,6 +126,8 @@ async function testMenu(){
   const offline=!!process.env.OFFLINE
   const tennis=offline?'Tenis-Offline.html':'Tenis.html'
   const golf=offline?'Golf-Offline.html':'Golf.html'
+  const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
+  const foil=offline?'Esgrima-Offline.html':'esgrima.html'
   const football=offline?'Tiro-Libre-Offline.html':'tiro-libre.html'
   const fail=reason=>{errors.push(reason);console.error('menú/deportes',String(reason).slice(0,260))}
   p.on('pageerror',fail)
@@ -135,16 +138,21 @@ async function testMenu(){
   try{
     const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
     await p.goto(menu)
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
-    for(const [width,height] of [[390,844],[1280,720]]){
+    for(const [width,height] of [[390,844],[844,390],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',golf],['ArrowRight',games[0][1]],['ArrowRight',games[1][1]],['ArrowLeft',games[0][1]],['ArrowLeft',golf],['ArrowLeft',football],['ArrowRight',golf]]){
+    for(const [key,expected] of [['ArrowLeft',foil],['ArrowRight',games[0][1]],['ArrowDown',football],['ArrowUp',games[0][1]],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
+    }
+    if(!process.env.ONLY||['fe','es','arcade'].includes(process.env.ONLY)){
+      await testArcade(p,{menu,fair,foil,fixture})
+      if(process.env.ONLY)return
+      await p.locator('nav a[href="'+golf+'"]').focus()
     }
     if(!process.env.ONLY||process.env.ONLY==='gf'){
       await testGolf(p,{menu,golf,fixture})
@@ -158,8 +166,7 @@ async function testMenu(){
       await testFreeKick(p,fixture)
       if(process.env.ONLY)return
       await p.goto(menu)
-      await p.keyboard.press('ArrowLeft')
-      await p.keyboard.press('ArrowLeft')
+      await p.locator('nav a[href="'+football+'"]').focus()
     }
     if(process.env.ONLY&&process.env.ONLY!=='te')return
     await p.keyboard.press('ArrowLeft')

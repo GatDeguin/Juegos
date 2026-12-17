@@ -21,13 +21,15 @@ h1:before{content:"";width:.44em;height:.72em;transform:skew(-12deg);display:blo
 aside{gap:.65em;color:#dce6f6}
 aside svg{color:#a5ff4d}
 svg{width:1.42em;height:1.42em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:min(1.15vw,2.1vh);margin:0 -.2vw}
-a{--accent:#ffd349;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;aspect-ratio:.535;border-radius:1em;color:white;text-decoration:none;box-shadow:0 .7em 2em #02061075;background:#161e2c;outline-offset:5px}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:min(1.15vw,2.1vh);margin:0 -.2vw}
+a{--accent:#ffd349;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;aspect-ratio:1.33;border-radius:1em;color:white;text-decoration:none;box-shadow:0 .7em 2em #02061075;background:#161e2c;outline-offset:5px}
 a:nth-child(2){--accent:#ff6263}
 a:nth-child(3){--accent:#4effd2}
 a:nth-child(4){--accent:#d9f43a}
 a:nth-child(5){--accent:#84d8ff}
 a:nth-child(6){--accent:#a1f7a4}
+a:nth-child(7){--accent:#ffb753}
+a:nth-child(8){--accent:#c2adff}
 a:after{content:"";position:absolute;inset:0;border:1px solid #ffffff47;pointer-events:none;border-radius:inherit}
 a img,a:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
 a:before{content:"";z-index:-1;background:linear-gradient(0deg,#050910 1%,#050910ea 10%,#050910b3 25%,transparent 62%)}
@@ -45,7 +47,19 @@ footer{color:#b4c0d2;gap:1em;margin-top:clamp(16px,3.6vh,68px);font-size:.94em}
 .tip{gap:.6em}
 kbd{font:inherit;border:1px solid #657189;border-radius:5px;padding:0 .36em;color:#eef4ff}
 @media(prefers-reduced-motion:no-preference){img,.launch>svg{transition:transform .35s cubic-bezier(.21,.61,.29,1)}}
-@media(orientation:landscape){.info{font-size:min(.985vw,1.94vh,24px)}}
+@media(min-aspect-ratio:1/1){
+  .info{font-size:min(1.05vw,1.95vh,24px);padding:0 6% 5%}
+  a:before{background:linear-gradient(0deg,#050910 0%,#050910e0 20%,#050910a1 37%,transparent 64%)}
+  a img{object-position:center 27%}
+  a:nth-child(2) img{object-position:center 18%}
+  a:nth-child(3) img{object-position:center 50%}
+  a:nth-child(4) img{object-position:center 28%}
+  a:nth-child(5) img{object-position:center 14%}
+  a:nth-child(6) img{object-position:center 19%}
+  .num{top:.9em;left:1em}
+  p{margin:.24em 0 .65em}
+  .launch{padding-top:.48em}
+}
 @media(max-aspect-ratio:1/1),(max-width:760px) and (orientation:portrait){
   main{width:min(91vw,620px);padding:3.5vh 0}
   header,footer{align-items:start;flex-direction:column;gap:1em}
@@ -56,6 +70,7 @@ kbd{font:inherit;border:1px solid #657189;border-radius:5px;padding:0 .36em;colo
   a:before{background:linear-gradient(90deg,#0a111d 35%,#0a111de8 43%,transparent 83%)}
   a:nth-child(3) img{object-position:center 65%}
   a:nth-child(6) img{object-position:center 13%}
+  a:nth-child(n+7) img{object-position:center;width:58%;left:42%}
   a:nth-child(5) img{width:48%;left:52%;object-position:center 14%}
   a:nth-child(5):before{background:linear-gradient(90deg,#0a111d 52%,transparent 78%)}
   .info{padding:4% 5%;width:69%}
@@ -65,7 +80,7 @@ kbd{font:inherit;border:1px solid #657189;border-radius:5px;padding:0 .36em;colo
   .launch{border:0;padding:.2em 0;font-size:1em}
   .launch>svg,.keys{display:none}
 }
-@media(orientation:landscape) and (max-height:540px){main{width:min(92vw,191vh)}h1{font-size:6.8vh}body{font-size:min(1.45vw,2.8vh)}a{aspect-ratio:.6}footer,header{margin-block:1.8vh}}
+@media(orientation:landscape) and (max-height:540px){main{width:min(92vw,180vh);padding:2vh 0}h1{font-size:6.8vh}body{font-size:min(1.45vw,2.8vh)}a{aspect-ratio:1.32}footer,header{margin-block:1.8vh}.info{font-size:min(1.4vw,2.6vh)}h2{font-size:min(2.6vw,4.8vh)}.launch{display:none}}
 </style>
 </head>
 <body>
@@ -80,8 +95,10 @@ kbd{font:inherit;border:1px solid #657189;border-radius:5px;padding:0 .36em;colo
 <a href="Tenis.html"><img src="te.jpg" alt=""><span class="num">04</span><div class="info"><h2>Tenis POV</h2><p>Tenis · 1 o 2 jugadores</p><div class="launch"><span><svg class="play"><use href="#play"/></svg>Jugar</span><svg><use href="#flecha"/></svg></div></div></a>
 <a href="tiro-libre.html"><img src="tl.jpg" alt=""><span class="num">05</span><div class="info"><h2>Tiro Libre</h2><p>Fútbol · 3, 5 o 10 tiros</p><div class="launch"><span><svg class="play"><use href="#play"/></svg>Jugar</span><svg><use href="#flecha"/></svg></div></div></a>
 <a href="Golf.html"><img src="gf.jpg" alt=""><span class="num">06</span><div class="info"><h2>Golf Serrano</h2><p>3 hoyos · Par 11</p><div class="launch"><span><svg class="play"><use href="#play"/></svg>Jugar</span><svg><use href="#flecha"/></svg></div></div></a>
+<a href="Feria_Nocturna.html"><img src="fe.jpg" alt=""><span class="num">07</span><div class="info"><h2>Feria Nocturna</h2><p>8 casetas · Récords</p><div class="launch"><span><svg class="play"><use href="#play"/></svg>Jugar</span><svg><use href="#flecha"/></svg></div></div></a>
+<a href="esgrima.html"><img src="es.jpg" alt=""><span class="num">08</span><div class="info"><h2>Esgrima</h2><p>Florete · 5, 10 o 15 tocados</p><div class="launch"><span><svg class="play"><use href="#play"/></svg>Jugar</span><svg><use href="#flecha"/></svg></div></div></a>
 </nav>
-<footer><div class="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>Voces en español · Subtítulos en las campañas</div><div class="tip keys"><kbd>←</kbd><kbd>→</kbd> Elegir　<kbd>Enter</kbd> Jugar</div></footer>
+<footer><div class="tip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h4l6-5v16l-6-5H2zM16 8q4 4 0 8m3-11q7 7 0 14"/></svg>Voces en español · Subtítulos en las campañas</div><div class="tip keys"><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd> Elegir　<kbd>Enter</kbd> Jugar</div></footer>
 </main>
 <script>
 const cards=Array.from(document.links)
@@ -91,8 +108,9 @@ cards.forEach((card,i)=>card.onfocus=()=>focus=i)
 addEventListener('keydown',e=>{
  if(e.key.startsWith('Arrow')){
    e.preventDefault()
-   const next=['ArrowRight','ArrowDown'].includes(e.key)
-   select(focus<0?(next?0:cards.length-1):focus+(next?1:-1))
+   const columns=getComputedStyle(document.querySelector('nav')).gridTemplateColumns.split(' ').length
+   const step={ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
+   select(focus<0?(step>0?0:cards.length-1):focus+step)
  }else if(e.key==='Enter'&&focus<0)cards[0].click()
 })
 </script>

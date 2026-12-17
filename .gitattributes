@@ -6,3 +6,7 @@
 *.woff2 binary
 *.ogg binary
 docs/golf/* binary
+# Exportaciones originales con recursos embebidos y runtime externo
+/Feria_Nocturna.html binary
+/esgrima.html binary
+docs/esgrima-vision.js binary

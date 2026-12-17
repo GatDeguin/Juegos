@@ -10,6 +10,21 @@
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 | [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para un jugador. Rondas de 3, 5 o 10 tiros con barrera, arquero y viento. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
 | [Golf Serrano](https://gatdeguin.github.io/Juegos/Golf.html) | Golf de tres hoyos, par 11. Tenés cinco vistas para seguir cada golpe. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
+| [Feria Nocturna](https://gatdeguin.github.io/Juegos/Feria_Nocturna.html) | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
+| [Esgrima](https://gatdeguin.github.io/Juegos/esgrima.html) | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
+
+## Feria Nocturna
+
+Probá Aro-Botella, Dianas Rebatibles, Martillo de Fuerza, Patitos y Rifle, Látigo Revienta Globos, Tumbalatas, Golpea al Topo y Canasta. Cada caseta explica el gesto que necesitás. En la galería de patitos, apuntá y hacé clic para disparar un corcho. En los juegos de lanzamiento, mantené el botón, mové el mouse y soltá. Con **Menú** o **Esc** volvés a las casetas. Al terminar una ronda se guarda tu mejor puntaje en el navegador.
+
+Con **Activar cámara**, apuntá con la palma y mantenela sobre una caseta para entrar. Cerrá la mano para agarrar y abrila para soltar. En la galería, juntá el pulgar y el índice para disparar. Para volver al mouse, elegí **Desactivar cámara**.
+
+## Esgrima
+
+Elegí **Principiante**, **Club** o **Élite**, la cantidad de tocados y la calidad de imagen. Si usás la mano izquierda, marcá **Soy zurdo/a**. Pulsá **En garde** y esperá la señal **Allez**. Apuntá al peto metálico del rival. Una parada seguida de una respuesta te da prioridad.
+
+- Con **Mouse y teclado**, usá W y S o ↑ y ↓ para avanzar y retroceder. Mové el mouse para parar, mantené el clic para extender el brazo y usá Espacio o el clic derecho para hacer una estocada.
+- Con **Webcam**, parate de frente a dos o tres metros, con el brazo visible y espacio para moverte. Quedate en guardia para calibrar. La punta sigue tu muñeca. Avanzá o retrocedé con un paso y extendé el brazo al hacer el fondo. C muestra u oculta la vista previa. Esc vuelve al menú y apaga la cámara.
 
 ## Golf Serrano
 
@@ -107,15 +122,17 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los seis juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.7.2/Juegos-3.7.2-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.8.0/Juegos-3.8.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
-El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Golf Serrano sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Los otros tres juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
+El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Golf Serrano sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Feria Nocturna reconoce una mano y Esgrima combina postura y seguimiento de la mano armada. Los tres primeros juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
 
 ## Compilar y verificar
 
-Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los siete HTML autónomos (menú y seis juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los nueve HTML autónomos (menú y ocho juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+
+`Feria_Nocturna.html` y `esgrima.html` en la raíz son las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly.
 
 `Golf.html` en la raíz es la fuente de Golf Serrano. `tools/golf.mjs` agrega los controles al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
 
@@ -124,6 +141,8 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 `src/tiro-personas.js` adapta el esqueleto y el vestuario de los futbolistas. `src/tiro-estadio.js` genera las tribunas. `src/tiro-luz.js` analiza el cielo HDRI y prepara dos mapas de iluminación del estadio, uno cerca del tiro y otro en el arco. Los armónicos esféricos aproximan la luz difusa del cielo y el césped. La calidad alta usa cielos de 2K. Si se modifican las mallas de origen en Tenis, `node tools/tiro-atletas.mjs` regenera `src/tiro-atletas.js` antes de compilar.
 
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
+
+Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red.
 
 Para probar el menú y Golf usá `ONLY=gf`. Se verifican el acceso desde la biblioteca, el cambio de palo, la puntería, la vista, un golpe y la vuelta al menú con el botón Atrás del navegador. Agregá `GOLF_CAMERA=1` para comprobar también la carga de MediaPipe con video simulado, la respuesta ante un permiso denegado y los controles en pantalla. Podés combinar estas opciones con `OFFLINE=1`.
 
@@ -149,8 +168,10 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 
 ## Créditos
 
+Feria Nocturna usa las tipografías [Rye](docs/licencias/rye.txt) y [Archivo](docs/licencias/archivo.txt) distribuidas por Fontsource.
+
 Golf Serrano incluye Three.js r187 y MediaPipe Pose. Las bibliotecas y los modelos de seguimiento provienen del archivo original de Golf.
 
 Tenis POV y Tiro Libre comparten mallas de MakeHuman, texturas y cielos HDRI de [Poly Haven](https://polyhaven.com/). Ver [recursos de los estadios](docs/licencias/tenis.txt).
 
-Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. Los otros cinco juegos usan MediaPipe Tasks Vision para el seguimiento. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.
+Los modelos y la lógica de seguimiento adaptan el trabajo de [ORUN](https://github.com/GatDeguin/Laser). El render usa Three.js. Los otros siete juegos usan MediaPipe Tasks Vision para el seguimiento. El doblaje se generó con voces predefinidas de [Supertonic 3](https://huggingface.co/Supertone/supertonic-3). Las carátulas son capturas de los juegos. Ver [licencias](docs/licencias/) y los créditos de cada título.
