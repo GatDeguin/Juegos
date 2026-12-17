@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import {checkTracking,checkGolfer,checkClubs,replaySwing} from './test-golf-pose.mjs'
 
 export async function testGolf(p,{menu,golf,fixture}){
+  checkTracking()
   p.setDefaultTimeout(120000)
   const snap=name=>p.screenshot({path:'qa/gf-'+name+'.jpg',quality:92})
   const wait=fn=>p.waitForFunction(fn,null,{timeout:120000})
@@ -54,6 +56,8 @@ export async function testGolf(p,{menu,golf,fixture}){
   await p.keyboard.press('Space')
   await wait(()=>GOLF.G.state==='address')
   assert.equal(await p.innerText('#hNum'),'1')
+  await checkGolfer(p)
+  await checkClubs(p)
   const club=await p.innerText('#cName')
   await p.keyboard.press('ArrowDown')
   assert.notEqual(await p.innerText('#cName'),club)
@@ -84,7 +88,7 @@ export async function testGolf(p,{menu,golf,fixture}){
     await open(false)
     if(!fixture)await p.evaluate(()=>{window.allowTestVideo=true})
     await p.click('#bCam')
-    await wait(()=>GOLF.poseInfo()?.ok)
+    await wait(()=>GOLF.poseInfo()?.ok&&GOLF.poseInfo().frames>=2)
     if(!fixture){
       const requests=await p.evaluate(()=>videoRequests)
       assert.equal(requests.length,1)
@@ -94,6 +98,9 @@ export async function testGolf(p,{menu,golf,fixture}){
     console.log('gf detector de postura con video simulado OK')
     await back()
     if(!fixture){
+      await open(false)
+      await replaySwing(p,snap)
+      await back()
       const session=await p.context().newCDPSession(p)
       await session.send('Emulation.setTouchEmulationEnabled',{enabled:true})
       const touch=(type,touchPoints=[])=>session.send('Input.dispatchTouchEvent',{type,touchPoints})
@@ -102,6 +109,7 @@ export async function testGolf(p,{menu,golf,fixture}){
       await p.click('#bCam')
       await p.waitForSelector('#title',{state:'detached'})
       assert.equal(await p.evaluate(()=>videoRequests.length),1)
+      await p.waitForSelector('#retryPose:visible')
       await touch('touchStart',[{x:196,y:412}])
       await touch('touchEnd')
       await wait(()=>GOLF.G.state==='address')
@@ -119,11 +127,16 @@ export async function testGolf(p,{menu,golf,fixture}){
       await touch('touchEnd')
       await wait(()=>GOLF.G.strokes>0&&GOLF.G.sim?.carry>1)
       await snap('movil-golpe')
+      await p.evaluate(()=>{window.allowTestVideo=true})
+      await p.click('#retryPose')
+      await wait(()=>GOLF.poseInfo()?.ok&&GOLF.poseInfo().frames>=2)
+      assert.equal(await p.evaluate(()=>videoRequests.length),2)
+      assert.equal(await p.isVisible('#retryPose'),false)
       await back()
       await session.send('Emulation.setTouchEmulationEnabled',{enabled:false})
       await session.detach()
       await p.setViewportSize({width:1280,height:720})
-      console.log('gf permiso denegado, controles en pantalla y golpe táctil OK')
+      console.log('gf permiso denegado, controles en pantalla, golpe táctil y reintento de cámara OK')
     }
   }
 }

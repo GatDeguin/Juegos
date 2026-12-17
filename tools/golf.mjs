@@ -1,13 +1,14 @@
 import fs from 'node:fs'
+import {integrateAvatar} from './golf-avatar.mjs'
 
-// Golf.html es la entrega autónoma original. Ante una exportación distinta,
-// fallar antes de publicar una versión que inicie la cámara en la portada.
+// Ante una exportación distinta, fallar antes de publicar una versión
+// que inicie la cámara en la portada.
 function patch(html,from,to){
   if(!html.includes(from)||html.indexOf(from)!==html.lastIndexOf(from))throw Error('Revisá la integración de Golf en '+from.slice(0,60))
   return html.replace(from,()=>to)
 }
 
-function integrate(html){
+function integrate(html,tracker){
   html=patch(html,'</head>',`<link rel="icon" href="data:,">
 <style>
 body #title{text-align:center;padding:22px 5vw;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
@@ -97,28 +98,22 @@ let e=async t=>{
   html=patch(html,'<p>Golf de cuerpo entero con la webcam. Parate a 2,5\\u20133 m de la c\\xE1mara, de frente, que se vean de la cabeza a los pies. Tu golfista copia tu swing: junt\\xE1 las manos abajo y quedate quieto hasta ver \\xAB\\xA1LISTO!\\xBB, y hac\\xE9 el swing. La velocidad de las manos en el impacto define la potencia.</p>',`<p><strong>3 hoyos · Par 11</strong></p>
     <p class="keyboardHelp">Con ← → apuntás y con ↑ ↓ cambiás de palo. Mantené Espacio, Enter o el clic y soltá para golpear. Cambiá de vista con C.</p>
     <p class="touchHelp">Apuntá con las flechas y elegí un palo. Mantené el dedo sobre la cancha para cargar potencia y soltá para golpear.</p>
-    <p>Con cámara, parate de frente a unos 2,5 a 3 metros, de cuerpo entero. Juntá las manos abajo y esperá a ver «¡LISTO!». Cuanto más rápido hagas el swing, más fuerte será el golpe.</p>`)
+    <p>Con cámara, parate de frente a unos 2,5 a 3 metros, de cuerpo entero. Juntá las manos a la altura de la cadera y esperá «¡Listo!». Subí hacia un lado y cruzá el centro sin separar las manos. El putt necesita un arco más corto.</p>`)
   html=patch(html,'<div class="hint">Gestos: ambas manos arriba = cambiar c\\xE1mara \\xB7 una mano arriba = cambiar palo \\xB7 brazo extendido al costado = apuntar \\xB7 los men\\xFAs se eligen se\\xF1alando con la mano</div>',
-    '<div class="hint">Con cámara, extendé un brazo al costado para apuntar. Levantá una mano para cambiar de palo o las dos para cambiar de vista.</div>')
+    '<div class="hint">Con cámara, extendé un brazo al costado para apuntar. Levantá una mano para cambiar de palo o las dos separadas para cambiar de vista.</div>')
   html=patch(html,'Teclado / control remoto','Jugar sin cámara')
-  // Una negativa al permiso debe llevar al teclado sin volver a solicitarlo.
-  html=patch(html,'console.warn("pose failed, falling back to motion detection",e),at=null',`
- const stream=at?.video?.srcObject;
- stream?.getTracks().forEach(track=>track.stop());at=null;
- if(!stream){
-  document.getElementById("cam").style.display="none";
-  it.banner("Sin cámara","Mantené y soltá sobre la cancha",4000);return false
- }
- console.warn("Detección de movimiento alternativa",e)`)
-  html=patch(html,'function oE(){A.title=!0',`window.addEventListener("pagehide",()=>{
- for(const detector of [at,zt])detector?.video?.srcObject?.getTracks().forEach(track=>track.stop())
-});
-function oE(){A.title=!0`)
-  return html
+  return integrateAvatar(html,tracker)
 }
 
-export function buildGolf(portable){
-  const original=fs.readFileSync('Golf.html','utf8')
+export function buildGolf(portable,esbuild){
+  const tracker=esbuild.buildSync({
+    stdin:{resolveDir:process.cwd(),contents:`
+      export {GolfCamera} from './src/golf-camera.mjs'
+      export {createClubHead} from './src/golf-club.mjs'
+    `},bundle:true,write:false,format:'iife',
+    globalName:'GolfTracking',target:'es2022',charset:'utf8'
+  }).outputFiles[0].text
+  const original=fs.readFileSync('src/base/golf.html','utf8')
   const files=new Map()
   // La versión web usa los mismos recursos de Pose que la autónoma. El
   // navegador solo los pide si se elige la cámara y se autoriza el video.
@@ -134,10 +129,14 @@ export function buildGolf(portable){
   const end=web.indexOf('function Vw(s)',start)
   if(start<0||end<0)throw Error('Cambió el cargador de Golf')
   const local=web.slice(0,start)+'function Sv(s){return new URL("golf/"+s,document.baseURI).href}function wv(){return true}'+web.slice(end)
-  const site=integrate(local).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
+  const site=integrate(local,tracker).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
   fs.mkdirSync('docs/golf',{recursive:true})
   for(const [file,bytes] of files)fs.writeFileSync('docs/golf/'+file,bytes)
   fs.writeFileSync('docs/Golf.html',site)
-  if(portable)fs.writeFileSync('Golf-Offline.html',integrate(original))
+  if(portable){
+    const standalone=integrate(original,tracker)
+    fs.writeFileSync('Golf.html',standalone)
+    fs.writeFileSync('Golf-Offline.html',standalone)
+  }
   console.log('Golf.html',Math.round(Buffer.byteLength(site)/1024),'KiB web')
 }

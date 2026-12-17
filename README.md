@@ -32,7 +32,9 @@ Elegí **Jugar sin cámara** para empezar con teclado, mouse o pantalla táctil.
 
 - **Teclado o mouse**. Con ← y → apuntás. Con ↑ y ↓ cambiás de palo. Mantené Espacio, Enter o el botón del mouse sobre la cancha y soltá al llegar a la potencia que buscás. Pulsá C para cambiar de vista, 1 a 5 para elegir una en particular y H para ocultar el marcador.
 - **Pantalla táctil**. Usá las flechas para apuntar y los botones de palo para elegir con qué pegar. Mantené el dedo sobre la cancha y soltá para golpear. Tocá **Cámara** para cambiar de vista.
-- **Jugar con cámara**. Ubicate a unos 2,5 a 3 metros de la webcam, de frente y de cuerpo entero. Extendé un brazo al costado para apuntar, levantá una mano para elegir el palo o las dos para cambiar de vista. Juntá las manos abajo, quedate quieto hasta ver **¡LISTO!** y hacé el swing con las manos libres. La velocidad de las manos al pasar por la pelota regula la potencia. Ajustá la sensibilidad con + y −.
+- **Jugar con cámara**. Ubicate de frente y de cuerpo entero, a unos 2,5 a 3 metros de la webcam. Extendé un brazo al costado para apuntar, levantá una mano para cambiar de palo o levantá las dos separadas para cambiar de vista.
+- **Swing**. Juntá las manos a la altura de la cadera y quedate quieto hasta ver **¡LISTO!**. Sin sostener ningún objeto, llevá las manos hacia cualquiera de los dos lados y volvé pasando por el centro. La velocidad al cruzarlo regula la potencia. Para el putt usá un recorrido más corto. Ajustá la sensibilidad con + y −.
+- **Si se pierde el seguimiento**, volvé a la postura inicial con ambas manos visibles y esperá **¡LISTO!**. Si se desconecta la webcam, podés elegir **Reintentar cámara** o seguir con los controles manuales.
 
 ## Tiro Libre
 
@@ -122,7 +124,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.8.0/Juegos-3.8.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.9.0/Juegos-3.9.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -134,7 +136,7 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 `Feria_Nocturna.html` y `esgrima.html` en la raíz son las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly.
 
-`Golf.html` en la raíz es la fuente de Golf Serrano. `tools/golf.mjs` agrega los controles al compilar. En la web genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/`, para descargarlos solo al jugar con cámara. La edición `Golf-Offline.html` los lleva incorporados. La portada `docs/gf.jpg` es una captura del juego.
+La exportación original de Golf Serrano se conserva en `src/base/golf.html`. `src/golf-camera.mjs` procesa los cuadros de MediaPipe y `src/golf-pose.mjs` reconoce la postura, los gestos y el swing. `src/golf-club.mjs` construye las cabezas de los palos y ajusta la inclinación de la cara. Al compilar, `tools/golf-avatar.mjs` conecta el seguimiento con las articulaciones y el golpe. `tools/golf.mjs` genera `docs/Golf.html` y extrae los recursos de seguimiento en `docs/golf/` para descargarlos solo al jugar con cámara. Los archivos locales `Golf.html` y `Golf-Offline.html` son idénticos y llevan los recursos incorporados. La portada `docs/gf.jpg` es una captura del juego.
 
 `tenis-pov.html` y `tiro-libre.html` en la raíz son las fuentes editables de Tenis POV y Tiro Libre. `tools/deportes.mjs` empaqueta Three.js r160, las fuentes y el detector local de postura para ambos. `tools/tenis.mjs` y `tools/tiro-libre.mjs` incorporan los recursos de cada estadio. Se generan `docs/Tenis.html` y `docs/tiro-libre.html` para la web, además de `Tenis-Offline.html` y `Tiro-Libre-Offline.html` para abrir como archivo.
 
@@ -144,7 +146,7 @@ Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y
 
 Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red.
 
-Para probar el menú y Golf usá `ONLY=gf`. Se verifican el acceso desde la biblioteca, el cambio de palo, la puntería, la vista, un golpe y la vuelta al menú con el botón Atrás del navegador. Agregá `GOLF_CAMERA=1` para comprobar también la carga de MediaPipe con video simulado, la respuesta ante un permiso denegado y los controles en pantalla. Podés combinar estas opciones con `OFFLINE=1`.
+Para probar el menú y Golf usá `ONLY=gf`. Se verifican 805 posturas del avatar con cinco tipos de palo, la orientación y el contacto de los once palos en tres direcciones, 96 secuencias de swing y putt, los controles manuales y la navegación. Agregá `GOLF_CAMERA=1` para probar MediaPipe con video simulado, la pérdida y recuperación del seguimiento, el impacto único, los controles táctiles y el reintento tras un permiso denegado. Podés combinar estas opciones con `OFFLINE=1`. Después de compilar la edición local, ejecutá `node tools/test-golf-vision.mjs` para pasar una animación 3D del golfista por el modelo de MediaPipe incluido en el juego. Estas pruebas funcionan sin abrir una cámara física.
 
 Para probar el menú y Tiro Libre usá `ONLY=tl`. Se comprueban los tres cielos HDRI, la iluminación del área, la lluvia, la cámara orbital, el obturador, las cuatro técnicas de remate, los perfiles de izquierda y derecha, el mapa de práctica, la puntería con puntero, la repetición manual, las ayudas, las modalidades, las siete cámaras, la descarga de fotos, la potencia, una ronda de tres tiros y el reinicio. Con `CAM_FIXTURE` también se prueba la detección de postura y el apagado de la cámara al volver al teclado. `node tools/test-tiro-fisica.mjs` verifica la coincidencia entre la guía y el vuelo en seco y en húmedo, las ráfagas, la visibilidad del arquero, el efecto, los piques, las atajadas, los roces con los dedos en movimiento, la resistencia del agua, los postes, la deformación de la red, sus anclajes y la línea de gol sin depender del navegador. También prueba 216 combinaciones de técnica, carga, masa y presión, y controla el paso del deslizamiento a la rodadura a 120, 240 y 480 Hz.
 

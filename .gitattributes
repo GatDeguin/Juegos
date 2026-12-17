@@ -9,4 +9,5 @@ docs/golf/* binary
 # Exportaciones originales con recursos embebidos y runtime externo
 /Feria_Nocturna.html binary
 /esgrima.html binary
+/src/base/golf.html binary
 docs/esgrima-vision.js binary

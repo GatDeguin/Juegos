@@ -70,7 +70,7 @@ if(portable){
 }
 buildTennis({modules,esbuild,pack})
 buildFreeKick({modules,esbuild,pack})
-buildGolf(portable)
+buildGolf(portable,esbuild)
 buildArcade({modules,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
