@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import {checkTracking,checkGolfer,checkClubs,replaySwing} from './test-golf-pose.mjs'
+import {checkMatch} from './test-golf-partida.mjs'
 
 export async function testGolf(p,{menu,golf,fixture}){
   checkTracking()
+  checkMatch()
   p.setDefaultTimeout(120000)
   const snap=name=>p.screenshot({path:'qa/gf-'+name+'.jpg',quality:92})
   const wait=fn=>p.waitForFunction(fn,null,{timeout:120000})
@@ -83,6 +85,31 @@ export async function testGolf(p,{menu,golf,fixture}){
   await snap('golpe')
   if(!fixture)assert.equal(await p.evaluate(()=>videoRequests.length),0)
   console.log('gf teclado, palo, puntería, vista y golpe OK')
+  await back()
+  // Dos jugadores en el mismo equipo, otra cancha y avatar propio.
+  await open(false)
+  await p.click('text=Sumar jugador')
+  await p.keyboard.type('<b>Ana')
+  await p.locator('.gpPlayer >> text=Vestir').nth(1).click()
+  await p.click('[role=tab] >> text=Cabeza')
+  await p.click('text=Boina')
+  await p.click('#gpDone')
+  await p.locator('.gpCard').nth(1).click()
+  await p.click('#bKey')
+  await p.waitForSelector('#title',{state:'detached'})
+  await p.keyboard.press('Space')
+  await wait(()=>GOLF.G.state==='address')
+  assert.deepEqual(await p.evaluate(()=>[GOLF.plus.st.course.id,GOLF.plus.match.current,GOLF.plus.match.players[1].name,GOLF.plus.avatars[1].look.gorra]),['costa',0,'<b>Ana','boina'])
+  assert.equal(await p.locator('b',{hasText:'Ana'}).count(),0) // el nombre es texto, nunca HTML
+  await snap('turnos')
+  await p.evaluate(()=>GOLF.swingKey(.8))
+  await wait(()=>GOLF.plus.match.current===1&&GOLF.G.state==='address')
+  assert.deepEqual(await p.evaluate(()=>[GOLF.G.strokes,GOLF.G.onTee,GOLF.plus.match.players[0].strokes>0]),[0,true,true])
+  assert.equal(await p.innerText('#gpWho'),'<b>Ana')
+  await p.evaluate(()=>GOLF.plus.fall())
+  await wait(()=>!GOLF.plus.mood.fall)
+  assert.ok(await p.evaluate(()=>GOLF.plus.avatars.every(a=>a.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)))))
+  console.log('gf cancha, avatar, cambio de turno y caída OK')
   await back()
   if(process.env.GOLF_CAMERA||fixture){
     await open(false)

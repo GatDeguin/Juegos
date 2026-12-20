@@ -53,7 +53,7 @@ try{
     renderer.setSize(640,480)
     for(let i=0;i<44;i++){
       const angle=i<14?0:i<30?-(i-14)*.105:i<33?-1.68:-1.68+(i-33)*.27
-      avatar.pose(angle)
+      avatar.pose(angle);g.plus.follow()
       renderer.render(scene,lens)
       await detector.send({image:renderer.domElement})
     }

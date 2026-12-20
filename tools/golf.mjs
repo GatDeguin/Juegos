@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import {integrateAvatar} from './golf-avatar.mjs'
+import {bundlePlus,integratePlus} from './golf-plus.mjs'
 
 // Ante una exportación distinta, fallar antes de publicar una versión
 // que inicie la cámara en la portada.
@@ -8,7 +9,7 @@ function patch(html,from,to){
   return html.replace(from,()=>to)
 }
 
-function integrate(html,tracker){
+function integrate(html,tracker,plus){
   html=patch(html,'</head>',`<link rel="icon" href="data:,">
 <style>
 body #title{text-align:center;padding:22px 5vw;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
@@ -102,7 +103,7 @@ let e=async t=>{
   html=patch(html,'<div class="hint">Gestos: ambas manos arriba = cambiar c\\xE1mara \\xB7 una mano arriba = cambiar palo \\xB7 brazo extendido al costado = apuntar \\xB7 los men\\xFAs se eligen se\\xF1alando con la mano</div>',
     '<div class="hint">Con cámara, extendé un brazo al costado para apuntar. Levantá una mano para cambiar de palo o las dos separadas para cambiar de vista.</div>')
   html=patch(html,'Teclado / control remoto','Jugar sin cámara')
-  return integrateAvatar(html,tracker)
+  return integratePlus(integrateAvatar(html,tracker),plus)
 }
 
 export function buildGolf(portable,esbuild){
@@ -113,6 +114,7 @@ export function buildGolf(portable,esbuild){
     `},bundle:true,write:false,format:'iife',
     globalName:'GolfTracking',target:'es2022',charset:'utf8'
   }).outputFiles[0].text
+  const plus=bundlePlus(esbuild)
   const original=fs.readFileSync('src/base/golf.html','utf8')
   const files=new Map()
   // La versión web usa los mismos recursos de Pose que la autónoma. El
@@ -129,12 +131,12 @@ export function buildGolf(portable,esbuild){
   const end=web.indexOf('function Vw(s)',start)
   if(start<0||end<0)throw Error('Cambió el cargador de Golf')
   const local=web.slice(0,start)+'function Sv(s){return new URL("golf/"+s,document.baseURI).href}function wv(){return true}'+web.slice(end)
-  const site=integrate(local,tracker).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
+  const site=integrate(local,tracker,plus).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
   fs.mkdirSync('docs/golf',{recursive:true})
   for(const [file,bytes] of files)fs.writeFileSync('docs/golf/'+file,bytes)
   fs.writeFileSync('docs/Golf.html',site)
   if(portable){
-    const standalone=integrate(original,tracker)
+    const standalone=integrate(original,tracker,plus)
     fs.writeFileSync('Golf.html',standalone)
     fs.writeFileSync('Golf-Offline.html',standalone)
   }
