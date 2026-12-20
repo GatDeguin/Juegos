@@ -2,12 +2,18 @@
 
 [Elegí un juego](https://gatdeguin.github.io/Juegos/) en Chrome o Edge con aceleración gráfica. Podés empezar sin cámara. Si preferís jugar de pie frente al televisor, activá **Webcam** desde el menú de cada juego, aceptá el permiso y seguí la calibración. Usá la pantalla completa o duplicá la pantalla en el televisor.
 
+## Elegí el estilo de la biblioteca
+
+Tocá la paleta de arriba a la izquierda. **Neón** muestra las ocho portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo, el sonido y las animaciones. El sonido empieza apagado.
+
+Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o las teclas del 1 al 8 y arrancá con Enter. **Al azar** o la tecla R sortean un juego y te dejan decidir si abrirlo. Con un mando estándar, usá la cruceta o la palanca izquierda, A para abrir y X para sortear. Los controles dentro de cada juego son los de la tabla.
+
 | Juego | Qué podés jugar | Controles |
 | --- | --- | --- |
 | [Pulso Boxing](https://gatdeguin.github.io/Juegos/Pulso.html) | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. Con webcam, alcanzá los círculos y volvé al centro entre gestos. |
 | [Vector Zero](https://gatdeguin.github.io/Juegos/VectorZero-Webcam.html) | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
-| [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
+| [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Cuatro sedes y vestuario 3D. Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
 | [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para 1 a 6 personas por turnos. Tiros libres, penales, córners, centros y pases en tres estadios. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
 | [Golf Serrano](https://gatdeguin.github.io/Juegos/Golf.html) | Golf para 1 a 4 personas por turnos, en cuatro canchas de tres hoyos. Cada jugador viste a su avatar. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
 | [Feria Nocturna](https://gatdeguin.github.io/Juegos/Feria_Nocturna.html) | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
@@ -140,7 +146,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v3.11.0/Juegos-3.11.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v4.0.0/Juegos-4.0.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -161,6 +167,8 @@ La exportación original de Golf Serrano se conserva en `src/base/golf.html`. `s
 `npm test` inicia un servidor local, abre Chrome con Playwright y comprueba menú, voces, pausa, interrupción de escenas, guardado, controles y reinicio. Las capturas se escriben en `qa/`. Para incluir la prueba de cámara, definí `CAM_FIXTURE` con la ruta de una imagen PNG de prueba de 16 por 9 que muestre rostro, hombros y las dos palmas. Usá `OFFLINE=1` para probar los HTML portátiles o `TEST_URL` para probar otra publicación.
 
 Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red. En Esgrima se comprueban las seis componentes del movimiento para diestros y zurdos, la alineación del botón con la punta física y la recuperación del seguimiento a 12, 24, 30 y 60 cuadros por segundo.
+
+Después de compilar, ejecutá `node tools/test-menu.mjs` para verificar sin red los enlaces de la biblioteca, las tres vistas, los tamaños de pantalla, las preferencias y la navegación con teclado, tacto y mando simulado.
 
 Para probar el menú y Golf usá `ONLY=gf`. Se verifican 805 posturas del avatar con cinco tipos de palo, la orientación y el contacto de los once palos en tres direcciones, 96 secuencias de swing y putt, los controles manuales, una partida de dos personas con cambio de turno y la navegación. Agregá `GOLF_CAMERA=1` para probar MediaPipe con video simulado, la pérdida y recuperación del seguimiento, el impacto único, los controles táctiles y el reintento tras un permiso denegado. Podés combinar estas opciones con `OFFLINE=1`. Después de compilar la edición local, ejecutá `node tools/test-golf-vision.mjs` para pasar una animación 3D del golfista por el modelo de MediaPipe incluido en el juego. Estas pruebas funcionan sin abrir una cámara física.
 
