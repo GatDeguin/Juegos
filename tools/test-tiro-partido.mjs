@@ -39,7 +39,8 @@ const code=src.split('<script type="module">')[1].split('</script>')[0].replace(
   }
   return [match.rows.length,launched,handoff,match.current,state]
  },
- get sim(){return {avatar,match,delivery,ball,play,S,shot,field,flags}},
+ deliver(x,y,power){aimX=x;aimY=y;startRunup(power,0,0,1)},
+ get sim(){return {avatar,match,delivery,ball,play,S,shot,field,flags,ballG,THREE,R}},
  }
 }`)
 const out=buildSync({stdin:{contents:code,resolveDir:process.cwd()},alias:{three:'three-tenis'},format:'esm',bundle:true,write:false,charset:'utf8'}).outputFiles[0].text
@@ -125,5 +126,64 @@ console.log('Turnos, 14 jugadas, revancha y centro fuera del alcance OK')
 
 assert.deepEqual(await p.evaluate(()=>game.camTest()),[6,true,true,1,'aim'])
 console.log('Seis perfiles, patada con puntos sintéticos y relevo levantando las manos OK')
+// El compañero debe tocar con la superficie animada que corresponde al
+// remate. Volver al inicio conserva la semilla y limpia los cambios de vestuario.
+await p.reload()
+await p.waitForFunction(()=>window.game&&document.querySelector('#lightSel').dataset.sky,null,{timeout:90000})
+const finishes=await p.evaluate(()=>{
+ const result=[]
+ for(const foot of ['R','L'])for(const type of ['corner','centro','pase']){
+  for(const [x,y,power] of [[0,1.93,.82],[0,1.45,.81],[0,.25,.8],[0,.83,.8],[.85,1.85,.86],[-.52,.28,.79]]){
+   game.sim.S.squad[0].foot=foot
+   game.start(type)
+   game.deliver(x,y,power)
+   game.tick(55)
+   const {delivery,field,flags,ball,ballG,THREE,R}=game.sim
+   if(!delivery?.valid){result.push({type,foot,miss:'fuera'});continue}
+   for(let i=0;i<180&&ball.t<delivery.time-.32;i++)game.tick(1)
+   let turn=0,prior
+   const direction=()=>field.map(o=>o.rig.J.rs.clone().sub(o.rig.J.ls).setY(0).normalize())
+   const track=()=>{
+    const axes=direction()
+    if(prior)for(let k=0;k<axes.length;k++)if(k!==1)turn=Math.max(turn,axes[k].angleTo(prior[k]))
+    prior=axes
+   }
+   for(let j=0;j<18&&ball.t<delivery.time-.066;j++){game.tick(1);track()}
+   for(let j=0;j<27&&!flags.assist;j++){
+    game.tick(1,1/240)
+    track()
+   }
+   if(!flags.assist){result.push({type,foot,miss:flags.block?'desvío':'sin contacto'});continue}
+   const rig=field[1].rig,head=flags.assist==='Cabezazo',mesh=head?rig.portrait:rig.mesh
+   rig.g.updateMatrixWorld(true);mesh.skeleton.update();ballG.updateMatrixWorld(true)
+   const inv=ballG.matrixWorld.clone().invert().multiply(mesh.matrixWorld)
+   const g=mesh.geometry,cache=[],origin=new THREE.Vector3(),pt=origin.clone(),tri=new THREE.Triangle()
+   const at=k=>{const i=g.index.getX(k);return cache[i]??=mesh.getVertexPosition(i,new THREE.Vector3()).applyMatrix4(inv)}
+   let nearest=Infinity,hit=Infinity,material
+   for(const group of g.groups)for(let j=group.start;j<group.start+group.count;j+=3){
+    tri.set(at(j),at(j+1),at(j+2)).closestPointToPoint(origin,pt)
+    const d=pt.length()
+    if(d<nearest){nearest=d;material=group.materialIndex}
+    if(group.materialIndex===(head?3:5))hit=Math.min(hit,d)
+   }
+   result.push({type,foot,finish:flags.assist,material,turn,mm:(nearest-R)*1000,surface:(hit-R)*1000})
+   for(let j=0;j<30;j++){game.tick(1);track()}
+   result.at(-1).turn=turn
+  }
+ }
+ return result
+})
+fs.writeFileSync('qa/tiro-remates.json',JSON.stringify(finishes,null,2))
+const completed=finishes.filter(x=>x.finish)
+assert.equal(finishes.length,36)
+for(const s of finishes.filter(x=>!x.finish))assert.equal(s.miss,'desvío',JSON.stringify(s))
+for(const name of ['Cabezazo','Volea','De primera'])assert(completed.some(x=>x.finish===name),name)
+for(const foot of ['R','L'])assert.ok(completed.filter(x=>x.foot===foot).length>=12,JSON.stringify(finishes))
+for(const s of completed){
+ assert.ok(Math.abs(s.mm)<10&&Math.abs(s.surface)<10,JSON.stringify(s))
+ assert.ok(s.turn<25*Math.PI/180,JSON.stringify(s))
+ if(s.finish!=='Cabezazo')assert.equal(s.material,5)
+}
+console.log('Recepciones con contacto en la malla',completed.length,'de',finishes.length)
 if(errors.length)throw Error('Browser errors: '+errors.join())
 }finally{await browser.close()}

@@ -1,44 +1,56 @@
 // Las filas comparten malla. Cada espectador conserva su ropa, postura y demora.
 import * as T from 'three'
-import data from './tiro-atletas.js'
-const decode=(s,C)=>new C(Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
 const V=(...xyz)=>new T.Vector3(...xyz)
+// Perfiles independientes. Los brazos rotan desde la manga sin tensar el pecho.
+// Todas las medidas se expresan en metros desde el escalón de cada fila.
 function model(index){
- const geo=new T.BufferGeometry()
- if(index<3){
-  const p=data.crowd[index]
-  geo.setAttribute('position',new T.BufferAttribute(decode(p.pos,Float32Array),3))
-  geo.setAttribute('part',new T.Uint8BufferAttribute(decode(p.pid,Uint8Array),1))
-  geo.setAttribute('arm',new T.Uint8BufferAttribute(decode(p.arm,Uint8Array),1,true))
-  geo.setIndex(new T.BufferAttribute(decode(p.idx,Uint16Array),1))
-  geo.translate(0,[-.427,-.359,0][index],0)
- }else{
-  const v=[],parts=[],arms=[],ix=[]
-  // Perfiles cerrados de muy pocos triángulos para el segundo anillo.
-  const profile=(rows,n,arm=0)=>{
-   let last
-   for(const [x,y,z,w,d,part] of rows){
-    const start=v.length/3
-    for(let i=0;i<n;i++){
-     const t=i*2*Math.PI/n
-     v.push(x+Math.cos(t)*w,y,z+Math.sin(t)*d)
-     parts.push(part);arms.push(arm)
-     if(last!==undefined){
-      const a=last+i,b=last+(i+1)%n
-      ix.push(a,a+n,b,b,a+n,b+n)
-     }
+ const geo=new T.BufferGeometry(),v=[],parts=[],arms=[],ix=[]
+ const standing=index===2,seat=standing?.51:0,lean=[.06,.148,.039][index]
+ const profile=(rows,n,side=1)=>{
+  let last
+  for(const [x,y,z,w,d,part,arm=0] of rows){
+   const start=v.length/3
+   for(let i=0;i<n;i++){
+    const t=i*2*Math.PI/n
+    v.push(side*x+Math.cos(t)*w,y+seat,z+Math.sin(t)*d)
+    parts.push(part);arms.push(arm)
+    if(last!==undefined){
+     const a=last+i,b=last+(i+1)%n
+     ix.push(a,a+n,b,b,a+n,b+n)
     }
-    last=start
    }
+   last=start
   }
-  profile([[0,.14,.26,.12,.085,2],[0,.42,.12,.195,.184,2],[0,.49,.036,.163,.12,1],[0,.86,.05,.235,.132,1],[0,.965,.05,.077,.076,1],[0,1,.067,.088,.081,0],[0,1.116,.06,.107,.103,0],[0,1.185,.038,.076,.08,3],[0,1.21,.038,0,0,3]],6)
-  for(const x of [-.212,.212])profile([[x*.61,.49,.33,.042,.033,0],[x,.62,.09,.055,.061,0],[x,.862,.04,.055,.067,1]],3,1)
-  geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
-  geo.setAttribute('part',new T.Float32BufferAttribute(parts,1))
-  geo.setAttribute('arm',new T.Float32BufferAttribute(arms,1))
-  geo.setIndex(ix)
  }
- geo.computeVertexNormals()
+ const waist=index===0?.187:.163
+ profile([[0,.355,0,.129,.113,2],[0,.46,0,.18,.133,2],
+  [0,.476,.005,waist+.008,.137,1],[0,.551,.023,waist,.15,1],
+  [0,.718,lean*.6,waist-.008,.127,1],[0,.88,lean,.198,.139,1],
+  [0,.963,lean,.191,.104,1],[0,.998,lean,.113,.086,1],
+  [0,1.005,lean,.062,.057,0],[0,1.108,lean+.019,.066,.061,0]],8)
+ const head=lean+.033
+ profile([[0,1.044,head+.05,.031,.035,0],[0,1.092,head+.019,.075,.085,0],
+  [0,1.166,head,.094,.106,0],[0,1.222,head,.091,.106,0],
+  [0,1.232,head,.095,.109,3],[0,1.274,head-.01,.081,.088,3],
+  [0,1.298,head-.013,.046,.052,3],[0,1.305,head-.012,0,0,3]],8)
+ for(const s of [-1,1]){
+  const reach=index===1&&s===1
+  const knee=standing?.035:.39,leg=standing?.107:index===0?.142:.097
+  profile([[leg,-seat+.012,knee+.087,.062,.121,4],[leg,-seat+.08,knee+.086,.064,.11,4],
+   [leg,-seat+.098,knee,.053,.062,2],[leg,standing?-.028:.38,knee,.079,.08,2],
+   [leg,.432,knee-.027,.087,.098,2],[.083,.487,.036,.101,.114,2],[.078,.52,-.028,.08,.074,2]],5,s)
+  // El antebrazo gira hacia delante hasta el regazo.
+  const wrist=standing?.163:reach?.064:.106
+  profile([[wrist,.532,lean+.33,.018,.021,0,1],[wrist,.575,lean+.297,.041,.051,0,1],
+   [wrist+.015,.618,lean+.236,.033,.039,0,1],[.214,reach?.711:.65,lean+.041,.048,.061,0,1],
+   [.217,.749,lean+.012,.049,.052,0,1],[.212,.755,lean+.012,.065,.075,1,.99],
+   [.192,.895,lean,.067,.083,1,.62],[.174,.951,lean,.056,.063,1,.23],
+   [.158,.973,lean,.029,.037,1,0]],6,s)
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
+ geo.setAttribute('part',new T.Float32BufferAttribute(parts,1))
+ geo.setAttribute('arm',new T.Float32BufferAttribute(arms,1))
+ geo.setIndex(ix);geo.computeVertexNormals()
  return geo
 }
 // Centros individuales de las caras en popular-tl.png, en píxeles del atlas.
@@ -79,22 +91,46 @@ export function goalLine(scene,post,height,depth,backHeight){
   rod(V(x,.003,-depth-.054),V(x,.029,-depth+.022),.0085,metal)
  }
  // Cámaras remotas sobre minitrípodes y un micrófono con paraviento.
- for(const [x,z,h,yaw] of [[-2.56,-2.72,.191,.44],[-1.14,-2.52,.273,.29],[1.67,-2.86,.212,-.32],[3.14,-2.59,.138,-.42]]){
+ for(const [x,z,h,yaw] of [[-3.14,-2.87,.209,.61],[-1.44,-2.64,.312,.34],[2.27,-2.78,.132,-.2]]){
   const mount=V(x,h,z),f=V(Math.sin(yaw),.105,Math.cos(yaw)).normalize()
+  const box=V(x+.12,.026,z-.26)
+  solid(cases,box,.14,.052,.09,0x202225,yaw)
+  rod(mount,box,.006,rubber)
+  for(let i=0;i<5;i++){
+   const end=V(x+.12+.125*i,.011,z-.32-.11*i+.034*Math.sin(x*9+i))
+   rod(box,end,.005,rubber);box.copy(end)
+  }
   for(let j=0;j<3;j++){
    const a=yaw+j*Math.PI*2/3,foot=V(x+.183*Math.sin(a),.012,z+.183*Math.cos(a))
-   rod(foot,mount,.009,metal);solid(caps,foot,.038,.028,.038,rubber)
+   const mid=foot.clone().lerp(mount,.54)
+   rod(foot,mid,.008,metal);rod(mid,mount,.012,rubber)
+   rod(mid,mid.clone().lerp(mount,.14),.014,0x596069)
+   rod(mid,mount.clone().add(V(0,-.045,0)),.004,metal)
+   solid(caps,foot,.04,.031,.037,rubber)
   }
   rod(mount,mount.clone().add(V(0,.053,0)),.033,metal)
   mount.y+=.094
   const at=t=>mount.clone().addScaledVector(f,t)
   solid(cases,mount,.146,.107,.083,rubber,yaw)
+  const side=V(Math.cos(yaw),0,-Math.sin(yaw))
   solid(cases,at(-.047),.096,.071,.012,0x303942,yaw)
+  solid(cases,at(-.054),.074,.052,.005,0x142529,yaw)
+  solid(caps,at(-.042).add(V(0,.045,0)),.049,.035,.05,metal,yaw)
+  solid(caps,at(.019).addScaledVector(side,.059),.057,.102,.094,metal,yaw)
+  solid(cases,at(.005).add(V(0,.055,0)).addScaledVector(side,.045),.033,.016,.041,0x43434a,yaw)
+  for(let j=0;j<3;j++)solid(caps,at(-.045).addScaledVector(side,-.057).add(V(0,.021*(j-1),0)),.009,.009,.011,0x747b81,yaw)
   solid(cases,mount.clone().add(V(0,.059,0)),.055,.026,.052,metal,yaw)
-  rod(at(.025),at(.164),.047,0x252a31)
-  rod(at(.113),at(.128),.05,0xbdc4c9)
-  rod(at(.161),at(.211),.056,rubber)
-  rod(at(.211),at(.214),.047,0x182c3c)
+  rod(at(.025),at(.164),.047,x>1?0xd4d0c1:0x252a31)
+  if(x<-2)solid(cases,mount.clone().add(V(0,.085,-.03)),.171,.031,.19,0x3e4754,yaw)
+  rod(at(.048),at(.079),.049,metal)
+  for(const t of [.045,.056,.062,.068,.074,.112,.118,.127,.135,.142,.15])rod(at(t),at(t+.003),.051,rubber)
+  rod(at(.083),at(.087),.048,0x943a2e)
+  rod(at(.113),at(.128),.05,0x84898a)
+  const hood=x>1?.262:x<-2?.196:.18
+  rod(at(.161),at(hood),.056,rubber)
+  rod(at(hood-.011),at(hood-.008),.057,metal)
+  rod(at(hood),at(hood+.003),.047,0x182c3c)
+  solid(caps,at(hood+.004).addScaledVector(side,.012).add(V(0,.012,0)),.019,.01,.004,0x618588,yaw)
  }
  rod(V(.02,0,-2.64),V(.02,.189,-2.64),.014,metal)
  solid(caps,V(.02,.214,-2.64),.124,.136,.303,0xa4a2a4,.21)
@@ -104,6 +140,18 @@ export function goalLine(scene,post,height,depth,backHeight){
   batch.castShadow=batch.receiveShadow=true;scene.add(batch)
  }
 }
+// Muestras de tela tomadas sólo del pecho de los espectadores del atlas.
+// Se separan de las coordenadas de la cara y de la pose de cada brazo.
+const clothUV=`
+ vec2 jerseyAt(float variant,vec2 coord){
+  float k=floor(variant*10.);
+  vec2 center=k<1.?vec2(595.,77.):k<2.?vec2(773.,129.):k<3.?vec2(544.,459.):
+   k<4.?vec2(414.,302.):k<5.?vec2(904.,370.):k<6.?vec2(545.,533.):
+   k<7.?vec2(376.,813.):k<8.?vec2(961.,952.):k<9.?vec2(1178.,556.):vec2(1041.,160.);
+  vec2 px=center+vec2(19.,-11.)*clamp(coord,vec2(-1.),vec2(1.));
+  return vec2(px.x,1024.-px.y)/vec2(1536.,1024.);
+ }
+`
 export function fans(scene,material,uniforms,people,seats,atlas){
  let seed=394279
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -111,21 +159,35 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  const shirt=[0x36556b,0x112d4b,0x85c6e7,0xe1ebef,0x245788,0x427dae,0x121519,0x5288b0,0xeef6f7,0xb2986d,0x962c38,0x438881]
  const skin=[0x98644b,0xc58b63,0xd8a079,0x724533,0xc79d82,0x6d4d38,0xdda484]
  material.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+sh.vertexShader
+  Object.assign(sh.uniforms,uniforms,{facesMap:{value:atlas}})
+  sh.vertexShader='attribute vec2 portrait;varying vec3 faceCoord,kitCoord;uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
    float phase=person.x,amp=person.y,stand=person.w;
    float cheer=smoothstep(phase*.48,phase*.48+.5,uE);
    float beat=sin(uT*(4.+phase*5.)+amp*17.);
    float y=position.y-stand*.51;
+   float variation=fract(phase*62.46+amp*9.);
+   float side=sign(position.x);
+   // Rotación y elevación independientes para las extremidades.
+   float gesture=fract(variation*5.59+side*.304+amp);
+   float crowdWave=.5+.5*sin(uT*.93+variation*52.);
+   transformed.x*=mix(.865,1.12,variation);
+   transformed.y+=.045*side*sin(phase*12.)*smoothstep(.62,1.26,y);
    float strength=smoothstep(.24,.8,y);
+   // Coordenadas en la cara. La textura nunca se proyecta sobre el pecho.
+   float fh=y-1.162;
+   faceCoord=vec3((portrait+vec2(position.x*142.,-fh*144.))/vec2(1536.,1024.),(1.-smoothstep(.068,.094,abs(position.x)))*(1.-smoothstep(.076,.114,abs(fh)))*smoothstep(.045,.135,position.z)*(1.-step(.5,part)));
+   faceCoord.y=1.-faceCoord.y;
+   kitCoord=vec3(position.x,y,variation);
    float w=clamp(arm,0.,1.);
    float oneSide=step(0.,position.x*(phase-.5));
-   float held=step(.51,amp)*mix(.36,2.42,fract(amp*13.41))*mix(step(.85,phase),1.,oneSide);
+   float held=step(.44,amp)*mix(.35,1.96,fract(amp*13.41))*mix(step(.77,phase),1.,oneSide);
    float bend=smoothstep(.42,.94,y);
    float yaw=sin(amp*17.3+phase*4.8+uT*.37)*(.14*bend+.42*smoothstep(.92,1.17,y));
-   float lift=mix(held+.16*beat,1.7+amp*.74+beat*.22,cheer)*w;
-   vec2 delta=transformed.yz-vec2(.94+stand*.51,.03);
+   float lift=mix(held+.14*beat+gesture*.49,1.37+gesture*1.14+beat*.21,cheer)*w;
+   transformed.x+=side*w*(.085*gesture-.029+.038*crowdWave);
+   transformed.y+=w*(.068*gesture-.041);
+   vec2 delta=transformed.yz-vec2(.935+stand*.51,.078);
    transformed.yz+=mat2(cos(lift)-1.,-sin(lift),sin(lift),cos(lift)-1.)*delta;
    transformed.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*transformed.xz;
    transformed.x+=strength*(.051*sin(uT*(1.+phase)+amp*30.)+person.z*.022+.129*(phase-.5));
@@ -133,24 +195,35 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    transformed.y+=strength*(.078*sin(phase*51.)+.05*position.x);
    transformed.y+=strength*cheer*(.058+.09*amp)*(.7+.3*beat);
    vec3 cloth=instanceColor;
+   // La grada permanece en sombra bajo la cubierta, con variación por sector.
+   float shade=sin(instanceMatrix[3].x*.92+instanceMatrix[3].z*1.13);
+   cloth*=mix(.44,.89,variation)*(.82+.16*shade);
+   cloth*=.91+.084*sin(position.y*42.+position.x*18.+phase*3.);
+   cloth*=mix(.65,1.,smoothstep(.01,.17,abs(position.x)+.07*sin(position.y*17.)));
    float stripe=step(.5,fract((position.x+position.y*.07)*10.));
-   if(phase<.22)cloth=mix(cloth,vec3(.83,.91,.94),stripe*.68);
+   if(phase<.22)cloth=mix(cloth,vec3(.54,.6,.62),stripe*.49);
    if(phase>.61&&amp>.39)cloth*=mix(.26,1.,smoothstep(.035,.071,abs(position.x)));
    if(phase>.93)cloth=mix(cloth,vec3(.092,.27,.46),.77*smoothstep(.84,.91,y));
    tint=(part<.5?skin:part<1.5?cloth:part<2.5?vec3(.026,.041,.066):part<3.5?skin*(.033+.33*amp*amp):vec3(.04));
-   tint*=mix(.36,.88,smoothstep(.12,1.45,position.y))*(.74+.26*person.z);
+   tint*=mix(.24,.81,smoothstep(.22,1.35,y))*(.74+.26*person.z);
   `)
   .replace('#include <color_vertex>','vColor=vec3(1.);')
-  sh.fragmentShader='varying vec3 tint;\n'+sh.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=tint;')
+  sh.fragmentShader='uniform sampler2D facesMap;varying vec3 faceCoord,tint,kitCoord;\n'+clothUV+sh.fragmentShader.replace('#include <color_fragment>',`
+   vec3 faceInk=texture2D(facesMap,faceCoord.xy).rgb;
+   vec3 weave=texture2D(facesMap,jerseyAt(kitCoord.z,vec2(kitCoord.x*4.7,(kitCoord.y-.783)*4.3))).rgb;
+   float weight=smoothstep(.53,.65,kitCoord.y)*(1.-smoothstep(.93,1.014,kitCoord.y))*(1.-smoothstep(.163,.218,abs(kitCoord.x)));
+   vec3 tex=mix(tint,weave*.71,weight*(.48+.39*kitCoord.z));
+   diffuseColor.rgb*=mix(tex,faceInk*.94,faceCoord.z*.89);
+  `)
  }
  const bins=new Map(),figures=[0,1,2].map(model),blocks=new Map()
  const prevSeat=new Map()
  for(const o of people){
   const aisle=Math.floor((o.p.x+o.p.z)*.085)
   const energy=.5+.5*sinSector(aisle,o.r)
-  // Las primeras filas quedan a tamaño de retrato con el teleobjetivo.
-  // Usar allí la malla texturada también para los espectadores que se levantan.
-  if(atlas&&(o.r<18||rand()<1-.027*(.76+.49*energy))){
+  // Cuerpos completos en las filas de prensa y las cabeceras.
+  // Lejos del campo las siluetas interpoladas reducen el coste por asiento.
+  if(atlas&&o.r>=6&&(o.r>13||rand()<.78)){
    const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23),o.r<6?0:o.r<16?1:2].join('/')
    const block=blocks.get(sector)||[]
    const near=prevSeat.get(o.yaw)||[]
@@ -160,7 +233,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
     if(!near.includes(id))break
    }
    near.push(id);if(near.length>82)near.shift();prevSeat.set(o.yaw,near)
-   block.push({...o,id,standing:rand()<.09+.32*energy});blocks.set(sector,block)
+   block.push({...o,id,standing:rand()<.085+.28*energy});blocks.set(sector,block)
    continue
   }
   const index=rand()<.18+.49*energy?2:rand()<.47?0:1
@@ -173,19 +246,21 @@ export function fans(scene,material,uniforms,people,seats,atlas){
   const g=new T.BufferGeometry()
   for(const [name,attr] of Object.entries(figures[index].attributes))g.setAttribute(name,attr)
   g.setIndex(figures[index].index)
-  const crowd=new T.InstancedMesh(g,material,group.length),ids=[],colors=[]
+  const crowd=new T.InstancedMesh(g,material,group.length),ids=[],colors=[],portraits=[]
   group.forEach(({p,yaw,r},i)=>{
-   const k=.83+rand()*.206
+   const k=.825+rand()*.219
    m.position.copy(p)
    m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),index===2?.18:-.069)
    const heading=rand()-.5
-   m.rotation.set(.24*heading,yaw+heading*.93,.125*Math.sin(p.x*11.8+p.z*7.37),'YXZ')
+   m.rotation.set(.31*heading,yaw+heading*1.15,.125*Math.sin(p.x*11.8+p.z*7.37),'YXZ')
    m.scale.set(k*(.851+rand()*.189),k,k*.92);m.updateMatrix()
    crowd.setMatrixAt(i,m.matrix)
    crowd.setColorAt(i,new T.Color(choose(shirt)).multiplyScalar(.7+rand()*.3))
    ids.push(rand(),rand(),1-r/32,index===2?1:0)
    colors.push(...new T.Color(choose(skin)).toArray())
+   portraits.push(...faces[(i*47+r*17+Math.floor(rand()*19))%faces.length])
   })
+  g.setAttribute('portrait',new T.InstancedBufferAttribute(new Float32Array(portraits),2))
   g.setAttribute('person',new T.InstancedBufferAttribute(new Float32Array(ids),4))
   g.setAttribute('skin',new T.InstancedBufferAttribute(new Float32Array(colors),3))
   crowd.userData.noAO=true;crowd.computeBoundingSphere();crowd.boundingSphere.radius+=1
@@ -206,11 +281,11 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  scene.add(batch)
 }
 // Volumen por asiento. Los perfiles incluyen espalda, pecho, cuello y cara.
-// Las UV corresponden a los 24 retratos y las piernas quedan detrás de la fila inferior.
+// La textura sólo ocupa el óvalo de la cara. La camiseta se sombrea por separado.
 function sinSector(k,r){return Math.sin(k*1.87+Math.floor(r/5)*.92)}
 function terrace(scene,blocks,atlas,rand,uniforms){
- const profile=[[-.02,.314,.085],[.135,.28,.105],[.315,.201,.108],[.467,.19,.104],[.551,.149,.064],[.594,.177,.071],[.641,.213,.091],[.704,.17,.074],[.789,.102,.07],[.841,.044,.02]]
- const points=[],uv=[],indices=[],count=8,widths=[.405,.435,.462,.496,.505,.451,.211,.204,.176,.098]
+ const profile=[[-.02,.314,.085],[.135,.28,.105],[.315,.201,.108],[.467,.19,.104],[.539,.149,.064],[.594,.177,.071],[.641,.213,.091],[.704,.17,.074],[.789,.102,.07],[.841,.044,.02]]
+ const points=[],uv=[],indices=[],count=8,widths=[.405,.435,.462,.496,.442,.159,.211,.204,.176,.098]
  for(let j=0;j<profile.length;j++){
   const [h,z,lobe]=profile[j]
   for(let i=0;i<=count;i++){
@@ -218,7 +293,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    const nose=face?Math.max(0,1-Math.abs(x)*6):0
    const knees=j<2?.063*Math.cos(x*24+Math.PI):0
    points.push(x,.411+h,z-lobe*curve+.036*nose+knees)
-   uv.push(x,j>=5?(h-.733)*1.21:Math.max(-.354,(h-.733)*.86))
+   uv.push(x,Math.max(-.113,Math.min(.117,h-.721)))
    if(i&&j){const a=points.length/3-1,b=a-count-1;indices.push(b-1,b,a-1,b,a,a-1)}
   }
  }
@@ -228,11 +303,11 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level; uniform float uE,uT;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level,localX; uniform float uE,uT;\n'+sh.vertexShader
    .replace('#include <uv_vertex>',`#include <uv_vertex>
     cloth=fract(2.71*place.y+place.w*3.27);
-    level=position.y;
-    vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*115.,1024.-centerPx.y+uv.y*123.)/vec2(1536.,1024.);`)
+    level=position.y;localX=position.x;
+    vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*139.,1024.-centerPx.y+uv.y*139.)/vec2(1536.,1024.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
     float wake=smoothstep(.18+place.z*.48,.49+place.z*.48,uE);
     // Extender la base de las figuras de pie hasta la fila de apoyo.
@@ -252,14 +327,26 @@ function terrace(scene,blocks,atlas,rand,uniforms){
     transformed.x+=.079*lean*sin(place.x+place.w*4.66+uT*.61);
     transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
     transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
-  sh.fragmentShader='varying float cloth,level;\n'+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-   float h=level-.41;
+  sh.fragmentShader='varying float cloth,level,localX;\n'+clothUV+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   float h=level-.411;
+   float neck=smoothstep(.54,.598,h);
+   float sleeve=smoothstep(.144,.181,abs(localX));
+   vec3 team=mix(vec3(.027,.057,.094),vec3(.17,.399,.597),smoothstep(.23,.63,cloth));
+   if(cloth>.69) team=mix(vec3(.65,.71,.74),vec3(.09,.31,.48),step(.89,cloth)*step(.5,fract(12.*localX)));
+   if(cloth<.075) team=vec3(.23,.046,.031);
+   team*=.66+.14*cos(localX*44.+h*13.+cloth)+.093*sin(h*51.+3.*cloth);
+   team=mix(vec3(.026,.04,.058),team,smoothstep(.055,.124,h));
+   team=mix(team,vec3(.39,.22,.12),max(sleeve*(1.-smoothstep(.31,.38,h)),smoothstep(.485,.577,h)*(1.-smoothstep(.07,.12,abs(localX)))));
+   vec3 weave=texture2D(map,jerseyAt(cloth,vec2(localX*4.41,(h-.346)*5.5))).rgb;
+   float jersey=smoothstep(.117,.24,h)*(1.-smoothstep(.487,.54,h));
+   team=mix(team,weave,.83*jersey*(1.-.54*sleeve));
+   diffuseColor.rgb=mix(team,diffuseColor.rgb,neck);
    float torso=smoothstep(.105,.33,h)*(1.-smoothstep(.59,.73,h));
    vec3 dye=mix(vec3(.71,.78,.87),vec3(1.24,1.07,.91),cloth);
    if(cloth>.858)dye=vec3(2.08,.49,.37);
    if(cloth<.101)dye=vec3(.5,.47,.42);
    diffuseColor.rgb*=mix(vec3(1.),dye,torso);
-   diffuseColor.rgb*=.22+.76*smoothstep(.08,.62,h);`)
+   diffuseColor.rgb*=.17+.56*smoothstep(.08,.62,h);`)
  }
  const m=new T.Object3D(),tone=new T.Color()
  // Distintas densidades por fila, sin cambios abruptos al mover la cámara.
@@ -275,7 +362,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
   if(row>=6)geo.setIndex(row<16?middle:far)
   const seated=new T.InstancedMesh(geo,mat,group.length),slots=[],centers=[],raised=[]
   group.forEach(({p,yaw,r,id,standing},i)=>{
-   const h=.78+.4*rand()+.084*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
+   const h=.87+.24*rand()+.044*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
    m.position.copy(p);m.position.y+=.35*(1-h)+.045*jitter+(standing?.31:0);m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.22-.084)
    m.scale.set(.816+.21*rand(),h,.91+rand()*.13)
    m.rotation.set(.065*rand()-.027,yaw+jitter*.7,(rand()-.5)*.205,'YXZ');m.updateMatrix()
