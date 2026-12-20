@@ -11,7 +11,7 @@ p.on('pageerror',e=>{console.error(e);errors.push(e.message)})
 p.on('console',m=>{if(m.type()==='error'){console.error(m.text().slice(-850));errors.push(m.text().slice(0,95))}})
 try{
 const src=fs.readFileSync('tiro-libre.html','utf8').replaceAll('\r\n','\n')
-const code=src.split('<script type="module">')[1].split('</script>')[0].replace("docs/tenis/","tenis/").replace('requestAnimationFrame(frame);\n}',`
+const code=src.split('<script type="module">')[1].split('</script>')[0].replace("docs/tenis/","tenis/").replace("docs/tiro-audio/","tiro-audio/").replace('requestAnimationFrame(frame);\n}',`
  window.game={
  tick(n=1,h=1/60){for(let j=0;j<n;j++){real+=h;clock+=h;update(h,h,performance.now());visuals(h,h);cameraUpdate(h);hud(performance.now(),h)}return this.info()},
  info(){return {state,idx:shotIdx,k:play.kind,wind:wind.toArray(),pos:shot.B.toArray(),p:ball.p.toArray(),keeper:kp.z,wall:wall.filter(w=>w.on).length,events:ball.events?.map(e=>e.label),last:lastResult,active:match?.current,goal:goals,score:points,dt:ball.t}},
@@ -73,7 +73,7 @@ const html=fs.readFileSync('docs/tiro-libre.html','utf8').split('<script type="m
 await p.route('http://localhost/**',async r=>{
  const name=new URL(r.request().url()).pathname.slice(1)
  if(name==='tiro-libre.html')return r.fulfill({body:html,contentType:'text/html; charset=utf-8'})
- if(name.startsWith('tenis/')||name==='vision/tasks.js')return r.fulfill({path:resolve('docs',name)})
+ if(name.startsWith('tenis/')||name.startsWith('tiro-audio/')||name==='vision/tasks.js')return r.fulfill({path:resolve('docs',name)})
  return r.fulfill({body:''})
 })
 await p.addInitScript(q=>{localStorage.setItem('tiroLibreCfg',JSON.stringify({q,autoQ:false}));let seed=71;Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)},process.env.TL_QUALITY||'baja')

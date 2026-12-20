@@ -94,8 +94,41 @@ export function chooseSave(dx,y,remaining,speed,wet){
  return remaining<commit?'dive':'track'
 }
 
+// Cerrar el ángulo del atacante, sin cruzar el área a ciegas por un centro
+// que viaja por encima del alcance de los guantes.
+export function defendCross(p,v,runner,x,diff){
+ const t=limit((runner.x-p.x)/(Math.abs(v.x)>.4?v.x:.4),0,.72)
+ const toward=limit(1-t/.68,0,1)
+ const receiver=runner.x+limit((p.x+v.x*t-runner.x)*.26,-.75,.75)
+ const near=limit(p.x*.183,-1.89,1.89)
+ const high=p.y+v.y*t-4.905*t*t>2.63
+ const open=limit(1-Math.abs(x-receiver)/6,0,1)
+ const step=toward*open*(high?.24:1)
+ return {x:near*(1-toward)+receiver*.36*toward,
+  z:1.15+step*(.86+.23*level(diff)),prepare:t<.31}
+}
+
+// Si no puede embolsar, orientar la palma hacia la banda menos ocupada.
+// Sólo desvía un contacto real y nunca aumenta la energía del rebote.
+export function parryAway(p,v,hit,players,diff,wet){
+ if(hit.part!=='hand'||hit.vn<6||hit.normal.z<.22||v.z<-.9||v.length()<1.7)return false
+ let side=unit(p.x/1.83)
+ for(const o of players){
+  if(o.red||o.p.z>12)continue
+  side-=unit((o.p.x-p.x)/2)*limit(1-distance(o.p,p)/10,0,1)
+ }
+ const dir=Math.sign(side)||Math.sign(v.x)||1
+ const angle=(.14+.071*level(diff))*(hit.finger?.47:1)*(wet?.72:1)
+ const speed=v.length(),q=v.clone().normalize()
+ const out=q.clone().set(dir,p.y>1.92?.85:.19,.41).normalize()
+ const tangent=out.addScaledVector(q,-out.dot(q))
+ if(tangent.lengthSq()<.03)return false
+ v.copy(q).multiplyScalar(Math.cos(angle)).addScaledVector(tangent.normalize(),Math.sin(angle)).multiplyScalar(speed)
+ return true
+}
+
 // Cada defensor marca a un rival distinto. El cuarto guarda el espacio
-// libre. Se decide una vez al inicio para no intercambiar marcas cada cuadro.
+// libre. La asignación inicial se mantiene hasta que se cruzan las carreras.
 export function assignMarks(players){
  const free=players.map((o,i)=>o.red?i:-1).filter(i=>i>=0)
  const assignments=players.map(()=>-1)
@@ -104,6 +137,49 @@ export function assignMarks(players){
   assignments[free.shift()]=a
  }
  return assignments
+}
+// Leer las carreras con algo de anticipación. Cada relevo exige una
+// mejora clara y un intervalo sin cambios, para evitar idas y vueltas.
+export function handoff(players,marks,age,previous){
+ if(age<.38||age-previous<.56)return false
+ const cost=(i,a)=>{
+  const defender=players[i],r=players[a],lead=.22
+  const x=r.p.x+lead*(r.velocity?.x||0),z=r.p.z+lead*(r.velocity?.z||0)-.82
+  return Math.hypot(x-defender.p.x,z-defender.p.z)+.48*Math.max(0,defender.p.z-z)
+ }
+ let best=2.1,pair
+ for(let i=0;i<marks.length;i++)for(let j=0;j<i;j++){
+  const a=marks[i],b=marks[j]
+  if(a<0||b<0||distance(players[a].p,players[b].p)>6.4)continue
+  const benefit=cost(i,a)+cost(j,b)-cost(i,b)-cost(j,a)
+  if(benefit>best){best=benefit;pair=[i,j]}
+ }
+ if(!pair)return false
+ const [i,j]=pair
+ ;[marks[i],marks[j]]=[marks[j],marks[i]]
+ return true
+}
+
+// Disputar un rebote según el tiempo hasta la pelota, teniendo en cuenta
+// si el futbolista ya va lanzado o debe cambiar de dirección.
+export function race(players,red,b,v,tier){
+ let best=Infinity,winner,point
+ for(const [i,o] of players.entries()){
+  if(!!o.red!==red)continue
+  const vx=o.velocity?.x||0,vz=o.velocity?.z||0
+  const top=red?4.69+.46*tier:5.43
+  for(let n=1;n<=13;n++){
+   const t=n*.073,k=t/(1+.32*t),x=b.x+v.x*k,z=b.z+v.z*k
+   const dist=Math.hypot(x-o.p.x,z-o.p.z)
+   const along=((x-o.p.x)*vx+(z-o.p.z)*vz)/Math.max(.1,dist)
+   const arrival=t+Math.max(0,dist-.49-top*t+.17*(top-along))/top
+   if(b.y+v.y*t-4.905*t*t>1.15&&n<13)continue
+   const score=arrival-(o.role===(red?'despeje':'rebote')?.125:0)
+   if(score<best){best=score;winner=i;point={x:limit(x,-16,16),z:limit(z,.83,17)}}
+   if(arrival===t)break
+  }
+ }
+ return {winner,point}
 }
 export function fieldPlan(players,marks,b,v,kind,side,diff,delivery,age,saved){
  const tier=level(diff),pressure=.34+.27*tier
@@ -116,13 +192,13 @@ export function fieldPlan(players,marks,b,v,kind,side,diff,delivery,age,saved){
  const near={x:run*(3.03+.38*unit(center.x*run)),z:cross?Math.max(3,center.z-2.75):3.6}
  const far={x:-run*3.45,z:cross?Math.max(4,center.z-.75):5.34}
  const loose=(saved||!cross&&v.z>1.2)&&b.z<18&&b.z>0
- const hunt={x:limit(b.x+v.x*.19,-13,13),z:limit(b.z+v.z*.19,.8,17)}
- const closest=red=>players.reduce((best,o,i)=>!!o.red===red&&(best<0||distance(o.p,hunt)<distance(players[best].p,hunt))?i:best,-1)
- const clear=closest(true),follow=closest(false)
+ const clear=loose?race(players,true,b,v,tier):null
+ const follow=loose?race(players,false,b,v,tier):null
  return players.map((o,i)=>{
   const match=marks[i],opponent=players[match],target=o.home.clone()
   let role='espera'
-  if(loose&&(i===clear||i===follow)){
+  if(loose&&(i===clear.winner||i===follow.winner)){
+   const hunt=(o.red?clear:follow).point
    // Llegar por detrás del balón para poder rematar o despejar.
    target.set(hunt.x,0,hunt.z+(o.red?-.34:.34));role=o.red?'despeje':'rebote'
   }else if(!o.red){
@@ -135,7 +211,8 @@ export function fieldPlan(players,marks,b,v,kind,side,diff,delivery,age,saved){
    const reach=match===1&&cross?1.62-.57*pressure:.89
    // Ubicarse del lado del arco, con el cuerpo orientado al envío.
    const sx=Math.sign(o.home.x-rival.x)||side
-   target.set(rival.x+sx*reach*.77,0,rival.z-reach)
+   const anticipate=match===1&&cross?0:.098+.078*pressure
+   target.set(rival.x+sx*reach*.77+(opponent.velocity?.x||0)*anticipate,0,rival.z-reach+(opponent.velocity?.z||0)*anticipate)
    if(cross&&match===1){
     // Ganar el lado de la portería antes del salto, sin abandonar
     // la marca para perseguir cada amague del nueve.

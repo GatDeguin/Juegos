@@ -24,7 +24,7 @@ await p.addInitScript(()=>{let seed=147;Math.random=()=>((seed=Math.imul(1664525
 
 const esbuild=createRequire(import.meta.url)(resolve('node_modules','esbuild'))
 let code=fs.readFileSync('tiro-libre.html','utf8').replaceAll('\r\n','\n').split('<script type="module">')[1].split('</script>')[0]
-code=code.replace('docs/tenis/','tenis/').replace('requestAnimationFrame(frame);\n}',`
+code=code.replace('docs/tenis/','tenis/').replace('docs/tiro-audio/','tiro-audio/').replace('requestAnimationFrame(frame);\n}',`
 const snapTime=()=>clock-av.runStart;
 function syncFrame(cam,cut=true){
  S.cam=cam;camCut=cut?1:0;cameraUpdate(1/60);camera.updateMatrixWorld();

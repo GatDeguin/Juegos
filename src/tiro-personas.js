@@ -67,7 +67,7 @@ export const studs=new T.MeshStandardMaterial({color:0xe6edf3,metalness:.18,roug
 
 class Surface {
  constructor(){
-  this.v=[];this.w=[];this.b=[];this.u=[];this.c=[];this.groups=Array.from({length:11},()=>[])
+  this.v=[];this.w=[];this.b=[];this.u=[];this.c=[];this.groups=Array.from({length:12},()=>[])
   this.close=[];this.open=[];this.squint=[]
  }
  vertex(p,b,w,u,v,col=[1,1,1],m=null){
@@ -123,6 +123,13 @@ const tint=(a,t)=>a.map((v,i)=>clamp((v/[214,159,129][i])**2.05*t,.11,1.6))
 export function athlete(B,opt){
  const {remap,axis}=limbMap(B),body=new Surface(),head=new Surface(),chest=new Surface()
  const variant=opt.variant||0,g=opt.g||1,thin=variant%3*.012
+ const arms=['l','r'].map(key=>({
+  root:B[key+'s'],axis:B[key+'e'].clone().sub(B[key+'s']).normalize()
+ }))
+ // Volumen de tórax, talla de camiseta y desarrollo de la pierna
+ // se controlan por separado. Se conservan los centros de giro del esqueleto.
+ const thorax=[1.04,1.08,.961,1.09,1.016,.99,1.058,.975,1][variant]
+ const build=[1.08,.98,1.02,1.13,.93,1.05,1.1,.99,.96][variant]
  const faceUV=[],digits=[]
  const blue=[.06,.38,.65],white=[.87,.92,.96]
  function mapped(p,b){
@@ -204,10 +211,25 @@ export function athlete(B,opt){
      v.x-=Math.sign(src.x)*(.021*ear+.0074*fade)
      v.y+=.009*ear+.0021*fade*sin(217*z+variant)+.00071*sin(532*x+187*z)
      v.z+=.004*fade*sin((y-1.69)*63+variant*.3)
+     // Cresta, rulos cortos, raya al costado o barrido hacia atrás.
+     const crown=smooth(y,1.739,1.802)
+     const curls=(sin(281*src.x+sin(271*z))+sin(z*247-109*src.x)+.55*cos(541*src.x+437*z))
+     if(variant===2||variant===5){
+      const curl=(variant===2?.006:.011)*crown
+      v.y+=curl*(1+.32*curls)
+      v.x+=curl*.48*Math.sign(src.x)*temple
+      v.z+=curl*(.41+.21*curls)
+     }else if(variant===3||variant===0||variant===6){
+      const sweep=(variant===3?-1:1),part=exp(-(((src.x+.037*sweep)/.008)**2))
+      const pompadour=crown*smooth(-z,.016,.135)
+      v.x+=sweep*(.016*crown+.005*pompadour)
+      v.y+=.014*pompadour-.009*part*crown+.0021*sin(291*z+87*src.x)*crown
+      v.z+=.019*crown
+     }else v.y-=crown*(.002+.004*(variant%3))
      const shade=.28+.38*rgb[0]/58+.16*sin(x*1080+z*370)+.39*fade
      const cutBack=smooth(-z,.039,.07)*temple*(1-smooth(y,1.708,1.778))
      v.z+=cutBack*.007;v.y-=cutBack*.004
-     const lift=1+cutBack*1.9
+     const lift=(1+cutBack*1.9)*(1+.106*curls*crown)
      tone=[shade*lift,shade*lift,shade*lift];u=src.x*2+src.z*1.25;vt=y*.4+src.z
     }
     if(name==='eyes'){mat=8;v.z+=.0018;v.y-=.00049;u=.5+(src.x-Math.sign(src.x)*.0304)/.0315;vt=.5+(y-1.718)/.031}
@@ -221,7 +243,15 @@ export function athlete(B,opt){
      v.x=side*.1+(v.x-side*.1)*shrink;v.z*=shrink
     }
     // El brazo elevado expone la cara inferior de la axila y la clavícula.
-    if((opt.long&&x>.108)||(y>1.274&&x>.087&&x<.219)){
+    // Contener el deltoide bajo la costura durante el braceo y el salto.
+    const arm=arms[Number(src.x>0)],offset=v.clone().sub(arm.root)
+    const axial=offset.dot(arm.axis),hem=.193+.012*(variant%3)
+    const under=abs(v.x)>.137&&axial>-.061&&axial<hem-.009
+    if(under){
+     const radial=offset.addScaledVector(arm.axis,-axial),len=radial.length()
+     if(len>.046)v.addScaledVector(radial,-(1-.046/len)*.74*smooth(hem-axial,.01,.057))
+    }
+    if(under||(opt.long&&x>.108)||(y>1.274&&x>.087&&x<.219)){
      mat=1;tone=[.89,.91,.9]
     }
    }else if(jersey){
@@ -229,6 +259,11 @@ export function athlete(B,opt){
     const tensionLine=abs(src.x)*(.4+.31*sin(variant))-.06*sin(17*src.x+variant)
     const wave=.0061*sin(62*(y+tensionLine)+variant)*sin(33*src.x-8*y)+.0019*cos(117*y+50*z+tensionLine*35)+.0012*cos(71*y-35*src.x+variant)
     const sleeve=dominant===9||dominant===13,edge=smooth(1.3-y,.04,.25)
+    const chestLoad=exp(-(((y-1.354)/.139)**2))*(1-smooth(x,.154,.228))
+    const waist=exp(-(((y-1.142)/.114)**2))
+    const rib=sin(66*y+17*x+sin(28*z+variant))*smooth(x,.093,.152)
+    v.x*=1+chestLoad*(thorax-1)-.049*waist
+    v.z+=chestLoad*(Math.sign(v.z)*(.003+.057*(thorax-1))+.0016*rib)
     v.z*=1.055+.071*edge;v.x*=sleeve?.991:1.023;v.z+=wave*.74;v.y+=wave*.43
     const tension=smooth(y,1.012,1.082)*(1-smooth(y,1.31,1.47))
     v.z+=.003*sin(y*68+17*src.x+sin(31*src.x+variant))*tension
@@ -403,6 +438,12 @@ export function athlete(B,opt){
     const a=i*2*PI/n,knee=exp(-(((y-.485)/.038)**2)),wide=1+.029*((variant%4)-1)
     const enter=smooth(y,.569,.677)
     const q=V(x+.009*s*enter+sin(a)*w*wide*(1-.34*enter)+.004*s*knee,y,z-.011*enter+cos(a)*d*(1-.42*enter)-.005*knee*Math.max(-cos(a),0)**5)
+    // Vasto interno, vasto externo y tendón sobre la rótula.
+    const medial=exp(-(((y-.546)/.042)**2))*smooth(-s*sin(a),.14,.93)
+    const quad=exp(-(((y-.596)/.067)**2))*smooth(-cos(a),.07,.89)
+    const outer=exp(-(((y-.593)/.076)**2))*smooth(s*sin(a),.05,.86)
+    const fiber=(.006*medial+.007*outer+.005*quad)*build
+    q.x+=fiber*sin(a);q.z+=fiber*cos(a)
     q.x+=s*(.004*exp(-(((y-.514)/.019)**2))-.004*knee*cos(a)**2)
     const cap=exp(-(((y-.483)/.031)**2))*smooth(-cos(a),.38,.97)
     q.z-=.009*cap+.0026*knee*sin(2*a+.72*s)
@@ -410,6 +451,9 @@ export function athlete(B,opt){
     q.z+=.0045*exp(-(((y-.486)/.023)**2))*smooth(cos(a),.23,.92)
     const shade=(.74+.088*knee+.103*cos(a*2+y*28)+.064*sin(a*4+y*58+variant))*(1-.42*smooth(y,.584,.679))
     const k=body.vertex(q,[shin-1,shin,0,0],[t,1-t,0,0],i/n,y*3,[shade,shade*(1-.102*knee),shade*(1-.096*knee)])
+    const flex=s<0?body.close:body.open
+    flex[3*k]=.59*fiber*sin(a)
+    flex[3*k+2]=.68*fiber*cos(a)-.0019*cap
     if(j){const e=k+(i===n-1?1-n:1);body.groups[3].push(k-n,e-n,k,e-n,e,k)}
    }
   })
@@ -441,11 +485,17 @@ export function athlete(B,opt){
     const r=rib+pressure*tension*(.00098*fold+.00081*ridge)*(.32+loose)+.00049*sin(2*a+phase+64*y)*smooth(y,.19,.28)*(1-band)
     const slack=(1-loose*.36)*tension*.986
     const q=V(x+(w+r+(.037+.062*(y-.11)-w)*slack)*sin(a),height,z+(d+r+(.041+.07*(y-.11)-d)*slack)*cos(a)-.008*shinPad)
+    const calf=exp(-(((y-.319-.016*s*sin(a))/.064)**2))*smooth(cos(a),-.27,.78)
+    const shape=calf*(.008+.062*(build-1)+.0014*cos(3*a))+.0021*shinPad
+    q.x+=shape*sin(a)
+    q.z+=shape*cos(a)
     const value=(.94+.06*cos(5*a+y*38+phase)+.032*fold*tension*pressure)*(j===21?.48:j===24?.77:j===28?.52:1)
     const ink=(j===24||j===25)?[.26,.34,.46]:[1,1,1]
     const k=body.vertex(q,[shin,0,0,0],[1,0,0,0],i/columns,y*3,ink.map(c=>c*value),s<0?
       [[.00098*ridge*sin(a)*tension,-.004*tension,.00098*ridge*cos(a)*tension]]:
       [null,[.00098*ridge*sin(a)*tension,-.004*tension,.00098*ridge*cos(a)*tension]])
+    const flex=s<0?body.close:body.open
+    flex[k*3+2]+=.0039*calf
     if(j){const e=k+(i===columns-1?1-columns:1);body.groups[4].push(k-columns,e-columns,k,e-columns,e,k)}
    }
   }
@@ -558,8 +608,23 @@ export function athlete(B,opt){
    const p=base.clone().addScaledVector(along,u+.0024*cos(4*a)).addScaledVector(across,sin(a)*radius).addScaledVector(back,cos(a)*radius*1.075)
    p.x-=s*.027*(1-smooth(u,.014,.14));p.y-=.015*(1-smooth(u,.018,.122))+.006*smooth(u,.12,.193)
    const c=sat*(.89+19*wrinkle+.129*sin(a)*s)
-   const k=chest.vertex(p,[idx,1,0,0],[amount,1-amount,0,0],i/n,j*.063,[c,c,c])
+   const stripe=j===3||j===5
+   const color=stripe?[c*1.21,c*1.22,c*1.23]:[c,c,c]
+   const k=chest.vertex(p,[idx,1,0,0],[amount,1-amount,0,0],i/n,j*.063,color)
    if(j){const e=k+(i===n-1?1-n:1);chest.groups[1].push(k-n,e-n,k,e-n,e,k)}
+  }
+  // La banda de la manga comparte curvas y pesos con la tela de debajo.
+  if(s===-1){
+   const start=chest.v.length/3-rows.length*n
+   for(let j=0;j<5;j++)for(let i=0;i<=n;i++){
+    const a=i*2*PI/n,k0=start+(3+j)*n+i%n,amount=chest.w[4*k0]
+    const p=V().fromArray(chest.v,3*k0),edge=j===0||j===4
+    const offset=edge?.0019:.0031
+    p.addScaledVector(across,sin(a)*offset).addScaledVector(back,cos(a)*offset)
+    const ink=edge?.58:.98+.077*sin(12*a+4*j)
+    const k=chest.vertex(p,[idx,1,0,0],[amount,1-amount,0,0],i/n,j/4,[ink,ink,ink])
+    if(j&&i)chest.groups[11].push(k-n-2,k-n-1,k-1,k-n-1,k,k-1)
+   }
   }
  }
  // Cuello acanalado cerrado. Sus vértices acompañan el giro de los hombros.
@@ -582,18 +647,21 @@ export function athlete(B,opt){
  }
  const mesh=chest.done()
  mesh.morphTargetsRelative=true
- const fold=[],breath=[],settle=[]
+ const fold=[],breath=[],settle=[],diagonal=[]
  for(let i=0;i<chest.v.length;i+=3){
   const [x,y,z]=chest.v.slice(i,i+3),t=exp(-((y-1.07)**2)/.019)+.67*exp(-((y-1.35)**2)/.009)*smooth(abs(x),.14,.22)
   const air=exp(-((y-1.31)**2)/.027-((x/.187)**4))
   const side=smooth(abs(x),.081,.155)*(1-smooth(abs(x),.191,.251))
   const loose=side*exp(-(((y-1.235)/.216)**2))
+  const diagonalTension=sin(73*y+49*x+variant+sin(20*x))*loose
+  diagonal.push(.0052*diagonalTension,.008*loose*Math.sign(x),.0071*diagonalTension*Math.sign(z))
   settle.push(.046*loose,.002*loose*sin(54*y),.005*loose*cos(32*y))
   breath.push(.013*x*air,.003*air,.005*Math.sign(z)*air)
   fold.push(.002*sin(42*y)*t,.0015*t*cos(41*x),.010*t*sin(65*y+23*x+variant+cos(14*x))+.005*sin(38*y+42*abs(x))*smooth(y,1.15,1.36)*smooth(abs(x),.08,.213))
  }
  mesh.morphAttributes.position=[new T.Float32BufferAttribute(fold,3),new T.Float32BufferAttribute(breath,3)]
  if(opt.glove)mesh.morphAttributes.position.push(new T.Float32BufferAttribute(settle,3))
+ mesh.morphAttributes.position.push(new T.Float32BufferAttribute(diagonal,3))
  refineFace(head,faceUV)
  const cranial=head.done(true),uvFace=new Float32Array(3*cranial.attributes.position.count)
  faceUV.forEach((p,i)=>uvFace.set(p,i*3))

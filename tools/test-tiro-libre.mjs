@@ -152,7 +152,7 @@ export async function testFreeKick(p,fixture){
   assert.equal(data.foot,'L')
   assert.deepEqual(data.kick,[0,0,22])
   assert.equal(data.wind[0],-5.5)
-  assert.equal(data.version,'3.13.0')
+  assert.equal(data.version,'3.14.0')
   assert.equal(data.massGrams,430)
   assert.equal(data.pressureBar,.85)
   assert.equal(data.shutter,1/1250)

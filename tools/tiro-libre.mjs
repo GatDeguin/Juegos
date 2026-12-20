@@ -10,6 +10,7 @@ export function buildFreeKick(options){
     .replace(/<link rel="preconnect"[\s\S]*?<link [^>]*rel="stylesheet">/,'<!--FONTS-->')
     .replace(/<script type="importmap">.*?<\/script>/,'')
   const code=html.slice(start+marker.length,end)
+    .replace(/^const audioFile=.*;$/m,"const audioFile=name=>asset('tiro-audio/'+name);")
     .replace(/^const stadiumFile=.*;$/m,"const stadiumFile=name=>asset('tenis/'+name);")
     .replace(/^const (?:MP|MODEL)=.*;$/gm,'')
     .replace(/const vision=await import\([^;]+;const fs=await vision\.FilesetResolver\.forVisionTasks\([^;]+;/,
@@ -22,7 +23,7 @@ export function buildFreeKick(options){
     'metal_plate_diff_1k.jpg','metal_plate_rough_1k.jpg','metal_plate_nor_gl_1k.jpg',
     'concrete_wall_008_rough_1k.jpg','corrugated_iron_02_diff_1k.jpg','corrugated_iron_02_rough_1k.jpg',
     'concrete_wall_008_diff_1k.jpg','concrete_wall_008_nor_gl_1k.jpg','corrugated_iron_02_nor_gl_1k.jpg']
-  buildSport({...options,name:'tiro-libre.html',portable:'Tiro-Libre-Offline.html',extras:extras.map(f=>'tenis/'+f),
+  buildSport({...options,name:'tiro-libre.html',portable:'Tiro-Libre-Offline.html',extras:extras.map(f=>'tenis/'+f).concat(['contactos.wav','gol.mp3','tribuna.mp3'].map(f=>'tiro-audio/'+f)),
     fonts:[['Barlow',[500,700]],['Barlow Condensed',[600,800]]],
     head,code,tail:html.slice(end)})
 }
