@@ -264,7 +264,7 @@ for(const key of data.substeps){
 assert.equal(data.open.length,10)
 for(const g of data.palms)assert.ok(g.forward>.56&&g.up>.04&&g.inside>0,JSON.stringify(g))
 assert.ok(data.closed.every((length,i)=>length>0&&length<data.open[i]),JSON.stringify([data.open,data.closed]))
-assert.equal(data.shots.length,216)
+assert.equal(data.shots.length,378)
 for(const s of data.shots){
  assert.equal(s.state,'flight')
  assert.ok(s.studsMin_mm>=-4&&s.studsMin_mm<=3,JSON.stringify(s))
@@ -287,5 +287,5 @@ for(const track of data.cameras){
   assert.ok(center.every(k=>Math.min(k,1-k)-radius>=.05))
  }
 }
-console.log('Tiro Libre · 216 contactos, 4 frecuencias, 90 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
+console.log('Tiro Libre · 378 contactos, 4 frecuencias, 90 encuadres, sombra, repetición, posición y articulación de los guantes correctos')
 }finally{await browser.close();serve.close()}

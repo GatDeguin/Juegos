@@ -39,8 +39,33 @@ const code=src.split('<script type="module">')[1].split('</script>')[0].replace(
   }
   return [match.rows.length,launched,handoff,match.current,state]
  },
+ sampleFoot(side,turn,action){
+  this.start('penal');setMode('cam');S.strike='empeine';S.autoFoot=action!=='manual'
+  const t=performance.now()+1400,sign=side==='R'?1:-1,ankle=sign===1?28:27
+  const lm=Array.from({length:33},()=>({x:.5,y:.6,visibility:.99}))
+  lm[0].y=.16;lm[11].y=lm[12].y=.29;lm[15].y=.3;lm[27].y=lm[28].y=.94
+  lm[27].x=.55;lm[28].x=.45
+  const world=lm.map(()=>({x:0,y:0,z:0}))
+  const origin=avatar.J.pel.clone()
+  for(const [key,i] of Object.entries(IDX)){
+   const pt=avatar.J[key].clone().sub(origin)
+   world[i]={x:-pt.x,y:-pt.y,z:pt.z}
+  }
+  for(const a of [27,28]){
+   const x=a===28?-.14:.14
+   world[a]={x,y:.84,z:0};world[a+2]={x,y:.89,z:.056}
+   world[a+4]={x:x-.14*sign*turn,y:.89,z:-.114}
+  }
+  if(action==='hidden')lm[ankle+4].visibility=.22
+  for(let j=0;j<12;j++)onPose(lm,world,t+j*33)
+  lm[ankle].y=.68
+  if(action==='both')lm[ankle===28?27:28].y=.68
+  for(let j=12;j<22;j++)onPose(lm,world,t+j*33)
+  return {state,kind:lastKick?.kind,foot:lastKick?.foot,w:ball.w.y,contact:av.offset?.length(),
+   reliable:lastKick?.gesture?.reliable,hits:ball.events?.filter(e=>e.label==='Golpe').length}
+ },
  deliver(x,y,power){aimX=x;aimY=y;startRunup(power,0,0,1)},
- get sim(){return {avatar,match,delivery,ball,play,S,shot,field,flags,ballG,THREE,R}},
+ get sim(){return {kp,avatar,match,delivery,ball,play,S,shot,field,flags,ballG,THREE,R}},
  }
 }`)
 const out=buildSync({stdin:{contents:code,resolveDir:process.cwd()},alias:{three:'three-tenis'},format:'esm',bundle:true,write:false,charset:'utf8'}).outputFiles[0].text
@@ -126,6 +151,39 @@ console.log('Turnos, 14 jugadas, revancha y centro fuera del alcance OK')
 
 assert.deepEqual(await p.evaluate(()=>game.camTest()),[6,true,true,1,'aim'])
 console.log('Seis perfiles, patada con puntos sintéticos y relevo levantando las manos OK')
+const decisions=await p.evaluate(()=>{
+ const runs=[]
+ for(const [x,y] of [[-2.25,1.7],[0,.32],[.6,1.34],[2.8,1.2]]){
+  game.start('larga');game.kick(x,y,.81)
+  const modes=new Set(),roles=new Set()
+  for(let i=0;i<95&&game.info().state==='flight';i++){
+   game.tick()
+   const {kp,field}=game.sim
+   modes.add(kp.mode)
+   for(const o of field)roles.add(o.role)
+  }
+  runs.push({reads:game.sim.kp.reads,modes:[...modes],roles:[...roles]})
+ }
+ return runs
+})
+assert.ok(decisions.some(s=>s.reads>=3&&s.modes.includes('track')),JSON.stringify(decisions))
+assert.ok(decisions.some(s=>s.modes.some(m=>['jump','set','collapse','dive'].includes(m))))
+for(const role of ['primer palo','segundo palo','marca','cobertura'])assert.ok(decisions.some(s=>s.roles.includes(role)),role)
+const feet=await p.evaluate(()=>['L','R'].flatMap(s=>[
+ game.sampleFoot(s,1),game.sampleFoot(s,-1),game.sampleFoot(s,-1,'hidden'),
+ game.sampleFoot(s,1,'manual'),game.sampleFoot(s,1,'both')]))
+for(const [i,r] of feet.entries()){
+ const j=i%5
+ if(j===4){assert.equal(r.state,'aim');continue}
+ assert.equal(r.state,'flight',JSON.stringify(r))
+ assert.equal(r.foot,i<5?'L':'R')
+ assert.equal(r.kind,['interior','exterior','empeine','empeine'][j])
+ assert.equal(r.reliable,j!==2)
+ assert.equal(r.hits,1)
+ assert.ok(Number.isFinite(r.contact)&&r.contact<.2,JSON.stringify(r))
+ if(j<2)assert.equal(Math.sign(r.w),(i<5?-1:1)*(j?-1:1))
+}
+console.log('Lecturas sucesivas, apoyos, marcas y 10 secuencias de ambos pies con oclusión, salto y modo manual OK')
 // El compañero debe tocar con la superficie animada que corresponde al
 // remate. Volver al inicio conserva la semilla y limpia los cambios de vestuario.
 await p.reload()

@@ -89,11 +89,11 @@ assert.ok(!catchable({...save,part:'arm'},gloveCenter,contact,14,0))
 assert.ok(!catchable({...save,vn:15},gloveCenter,contact,18,1))
 assert.ok(!catchable(save,gloveCenter,V(-.24,1,.26),14,0))
 let runs=0
-for(const kind of ['empeine','interior','rasante','caida'])for(const wetness of [0,1])for(const px of [-7,0,7])for(const curve of [-.63,.63]){
+for(const kind of ['empeine','interior','rasante','caida','exterior','picada','nudillos'])for(const wetness of [0,1])for(const px of [-7,0,7])for(const curve of [-.63,.63]){
   const p=V(px,R,23)
   wet.value=wetness
   const shot=strikePlan(p,2.19,1.42,.81,curve,.14,kind),{yaw,pitch,speed,top}=shot
-  const vel=dirV(yaw,pitch,speed),omega=spinFor(vel.clone().normalize(),shot.curve,top,pitch,speed),track=[]
+  const vel=dirV(yaw,pitch,speed),omega=spinFor(vel.clone().normalize(),shot.curve,top,pitch,speed,shot.kn),track=[]
   const predicted=fly(p,vel,omega,-R,0,track)
   assert.ok(predicted,kind)
   if(kind==='rasante')assert.ok(Math.max(...track.map(t=>t.y))<.24,'altura de la rasante')
@@ -110,7 +110,7 @@ for(const kind of ['empeine','interior','rasante','caida'])for(const wetness of 
   assert.ok(ball.events.every((e,i)=>i===0||e.time>=ball.events[i-1].time))
   runs++
 }
-console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con cuatro técnicas en seco y húmedo')
+console.log('Tiro Libre OK · recepción a dos manos y',runs,'vuelos con siete técnicas en seco y húmedo')
 console.log('Tiro Libre OK · efecto, viento, guía y vuelo, giro, red, césped, palos, travesaño y línea de gol')
 // El segmento roza el tubo aunque las dos muestras estén fuera de su radio.
 for(const vertical of [true,false])for(const sign of [-1,1]){
@@ -250,11 +250,11 @@ for(const grams of [410,430,450])for(const bar of [.65,.85,1.05]){
  const up=V(0,-6,0)
  advanceBall(V(0,R,9),up,V(),0,h,0,null,false,false)
  profiles.push({grams,bar,impulse,drag,rebound:up.y,speed:shotSpeed(.8,0,0)})
- for(const kind of ['empeine','interior','caida','rasante']){
+ for(const kind of ['empeine','interior','caida','rasante','exterior','picada','nudillos']){
   let prev=0
   for(const power of [.08,.26,.48,.63,.8,1]){
    const a=strikePlan(start,1.6,1.55,power,.43,.2,kind)
-   const vel=dirV(a.yaw,a.pitch,a.speed),spin=spinFor(vel.clone().normalize(),a.curve,a.top,a.pitch,a.speed)
+   const vel=dirV(a.yaw,a.pitch,a.speed),spin=spinFor(vel.clone().normalize(),a.curve,a.top,a.pitch,a.speed,a.kn)
    assert.ok(a.speed>prev&&a.speed<37&&a.pitch<.48,JSON.stringify(a))
    prev=a.speed
    const dots=[],target=fly(start,vel,spin,-R,0,dots)
@@ -320,3 +320,24 @@ const flatV=dirV(flat.yaw,flat.pitch,flat.speed)
 const flatW=spinFor(flatV.clone().normalize(),flat.curve,flat.top,flat.pitch,flat.speed,flat.kn)
 assert.ok(flat.kn&&flatW.length()<.5)
 assert.ok(fly(start,flatV,flatW,-R).p.distanceTo(V(1.4,1.88,-R))<.03,'la puntería debe usar el giro reducido')
+
+// Comparar el vuelo real con la misma mira, usando ambos perfiles y caras.
+function byFoot(kind,sign,assist=false,lock=1){
+ const kick=strikePlan(start,0,1.65,.83,0,0,kind,sign,lock,assist)
+ const {yaw,pitch,curve,top,speed,kn}=kick
+ const v=dirV(yaw,pitch,speed),w=spinFor(v.clone().normalize(),curve,top,pitch,speed,kn)
+ return {x:fly(start,v,w,-R).p.x,w,speed,pitch}
+}
+for(const sign of [-1,1]){
+ const inside=byFoot('interior',sign),outside=byFoot('exterior',sign)
+ assert.ok(inside.w.y*sign>5&&outside.w.y*sign< -5)
+ assert.ok(inside.x*sign<-.2&&outside.x*sign>.2,JSON.stringify([inside,outside]))
+ assert.ok(Math.abs(byFoot('interior',sign,true).x)<.035)
+ assert.ok(Math.abs(byFoot('exterior',sign,true).x)<.035)
+ assert.ok(inside.speed>byFoot('interior',sign,false,.62).speed)
+ assert.ok(byFoot('picada',sign).w.x>0&&byFoot('caida',sign).w.x<0)
+ wet.value=1
+ assert.ok(byFoot('interior',sign).w.length()<inside.w.length())
+ wet.value=0
+}
+console.log('Tiro Libre OK · interior y exterior opuestos, compensación de comba, apoyo, humedad y giro vertical')

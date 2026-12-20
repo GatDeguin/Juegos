@@ -35,7 +35,7 @@ export function matchFrame(type,aspect,shot,runner,ball,post){
  // Ubicar la lente dentro de la valla y cambiar de plano al llegar el centro.
  const span=T.MathUtils.clamp((aspect-.56)/1.22,0,1)
  const side=Math.sign(base.x)||1
- const wide=Math.abs(base.x)>13&&base.z<21
+ const wide=Math.abs(base.x)>13
  const nearBox=wide&&ball.distanceTo(base)>5&&Math.abs(ball.x)<12
  const sideView=wide&&!nearBox
  const position=behind

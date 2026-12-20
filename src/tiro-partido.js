@@ -46,7 +46,7 @@ export function situation(play,index){
 // Un tiro de cada participante por fecha. Sólo se avanza tras cerrar la repetición.
 export class Match{
  constructor(profiles){
-  this.rows=profiles.map(p=>({profile:p,points:0,goals:0,streak:0,log:[]}))
+  this.rows=profiles.map(p=>({profile:p,points:0,goals:0,streak:0,log:[],history:[]}))
   this.current=0
   this.round=1
   this.layout=null
@@ -108,9 +108,9 @@ export function lobby(S,{save,preview,ground,changeMode}){
    pase:'Desde la línea de fondo, buscá al delantero con un pase bajo para que defina de primera.',
    centro:'Poné la pelota en la carrera del delantero. Puede cabecear o definir de pie.',
    penal:'Desde los once metros, mano a mano con el arquero.',
-   libre:'Superá la barrera. En Ajustes podés practicar una posición o jugar a la precisión.',
-   lateral:'Probá una comba por afuera de la barrera de dos.',
-   larga:'Con cinco en la barrera, elegí bien la potencia.'
+   libre:'Leé la barrera. En Ajustes podés practicar 12 faltas desde ambos perfiles.',
+   lateral:'Seis posiciones sobre la banda. Probá el exterior para sorprender al primer palo.',
+   larga:'Seis posiciones de larga distancia. Probá la caída rápida para superar la barrera.'
   })[S.play]
   title()
  }
