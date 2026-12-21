@@ -331,6 +331,18 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 
 nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp);background-size:cover;background-position:48% 62%}
+nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);background-size:cover;background-position:86% 50%}
+ [data-style=orbit] nav a[data-bike] .art{height:118%;background-position:90% 22%}
+@media(min-aspect-ratio:6/5) and (orientation:landscape){
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)){grid-template-columns:repeat(12,minmax(0,1fr))}
+ html:not([data-style=orbit]) nav a:first-child:nth-last-child(11){grid-column:2/span 2}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) h2{font-size:min(1.72vw,2.78svh,40px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) a:nth-child(7) h2{font-size:min(1.45vw,2.36svh,34px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) .copy p{font-size:min(.75vw,1.26svh,18px)}
+ [data-style=orbit] nav:has(a:nth-child(11)){grid-template-rows:repeat(6,1fr)}
+ [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
+ [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
+}
 </style>
 </head>
 <body>
@@ -459,6 +471,12 @@ nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp)
    <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:10" data-story="Bajá por los techos de Praga y saltá sobre el tranvía con tu bici.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">11</span>
+   <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -557,6 +575,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
+ spot.toggleAttribute('data-bike',card.hasAttribute('data-bike'))
  spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
  spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -733,6 +752,22 @@ function signature(){
     line(x+dx*lead,y+dy*lead,x+dx*(lead+.48),y+dy*(lead+.48),thickness<2?'#fff':b.shadowColor,thickness)
    }
    sparks(x,y,t,w*.16,b.shadowColor,10)
+  }else if(cards[game].hasAttribute('data-bike')){
+   const px=u=>w*(.05+.9*u),py=u=>h*(.61-.28*4*u*(1-u))
+   for(let i=1;i<20&&t>i*.012;i++){
+    const u=t-i*.012
+    dot(px(u),py(u),w*.009*(1-i/20),accent)
+   }
+   b.save();b.translate(px(t),py(t));b.rotate((t-.5)*1.35)
+   const r=w*.045
+   b.lineWidth=2;b.strokeStyle='#fff'
+   for(const side of [-1,1]){
+    b.beginPath();b.arc(1.55*r*side,0,r,0,2*Math.PI);b.stroke()
+    line(side*1.55*r,0,side*.81*r,-1.42*r,accent,2)
+    line(0,0,side*.81*r,-1.42*r,accent,2)
+   }
+   line(-1.55*r,0,0,0,accent,2);line(-.81*r,-1.42*r,.81*r,-1.42*r,accent,2)
+   b.restore()
   }else if(cards[game].hasAttribute('data-wings')){
    b.save();b.translate(w*(.14+.72*t),h*(.1+.55*t));b.rotate(.18+.32*Math.sin(t*6));b.fillStyle=accent
    b.beginPath();b.moveTo(-w*.16,0);b.lineTo(0,w*.065);b.lineTo(w*.16,0);b.lineTo(0,w*.155);b.fill();b.restore()

@@ -31,7 +31,7 @@ const theme=async(p,s)=>{
 const active=p=>p.locator('nav .active h2').textContent()
 async function verify(p,file){
   const names=await p.locator('nav a').evaluateAll(links=>links.map(a=>a.getAttribute('href')))
-  assert.equal(new Set(names).size,10)
+  assert.equal(new Set(names).size,11)
   for(const name of names)assert.ok(existsSync(new URL(name,pathToFileURL(file))),name)
   const loaded=await p.evaluate(async()=>{
     const img=new Image(),css=getComputedStyle(document.querySelector('nav .art')).backgroundImage
@@ -40,7 +40,7 @@ async function verify(p,file){
   })
   assert.ok(loaded)
   await p.keyboard.press('ArrowLeft')
-  assert.equal(await active(p),'Rasante')
+  assert.equal(await active(p),'Desnivel')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowDown')
   assert.equal(await active(p),'Golf Serrano')
@@ -95,6 +95,12 @@ async function verify(p,file){
   assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
   assert.ok(await p.evaluate(()=>document.getAnimations().length===0))
   await p.keyboard.press('End')
+  assert.equal(await active(p),'Desnivel')
+  await p.keyboard.press('Enter')
+  await p.waitForURL(file==='Jugar.html'?'**/Desnivel-Offline.html':'**/Desnivel.html')
+  await p.click('a.brand')
+  await p.waitForURL(pathToFileURL(file).href)
+  await p.keyboard.press('0')
   assert.equal(await active(p),'Rasante')
   await p.keyboard.press('Enter')
   await p.waitForURL(file==='Jugar.html'?'**/Rasante-Offline.html':'**/Rasante.html')
@@ -122,5 +128,5 @@ try{
   await mobile.waitForURL('**/Pulso.html')
   await mobile.close()
   assert.deepEqual(failures,[])
-  console.log('Biblioteca, diez enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
+  console.log('Biblioteca, once enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
 }finally{await browser.close()}

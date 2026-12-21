@@ -20,6 +20,7 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Esgrima](https://gatdeguin.github.io/Juegos/esgrima.html) | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
 | [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
 | [RASANTE](https://gatdeguin.github.io/Juegos/Rasante.html) | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
+| [Desnivel](https://gatdeguin.github.io/Juegos/Desnivel.html) | Downhill contrarreloj por Praga en primera o tercera persona. | Girá con los puños, agachate para acelerar, echá el torso atrás para frenar y saltá para despegar. También podés usar las flechas y Espacio. |
 
 ## RASANTE
 
@@ -41,6 +42,20 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 - Con **teclado**, girá con ← y →, acelerá con ↑, frená con ↓ y derrapá con Mayús izquierda. Mantené Espacio y soltá para saltar. En el aire usá G para agarrar la tabla y A o D para rotar. V alterna las cámaras y Esc pausa. R rebobina hasta un apoyo seguro y suma tres segundos.
 - Con **mando**, usá la palanca izquierda para doblar, A para cargar y soltar el salto, B para frenar, X para cambiar la cámara, Y para el Indy y la palanca derecha para girar en el aire. En celular usá los botones en pantalla.
 - Al llegar podés compartir el resumen o revisar tu bajada desde cuatro ángulos, avanzar cuadro a cuadro con la barra, cambiar la velocidad y guardar una foto. La repetición reconstruye la trayectoria en memoria. La webcam se procesa en el dispositivo y el video queda fuera de la repetición. El navegador recuerda tus ajustes y tu mejor tiempo por ruta.
+
+## Desnivel
+
+Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam**, aceptá el permiso de video, parate de frente con los pies visibles y sostené un manubrio imaginario un segundo. Levantá ambas manos por encima de los hombros para pasar a la práctica. Bajalas y repetí el gesto para largar. Durante la carrera, el mismo gesto alterna entre POV y tercera persona.
+
+- Para doblar a la derecha, acercá el puño derecho al pecho y estirá el izquierdo. Para doblar a la izquierda, invertí las manos. En modo **Mixto** también podés bajar el puño del lado al que querés ir. En la práctica o la pausa podés elegir solo **Inclinación** o **Profundidad**.
+- Agachate un poco para acelerar y echá el torso hacia atrás para frenar. En posición neutra la bici sigue rodando. Para ajustar un giro o el freno, tocá el botón correspondiente durante la calibración y sostené el gesto hasta que termine la cuenta.
+- Bajá las dos manos por debajo de la cadera un segundo para pausar. Levantalas por encima de los hombros para seguir.
+- Dejá espacio libre alrededor y hacé un salto corto para despegar. En los tejados, ganá velocidad y saltá cuando aparezca el aviso para cruzar sobre el tranvía. También podés tomar el puente de la izquierda. Tras una caída volvés al último control y el reloj sigue corriendo.
+- Con las flechas o WASD manejás la bici. Espacio salta, C cambia de vista, V oculta o muestra la webcam, R reinicia y Esc pausa. En pantalla táctil usá los botones. Si perdés el seguimiento, volvé al encuadre o elegí **Seguir sin cámara**.
+
+El recorrido tiene 1,28 km y 162 m de desnivel en tres sectores. Al llegar, podés comparar tus parciales con tu mejor marca local y volver a ver tu salto más largo desde tres ángulos. La repetición usa el movimiento de la bici. El juego procesa la pose en tu equipo, apaga la webcam al terminar o salir al menú y no guarda el video.
+
+[Ver el antes y después del salto y las pruebas de control](informes/desnivel/RSI2.md).
 
 ## Feria Nocturna
 
@@ -169,7 +184,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los nueve juegos](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **FILO-Offline.html**, **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. También podés abrir **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. Desnivel se compila localmente. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -178,6 +193,8 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 ## Compilar y verificar
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los HTML autónomos del menú y los juegos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+
+`node tools/desnivel.mjs` recompila Desnivel y el menú portátil. `node tools/test-desnivel.mjs` prueba las dos rutas, la física, los gestos, la repetición y las ediciones web y sin conexión con video simulado. Agregá `--physics` para ejecutar solo la simulación y las pruebas de gestos. El código y las [fuentes del arte](src/desnivel/Arte.md) están en `src/desnivel/`.
 
 `Feria_Nocturna.html` y `src/base/esgrima.html` conservan las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. `tools/esgrima.mjs` integra los controles de `src/esgrima-control.mjs` con el brazo, la guarda y la hoja flexible. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly. `esgrima.html` en la raíz y `Esgrima-Offline.html` son idénticos.
 

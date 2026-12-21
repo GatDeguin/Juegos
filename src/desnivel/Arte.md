@@ -1,0 +1,33 @@
+# Arte de Desnivel
+
+La propuesta original conserva la dirección de arte y los prompts de las veinte imágenes conceptuales. La portada (`home.webp` y `docs/desnivel.webp`), el mapa (`map.webp`), la guía (`poses.webp`) y la meta (`finish.webp`) usan el arte base de las tomas 01, 02, 04 y 20, respectivamente. Las imágenes están comprimidas en WebP.
+
+La bicicleta, el ciclista, el circuito, las casas, los puentes y el tranvía son geometría 3D construida en `city.js` y `bike.js`. La madera, las tejas, los indicadores y el reloj se dibujan en Canvas. La interfaz y las cifras de la carrera se generan con HTML y CSS. Three.js renderiza la partida y la repetición.
+
+## Texturas generadas para el circuito
+
+Se usó ImageGen integrado. El árbol y el público tienen fondo transparente. Las siguientes instrucciones se conservan en su idioma original.
+
+### sky.webp
+
+Generate a NEW extremely wide 3:1 panorama matte painting texture for a downhill game. Photographic view FROM the top of the historic hill of PRAGUE looking across the Vltava. Landscape fills the frame from edge to edge. Horizon about 43% down from top of frame. Luminous light blue sky with thin long glowing peach clouds and the sun at the right edge. Lower half is UNINTERRUPTED distant Prague cityscape with red rooftops, copper domes, Gothic cathedral spires, winding Vltava River and arched bridges reflecting golden late afternoon light, distant hills soft atmospheric haze. Rooftops all the way to bottom. Absolutely NO foreground, no railings, no roads or framing, trees in the distance only. Photorealistic detailed saturated warm summer sports game color grade. No text or HUD. Ultra wide 3:1 rectilinear shot.
+
+### facade.webp
+
+Square seamless architectural texture atlas, 2x2 perfectly equal SQUARE panels in contact, no gaps, NO borders. Each quarter is a different highly realistic PHOTOGRAPH of an old ornate Prague baroque apartment building facade, flat frontal orthographic scan, 3 floors high, 3 aligned windows per floor, a wooden double door on ground level, ornate stucco pediments over windows, beautiful detailed cornices and stone base, aged plaster walls, some flower boxes with red geraniums, reflecting windows dark blue. Building colors: top left peach salmon, top right ivory cream, bottom left faded ochre yellow, bottom right pale old mint green. Fill each square perfectly to the edges with only the 3 floors of vertical wall. NO roofs whatsoever, no sky, no sidewalk or street, no people, trees, signs or text, no perspective. Soft even daylight without cast shadows. For UV mapping to 3D game geometry. Authentic european elegance.
+
+### paving.webp
+
+Square perfectly repeating seamless PBR color map for old Prague historic cobblestone street. Perfectly perpendicular straight overhead view. Fill entire image edge-to-edge with about 22 rows of small irregular staggered rectangular granite cobblestone setts of mixed warm sandstone warm grey and charcoal grey, rough worn edges, dark fine gaps, subtle wear and tiny flecks of moss in a few gaps. Mid value. Beautiful tactile photographic material, ambient occlusion. No cast shadows or reflections, no perspective, no objects, no border, flat even lighting, authentic Prague street. Horizontally and vertically tileable.
+
+### stone.webp
+
+Seamless PBR albedo texture material of a vertical old historic Prague sandstone retaining wall, worn warm ochre grey beige stone masonry staggered horizontal blocks with eroded edges, aged dark seams, patches of chipped off tan plaster and subtle moss stains and small ivy tufts here and there, roughly 10 courses tall. Perfectly flat front orthographic square image, detailed full bleed photograph in diffuse daylight, no directional shadows. For 3D game texture mapping. Tileable seamless edges in both axes. No other objects, no borders.
+
+### tree.webp
+
+Photorealistic isolated complete large mature leafy linden park tree cutout for a 3D game. Natural asymmetric wide rounded canopy of dense rich lime and deep olive green leaves, strong late afternoon golden highlights to right, branching grey brown trunk. Slight gaps between leaf clusters to see through. Entire single tree from base of trunk to crown centered in square image with transparent background. No ground or shadow.
+
+### crowd.webp
+
+A photoreal transparent background isolated cutout asset for the crowd at the finish line of a mountain biking race. Wide landscape 3:1 aspect ratio. A single compact row of eleven full length adult European spectators, diverse ages, hairstyles and builds, enthusiastically cheering facing the camera, some clapping, smiling and waving arms overhead, a few recording with phones. Head to feet full bodies standing side by side close together. They wear varied realistic late summer street clothes in sunny muted jewel tones. Natural warm sunlight from the right, detailed faces, high detail. All people completely inside the frame. Only people. No barriers, signs, logos, text, scenery, shadows, no ground or backdrop. Transparent background.
