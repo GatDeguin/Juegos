@@ -17,8 +17,11 @@ export async function makeView(canvas){
  const env=maps[2].clone();env.mapping=T.EquirectangularReflectionMapping
  const rival=makeRival(scene)
  const pilot=makePilot(scene,cam,env),gear=equipment(scene,maps[1])
+ let lite=false
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-6,8,3)
  function resize(mode){
+  lite=mode==='lite'
   const w=canvas.clientWidth,h=canvas.clientHeight
   const scale=Math.min(devicePixelRatio,Math.sqrt((mode==='lite'?750000:2180000)/Math.max(1,w*h)))
   engine.setSize(Math.max(1,w*scale),Math.max(1,h*scale),false)
@@ -34,9 +37,12 @@ export async function makeView(canvas){
   const pov=mode==='pov',front=mode==='front'
   const low=blend(f.s,1780,1890)*(1-blend(f.s,1940,2060))
   const bank=blend(Math.abs(f.roll),.23,.87)
-  const pitch=f.pitch-.108-.072*low-.17*blend(f.s,2020,2090)*(1-blend(f.s,2200,2340))-.065*blend(f.s,1990,2070)*(1-blend(f.s,2250,2400))
+  const dynamic=!front&&mode!=='orbit'&&!fin&&!f.reset&&!reduced.matches&&!stable
+  const rush=dynamic?blend(f.speed,36,68):0
+  const pitch=f.pitch-.108+.044*blend(f.s,1510,1615)*(1-blend(f.s,1656,1695))-.072*low-.17*blend(f.s,2020,2090)*(1-blend(f.s,2200,2340))-.065*blend(f.s,1990,2070)*(1-blend(f.s,2250,2400))
   orient.set(f.pitch,-f.yaw,0,'YXZ')
   cam.fov=(front?56:61)+clamp((f.speed-43)*.22,0,8)
+  cam.fov+=rush*(6.6+f.tuck*3.4)
   if(cam.aspect<1.27)cam.fov+=Math.min(36,(1.27-cam.aspect)*49)
   cam.updateProjectionMatrix()
   if(mode==='orbit'&&options.orbit){
@@ -65,7 +71,7 @@ export async function makeView(canvas){
      offset.multiplyScalar(.85);cam.position.copy(pos).add(offset)
     }
    }
-   cam.rotation.set(pitch,-f.yaw*.61,stable?0:-f.roll*.13,'YXZ')
+   cam.rotation.set(pitch,-f.yaw*.61,stable||reduced.matches?0:-f.roll*.13,'YXZ')
   }
   if(launch&&pov){
    cam.position.set(0,1.58,.41)
@@ -85,7 +91,7 @@ export async function makeView(canvas){
   sun.intensity=2.55-1.19*shade
   rim.intensity=1.68+.94*ice
   sun.position.copy(pos).add(keyOffset);sun.target.position.copy(pos)
-  pilot(f,launch&&pov?'boots':mode);draw(f,cam)
+  pilot(f,launch&&pov?'boots':mode);draw(f,cam,dynamic&&!lite)
   engine.render(scene,cam)
  }
  resize('high')

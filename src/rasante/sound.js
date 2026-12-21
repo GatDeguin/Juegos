@@ -1,6 +1,6 @@
-import {wall,path,clamp,blend} from './flight.mjs'
+import {wall,path,clamp,blend,gap} from './flight.mjs'
 export function air(){
- let ctx,out,wind,echo,pan,near,water,buf
+ let ctx,out,wind,echo,pan,near,water,buf,whistle,pressure,sweep
  function start(){
   if(ctx){ctx.resume();return}
   ctx=new AudioContext()
@@ -12,6 +12,10 @@ export function air(){
   wind=ctx.createBiquadFilter();wind.type='lowpass'
   echo=ctx.createBiquadFilter();echo.type='bandpass';echo.Q.value=4
   near=ctx.createGain();pan=ctx.createStereoPanner()
+  // Broad air hiss over the helmet, pitching down as an obstacle passes.
+  whistle=ctx.createBiquadFilter();whistle.type='bandpass';whistle.Q.value=.84
+  pressure=ctx.createGain();pressure.gain.value=0;sweep=ctx.createStereoPanner()
+  src.connect(whistle).connect(pressure).connect(sweep).connect(out)
   const mist=ctx.createBiquadFilter(),cliff=ctx.createStereoPanner()
   mist.type='bandpass';mist.frequency.value=445;mist.Q.value=.48
   water=ctx.createGain();water.gain.value=0;cliff.pan.value=-.74
@@ -24,11 +28,19 @@ export function air(){
   out.gain.setTargetAtTime(play?.52:0,t,.09)
   if(!play)return
   const h=f.y-path(f.s),L=f.x-wall(f.s,0,h),R=wall(f.s,1,h)-f.x
+  const clearance=s=>gap(f.x+Math.tan(f.yaw)*s,f.y+Math.tan(f.pitch)*s,f.s+s)
+  const closing=clamp((clearance(-5)-clearance(5))*.16,-1,1)
+  const rush=blend(f.speed,30,68),pass=1-blend(f.gap,.45,10)
+  const left=gap(f.x-1.1,f.y,f.s),right=gap(f.x+1.1,f.y,f.s)
+  const side=clamp((left-right)*.43,-1,1)
+  whistle.frequency.setTargetAtTime(1140+1480*rush+pass*(515*closing+270),t,.036)
+  pressure.gain.setTargetAtTime(rush*(.085+.13*f.tuck+.49*pass),t,.039)
+  sweep.pan.setTargetAtTime(side,t,.044)
   water.gain.setTargetAtTime(1.16*blend(f.s,2020,2160)*(1-blend(f.s,2180,2350)),t,.14)
   wind.frequency.setTargetAtTime(95+f.speed**2*.18,t,.08)
   echo.frequency.setTargetAtTime(720+f.speed*22,t,.09)
   near.gain.setTargetAtTime(clamp(1-f.gap/9)*1.28,t,.08)
-  pan.pan.setTargetAtTime(clamp((L-R)*.19,-1,1),t,.07)
+  pan.pan.setTargetAtTime(pass*side+(1-pass)*clamp((L-R)*.19,-1,1),t,.07)
  }
  function note(hit=false){
   if(!ctx)return

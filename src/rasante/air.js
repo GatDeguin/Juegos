@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {slipstream} from './slipstream.js'
 import {rng,clamp,blend,path} from './flight.mjs'
 
 // Sunlit drifting spray and two crests of moving water. All particles are in world space.
 export function atmosphere(scene,tex){
+ const spray=slipstream(scene)
  const rnd=rng(929)
  const mistGeo=new T.BufferGeometry(),flakes=[]
  for(let i=0;i<1300;i++)flakes.push(rnd(),rnd(),rnd())
@@ -75,7 +77,8 @@ export function atmosphere(scene,tex){
  for(const [x,s,y,w,h] of [[14,132,-28,154,65],[-11,257,-36,128,81],[-18,1672,-11,51,38],[-6,1680,-23,56,52],[23,1718,-9,90,15],[-6,2083,-22,108,53],[12,2100,-58,195,90],[-35,2170,-70,185,110],[-31,2170,-41,92,79],[-15,2190,-85,107,74],[45,2434,-40,210,110],[0,3660,-15,171,31],[0,3990,-35,481,125]]){
   const m=new T.Mesh(new T.PlaneGeometry(w,h),cloud);m.position.set(x,path(s)+y,-s);m.renderOrder=5;fog.add(m)
  }
- return f=>{
+ return (f,flow)=>{
+  spray(f,flow)
   time.value=f.t
   origin.value.set(f.x,f.y,-f.s-8)
   intensity.value=clamp((f.speed-10)/50)*(.25+.8*blend(f.s,880,1060)*(1-blend(f.s,2160,2310)))

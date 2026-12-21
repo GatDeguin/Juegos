@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {path,grade,wall,floor,valley,arch,archZ,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
@@ -51,26 +52,8 @@ function skyDome(scene,sky){
  }))
  d.renderOrder=-100;return d
 }
-function rockMaterial(tex,ice=false){
- const mat=new T.MeshStandardMaterial({map:tex,bumpMap:tex,bumpScale:ice?.39:.83,roughness:ice?.54:.68,
-  color:ice?0x8cefea:0xc9c6c2,side:T.DoubleSide,vertexColors:true,flatShading:true,
-  emissiveMap:ice?tex:null,emissive:ice?0x1ca3b1:0,emissiveIntensity:.46})
- mat.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-   vec3 base=texture2D(map,vMapUv).rgb;
-   vec3 grit=texture2D(map,vMapUv*4.723).rgb;
-   diffuseColor.rgb*=base*(.66+grit*1.1);
-   `).replace('#include <fog_fragment>',`
-   #include <fog_fragment>
-   float haze=smoothstep(75.,245.,vFogDepth);
-   gl_FragColor.a=1.-haze;
-   `)
- }
- mat.transparent=true;mat.forceSinglePass=true
- return mat
-}
-function canyon(scene,maps){
- const [ice,cliff]=maps,rock=rockMaterial(cliff),glacier=rockMaterial(ice,true)
+function canyon(scene,maps,flow){
+ const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow)
  const random=rng()
  const pieces=[]
  const add=(start,end,geo,mat)=>{
@@ -89,27 +72,28 @@ function canyon(scene,maps){
     top+=70*(1-blend(s,630,780))
     top=lerp(top,25+q*21+18*sin(.023*s+j),blend(s,2050,2190))
     const cut=blend(s,1500,1610)*(1-blend(s,1730,1800))
-    top=lerp(top,j?44:34,cut)
+    top=lerp(top,(j?44:34)+q*5,cut)
     top=lerp(top,-6+q*7,blend(s,1840,2090)*(1-blend(s,2370,2600)))
     if(!j)top=lerp(top,69,blend(s,2100,2152)*(1-blend(s,2200,2275)))
     top=lerp(top,-16+q*10,blend(s,3400,3680))
     const noise=(sin(s*9.32+h*1.5)+sin(s*1.18+h*4.5))*.25+.5
-    const rough=clamp((abs(h)-8)/40)*(1.4+noise*3.5)
+    const rough=clamp((abs(h)-6)/33)*(1.6+noise*4.8)
     const profile=Math.max(0,h-4)
     const crest=blend(h,7,233)
     const y=(h<=4?h:4+profile/(1+profile/Math.max(1,top-4))+rough*(noise-.5)+Math.min(0,top-4)*crest)-blend(s,3620,3910)*197
     const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085)
+    const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
     const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.21*cos(s*.09+y*.22)+random()*.19,.27,1.24)
     const t=blue?(s*.031+sin(h*.064)*.24):s*.042
     const snow=iceTop*blend(y,11,25)
-    return [x,path(s)+y,-s,t,(path(s)+y+crest*90)*.04,shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    return [x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04,shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
    })
    add(s0,s1,geo,blue?glacier:rock)
   }
   const geo=surface(20,32,(u,v)=>{
    const s=s0+50*v,b=valley(s),x=lerp(b[0]-23,b[1]+23,u)
    const l=.19+random()*.25
-   return [x,floor(s,x,b)-(s>1850&&s<2050?.07:0),-s,x*.045,s*.04,l*.87,l*1.2,l*1.55]
+   return [x,floor(s,x,b)-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
   })
   add(s0,s1,geo,s0>=850&&s0<2050?glacier:rock)
  }
@@ -134,33 +118,34 @@ function canyon(scene,maps){
   const side=tangent.clone().cross(V(0,0,1)).normalize(),cross=tangent.clone().cross(side)
   const a=2*PI*u,rad=r*(.975+.026*sin(a*10+t)+.042*random()+.032*cos(t*6+a*4))
   o.addScaledVector(side,cos(a)*rad).addScaledVector(cross,sin(a)*rad)
-  const l=.55+.6*random()
+  const l=.62+.32*random()
   return [...o.toArray(),u*1.5,t*.255,l,l*1.25,l*1.32]
  })
- const gate=add(1640,1710,geo,glacier);gate.castShadow=true
+ const crystal=stone(ice,true,flow);crystal.flatShading=true
+ const gate=add(1640,1710,geo,crystal);gate.castShadow=true
  return f=>{
   for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-64
  }
 }
 function water(scene,ice){
- const mat=new T.MeshBasicMaterial({color:0x27889b,transparent:true,opacity:.83,side:T.DoubleSide})
+ const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.83,side:T.DoubleSide})
  const ribbon=surface(12,320,(u,v)=>{
   const s=2310+v*1210,b=valley(s),w=lerp(4.8,1.8,blend(s,2900,3460))
-  const x=sin(s*.018)*b[1]*.2+(u-.5)*w
-  return [x,path(s)-b[2]+2.4,-s,u,v]
+  const x=sin(s*.018)*b[1]*.2+sin(s*.058)*1.6+(u-.5)*w*(1+.28*sin(s*.14)+.09*cos(s*.61))
+  const rapids=.64+.26*sin(s*.64+u*5)+.16*cos(s*1.62-u*8)
+  const foam=blend(abs(u-.5),.21,.51)*rapids
+  return [x,path(s)-b[2]+2.4,-s,u,v,.035+.52*foam,.41+.22*rapids+.32*foam,.5+.19*rapids+.28*foam]
  })
  const lake=place(scene,ribbon,mat)
  const refl=new Reflector(new T.PlaneGeometry(71,207),{textureWidth:848,textureHeight:480,color:0x83b8cd,clipBias:.001})
  refl.position.set(0,path(1944)-1.58,-1944)
  refl.rotation.x=-PI/2+Math.atan(grade(1944))
  scene.add(refl)
- const frost=place(scene,new T.PlaneGeometry(71,207),new T.MeshBasicMaterial({map:ice,opacity:.135,transparent:true}))
- frost.rotation.copy(refl.rotation);frost.position.copy(refl.position);frost.position.y+=.008;frost.renderOrder=4
+ mirrorFinish(refl,ice)
  return f=>{
   lake.visible=f.s>2420&&f.s<3340
   mat.opacity=.78*blend(f.s,2420,2620)*(1-blend(f.s,3150,3340))
   refl.visible=f.s>1710&&f.s<2055
-  frost.visible=refl.visible
  }
 }
 function forestLayer(scene,map){
@@ -189,8 +174,11 @@ function forestLayer(scene,map){
 }
 export function terrain(scene,maps){
  const dome=skyDome(scene,maps[2])
- const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
- return (f,cam)=>{
-  dome.material.uniforms.lake.value=blend(f.s,3000,3930);dome.position.copy(cam.position);fx(f);draw(f);river(f);trees(f)
+ const flow={value:V()}
+ const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
+ return (f,cam,motion)=>{
+  const v=motion?f.speed/78:0
+  flow.value.set(v*Math.tan(f.yaw),v*Math.tan(f.pitch),-v)
+  dome.material.uniforms.lake.value=blend(f.s,3000,3930);dome.position.copy(cam.position);fx(f,flow.value);draw(f);river(f);trees(f)
  }
 }

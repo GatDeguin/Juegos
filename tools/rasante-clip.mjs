@@ -4,8 +4,9 @@ import fs from 'node:fs'
 import {seed,dt,start} from '../src/rasante/flight.mjs'
 import {atTime} from '../src/rasante/ghost.mjs'
 const duel=process.argv.includes('--duel')
-const replay=duel||process.argv.includes('--replay')
-const folder=duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
+const revision=process.argv.includes('--rsi4')
+const replay=duel||revision||process.argv.includes('--replay')
+const folder=revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
 const name=folder+'Rasante.mp4'
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
@@ -17,7 +18,7 @@ try{
  await p.waitForSelector('.ready')
  await p.waitForTimeout(500)
  if(replay){
-  const capture=JSON.parse(fs.readFileSync(duel?folder+'duelo.json':'informes/rasante/teclas.json'))
+  const capture=JSON.parse(fs.readFileSync(duel?'qa/rasante/rsi3/duelo.json':'informes/rasante/teclas.json'))
   if(duel)await p.evaluate(track=>window.rival=track,capture.inputs.map((_,i)=>atTime(capture.opponent,i*dt)))
   await p.evaluate(capture=>{
    const g=__flight,{history,f,inputs}=g.current
@@ -87,13 +88,12 @@ try{
   let prev
   for(let i=0;i<360;i++){
    const f=h[k+4*i]
-   const mode=f.s<1643?'chase':f.s<1815?'pov':f.s<1906?'chase':f.s<1975?'front':f.s<2024?'chase':'pov'
-   const shot=window.rival?__flight.highlight(f.s,i/30,true):{mode}
-   view.render(f,shot.mode,true,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
+   const shot=__flight.highlight(f.s,i/30,true)
+   view.render(f,shot.mode,false,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
    const frame=new VideoFrame(world,{timestamp:Math.round(i*1e6/30),duration:33333})
-   enc.encode(frame,{keyFrame:i%60===0||mode!==prev})
+   enc.encode(frame,{keyFrame:i%60===0||shot.mode!==prev})
    frame.close()
-   prev=mode
+   prev=shot.mode
    if(enc.encodeQueueSize>6)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}))
    if(i%24===0)await new Promise(r=>setTimeout(r,0))
   }

@@ -37,6 +37,7 @@ await p.addInitScript(images=>{
 },pics)
 await p.goto((web?'http://127.0.0.1:'+server.address().port+'/Rasante.html':pathToFileURL('Rasante-Offline.html').href)+'?qa=1')
 await p.click('[data-do=ice]');await p.click('[data-do=camera]')
+async function calibrate(){
 for(let i=0;i<3;i++){
  await p.waitForFunction(i=>__flight.current.pose.stage===i+1,i,{timeout:26000})
  console.log('Calibración',i+1)
@@ -44,6 +45,8 @@ for(let i=0;i<3;i++){
  await p.evaluate(g=>window.gesture=g,[1,2,0][i])
 }
 await p.waitForSelector('main.flight',{state:'attached',timeout:12000})
+}
+await calibrate()
 await p.evaluate(()=>window.gesture=2)
 await p.waitForFunction(()=>__flight.current.f.roll>.24)
 await p.screenshot({path:out+'cuerpo-simulado.jpg'})
@@ -57,7 +60,18 @@ assert.equal(await p.evaluate(()=>__flight.current.f.t),tick)
 await p.evaluate(()=>window.gesture=0)
 await p.waitForSelector('main.flight',{state:'attached',timeout:10000})
 await p.keyboard.press('p')
-await p.click('[data-do=switch]')
+const stop=await p.evaluate(()=>__flight.current.f.t)
+await p.click('[data-do=recalibrate]')
+await p.waitForSelector('main.calibrate')
+await p.waitForTimeout(350)
+assert.equal(await p.evaluate(()=>__flight.current.f.t),stop)
+await calibrate()
+await p.keyboard.press('p')
+assert(await p.evaluate(t=>__flight.current.f.t>=t,stop))
+await p.click('[data-do=preview]');await p.click('[data-do=resume]')
+await p.waitForTimeout(1000)
+assert(await p.evaluate(()=>__flight.current.state==='flight'&&performance.now()-__flight.current.pose.time<220))
+await p.keyboard.press('p');await p.click('[data-do=switch]')
 assert(await p.evaluate(()=>!__flight.current.web&&window.feed.getTracks().every(t=>t.readyState==='ended')))
 console.log('OK · 3 imágenes generadas en un stream local, inferencia MediaPipe y pérdida de seguimiento')
 }finally{if(web)server.close();await b.close()}

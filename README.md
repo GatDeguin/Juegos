@@ -37,15 +37,15 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 Elegí **Ojo de Hielo** para probar el arco. Cuando aparezca la bifurcación, inclinate a la derecha para atravesarlo o a la izquierda para rodearlo. Volvé al centro antes del espejo. En **Vuelo completo**, esquivá también la aguja del bosque. El paracaídas se abre al cruzar la meta.
 
-- Con **webcam**, mostrá hombros y manos, seguí las tres posturas y volvé al centro. Podés usar solo los hombros. Si salís del cuadro, el reloj se pausa. La postura se procesa en el equipo.
+- Con **webcam**, seguí la línea punteada y sostené cada postura hasta que avance la calibración. Podés usar solo los hombros y hacer giros cortos. Si salís del cuadro, el reloj se pausa. Elegí **Recalibrar** desde la pausa para cambiar de postura sin perder el vuelo. El procesamiento es local.
 - Con **teclado**, saltá con Espacio, girá con ← → y mantené ↑ para picar. En una pantalla táctil, tocá para salir y arrastrá en la dirección del giro o hacia arriba para picar.
-- **C** cambia la vista, **H** oculta los indicadores, **P** abre la pausa y **R** vuelve al último control con dos segundos de penalización. En la pausa podés apagar la guía de giro, fijar el horizonte y ajustar el sonido y la calidad.
+- **C** cambia la vista, **H** oculta los indicadores, **P** abre la pausa y **R** vuelve al último control con dos segundos de penalización. En la pausa podés apagar la guía de giro, fijar el horizonte y ajustar el sonido y la calidad. Con **Horizonte fijo** se desactivan el balanceo, la ampliación extra del campo visual y las estelas de partículas.
 - Volá a menos de dos metros de la superficie para encadenar metros rasantes. Cada recorrido guarda tus récords de tiempo, cercanía y distancia continua.
 - **G** muestra u oculta el fantasma de tu vuelo limpio más rápido desde esta actualización. Completá una ruta sin choques ni reinicios para guardarlo. La diferencia se calcula en el mismo punto del recorrido. Un valor negativo indica que vas ganando. Solo se guarda la trayectoria del traje en este navegador.
 - En la repetición, **O** o **Órbita** pausa el vuelo. Arrastrá para girar y usá la rueda o dos dedos para cambiar el zoom. Usá ← → para avanzar de a un cuadro, **Mejor paso** para volver al punto más cercano y **Foto** para descargar el PNG sin indicadores ni webcam.
 - **E** graba hasta 12 segundos de juego sin cámara ni audio. Para incluir la webcam, elegí **Grabar 12 s con mi imagen** en la pausa. Descargá el WebM en la pausa o al terminar. La repetición guarda solo el vuelo y permite ver la mejor pasada en cámara lenta.
 
-Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Consultá el [registro de pruebas y capturas](informes/rasante/RSI3.md).
+Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Consultá el [registro de pruebas y capturas](informes/rasante/RSI4.md).
 
 ## FILO
 

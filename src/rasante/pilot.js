@@ -13,6 +13,29 @@ function mesh(parent,geo,mat,x=0,y=0,z=0){
 }
 const paint=(color,roughness=.62,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const gold=paint(0xffa700,.58),yellow=paint(0xffd22a),trim=paint(0x353741),boot=paint(0x141621),carbon=paint(0x0c1220,.3,.45),white=paint(0xbac1c7)
+// Use the panel coordinates for seams so they flex with the wing and the tuck.
+function ripstop(mat,cells){
+ mat.defines={...mat.defines,USE_UV:'',CELLS:cells}
+ mat.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   vec2 cloth=vUv;
+   float along=cloth.x*float(CELLS);
+   float seam=abs(fract(along+.5)-.5);
+   float w=max(fwidth(along),.001);
+   float thread=1.-smoothstep(.012,.022+w*.48,seam);
+   float piping=sin(6.28318*along);
+   float folds=sin(48.*cloth.y+sin(12.*along)+7.*cloth.x);
+   float hem=1.-smoothstep(.006,.017+fwidth(cloth.y),min(cloth.y,1.-cloth.y));
+   float shade=.86-.33*thread-.39*hem+.046*folds+.055*piping;
+   float grain=sin(440.*cloth.x)*sin(385.*cloth.y);
+   shade+=.052*grain*(1.-smoothstep(.003,.009,fwidth(cloth.y)));
+   diffuseColor.rgb*=vec3(.995,1.045,.92)*shade;
+  `)
+ }
+ mat.roughness=.47
+ return mat
+}
 function box(g,m,x,y,z,a,b,c,r=.012){
  return mesh(g,new RoundedBoxGeometry(a,b,c,2,r),m,x,y,z)
 }
@@ -45,12 +68,15 @@ function panels(g,m,rows,alongX=false){
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(idx);geo.computeVertexNormals()
  const mat=m.clone();mat.side=T.DoubleSide
+ if(m===gold)ripstop(mat,4)
  return mesh(g,geo,mat)
 }
 function glove(root){
  const g=group(root)
  box(g,boot,.06,0,0,.16,.065,.124,.03)
  box(g,trim,.07,.028,0,.088,.024,.101,.01)
+ for(let j=0;j<3;j++)box(g,carbon,.079,.041,-.031+j*.031,.061,.009,.019,.004).rotation.y=-.22
+ box(g,yellow,.106,.039,.002,.009,.007,.084,.003)
  for(let i=0;i<4;i++){
   const l=[.09,.096,.085,.069][i],z=-.046+i*.03
   box(g,boot,.118+l/2,-.015,z,l+.026,.033,.029,.014).rotation.z=-.19
@@ -74,7 +100,7 @@ function arm(root,stripe){
  return g
 }
 function wing(root,j){
- const material=gold.clone();material.side=T.DoubleSide;material.vertexColors=true
+ const material=ripstop(gold.clone(),8);material.side=T.DoubleSide;material.vertexColors=true
  const nx=50,ny=18,geo=new T.PlaneGeometry(1,1,nx,ny),pos=geo.attributes.position
  const cols=[]
  for(let r=0;r<=ny;r++)for(let c=0;c<=nx;c++){
@@ -128,6 +154,7 @@ export function makePilot(scene,cam,env){
   const leg=group(body)
   leg.scale.x=j
   panels(leg,gold,[[.035,.082,0,.09,.089],[.16,.106,0,.123,.124],[.33,.156,0,.125,.113],[.49,.211,0,.108,.102],[.55,.229,.004,.104,.101],[.64,.25,.01,.113,.105],[.87,.296,.01,.084,.08],[1,.323,.01,.061,.059]])
+  panels(leg,carbon,[[.905,.307,.006,.084,.083],[.93,.311,.006,.079,.081],[.976,.319,.002,.073,.073]])
   const foot=group(leg,.319,0,.971)
   foot.rotation.y=.145
   box(foot,boot,0,-.047,.028,.142,.235,.162,.048)
@@ -135,6 +162,7 @@ export function makePilot(scene,cam,env){
   for(let i=0;i<6;i++)for(const side of [-1,1])
    box(foot,boot,.033*side,.051-i*.039,.13,.055,.027,.014,.004).rotation.z=.26*side
   box(foot,yellow,0,-.043,.133,.012,.04,.007,.003)
+  for(const x of [-.046,.046])box(foot,carbon,x,-.044,.14,.014,.182,.014,.004)
   batch(foot);batch(leg)
   const side=group(body,j*.145,0,-.445);side.scale.x=j
   arms.push(arm(side,j<0));wings.push(wing(body,j))
@@ -149,7 +177,7 @@ export function makePilot(scene,cam,env){
   const v=.5-p.getY(i),u=p.getX(i)
   p.setXYZ(i,u*(.22+.416*v),.031+.018*sin(u*7*PI)**2*(1-v*.89),.143+.884*v-.02*cos(PI*u)*v)
  }
- tail.computeVertexNormals();const fabric=gold.clone();fabric.side=T.DoubleSide;mesh(body,tail,fabric)
+ tail.computeVertexNormals();const fabric=ripstop(gold.clone(),7);fabric.side=T.DoubleSide;mesh(body,tail,fabric)
  batch(body);batch(helmet)
  return (f,mode)=>{
   root.visible=mode!=='pov'&&mode!=='boots'

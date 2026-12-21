@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import {run,controls} from './rasante-flight.mjs'
 import {ghosts,atTime} from '../src/rasante/ghost.mjs'
 const frames=run().frames.filter((_,i)=>i%8===0)
+const continuous=process.argv.includes('--continuous')
 const duel=process.argv.includes('--ghost')
 if(duel){
  const {f,frames:track}=run('ice',false,(s,o)=>({...controls(s,o),dive:+(s>1375&&s<1495)}))
@@ -30,7 +31,7 @@ try{
    return feed
   }
  },'data:image/jpeg;base64,'+fs.readFileSync('tools/rasante-pose/neutral.jpg','base64'))
- await page.goto(pathToFileURL('Rasante-Offline.html').href+'?qa=1')
+ await page.goto(pathToFileURL(process.env.RASANTE_BUILD||'Rasante-Offline.html').href+'?qa=1')
  const info=await page.evaluate(async frames=>{
   window.route=frames
   __flight.act('ice');await __flight.prepare(false);__flight.act('home')
@@ -44,34 +45,47 @@ try{
  info.browser=b.version()
  console.log(info)
  const rows=[]
- for(let i=0;i<6;i++){
-  const tracking=!!(i%2)
+ const passes=continuous?1:process.argv.includes('--pair')?2:6
+ for(let i=0;i<passes;i++){
+  const tracking=continuous||!!(i%2)
   if(tracking){
    await page.evaluate(()=>__flight.prepare(true))
    await page.waitForFunction(()=>__flight.current.pose.stage===1,null,{timeout:26000})
   }else await page.evaluate(()=>__flight.act('home'))
-  const measures=await page.evaluate(async()=>{
+  const measures=await page.evaluate(async continuous=>{
    const {view,pose}=__flight.current
    const list=[]
    let prev,stamp
-   for(let j=-75;j<=route.length;j++){
+   const length=route.length*(continuous?6:1)
+   for(let j=-75;j<=length;j++){
     const now=await new Promise(requestAnimationFrame)
     if(j>0)list.at(-1).delta=now-prev
-    if(j===route.length)break
+    if(j===length)break
     prev=now
-    const f=route[j<0?3*(j+75):j]
+    const f=route[j<0?3*(j+75):j%route.length]
     const sample=pose.time
-    view.render(f,f.s>1656&&f.s<1815?'pov':'chase',true,0,{ghost:f.ghost})
+    view.render(f,f.s>1656&&f.s<1815?'pov':'chase',false,0,{ghost:f.ghost})
     if(j>=0)list.push({s:Math.round(f.s),lat:stamp!==sample&&Number.isFinite(sample)?performance.now()-sample:null})
     stamp=sample
    }
    return list
-  })
+  },continuous)
+  if(tracking&&!measures.some(v=>v.lat!=null))throw Error('Faltan lecturas de la webcam')
+  if(tracking){
+   let elapsed=0,max=0,count=0
+   for(const frame of measures){
+    if(frame.lat!=null){elapsed=0;count++}
+    elapsed+=frame.delta;max=Math.max(elapsed,max)
+   }
+   const time=measures.reduce((sum,m)=>sum+m.delta,0)
+   console.log('Lecturas por segundo',+(count*1000/time).toFixed(1),'Intervalo máximo en ms',+max.toFixed(1))
+  }
   rows.push({tracking,measures})
   console.log(i+1,tracking?'pose':'solo',stats(measures))
  }
  for(const tracking of [false,true]){
   const list=rows.filter(r=>r.tracking===tracking).flatMap(r=>r.measures)
+  if(!list.length)continue
   console.log(tracking?'Con pose':'Sin pose',stats(list))
   for(const [a,b] of [[1600,1720],[1800,2010],[2010,2141]])console.log(a,b,stats(list.filter(f=>f.s>=a&&f.s<b)))
  }

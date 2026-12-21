@@ -36,7 +36,7 @@ const record=recorder(canvas,msg=>{
  if(state==='finish')main.querySelector('.footButtons').insertAdjacentHTML('beforeend',downloads())
 })
 const camera=tracker(msg=>{
- const active=state==='flight'||state==='lost'||state==='paused'
+ const active=state==='flight'||state==='lost'||state==='paused'||state==='calibrate'&&f?.ticks>0
  unhook()
  usingCamera=false
  if(active)pause()
@@ -105,7 +105,7 @@ function checkCalibration(){
  const {stage,hold}=camera.pose
  if(stage===3){ready();return}
  $('#stage').innerHTML=flag+' CALIBRACIÓN · 0'+(1+stage)+' / 03'
- $('#gesture').textContent=prompts[stage]
+ $('#gesture').textContent=assist&&!stage?'Nivelá los hombros':prompts[stage]
  $('#info').textContent=stage?'Bajá un poco el hombro '+(stage===1?'izquierdo.':'derecho.'):assist?'Mirá al frente y nivelá los hombros.':'Mirá al frente. Dejá los hombros y las manos a la vista.'
  $('progress').value=hold/(stage?.46:.84)
 }
@@ -133,14 +133,14 @@ function pause(){
  page('paused',`<div class="sheet"><div class="tag">${flag} ${routes[id].name}</div><h2>En pausa</h2>
  <div class="settings">${btn('mode',mode==='pov'?'POV':'3.ª persona')}${btn('stable',stable?'Horizonte fijo':'Horizonte libre')}
  ${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado'):''}${btn('quality','Calidad · '+({auto:'Auto',high:'Alta',lite:'Baja'})[quality])}${btn('sound',muted?'Sonido apagado':'Sonido activo')}
- ${web?btn('preview',preview?'Ocultar webcam':'Ver webcam')+btn('switch','Usar teclado')+btn('assist',assist?'Usar brazos':'Solo hombros')+btn('personal','Grabar 12 s con mi imagen'):''}
+ ${web?btn('recalibrate','Recalibrar')+btn('preview',preview?'Ocultar webcam':'Ver webcam')+btn('switch','Usar teclado')+btn('assist',assist?'Usar brazos':'Solo hombros')+btn('personal','Grabar 12 s con mi imagen'):''}
  ${btn('coach',coach?'Guía activa':'Guía apagada')}${btn('record','Grabar 12 s sin webcam')}${btn('full','Pantalla completa')}</div>
  <p class="hint">← → Giro · ↑ Picada · C Cámara · H Indicadores</p>${downloads()}
  ${btn('resume','Continuar','primary')}${btn('restart','Reiniciar vuelo','secondary')}${btn('home','Menú principal','plain')}</div>`)
 }
 function lost(){
  record.stop()
- page('lost',`<div class="sheet"><div class="tag">${flag} VUELO EN PAUSA</div><h2>Volvé al centro</h2><p>Nivelá los hombros${assist?'':' y abrí los brazos'} para retomar.</p><progress value="0" max="1"></progress>${btn('switch','Usar teclado','secondary')}${btn('home','Salir','plain')}</div>`)
+ page('lost',`<div class="sheet"><div class="tag">${flag} VUELO EN PAUSA</div><h2>Volvé al centro</h2><p>Nivelá los hombros${assist?'':' y abrí los brazos'} para retomar.</p><progress value="0" max="1"></progress>${btn('recalibrate','Recalibrar','secondary')}${btn('switch','Usar teclado','secondary')}${btn('home','Salir','plain')}</div>`)
  countdown=0;keys.clear()
 }
 function finish(){
@@ -272,6 +272,7 @@ function act(k){
   return
  }
  if(k==='full'){if(!document.fullscreenEnabled){toast('Pantalla completa no disponible.');return}(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Pantalla completa no disponible.'));return}
+ if(k==='keys'&&state==='calibrate'&&f.ticks>0){act('switch');return}
  if(k==='camera'||k==='keys'||k==='restart'){if(k!=='restart')usingCamera=k==='camera';prepare(usingCamera);return}
  if(k==='pause'){if(state==='flight')pause();else if(state==='paused')fly();else if(state==='ready')home();return}
  if(k==='resume'){fly();return}
@@ -286,10 +287,14 @@ function act(k){
   return
  }
  if(k==='switch'){unhook();usingCamera=false;fly();return}
+ if(k==='recalibrate'&&web&&(state==='paused'||state==='lost')){
+  camera.recalibrate();calibration();return
+ }
  if(k==='assist'){
   assist=!assist
   if(state==='calibrate'){camera.setAssist(assist);calibration();return}
   camera.setAssist(assist)
+  if(state==='paused'&&!assist){act('recalibrate');return}
  }
  if(k==='coach')coach=!coach
  if(k==='preview')preview=!preview
