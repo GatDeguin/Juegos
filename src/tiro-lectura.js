@@ -162,7 +162,23 @@ export function handoff(players,marks,age,previous){
 
 // Disputar un rebote según el tiempo hasta la pelota, teniendo en cuenta
 // si el futbolista ya va lanzado o debe cambiar de dirección.
-export function race(players,red,b,v,tier){
+export function looseBall(f){
+ return !f.crossed&&!f.goal&&!f.caught&&!!(f.saved||f.post||f.wall||f.block)
+}
+
+// Ventana móvil con tope. Sólo un contacto real o una disputa alcanzable
+// prolongan la jugada. Un rebote contra el mismo botín no la renueva.
+export function inContest(f,players,p,speed,age){
+ if(!looseBall(f)||p.z<.26||p.z>19||Math.abs(p.x)>18||age>=7.6)return false
+ const near=players.some(o=>o.p.distanceToSquared(p)<(speed<1?3.6:4.6)**2)
+ if(speed<1)return near&&age-(f.stillAt??age)<1.24
+ return near||age-(f.contactAge??0)<1.9
+}
+export function canPlay(f,o,age){
+ return !f.goal&&!f.crossed&&!f.caught&&(f.touches||0)<5&&
+  age-(f.lastTouch??-1)>.095&&age-(o.playedAt??-1)>.41
+}
+export function race(players,red,b,v,tier,age=Infinity){
  let best=Infinity,winner,point
  for(const [i,o] of players.entries()){
   if(!!o.red!==red)continue
@@ -174,7 +190,9 @@ export function race(players,red,b,v,tier){
    const along=((x-o.p.x)*vx+(z-o.p.z)*vz)/Math.max(.1,dist)
    const arrival=t+Math.max(0,dist-.49-top*t+.17*(top-along))/top
    if(b.y+v.y*t-4.905*t*t>1.15&&n<13)continue
-   const score=arrival-(o.role===(red?'despeje':'rebote')?.125:0)
+   const recovery=Math.max(0,(o.playedAt??-1)+.41-age)
+   const cost=Math.max(0,-along)*.047+recovery
+   const score=arrival+cost-(o.role===(red?'despeje':'rebote')?.125:0)
    if(score<best){best=score;winner=i;point={x:limit(x,-16,16),z:limit(z,.83,17)}}
    if(arrival===t)break
   }
@@ -192,8 +210,8 @@ export function fieldPlan(players,marks,b,v,kind,side,diff,delivery,age,saved){
  const near={x:run*(3.03+.38*unit(center.x*run)),z:cross?Math.max(3,center.z-2.75):3.6}
  const far={x:-run*3.45,z:cross?Math.max(4,center.z-.75):5.34}
  const loose=(saved||!cross&&v.z>1.2)&&b.z<18&&b.z>0
- const clear=loose?race(players,true,b,v,tier):null
- const follow=loose?race(players,false,b,v,tier):null
+ const clear=loose?race(players,true,b,v,tier,age):null
+ const follow=loose?race(players,false,b,v,tier,age):null
  return players.map((o,i)=>{
   const match=marks[i],opponent=players[match],target=o.home.clone()
   let role='espera'
@@ -201,6 +219,20 @@ export function fieldPlan(players,marks,b,v,kind,side,diff,delivery,age,saved){
    const hunt=(o.red?clear:follow).point
    // Llegar por detrás del balón para poder rematar o despejar.
    target.set(hunt.x,0,hunt.z+(o.red?-.34:.34));role=o.red?'despeje':'rebote'
+  }else if(loose&&!o.red){
+   // Mantener dos líneas de pase distintas sin amontonar a los atacantes.
+   const outlet=players.findIndex((mate,j)=>!mate.red&&j!==follow.winner)===i
+   const dir=Math.sign(follow.point.x||side||1)
+   if(outlet){
+    target.set(-dir*2.56,0,limit(follow.point.z-.86,2.65,7.8))
+    role='segundo palo'
+   }else{
+    target.set(dir*.96,0,limit(follow.point.z+2.24,5.64,12.94))
+    role='apoyo'
+   }
+  }else if(loose&&o.red&&match===follow.winner){
+   target.set(limit(follow.point.x*.52,-3,3),0,limit(follow.point.z-1.64,.95,6))
+   role='cobertura'
   }else if(!o.red){
    const attacksNear=(cross?kind!=='pase':run>0)?i===2:i===0
    const runner=attacksNear?near:i!==1?far:{x:ahead.x*.64,z:shot?7.3:5.3}
@@ -257,12 +289,47 @@ export function finishLane(ball,keeper,players,accuracy){
  return choice
 }
 
+// Si cierran el ángulo, buscar un pase atrás a un compañero de cara.
+// Evaluar el tramo entero, incluido el recorrido previsto de los marcadores.
+export function cutBack(player,ball,players,normal){
+ const b=ball.p
+ if(Math.abs(b.x)<3.25||b.z>9||b.z>Math.abs(b.x)*1.28)return null
+ let best=null,minCost=Infinity
+ for(const mate of players){
+  if(mate===player||mate.red||mate.p.z<b.z+.42||mate.p.z>11||Math.abs(mate.p.x)>3.7)continue
+  const target=mate.p.clone()
+  if(mate.velocity)target.addScaledVector(mate.velocity,Math.min(.32,b.distanceTo(mate.p)/12))
+  if(target.z<b.z||Math.abs(target.x)>Math.abs(b.x)-1)continue
+  const aim=target.sub(b).setY(0),d=aim.length()
+  if(d<2.1||d>10.5||aim.dot(normal)<.32*d)continue
+  const blocked=players.some(r=>{
+   if(!r.red)return false
+   const x=r.p.x-b.x+.19*(r.velocity?.x||0),z=r.p.z-b.z+.19*(r.velocity?.z||0)
+   const u=limit((x*aim.x+z*aim.z)/(d*d),0,1)
+   return Math.hypot(x-u*aim.x,z-u*aim.z)<.72+.32*u
+  })
+  const cost=Math.abs(mate.p.x)+.41*d
+  if(!blocked&&cost<minCost){
+   const v=aim.normalize().multiplyScalar(6.9+.55*d).setY(.64+.058*d)
+   // El pie puede amortiguar la velocidad entrante antes de redirigirla.
+   const impulse=v.sub(ball.v).clampLength(0,14*player.reach)
+   if(impulse.dot(normal)<1)continue
+   best={impulse,label:'Pase atrás',mate};minCost=cost
+  }
+ }
+ return best
+}
+
 // El impulso adicional sólo es posible si el pie alcanza la cara útil
 // del balón. Un roce desde el lado opuesto conserva el rebote calculado.
-export function secondBall(player,hit,ball,keeper,players){
+export function secondBall(player,hit,ball,keeper,players,allowPass=true){
  const clear=player.role==='despeje'
  if((!clear&&player.role!=='rebote')||hit.part!=='foot'||player.reach<.31||
     hit.vn>13||ball.p.y>.67||ball.p.z<.35||ball.p.z>17||ball.v.length()>15)return null
+ if(!clear&&allowPass){
+  const pass=cutBack(player,ball,players,hit.normal)
+  if(pass)return pass
+ }
  const tx=clear?Math.sign(ball.p.x||player.p.x||1)*21:finishLane(ball.p,keeper,players,.7)
  const aim=ball.p.clone().set(tx-ball.p.x,clear?6.2:Math.min(2.3,.36+.12*ball.p.z),clear?15:-ball.p.z).normalize()
  const alignment=aim.dot(hit.normal)

@@ -18,9 +18,36 @@ const code=src.split('<script type="module">')[1].split('</script>')[0].replace(
  render(){camera.updateMatrixWorld();if(composer)composer.render();else renderer.render(scene,camera)},
  start(id,n=1){S.play=id;S.players=n;S.shots=3;S.drill='ronda';startKb();return this.tick(10)},
  kick(x=play.lane,y=play.height,p=.8){aimX=x;aimY=y;startRunup(p,0,0,1);return this.tick(52)},
- stop(){for(let i=0;i<370;i++){if(['result','end','turn'].includes(state))break;this.tick()}return this.info()},
+ stop(){for(let i=0;i<480;i++){if(['result','end','turn'].includes(state))break;this.tick()}return this.info()},
  next(){nextShot();return this.info()},
  // Puntos sintéticos en coordenadas de PoseLandmarker, sin solicitar cámara.
+ handsTest(frozen,preview=false){
+  this.start('penal',2);this.kick(0,.46,.79);this.stop();this.tick(84);setMode('cam')
+  if(!startReplay('save'))throw Error('Falta la repetición')
+  rep.frozen=frozen
+  let t=performance.now()+1000
+  const lm=Array.from({length:33},()=>({x:.5,y:.61,visibility:.99}))
+  lm[11].x=.43;lm[12].x=.57;lm[11].y=lm[12].y=.31;lm[0].y=.16
+  lm[27].y=lm[28].y=.94
+  const send=(n,left,right)=>{
+   lm[15].y=left;lm[16].y=right
+   while(n--){t+=50;onPose(lm,null,t);clock+=.05;real+=.05;update(.05,.05,t)}
+   return state
+  }
+  const one=send(14,.09,.5)
+  lm[15].visibility=.1
+  const hidden=send(13,.09,.09)
+  lm[15].visibility=.99
+  send(5,.09,.09);t+=350
+  const gap=send(8,.09,.09)
+  const label=reviewButton.classList.contains('hands')&&skipHands.progress>.55&&skipHands.progress<.72
+  if(preview){hud(t,.05);this.render();return}
+  const skipped=send(5,.09,.09)
+  const held=send(22,.09,.09)
+  send(5,.54,.54)
+  const raisedAgain=send(19,.09,.09)
+  return {one,hidden,gap,label,skipped,held,raisedAgain,player:match.current}
+ },
  camTest(){
   this.start('penal',6);setMode('cam')
   const t=performance.now()+1300
@@ -243,5 +270,13 @@ for(const s of completed){
  if(s.finish!=='Cabezazo')assert.equal(s.material,5)
 }
 console.log('Recepciones con contacto en la malla',completed.length,'de',finishes.length)
+for(const frozen of [true,false]){
+ const r=await p.evaluate(frozen=>game.handsTest(frozen),frozen)
+ assert.deepEqual(r,{one:'replay',hidden:'replay',gap:'replay',label:true,skipped:'turn',held:'turn',raisedAgain:'aim',player:1})
+}
+await p.evaluate(()=>game.handsTest(true,true))
+await p.screenshot({path:'qa/tl-manos.jpg',quality:92})
+assert.equal(await p.isVisible('#reviewBtn.hands'),true)
+console.log('Omitir en reproducción y en pausa, oclusión, corte de cámara y protección del turno siguiente OK')
 if(errors.length)throw Error('Browser errors: '+errors.join())
 }finally{await browser.close()}

@@ -15,6 +15,19 @@ export function stadiumSound(c,output,asset,settings){
  }
  const stands=gain(output,settings.terrace),field=gain(output,settings.pitch)
  const wash=gain(stands,0),effect=gain(stands),percussion=gain(stands)
+ const pan=(dest,x)=>{
+  if(!c.createStereoPanner)return dest
+  const p=c.createStereoPanner()
+  p.pan.value=x;p.connect(dest);return p
+ }
+ // La popular, la cabecera opuesta y la platea comparten la toma de
+ // campo, pero llegan desde tiempos y direcciones diferentes.
+ const ends=[-1,1].map(side=>{
+  const distant=c.createBiquadFilter()
+  distant.type='lowpass';distant.frequency.value=2400
+  distant.connect(pan(wash,side*.77))
+  return {side,distant,bed:gain(distant,0),voices:pan(effect,side*.64),claps:pan(percussion,side*.74)}
+ })
  const filter=c.createBiquadFilter()
  filter.type='lowpass';filter.frequency.value=3900;filter.connect(field)
  const room=c.createConvolver()
@@ -42,7 +55,7 @@ export function stadiumSound(c,output,asset,settings){
  space()
  const bank={},tails=new Set()
  let serial=0,step=0,beat=0,next=0,prev='',lastSound=0
- function play(name,dest,at,start,length,amp,rate=1,fade=.004,out=.065){
+ function play(name,dest,at,start,length,amp,rate=1,fade=.004,out=.065,tail=false){
   if(!bank[name])return
   const src=c.createBufferSource(),vol=c.createGain(),stop=at+length/rate
   src.buffer=bank[name];src.playbackRate.value=rate
@@ -51,7 +64,7 @@ export function stadiumSound(c,output,asset,settings){
   vol.gain.setValueAtTime(amp,Math.max(at+fade,stop-out))
   vol.gain.linearRampToValueAtTime(0,stop)
   src.connect(vol).connect(dest);src.start(at,start,length);src.stop(stop+.012)
-  if(dest===effect){tails.add(vol);src.onended=()=>tails.delete(vol)}
+  if(tail||dest===effect){tails.add(vol);src.onended=()=>tails.delete(vol)}
  }
  function ambience(){
   // Cerrar el bucle por fundido en potencia constante, sin salto de fase.
@@ -65,8 +78,14 @@ export function stadiumSound(c,output,asset,settings){
     x[n-fade+j]=x[n-fade+j]*Math.cos(k)+a[j]*Math.sin(k)
    }
   }
-  const src=c.createBufferSource()
-  src.buffer=loop;src.loop=true;src.connect(wash);src.start(c.currentTime,11+random()*17)
+  const offset=11+random()*17
+  for(const i of [0,1,2]){
+   const src=c.createBufferSource()
+   src.buffer=loop;src.loop=true
+   src.playbackRate.value=[1,.982,1.017][i]
+   src.connect(i?ends[i-1].bed:gain(wash,.83))
+   src.start(c.currentTime,(offset+i*14.6)%46)
+  }
  }
  const ready=Promise.all(['contactos.wav','gol.mp3','tribuna.mp3'].map(async file=>{
   const key=file.split('.')[0]
@@ -83,6 +102,22 @@ export function stadiumSound(c,output,asset,settings){
  function sample(bus,id,level,speed=1){
   play('contactos',bus,c.currentTime,id*.4,.38,level,speed*(.971+.058*random()),.002,.052)
  }
+ let lastReaction=-Infinity,focus=0
+ function wave(time,side,duration,volume){
+  const roof=venue==='puerto'?.75:venue==='sierra'?1.41:1
+  for(const end of ends){
+   const lag=roof*(.085+(1-end.side*side)*.093+random()*.06)
+   play('tribuna',end.voices,time+lag,50.7+random()*2.32,duration,
+    volume*(.83+random()*.23),.94+random()*.115,.13+lag,Math.min(2.3,duration*.57),true)
+  }
+ }
+ function react(kind,x=0,energy=1){
+  const now=c.currentTime
+  if(now-lastReaction<.29)return
+  lastReaction=now
+  const scale=kind==='post'?1.27:kind==='save'?1.06:kind==='pass'?.64:.82
+  wave(now,clamp(x/5,-1,1),1.21+random()*.75,scale*clamp(energy,.37,1))
+ }
  function mood(event){
   const time=c.currentTime
   for(const v of tails){
@@ -93,39 +128,66 @@ export function stadiumSound(c,output,asset,settings){
   }
   tails.clear()
   if(event==='goal'){
-   play('gol',effect,time+.072,0,5.04,.97,.97+.065*random(),.16,2.4)
-   play('tribuna',effect,time+.22,51.5,8.1,1.33,1,.56,3.9)
+   // El grito llega primero detrás del arco, luego se suma la otra cabecera.
+   play('gol',effect,time+.063,0,4.97,.81,.974+.05*random(),.129,2.05)
+   const near=focus>0?1:0
+   play('gol',ends[near].voices,time+.19,.085,4.74,.27,1.039,.19,2.13,true)
+   play('gol',ends[1-near].voices,time+.363,.17,4.62,.23,.927,.22,2.34,true)
+   wave(time+.29,focus,7.63,1.02)
   }else if(event==='saved'||event==='caught'||event==='post'){
-   play('tribuna',effect,time+.12,52.1,3.7,1.2,1,.21,1.58)
+   wave(time,focus,event==='caught'?2.52:3.75,event==='post'?1.06:.92)
   }else if(event==='miss'){
-   play('tribuna',effect,time+.14,51.45,2.3,.77,.96,.16,1.04)
+   wave(time+.074,focus,2.43,.57)
   }
  }
- function tick(state,threat,drum,clap){
+ function tick(state,threat,drum,clap,side=0){
   space()
   const now=c.currentTime
-  if(state!==prev){prev=state;lastSound=now}
+  if(state!==prev){
+   if(state==='replay')mood('review')
+   prev=state;lastSound=now
+  }
   const age=now-lastSound
-  const level=state==='aim'?1.18:state==='runup'?.67:state==='flight'?.53+threat*1.11:state==='replay'?.43:state==='intro'?.28:1
-  if(bank.tribuna)wash.gain.setTargetAtTime(level,now,state==='runup'?.17:.31)
+  if(state==='flight')focus=clamp(side,-1,1)
+  const level=state==='aim'?1.05:state==='runup'?.58:state==='flight'?.65+threat*1.21:
+   state==='replay'?.41:state==='intro'?.28:1
+  if(bank.tribuna){
+   wash.gain.setTargetAtTime(level,now,state==='runup'?.13:state==='flight'?.104:.33)
+   for(const end of ends){
+    const turn=end.side*side
+    const energy=.56+.14*Math.sin(now*.78+2*end.side)+threat*(.63+.39*turn)
+    end.bed.gain.setTargetAtTime(.32*energy,now,.24)
+    const base=venue==='puerto'?3680:venue==='sierra'?1840:2890
+    end.distant.frequency.setTargetAtTime(base*(state==='replay'?.53:.94+energy*.58),now,.21)
+   }
+  }
   if(now>next+.31)next=now+.06
   while(next<now+.093){
    const i=beat++%32,l=.68+.32*random()
    if(state==='aim'&&age>.6&&i<27){
     if([0,3,4,8,12,14,16,19,20,23,24].includes(i))drum(next,.38*l)
-    if(i%4===2)clap(next,.43*l)
+    if(i%4===2)for(const end of ends){
+     clap(next+random()*.06,l*(.19+.19*random()),end.claps)
+     clap(next+.045+random()*.065,.15*l,end.claps)
+    }
    }
-   next+=.265+.012*Math.sin(beat*.48)+random()*.013
+   next+=(venue==='puerto'?.24:venue==='sierra'?.29:.265)+.012*Math.sin(beat*.48)+random()*.013
   }
  }
- return {ready,field,stands,percussion,send,mood,tick,bank,
+ return {ready,field,stands,percussion,send,mood,tick,bank,react,
   mix(){field.gain.setTargetAtTime(settings.pitch,c.currentTime,.03);stands.gain.setTargetAtTime(settings.terrace,c.currentTime,.03)},
   boot(bus,kind,level,speed){
    const id=kind==='picada'?5:kind==='interior'?1:kind==='exterior'?2:kind==='rasante'?4:serial++%5
    sample(bus,id,level*.84,speed)
    sample(bus,6+serial++%4,.22*level,speed*.98)
   },
-  sole(bus,level,wet){sample(bus,10+step++%6,level*.27,wet?.89:1.04)},
+  sole(bus,level,wet,brake=0){
+   sample(bus,10+step++%6,level*.38,wet?.89:1.04)
+   if(brake>.2)play('contactos',bus,c.currentTime+.026,(10+step++%6)*.4+.015,.233,level*.41*brake,wet?.71:.86,.017,.091)
+  },
+  leather(bus,strength,glove){
+   sample(bus,glove?5:6+serial++%4,strength*(glove?.36:.22),glove?1.17:.79)
+  },
   bounce(bus,level,speed){sample(bus,5,level*.47,speed*.91)}
  }
 }
