@@ -2,6 +2,7 @@ import home from './home.webp'
 import finish from './finish.webp'
 import map from './map.webp'
 import poses from './poses.webp'
+import {zones} from './race.mjs'
 const ice='#d5ff21'
 const mark='<svg viewBox="0 0 100 68" width="92" fill="currentColor"><path d="M0 0h25l23 33L74 0h26L48 66Z"/><path d="M35 0h28L48 19Z"/></svg>'
 const ico=(d,w=32,thick=2.2)=>'<svg width="'+w+'" height="'+w+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+thick+'" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>'
@@ -29,6 +30,17 @@ export const timecode=t=>{
  const ms=Math.floor(t*1000)
  return [Math.floor(ms/60000),Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')+'.'+String(ms%1000).padStart(3,'0')
 }
+function sectors(r,old){
+  if(r.practice)return ''
+  const durations=([a,b],t)=>[a,b-a,t-b]
+  const reference=old?.splits?.length===2?durations(old.splits,old.time):null
+  const parts=durations(r.splits,r.t).map((seconds,i)=>{
+    const delta=reference?Math.round((seconds-reference[i])*1000)/1000:0
+    const change=reference?'<small class="'+(delta>0?'behind':'lime')+'">'+(delta>0?'+':'')+delta.toFixed(3)+' s</small>':''
+    return '<div><span>'+zones[i]+'</span><b>'+timecode(seconds)+'</b>'+change+'</div>'
+  })
+  return '<section aria-label="Tiempos por sector" class="sectors">'+parts.join('')+'</section>'
+}
 export const screens={
  home:()=>`<img class="art" src="${home}"><div class="wash"></div>
  <a class="brand" href="${libraryPath}"><span class="lime">${mark}</span><span class="label">ARCADE EN CASA</span></a>
@@ -37,7 +49,7 @@ export const screens={
  ${corner(btn('sound','Sonido')+btn('full','Pantalla completa'))}`,
  map:({web,record})=>`<img class="art" src="${map}"><div class="wash"></div>${brand}${route}
  <div class="selection"><div class="eyebrow">Contrarreloj</div><h1>PRAGA</h1><div class="metrics"><div><div class="label">Distancia</div><h3>1,28 KM</h3></div><div><div class="label">Desnivel</div><h3>−162 M</h3></div></div>
- <div class="label">Vista inicial</div><div class="choice">${btn('pov','POV')}${btn('chase','3.ª PERSONA')}</div>
+ <div class="label">Vista inicial</div><div class="choice">${btn('pov','POV')}${btn('chase','3.ª PERSONA')}${btn('practice','PRACTICAR SALTO')}</div>
  <p class="personal">${record?'Tu récord &nbsp; '+timecode(record.time):'Primer intento'}</p></div>
  <div class="base">${cta('start',web?'CALIBRAR WEBCAM':'IR A LA LARGADA')}${back}</div>
  <div class="keyGuide">${web?'La cámara se procesa en tu equipo.':keys}</div>${corner(btn('quality','Calidad'))}`,
@@ -64,9 +76,10 @@ export const screens={
  <p class="tip">${web?'Agachate para acelerar. Echá el torso atrás para frenar. Girá con los puños y saltá para despegar.':'Para pasar el tranvía, acelerá y saltá al ver el aviso. El puente de la izquierda evita el salto.'}</p><div class="options keyList">${keys}</div></div>`,
  error:({message,web})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>${web?'WEBCAM':'GRÁFICOS'}</h1><p role="alert">${message}</p><div class="options">${web?cta('activate','REINTENTAR')+manual:''}${back}</div></div>`,
  result:({r,old,isRecord})=>`<img class="art" src="${finish}"><div class="wash"></div>${brand}
- <div class="result"><div class="eyebrow">Praga &nbsp; / &nbsp; Contrarreloj</div><h1 class="lime">${isRecord?'NUEVO RÉCORD':'META'}</h1><div class="finish"><b>${timecode(r.t)}</b><em>${old?((r.t>old.time?'+':'')+(r.t-old.time).toFixed(3)+' s'):''}</em></div>
- <div class="metrics"><div><div class="label">Vel. máxima</div><h3>${Math.round(r.max*3.6)} KM/H</h3></div><div><div class="label">Mejor salto</div><h3>${r.best.toFixed(1).replace('.',',')} M</h3></div><div><div class="label">Caídas</div><h3>${r.falls}</h3></div></div></div>
- <div class="base">${cta('restart','OTRA BAJADA')}${btn('replay','VER REPETICIÓN','subcta',play)}${back}</div>`,
+ <div class="result"><div class="eyebrow">${r.practice?'Práctica · Tranvía':'Praga &nbsp; / &nbsp; Contrarreloj'}</div><h1 class="lime">${r.practice?'TRAMO COMPLETO':isRecord?'NUEVO RÉCORD':'META'}</h1><div class="finish"><b>${timecode(r.t)}</b><em>${old?((r.t>old.time?'+':'')+(r.t-old.time).toFixed(3)+' s'):''}</em></div>
+ <div class="metrics"><div><div class="label">Vel. máxima</div><h3>${Math.round(r.max*3.6)} KM/H</h3></div><div><div class="label">Mejor salto</div><h3>${r.best.toFixed(1).replace('.',',')} M</h3></div><div><div class="label">Caídas</div><h3>${r.falls}</h3></div></div>${sectors(r,old)}</div>
+ <div class="base">${cta('restart',r.practice?'REPETIR':'OTRA BAJADA')}${btn('replay','VER REPETICIÓN','subcta',play)}${back}</div>`,
  replay:()=>`<div class="wash replay"></div><div class="replayHead"><span>${play}</span>REPETICIÓN</div>${corner(viewButton+btn('exit','Resultados'))}
+ <div class="export">${btn('photo','Guardar foto')}${btn('clip','Crear clip · 8 s')}<span role="status" id="saving"></span></div>
  <div class="timeline">${btn('toggle','Ⅱ')}<span id="position"></span><input type="range" aria-label="Repetición" id="scrub" min="0" max="1000" value="0">${btn('rate','0,5×')}</div>`
 }

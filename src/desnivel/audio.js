@@ -1,4 +1,4 @@
-import {stairs} from './race.mjs'
+import {stairs,deck,bank} from './race.mjs'
 export class RideAudio{
   enable(){
     if(!this.ctx){
@@ -9,6 +9,7 @@ export class RideAudio{
       this.volume=a.createGain();this.volume.gain.value=.32;this.volume.connect(a.destination)
       this.wind=this.layer(noise,440)
       this.road=this.layer(noise,150)
+      this.rumble=this.layer(noise,115)
     }
     this.ctx.resume().catch(()=>{})
   }
@@ -21,10 +22,16 @@ export class RideAudio{
   drive(r){
     if(!this.ctx)return
     const now=this.ctx.currentTime,v=r?r.v/20:0
-    this.wind.gain.setTargetAtTime(v*.41,now,.06)
-    this.wind.hz.setTargetAtTime(240+v*1250,now,.04)
-    this.road.gain.setTargetAtTime(r&&!r.air?v*(stairs(r.s)?.96:.5)*(.75+.25*Math.sin(13*r.s)):0,now,.03)
-    this.road.hz.setTargetAtTime(r?.brake>.1?3100:210,now,.025)
+    const s=r?.s||0,rolling=r&&!r.air?v:0
+    const steps=stairs(s),wood=deck(s)||bank(s,r?.x||0)>0
+    const tunnel=s>=900&&s<1024
+    const thump=.5+.5*Math.cos(s*(steps?4:wood?2:3)*Math.PI)
+    this.wind.gain.setTargetAtTime(v*(tunnel?.21:r?.air?.52:.41),now,.06)
+    this.wind.hz.setTargetAtTime(240+v*(tunnel?690:1250),now,.04)
+    this.road.gain.setTargetAtTime(rolling*(steps?.66:wood?.32:.48),now,.03)
+    this.road.hz.setTargetAtTime(r?.brake>.1?2800:steps?650:wood?190:370,now,.025)
+    this.rumble.gain.setTargetAtTime(rolling*(steps?1.1:wood?.93:.41)*(.25+.75*thump),now,.012)
+    this.rumble.hz.setTargetAtTime((steps?135:wood?95:68)+v*57,now,.02)
   }
   note(hz,len,wait=0,volume=.36){
     const a=this.ctx
@@ -36,6 +43,7 @@ export class RideAudio{
   cue(event){
     if(event==='preload'){this.note(121,.17,0,.4);this.note(190,.11,.043,.12)}
     if(event==='land'||event==='fall')this.note(event==='land'?83:49,.43,0,1)
+    if(event==='land')this.note(146,.15,.074,.31)
     if(event==='gate'||event==='finish'||event==='tram')this.note(880,.36)
     if(event==='tram')this.note(880,.47,.15)
     if(event==='jump')this.note(295,.24,0,.12)

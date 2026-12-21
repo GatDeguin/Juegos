@@ -30,18 +30,18 @@ export function makeView(canvas){
     if(mode==='side'){
       const arc=ease((s-729)/18)*ease((775-s)/18)
       const trail=2.16+1.52*arc
-      const side=Math.max(center(s-trail)-half(s-trail)+.36,pos.x-4.3+1.34*arc)
+      const side=Math.max(center(s-trail)-half(s-trail)+1.08,pos.x-4.3+1.34*arc)
       cam.position.set(side,pos.y+1.18-.92*arc,pos.z+trail)
       cam.lookAt(pos.x+.32*arc,pos.y+.76-1.46*arc,pos.z-.53)
       cam.fov=cam.aspect<1?82:49+10*arc
     }else if(pov){
       const bounce=stairs(s)&&!r.air?.012*Math.sin(s*12.566):0
       const flight=clamp((s-738)/12)*clamp((767-s)/10)*clamp((r.x+2.5)/1.4)
-      cam.position.copy(pos).add(V(.84*Math.sin(r.lean),1.56-.74*(1-Math.cos(r.lean))-r.tuck*.081-r.impact*.07+bounce,.16-.109*flight+r.brake*.07)
+      cam.position.copy(pos).add(V(.84*Math.sin(r.lean),1.56-.74*(1-Math.cos(r.lean))-r.tuck*.081-r.shock*.15+bounce,.16-.109*flight+r.brake*.07)
         .applyEuler(new T.Euler(pitch,-dir,0,'YXZ')))
       const drop=.156*flight
       cam.fov+=flight*3
-      cam.rotation.set(pitch-.433-drop+(r.air?clamp(r.vy*.011,-.067,.046):0),
+      cam.rotation.set(pitch-.433-drop+r.nod,
         -dir-r.steer*.098,-r.lean*.28,'YXZ')
     }else{
       const jump=ease((s-733)/15)*ease((772-s)/18)*ease((r.x+2.5)/1.4)

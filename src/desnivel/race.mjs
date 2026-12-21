@@ -41,15 +41,17 @@ export const blocks=[
 export const gates=[0,125,233,372,477,566,672,794,883,1030,1168]
 export const sector=s=>s<372?0:s<883?1:2
 export const zones=['MIRADOR','TEJADOS','RIBERA']
-export function createRace(){
-  return {s:0,x:0,v:0,vx:0,y:162,vy:0,t:0,lean:0,steer:0,tuck:0,air:false,
-    falls:0,best:0,max:0,impact:0,gate:0,cool:0,reset:0,hold:0,flight:0,jumpAt:0,
+export const drill={start:698,end:794,speed:15}
+export function createRace(practice=false){
+  const s=practice?drill.start:0
+  return {practice,s,x:0,v:practice?drill.speed:0,vx:0,y:elevation(s),vy:0,t:0,lean:0,steer:0,tuck:0,air:false,
+    falls:0,best:0,max:0,impact:0,shock:0,nod:0,gate:s,cool:0,reset:0,hold:0,flight:0,jumpAt:0,
     bestAt:0,tram:false,warning:'',hint:0,splits:[],done:false,brake:0,load:0,crank:0}
 }
 export function cue(r,txt,duration=1.3){r.warning=txt;r.hint=duration}
 export function recover(r){
-  Object.assign(r,{s:r.gate,x:0,y:elevation(r.gate),v:5,vx:0,vy:0,air:false,lean:0,
-    steer:0,tuck:0,brake:0,hold:0,load:0,flight:0,cool:.28,reset:0,impact:0,tram:false})
+  Object.assign(r,{s:r.gate,x:0,y:elevation(r.gate),v:r.practice?drill.speed:5,vx:0,vy:0,air:false,lean:0,
+    steer:0,tuck:0,brake:0,hold:0,load:0,flight:0,cool:.28,reset:0,impact:0,shock:0,nod:0,tram:false})
 }
 function crash(r,reason){
   r.falls++
@@ -82,7 +84,8 @@ export function step(r,u,dt){
   r.vx=mix(r.vx,target,dt*(r.air?1.8:6.6))
   r.lean=mix(r.lean,clamp(.48*r.steer+curve*.85,-.81,.81),dt*6)
   const ds=(v0+r.v)*.5*dt*Math.cos(heading(prev))*Math.cos(grade(prev))
-  r.s=Math.min(end,prev+ds)
+  const goal=r.practice?drill.end:end
+  r.s=Math.min(goal,prev+ds)
   const bridgeSide=r.x<split
   r.x+=r.vx*dt
   // Past the first metre the ramp and the bridge have separate decks.
@@ -131,6 +134,10 @@ export function step(r,u,dt){
       r.tram=false
     }
   }
+  // Fork compression peaks after contact. The rider's head settles more slowly.
+  r.shock=mix(r.shock,r.impact,1-Math.exp(-dt*23))
+  const tilt=r.air?clamp(r.vy*.011,-.067,.046):-.068*r.shock
+  r.nod=mix(r.nod,tilt,1-Math.exp(-dt*(r.air?23:12)))
   // Compress as soon as the jump is requested and keep the pedals level in flight.
   const preparing=r.hold>0&&!r.air&&prev<lip&&r.x>=split
   r.load=mix(r.load,preparing?1:0,1-Math.exp(-dt*(preparing?23:31)))
@@ -149,12 +156,17 @@ export function step(r,u,dt){
     event='gate'
   }
   r.max=Math.max(r.max,r.v)
-  if(r.s>=end){r.done=true;return 'finish'}
+  if(r.s>=goal){r.done=true;return 'finish'}
   return event
 }
 export function guidance(r){
   if(r.reset>0)return r.warning
-  if(r.s>696&&r.s<lip)return r.x<split?'DESVÍO · SEGUÍ A LA IZQUIERDA':r.hold?'SALTO LISTO':r.s>725?'¡SALTÁ AHORA!': 'ACELERÁ PARA SALTAR   /   DESVÍO ←'
+  if(r.s>696&&r.s<lip){
+    if(r.x<split)return 'DESVÍO · SEGUÍ A LA IZQUIERDA'
+    if(r.v<10&&r.s<734)return '← PUENTE   /   ACELERÁ PARA SALTAR'
+    if(r.hold)return 'SALTO LISTO'
+    return r.s>725?'¡SALTÁ AHORA!':'← PUENTE   /   SALTÁ EN '+Math.max(1,Math.ceil(725-r.s))+' M'
+  }
   if(r.s>489&&r.s<526)return 'ESQUIVÁ LA FUENTE'
   if(r.s>1240)return 'META   '+Math.ceil(end-r.s)+' m'
   return r.hint>0?r.warning:''

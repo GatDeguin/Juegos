@@ -113,7 +113,13 @@ h1{font:var(--race);font-size:145px;letter-spacing:-3.5px;text-transform:upperca
 .result .finish{display:flex;align-items:baseline;gap:27px}
 .result .finish b{font:var(--race);font-size:124px;letter-spacing:-2px}
 .result .finish em{color:var(--acid);font:var(--race);font-size:49px;letter-spacing:-1px}
-.result .metrics{border-top:2px solid #fff5;padding-top:31px;gap:63px;margin-top:55px}
+.result .metrics{border-top:2px solid #fff5;padding-top:24px;gap:63px;margin:26px 0 24px}
+.sectors{display:flex;gap:6px}
+.sectors div{background:#090e12cb;border-left:4px solid var(--acid);width:225px;padding:12px 19px}
+.sectors span{font-weight:700;letter-spacing:2px;font-size:20px}
+.sectors b,.sectors small{display:block;font:var(--race);font-size:42px}
+.sectors small{font-size:26px}
+.sectors .behind{color:#ffb185}
 [hidden]{display:none!important}
 html,body{width:100%;height:100%;overflow:hidden;touch-action:manipulation;user-select:none}
 main{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%) scale(var(--scale,1))}
@@ -134,6 +140,8 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
 .route{pointer-events:none}
 .selection{top:206px}
 .choice button{transform:skewX(-9deg)}
+.choice #practice{margin-left:32px;color:var(--acid);border-color:currentColor}
+.choice #practice:hover{background:var(--acid);color:var(--ink)}
 .personal{margin-top:30px;font-size:27px}
 .keyGuide{display:flex;position:absolute;bottom:68px;right:64px;gap:26px;padding:20px;background:#090e12dc;font-size:24px}
 .options{display:flex;flex-wrap:wrap;align-items:center;gap:20px;margin-top:24px}
@@ -158,6 +166,11 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
 .gestures section.active .cam{outline:6px solid var(--acid)}
 #scrub{flex:1;accent-color:var(--acid);cursor:pointer}
 .timeline{padding:10px 0}
+.export{position:absolute;right:63px;top:144px;display:flex;gap:16px;align-items:center;flex-direction:row-reverse}
+.export button{font:var(--race);font-size:29px;padding:14px 22px;background:#090e12dc;border:2px solid #ffffff5e}
+.export #clip,.export button:hover{background:var(--acid);color:var(--ink);border-color:var(--acid)}
+.export #clip:hover{background:#fff}
+#saving:not(:empty){font:var(--race);font-size:27px;background:#080e12e8;padding:10px 15px}
 #prompt{max-width:1100px;text-align:center;justify-content:center;white-space:nowrap;font:var(--race);font-size:39px;color:var(--acid)}
 #air{white-space:nowrap}
 #touch{display:none;pointer-events:none;position:absolute;left:35px;right:36px;bottom:30px;gap:20px}
@@ -215,4 +228,7 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
  #touch button{min-height:142px;min-width:124px;font-size:43px}
  .timeline{left:30px;right:30px}.timeline input{min-width:0}
  .replayHead{left:33px}
+ .export{top:172px;right:39px;flex-wrap:wrap;max-width:880px}
+ .export button{padding:20px;font-size:36px}
+ #saving:not(:empty){font-size:33px}
 }

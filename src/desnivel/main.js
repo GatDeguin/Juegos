@@ -1,8 +1,9 @@
 import {screens,timecode} from './screens.js'
-import {createRace,step,sector,zones,end,guidance,clamp,mix,cue} from './race.mjs'
+import {createRace,step,sector,zones,end,drill,guidance,clamp,mix,cue} from './race.mjs'
 import {makeView} from './view.js'
 import {RideAudio} from './audio.js'
 import {Webcam} from './camera.js'
+import {format,photo,recordCanvas} from './export.js'
 
 const $=selector=>document.querySelector(selector)
 const main=$('main'),canvas=$('#world'),preview=document.createElement('canvas')
@@ -12,11 +13,13 @@ const save=(k,v)=>{try{localStorage.setItem('desnivel.'+k,JSON.stringify(v))}cat
 let record=get('praga',null),quality=get('quality','high'),volume=get('audio',false)
 let mode=get('view','pov'),web=false,visible=true,view,camera,page='home',r=createRace()
 let countdown=0,last=0,accum=0,jump=false,failed=false,resuming=false,lostAt=0
-let log=[],replay,old,isRecord,readout,learning
+let log=[],replay,old,isRecord,readout,learning,practice=false
+let capture=null
 const dt=1/120
 const copyState=()=>({...r,splits:undefined})
 const setText=(s,t)=>{const el=$(s);if(el&&el.textContent!==t)el.textContent=t}
 function resize(){
+  if(capture)cancelClip()
   // Mobile innerWidth can include the previous transformed HUD during rotation.
   const {clientWidth:w,clientHeight:h}=document.documentElement
   const hud=page==='ride'||page==='replay',portrait=h>w
@@ -63,7 +66,7 @@ function stopCam(){
   camera?.close();camera=null;lostAt=0
 }
 function home(){
-  stopCam();resuming=false;web=false;log=[];draw('home')
+  stopCam();resuming=false;web=false;practice=false;log=[];draw('home')
 }
 function activate(){
   stopCam();web=true;draw('cal')
@@ -79,7 +82,7 @@ function manual(){
 function begin(resume){
   if(web&&!camera?.pose.neutral){activate();return}
   if(!resume){
-    r=createRace();log=[];old=record;isRecord=false;log.push(copyState())
+    r=createRace(practice);log=[];old=practice?null:record;isRecord=false;log.push(copyState())
   }
   resuming=false;countdown=resume?1.5:3;lostAt=0;accum=0
   draw('ride')
@@ -101,7 +104,7 @@ function pause(message='La bajada está en pausa.'){
 }
 function finish(){
   stopCam();log.push(copyState())
-  isRecord=!old||r.t<old.time
+  isRecord=!r.practice&&(!old||r.t<old.time)
   if(isRecord){
     record={time:r.t,splits:[...r.splits]};save('praga',record)
   }
@@ -110,12 +113,56 @@ function finish(){
 function startReplay(){
   const center=r.bestAt||r.t-1.5
   const from=Math.max(0,center-3),to=Math.min(r.t,center+1.6)
-  replay={at:from,from,to,rate:.5,playing:true,mode:'side'}
+  replay={at:from,from,to,center,rate:.5,playing:true,mode:'side'}
   draw('replay')
+  $('#clip').hidden=!format
   $('#scrub').oninput=e=>{replay.at=mix(from,to,+e.target.value/1000);replay.playing=false;playback(0)}
 }
+function restoreReplay(message){
+  Object.assign(replay,capture.saved)
+  capture=null
+  for(const el of main.querySelectorAll('button,input'))el.disabled=false
+  setText('#clip','Crear clip · 8 s');setText('#saving',message)
+  labels()
+  if(!failed)playback(0)
+}
+function cancelClip(){
+  if(!capture)return
+  capture.stop(false)
+  restoreReplay('Grabación cancelada')
+}
+function createClip(){
+  if(capture)return cancelClip()
+  const session={saved:{...replay},start:performance.now()}
+  try{
+    session.stop=recordCanvas(canvas,msg=>{if(capture===session)restoreReplay(msg)})
+  }catch{setText('#saving','No se pudo iniciar el video');return}
+  capture=session
+  for(const el of main.querySelectorAll('button:not(#clip),input'))el.disabled=true
+  setText('#clip','Cancelar')
+  replay.playing=false
+  playback(0)
+}
 function playback(elapsed){
-  if(replay.playing){
+  if(capture){
+    const t=(performance.now()-capture.start)/1000
+    if(t>=8){
+      if(!capture.ending){
+        capture.ending=true
+        setText('#saving','Guardando…')
+        capture.stop(true)
+      }
+      return
+    }
+    // Establish speed in POV, cut to the rider at takeoff, then repeat
+    // the flight from the side at half speed. Work with short runs too.
+    const {from,to,center}=replay
+    const next=t<1.73?'pov':t<4?'chase':'side'
+    if(next!==replay.mode){replay.mode=next;labels()}
+    const slow=Math.max(from,Math.min(to-2,center-1.7))
+    replay.at=t<4?mix(from,Math.min(from+4,to),t/4):mix(slow,Math.min(slow+2,to),(t-4)/4)
+    setText('#saving','Grabando · '+Math.floor(t)+' / 8 s')
+  }else if(replay.playing){
     replay.at+=elapsed*replay.rate
     if(replay.at>=replay.to){replay.at=replay.to;replay.playing=false}
   }
@@ -123,7 +170,7 @@ function playback(elapsed){
   const i=clamp(Math.floor(at*30),0,log.length-2),a=log[i],b=log[i+1]
   const k=clamp((at-a.t)/(b.t-a.t||1))
   const frame={...a}
-  if(Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','t','v','vy','tuck','lean','steer','impact','flight','load','crank'])frame[key]=mix(a[key],b[key],k)
+  if(Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','t','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank'])frame[key]=mix(a[key],b[key],k)
   view.render(frame,replay.mode)
   setText('#position',timecode(at-from))
   setText('#toggle',replay.playing?'Ⅱ':'▶')
@@ -156,7 +203,7 @@ function setupPose(now){
     if(learning){
       const {key,at}=learning
       if(now>=at){
-        setText('#learned',p.learn(key)?'✓ Sensibilidad guardada':'Marcá más el gesto y probá de nuevo.')
+        setText('#learned',p.learn(key,now)?'✓ Sensibilidad guardada':'Mantené el gesto y probá de nuevo.')
         learning=null
       }else setText('#learned','Mantené el gesto · '+Math.ceil((at-now)/1000))
     }
@@ -177,7 +224,8 @@ function setupPose(now){
 const actions={
  cam(){web=true;draw('map')},keyboard(){web=false;draw('map')},home,
  pov:()=>changeMode('pov'),chase:()=>changeMode('chase'),swap:()=>changeMode(),
- start(){web?activate():begin(false)},activate,manual,
+ start(){practice=false;web?activate():begin(false)},activate,manual,
+ practice(){practice=true;web?activate():begin(false)},
  continue(){draw('test')},go(){begin(resuming)},
  pause:()=>pause(),resume:()=>begin(true),restart:()=>begin(false),
  recal(){if(!camera)return activate();camera.pose.reset();draw('cal')},
@@ -189,7 +237,12 @@ const actions={
    if(volume){sound.enable();sound.note(660,.25)}else sound.ctx?.suspend()
  },
  full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}},
- replay:startReplay,exit:()=>draw('result'),
+ replay:startReplay,exit:()=>draw('result'),clip:createClip,
+ photo(){
+   replay.playing=false;playback(0)
+   const target=replay
+   photo(canvas,msg=>{if(page==='replay'&&target===replay&&!capture)setText('#saving',msg)})
+ },
  rate(){replay.rate=replay.rate===1?.5:1;setText('#rate',replay.rate===1?'1×':'0,5×')},
  toggle(){if(replay.at>=replay.to)replay.at=replay.from;replay.playing=!replay.playing}
 }
@@ -214,6 +267,10 @@ addEventListener('keyup',e=>keys.delete(normalize(e.key)))
 addEventListener('keydown',e=>{
   if(e.ctrlKey||e.metaKey||e.altKey)return
   const k=normalize(e.key)
+  if(capture){
+    if(k==='escape')cancelClip()
+    return
+  }
   if(k==='escape'){
     if(page==='ride')pause()
     else if(page==='pause'&&!$('#resume').disabled)begin(true)
@@ -236,7 +293,7 @@ addEventListener('keydown',e=>{
       if(k===' '&&!e.repeat)jump=true
     }
   }
-  if(page==='replay'&&k===' '){e.preventDefault();if(!e.repeat)actions.toggle()}
+  if(page==='replay'&&k===' '&&document.activeElement.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)actions.toggle()}
 })
 const down=k=>keys.has(k)||Array.from(touch.values()).includes(k)
 function inputs(now){
@@ -258,9 +315,9 @@ function inputs(now){
 function hud(now=performance.now()){
   const i=sector(r.s),t=timecode(r.t),speed=Math.round(r.v*3.6)
   const {bar,count,prompt,ticks,delta,air}=readout
-  setText('#clock',t.slice(0,5));setText('#ms',t.slice(5));setText('#sector',zones[i])
-  setText('#zone','0'+(i+1));setText('#speed',String(speed))
-  bar.style.width=100*r.s/end+'%'
+  setText('#clock',t.slice(0,5));setText('#ms',t.slice(5));setText('#sector',r.practice?'PRÁCTICA':zones[i])
+  setText('#zone',r.practice?'P':'0'+(i+1));setText('#speed',String(speed))
+  bar.style.width=100*(r.practice?(r.s-drill.start)/(drill.end-drill.start):r.s/end)+'%'
   ticks.forEach((tick,j)=>tick.classList.toggle('hot',j<Math.round(speed/4.5)))
   count.hidden=countdown<=0
   if(countdown>0)count.textContent=Math.ceil(countdown)
@@ -317,12 +374,12 @@ function tick(now){
 addEventListener('resize',resize)
 addEventListener('blur',()=>{clearControls();pause()})
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pause();camera?.pose.lose()}
+  if(document.hidden){cancelClip();pause();camera?.pose.lose()}
   else if(camera)camera.last=performance.now()
 })
-addEventListener('pagehide',()=>{stopCam();sound.drive(null)})
+addEventListener('pagehide',()=>{cancelClip();stopCam();sound.drive(null)})
 addEventListener('pageshow',e=>{if(e.persisted)home()})
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;pause('Se perdió el contexto gráfico. Esperá a que vuelva.')})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;cancelClip();pause('Se perdió el contexto gráfico. Esperá a que vuelva.')})
 canvas.addEventListener('webglcontextrestored',()=>{failed=false;resize();setText('#pauseText','Gráficos recuperados.')})
 if(location.hash==='#qa')window.__dh={
   get r(){return r},get page(){return page},get camera(){return camera},

@@ -39,21 +39,24 @@ async function verify(p,file){
     return img.naturalWidth===2*img.naturalHeight
   })
   assert.ok(loaded)
-  const surf=p.locator('nav a[data-surf]')
-  await surf.focus()
-  await p.waitForSelector('nav a[data-surf].active')
-  const views=await surf.locator('.art').evaluate(async art=>{
-    const images=[]
-    for(const pseudo of ['::before','::after']){
-      const css=getComputedStyle(art,pseudo)
-      const image=new Image()
-      image.src=css.backgroundImage.slice(5,-2)
-      await image.decode()
-      images.push([css.animationName,image.naturalWidth,image.naturalHeight])
-    }
-    return images
-  })
-  assert.deepEqual(views,[['surfPreview',912,756],['surfPreview',912,756]])
+  for(const tag of ['surf','bike']){
+    const selector='nav a[data-'+tag+']'
+    const card=p.locator(selector)
+    await card.focus()
+    await p.waitForSelector(selector+'.active')
+    const views=await card.locator('.art').evaluate(async art=>{
+      const images=[]
+      for(const pseudo of ['::before','::after']){
+        const css=getComputedStyle(art,pseudo)
+        const image=new Image()
+        image.src=css.backgroundImage.slice(5,-2)
+        await image.decode()
+        images.push([css.animationName,image.naturalWidth,image.naturalHeight])
+      }
+      return images
+    })
+    assert.deepEqual(views,[['gamePreview',912,756],['gamePreview',912,756]])
+  }
   await p.keyboard.press('Home')
   await p.keyboard.press('ArrowLeft')
   assert.equal(await active(p),'BRAVA')

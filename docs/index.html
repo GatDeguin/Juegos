@@ -345,14 +345,16 @@ nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);
 }
 nav a[data-surf] .art,#spot[data-surf] .art{background-image:url(brava.webp);background-size:cover;background-position:58% 40%}
 /* Stills captured in the same instant of the ride. Keep the illustrated cover at rest. */
-@keyframes surfPreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
-html:not(.still) :is(nav a.active,#spot)[data-surf] .art::before,
-html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{
+@keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
+html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike]) .art::before,
+html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike]) .art::after{
  content:"";position:absolute;inset:0;background-size:cover;background-position:50% 45%;opacity:0;
- animation:surfPreview 9s .65s infinite;
+ animation:gamePreview 9s .65s infinite;
 }
 :is(nav a,#spot)[data-surf] .art::before{background-image:url(brava-tubo.webp)}
 html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{background-image:url(brava-pov.webp);animation-delay:4.35s}
+:is(nav a,#spot)[data-bike] .art::before{background-image:url(desnivel-salto.webp)}
+html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image:url(desnivel-pov.webp);animation-delay:4.35s}
 </style>
 </head>
 <body>
@@ -481,7 +483,7 @@ html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{background-image
    <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:10" data-story="Bajá por los techos de Praga y saltá sobre el tranvía con tu bici.">
+  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:10" data-story="Practicá el salto sobre el tranvía, corré por Praga y guardá el clip.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">11</span>
    <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>

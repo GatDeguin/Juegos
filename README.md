@@ -68,7 +68,11 @@ Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam
 - Dejá espacio libre alrededor y hacé un salto corto para despegar. En los tejados, ganá velocidad y saltá cuando aparezca el aviso para cruzar sobre el tranvía. También podés tomar el puente de la izquierda. Tras una caída volvés al último control y el reloj sigue corriendo.
 - Con las flechas o WASD manejás la bici. Espacio salta, C cambia de vista, V oculta o muestra la webcam, R reinicia y Esc pausa. En pantalla táctil usá los botones. Si perdés el seguimiento, volvé al encuadre o elegí **Seguir sin cámara**.
 
-El recorrido tiene 1,28 km y 162 m de desnivel en tres sectores. Al llegar, podés comparar tus parciales con tu mejor marca local y volver a ver tu salto más largo desde tres ángulos. La repetición usa el movimiento de la bici. El juego procesa la pose en tu equipo, apaga la webcam al terminar o salir al menú y no guarda el video.
+El recorrido tiene 1,28 km y 162 m de desnivel en tres sectores. Al llegar, podés comparar tus parciales con tu mejor marca local y volver a ver tu salto más largo desde tres ángulos. Elegí **Practicar salto** en el mapa para repetir los 96 m del tranvía sin afectar tu récord. El cartel cuenta los metros que faltan hasta el aviso de salto.
+
+En **Ver repetición**, podés pausar y **Guardar foto** o elegir **Crear clip** para descargar ocho segundos con POV, tercera persona y una toma lateral en cámara lenta. El video se guarda en MP4 o WebM si el navegador admite la grabación del lienzo. Se exporta solo el juego, sin sonido, indicadores ni imágenes de la webcam. Para cancelar, tocá **Cancelar** o apretá Esc. El juego procesa la pose en tu equipo y apaga la webcam al terminar o volver al menú.
+
+[Ver las mejoras de práctica, control y repetición](informes/desnivel/RSI3.md).
 
 [Ver el antes y después del salto y las pruebas de control](informes/desnivel/RSI2.md).
 

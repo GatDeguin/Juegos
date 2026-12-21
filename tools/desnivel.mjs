@@ -29,7 +29,7 @@ export function buildDesnivel({esbuild,modules,pack}){
 export function localMenu(){
   const menu=read('docs/index.html')
   return menu.replace(/href="([\w_-]+)\.html"/g,(full,k)=>{
-    const map={Tenis:'Tenis',Golf:'Golf',Feria_Nocturna:'Feria-Nocturna',esgrima:'Esgrima','tiro-libre':'Tiro-Libre',Desnivel:'Desnivel',Rasante:'Rasante',FILO:'FILO'}
+    const map={Tenis:'Tenis',Golf:'Golf',Feria_Nocturna:'Feria-Nocturna',esgrima:'Esgrima','tiro-libre':'Tiro-Libre',Desnivel:'Desnivel',Brava:'Brava',Rasante:'Rasante',FILO:'FILO'}
     return map[k]?'href="'+map[k]+'-Offline.html"':full
   }).replace(/[\w-]+\.(?:jpg|webp|woff2)/g,file=>{
     const mime=file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':'font/woff2'

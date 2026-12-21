@@ -37,24 +37,21 @@ export class RiderPose{
     this.neutral=null;this.observed=null;this.frames=0;this.started=0
     this.out=blank();this.at=-Infinity;this.locked=true;this.ready=0;this.impulse=-Infinity
     this.raisedAt=0;this.raised=false;this.restAt=0;this.pending=0
-    this.cal={right:1,left:1,back:.32};this.mode='auto';this.recent=[]
+    this.cal={right:1,left:1,back:.32};this.mode='auto';this.recent=[];this.range=[]
   }
   lose(){
     this.out=blank();this.locked=true;this.ready=0;this.observed=null;this.raisedAt=0;this.impulse=-Infinity
-    this.restAt=0;this.pending=0;this.recent.length=0
+    this.restAt=0;this.pending=0;this.recent.length=0;this.range.length=0
     if(!this.neutral)this.frames=0
   }
-  learn(key){
-    const m=this.observed,b=this.neutral
-    if(!m||!b)return false
-    if(key==='back'){
-      if(m.lean-b.lean<.10)return false
-      this.cal.back=clamp(m.lean-b.lean,.16,.8)
-    }else{
-      const depth=(m.depth-b.depth)*(key==='right'?1:-1)
-      if(depth<.16)return false
-      this.cal[key]=clamp(depth,.38,1.7)
-    }
+  learn(key,now=this.at){
+    if(!this.neutral||!this.observed||now-this.at>120||
+       this.range.length<3||this.at-this.range[0].at<150)return false
+    const back=key==='back',axis=back?'lean':'depth',sign=key==='left'?-1:1
+    const values=this.range.map(m=>(m[axis]-this.neutral[axis])*sign).sort((a,b)=>a-b)
+    if(values[Math.floor(values.length*.25)]<(back?.10:.16))return false
+    const median=values[Math.floor(values.length/2)]
+    this.cal[key]=back?clamp(median,.16,.8):clamp(median,.38,1.7)
     return true
   }
   feed(m,now){
@@ -93,7 +90,7 @@ export class RiderPose{
       return
     }
     const b=this.neutral
-    if(m.rest>.068||m.hands>.09)this.pending=0
+    if(m.rest>.068||m.hands>.09){this.pending=0;this.range.length=0}
     if(m.rest>.068){
       this.raisedAt=0;this.raised=false
       if(!this.restAt)this.restAt=now
@@ -108,6 +105,8 @@ export class RiderPose{
     }
     this.raisedAt=0
     if(m.hands<.045)this.raised=false
+    this.range.push({at:now,depth:m.depth,lean:m.lean})
+    while(now-this.range[0].at>350)this.range.shift()
     const d=m.depth-b.depth,h=m.tilt-b.tilt
     const push=dead(d,.16,Math.max(.2,this.cal[d>0?'right':'left']*.89-.16))
     const roll=dead(h,.056,.15)
@@ -168,6 +167,10 @@ export class RiderPose{
   take(now){
     if(now-this.at>350||!this.observed){this.lose();return blank()}
     const result={...this.out};this.out.jump=false
+    // Keep a full 12 Hz sample interval, then let stale instructions coast out.
+    const trust=clamp((240-(now-this.at))/125)
+    result.turn*=trust;result.go*=trust;result.brake*=trust
+    if(trust<.5)result.jump=false
     return result
   }
 }

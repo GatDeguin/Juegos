@@ -204,7 +204,11 @@ export function makeBike(scene){
     const clearance=gap(r.s,r.x)?1:clamp((r.y-surface(r.s,r.x))/.55)
     const flight=r.air?clamp(r.vy*.055,-.32,.26)*clearance:0
     root.position.set(center(r.s)+r.x,r.y+bump,-r.s)
-    root.rotation.set(pitch+(flight+(kicker&&!r.air?.167:0))*(pov?.5:1),-heading(r.s)-r.steer*.12+(r.tram&&!pov?.33*Math.sin(clamp(r.flight/22)*pi):0),-r.lean,'YXZ')
+    // Counter-rotate the hips as the rear wheel kicks out, then square up
+    // before touchdown, including short jumps taken without full speed.
+    const whip=r.tram&&!pov?Math.sin(clamp(r.flight/22)*pi)*clearance:0
+    root.rotation.set(pitch+(flight+(kicker&&!r.air?.167:0))*(pov?.5:1),
+      -heading(r.s)-r.steer*.12+.47*whip,-r.lean-.29*whip,'YXZ')
     shadow.visible=!r.air
     shadow.position.copy(root.position);shadow.position.y+=.058
     shadow.rotation.set(pitch-pi/2,-heading(r.s),0,'YXZ')
@@ -222,25 +226,25 @@ export function makeBike(scene){
       }
       debris.attributes.position.needsUpdate=true
     }
-    frame.position.y=-r.impact*.1-r.load*.069+bump*.4-(pov?.075:0)
+    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-(pov?.075:0)
     frame.position.z=pov?.108:0
     front.rotation.x=back.rotation.x=-r.s/.37
     bar.rotation.set(0,-r.steer*(pov?.16:.27),-r.steer*.08,'YXZ')
     const tuck=r.tuck,brake=r.brake
-    const flex=r.impact*.13+tuck*.12+r.load*.106
+    const flex=r.shock*.21+tuck*.12+r.load*.106
     const pose=r.air?clamp(r.flight/5)*clamp((r.vy+12)/5):0
-    const whip=r.tram?Math.sin(clamp(r.flight/22)*pi):0
-    const hip=V(-.115*whip,.953-flex+.084*pose,.159+brake*.19+.05*pose+r.impact*.063)
+    const hip=V(-.18*whip,.953-flex+.084*pose,.159+brake*.19+.05*pose+r.shock*.09)
     torso.position.copy(hip);hips.position.copy(hip)
-    torso.rotation.y=-.24*whip
-    torso.rotation.z=.12*whip
+    torso.rotation.y=-.38*whip
+    torso.rotation.z=.34*whip+.16*r.lean
     torso.rotation.x=-.79-tuck*.29+brake*.32+.26*pose
     helmet.rotation.x=-torso.rotation.x-.19
+    helmet.rotation.y=-.11*whip-.14*r.steer
     for(const {a,elbow,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank} of limbs){
       const shoulder=V(.216*a,.44,0).applyQuaternion(torso.quaternion).add(hip)
       const hand=V(.41*a,.03,.103).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
-      elbow.position.copy(shoulder).lerp(hand,.5).add(V(.119*a,-.092,.115))
-      if(pov)elbow.position.set(.91*a,1.03,.33)
+      elbow.position.copy(shoulder).lerp(hand,.5).add(V((.119+.09*r.shock)*a,-.092,.115))
+      if(pov)elbow.position.set((.91+.09*r.shock)*a,1.03-.07*r.shock,.33)
       setBone(upper,shoulder,elbow.position);setBone(lower,elbow.position,hand)
       const sleeve=t=>hand.clone().lerp(elbow.position,t)
       setBone(cuff,sleeve(.102),hand);setBone(band,sleeve(.154),sleeve(.137))
@@ -249,7 +253,7 @@ export function makeBike(scene){
       setBone(crank,V(a*.123,.35,.1),pedal.position)
       shoe.position.copy(pedal.position).add(V(0,.088,0));sole.position.copy(pedal.position).add(V(0,.03,0))
       const socket=hip.clone().add(V(a*.117,0,0))
-      knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048,.036,-.256-flex*.41))
+      knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048-.069*whip,.036,-.256-flex*.41))
       setBone(thigh,socket,knee.position);setBone(shin,knee.position,shoe.position)
     }
   }

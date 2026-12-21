@@ -114,6 +114,15 @@ function materials(){
       vertexColors:true,shininess:key==='water'?42:12,specular:key==='water'?0xf3ce9d:0x6c6259})
   }
   result.fans=new T.MeshBasicMaterial({map:image(crowd),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
+  result.lantern=new T.MeshBasicMaterial({vertexColors:true})
+  result.event=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:paint(1024,128,(c,w,h)=>{
+    c.fillStyle='#0e151b';c.fillRect(0,0,w,h)
+    c.fillStyle='#d5ff21';c.fillRect(0,0,w,7)
+    for(const x of [40,116,192,850,926,1002]){
+      c.save();c.translate(x,12);c.transform(1,0,-.36,1,0,0);c.fillRect(0,0,39,h);c.restore()
+    }
+    c.textAlign='center';c.fillStyle='#fff';c.font='italic 900 104px Race,Impact';c.fillText('DESNIVEL   /   PRAGA',512,103,545)
+  })})
   return result
 }
 // Emit a single indexed buffer per material and sector instead of a draw per prop.
@@ -230,12 +239,26 @@ function arch(g,s){
   for(const side of [-1,1]){
     g.box(x+side*(w+.26),y+1.7,z,1.08,4.9,1.4,0xebd5ba,'stone')
     g.box(x+side*(w+.26),y+3.65,z,1.4,.42,1.72,ivory)
+    const pillar=x+side*(w+.26)
+    for(const h of [.24,3.29,3.88])g.box(pillar,y+h,z,1.28,h<1?.56:.13,1.62,0xab9279,'stone')
+    if(s>=900&&s<1024){
+      const k=pillar-side*.34
+      g.box(k,y+2.7,z+.72,.21,.88,.12,ink)
+      g.box(k,y+3.08,z+1.03,.08,.095,.74,iron)
+      g.box(k,y+2.68,z+1.36,.31,.49,.31,0xffde8e,'lantern')
+      for(const h of [2.4,2.96])g.box(k,y+h,z+1.36,.44,.09,.44,ink)
+      for(const a of [-1,1])g.box(k+a*.16,y+2.68,z+1.52,.036,.54,.036,iron)
+      g.box(k,y+2.29,z+1.36,.11,.15,.11,ink)
+    }
   }
   const pt=(i,r,f)=>[x+Math.cos(i*Math.PI/20)*r,y+3.65+Math.sin(i*Math.PI/20)*r,z+f]
   for(let i=0;i<20;i++){
     const R=w+1.06
     g.quad('stone',pt(i,w,.7),pt(i,R,.7),pt(i+1,R,.7),pt(i+1,w,.7),i%2?0xf7e0c5:0xffffff,[0,0,.25,.21])
     g.quad('stone',pt(i,w,.7),pt(i+1,w,.7),pt(i+1,w,-.7),pt(i,w,-.7))
+    const a=i+.025,b=i+.975,inner=w-.074,outer=w+.48,f=.89
+    g.quad('stone',pt(a,inner,f),pt(a,outer,f),pt(b,outer,f),pt(b,inner,f),i%2?0xf0cd9c:0xffe6c3,[0,0,.16,.12])
+    g.quad('plain',pt(a,inner,f),pt(b,inner,f),pt(b,w,.7),pt(a,w,.7),0x97765b)
   }
 }
 function marker(g,s,x,direction,w=1.45,h=1.02){
@@ -370,7 +393,31 @@ function neighborhood(g,s){
     if(s%60===0&&!high&&s<880&&!park)canopy(g,bound+side*3.5,y-1,-s,10)
   }
 }
+function finalStraight(g,s){
+  const x=center(s),y=elevation(s),z=-s
+  for(const sign of [-1,1]){
+    const edge=x+sign*(half(s)-.08)
+    const next=center(s+6)+sign*(half(s+6)-.08),down=elevation(s+6)
+    g.quad('event',[edge,y+.16,z],[next,down+.16,z-6],[next,down+.94,z-6],[edge,y+.94,z],0xffffff,sign>0?[1,0,0,1]:[0,0,1,1])
+    if(s%12)continue
+    const pole=edge+sign*.59
+    g.box(pole,y+2.45,z,.068,4.9,.068,ink)
+    const flag=(u,v)=>[pole+sign*u,y+v,z+.14*Math.sin(4*u)]
+    for(let i=0;i<6;i++){
+      const u=i*.19,v=u+.19
+      const cut=t=>[1.7+.48*t,3.44-.42*t,3.78-.42*t,4.94-.39*t*t]
+      const a=cut(u),b=cut(v)
+      for(let j=0;j<3;j++)g.quad('plain',flag(u,a[j]),flag(v,b[j]),flag(v,b[j+1]),flag(u,a[j+1]),j===1||i===0||i===5?ink:lime)
+    }
+  }
+}
 function details(g,s){
+  if(s>=1230&&s<=1302&&s%6===0)finalStraight(g,s)
+  if(s===1308){
+    const x=center(s),y=elevation(s),z=-s
+    g.box(x,y+1,z,9,2.1,.74,ink)
+    g.quad('event',[x-4.5,y+.4,z+.38],[x+4.5,y+.4,z+.38],[x+4.5,y+1.7,z+.38],[x-4.5,y+1.7,z+.38])
+  }
   if([384,486,560,882].includes(s))arch(g,s)
   if([63,267,504,784,1080].includes(s))tower(g,center(s)+(s===784?27:-19),elevation(s)-12,-s,s===784?27:28)
   if(gates.includes(s)||s===1280){
@@ -385,6 +432,19 @@ function details(g,s){
       }
     }
     if(s===1280){
+      for(const side of [-1,1]){
+        const k=X+side*(w+.5)
+        g.box(k,Y+2.89,-s,.8,5.78,1,ink)
+        g.box(k,Y+2.89,-s+.51,.11,5.72,.05,lime)
+        for(let j=0;j<6;j++)g.box(k,Y+.4+j*.72,-s+.58,.6,.19,.14,ivory)
+      }
+      g.box(X,Y+4.71,-s-.46,w*2,1.63,.88,ink)
+      for(const h of [3.94,5.47])g.box(X,Y+h,-s,w*2+.4,.09,.27,lime)
+      for(let i=-6;i<=6;i++){
+        const k=X+i*.78
+        g.box(k,Y+5.69,-s,.49,.31,.36,iron)
+        g.box(k,Y+5.69,-s+.2,.41,.23,.06,0xfff4cc,'lantern')
+      }
       g.quad('finish',[X-w,Y+4,-s],[X+w,Y+4,-s],[X+w,Y+5.4,-s],[X-w,Y+5.4,-s])
       for(let j=0;j<3;j++)for(let i=0;i<24;i++){
         const x=X-w+i*w/12
