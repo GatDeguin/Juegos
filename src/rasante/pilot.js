@@ -106,7 +106,8 @@ function wing(root,j){
  const cols=[]
  for(let r=0;r<=ny;r++)for(let c=0;c<=nx;c++){
   const u=c/nx,v=r/ny,k=u+v*.11
-  const dim=.90-.48*Math.pow(Math.abs(cos(u*PI*8)),9)-.34*(1-u)**6+.09*v
+  const rib=u+.013*sin(u*14+v*3)*v
+  const dim=.92-.33*Math.pow(Math.abs(cos(rib*PI*8)),11)-.34*(1-u)**6+.07*v
   const band=j<0&&((k>.548&&k<.644)||(k>.726&&k<.815))
   cols.push(...(band?[.006,.009,.03]:[dim,dim,dim]))
  }
@@ -117,8 +118,9 @@ function wing(root,j){
   for(let r=0,i=0;r<=ny;r++)for(let c=0;c<=nx;c++,i++){
    const u=c/nx,v=r/ny
    const lead=-.429+.208*u+.395*u*tuck,end=.77-.969*Math.sqrt(u)+.41*u*tuck
-   const puff=(.046+.032*sin(u*8*PI)**2)*sin(v*PI)**.5
-   const ripple=.008*sin(time*20+u*32)*v**5
+   const rib=u+.013*sin(u*14+v*3)*v
+   const puff=(.05+.021*sin(rib*8*PI)**2)*Math.sqrt(Math.max(0,sin(v*PI)))
+   const ripple=(.006*sin(time*19+u*32)+.0035*cos(time*27-u*48+v*7))*v**4*(1-.61*tuck)
    pos.setXYZ(i,j*(.143+.711*u-.373*tuck*u+v*.124*(1-u)-.09*v*sin(PI*u)),
     .006+puff*(1-.68*tuck)+ripple,lead+(end-lead)*v)
   }

@@ -17917,7 +17917,7 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
   }
   function vh(i, e, t) {
     let n = document.createElement("div");
-    if (n.className = "pop", n.textContent = e, qr(n, i), Lt.appendChild(n), t || (n.style.color = "#fff"), setTimeout(() => n.remove(), fe.still ? 400 : 740), !(fe.still || !t)) for (let s = 0; s < 10; s++) {
+    if (n.className = "pop", n.textContent = e, qr(n, {x:Math.max(58,Math.min(innerWidth-58,i.x+(i.x>innerWidth*.5?-1:1)*Math.min(98,innerWidth*.13))),y:Math.max(95,i.y-18)}), Lt.appendChild(n), t || (n.style.color = "#fff"), setTimeout(() => n.remove(), fe.still ? 400 : 740), !(fe.still || !t)) for (let s = 0; s < 10; s++) {
       let r = document.createElement("i");
       r.className = "spark", qr(r, i), r.style.setProperty("--x", Math.cos(s * 0.628) * 4 + "em"), r.style.setProperty("--y", Math.sin(s * 0.628) * 4 + "em"), s % 2 && (r.style.backgroundColor = "#fff"), Lt.append(r), setTimeout(() => r.remove(), 510);
     }
@@ -18008,7 +18008,7 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
         zh({ mode: i, level: r.cfg.level, seed: r.cfg.seed, score: r.score, sequence: bh, accuracy: r.accuracy, hits: r.hits, scene: r.cfg.scene, rule: [r.size, r.speed, +(ae.ready ? !ae.prefs.manual : fe.auto), +ae.ready].join("-") }, r.win), Mh = i==="arcade"&&!fe.still?1.18:.61, rn = l ? "win" : "lose", Vt.cue(l ? "win" : "lose"), l && Vt.cue("bark");
       } else if (a === "hit") {
         let l = r.at(o, r.rem);
-        vh(l, "+" + (r.score - yh), true), yh = r.score, Vt.cue(r.combo > 1 ? "combo" : "hit", l.x / innerWidth * 2 - 1), rn = "hit", vc = Gi + 0.65, xc("hits"), ph();
+        vh(l, "+" + (r.score - yh), true), yh = r.score, Vt.cue(r.combo > 1 ? "combo" : "hit", l.x / innerWidth * 2 - 1), rn = "hit", vc = Gi + 0.65, xc("hits"), sn("cap")&&fe.captions&&(sn("cap").textContent+=" "+r.hits+"/"+(H.mode==="duel"?6:r.cfg.goal)), ph();
       } else a === "fly" ? (Vt.cue("fly"), rn = "idle", xc(r.cfg.kind === "bird" ? "capt" : "lights")) : a === "ready" ? (Vt.cue(a), rn = "point") : a === "escape" ? (Vt.cue(a), xc("escape"), rn = "miss", vc = Gi + 0.72) : (Vt.cue("miss"), vh(Dt, ye("miss"), false), rn = "miss", vc = Gi + 0.6);
     }, St("game"), Vt.cue("start");
     story.start(i==="arcade"?e:-1)

@@ -22,7 +22,7 @@ html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 #radio,#highHands{position:fixed;left:50%;transform:translateX(-50%);bottom:18%;padding:.42em .9em;border-left:.21em solid var(--accent);text-shadow:0 1px 3px #000;background:#03101deb;color:white;z-index:905;width:max-content;max-width:78vw;text-align:center;border-radius:.18em;line-height:1.1}
 #journey[data-game=vu] #radio{bottom:9%}
 #highHands{top:22%;bottom:auto;color:var(--accent)}
-#journey[data-game=ve] #radio{bottom:calc(50% - min(14.5vw,26vh));font-size:clamp(11px,min(1.6vw,2.82vh),36px)}
+#journey[data-game=ve] #radio{bottom:calc(50% - min(18.4vw,32.7vh));font-size:clamp(11px,min(1.6vw,2.82vh),36px)}
 #studio{pointer-events:auto;margin:auto;width:min(92vw,46em);padding:1.35em;max-height:92dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:var(--ink);border:1px solid #ffffff47;color:white;border-radius:.6em;text-align:left;font:inherit;box-shadow:0 2em 6em #000b;color-scheme:dark}
 #studio::backdrop{background:#020a18c9}
 #studio header,#studio .actions,#studio label{display:flex;align-items:center;justify-content:space-between;gap:.45em;position:static;height:auto;padding:0;margin:0}

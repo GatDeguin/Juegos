@@ -5,6 +5,19 @@ import {foilControls} from '../src/esgrima-control.mjs'
 export function integrateFoil(source,patch){
   let html=source
   const change=(a,b)=>{html=patch(html,a,b)}
+  // The physical scoreboard has the opponent on the left. Preserve the
+  // colour assigned to each player and keep the centre clear for the guard.
+  change('<div>Vos</div><div class="n p0" id="sc0">0</div><div id="clock">3:00</div><div class="n p1" id="sc1">0</div><div>Rival</div>',
+    '<div>Rival</div><div class="n p1" id="sc1">0</div><div id="clock">3:00</div><div class="n p0" id="sc0">0</div><div>Vos</div>')
+  change('#hud{position:fixed;left:0;right:0;bottom:0;', '#hud{position:fixed;left:0;right:0;top:max(8px,env(safe-area-inset-top));')
+  change('#msg{position:fixed;left:0;right:0;top:16vh;', '#msg{position:fixed;left:50%;right:auto;bottom:max(7vh,env(safe-area-inset-bottom));width:max-content;max-width:88vw;translate:-50% 0;background:linear-gradient(100deg,#0d1018db,#101725c7);border-radius:6px;padding:10px 22px;')
+  change('#msgbig{font:600 clamp(40px,6vw,84px)', '#msgbig{font:600 clamp(24px,3.25vw,52px)')
+  change('new It(.34,.12),new yt({map:o.tex','new It(.456,.156),new yt({map:o.tex')
+  change('bold 64px "Courier New", monospace\',v.fillText(m,256,100)', 'bold 58px "Courier New", monospace\',v.fillText(m,256,100,166)')
+  change('this.sides=6,this.rings=40','this.sides=10,this.rings=40')
+  change('let x=this.radius(p)+s;', 'let x=this.radius(p)+s+(this===Ai ? .0018 : .00045);')
+  change('steelBlade:new Re({color:10331049,metalness:1,roughness:.22,anisotropy:.8})',
+    'steelBlade:new Re({color:0x8398ae,metalness:.83,roughness:.28,anisotropy:.72,clearcoat:.23})')
   function section(a,b,code){
     const i=html.indexOf(a),j=html.indexOf(b,i+a.length)
     if(i<0||i!==html.lastIndexOf(a)||j<0)throw Error('Revisá Esgrima en '+a)

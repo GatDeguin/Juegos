@@ -109,6 +109,36 @@ class Traces {
   }
 }
 
+// One pooled sheet of droplets. Motion is analytic, in the camera basis
+// at impact, so later camera corrections do not drag the spray.
+function spray(scene){
+  const n=80,g=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(n*3),3)
+  const col=new T.BufferAttribute(new Float32Array(n*3),3)
+  for(let i=0;i<n;i++)col.setXYZ(i,.48+i%3*.18,.74+i%4*.065,1)
+  g.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));g.setAttribute('color',col)
+  const points=new T.Points(g,new T.PointsMaterial({vertexColors:true,size:.012,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
+  points.frustumCulled=false;scene.add(points)
+  let age=2,strength=0,dir=1
+  return {
+    start(p,c,energy,side,depth){
+      points.position.copy(p);points.quaternion.copy(c.quaternion)
+      points.scale.setScalar(depth);points.material.size=depth*.004
+      age=0;strength=.7+clamp(energy/28)*.7;dir=side<0?-1:1
+    },
+    step(dt,show){
+      const a=age+=dt
+      points.visible=show&&a<.49
+      if(!points.visible)return
+      points.material.opacity=(1-a/.49)**1.8
+      for(let i=0;i<n;i++){
+        const v=(.14+(i*.618034%1)*.58)*strength
+        const angle=i*2.39996
+        pos.setXYZ(i,dir*(.16+cos(angle)*v)*a,(.2+sin(angle)*v*.69-1.19*a)*a,(.04+i%9*.028)*a)
+      }
+      pos.needsUpdate=true
+    }
+  }
+}
 export class Effects {
   constructor(w,stage){
     const {scene}=w,id=this.id=stage.id
@@ -126,6 +156,7 @@ export class Effects {
     this.marker=ring(scene,.972)
     this.marker.visible=false
     if(id==='pu'){
+      this.drops=spray(scene)
       this.gym=gym(scene)
       this.bell=bell(scene)
       this.flashesCrowd=Array.from({length:17},(_,i)=>{
@@ -147,6 +178,7 @@ export class Effects {
         body:rod(scene,new V(),new V(1,0,0),.018,luminous(0x55faff)),
         tip:halo(scene,0x79ffff,.68,true),age:2
       }))
+      this.chargeHoops=Array.from({length:12},()=>ring(scene,.972))
       this.fireballs=Array.from({length:12},()=>halo(scene,0xff4523,.65,true))
       this.eye=halo(stage.bot.root,0x45ffff,.59,true)
       this.eye.position.z=.25
@@ -155,6 +187,7 @@ export class Effects {
       this.shade=plane(scene,new T.MeshBasicMaterial({transparent:true,opacity:.33,depthWrite:false,color:0x392919}))
       this.shade.geometry.dispose()
       this.shade.geometry=new T.CircleGeometry(1,38)
+      this.shadows=Array.from({length:4},()=>{const m=halo(scene,0x00364c,1);m.material.blending=T.NormalBlending;return m})
       this.ripples=Array.from({length:3},()=>ring(scene,.974))
       this.sun=halo(scene,0xffea8a,2)
       this.flock=this.makeFlock(scene)
@@ -166,6 +199,7 @@ export class Effects {
     this.parts=[]
     this.pending=[];this.outgoing=[]
     this.traces.parts.length=0
+    this.drops?.step(1,false)
     this.focus={x:.5,y:.5}
     this.flash=this.clock=this.pulse=0
     this.ripple=null
@@ -185,10 +219,10 @@ export class Effects {
       this.parts.push({node,scale:node.scale.clone(),v:new V(side*(1.4+Math.random()),1.65+Math.random(),1.27),side,age:0})
     }
   }
-  signal(kind,x,y){
+  signal(kind,x,y,energy=0,side=1){
     if(kind==='hit'&&this.id==='vu'||kind==='miss'&&this.id==='vu')this.ripple={x,y:Math.max(.655,Math.min(.86,y)),t:0}
     if(kind==='flow'||kind==='counter'||kind==='down'||kind==='cascade'||kind==='focus')this.pulse=1
-    if(['land','parry','block','counter','hit','kill','break','bonus','rescue','damage','hurt','blocked','shot','cascade','focus','down'].includes(kind))this.pending.push({kind,x,y})
+    if(['land','parry','block','counter','hit','kill','break','bonus','rescue','damage','hurt','blocked','shot','cascade','focus','down'].includes(kind))this.pending.push({kind,x,y,energy,side})
   }
   depart(index,p){
     this.outgoing.push({index,p,age:0})
@@ -229,7 +263,8 @@ export class Effects {
     this.focus={x,y};this.flash=strong?1:.52
     const b=this.flashes.reduce((a,b)=>a.age>b.age?a:b)
     b.age=0;b.group.position.copy(p);b.group.quaternion.copy(c.quaternion)
-    b.size=depth*(strong?.19:.115)
+    if(pu&&['land','counter','hurt'].includes(kind))this.drops.start(p,c,event.energy,event.side,depth)
+    b.size=depth*(strong?.19:.115)*(pu?.72:1)
     b.star.material.color.set(light)
     b.glow.material.color.set(light)
     b.hoop.material.color.set(light)
@@ -303,6 +338,17 @@ export class Effects {
       marker.material.opacity=.91
       marker.geometry.setDrawRange(0,Math.ceil(72*clamp(game.steady/.095))*6)
     }
+    // Projection on the lake follows the bird, flattening as it climbs.
+    this.shadows.forEach((s,i)=>{
+      const bird=w.current?.[i]
+      s.visible=!!(fx&&active&&bird?.visible&&game?.cfg.kind==='bird'&&[0,1,4,6,9].includes(b))
+      if(!s.visible)return
+      const a=w.coords(bird),h=clamp(.7-a.y/w.h)
+      s.position.copy(screen(c,a.x/w.w-.016*h,.688+.125*(1-h)+.002*sin(10*t+i),7))
+      const width=.68-.4*h
+      s.scale.set(width,.095+.023*sin(13*t+i),1)
+      s.material.opacity=.55-.5*h
+    })
     if(this.ripple)this.ripple.t+=dt
     this.ripples.forEach((r,i)=>{
       const p=this.ripple,s=p?p.t-.135*i:2
@@ -352,6 +398,15 @@ export class Effects {
     })
     this.fireballs.forEach((ball,i)=>{
       const a=game?.actors[i]
+      const arc=this.chargeHoops[i]
+      arc.visible=!!(active&&a?.life>0&&a.age>=0&&a.warn>.05&&game.phase==='open')
+      if(arc.visible){
+        arc.position.copy(w.units[i].root.position);arc.quaternion.copy(c.quaternion)
+        arc.scale.setScalar(.55+.32*(1-a.warn))
+        arc.material.color.set(a.warn>.68?0xff3818:0xffb649)
+        arc.material.opacity=.45+.5*a.warn
+        arc.geometry.setDrawRange(0,6*Math.ceil(72*a.warn))
+      }
       ball.visible=!!(fx&&active&&a&&a.life>0&&a.warn>.68)
       if(!ball.visible)return
       const f=clamp((a.warn-.68)/.32)**2
@@ -406,6 +461,7 @@ export class Effects {
     this.marker.visible=false
     if(active&&fx)for(const e of this.pending)this.burst(w.camera,e,pov,quality)
     this.pending.length=0
+    this.drops?.step(dt,active&&fx)
     this.traces.step(dt);this.traces.lines.visible=active&&fx
     this.pulse*=exp(-dt*2.7)
     this.flash*=exp(-dt*9)
@@ -417,9 +473,9 @@ export class Effects {
       b.hoop.scale.setScalar(b.size*(1-k*k))
       b.hoop.material.opacity=k*k*.71
       b.glow.scale.setScalar(b.size*(1+a))
-      b.glow.material.opacity=k*k
+      b.glow.material.opacity=k*k*(this.id==="pu"?.43:.86)
       b.star.scale.set(b.size*k*2.1,b.size*k*.7,1)
-      b.star.material.opacity=k**4
+      b.star.material.opacity=k**4*(this.id==="pu"?.48:1)
     }
     if(this.id==='pu')this.ring(w,t,cut,active,fx)
     if(this.id==='ve')this.drones(w,t,cut,dt,active,fx)

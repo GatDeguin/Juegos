@@ -70,7 +70,7 @@ export function surfaces(scene,tex){
     float ripples=(sin(groomPhase)-.23*cos(groomPhase*2.))*.16*groom*near*lines;
     float wind=sin(23.*s.x+5.*s.y+large*6.+.94*warp.x);
     ripples+=.031*wind*near*(1.-groom);
-    col*=vec3(.118,.135,.184)+.84*frost.rgb+.24*large+near*(fleck-.5)*.222+ripples;
+    col*=vec3(.118,.135,.184)+.84*frost.rgb+.24*large+near*(fleck-.5)*.15+ripples;
     col*=1.-block*.68;
     float spec=pow(max(0.,dot(normalize(cameraPosition-wPos),reflect(normalize(vec3(-.74,-.32,.72)),normalize(cross(dFdx(wPos),dFdy(wPos)))))),6.);
     col+=vec3(1.,.78,.51)*spec*(.055+.215*frost.g);
@@ -85,7 +85,7 @@ export function surfaces(scene,tex){
     float lamp=exp(-.26*pow(abs(abs(slope.x)-7.25),2.)-.21*pow(abs(mod(-s.y+8.,16.)-8.),2.));
     col=mix(col,(vec3(.012,.023,.054)+light*vec3(.4,.53,.76)+vec3(1.,.49,.165)*lamp)*(.17+frost.rgb*.97),climate.x);
     float glint=pow(max(0.,sin(dot(normalize(wPos-cameraPosition),vec3(19.,31.,26.))+fleck*57.)),6.);
-    col+=step(.969,fleck)*glint*near*frost.r*vec3(1.46,1.18,.89)*(.15+sun);
+    col+=smoothstep(.979,.998,fleck)*glint*near*frost.r*vec3(1.46,1.18,.89)*(.15+sun);
     col*=1.-.24*tree*band;
     float shade=exp(-7.*lateral*lateral-2.4*along*along)*focus.w;
     outgoingLight=col*(1.-shade*.76);
@@ -107,7 +107,7 @@ export function surfaces(scene,tex){
     totalEmissiveRadiance+=vec3(.62,.83,1.)*skylight*pow(cracks.g,1.9);`:''}
 
     diffuseColor.rgb*=surf*surf;
-    ${ix==='0.'?'float face=normalize(vFacet).y;float cover=smoothstep(.48,.85,face+(surf.g-.54)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.68)*(.52+surf.r*.85),cover);':''}
+    ${ix==='0.'?'vec3 nF=normalize(vFacet);float face=nF.y;vec3 rockP=(vec4(-vViewPosition,1.)*viewMatrix).xyz+cameraPosition;vec2 bed=vec2(rockP.x+.69*rockP.z,rockP.y-.28*rockP.z+.13*rockP.x);vec3 veins=texture2D(atlas,.008+.484*abs(fract(bed*vec2(.126,.217)+surf.rg*.081)*2.-1.)).rgb;diffuseColor.rgb*=.49+1.04*veins;float cover=smoothstep(.48,.85,face+(surf.g-.54)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.68)*(.52+surf.r*.85),cover);':''}
     ${ice?'float facet=pow(1.-abs(dot(normalize(vViewPosition),normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))))),3.);totalEmissiveRadiance+=surf*surf*(.21+.07*sin(vAt.x*6.+vAt.y*8.+clock))+.17*facet*surf;':''}`)
   }
   return mat

@@ -74,7 +74,7 @@ export async function makeView(canvas){
    const lead=options.ghost&&!options.centered?options.ghost.s-f.s:0
    const room=blend(lead,1.5,7)*(1-blend(lead,58,90))*blend(cam.aspect,.54,1.35)
    const side=clamp((f.yaw+(options.ghost?.yaw||0))*3,-1,1)*room
-   offset.set(pov?0:1.53*side,pov?.105:.87-.35*low,pov?-.82:2.63+1.16*low+.45*bank+.57*side*side).applyEuler(orient)
+   offset.set(pov?0:1.53*side,pov?.105:.87-.35*low,pov?-.82:2.91+1.11*low+.45*bank+.57*side*side).applyEuler(orient)
    cam.position.copy(pos).add(offset)
    if(!pov){
     for(let i=0;i<5&&gap(cam.position.x,cam.position.y,-cam.position.z)<.21;i++){

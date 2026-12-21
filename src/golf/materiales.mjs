@@ -29,6 +29,14 @@ float dh(vec3 p,float lod){${height}}`)
  if(px<.02){float h0=dh(vRest,lod);vec2 dH=vec2(dFdx(h0),dFdy(h0))*${strength.toFixed(2)};
  vec3 sx=dFdx(vVP),sy=dFdy(vVP),R1=cross(sy,normal),R2=cross(normal,sx);float dt=dot(sx,R1);
  vec3 gr=sign(dt)*(dH.x*R1+dH.y*R2);normal=normalize(max(abs(dt),1e-12)*normal-gr);}}`)
+  // Soft sky bounce on the upward fabric and a grazing shoulder highlight.
+  if(['shirt','skin','pants','glove','cap'].includes(key)){
+    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    float sky=.48+.45*inverseTransformDirection(normal,viewMatrix).y;
+    outgoingLight+=diffuseColor.rgb*vec3(.104,.136,.185)*sky+vec3(.027,.039,.056)*rim*sky;
+    #include <opaque_fragment>`)
+  }
   if(wrap)s.fragmentShader=s.fragmentShader.replace('#include <lights_physical_pars_fragment>',T.ShaderChunk.lights_physical_pars_fragment.replace(
    'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
    `float ndl=dot(geometryNormal,directLight.direction);float dotNL=saturate(ndl);`).replace(

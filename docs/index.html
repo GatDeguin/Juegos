@@ -355,6 +355,30 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
  [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
  [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
 }
+
+#how{margin:auto;width:min(92vw,880px);max-height:92svh;overflow:auto;border:1px solid #a4baff55;border-radius:20px;padding:0;background:#090e23;color:#f4f6ff;box-shadow:0 18px 80px #040113b0;text-align:left;font:500 clamp(14px,1.45vw,17px)/1.44 Space,sans-serif;overscroll-behavior:contain}
+#how::backdrop{background:#010417ce;backdrop-filter:blur(8px)}
+#how .mast,#how .walk{display:flex;align-items:center;gap:.6em;padding:.8em 1.2em}
+#how .mast{font:800 italic 1.12em Barlow,sans-serif;text-transform:uppercase;letter-spacing:.07em}
+#how button{min-height:42px;min-width:42px;font-size:1em;padding:0 .85em;background:#192140;color:white;border-color:#ffffff38}
+#how #count{color:var(--tint);margin-left:auto}
+#how #dismiss{font:400 24px/1 system-ui;padding:0}
+#how .sheet{display:grid;grid-template-columns:55% 1fr;align-items:center;gap:1.3em;padding:1em 1.35em;background:linear-gradient(105deg,#152441,#10102c)}
+#how img{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:9px;box-shadow:0 9px 30px #0005}
+#how h2{font:800 italic clamp(33px,4vw,58px)/.97 Barlow,sans-serif;letter-spacing:0;text-transform:uppercase;margin:0 0 .29em;color:var(--tint)}
+#how p{margin:0}
+#how .moves{display:grid;grid-template-columns:1fr 1fr;gap:1.55em;padding:1.2em 1.35em .4em;color:#d7def7}
+#how b{font:800 italic 1.18em Barlow,sans-serif;text-transform:uppercase;letter-spacing:.025em;color:white;display:block;margin-bottom:.24em}
+#how #launchGuide{margin-left:auto;color:#080e21;background:var(--tint);font:800 italic 1.3em Barlow,sans-serif;text-transform:uppercase;min-width:7em;border-radius:9px}
+#how :focus-visible{outline:3px solid white;outline-offset:3px}
+#how button:hover{border-color:var(--tint)}
+@media(max-width:680px){
+ #how .sheet,#how .moves{grid-template-columns:1fr;gap:.7em;padding:.84em 1.1em}
+ #how .walk{position:sticky;bottom:0;background:#090e23;padding:.72em 1em}
+ #how #launchGuide{min-width:6em}
+ #how .mast{padding:.5em 1em}
+ #how .sheet img{max-height:26svh;object-fit:contain}
+}
 </style>
 </head>
 <body>
@@ -412,6 +436,7 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
   <span class="heading"><svg aria-hidden="true"><use href="#alien"/></svg>Elegí tu juego<svg aria-hidden="true"><use href="#alien"/></svg></span>
  </h1>
  <div class="actions">
+   <button id="guideBtn" aria-label="Cómo jugar" title="Cómo jugar (?)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.1 9a3 3 0 1 1 4.6 2.4Q12 12.3 12 13.6M12 17h.01"/></svg></button>
    <button id="sound" title="Activar sonido" aria-label="Sonidos del menú" aria-pressed="false"><svg><use href="#mute"/></svg></button>
    <button id="full" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false"><svg><use href="#expand"/></svg></button>
  </div>
@@ -503,6 +528,12 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
  <div class="webcam"><svg><use href="#cam"/></svg>Webcam opcional</div>
 </footer>
 </main>
+<dialog id="how" aria-labelledby="gameName">
+ <div class="mast">Cómo jugar <span id="count"></span><button id="dismiss" aria-label="Cerrar guía">×</button></div>
+ <div class="sheet"><img id="playShot" alt=""><div aria-live="polite"><h2 id="gameName"></h2><p id="firstGoal"></p></div></div>
+ <div class="moves"><div><b>Sin cámara</b><p id="manualHelp"></p></div><div><b>Con webcam</b><p id="cameraHelp"></p></div></div>
+ <div class="walk"><button id="howPrev" aria-label="Guía anterior">←</button><button id="howNext" aria-label="Guía siguiente">→</button><button id="launchGuide">Jugar ▶</button></div>
+</dialog>
 <canvas id="burst" aria-hidden="true"></canvas>
 <div id="announcement" class="sr" role="status"></div>
 <script>
@@ -696,6 +727,47 @@ spot.onpointerup=e=>{
  swipe=null
 }
 spot.onpointercancel=()=>swipe=null
+const guide=$('#how')
+// The offline builder replaces literal filenames. The guide follows the selected link even when the shelf is reordered.
+const lessons={
+ "Pulso":["jugando-pu.jpg","Esquivá el primer recto y respondé cuando baje la guardia.","J y K arriba, N y M abajo. Movete con las flechas y usá Espacio para el especial.","Acercá los puños a las marcas y volvé al centro entre golpes."],
+ "VectorZero-Webcam":["jugando-ve.jpg","Interceptá dos drones rojos sin tocar al robot de rescate.","Apuntá con el mouse y hacé clic. Mantené Espacio para cubrirte y recargar.","Apuntá con el índice y hacé pinza para disparar. Cerrá el puño para cubrirte."],
+ "Vuelo-Salvaje-Webcam":["jugando-vu.jpg","Seguí un ave hasta que el aro se vuelva dorado y sacá la foto.","Mové el cursor y hacé clic sobre el ave. También podés tocar la pantalla.","Seguí el vuelo con la palma. Si activaste la pinza, juntá índice y pulgar para marcar."],
+ "Tenis":["jugando-te.jpg","Probá un saque al centro y otro abierto. Mirá dónde pica cada uno.","Un clic lanza la pelota. Repetí en verde para golpear. Apuntá con el mouse.","Levantá la mano para lanzar. Acompañá la pelota con la muñeca y extendé el brazo para golpear."],
+ "tiro-libre":["jugando-tl.jpg","Buscá el hueco junto a la barrera y cambiá de palo al repetir.","Apuntá con las flechas. Mantené Espacio para cargar y soltá para rematar.","Señalá el objetivo con la mano. Con el otro pie apoyado, ensayá una patada corta al aire."],
+ "Golf":["jugando-gf.jpg","Elegí el palo según el viento y hacé que el primer pique caiga en la calle.","Apuntá con ← → y elegí el palo con ↑ ↓. Cargá con Espacio y soltá para pegar.","Juntá las manos frente a la cintura. Llevá los brazos al costado y volvé al centro con un swing corto."],
+ "Feria_Nocturna":["jugando-fe.jpg","Probá Patitos y Rifle. Los patitos de goma valen 25 puntos.","Mové el mouse y hacé clic sobre el blanco. También podés tocar la pantalla.","Apuntá con la palma. En Patitos y Rifle, juntá índice y pulgar para disparar."],
+ "esgrima":["jugando-es.jpg","Esperá la apertura y tocá el torso del rival con la punta del florete.","Dirigí la hoja con el mouse. Mantené el clic para extender el brazo y pulsá Espacio para la estocada.","Calibrá en guardia. Mové la muñeca para orientar la punta y extendé el brazo para tocar."],
+ "Desnivel":["jugando-de.jpg","Alineá la rueda antes de la primera escalera y soltá el freno al salir.","Girá con ← →, acelerá con ↑, frená con ↓ y saltá con Espacio.","Girá los puños como un manubrio. Bajá el torso para acelerar y echalo atrás para frenar."],
+ "Brava":["jugando-br.jpg","Entrá al tubo, sostené el roce y buscá un aéreo con recepción limpia.","Girá con ← →. Usá Espacio y M para las maniobras. Cambiá de cámara con C.","Inclinate para girar, bajá la cadera en el tubo y extendé la mano derecha hacia la pared."],
+ "FILO":["jugando-fi.jpg","Enlazá dos curvas en Escuela. Al terminar, buscá Mejor curva en la repetición.","Girá con ← →, saltá con Espacio y cambiá de cámara con V. En el aire, mantené G para el Indy.","Inclinate a los costados para cargar el canto. Levantá las dos manos para frenar."],
+ "Rasante":["jugando-ra.jpg","Probá el Ojo de Hielo. Encadená metros a menos de dos metros del suelo.","Saltá con Espacio. Girá con ← →, picá con ↑ y cambiá de vista con C.","Bajá el hombro del lado al que querés girar. Acercá los codos al torso para picar."]
+}
+$('#playShot').src=lessons.Pulso[0]
+function showGuide(step=0){
+ stopRoll()
+ dropdown(false)
+ if(step)select(index+step)
+ const card=cards[index],key=card.getAttribute('href').split('/').pop().replace(/(?:-Offline)?\.html$/,'').toLowerCase().replaceAll('_','-')
+ const [pic,goal,manual,camera]=lessons[Object.keys(lessons).find(k=>k.toLowerCase().replaceAll('_','-')===key)]
+ const title=card.querySelector('h2').textContent
+ guide.style.setProperty('--tint',card.style.getPropertyValue('--tone')||'#82f6e1')
+ $('#gameName').textContent=title
+ $('#count').textContent=String(index+1).padStart(2,'0')+' / '+cards.length
+ $('#playShot').src=pic
+ $('#playShot').alt='Partida de '+title
+ $('#firstGoal').textContent=goal
+ $('#manualHelp').textContent=manual
+ $('#cameraHelp').textContent=camera
+ if(!guide.open){guide.showModal();$('#launchGuide').focus()}
+ guide.scrollTop=0
+ if(effects)$('#playShot').animate([{opacity:.64,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:175})
+}
+$('#guideBtn').onclick=()=>showGuide()
+$('#howPrev').onclick=()=>showGuide(-1)
+$('#howNext').onclick=()=>showGuide(1)
+$('#dismiss').onclick=()=>guide.close()
+$('#launchGuide').onclick=()=>{guide.close();launch(index)}
 function move(key){
  const cols=cards.filter(card=>card.offsetTop===cards[0].offsetTop).length
  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[key]
@@ -703,6 +775,11 @@ function move(key){
 }
 addEventListener('keydown',e=>{
  if(launching||e.metaKey||e.ctrlKey||e.altKey)return
+ if(guide.open){
+  if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showGuide(e.key==='ArrowLeft'?-1:1)}
+  return
+ }
+ if(e.key==='?'&&!timer){e.preventDefault();showGuide();return}
  arm()
  if(!pop.hidden){
   if(e.key==='Escape'){e.preventDefault();dropdown(false,true)}
@@ -934,10 +1011,15 @@ function gamepad(now){
  if(!pad){connected=false;prevButtons=[];return}
  if(!document.hasFocus()||!pop.hidden||launching)return
  const pressed=i=>pad.buttons[i]?.pressed
- const held=[pressed(14)||pad.axes[0]<-.65,pressed(15)||pad.axes[0]>.65,pressed(12)||pad.axes[1]<-.65,pressed(13)||pad.axes[1]>.65,pressed(0),pressed(2)]
+ const held=[pressed(14)||pad.axes[0]<-.65,pressed(15)||pad.axes[0]>.65,pressed(12)||pad.axes[1]<-.65,pressed(13)||pad.axes[1]>.65,pressed(0),pressed(2),pressed(3),pressed(1)]
  const k=held.indexOf(true)
  if(k>=0&&(!prevButtons[k]||k<4&&now>=heldUntil)){
-   if(k<4)move(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'][k])
+   if(guide.open){
+     if(k<4)showGuide(k===0||k===2?-1:1)
+     if(k===4)$('#launchGuide').click()
+     if(k>=6)guide.close()
+   }else if(k===6&&!timer)showGuide()
+   else if(k<4)move(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'][k])
    else if(k===4&&!timer)launch(index)
    else if(k===5&&!timer)shuffle()
    heldUntil=now+(prevButtons[k]?150:330)

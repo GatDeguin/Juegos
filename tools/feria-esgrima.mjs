@@ -106,6 +106,19 @@ function feria(source,modules,pack){
   const start=source.indexOf('<link rel="preconnect"'),end=source.indexOf('<style>',start)
   if(start<0||end<0)throw Error('Revisá las fuentes de Feria')
   let html=source.slice(0,start)+icon+'<style>'+fonts(modules,!!pack)+'</style>'+assets+source.slice(end)
+  // Keep the duck lanes periodic, including the shorter water trough.
+  // All shots share a cork mesh resource. Arc and tumble depend on flight time.
+  const duck=(a,b)=>{html=patch(html,a,b)}
+  duck('B.arc(A*.8,I*.2,I*.09,0,7)','B.arc(A*.78,I*.115,I*.051,0,7)')
+  duck('B.arc(A*.8,I*.2,I*.14,0,7)','B.arc(A*.78,I*.115,I*.105,0,7)')
+  duck('x:-EB+(h+.5)*2*EB/tB.n','x:-(EB-.3)+(h+.5)*2*(EB-.3)/tB.n')
+  duck('vI.position.set(.19,-.2,-.42)','vI.position.set(.231,-.238,-.42)')
+  duck('vI.position.set(.19,-.2+gQ*.012,-.42+gQ*.05)','vI.position.set(.231,-.238+gQ*.016,-.42+gQ*.05)')
+  duck('function rF(){if(JQ<=0)return;', 'let corkStock;function rF(){if(JQ<=0)return;')
+  duck('g=new G.Mesh(new G.CylinderGeometry(.008,.006,.016,10),new G.MeshStandardMaterial({map:q.T.cork.map,roughness:.9}))',
+       'g=(corkStock??=new G.Mesh(new G.CylinderGeometry(.008,.006,.016,10),new G.MeshStandardMaterial({map:q.T.cork.map,roughness:.9}))).clone()')
+  duck('i.m.position.lerpVectors(i.from,i.to,E),i.m.rotation.x+=B*30','i.m.position.lerpVectors(i.from,i.to,E),i.m.position.y+=4.905*i.dur*i.dur*E*(1-E),i.m.rotation.x+=B*30')
+  duck('I.av=-22,gI.clank(g,1.2)','I.av=-14-13*qI((B.point.y-I.pivot.position.y)/.24,0,1),gI.clank(g,1.2)')
   html=patch(html,'<script>window.__THUMBS=',`<style>${feriaStyle}</style><script>${loadFeriaVision.toString()}
 window.__THUMBS=`)
   html=patch(html,'let g="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21",C=await import(g+"/vision_bundle.mjs"),Q=await C.FilesetResolver.forVisionTasks(g+"/wasm"),i=E=>({baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"',

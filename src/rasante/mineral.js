@@ -32,7 +32,8 @@ export function stone(map,ice,flow,bed=false){
    #ifdef GLACIER
     diffuseColor.rgb*=base*(.4+grit*.92+.21*strata)*vec3(.83,1.14,.73);
    #else
-    diffuseColor.rgb*=base*(.6+grit*1.08+.97*strata);
+    vec3 relief=texture2D(map,mat2(.83,.56,-.56,.83)*coord*1.83+grit.xy*.041).rgb;
+    diffuseColor.rgb*=mix(base,relief,.19)*(.6+grit*1.08+.97*strata);
     float quartz=smoothstep(.42,.77,strata.g+.18*grit.g);
     diffuseColor.rgb+=vec3(.087,.079,.071)*quartz;
    #endif

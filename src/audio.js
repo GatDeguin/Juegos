@@ -66,7 +66,10 @@ export class Foley {
       notes.forEach((hz,i)=>note(hz,hz,.63,.068,'sine',.084*i,.012))
     }else if(this.id==='pu'){
       if(['land','counter','hurt','block','parry'].includes(kind)){
-        note(178,39,.32,kind==='counter'?.31:.18)
+        const guard=kind==='block'||kind==='parry'
+        note(guard?242:156,guard?82:37,guard?.135:.32,kind==='counter'?.31:.18)
+        if(guard)note(1320,390,.1,.079,'noise',.042)
+        else note(94,46,.16,.087,'sine',.032)
         note(1600,190,.21,.33,'noise')
         note(4900,380,.48,.11,'noise',.027)
         if(kind==='counter')note(680,1940,1.44,.15,'noise',.065,.22)
@@ -81,6 +84,7 @@ export class Foley {
         note(5200,110,.8,.44,'noise')
         for(let i=0;i<6;i++)note(1800+Math.random()*2500,510,.19,.05,'triangle',.055+i*.057)
       }else if(kind==='shot')note(1600,140,.19,.052,'triangle')
+      else if(kind==='charge'){note(210,735,.28,.063);note(420,1470,.26,.037,'triangle',.048)}
       else if(kind==='blocked'){note(180,540,.41,.101);note(3410,145,.46,.26,'noise')}
       else if(kind==='train')for(let j=0;j<6;j++)note(240,69,.31,.166,'noise',j*.237)
     }else{

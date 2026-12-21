@@ -194,7 +194,7 @@ function draw(){
    const goals=$('goals'),stamp=s.set+'-'+s.goals
    if(goals.dataset.value!==stamp){
      goals.dataset.value=stamp
-     goals.innerHTML='<strong>'+s.set+'/3</strong>'+['Tubo','Roce','Aéreo'].map((name,i)=>'<em class="'+(s.goals&(1<<i)?'won':'')+'">'+(s.goals&(1<<i)?'✓ ':'')+name+'</em>').join('')
+     goals.innerHTML='<strong>Serie '+s.set+'/3</strong>'+['Tubo','Roce','Aéreo'].map((name,i)=>'<em class="'+(s.goals&(1<<i)?'won':'')+'">'+(s.goals&(1<<i)?'✓ ':'')+name+'</em>').join('')
      goals.hidden=!guides
    }
    const text=coaching(s)

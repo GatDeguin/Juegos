@@ -22,7 +22,7 @@ export const COURSES=[{
  natural(x,z,N){return this.base(x,z,N)+micro(x,z,N)+rim(x,z,N)+ridges(x,z,N)},
  sky:{elev:33,az:160,turbidity:2.6,rayleigh:1.35,mie:.0045,mieG:.86,cloudCoverage:.34,cloudDensity:.55,cloudElevation:.55,cloudScale:17e-5,cloudSpeed:1e-5},
  sun:{tint:[1,.96,.9],power:1.05},env:.85,exposure:1,
- fog:{density:115e-6,falloff:1/900,base:0,mist:0,color:[1,1,1],sunGlow:1,shafts:.28},
+ fog:{density:89e-6,falloff:1/900,base:0,mist:0,color:[1,1,1],sunGlow:1,shafts:.28},
  grade:{lift:[.0,.004,.012],gamma:[1,1,1],gain:[1.03,1,.96],sat:1.02,contrast:1.14,vignette:.26},
  pal:{rough:[.042,.068,.022],dry:[.105,.098,.045],cut:[.047,.096,.026],fair:[.066,.118,.032],green:[.054,.118,.034],sand:[.38,.315,.225],dirt:[.10,.075,.05],rock:[.17,.155,.135],canopy:[.030,.052,.018]},
  grassy:1,strata:0,water:{deep:[.012,.034,.03],absorb:[.9,.42,.5],waves:1},

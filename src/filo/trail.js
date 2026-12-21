@@ -91,7 +91,7 @@ export function makeLandscape(scene,m,tex){
   bverts.setXYZ(i,v.x*r+.125*Math.cos(v.y*4),v.y,v.z*r)
  }
  bole.computeVertexNormals()
- const signal=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,1)
+ const signal=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,2)
  // Fractured facets avoid regular, repeated outlines on the ridgeline.
  const verts=stone.attributes.position
  for(let i=0;i<verts.count;i++){
@@ -142,9 +142,9 @@ export function makeLandscape(scene,m,tex){
    }
   }
   function flag(d,x,low=false){
-   const p=at(d,x,-.16),h=low?1.28:1.91
+   const p=at(d,x,-.16),h=low?1.36:2.18
    put(pole,stem,p.x,p.y+h*.5,p.z,.026,h,.026)
-   put(fabricGeo,fabric,p.x+.38,p.y+h-.146,p.z,.76,.29,1,0,.16,-.055)
+   put(fabricGeo,fabric,p.x+.43,p.y+h-.182,p.z,.86,.365,1,0,.16,-.055)
    put(pole,stem,p.x,p.y+.51,p.z,.035,.46,.035)
   }
   function trunk(d,x,w,h,k){

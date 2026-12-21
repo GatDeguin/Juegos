@@ -10,20 +10,23 @@ function spray(){
  const material=new T.ShaderMaterial({
   uniforms:{grain:{value:map},state:{value:new T.Vector4()}},
   transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
-  vertexShader:`uniform vec4 state;varying vec2 st;
+  vertexShader:`uniform vec4 state;attribute float layer;varying vec2 st;varying float phase;
    void main(){
-    st=uv;
+    st=uv;phase=layer;
     float reach=uv.x, loft=uv.y;
-    float wave=.84+sin(reach*7.+state.x*6.)*.16;
+    float wave=.84+sin(reach*7.+state.x*(6.+layer)+layer*2.2)*.16;
     float height=(.05+reach*(3.05-1.32*reach))*state.y;
     vec3 p=vec3(.11+reach*(1.19+.64*state.y)+.32*loft*loft,
       .012+height*loft*wave+.49*reach,
       .08+reach*1.74-.18*loft);
+    p.x*=1.-.26*layer;
+    p.y*=1.-.17*layer;
+    p.z+=layer*reach*(.72+.44*state.y)+.29*loft*wave;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
-  fragmentShader:`varying vec2 st;uniform sampler2D grain;uniform vec4 state;
+  fragmentShader:`varying vec2 st;varying float phase;uniform sampler2D grain;uniform vec4 state;
    void main(){
-    vec2 uv=st-vec2(state.x*1.73,state.x*.48);
+    vec2 uv=st-vec2(state.x*(1.73-.27*phase),state.x*.48+phase*1.82);
     float a=texture2D(grain,uv*vec2(.083,.047)).r;
     float b=texture2D(grain,uv*.274+a*.016).r;
     float c=texture2D(grain,uv*.81+b*.026).r;
@@ -32,11 +35,18 @@ function spray(){
     float opacity=smoothstep(.07,.31,st.y)*(1.-smoothstep(.18,.97,st.y));
     vec3 col=mix(vec3(.78,.91,1.1),vec3(1.42,1.02,.67),smoothstep(.1,.7,st.y));
     col=mix(col,vec3(.42,.66,.92),state.z);
-    gl_FragColor=vec4(col,state.y*taper*opacity*smoothstep(.14,.77,billow)*.92);
+    gl_FragColor=vec4(col,state.y*taper*opacity*smoothstep(.14,.77,billow)*(.65-.14*phase));
     #include <colorspace_fragment>
    }`
  })
- const sheet=new T.Mesh(new T.PlaneGeometry(1,1,32,9),material)
+ // Three depth slices in a single draw, no additional sorting or uploads.
+ const plane=new T.PlaneGeometry(1,1,24,7)
+ const geo=new T.InstancedBufferGeometry()
+ geo.index=plane.index
+ for(const [name,a] of Object.entries(plane.attributes))geo.setAttribute(name,a)
+ geo.setAttribute('layer',new T.InstancedBufferAttribute(new Float32Array([2,1,0]),1))
+ geo.instanceCount=3
+ const sheet=new T.Mesh(geo,material)
  sheet.frustumCulled=false
  return sheet
 }
@@ -67,7 +77,7 @@ export function powder(scene){
  const veil=spray();snow.add(veil)
  const ribbon=new T.BufferGeometry(),v=new T.BufferAttribute(new Float32Array(3*4*160),3),colors=[],indices=[]
  for(let i=0;i<160;i++){
-  colors.push(.9,.95,1,0, .072,.126,.232,.91, .97,.852,.72,.82, 1,.98,.94,0)
+  colors.push(.9,.95,1,0, .13,.187,.276,.78, .97,.852,.72,.66, 1,.98,.94,0)
  }
  ribbon.setAttribute('position',v);ribbon.setAttribute('color',new T.Float32BufferAttribute(colors,4))
  ribbon.setIndex(new T.BufferAttribute(new Uint16Array(160*18),1))
@@ -103,10 +113,12 @@ export function powder(scene){
    a.v=f.v;a.lean=f.lean;a.vx=f.vx;a.load=clamp(f.edge+.83*f.land+.33*f.brake)
    a.ground=!f.airTime&&!f.rail&&f.v>3
    if(a.ground){
-    const width=.135+.085*(1-Math.abs(f.lean))+.26*f.brake+.014*Math.sin(f.d*10)
+    const cut=clamp(a.load)
+    const crumbled=.021*Math.sin(f.d*9.2)+.013*Math.sin(f.d*16.4)
+    const width=.087+.089*(1-Math.abs(f.lean))+.28*f.brake+crumbled*(.55+cut)
     for(let j=0;j<4;j++){
-     const u=f.x+edge+[-1,-.28,.27,1][j]*width
-     v.setXYZ(4*n+j,c.center(f.d)+u,c.y(f.d,u)+[.025,.024,.058,.028][j],-f.d)
+     const u=f.x+edge+(j===0?-1:j===1?-.24:j===2?.29:1)*width+crumbled*(j===1?.6:-.23)
+     v.setXYZ(4*n+j,c.center(f.d)+u,c.y(f.d,u)+(j===2?.038+.017*cut:.024),-f.d)
     }
     if(n&&contact[n-1].ground)for(let j=0;j<3;j++){
      const b=n*4+j

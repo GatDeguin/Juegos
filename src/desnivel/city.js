@@ -37,6 +37,23 @@ function materials(){
         c.fillStyle=rand()>.5?'#301b1240':'#ffe7ba37';c.fillRect(rand()*w,i*32+rand()*30,rand()*120,rand()*2)
       }
       const y=i*32
+      // Keep scenery seeds stable by deriving wear solely from the plank number.
+      const grain=c.createLinearGradient(0,0,w,0)
+      for(let k=0;k<=12;k++){
+        const wear=.09+.075*Math.cos(3.82*i+k*1.69)
+        grain.addColorStop(k/12,'rgba(61,28,12,'+wear+')')
+      }
+      c.fillStyle=grain;c.fillRect(0,y,w,30)
+      for(let f=0;f<18;f++){
+        const v=y+2+f*1.5
+        c.strokeStyle=f%3?'#49281134':'#ffe0a942';c.lineWidth=.43+f%4*.22
+        c.beginPath();c.moveTo(0,v)
+        for(let j=0;j<=w;j+=4){
+          const dx=(j-24-(107*i)%448)/27
+          c.lineTo(j,v+.95*Math.sin(j*.049+f+i)+Math.exp(-dx*dx)*Math.sin(f*.31)*4.1)
+        }
+        c.stroke()
+      }
       const edge=c.createLinearGradient(0,y,0,y+32)
       for(const [k,v] of [[0,'#1c130fd9'],[.07,'#21191673'],[.24,'#241b1424'],[.81,'#ffe7bc14'],[.91,'#ffdf9977'],[1,'#1c130fbb']])edge.addColorStop(k,v)
       c.fillStyle=edge;c.fillRect(0,y,w,32)

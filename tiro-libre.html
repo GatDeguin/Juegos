@@ -770,7 +770,7 @@ function netTexture(relief){
   const layers=relief?8:1;
   for(let i=0;i<layers;i++){
    const radius=1-i/layers,v=relief?Math.round(230*Math.sqrt(1-radius*radius)):255;
-   c.strokeStyle='rgb('+v+','+v+','+v+')';knotPattern(c,4.68*radius)
+   c.strokeStyle='rgb('+v+','+v+','+v+')';knotPattern(c,5.28*radius)
   }
   c.fillStyle='#fff';
   for(let j=0;j<=4;j++)for(let i=0;i<=4;i++){
@@ -894,7 +894,7 @@ function stadiumFill(m){
  m.customProgramCacheKey=()=>m.userData.face!=null?'faceprint':m===ballMesh.material?'leather':m===netMat?'netCutout':m===paintM?'paintedFrame':m.normalMap===skinN&&m.roughnessMap===skinN?'dermis':m.normalMap===skinN?'cleats':m.normalMap===clothN?(m.isMeshPhysicalMaterial?'weave':'strands'):'stadiumBounce';
  m.onBeforeCompile=sh=>{
   sh.uniforms.adHue=surface.ad;sh.uniforms.adRight=surface.adRight;sh.uniforms.sunShare=surface.sun;
-  if(m===netMat)sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>','diffuseColor.a*=smoothstep(.003,.043,diffuseColor.a);if(diffuseColor.a<.004)discard;');
+  if(m===netMat)sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>','float cordCover=diffuseColor.a;diffuseColor.a*=mix(1.32,1.,smoothstep(.08,.52,cordCover))*smoothstep(.002,.029,cordCover);if(diffuseColor.a<.004)discard;');
   sh.uniforms.damp=surface.wet;
   sh.uniforms.rainLoad=surface.rain;
   sh.uniforms.skyBounce=bounceSky;sh.uniforms.wetShine=wetShine;
@@ -2207,11 +2207,11 @@ function updateDetails(dt){
   sole.position.lerpVectors(a,b,.43).setY(.005);
   sole.rotation.set(-Math.PI*.5,Math.atan2(b.x-a.x,b.z-a.z),0,'YXZ');
   const s=1-ease((low-.06)/.36),penumbra=clamp(low,0,.17)*(1.36-.86*activeLight.day);
-  sole.scale.set((.286+penumbra)*s,(.454+penumbra)*s,1);
+  sole.scale.set((.326+penumbra)*s,(.507+penumbra)*s,1);
   sole.updateMatrix();footShadows.setMatrixAt(i++,sole.matrix)
   for(const anchor of [a,b]){
    const pct=1-ease((anchor.y-.076)/.16);if(pct<=0)continue;
-   sole.position.copy(anchor).setY(.004);sole.scale.set(.182*pct,.256*pct,1);sole.updateMatrix();footShadows.setMatrixAt(i++,sole.matrix)
+   sole.position.copy(anchor).setY(.004);sole.scale.set(.211*pct,.282*pct,1);sole.updateMatrix();footShadows.setMatrixAt(i++,sole.matrix)
   }
  }
  for(const rg of RIGS)if(rg.g.visible)for(const k of ['lk','rk','le','re','pel']){
@@ -2309,9 +2309,18 @@ const LensShader={uniforms:{tDiffuse:{value:null},uRes:{value:new THREE.Vector2(
   c+=uFlash;gl_FragColor=vec4(clamp(c,0.,1.),1.);}`};
 let composer=null,bloom=null,lens=null,bokeh=null;
 const CleanShader={uniforms:{tDiffuse:{value:null}},vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'uniform sampler2D tDiffuse;varying vec2 vUv;void main(){vec4 c=texture2D(tDiffuse,vUv);if(any(isnan(c))||any(isinf(c)))c=vec4(0.,0.,0.,1.);gl_FragColor=vec4(min(c.rgb,vec3(60.)),1.);}'};
-function applyQuality(){fineRelief.value=S.q==='alta'?1:0;
+// En la adaptación durante una jugada mantené el número de luces con sombra.
+// Cambiarlo invalida los shaders de todos los materiales iluminados a la vez.
+// El ajuste manual y el siguiente arranque sí usan la configuración completa.
+function applyQuality(inPlay=false){fineRelief.value=S.q==='alta'?1:0;
  const q=S.q,pr=Math.min(devicePixelRatio,q==='alta'?1.5:q==='media'?1:.9);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);
- const sm=q==='alta'?2048:1024;lights.forEach((l,i)=>{l.castShadow=q==='alta'||(q==='media'&&i<2)||i===0;if(l.shadow.map){l.shadow.map.dispose();l.shadow.map=null}l.shadow.mapSize.set(sm,sm)});
+ const sm=q==='alta'?2048:1024;
+ lights.forEach((l,i)=>{
+  if(!inPlay)l.castShadow=q==='alta'||(q==='media'&&i<2)||i===0;
+  const size=inPlay&&i>=2?sm/2:sm;
+  if(l.shadow.map&&l.shadow.mapSize.x!==size){l.shadow.map.dispose();l.shadow.map=null}
+  l.shadow.mapSize.set(size,size)
+ });
  shells.visible=true;shells.children[0].geometry.instanceCount=q==='alta'?59000:q==='media'?27800:12100;flashes.visible=q!=='baja';
  if(composer){for(const pass of composer.passes)pass.dispose?.();composer.dispose();composer=null}bokeh=null;lens=null;
  if(q!=='baja'){const rt=new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:0});composer=new EffectComposer(renderer,rt);composer.setPixelRatio(pr);
@@ -3179,7 +3188,7 @@ function setupShot(){
  const n=series?.wall?.filter(w=>w.on).length??preset?.n??Math.round(rand(d.wall[0],d.wall[1]+.49)),sg=Math.sign(bx)||1,b2=new THREE.Vector2(bx,Dd),dir=new THREE.Vector2(sg*(GW+.5),0).sub(b2).normalize(),first=b2.clone().addScaledVector(dir,9.15);
  const pp=new THREE.Vector2(dir.y,-dir.x),toC=new THREE.Vector2(-bx,-Dd).normalize().sub(dir);if(pp.dot(toC)<0)pp.negate();
  const flinchI=Math.random()<.5?(Math.random()*n|0):-1;
- wall.forEach((w,i)=>{w.on=i<n;w.rig.g.visible=w.on;const q=first.clone().addScaledVector(pp,-.29+i*.547+.048*Math.sin(i*4.27));w.p.set(q.x,0,q.y).addScaledVector(shot.f,.102*Math.cos(i*2.56)+.044*Math.sin(i*6.7));w.yaw=Math.atan2(-(bx-q.x),-(Dd-q.y));w.delay=rand(-.069,.094)+i*.008;w.h=rand(.26,.45);w.flinch=i===flinchI;w.jumpAt=1e9;w.impact=w.duck=-10;w.response=null;w.avoid=0;w.react='';w.first=true;w.landed=false});
+ wall.forEach((w,i)=>{w.on=i<n;w.rig.g.visible=w.on;const q=first.clone().addScaledVector(pp,-.29+i*.586+.021*Math.sin(i*4.27));w.p.set(q.x,0,q.y).addScaledVector(shot.f,.054*Math.cos(i*2.56)+.033*Math.sin(i*6.7));w.yaw=Math.atan2(-(bx-q.x),-(Dd-q.y));w.delay=rand(-.069,.094)+i*.008;w.h=rand(.26,.45);w.flinch=i===flinchI;w.jumpAt=1e9;w.impact=w.duck=-10;w.response=null;w.avoid=0;w.react='';w.first=true;w.landed=false});
  if(series?.wall)wall.forEach((w,i)=>Object.assign(w,series.wall[i]));
  wall.forEach((w,i)=>{
   w.role=wallRole(shot.scheme,i,n,kp.bias)
@@ -5527,7 +5536,7 @@ function frame(now){requestAnimationFrame(frame);const rdt=clamp((now-last)/1000
  }
  if(composer)composer.render();else renderer.render(scene,camera);
  // calidad automática
- if(S.autoQ&&state!=='intro'&&!paused){fpsAcc+=rdt;fpsN++;if(fpsAcc>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;fpsLow=fps<34?fpsLow+1:0;if(fpsLow>=2&&S.q!=='baja'){S.q=S.q==='alta'?'media':'baja';$('#qSel').value=S.q;applyQuality();saveCfg();fpsLow=0;toast('Bajé la calidad gráfica para que el juego vaya fluido')}}}}
+ if(S.autoQ&&state!=='intro'&&!paused){fpsAcc+=rdt;fpsN++;if(fpsAcc>2){const fps=fpsN/fpsAcc;fpsAcc=0;fpsN=0;fpsLow=fps<34?fpsLow+1:0;if(fpsLow>=2&&S.q!=='baja'){S.q=S.q==='alta'?'media':'baja';$('#qSel').value=S.q;applyQuality(true);saveCfg();fpsLow=0;toast('Bajé la calidad gráfica para que el juego vaya fluido')}}}}
 
 const venue=venues(scene,surface,flagU,crowdU,roofM,trussM);
 let modelProfile=S.squad[0];

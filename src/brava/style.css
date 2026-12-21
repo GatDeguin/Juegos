@@ -112,7 +112,8 @@ main[data-page=ride] .view{position:absolute;bottom:3.7vh;right:2.4vw}
 .summary b{color:var(--mint)}
 #goals:not([hidden]){display:flex;align-items:center;gap:.65em;margin-top:.85em;padding:.36em .66em;border-radius:.4em;background:#00141ba6;width:max-content;color:#efffff;font:720 clamp(11px,.95vw,17px) Archivo,sans-serif}
 #goals strong{color:var(--mint)}
-#goals em{font-style:normal;opacity:.78}
+#goals em{font-style:normal;opacity:.95;font-size:1.11em}
+#goals em+em{padding-left:.62em;border-left:1px solid #aeece891}
 #goals .won{opacity:1;color:var(--mint)}
 .saving .replaybar{width:max-content}
 .replaybar button{white-space:nowrap}

@@ -28,7 +28,7 @@ const hot=mat(0xf94316,27),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(
 // Clear wet resin with salt spray concentrated towards the rails.
 for(const finish of [boardMat,wax]){
  const shade=finish.onBeforeCompile
- finish.customProgramCacheKey=()=>'brava-resin'
+ finish.customProgramCacheKey=()=>finish===boardMat?'brava-deck':'brava-resin'
  finish.onBeforeCompile=shader=>{
    shade(shader)
    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
@@ -38,6 +38,15 @@ for(const finish of [boardMat,wax]){
      float radius=length(fract(deck)-.19-.62*seed);
      float bead=1.-smoothstep(.075,.20,radius);
      outgoingLight*=1.-.24*bead;
+     ${finish===boardMat?`
+     // Soft occlusion under both planted feet, in deck space.
+     vec2 front=localSurface.xz-vec2(.003,-.326);
+     vec2 rear=localSurface.xz-vec2(.038,.424);
+     front=mat2(.718,.696,-.696,.718)*front;
+     rear=mat2(.199,.980,-.980,.199)*rear;
+     float support=min(length(front/vec2(.091,.191)),length(rear/vec2(.09,.18)));
+     outgoingLight*=1.-.66*smoothstep(.0,.039,localSurface.y)*(1.-smoothstep(.4,1.45,support));`:''}
+
      outgoingLight+=vec3(.59,.76,.81)*bead*smoothstep(.51,.92,seed.x);
      outgoingLight+=vec3(.31,.19,.14)*smoothstep(.55,1.,rim);
      #include <opaque_fragment>
@@ -178,7 +187,7 @@ export function rider(scene){
     elbow:ball(arm,hot,0,0,0,.054,.054,.054),
     lower:bone(arm,hot,[[0,.055],[.11,.06],[.26,.062],[.48,.054],[.75,.041],[.99,.033],[1.014,.029]])})
    const foot=new T.Group();board.add(foot)
-   foot.position.set(.013*sign,sign>0?.075:.054,sign*.37+.057)
+   foot.position.set(.013*sign,sign>0?.064:.058,sign*.37+.057)
    foot.rotation.y=sign>0?-1.37:-.77
    ball(foot,skin,0,.018,-.018,.058,.042,.135)
    ball(foot,carbon,0,-.003,-.027,.059,.008,.141)
@@ -224,8 +233,9 @@ export function rider(scene){
        const end=board.localToWorld(V(.07,.07,.94))
        for(let j=0;j<=30;j++){
          const a=j/30,k=Math.sin(a*Math.PI)
-         const wave=Math.sin(s.d*1.34+a*4.5)*.042
-         lineGeo.attributes.position.setXYZ(j,ankle.x+(end.x-ankle.x)*a+(.194+wave)*k,ankle.y+(end.y-ankle.y)*a+k*(.09-.22*flying+wave),ankle.z+(end.z-ankle.z)*a+.38*k)
+         const drag=Math.sin(a*3.3+s.d*.81)*.039+Math.sin(a*10.5-s.t*6.7)*.036
+         const wave=drag*(1-.73*flying)+s.lean*.034
+         lineGeo.attributes.position.setXYZ(j,ankle.x+(end.x-ankle.x)*a+(.162+.061*Math.sin(a*6.5)+wave)*k,ankle.y+(end.y-ankle.y)*a+k*(.027-.205*flying+wave-.065*Math.sin(a*5.7)),ankle.z+(end.z-ankle.z)*a+(.31+.095*Math.cos(a*4.6)+wave)*k)
        }
        lineGeo.attributes.position.needsUpdate=true
      }

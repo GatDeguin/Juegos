@@ -113,8 +113,8 @@ function hud(){
  ui.innerHTML=`<div class="meter"><div class="tag" id="sector"></div><div id="clock"></div><div class="routeLine"><i></i></div>
  <div id="split" hidden><span>FANTASMA</span><b></b></div></div>
  <div class="flybuttons">${btn('mode','','cam')}${btn('pause','','','pause')}</div>
- <div class="speed"><div><strong id="speed"></strong> KM/H</div><div class="ticks"></div><div class="gap">↕ DISTANCIA <b id="gap"></b></div></div>
- <div id="chain" hidden><span>RASANTE</span><b></b></div><div id="msg"></div><div id="rec" hidden>● GRABANDO</div>`
+ <div class="speed"><div><strong id="speed"></strong> KM/H</div><div class="ticks"></div><div class="gap">↕ ALTURA <b id="gap"></b></div></div>
+ <div id="chain" hidden><span>RACHA RASANTE</span><b></b></div><div id="msg"></div><div id="rec" hidden>● GRABANDO</div>`
  $('.flybuttons button:last-child').setAttribute('aria-label','Pausa')
  ui.hidden=!show
 }

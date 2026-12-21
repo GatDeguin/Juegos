@@ -14904,7 +14904,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
       if (!c.moving) for (let D of c.actors) {
         if (D.age < 0 || D.life <= 0) continue;
         let F = D.pos.x * 1600, H = D.pos.y * 900, ie = D.r * 1600 * c.rules.size, Z = ie * 0.816, ae = D.k === 20 ? on : D.k === 21 ? Di : Mn;
-        if (h.contrast && (o.beginPath(), o.ellipse(F, H, ie, Z, 0, 0, od), o.lineWidth = 6, o.strokeStyle = bn, o.stroke(), o.lineWidth = 3, o.strokeStyle = It, o.stroke()), D.k === 20) S("+  " + u("help").toUpperCase(), F, H + Z + 14, ae, 20);
+        if (h.contrast && (o.beginPath(), o.ellipse(F, H, ie, Z, 0, 0, od), o.lineWidth = 6, o.strokeStyle = bn, o.stroke(), o.lineWidth = 3, o.strokeStyle = It, o.stroke()), D.k === 20) S("+  " + u("help").toUpperCase(), F, H - Z - 21, ae, 22);
         else if (D.k === 21) S("+3 s", F, H + Z + 10, ae, 21);
         else {
           let le = H - Z - 12;
@@ -14939,7 +14939,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
           let ae = Z * 2.4, le = (1 - (1 - F) ** 3) * (44 + 91 * (Z % 6) / 5), me = Math.cos(ae) * le, _e = Math.sin(ae) * le;
           P([H + me * 0.76, ie + _e * 0.76 + F * F * 78, H + me, ie + _e + F * F * 78], Z % 2 ? Di : It, 2 + Z % 4);
         }
-        D.n && (o.shadowBlur = 6, o.shadowColor = bn, p((D.n > 0 ? "+" : "") + D.n, Ct(H + 39, 65, 1530), ie - 32 - 52 * F, 34, D.n > 0 ? Di : "#ff8b89", "center", "italic 800")), o.restore();
+        D.n && (o.globalAlpha=1-Ct((F-.64)/.36),o.shadowBlur = 8, o.shadowColor = bn, p((D.n > 0 ? "+" : "") + D.n, Ct(H + 39, 65, 1530), ie - 32 - 52 * F, 34, D.n > 0 ? Di : "#ff8b89", "center", "italic 800")), o.restore();
       }
       if (this.fx = this.fx.filter((D) => D.t < 0.56), c.moving) {
         let D = (e.stage === 3 ? u("alt") : u("mission") + "  " + yn(e.m + 1)) + "    /    " + u("sector") + "  " + yn(e.i + 1), F = Qi(c.rail / 0.28);

@@ -2,6 +2,12 @@
 
 [Elegí un juego](https://gatdeguin.github.io/Juegos/) en Chrome o Edge con aceleración gráfica. Podés empezar sin cámara. Si preferís jugar de pie frente al televisor, activá **Webcam** desde el menú de cada juego, aceptá el permiso y seguí la calibración. Usá la pantalla completa o duplicá la pantalla en el televisor.
 
+## Tu primer minuto
+
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/arcade-rsi-1/Juegos-Arcade-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+
 ## Elegí el estilo de la biblioteca
 
 Tocá la paleta de arriba a la izquierda. **Neón** muestra todas las portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo, el sonido y las animaciones. El sonido empieza apagado.

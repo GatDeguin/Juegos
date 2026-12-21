@@ -14262,7 +14262,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if(!i.playback)for(const ev of e.events){
       story.event(ev.kind)
       story.foley.play(ev.kind,.5+.27*e[ev.who].side)
-      story.stage.fx?.signal(ev.kind,.5+.068*e.player.side,e.player.high?.42:.62)
+      story.stage.fx?.signal(ev.kind,.5+.068*e.player.side,e.player.high?.42:.62,ev.value,e.player.side)
       if(['counter','land','parry','block'].includes(ev.kind))story.stage.hit(.5+e.player.side*.045,e.player.high?.41:.61,ev.kind!=='block',story.options.pov===2||story.cam.tracker?1.28:3.64)
     }
     if(e.breathing&&!i.playback)story.cue('breath')

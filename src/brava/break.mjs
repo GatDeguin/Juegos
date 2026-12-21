@@ -26,8 +26,8 @@ export function rideHeight(s,z=0){
 }
 export function lipPoint(w,d,t){
   const [x,y]=section(w,2)
-  return [x+.067*Math.cos(d*4.75+1.4*t)+.045*Math.sin(8.21*d-t),
-    y+.098*Math.sin(d*3.25-2.63*t)+.052*Math.cos(d*7.1+t)]
+  return [x+.062*Math.cos(d*3.55+1.4*t)+.022*Math.sin(6.11*d-t),
+    y+.086*Math.sin(d*2.85-2.63*t)+.026*Math.cos(d*5.48+t)]
 }
 export function boardMotion(s){
   const water=rideHeight(s),flying=smooth(0,1.17,s.air)
