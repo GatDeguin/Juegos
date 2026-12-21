@@ -7,6 +7,13 @@ import {tracker} from './webcam.js'
 import {air} from './sound.js'
 import {recorder} from './record.js'
 
+import {runIn,exitFrame,free} from './exit.mjs'
+let departure=0,summitTime=0
+const summit=(base,tick)=>exitFrame(base,tick,summitTime)
+const posed=()=>departure<0?summit(f,departure):f
+const minTick=()=>id==='valley'?-runIn:0
+const hasStarted=()=>f&&(f.ticks>0||departure>minTick())
+const playback=()=>replay.at<0?summit(history[0],replay.at):replaySample(history,replay.at)
 const $=s=>document.querySelector(s)
 const canvas=$('#world'),main=$('main'),ui=$('#ui'),aside=$('aside')
 const flag='<i class="flag"></i>'
@@ -36,7 +43,7 @@ const record=recorder(canvas,msg=>{
  if(state==='finish')main.querySelector('.footButtons').insertAdjacentHTML('beforeend',downloads())
 })
 const camera=tracker(msg=>{
- const active=state==='flight'||state==='lost'||state==='paused'||state==='calibrate'&&f?.ticks>0
+ const active=state==='flight'||state==='lost'||state==='paused'||state==='calibrate'&&hasStarted()
  unhook()
  usingCamera=false
  if(active)pause()
@@ -62,7 +69,7 @@ function home(){
  opponent=races.get(id)
  session++;unhook();record.stop();history=[];inputs=[];keys.clear()
  page('home',`${brand()}${opts()}<div class="cover"><div class="tag">${flag} PATAGONIA <i></i> ARGENTINA</div><h1>RASANTE</h1><div class="under">VUELO EN WINGSUIT</div>
- <div class="choices"><div class="routes">${Object.keys(routes).map(k=>`<button aria-pressed="${k===id}" data-do="${k}">${routes[k].name}<small>${k==='valley'?'4 km · 3 sectores':'Práctica · 15 s'}</small></button>`).join('')}</div>
+ <div class="choices"><div class="routes">${Object.keys(routes).map(k=>`<button aria-pressed="${k===id}" data-do="${k}">${routes[k].name}<small>${k==='valley'?'4 km · Desde la cima':'Práctica · 15 s'}</small></button>`).join('')}</div>
  ${btn('camera','Volar con webcam','primary','cam')}${btn('keys','Jugar con teclado','secondary','key')}
  <div class="footButtons">${btn('mode',mode==='pov'?'Cámara · POV':'Cámara · 3.ª persona','plain')}${btn('help','Cómo volar','plain')}</div></div></div>
  ${Number.isFinite(best.time)?`<div class="pb"><span>MEJOR TIEMPO</span><b>${clock(best.time)}</b>${Number.isFinite(best.gap)?`<span>PASO MÁS CERCA</span><b>${meters(best.gap)}</b>`:''}${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado','duel'):''}</div>`:''}
@@ -70,6 +77,7 @@ function home(){
 }
 function help(){
  page('help',`${brand()}<div class="sheet"><div class="tag">${flag} CONTROL DE VUELO</div><h2>Cómo volar</h2>
+ <p>En el vuelo completo, saltá con Espacio o un toque. Con webcam, nivelá los hombros y mantené los pies en el piso.</p>
  <p>Mantené el vuelo a menos de 2 m del terreno para sumar metros rasantes. Al tocarlo, perdés la racha. Tus mejores marcas se guardan por recorrido.</p>
  <dl><dt>Girar</dt><dd>Bajá un hombro o usá ← →</dd><dt>Picar</dt><dd>Recogé los dos codos o mantené ↑</dd>
  <dt>Planear</dt><dd>Abrí los brazos o soltá ↑</dd><dt>Cámara</dt><dd>C para cambiar · H para ocultar el HUD</dd>
@@ -84,13 +92,13 @@ async function prepare(cam){
  const token=++session
  unhook();web=cam;show=true;keys.clear()
  opponent=races.get(id)
- f=start(id);recap=null;pass=new Pass();history=[frame(f)];inputs=[];countdown=0
+ f=start(id);departure=minTick();summitTime=0;recap=null;pass=new Pass();history=[frame(f)];inputs=[];countdown=0
  page('loading',`<div class="tag">${flag} PREPARANDO EL VUELO</div>`)
  if(cam)camera.open(assist)
  try{await loadView()}catch(e){console.error(e);home();toast('No se pudo iniciar el 3D. Verificá WebGL y la aceleración gráfica.');return}
  if(session!==token)return
  view.resize(adaptive?'lite':quality)
- view.render(f,mode,stable)
+ view.render(posed(),mode,stable)
  if(web)calibration()
  else ready()
 }
@@ -120,12 +128,12 @@ function hud(){
 }
 function ready(){
  page('ready');hud();countdown=0
- $('#msg').innerHTML=`<div class="launch">${mark}<div><b>${web?'Nivelá los hombros'+(assist?'':' y abrí los brazos'):'Espacio o tocá para saltar'}</b><small>← → Giro &nbsp; ↑ Picada &nbsp; C Cámara &nbsp; P Pausa</small></div></div>`
+ $('#msg').innerHTML=`<div class="launch">${mark}<div><b>${web?'Nivelá los hombros'+(assist?'':' y abrí los brazos'):'Espacio o tocá para '+(id==='valley'?'saltar':'volar')}</b><small>← → Giro &nbsp; ↑ Picada &nbsp; C Cámara &nbsp; P Pausa</small></div></div>`
  syncHUD()
 }
 function fly(){
  page('flight');hud();keys.clear();last=performance.now();acc=0;countdown=0
- if(!muted)audio.note()
+ if(!muted&&departure===0)audio.note()
 }
 function pause(){
  if(!f||!view)return
@@ -167,14 +175,14 @@ function orbit(){
 }
 function nextFrame(n){
  replay.running=false
- replay.at=clamp(Math.round(replay.at)+n,0,history.length-1)
+ replay.at=clamp(Math.round(replay.at)+n,minTick(),history.length-1)
 }
 function replayFrame(a){
- replay.ghost=duel?atTime(opponent,a.t+a.penalty):null
+ replay.ghost=a.t>=0&&duel?atTime(opponent,a.t+a.penalty):null
  view.render(a,replay.mode,stable,0,replay)
 }
 function savePhoto(){
- const a=replaySample(history,replay.at)
+ const a=playback()
  if(!a)return
  replay.running=false
  replayFrame(a)
@@ -191,7 +199,7 @@ function replayUI(){
  ui.innerHTML=`<div class="meter"><div class="tag">${flag} REPETICIÓN</div>${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado','duel'):''}</div>
  <div id="orbitHint" hidden>Arrastrá para girar · ${navigator.maxTouchPoints?'Pellizcá para acercar':'Rueda para acercar'}</div>
  <div class="playbar"><div><strong id="where"></strong> <span id="rtime"></span></div>
- <div class="timeline">${btn('prevFrame','‹','step')}<input type="range" aria-label="Tiempo" id="seek" min="0" max="${history.length-1}" value="${replay.at}">${btn('nextFrame','›','step')}</div>
+ <div class="timeline">${btn('prevFrame','‹','step')}<input type="range" aria-label="Tiempo" id="seek" min="${minTick()}" max="${history.length-1}" value="${replay.at}">${btn('nextFrame','›','step')}</div>
  <div class="buttons">${btn('play','Pausa')}${btn('rate','0,25×')}${btn('mode','Frontal')}${btn('orbit','Órbita')}${btn('best','Mejor paso')}${btn('photo','Foto')}${btn('clip','Clip 12 s')}${btn('end','Volver')}</div></div>`
  $('[data-do=prevFrame]').setAttribute('aria-label','Cuadro anterior')
  $('[data-do=nextFrame]').setAttribute('aria-label','Cuadro siguiente')
@@ -204,7 +212,7 @@ function review(){
 function updateReplay(delta){
  if(replay.running)replay.at+=delta*replay.rate/dt
  if(replay.at>=history.length-1){replay.at=history.length-1;replay.running=false}
- const a=replaySample(history,replay.at)
+ const a=playback()
  if(replay.cut){
   const t=(replay.at-replay.from)*dt
   Object.assign(replay,highlight(a.s,t,replay.arch))
@@ -216,7 +224,7 @@ function updateReplay(delta){
   $('[data-do=orbit]').setAttribute('aria-pressed',replay.mode==='orbit')
   $('[data-do=orbit]').textContent=replay.mode==='orbit'?'Recentrar':'Órbita'
   $('#where').textContent=names[sector(a.s)]+' · '+km(a.speed)+' km/h'
-  $('#rtime').textContent=clock(a.t+a.penalty)+' · '+meters(a.gap)
+  $('#rtime').textContent=a.t<0?'SALTO · −'+clock(-a.t):clock(a.t+a.penalty)+' · '+meters(a.gap)
   $('#seek').value=Math.round(replay.at)
   $('[data-do=play]').textContent=replay.running?'Pausa':'Reproducir'
   $('[data-do=rate]').textContent=String(replay.rate).replace('.',',')+'×'
@@ -240,20 +248,22 @@ function syncHUD(){
   switcher.innerHTML='<kbd>C</kbd> '+label(mode)
   switcher.setAttribute('aria-label','Cambiar cámara. Vista actual '+label(mode))
  }
- $('#speed').textContent=km(f.speed)
- $('.ticks').style.setProperty('--v',clamp(km(f.speed)/265)*100+'%')
+ const speed=departure<0?posed().speed:f.speed
+ $('#speed').textContent=km(speed)
+ $('.gap').hidden=departure<0
+ $('.ticks').style.setProperty('--v',clamp(km(speed)/265)*100+'%')
  $('#gap').textContent=meters(f.gap)
  $('#floor').textContent=Math.max(0,Math.round(f.y-floor(f.s,f.x)))+' m'
  $('#rec').hidden=!record.active
  if(state!=='flight')return
  const counter=$('#split')
- counter.hidden=!opponent||!duel
+ counter.hidden=departure<0||!opponent||!duel
  if(!counter.hidden){
   const delta=split(opponent,f)
   counter.querySelector('b').textContent=diffText(delta)
   counter.dataset.sign=Math.abs(delta)<.005?'even':delta<0?'ahead':'behind'
  }
- const text=(coach||f.reset)?guide(f).label:''
+ const text=departure<0?'':(coach||f.reset)?guide(f).label:''
  const msg=$('#msg')
  if(msg.textContent!==text)msg.textContent=text
  const chain=$('#chain')
@@ -273,7 +283,7 @@ function act(k){
   return
  }
  if(k==='full'){if(!document.fullscreenEnabled){toast('Pantalla completa no disponible.');return}(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Pantalla completa no disponible.'));return}
- if(k==='keys'&&state==='calibrate'&&f.ticks>0){act('switch');return}
+ if(k==='keys'&&state==='calibrate'&&hasStarted()){act('switch');return}
  if(k==='camera'||k==='keys'||k==='restart'){if(k!=='restart')usingCamera=k==='camera';prepare(usingCamera);return}
  if(k==='pause'){if(state==='flight')pause();else if(state==='paused')fly();else if(state==='ready')home();return}
  if(k==='resume'){fly();return}
@@ -310,7 +320,7 @@ function act(k){
  if(k==='orbit'){replay.orbit=initialOrbit();orbit();return}
  if(k==='photo'){savePhoto();return}
  if(k==='play'){
-  if(replay.at>=history.length-1)replay.at=0
+  if(replay.at>=history.length-1)replay.at=minTick()
   replay.running=!replay.running
  }
  if(k==='rate')replay.rate=replay.rate===.25?.5:replay.rate===.5?1:.25
@@ -357,7 +367,7 @@ window.addEventListener('keydown',e=>{
   else if(state==='replay')act('play')
   else if(state==='paused')fly()
  }else if(state==='flight'){
-  if(code==='KeyR'&&!f.reset){retry(f);pass.add(f);toast('Último control · +2 s')}
+  if(code==='KeyR'&&!f.reset&&departure===0){retry(f);pass.add(f);toast('Último control · +2 s')}
   if(code==='KeyH'){show=!show;ui.hidden=!show;aside.hidden=!web||!show||!preview}
   if(code==='KeyE'&&!record.active)record.begin(false)
  }
@@ -430,6 +440,7 @@ function animate(now){
  if(state==='replay'){updateReplay(delta);record.frame(now);return}
  if(!['flight','ready','lost'].includes(state))return
  const control=read()
+ if(state==='ready'&&departure<0){summitTime+=delta;audio.update(posed(),!muted)}
  if(state==='ready'||state==='lost'){
   if(web){
    countdown=control.ready?countdown+delta:0
@@ -440,6 +451,10 @@ function animate(now){
  }else{
   if(control.lost){lost();return}
   acc+=delta
+  while(acc>=dt&&departure<0){
+   departure++;acc-=dt
+   if(!muted&&departure===-Math.round(free/dt))audio.pushOff()
+  }
   while(acc>=dt&&!f.done){
    const old=f.reset
    inputs.push([control.turn,control.dive]);step(f,control);history.push(frame(f));pass.add(f);acc-=dt
@@ -451,16 +466,16 @@ function animate(now){
    else finish()
    return
   }
-  audio.update(f,!muted&&!f.reset)
+  audio.update(posed(),!muted&&!f.reset)
   lag=delta>.023?lag+1:Math.max(0,lag-1)
   if(quality==='auto'&&!adaptive&&lag>65){adaptive=true;view.resize('lite')}
   syncHUD()
  }
- const ghost=state==='flight'&&show&&duel?atTime(opponent,f.t+f.penalty):null
- view.render(f,mode,stable,0,{ghost});record.frame(now)
+ const ghost=state==='flight'&&departure===0&&show&&duel?atTime(opponent,f.t+f.penalty):null
+ view.render(posed(),mode,stable,0,{ghost});record.frame(now)
 }
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(state==='flight')pause();toast('Se interrumpió la imagen 3D.')})
 canvas.addEventListener('webglcontextrestored',()=>toast('Imagen recuperada. Podés continuar.'))
 home();requestAnimationFrame(animate)
-if(location.search.includes('qa=1'))window.__flight={get current(){return {f,view,state,history,inputs,mode,pose:camera.pose,web,stable,quality,replay,opponent,duel}},act,start,step,highlight,frame,dt,prepare,fly,read,finish,
+if(location.search.includes('qa=1'))window.__flight={get current(){return {f,view,state,departure,history,inputs,mode,pose:camera.pose,web,stable,quality,replay,opponent,duel}},act,start,step,highlight,frame,dt,prepare,fly,read,finish,
  show(flight,m){view.render(flight,m,stable)}}

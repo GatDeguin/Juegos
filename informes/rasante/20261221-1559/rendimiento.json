@@ -1,0 +1,134 @@
+[
+  {
+    "id": "ra",
+    "load": 239,
+    "chrome": "159.0.8154.110",
+    "fps": 59.6,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 150,
+    "slow": 1,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20000.800000000003,
+    "mem": 60300000,
+    "errors": [],
+    "version": "antes",
+    "low1": 35.8,
+    "peakIndex": 511
+  },
+  {
+    "id": "ra",
+    "load": 211,
+    "chrome": "159.0.8154.110",
+    "fps": 59.95,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 33.4,
+    "slow": 1,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20001,
+    "mem": 64000000,
+    "errors": [],
+    "version": "antes",
+    "low1": 54.97,
+    "peakIndex": 511
+  },
+  {
+    "id": "ra",
+    "load": 192,
+    "chrome": "159.0.8154.110",
+    "fps": 60,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.9,
+    "slow": 0,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20000.899999999998,
+    "mem": 64000000,
+    "errors": [],
+    "version": "antes",
+    "low1": 59.46,
+    "peakIndex": 153
+  },
+  {
+    "id": "ra",
+    "load": 215,
+    "chrome": "159.0.8154.110",
+    "fps": 60,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.9,
+    "slow": 0,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20000.9,
+    "mem": 68000000,
+    "errors": [],
+    "version": "cumbre",
+    "low1": 59.49,
+    "peakIndex": 427
+  },
+  {
+    "id": "ra",
+    "load": 203,
+    "chrome": "159.0.8154.110",
+    "fps": 60,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.9,
+    "slow": 0,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20001,
+    "mem": 72200000,
+    "errors": [],
+    "version": "cumbre",
+    "low1": 59.46,
+    "peakIndex": 308
+  },
+  {
+    "id": "ra",
+    "load": 180,
+    "chrome": "159.0.8154.110",
+    "fps": 60,
+    "p50": 16.7,
+    "p95": 16.8,
+    "p99": 16.8,
+    "max": 16.9,
+    "slow": 0,
+    "hw": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "size": [
+      1280,
+      720
+    ],
+    "ms": 20001,
+    "mem": 64000000,
+    "errors": [],
+    "version": "cumbre",
+    "low1": 59.44,
+    "peakIndex": 288
+  }
+]

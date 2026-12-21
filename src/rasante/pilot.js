@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {support,membrane} from './stance.js'
+import {launchPose} from './exit.mjs'
 import {wake} from './wake.js'
 import {armSweep,incidence} from './flight.mjs'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -113,7 +115,7 @@ function wing(root,j){
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
  const m=mesh(root,geo,material);m.frustumCulled=false
- return (tuck,time,deploy)=>{
+ return (tuck,time,deploy,load=0,sweep=0)=>{
   m.scale.x=1-.49*deploy
   for(let r=0,i=0;r<=ny;r++)for(let c=0;c<=nx;c++,i++){
    const u=c/nx,v=r/ny
@@ -121,8 +123,12 @@ function wing(root,j){
    const rib=u+.013*sin(u*14+v*3)*v
    const puff=(.05+.021*sin(rib*8*PI)**2)*Math.sqrt(Math.max(0,sin(v*PI)))
    const ripple=(.006*sin(time*19+u*32)+.0035*cos(time*27-u*48+v*7))*v**4*(1-.61*tuck)
-   pos.setXYZ(i,j*(.143+.711*u-.373*tuck*u+v*.124*(1-u)-.09*v*sin(PI*u)),
-    .006+puff*(1-.68*tuck)+ripple,lead+(end-lead)*v)
+   const normal=.143+.711*u-.373*tuck*u+v*.124*(1-u)-.09*v*sin(PI*u)
+   const folded=.145+.70*u*cos(sweep)+.057*v*(1-u)
+   const z=lead+(end-lead)*v
+   const closed=-.441+.71*u*sin(sweep)+v*(.784-.758*u)
+   pos.setXYZ(i,j*(normal+(folded-normal)*load),
+    .006+puff*(1-.68*tuck)*(1-.92*load)+ripple+load*.019*sin(48*u+7*v+time*6)*v,z+(closed-z)*load)
   }
   pos.needsUpdate=true;geo.computeVertexNormals()
  }
@@ -172,7 +178,7 @@ export function makePilot(scene,cam,env){
  oval(helmet,visor,0,.012,-.106,.152,.115,.117)
  oval(helmet,yellow,0,.004,.001,.022,.166,.18)
  box(helmet,carbon,0,-.074,-.152,.212,.059,.076,.027)
- const wings=[],arms=[],pov=[],trails=[],hand=V()
+ const stance=[],feet=[],wings=[],arms=[],pov=[],trails=[],hand=V()
  for(const j of [-1,1]){
   box(body,carbon,j*.136,.247,-.195,.017,.019,.479)
   box(body,boot,j*.166,.073,-.419,.067,.114,.172,.024)
@@ -193,6 +199,7 @@ export function makePilot(scene,cam,env){
   box(foot,yellow,0,-.043,.133,.012,.04,.007,.003)
   for(const x of [-.046,.046])box(foot,carbon,x,-.044,.14,.014,.182,.014,.004)
   batch(foot);batch(leg)
+  feet.push(foot);stance.push(support(leg,foot,j))
   const side=group(body,j*.145,0,-.445);side.scale.x=j
   arms.push(arm(side,j<0));wings.push(wing(body,j))
   if(cam){
@@ -207,28 +214,38 @@ export function makePilot(scene,cam,env){
   p.setXYZ(i,u*(.22+.416*v),.031+.018*sin(u*7*PI)**2*(1-v*.89),.143+.884*v-.02*cos(PI*u)*v)
  }
  tail.computeVertexNormals();const fabric=ripstop(gold.clone(),7);fabric.side=T.DoubleSide;mesh(body,tail,fabric)
+ const adjustTail=membrane(tail,feet)
+ body.children.find(o=>o.geometry===tail).frustumCulled=false
  batch(body);batch(helmet)
  if(cam)root.traverse(part=>{if(part.isMesh&&!part.material.transparent){part.castShadow=true;part.receiveShadow=true}})
  return (f,mode,deploy=0)=>{
-  root.visible=mode!=='pov'&&mode!=='boots'
+  const a=launchPose(f),fold=a?1-a.open:0
+  root.visible=mode!=='pov'
   root.position.set(f.x,f.y,-f.s)
-  root.rotation.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
-  helmet.rotation.set(.14,-f.roll*.24,f.roll*.41)
+  root.rotation.set(a?.pitch??(f.pitch+incidence(f.tuck)),-f.yaw,-f.roll,'YXZ')
+  helmet.position.y=.169-.224*fold
+  helmet.rotation.set(.14-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.24+.083*(a?.breath||0),f.roll*.41)
+  body.position.y=(a?.breath||0)*.006
+  for(let k=0;k<2;k++)stance[k](f,a)
+  adjustTail(a)
   for(let k=0;k<2;k++){
    const j=k*2-1
-   arms[k].rotation.y=-armSweep(f.tuck)*(1-deploy)+.86*deploy
-   wings[k](f.tuck,f.t,deploy)
+   const spread=armSweep(f.tuck)*(1-deploy)-.86*deploy
+   const sweep=spread+fold*(1.39-.31*(a?.push||0)+.045*j-spread)
+   arms[k].rotation.y=-sweep
+   wings[k](f.tuck,f.t,deploy,fold,sweep)
    if(!cam)continue
    if(root.visible&&deploy<.08){
     hand.set(.806,0,.096).applyQuaternion(arms[k].quaternion)
     hand.x=j*(.145+hand.x);hand.z-=.445
     trails[k](f,hand)
    }else if(deploy)trails[k]({...f,speed:0},hand)
-   const a=pov[k];a.visible=mode==='pov'
-   if(a.visible){
+   const armView=pov[k];armView.visible=mode==='pov'
+   if(armView.visible){
+    const a=armView
     const half=Math.tan(cam.fov*Math.PI/360)
-    a.position.set(-half*cam.aspect*.49-.44,-.395+j*f.roll*.27,-.165)
-    a.rotation.order='YXZ';a.rotation.y=1.24+f.tuck*.19
+    a.position.set(-half*cam.aspect*.49-.44,-.395+j*f.roll*.27-.245*fold,-.165)
+    a.rotation.order='YXZ';a.rotation.y=1.24+f.tuck*.19-.43*fold
     a.rotation.z=.23+.1*j*f.roll
    }
   }
@@ -236,7 +253,7 @@ export function makePilot(scene,cam,env){
 }
 
 // Bridle lines share the canopy's inflation transform and follow the harness.
-export function equipment(scene,rock){
+export function equipment(scene){
  const canopy=group(scene),silk=gold.clone()
  silk.side=T.DoubleSide
  const span=8.5,lines=[],tape=carbon.clone()
@@ -282,22 +299,7 @@ export function equipment(scene,rock){
  cords.frustumCulled=false
  scene.add(cords)
  const harness=new T.Euler(),anchor=V(),end=V(),joint=V()
- const ledge=group(scene)
- const stone=new T.MeshStandardMaterial({map:rock,bumpMap:rock,bumpScale:.53,vertexColors:true,roughness:.83,side:T.DoubleSide})
- const shelf=new T.PlaneGeometry(11,6,72,28)
- const p=shelf.attributes.position,tint=[]
- for(let i=0;i<p.count;i++){
-  const x=p.getX(i),z=3-p.getY(i)
-  const relief=sin(x*7+z*2.67)+.65*cos(x*14-z*8)+.31*sin(x*23+z*9)
-  const r=Math.min(1,Math.abs(x)*.8)
-  const l=.5+.18*relief+.14*sin(z*21)
-  tint.push(l*.96,l,l*1.11)
-  p.setXYZ(i,x,-.062+.12*r*relief-(z<.01?.63:0),z-.42+r*.14*relief)
-  shelf.attributes.uv.setXY(i,x*.33,z*.4)
- }
- shelf.setAttribute('color',new T.Float32BufferAttribute(tint,3))
- shelf.computeVertexNormals();mesh(ledge,shelf,stone)
- const boots=group(scene)
+  const boots=group(scene)
  for(const j of [-1,1]){
   const limb=group(boots,.207*j,0,.008)
   limb.rotation.y=-j*.14
@@ -314,8 +316,18 @@ export function equipment(scene,rock){
   box(limb,trim,0,.59,-.012,.123,.139,.063,.027)
   batch(limb)
  }
- return (f,launch,pov,q)=>{
-  ledge.visible=launch&&pov;boots.visible=launch&&pov
+ return (f,a,pov,q)=>{
+  boots.visible=!!a&&pov&&a.t<-.18
+  if(boots.visible){
+   boots.position.set(0,-.217,1.96+Math.max(0,a.t+.55)**2*3)
+   boots.children[0].position.z=-.121
+   boots.children[1].position.z=.163
+   for(const [i,limb] of boots.children.entries()){
+    const lift=Math.max(0,Math.min(1,(a.t+.76)/.21))*i
+    limb.position.y=.11*lift
+    limb.rotation.x=-.34*lift
+   }
+  }
   cords.visible=canopy.visible=q>0
   if(q>0){
    // The bag lifts out of the pack before the span opens. Anchor both

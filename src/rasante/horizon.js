@@ -1,14 +1,35 @@
 import * as T from 'three'
+import {ranges} from './range.js'
 import {path,blend,rng} from './flight.mjs'
 
-// The panorama only covers the forward view. Never mirror the sun at the seam.
-// Distant snow and the reverse view use a separate section of the same range.
+// Project the original panorama onto a relief shell. The near ridges are
+// separate world geometry. Beyond them, depth from 22 to 39 km separates
+// granite, foothills and sky. Compress only the projected depth so that
+// the camera retains centimetre precision at the lip of the jump.
 export function horizon(scene,[ice,rock,sky,leaf]){
+ const ridges=ranges(scene,rock)
  const lake={value:0},time={value:0}
- const dome=new T.Mesh(new T.SphereGeometry(1500,64,40),new T.ShaderMaterial({
+ const shell=new T.SphereGeometry(1,256,128)
+ const p=shell.attributes.position
+ const distance=new Float32Array(p.count)
+ for(let i=0;i<p.count;i++){
+  const az=Math.atan2(p.getX(i),-p.getZ(i)),alt=Math.asin(p.getY(i))
+  const right=blend(az,-.84,.12)*(1-blend(az,.8,1.4))
+  const granite=blend(alt,-.43,-.04)*(1-blend(alt,.12,.39))
+  const ridge=Math.sin(az*17-.6*alt)+.38*Math.cos(az*52+alt*9)
+  const depth=22800+390*ridge*granite+15400*(1-granite)
+  distance[i]=right*(.56+.44*granite)*(1-blend(alt,.16,.58))*blend(alt,-.82,-.43)/depth
+ }
+ shell.setAttribute('parallax',new T.BufferAttribute(distance,1))
+ const dome=new T.Mesh(shell,new T.ShaderMaterial({
   uniforms:{sky:{value:sky},lake},side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 ray;
-   void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   attribute float parallax;
+   void main(){
+    ray=position;
+    vec3 fromEye=normalize(position-cameraPosition*parallax);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(2060.*fromEye,1.);
+   }`,
   fragmentShader:`
    uniform sampler2D sky;
    varying vec3 ray;
@@ -17,14 +38,17 @@ export function horizon(scene,[ice,rock,sky,leaf]){
     vec3 d=normalize(ray);
     float yaw=atan(d.x,-d.z);
     float e=asin(clamp(d.y,-1.,1.));
-    float u=.565-.147*lake+yaw*.47;
-    float v=.725-.087*lake+e*(.9+.14*lake);
+    float u=.474+yaw*.47;
+    float v=.728+e*.97;
+    float rockZone=smoothstep(.34,.56,u)*(1.-smoothstep(.24,.6,e));
+    u+=rockZone*.016*(1.-smoothstep(.81,1.,u));
+    v+=lake*(.026*rockZone-.056)*(1.-smoothstep(.21,.45,e));
     v-=lake*.185*smoothstep(.035,.32,-e);
     v=max(v,.13)+min(0.,v-.13)/(1.+9.*max(0.,.13-v));
     vec3 peaks=texture2D(sky,clamp(vec2(u,v),.003,.997)).rgb;
     vec2 behind=vec2(.317+.158*sin(2.*yaw),clamp(.66+e*.81,.004,.99));
     vec3 north=texture2D(sky,behind).rgb*vec3(.8,.89,1.);
-    float seam=smoothstep(-.11,-.018,u)*(1.-smoothstep(.88,.997,u));
+    float seam=smoothstep(-.28,-.17,u)*(1.-smoothstep(.88,.997,u));
     vec3 sunset=texture2D(sky,vec2(clamp(.036-.74*u,.036,.35),clamp(v,.005,.995))).rgb;
     peaks=mix(sunset,peaks,smoothstep(-.015,.01,u));
     vec3 col=mix(north,peaks,seam);
@@ -36,6 +60,7 @@ export function horizon(scene,[ice,rock,sky,leaf]){
     #include <colorspace_fragment>
    }`
  }))
+ dome.frustumCulled=false
  dome.renderOrder=-100
  scene.add(dome)
  const basin=new T.Group()
@@ -167,6 +192,7 @@ export function horizon(scene,[ice,rock,sky,leaf]){
  })
  basin.add(foliage)
  return (f,cam)=>{
+  ridges(f,cam)
   dome.position.copy(cam.position);lake.value=blend(f.s,2750,4000)
   time.value=f.t
   basin.visible=f.s>3000

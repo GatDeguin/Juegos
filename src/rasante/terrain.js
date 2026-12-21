@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {promontory} from './ledge.js'
+import {noise as field} from './range.js'
 import {horizon} from './horizon.js'
 import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
@@ -35,7 +37,7 @@ function place(scene,geometry,material,x=0,y=0,z=0){
  const mesh=new T.Mesh(geometry,material)
  mesh.position.set(x,y,z);scene.add(mesh);return mesh
 }
-function canyon(scene,maps,flow){
+function canyon(scene,maps,flow,anchors){
  const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow),bed=stone(cliff,false,flow,true)
  const random=rng()
  const pieces=[]
@@ -45,12 +47,14 @@ function canyon(scene,maps,flow){
   return m
  }
  const levels=[-355,-238,-180,-130,-94,-65,-44,-32,-23,-16,-12,-9,-6,-4,-2,0,2,4,6,9,12,16,21,27,35,46,58,76,110,161,233]
+ const detailed=[-355,-250,-210,...Array.from({length:30},(_,i)=>-193+i*6),...levels.slice(9,20),...Array.from({length:56},(_,i)=>15+i*4)]
  for(let s0=-100;s0<4200;s0+=50){
   const s1=s0+50
   for(let j=0;j<2;j++){
    const blue=s0>=900&&s0<(j?1550:2050)||s0>=1750&&s0<2050
-   const geo=surface(52,levels.length-1,(u,v,k,i)=>{
-    const s=s0+50*u,b=valley(s),h=levels[i],d=j?1:-1
+   const rows=s0<300?detailed:levels
+   const geo=surface(52,rows.length-1,(u,v,k,i)=>{
+    const s=s0+50*u,b=valley(s),h=s0===250&&k===52?levels.reduce((a,b)=>abs(a-rows[i])<abs(b-rows[i])?a:b):rows[i],d=j?1:-1
     const q=wave(s,j),iceTop=blue?1:0
     let top=24+q*23+32*sin(.013*s+j)+12*cos(.055*s)
     top+=70*(1-blend(s,630,780))
@@ -65,20 +69,43 @@ function canyon(scene,maps,flow){
     const profile=Math.max(0,h-4)
     const crest=blend(h,7,233)
     const y=(h<=4?h:4+profile/(1+profile/Math.max(1,top-4))+rough*(noise-.5)+Math.min(0,top-4)*crest)-blend(s,3620,3910)*197
+    // Above the exit the walls break into stepped granite buttresses.
+    // Sample in metres so the upper faces never stretch the valley UVs.
+    const exit=1-blend(s,138,296)
+    let g
+    if(exit>0){
+     const a=s*1.01+43*j,bend=a+h*.147+3.3*sin(.11*h+.06*s)
+     const crag=field(bend/21,h/47)-.5,grit=field(bend/4.6,h/9)-.5
+     const face=blend(Math.abs(h),5,39)
+     const ledge=blend(h,3,32),rim=blend(h,52,217)
+     const peak=field(s/50,j*6+1),saddle=blend(s,-22,91)
+     const height=h<4?h:4+profile/(1+profile/10)+ledge*(crag*41+grit*9-22+34*peak*saddle)+
+       rim*(34*field(a*.02,h*.012)+10)-blend(h,10,86)*(j?19:29)
+     const cutback=blend(h,2,21)*(16+25*field(.031*s,8*j))+.51*profile
+     const erosion=face*(10+15*crag+4.6*grit+5*sin(.066*bend))+blend(-h,6,81)*(12+13*crag+7*grit)
+     const niche=(1-blend(s,7,73))*(2+3.4*field(s*.083,h*.088))*blend(h,-26,3)
+     const granite=wall(s,j,Math.min(4,h),b)+d*(cutback+erosion+niche)
+     const base=path(Math.max(0,s))+Math.max(0,-s)*.14-29*(1-saddle)*blend(h,2,30)
+     const r=clamp(.61+crag*.76+.48*grit+.003*height,.24,1.11)
+     g=[granite,base+height+face*(crag*6+grit*3),-s,s*.04+.012*granite,(height+base)*.043+.029*granite,r,1.08*r,1.21*r]
+     if(s>=0&&s<78&&h>=9&&h<=43&&abs(granite)>12)anchors.push(g.slice(0,3))
+     if(exit===1)return g
+    }
     const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
     const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
     const warp=.11*sin(.14*s+.13*h)+.053*cos(.34*s-.18*h)
     const t=blue?s*.031+sin(h*.064)*.24+warp*.53:s*.044+y*.009+warp
     const snow=iceTop*blend(y,11,25)
-    return [x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    const coords=[x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    return g?coords.map((c,i)=>lerp(c,g[i],exit)):coords
    })
    add(s0,s1,geo,blue?glacier:rock)
   }
   const geo=surface(20,32,(u,v)=>{
-   const s=s0+50*v,b=valley(s),x=lerp(b[0]-23,b[1]+23,u)
+   const s=s0+50*v,b=valley(s),edge=23+37*(1-blend(s,160,320)),x=lerp(b[0]-edge,b[1]+edge,u)
    const l=.19+random()*.25
-   return [x,floor(s,x,b)-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
+   return [x,floor(Math.max(s,0),x,b)-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
   })
   add(s0,s1,geo,s0>=850&&s0<2050?glacier:bed)
  }
@@ -168,12 +195,13 @@ function forestLayer(scene,map){
  obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
 }
 export function terrain(scene,maps){
- const distant=horizon(scene,maps)
+ const distant=horizon(scene,maps),anchors=[]
  const flow={value:V()}
- const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
+ const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
+ const ledge=promontory(scene,maps[1],anchors)
  return (f,cam,motion)=>{
   const v=motion?f.speed/78:0
   flow.value.set(v*Math.tan(f.yaw),v*Math.tan(f.pitch),-v)
-  distant(f,cam);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
+  ledge(f);distant(f,cam);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
  }
 }

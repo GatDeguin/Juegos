@@ -6,7 +6,7 @@
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tiro-libre-continuidad/Juegos-Arcade-Tiro-Libre-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-despegue/Juegos-Arcade-Rasante-Cumbre-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -49,6 +49,10 @@ Para lograr una **línea perfecta**, permanecé tres segundos en el tubo, rozá 
 Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mjs`. Abrí `Brava-Offline.html` para jugar sin conexión. Ejecutá `node tools/test-brava.mjs` para probar ambas versiones con una entrada de video simulada. Consultá las [capturas y pruebas de BRAVA](informes/brava/RSI4.md).
 
 ## RASANTE
+
+En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
+
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-despegue/Rasante-Offline.html) · [Salto, capturas y mediciones](informes/rasante/20261221-1559/salto.md)
 
 Elegí **Ojo de Hielo** para probar el arco. Cuando aparezca la bifurcación, inclinate a la derecha para atravesarlo o a la izquierda para rodearlo. Volvé al centro antes del espejo. En **Vuelo completo**, esquivá también la aguja del bosque. El paracaídas se abre al cruzar la meta.
 

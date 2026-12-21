@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {makePilot,V,equipment} from './pilot.js'
+import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
 import {terrain,textures} from './terrain.js'
 import {clamp,blend,gap,deployment} from './flight.mjs'
@@ -7,7 +8,7 @@ export async function makeView(canvas){
  const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  engine.shadowMap.enabled=true
  engine.shadowMap.type=T.PCFShadowMap
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,1650)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
  const maps=await textures(),draw=terrain(scene,maps)
  scene.background=new T.Color(0x9dbbd9)
  scene.fog=new T.Fog(0x82a6c1,27,267)
@@ -22,9 +23,19 @@ export async function makeView(canvas){
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.067
  sun.shadow.bias=-.00023
+ // The first patch of ice enters the visible set 380 m into the descent.
+ // Compile both variants under the actual lights before handing over control.
+ const glaciers=new Map()
+ for(const mesh of scene.children){
+  if(mesh.material?.defines?.GLACIER)glaciers.set(mesh.material,mesh.geometry)
+ }
+ const warm=new T.Group()
+ for(const [material,geometry] of glaciers)warm.add(new T.Mesh(geometry,material))
+ engine.initTexture(maps[0])
+ await engine.compileAsync(warm,cam,scene)
  const env=maps[2].clone();env.mapping=T.EquirectangularReflectionMapping
  const rival=makeRival(scene)
- const pilot=makePilot(scene,cam,env),gear=equipment(scene,maps[1])
+ const pilot=makePilot(scene,cam,env),gear=equipment(scene)
  let lite=false
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-66,65,-36)
@@ -37,7 +48,7 @@ export async function makeView(canvas){
   cam.aspect=w/h
  }
  function render(f,mode,stable=false,fin=0,options={}){
-  const launch=f.s===0&&!f.t,q=blend(fin,0,1.54),flightPitch=f.pitch
+  const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
   if(fin){
    f=deployment(f,fin)
    mode='chase'
@@ -83,10 +94,31 @@ export async function makeView(canvas){
    }
    cam.rotation.set(pitch,-f.yaw*.61,stable||reduced.matches?0:-f.roll*.096,'YXZ')
   }
-  if(launch&&pov){
-   cam.position.set(0,1.58,.12)
-   cam.rotation.set(-.937,0,0)
-   cam.fov=87;cam.updateProjectionMatrix()
+  if(launch){
+   const {t,blend:weight,pitch:body,crouch,breath}=launch
+   const follow=blend(t,-1.05,.48)
+   const natural=stable||reduced.matches
+   if(mode==='orbit'){
+    cam.position.y+=Math.max(0,ledgeY+.21-cam.position.y)*blend(cam.position.z,.93,1.49)*weight
+    cam.lookAt(pos)
+   }else{
+    const orientation=cam.quaternion.clone()
+    if(pov){
+     // Eye position follows the helmet and arcs past the edge before pitching down.
+     offset.set(f.x,f.y+.77*Math.sin(body)+.09,-f.s-.77*Math.cos(body)-.064)
+     cam.position.lerp(offset,weight)
+     cam.rotation.set(-.88-.115*crouch+.17*follow+.018*breath,0,0,'YXZ')
+     cam.fov+=(86-cam.fov)*weight
+    }else{
+     const side=front?-1.49:natural?.52:1.5-.78*follow
+     offset.set(side,front?.34:1.04+1.39*follow+.065*breath,front?-2.58:2.57-.88*follow)
+     cam.position.lerp(offset.add(pos),weight)
+     cam.lookAt(f.x-(front?0:-.18)*(1-follow),f.y-.057-.52*follow,-f.s-(front?0:.84)*(1-follow))
+     cam.fov+=(natural?0:5)*weight
+    }
+    cam.quaternion.slerp(orientation,1-weight)
+    cam.updateProjectionMatrix()
+   }
   }
   if(fin){
    const follow=blend(fin,0,1.43)
@@ -109,7 +141,7 @@ export async function makeView(canvas){
   sun.target.position.set(f.x,f.y+Math.sin(f.pitch)*14,-f.s-14)
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
-  pilot(f,launch&&pov?'boots':mode,q);draw(f,cam,dynamic&&!lite)
+  pilot(f,mode,q);draw(f,cam,dynamic&&!lite)
   engine.render(scene,cam)
  }
  resize('high')

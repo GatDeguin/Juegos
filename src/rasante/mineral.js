@@ -68,15 +68,29 @@ export function stone(map,ice,flow,bed=false){
     outgoingLight+=amber*(glint*1.32+.09*ridge)*(.16+grit.g)*sunlit;
     outgoingLight*=mix(vec3(.23,.38,.46),vec3(1.),sunlit);
    #else
+    // World-scale grain survives the steep folds and the top of the lip.
+    float nearTop=(1.-smoothstep(170.,380.,-mineralPoint.z))*smoothstep(.13,.74,abs(nWorld.y));
+    vec3 crag=texture2D(map,mineralPoint.xz*.052+strata.gb*.06).rgb;
+    vec3 flakes=texture2D(map,mineralPoint.xz*.317+crag.bg*.012).rgb;
+    outgoingLight=mix(outgoingLight,outgoingLight*(.33+crag*2.41+flakes*.77),nearTop);
     float wet=smoothstep(.06,.6,base.r+grit.r*.63);
     outgoingLight+=vec3(.006,.011,.025)+vec3(.09,.18,.34)*edge*(.28+wet);
     outgoingLight+=amber*(glint*(.1+wet)*1.55+ridge*wet*.21);
     // Broken snow line at the high pass. Down-facing ledges stay bare.
     float alpine=1.-smoothstep(610.,910.,-mineralPoint.z);
-    float cover=alpine*smoothstep(.36,.91,nWorld.y+.39*strata.r+.13*grit.r);
+    float cover=alpine*smoothstep(.38,.93,nWorld.y+.32*strata.r+.13*grit.r+nearTop*(crag.r*.56-.14));
     float exposed=smoothstep(.09,.98,dot(nWorld,normalize(vec3(-.76,.62,-.35))));
-    vec3 powder=mix(vec3(.18,.285,.43),vec3(.96,.78,.62),exposed)*(.48+.72*grit.r);
+    vec3 powder=mix(vec3(.18,.285,.43),vec3(.96,.78,.62),exposed)*(.48+.72*grit.r)*mix(1.,.67+crag.b*1.06+flakes.g*.82,nearTop);
     outgoingLight=mix(outgoingLight,powder,cover);
+    #ifndef RIVERBED
+     float local=1.-smoothstep(137.,296.,-mineralPoint.z);
+     vec3 seams=mix(bedding,crag,smoothstep(.39,.9,abs(nWorld.y)));
+     float mineralLight=clamp(.27+1.28*strata.r+.9*seams.g+.63*flakes.r,.35,1.51);
+     vec3 granite=vec3(.082,.116,.176)*mineralLight*mineralLight;
+     granite+=vec3(.47,.244,.113)*mineralLight*exposed*sunlit;
+     float frost=smoothstep(.51,.85,nWorld.y+seams.b*.64-.17*strata.g);
+     outgoingLight=mix(outgoingLight,mix(granite,powder,frost),.83*local);
+    #endif
     outgoingLight+=alpine*amber*.33*exposed*sunlit;
    #endif
    #include <opaque_fragment>
@@ -96,6 +110,7 @@ export function stone(map,ice,flow,bed=false){
     gl_FragColor.rgb*=1.-deepValley*vec3(.4,.31,.21);
     gorge=deepValley;
    #else
+    gorge*=smoothstep(-2.,24.,station);
     float bend=sin(station*.038)*.56+.35*cos(station*.093)+.1*sin(station*.28);
     float width=10.8+5.8*sin(station*.047)+9.*grit.b;
     float river=abs(mineralPoint.x-12.*bend-3.*base.r);

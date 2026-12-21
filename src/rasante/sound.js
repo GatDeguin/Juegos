@@ -37,7 +37,8 @@ export function air(){
   pressure.gain.setTargetAtTime(rush*(.085+.13*f.tuck+.49*pass),t,.039)
   sweep.pan.setTargetAtTime(side,t,.044)
   water.gain.setTargetAtTime(1.16*blend(f.s,2020,2160)*(1-blend(f.s,2180,2350)),t,.14)
-  wind.frequency.setTargetAtTime(95+f.speed**2*.18,t,.08)
+  const gust=f.t<0?(164+69*Math.sin((f.idle+f.t)*2.7))*(1-blend(f.t,-.59,0)):0
+  wind.frequency.setTargetAtTime(95+gust+f.speed**2*.18,t,.08)
   echo.frequency.setTargetAtTime(720+f.speed*22,t,.09)
   near.gain.setTargetAtTime(clamp(1-f.gap/9)*1.28,t,.08)
   pan.pan.setTargetAtTime(pass*side+(1-pass)*clamp((L-R)*.19,-1,1),t,.07)
@@ -49,6 +50,19 @@ export function air(){
   s.frequency.exponentialRampToValueAtTime(hit?32:920,t+.19)
   a.gain.value=hit?.34:.054;a.gain.exponentialRampToValueAtTime(.001,t+.35)
   s.connect(a).connect(ctx.destination);s.start();s.stop(t+.36)
+ }
+ function pushOff(){
+  if(!ctx)return
+  const t=ctx.currentTime
+  // Semilla de grava, roce de nylon y presión al tensar el traje.
+  for(const [delay,len,hz,end,level] of [[0,.12,316,127,.41],[.019,.28,3410,810,.106],[.077,.14,5090,1620,.052],[.15,.44,290,880,.19],[.69,.71,1950,321,.12],[.86,.45,327,125,.23]]){
+   const s=ctx.createBufferSource(),b=ctx.createBiquadFilter(),a=ctx.createGain(),at=t+delay
+   s.buffer=buf;b.type='bandpass';b.Q.value=.87
+   b.frequency.setValueAtTime(hz,at);b.frequency.exponentialRampToValueAtTime(end,at+len)
+   a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(level,at+len*.13)
+   a.gain.exponentialRampToValueAtTime(.0001,at+len)
+   s.connect(b).connect(a).connect(out);s.start(at,delay+.35,len)
+  }
  }
  function deploy(){
   if(!ctx)return
@@ -62,5 +76,5 @@ export function air(){
   for(const [delay,a] of [[.22,.04],[.34,.55],[.49,.17],[.69,.34],[1.18,.09],[2.98,.001]])volume.exponentialRampToValueAtTime(a,t+delay)
   src.connect(sail).connect(gain).connect(ctx.destination);src.start();src.stop(t+3)
  }
- return {start,update,note,deploy}
+ return {start,update,note,deploy,pushOff}
 }
