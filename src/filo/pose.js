@@ -4,9 +4,9 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const visible=p=>p&&p.v>.43&&p.x>.005&&p.x<.995&&p.y>.005&&p.y<.995
 export function metrics(p,seated){
  if(!p||![11,12,...seated?[]:[23,24,25,26]].every(i=>visible(p[i])))return null
- const a=p[11],b=p[12],shoulder=at(a,b),hip=at(p[23],p[24]),span=dist(a,b)
+ const a=p[11],b=p[12],shoulder=at(a,b),hip=seated?shoulder:at(p[23],p[24]),span=dist(a,b)
  if(span<.061||span>.8||!seated&&hip.y-shoulder.y<.08)return null
- const knees=at(p[25],p[26]),lean=(a.y-b.y)*Math.sign(a.x-b.x)/span
+ const knees=seated?shoulder:at(p[25],p[26]),lean=(a.y-b.y)*Math.sign(a.x-b.x)/span
  const roll=lean*.53+(seated?0:.47*(shoulder.x-hip.x)/span)
  const twist=(a.z-b.z)-(seated?0:p[23].z-p[24].z)
  const bend=seated?shoulder.y:(shoulder.y-knees.y)
@@ -23,7 +23,11 @@ export class Coach{
   const m=metrics(points,this.seated)
   if(!m)return
   const h=clamp((now-this.last)/1000,.01,.15)
-  if(now-this.last>500){this.stable=0;this.armed=0}
+  if(now-this.last>320){
+   this.stable=0;this.armed=0;this.flex=0
+   // Never turn a reacquired upright pose into a release from the previous tracking epoch.
+   Object.assign(this.v,{turn:0,tuck:0,brake:0,spin:0,skid:0,grab:false,jump:false})
+  }
   this.last=now
   if(this.step===0){
    if(!this.stable)this.origin={...m}
@@ -48,7 +52,8 @@ export class Coach{
   v.turn=approach(v.turn,clamp((Math.abs(turn)-.095)/.85)*Math.sign(turn),16,h)
   const tuck=clamp(((m.bend-a.bend)/a.span-.05)/(this.seated?.24:.46))
   v.tuck=approach(v.tuck,tuck,14,h)
-  if(v.tuck>.59)this.armed=now
+  this.flex=tuck>.55?this.flex+1:0
+  if(v.tuck>.59&&this.flex>=2)this.armed=now
   if(v.tuck<.26&&this.armed){if(now-this.armed<620)v.jump=true;this.armed=0}
   v.spin=clamp((m.twist-a.twist)/a.span,-1,1)
   if(Math.abs(v.spin)<.36)v.spin=0
@@ -56,7 +61,13 @@ export class Coach{
  }
  read(now){
   if(now-this.last>320)return {turn:0,brake:1,tuck:0,grab:false,spin:0,skid:0,jump:false}
-  const u={...this.v};this.v.jump=false;return u
+  const u={...this.v}
+  if(now-this.last>135){
+   const hold=clamp((320-(now-this.last))/185)
+   u.turn*=hold;u.spin*=hold;u.skid*=hold;u.jump=false
+   u.brake=Math.max(u.brake,1-hold)
+  }
+  this.v.jump=false;return u
  }
 }
 export function tracker(callback,error){

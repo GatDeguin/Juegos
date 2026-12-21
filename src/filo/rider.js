@@ -52,21 +52,44 @@ function orient(obj,a,b){
  obj.position.copy(a);obj.scale.y=axis.length()
  obj.quaternion.setFromUnitVectors(up,axis.normalize())
 }
-export function rider(scene,env,fabric){
+export function rider(scene,env,fabric,folds=fabric){
  const root=group(scene),base=group(root),deck=group(base),body=group(root),head=group(body)
  const jacket=standard(0xc5200a,.64),pants=standard(0x283045),dark=standard(0x242932,.6),rubber=standard(0x090c12),cream=standard(0xfff1d9),steel=standard(0x899498,.32,.7),shell=standard(0x212733,.32,.26)
- const visor=standard(0x2587a6,.12,.48)
+ const visor=standard(0x247ab9,.118,.55)
+ visor.onBeforeCompile=program=>{
+  program.uniforms.ridge={value:env}
+  program.fragmentShader='uniform sampler2D ridge;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 eye=normalize(vViewPosition);
+   vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+   vec3 peaks=texture2D(ridge,vec2(.44+.34*ray.x,.52+.41*ray.y)).rgb;
+   float f=pow(1.-abs(dot(eye,normal)),2.5);
+   outgoingLight=outgoingLight*.42+vec3(.03,.41,.72)*peaks+vec3(.045,.19,.32)*f;
+   outgoingLight+=vec3(.25,.084,.012)*smoothstep(.18,.37,ray.y);
+   #include <opaque_fragment>`)
+ }
  visor.envMap=env;visor.envMapIntensity=1.95
  for(const mat of [jacket,pants,dark,rubber]){
   mat.map=fabric;mat.bumpMap=fabric;mat.bumpScale=.021
  }
- jacket.onBeforeCompile=p=>{
-  p.fragmentShader=p.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec2 st=gl_FragCoord.xy;
-   float grain=fract(52.982*fract(dot(st,vec2(.06711,.00583))));
-   diffuseColor.rgb*=1.86+grain*.27;`)
+ const tension={value:new T.Vector4()}
+ for(const cloth of [jacket,pants]){
+  cloth.roughness=.81;cloth.bumpMap=folds;cloth.bumpScale=.012
+  cloth.customProgramCacheKey=()=>cloth===jacket?'shell':'bibs'
+  cloth.onBeforeCompile=p=>{
+   p.uniforms.drape=tension;p.uniforms.crinkle={value:folds}
+   p.vertexShader='uniform vec4 drape;\n'+p.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    float depth=sin(uv.y*3.14159);
+    float flutter=sin(uv.y*22.+uv.x*13.-drape.w)*drape.z;
+    float pleat=sin(uv.y*36.+sin(uv.x*18.+drape.y)*2.+drape.x*3.);
+    transformed+=normal*depth*((.0018+.0023*drape.x)*pleat+.0015*flutter);`)
+   p.fragmentShader='uniform sampler2D crinkle;\n'+p.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float crease=texture2D(crinkle,vMapUv).r;
+    diffuseColor.rgb*=mix(.26,1.76,smoothstep(.06,.91,crease))*${cloth===jacket?'1.97':'1.48'};
+    diffuseColor.rgb+=vec3(.023,.026,.03)*smoothstep(.68,.93,crease);`)
+  }
  }
  const boardMat=standard(0xfbf0d9,.36),stripe=standard(0xe93113,.42)
+ let previousFlex
  const boards=[]
  // One continuous flexing sidecut with ABS sidewall, raised tips and steel edges.
  function layer(mat,width,height){
@@ -118,25 +141,74 @@ export function rider(scene,env,fabric){
  }
  ball(body,jacket,0,.472,.146,.20,.104,.102)
  cord(body,jacket,[[-.16,.51,.11],[0,.388,.206],[.16,.51,.11]],.026)
- cord(body,dark,[[0,-.04,-.181],[0,.17,-.169],[0,.37,-.192],[0,.56,-.134]],.006)
+ cord(body,dark,[[0,-.105,-.196],[0,.05,-.184],[0,.17,-.17],[0,.37,-.188],[0,.51,-.169]],.007)
  for(const a of [-1,1])cord(body,dark,[[.132*a,.04,-.135],[.15*a,.154,-.126],[.18*a,.193,-.112]],.004)
- sew(body,jacket,[[.45,.169,.16],[.5,.174,.167],[.582,.161,.151],[.59,.13,.126]],.04)
- head.position.set(0,.664,-.026)
- ball(head,rubber,0,-.015,-.023,.119,.145,.132)
- sew(head,shell,[[-.043,.136,.161],[.002,.152,.169],[.068,.145,.158],[.124,.113,.13],[.158,.063,.074],[.168,.002]],.003)
- sew(head,dark,[[-.015,.153,.17],[.03,.154,.174]],0)
+ sew(body,jacket,[[.442,.169,.154],[.5,.171,.161],[.529,.156,.15],[.536,.13,.132]],.042)
+ // Sealed neck and two layers of shell over the face shield.
+ head.position.set(0,.688,-.043)
+ sew(body,rubber,[[.475,.118],[.583,.109],[.66,.089]],.04)
+ ball(head,rubber,0,-.041,-.029,.109,.14,.123)
+ sew(head,shell,[[-.055,.113,.126],[.009,.143,.155],[.077,.14,.148],[.12,.107,.117],[.153,.055,.067],[.162,.003]],.002)
+ sew(head,dark,[[-.024,.145,.159],[.021,.147,.165]],0)
+ const trim=standard(0x3c454e,.48,.35)
+ const lining=standard(0x191f2d,.98)
+ const red=standard(0xeb3e19,.5)
  for(const k of [-1,1]){
-  ball(head,dark,k*.118,-.046,0,.033,.077,.068)
-  for(let i=0;i<3;i++)ball(head,rubber,k*(.044+i*.019),.145-i*.012,.022,.006,.006,.051)
+  ball(head,lining,k*.109,-.067,-.001,.037,.061,.06)
+  box(head,trim,k*.144,-.005,.003,.017,.042,.063,.006)
+  box(head,rubber,k*.152,-.005,.003,.008,.029,.051,.003)
+  for(let i=0;i<3;i++){
+   ball(head,rubber,k*(.041+i*.024),.15-i*.014,.018,.007,.005,.04).rotation.z=-.54*k
+   box(head,cream,k*.148,0,-.048+i*.011,.004,.013,.005,.002).rotation.x=.4
+  }
+  cord(head,dark,[[k*.062,.15,-.02],[k*.115,.106,-.047],[k*.138,.046,-.017],[k*.138,.03,.043]],.002)
+  cord(head,trim,[[k*.081,-.077,-.086],[k*.085,-.089,-.094],[k*.063,-.112,-.114],[k*.003,-.124,-.134]],.004)
+  for(let i=0;i<4;i++)ball(head,shell,k*(.019+i*.012),-.109+i*.003,-.132+i*.003,.003,.006,.004)
  }
- box(head,rubber,0,-.014,-.146,.269,.135,.109,.047)
- ball(head,visor,0,-.01,-.128,.13,.065,.101)
- box(head,steel,0,.001,.171,.067,.017,.005)
+ // The wraparound frame, gasket and lens follow the same bridge and cheek line.
+ function shield(material,w,h,d){
+  const positions=[],uv=[],indices=[]
+  for(let j=0;j<=10;j++)for(let i=0;i<=40;i++){
+   const x=i/20-1,y=j/5-1,round=Math.sqrt(1-.88*Math.pow(Math.abs(x),6))
+   const nose=.028*Math.exp(-28*x*x)*(1-y)*.5
+   positions.push(x*w,-.041+h*y*round+nose+.012*x*x,-d+.089*x*x+.008*y*y)
+   uv.push(i/40,j/10)
+   const a=j*41+i
+   if(i&&j)indices.push(a-42,a-1,a,a-42,a,a-41)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(indices);g.computeVertexNormals();mesh(head,g,material)
+ }
+ shield(lining,.152,.074,.173)
+ shield(trim,.144,.068,.184)
+ shield(visor,.139,.063,.193)
+ cord(head,shell,[[-.136,.022,-.084],[-.094,.032,-.154],[0,.04,-.18],[.094,.032,-.154],[.136,.022,-.084]],.009)
+ box(head,rubber,0,.001,.16,.068,.053,.014,.006)
+ box(head,trim,0,.002,.17,.037,.049,.009,.003)
+ box(head,red,0,.003,.175,.021,.009,.003,.001)
+ for(const k of [-1,1])for(let i=0;i<3;i++)box(head,rubber,k*(.049+i*.016),.05,.139-i*.008,.008,.022,.012,.003).rotation.z=-k*.36
+ // Shell construction, storm flap, hem piping and pocket pulls.
+ for(const k of [-1,1]){
+  cord(body,lining,[[k*.016,-.099,-.201],[k*.016,.041,-.179],[k*.016,.154,-.169],[k*.016,.33,-.188],[k*.016,.502,-.166]],.00165)
+  cord(body,trim,[[k*.22,-.092,-.114],[k*.15,-.097,-.172],[k*.008,-.098,-.2]],.0027)
+  cord(body,lining,[[k*.22,-.092,.114],[k*.15,-.097,.169],[k*.008,-.098,.201]],.003)
+  box(body,steel,k*.18,.176,-.126,.012,.022,.012,.003)
+  cord(body,rubber,[[k*.18,.17,-.126],[k*.178,.151,-.131],[k*.175,.133,-.143]],.0035)
+  cord(body,lining,[[k*.135,.514,.095],[k*.147,.468,.206],[k*.045,.387,.214],[0,.382,.215]],.004)
+  ball(body,steel,k*.081,.499,-.147,.009,.009,.006)
+  cord(body,lining,[[k*.081,.502,-.148],[k*.08,.449,-.166],[k*.092,.405,-.191]],.0035)
+  box(body,rubber,k*.092,.41,-.19,.01,.023,.013,.003)
+ }
+ box(body,steel,0,.489,-.171,.013,.026,.012,.004)
+ box(body,rubber,.004,.461,-.183,.014,.038,.015,.003).rotation.z=.15
+ for(let i=0;i<3;i++)box(body,cream,-.149+i*.016,.366,-.155,.008,.023,.005,.001).rotation.z=.26
  batch(head);batch(body)
  const arms=[],legs=[]
  for(const k of [-1,1]){
    const boot=group(base),upper=group(root),lower=group(root),arm=group(root),fore=group(root),hand=group(root)
    box(boot,rubber,0,.053,.026,.143,.055,.324,.025)
+   sew(boot,pants,[[.112,.098,.106],[.148,.104,.121],[.206,.091,.092],[.252,.078,.084]],.084,20)
    box(boot,dark,0,.11,.042,.14,.121,.285,.045)
    box(boot,dark,0,.162,-.039,.132,.213,.153,.037)
    box(boot,shell,0,.166,-.116,.163,.235,.028,.015).rotation.x=-.1
@@ -149,55 +221,90 @@ export function rider(scene,env,fabric){
     sew(g,mat,dims.map((v,i)=>[(i-1)*.1,v*w,v*w*r]),.107,21)
    }
    limb(upper,pants,.119,.95);limb(lower,pants,.109,1)
-   limb(arm,jacket,.099,.98);limb(fore,jacket,.087,1)
-   for(const t of [.36,.55])sew(arm,cream,[[t,.098],[t+.083,.098]],.023,22)
+   limb(arm,jacket,.096,.98);limb(fore,jacket,.084,1)
+   sew(lower,rubber,[[.834,.093],[.862,.096],[.904,.093]],.05,20)
+   cord(upper,dark,[[k*.107,.16,0],[k*.11,.47,.004],[k*.097,.82,.006]],.004)
+   box(upper,dark,k*.101,.413,.012,.019,.343,.132,.008)
+   box(upper,pants,k*.11,.31,.012,.018,.132,.139,.007)
+   box(upper,steel,k*.12,.341,.035,.005,.02,.012,.002)
+   for(let i=0;i<5;i++){
+    box(boot,trim,0,.121+i*.015,.121-i*.012,.101,.009,.014,.003)
+    box(boot,dark,0,.036,.149-i*.056,.146,.027,.022,.006)
+   }
+   cord(fore,lining,[[k*.084,.18,0],[k*.077,.45,.011],[k*.069,.76,0]],.0032)
+   box(fore,rubber,k*.084,.894,.01,.018,.09,.065,.008)
+   box(fore,trim,k*.094,.894,.01,.007,.055,.034,.003)
+   for(const t of [.36,.55])sew(arm,cream,[[t,.099],[t+.083,.099]],.017,26)
    sew(fore,dark,[[.8,.084],[.87,.093],[1.03,.08],[1.08,.055]],.02)
    ball(hand,dark,0,.043,0,.061,.111,.048)
-   for(let j=0;j<4;j++)ball(hand,rubber,(j-1.5)*.027,.136,.009,.016,.058-.006*Math.abs(j-1),.022)
+   for(let j=0;j<4;j++){
+    const x=(j-1.5)*.027
+    ball(hand,rubber,x,.13,.008,.016,.052-.006*Math.abs(j-1),.023).rotation.x=-.24
+    ball(hand,dark,x,.159-.006*Math.abs(j-1),-.012,.015,.028,.021).rotation.x=-.76
+   }
    ball(hand,rubber,-k*.049,.055,.029,.021,.05,.023)
    box(hand,shell,0,.059,-.032,.087,.051,.013,.004)
+   sew(fore,rubber,[[.91,.096],[.948,.096]],.012,24)
+   box(fore,steel,0,.929,.096,.047,.039,.009,.003)
    ball(upper,pants,0,.981,0,.113,.196,.115);ball(arm,jacket,0,.98,0,.084,.208,.084)
    ball(arm,jacket,0,.03,0,.095,.232,.09)
    for(const g of [boot,arm,fore,hand,upper,lower])batch(g)
    arms.push({k,arm,fore,hand});legs.push({k,boot,upper,lower})
  }
  function pose(s,side,shop=false,angle=0){
-  const q=clamp(.32+s.tuck*.51+s.land*.33+s.grip*.47+Math.abs(s.lean)*.27),lean=s.lean
-  const swing=Math.sin(s.t*6)*.017
+  tension.value.set(clamp(.34*s.tuck+.69*s.grip+.52*s.land+.46*Math.abs(s.lean)),s.lean*2,Math.min(1,(s.v||0)/23),s.t*12)
+  const slide=s.slide||0,settle=shop?Math.sin(s.t*.93):0
+  const q=clamp(.32+.101*slide+s.tuck*.51+s.land*.33+s.grip*.47+Math.abs(s.lean)*.27),lean=s.lean
+  const swing=Math.sin(s.t*4.35)*.011+Math.sin(s.t*2.15)*.014
   const bend=shop?0:q
   mounts.visible=shop
-  base.rotation.set(.25*s.grip,s.rail?-1.43*side:s.brake*.99*side,-lean*.33+.28*s.grip*side)
+  base.rotation.set(.25*s.grip,side*mix(s.brake*.99,-1.43,slide),-lean*.33+.28*s.grip*side)
   base.position.y=Math.abs(lean)*.037+.014
   base.updateMatrix()
-  for(const [g,pos] of boards){
-   const a=g.attributes.position
-   for(let i=0;i<a.count;i++){
-    const z=pos[i*3+2];a.setY(i,pos[i*3+1]+(.007-.015*s.land+.007*lean)*(1-Math.min(1,z*z*9)))
+  const flex=.007-.015*s.land+.007*lean
+  // A tenth of a millimetre is well below the camera's pixel footprint.
+  if(previousFlex===undefined||Math.abs(flex-previousFlex)>.0001){
+   for(const [g,pos] of boards){
+    const a=g.attributes.position
+    for(let i=0;i<a.count;i++){
+     const z=pos[i*3+2];a.setY(i,pos[i*3+1]+flex*(1-Math.min(1,z*z*9)))
+    }
+    a.needsUpdate=true
    }
-   a.needsUpdate=true
+   previousFlex=flex
   }
-  body.position.set(shop?0:lean*.212-side*bend*.144,1.01-.447*bend+Math.sin(s.t*3)*.008,shop?0:.075*bend)
+  body.position.set(shop?.022*settle:lean*.212-side*bend*.144,1.004-.447*bend+Math.sin(s.t*2.3)*.006,shop?-.018:.075*bend-.032*s.land)
   body.rotation.order='YXZ'
-  body.rotation.set(-.046-.82*bend,shop?Math.PI+angle:-side*(.63+s.brake*.35+(s.rail?.61:0))+s.ang*.75+swing,-lean*.43)
-  head.rotation.set(.53*bend,-body.rotation.y*(shop?.035:.79),lean*.1)
+  body.rotation.set(-.046-.82*bend-.24*s.grip,shop?Math.PI+angle+settle*.042:-side*(.63+s.brake*.35+.61*slide)+s.ang*.75+swing,-lean*.43-.28*side*s.grip)
+  head.rotation.set(.58*bend+.032*Math.sin(s.t*1.83),shop?Math.sin(s.t*.71)*.115:-body.rotation.y*.86-lean*.27,.11*lean)
+  const edgePoint=V(side*.13,.036,0).applyMatrix4(base.matrix)
+  if(s.grip>0){
+   // Fold at the hips so the rear shoulder stays one relaxed arm's reach from the edge.
+   const shoulder=V(side*.208,.438,0).applyQuaternion(body.quaternion).add(body.position)
+   const reach=edgePoint.clone().sub(shoulder)
+   body.position.addScaledVector(reach,clamp(1-.776/reach.length())*s.grip)
+  }
   body.updateMatrix()
   for(const {k,boot,upper,lower} of legs){
-   boot.position.set(shop?k*.125:0,0,shop?0:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55+k*side*.26
+   boot.position.set(shop?k*.139:0,0,shop?k*.036:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55+k*side*.26
    boot.visible=true
    const hip=V(k*(shop?-.111:.111),-.008,0).applyMatrix4(body.matrix)
-   const ankle=V().copy(boot.position).add(V(0,.153,0)).applyMatrix4(base.matrix)
+   const ankle=V().copy(boot.position).add(V(0,.137,0)).applyMatrix4(base.matrix)
    const knee=legJoint(hip,ankle,shop?V(.2*k,0,1):V(side,.05,k*side*.52).applyQuaternion(base.quaternion),.438)
    orient(upper,hip,knee);orient(lower,knee,ankle)
   }
   for(const {k,arm,fore,hand} of arms){
    const shoulder=V(k*(shop?-.208:.208),.438,0).applyMatrix4(body.matrix)
-   const target=V(k*(shop?.307:.74),shop?.88:1.035-q*.63-k*lean*.61+swing,k*side*(shop?0:.31)-(shop?-.12:.14))
-   if(k*side>0&&s.grip>.01)target.lerp(V(side*.13,.036,0).applyMatrix4(base.matrix),s.grip)
-   if(s.d>=s.finish)target.set(k*.6,2,.1)
+   const target=V(k*(shop?.319:.724)+.068*s.ang,shop?.85+.027*k*settle:1.035-q*.63-k*lean*.61+swing+slide*(.138+k*.072)+.23*s.land,k*side*(shop?0:.31)-(shop?-.081-.029*k:.14)+k*swing)
+   const grabbing=k*side>0&&s.grip>.01
+   if(grabbing)target.lerp(edgePoint.clone().addScaledVector(shoulder.clone().sub(edgePoint).normalize(),.145),s.grip)
+   else if(s.grip>0)target.y+=.31*s.grip
+   if(s.finish&&s.d>s.finish-6)target.lerp(V(k*.6,2,.1),clamp((s.d-s.finish+6)/6))
    const end=target.sub(shoulder).clampLength(.17,.652).add(shoulder)
    const elbow=legJoint(shoulder,end,V(k*.19,-.76,.54),.325)
    orient(arm,shoulder,elbow);orient(fore,elbow,end)
    hand.position.copy(end);hand.quaternion.copy(fore.quaternion);hand.rotateX(.22)
+   if(grabbing)hand.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,edgePoint.clone().sub(end).normalize()),s.grip)
   }
  }
  function dress(o){

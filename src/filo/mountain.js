@@ -14,6 +14,8 @@ export const routes=[
 ]
 export const zoneNames=['La cornisa','Las lengas','Parque','Glaciar azul','Viento cruzado','Aurora austral']
 export const dt=1/120
+// After a stalled browser frame, the last input must not steer through an entire obstacle.
+export const frameStep=ms=>clamp(ms*.001,0,6*dt)
 export function course(id){
  const [name,length,drop,subtitle,limits]=routes[id],school=id===5
  const zone=d=>{let i=0;while(i<5&&d>=limits[i+1])i++;return d>=length?zone(length-1):i}
@@ -75,6 +77,38 @@ export function course(id){
  }
  return {id,name,length,drop,subtitle,school,limits,zone,half,y,base,center,tangent,features,gates,climate,tunnel}
 }
+// Project the simulated centreline and the rider's lateral displacement onto the illustrated map.
+// Resample by metres, so braking, frame rate and time spent at rest cannot stretch a turn.
+export function routeLine(c,history){
+ const count=Math.ceil(c.length/4),points=[]
+ let j=0
+ const origin=c.center(0),end=c.center(c.length)
+ for(let i=0;i<=count;i++){
+  const u=i/count,d=u*c.length
+  let x=0
+  if(history?.length){
+   while(j+1<history.length&&history[j+1].d<=d)j++
+   const a=history[j],b=history[j+1]||a
+   x=mix(a.x,b.x,clamp((d-a.d)/Math.max(.000001,b.d-a.d)))
+  }
+  const bend=c.center(d)-mix(origin,end,u)
+  const offset=clamp(500/c.length,.43,1.15)*bend+1.54*x
+  const altitude=(-c.base(d)+c.base(0))/(c.base(0)-c.base(c.length))
+  const east=884-u*318+38*Math.sin(2*Math.PI*u)+offset
+  const south=83+355*altitude+offset*.39
+  points.push([+east.toFixed(2),+south.toFixed(2)])
+ }
+ return points
+}
+// Predict the boardslide only on a line that reaches the box. Store the exit for replay.
+export function slideAmount(c,s){
+ const next=c.features[s.next]
+ if(s.rail)return smooth((16.8-(s.rail-s.d))/7.5)*smooth((s.rail-s.d+3.8)/7.5)
+ if(s.lastRail>s.d-3.8)return smooth((s.lastRail-s.d+3.8)/7.5)
+ if(next?.kind!=='rail'||s.airTime||next.d-s.d>=3.8)return 0
+ const miss=Math.abs(s.x+s.vx*(next.d-s.d)/Math.max(s.v,1)-next.x)
+ return smooth((3.8+s.d-next.d)/7.5)*smooth((next.w+.21-miss)/.42)
+}
 export function initial(){
  return {d:0,x:0,v:3,vx:0,t:0,air:0,rise:0,lean:0,tuck:0,edge:0,brake:0,spin:0,grip:0,airTime:0,
   last:0,score:0,streak:0,won:0,combo:0,top:0,next:0,rail:0,land:0,bump:0,boost:0,ang:0}
@@ -82,6 +116,7 @@ export function initial(){
 export function simulate(c,s,u,h,emit){
  const z=c.zone(s.d),ice=z===3,wind=z===4?Math.sin(s.d*.112)*2.9:0
  s.t+=h
+ const previousHeight=s.airTime?c.y(s.d,s.x)+s.air:0
  s.lean=approach(s.lean,clamp(u.turn,-1,1),8,h)
  s.tuck=approach(s.tuck,u.tuck,10,h)
  s.brake=approach(s.brake,u.brake,9,h)
@@ -104,8 +139,14 @@ export function simulate(c,s,u,h,emit){
  s.x+=s.vx*h
  s.d=Math.min(c.length,s.d+h*s.v*Math.sqrt(1-clamp(s.vx**2/s.v**2,0,.65)))
  if(side>limit){s.x=Math.sign(s.x)*(limit-.26);s.vx=-Math.sign(s.x)*2.1;s.v*=.74;s.streak=0;s.bump=1;emit('Borde de pista','hit')}
- const takeoff=v=>{s.rail=0;s.airTime=.001;s.rise=v;s.spin=0;s.grip=0;emit('','jump')}
- if(u.jump&&grounded&&!s.rail&&s.land<.26)takeoff(3.65+s.tuck*1.85)
+ const takeoff=(v,grade=slope)=>{
+  s.rail=0;s.airTime=.001;s.rise=v-grade*s.v;s.spin=0;s.grip=0;emit('','jump')
+ }
+ if(u.jump&&grounded&&!s.rail&&s.land<.26){
+  const lip=c.features[s.next]
+  if(lip?.kind==='jump'&&Math.abs(s.x-lip.x)<lip.w&&lip.d-s.d<s.v*.18)s.pop=1+.7*s.tuck
+  else takeoff(3.65+s.tuck*1.85)
+ }
  while(s.next<c.features.length&&s.d>=c.features[s.next].d){
   const f=c.features[s.next++],dist=Math.abs(f.x-s.x)
   if(f.kind==='gate'){
@@ -115,10 +156,12 @@ export function simulate(c,s,u,h,emit){
      s.score+=pts;s.boost=.62
      emit((dist<.65?'Centro':s.streak>1?'Enlace ×'+s.streak:'Puerta')+'  +'+pts,'gate')
     }else{s.streak=0;emit('Puerta perdida','miss')}
-  }else if(f.kind==='jump'&&dist<f.w&&s.airTime<.25){
-    takeoff(5.8+s.tuck*1.35+s.v*.046)
+  }else if(f.kind==='jump'){
+    const grade=(c.base(s.d-1)-c.base(s.d+1))*.5
+    if(dist<f.w&&!s.airTime)takeoff(5.8+Math.max(s.pop||0,s.tuck*1.35)+s.v*.046,grade)
+    s.pop=0
   }else if(f.kind==='rail'&&dist<f.w&&s.air<.55){
-    s.rail=f.d+13;s.air=s.airTime=0;s.vx=0;s.x=0;emit('Boardslide','rail')
+    s.rail=f.d+13;s.lastRail=s.rail;s.air=s.airTime=0;s.vx=0;s.x=0;emit('Boardslide','rail')
   }else if(f.kind==='log'&&s.tuck>.42){
     s.score+=160;emit('Paso bajo  +160','gate')
   }else if((f.kind==='tree'||f.kind==='rock'||f.kind==='log')&&dist<f.w+.29&&(f.kind==='log'||s.air<1.1)){
@@ -130,7 +173,10 @@ export function simulate(c,s,u,h,emit){
   if(s.d>=s.rail){s.rail=0;s.score+=250;s.land=.6;emit('Boardslide  +250','gate')}
  }
  if(s.airTime){
-  s.airTime+=h;s.rise-=9.81*h;s.air+=h*s.rise
+  // Integrate in world space. Terrain only decides where flight ends.
+  const ground=c.y(s.d,s.x)
+  s.air=(grounded?0:previousHeight-ground)+h*(s.rise-4.905*h)
+  s.airTime+=h;s.rise-=9.81*h
   s.spin+=h*clamp(u.spin,-1,1)*Math.PI*2.35
   s.grip=approach(s.grip,u.grab?1:0,13,h)
   if(s.grip>.6)s.last=1
@@ -140,7 +186,7 @@ export function simulate(c,s,u,h,emit){
    const points=(s.last?450:80)+spins*180
    s.score+=points
    emit((s.last?'Indy':'Aterrizaje')+(spins?' '+spins*180+'°':'')+'  +'+points,'land')
-   s.land=1;s.spin=s.last=s.airTime=s.air=s.grip=0
+   s.land=1;s.rise=0;s.spin=s.last=s.airTime=s.air=s.grip=0
   }
  }
  s.ang=approach(s.ang,Math.atan2(s.vx,s.v),9,h)

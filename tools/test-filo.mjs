@@ -118,11 +118,24 @@ try{
   assert.ok(await p.evaluate(()=>filoTest.state.s.t>0))
   await p.keyboard.press('Escape');await click('restart')
  }
- await snap('06')
  await p.keyboard.press('v');await p.waitForFunction(()=>filoTest.state.mode===1)
- await advance(4,{turn:.18});await snap('08')
- await p.keyboard.press('v');await p.keyboard.down('ArrowRight');await p.waitForTimeout(460)
- await snap('07');await p.keyboard.up('ArrowRight')
+ await snap('06')
+ await p.keyboard.press('v')
+ await p.evaluate(()=>{
+  filoTest.freeze(true)
+  const {s}=filoTest.state
+  while(s.d<114&&!filoTest.state.fall)filoTest.advance(1/120)
+  filoTest.advance(40/120);filoTest.advance(80/120,{turn:.94})
+ })
+ const turn=await p.evaluate(()=>({...filoTest.state.s}))
+ assert.ok(turn.lean>.8)
+ await snap('07')
+ await p.keyboard.press('v');await snap('08')
+ assert.deepEqual(await p.evaluate(()=>filoTest.state.s),turn,'V cambió la física')
+ await p.evaluate(()=>filoTest.freeze(false))
+ await p.keyboard.down('ArrowLeft')
+ await p.waitForFunction(()=>filoTest.state.s.lean<0)
+ await p.keyboard.up('ArrowLeft')
  await p.keyboard.press('Escape');await check('pausePage')
  await click('rewind');await check('hud')
  await p.keyboard.press('Escape');await click('quit')
@@ -131,8 +144,18 @@ try{
   await p.locator('#routes button').nth(id).click();await click('next');await click('ready');await click('manual');await check('hud')
  }
  for(const [id,t,label] of [[3,7.9,'14'],[1,6,'09'],[2,4.6,'11'],[4,7,'17'],[5,3,'05']]){
-  await open(id);await advance(t);await snap(label)
-  if(id===3){await click('angle');await snap('15')}
+  await open(id)
+  if(id===4)await click('angle')
+  if(id===3)await p.evaluate(()=>filoTest.freeze(true))
+  await advance(t)
+  if(id===3)await advance(.39,{turn:-.71})
+  await snap(label)
+  if(id===3){
+   const s=await p.evaluate(()=>filoTest.state.s)
+   await click('angle');await snap('15')
+   assert.deepEqual(await p.evaluate(()=>filoTest.state.s),s)
+   await p.evaluate(()=>filoTest.freeze(false))
+  }
   if(id===1){
    await advance(19);await check('pausePage')
    assert.ok(await p.evaluate(()=>filoTest.state.fall))
@@ -146,6 +169,7 @@ try{
  for(let i=0;i<4;i++)await click('orbit')
  const dl=p.waitForEvent('download');await click('photo')
  const d=await dl;assert.match(d.suggestedFilename(),/\.png$/)
+ assert.ok(fs.statSync(await d.path()).size>40000)
  await click('return');await click('menu')
  // Drive a full run, keeping normal rendering and the player's real trajectory at each landmark.
  await open(0)
@@ -174,7 +198,14 @@ try{
  await advance(9)
  await p.evaluate(()=>filoTest.freeze(false))
  await check('end');await snap('20')
- await click('watch')
+ await p.evaluate(()=>Object.defineProperty(navigator,'canShare',{value:()=>false,configurable:true}))
+ const summary=p.waitForEvent('download')
+ await click('share')
+ const image=await summary
+ assert.equal(image.suggestedFilename(),'FILO-mi-bajada.png')
+ assert.ok(fs.statSync(await image.path()).size>40000)
+ await click('watch');await click('rate')
+ assert.equal(await p.locator('#rate').innerText(),'0,25×')
  await p.locator('#seek').evaluate(e=>{e.value=+e.max*.165;e.dispatchEvent(new Event('input'))})
  await snap('19')
  await click('return');await click('menu')
@@ -182,6 +213,13 @@ try{
  await snap('mobile-map');await click('next');await snap('mobile-shop');await click('ready')
  await p.setViewportSize({width:844,height:390})
  await click('manual');await check('hud');await snap('mobile-ride')
+ await p.goto(url+'?normal')
+ await p.waitForSelector('#begin')
+ assert.equal(await p.evaluate(()=>typeof window.filoTest),'undefined')
+ await click('begin');await click('next');await click('ready');await click('manual')
+ await p.waitForFunction(()=>Number(document.querySelector('#speed').firstElementChild.textContent)>0)
+ await p.keyboard.press('Escape')
+ assert.equal(await p.locator('#pausePage').isVisible(),true)
  assert.deepEqual(errors,[])
  console.log('FILO OK',offline?'offline':'web')
 }finally{await b.close();server.close()}

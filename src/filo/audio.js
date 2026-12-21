@@ -1,6 +1,6 @@
 // Filtered gusts, granular edge, low contact and a short canyon reflection.
 export function sound(){
- let a,out,wind,slide,metal,echo,pan
+ let a,out,wind,slide,metal,echo,pan,grain,rumble
  function loop(kind,q){
   const source=a.createBufferSource(),filter=a.createBiquadFilter(),gain=a.createGain()
   const n=a.sampleRate*3,b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0)
@@ -13,16 +13,36 @@ export function sound(){
   if(!window.AudioContext)return
   if(!a){
    a=new AudioContext()
-   out=a.createGain();out.connect(a.destination);pan=a.createStereoPanner();pan.connect(out)
+   out=a.createGain();out.gain.value=enabled?.56:0;out.connect(a.destination);pan=a.createStereoPanner();pan.connect(out)
    const delay=a.createDelay();delay.delayTime.value=.197;echo=a.createGain();echo.gain.value=.05
-   pan.connect(delay).connect(echo).connect(out);echo.connect(delay)
-   wind=loop('lowpass',.54);slide=loop('bandpass',1.27);metal=loop('bandpass',5)
+   const stone=a.createBiquadFilter()
+   stone.type='lowpass';stone.frequency.value=3100
+   pan.connect(delay).connect(stone).connect(echo).connect(out);echo.connect(delay)
+   grain=a.createBuffer(1,Math.ceil(a.sampleRate*.45),a.sampleRate)
+   const samples=grain.getChannelData(0)
+   for(let i=0;i<samples.length;i++)samples[i]=(Math.random()*2-1)*(.57+.43*Math.sin(i*.003)**2)
+   wind=loop('lowpass',.54);slide=loop('bandpass',1.27);metal=loop('bandpass',7);rumble=loop('bandpass',1.9)
   }
   a.resume().catch(()=>{});out.gain.setTargetAtTime(enabled?.56:0,a.currentTime,.02)
  }
+ function contact(hz,end,level,duration,delay=0,q=1){
+  const t=a.currentTime+delay,src=a.createBufferSource(),filter=a.createBiquadFilter(),env=a.createGain()
+  src.buffer=grain;filter.type='bandpass';filter.Q.value=q
+  filter.frequency.setValueAtTime(hz,t);filter.frequency.exponentialRampToValueAtTime(end,t+duration)
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(level,t+.005)
+  env.gain.exponentialRampToValueAtTime(.0001,t+duration)
+  src.connect(filter).connect(env).connect(pan)
+  src.start(t);src.stop(t+duration+.01)
+ }
  function ping(code){
   if(!a)return
-  const notes=({start:[220,330,440,660],gate:[658,986],jump:[215,430],land:[100,62],hit:[85,59],fall:[155,115,72],end:[294,370,440,587,740,880],miss:[160],rail:[364],tick:[492],go:[987]})[code]||[498]
+  if(code==='jump'){contact(1900,4200,.68,.21);contact(590,145,.8,.14,.02);return}
+  if(code==='rail'){contact(3560,1190,.79,.18,0,8);contact(1120,910,1.06,.3,.011,12);return}
+  if(code==='land'||code==='fall'||code==='hit'){
+   contact(245,79,1.9,.31,0,.83);contact(2800,610,.78,.38,.016,.8)
+   contact(1680,360,.54,.29,.079)
+  }
+  const notes=({start:[220,330,440,660],gate:[658,986],land:[128],hit:[85,59],fall:[155,115,72],end:[294,370,440,587,740,880],miss:[160],tick:[492],go:[987]})[code]||[498]
   notes.forEach((v,i)=>{
    const t=a.currentTime+i*(code==='end'?.133:.062),o=a.createOscillator(),g=a.createGain()
    o.type=v<200?'triangle':'sine';o.frequency.value=v
@@ -36,14 +56,18 @@ export function sound(){
   if(!a)return
   const t=a.currentTime
   const set=(param,x)=>param.setTargetAtTime(x,t,.075)
-  if(!s){for(const p of [wind,slide,metal])set(p[1],0);return}
+  if(!s){for(const p of [wind,slide,metal,rumble])set(p[1],0);return}
   set(pan.pan,s.lean*.46);set(echo.gain,.05+w.ice*.49)
   const v=s.v/23
   set(wind[0],180+v*480+120*Math.sin(s.t*1.83))
-  set(wind[1],(.12+.78*v+w.storm*.46)*(1-w.ice*.69))
+  set(wind[1],(.12+.65*v+w.storm*.46)*(1-w.ice*.69))
   set(slide[0],820+v*833+s.edge*877+w.ice*900)
   set(slide[1],s.airTime||s.rail?0:(.075+s.edge*.35+s.land*.6)*v*(.9+.1*Math.sin(s.d*3)))
-  set(metal[0],677+Math.sin(s.t*12)*68);set(metal[1],s.rail?.62:0)
+  const contact=s.airTime||s.rail?0:v*(.12+.42*s.edge+.92*s.land)
+  set(rumble[0],126+v*64+37*Math.sin(s.d*.83))
+  set(rumble[1],contact*(1-.61*w.ice))
+  set(metal[0],790+Math.sin(s.d*4)*52+v*145)
+  set(metal[1],s.rail?.76+.17*Math.sin(s.d*6.28):0)
  }
  return {init,ping,play}
 }

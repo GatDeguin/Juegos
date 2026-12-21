@@ -1,4 +1,4 @@
-import {course,initial,simulate,dt,clamp,mix,routes,zoneNames} from './mountain.js'
+import {course,routeLine,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
 import {createView} from './view.js'
 import {Coach,tracker,skeleton} from './pose.js'
 import {sound} from './audio.js'
@@ -58,13 +58,7 @@ async function initView(){
 function mapLine(history){
  const dest=history?$('end'):$('map')
  dest.prepend($('itinerary'))
- const xy=[]
- for(let i=0;i<=130;i++){
-  const u=i/130,f=history?.[Math.round((history.length-1)*u)]
-  const x=884-u*303+22*Math.sin(u*27+route)*Math.sin(u*3.14)+36*Math.sin(u*10)*u+(f?f.x*2.5:0)
-  const y=83+u*355+23*Math.sin(u*7+route)*u
-  xy.push([x,y])
- }
+ const xy=routeLine(history?c:course(route),history)
  $('line').style.stroke=history?'#fff':'#ff4614'
  $('line').setAttribute('d','M'+xy.map(p=>p.join(',')).join(' L'))
  for(const [id,p] of [['origin',xy[0]],['dest',xy.at(-1)]]){
@@ -131,6 +125,7 @@ const device=tracker((points,now)=>{
   }
  }
 },()=>{
+ if(page==='hud'||page==='pausePage'||page==='settings'&&resumePage==='pausePage')changing=!fall
  stopCam();change('controls');notify('No pude iniciar el seguimiento. Revisá el permiso de cámara o usá el modo manual.')
 })
 function stopCam(){cam=false;device.stop();coach=null}
@@ -161,7 +156,7 @@ async function begin(withCam){
  document.body.classList.toggle('manual',!cam)
  change('hud');labels();countdown()
 }
-function countdown(){delay=3.15;stamp=0;bank=0;jump=false;keys.clear();if(coach)coach.v.jump=false}
+function countdown(){delay=3.15;stamp=0;bank=0;jump=false;keys.clear();if(coach){coach.v.jump=false;coach.armed=coach.flex=0}}
 function pause(message='Pausa'){
  if(page!=='hud')return
  $('pauseTitle').textContent=message
@@ -340,7 +335,7 @@ ui('share',async()=>{
 })
 let prev=0,frozen=false
 function tick(now){
- const h=clamp((now-prev)*.001,0,.14);prev=now
+ const h=frameStep(now-prev);prev=now
  if(page==='shop'&&view&&!loadError)view.shop(o,now*.001,turn+.22+(o.stable?0:.11*Math.sin(now*.001)))
  if(page==='hud'){
   if(frozen)status(now)
@@ -355,7 +350,14 @@ function tick(now){
   if(replayMode===3&&!o.stable)orbit+=h*.49
   $('seek').value=at
   const i=Math.floor(at),f={...record[i]},b=record[i+1]
-  if(b)for(const k of ['d','x','air','lean','ang','tuck','t','spin','grip'])f[k]=mix(f[k],b[k],at-i)
+  if(b){
+   for(const k of ['d','x','air','lean','ang','tuck','t','grip','edge','v','vx','brake','land','rise'])f[k]=mix(f[k],b[k],at-i)
+   // A completed trick resets the angle. Never rewind a full spin during the last frame.
+   if(f.airTime&&b.airTime){
+    f.spin=mix(f.spin,b.spin,at-i)
+    f.airTime=mix(f.airTime,b.airTime,at-i)
+   }
+  }
   view.draw(c,f,o,replayMode,record,i,orbit)
  }
  requestAnimationFrame(tick)

@@ -3,7 +3,7 @@ import {rider} from './rider.js'
 import {makeLandscape} from './trail.js'
 import {surfaces} from './shading.js'
 import {powder} from './powder.js'
-import {clamp,mix} from './mountain.js'
+import {clamp,mix,slideAmount} from './mountain.js'
 export function createView(canvas,assets){
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
  r.shadowMap.type=T.PCFSoftShadowMap
@@ -17,14 +17,15 @@ export function createView(canvas,assets){
  sun.shadow.normalBias=.018;sun.shadow.bias=-.00027;sun.shadow.camera.updateProjectionMatrix()
  const fog=new T.FogExp2(0xc1d4e6,.011);scene.fog=fog
  const tex={},loader=new T.TextureLoader()
- const ready=Promise.all(['alba','noche','material','lenga','tela','meta'].map(n=>new Promise((resolve,reject)=>{
+ const ready=Promise.all(['alba','noche','material','lenga','tela','meta','pliegues','rama'].map(n=>new Promise((resolve,reject)=>{
   tex[n]=loader.load(assets[n],resolve,undefined,reject)
   tex[n].colorSpace=T.SRGBColorSpace
  })))
  const env=tex.alba.clone();env.mapping=T.EquirectangularReflectionMapping
  ready.then(()=>{env.image=tex.alba.image;env.needsUpdate=true})
  tex.tela.colorSpace=T.NoColorSpace
- const a=rider(scene,env,tex.tela),m=surfaces(scene,tex),trail=makeLandscape(scene,m,tex),fx=powder(scene)
+ tex.pliegues.colorSpace=T.NoColorSpace;tex.pliegues.anisotropy=4
+ const a=rider(scene,env,tex.tela,tex.pliegues),m=surfaces(scene,tex),trail=makeLandscape(scene,m,tex),fx=powder(scene)
  // A condor crossing the sun casts a moving silhouette near the cave exit.
  const bird=new T.Group(),wings=[]
  scene.add(bird)
@@ -53,7 +54,10 @@ export function createView(canvas,assets){
  const nose=a.deck.clone();kit.add(nose)
  const mitts=a.arms.map(({hand,fore})=>{
   const g=new T.Group(),glove=hand.clone(),sleeve=fore.clone()
-  sleeve.scale.y=.45;glove.position.y=.458;glove.scale.setScalar(1.18);g.add(glove,sleeve);kit.add(g);return g
+  sleeve.scale.y=.54
+  glove.position.y=.546;glove.scale.setScalar(1.17)
+  glove.rotation.x=.13
+  g.add(glove,sleeve);kit.add(g);return g
  })
  const dark=new T.Color(0x26385c),light=new T.Color(0xcfd9ed)
  let last=null,ratio=1
@@ -77,6 +81,8 @@ export function createView(canvas,assets){
   ambient.intensity=1.82;ambient.color.set(0xf6fcff)
   fog.density=0;r.render(scene,camera)
  }
+ const iceLight=new T.Color(0x68c3ff),iceFog=new T.Color(0x4192bc)
+ let crowdShadows
  function draw(c,s,o,mode,history,at,orbit=0){
   const low=o.quality==='eco',u=m.data
   if(last!==c){
@@ -91,8 +97,12 @@ export function createView(canvas,assets){
   a.root.visible=!eyes;m.sky.visible=fx.snow.visible=fx.trail.visible=true
   a.root.position.set(pos,y+air,z)
   a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin,air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
-  a.pose({...s,finish:c.length-2},side)
+  a.pose({...s,slide:slideAmount(c,s),finish:c.length-2},side)
   trail.update(c,s,low)
+  if(crowdShadows!==r.shadowMap.enabled){
+   crowdShadows=r.shadowMap.enabled
+   r.compileAsync(trail.spectators,camera,scene)
+  }
   shadow.visible=false
   const glide=w.z===3?d-c.limits[3]-134:d-66
   bird.visible=(w.z===0&&!c.school||w.z===3)&&Math.abs(glide)<55
@@ -110,14 +120,16 @@ export function createView(canvas,assets){
    camera.position.set(pos+lean*.36,y+air+1.56-.57*crouch+shake,z-.14)
    roll=o.stable?0:-lean*.117
    camera.rotation.set(-.265+.28*slope-.016*s.rise,-heading,roll,'YXZ')
-   nose.position.set(.063*side,-.619+.092*crouch,-.237)
-   nose.rotation.set(-.115+.17*clamp(air)+.15*s.grip,s.ang*-.61-side*.128,-lean*.24)
+   nose.position.set(.037*side-lean*.15,-.657+.085*crouch-.023*s.land,-.242)
+   nose.rotation.set(-.14+.156*clamp(air)+.127*s.grip,s.ang*.245-side*.036-.32*s.brake*side,-lean*.39+.26*s.grip*side)
    for(let i=0;i<2;i++){
     const k=i*2-1,g=mitts[i]
-    const f=clamp(.33+lean*k+s.grip*.41+(w.ice&&k<0?.65:0))
+    const f=clamp(.23+lean*k*.84+(k===side?s.grip*.62:.15)+.26*s.tuck+.09*s.land)
     const factor=Math.min(1,camera.aspect)
-    g.position.set(k*(1.16-.268*f)*factor,-.505-.155*(1-f),-.36)
-    g.rotation.set(-1.48+.27*f,k*.28,k*.58,'YXZ')
+    const wave=o.stable?0:.022*Math.sin(t*4.65+k)+.015*s.land
+    g.position.set(k*(1.16-.24*f)*factor,-.55-.086*(1-f)+wave,-.354-.115*f)
+    g.rotation.set(-1.61+.125*f,k*(.52-.12*f)*factor,k*.29,'YXZ')
+    g.rotateY(k*(-.46+.13*f))
    }
   }else if(top){
    camera.position.set(pos,y+27,z+5);camera.lookAt(pos,y,z+4.86)
@@ -128,22 +140,28 @@ export function createView(canvas,assets){
    camera.lookAt(pos,y+air+.77,z);lens(51)
   }else{
    lens((camera.aspect<1?68:53)+s.v*.18)
-   const back=(camera.aspect<1?4.65:3.27)+s.v*.014+air*.16
-   const swing=o.stable?0:side*clamp(s.airTime*2)*s.grip*clamp(s.air*.6)
+   const swing=o.stable?0:side*clamp(s.airTime*1.8)*s.grip*clamp(s.air*.49)
+   const focus=Math.abs(swing)
+   const back=(camera.aspect<1?4.65:3.27)+s.v*.014+air*.16-(1.19+air*.15)*focus
    const cx=pos-back*Math.sin(heading-.97*swing)+.47*side
    const cz=z+back*Math.cos(heading-.97*swing)
-   const cy=Math.max(y+air*.82+2.37+shake-1.2*Math.abs(swing),c.y(-cz,cx-c.center(-cz))+1.28)
+   const cy=Math.max(y+air*.82+2.37+shake-2.38*focus,c.y(-cz,cx-c.center(-cz))+1.28)
    camera.position.set(cx,cy,cz)
    const alt=clamp((slope+.19)*.13,-.074,.115)
    camera.rotation.set(-.35+alt+.245*Math.abs(swing),-heading+.043*side+.98*swing,o.stable?0:-.044*lean,'YXZ')
+   if(focus){
+    const rest=camera.quaternion.clone()
+    camera.lookAt(pos,y+air+.48,z)
+    camera.quaternion.slerp(rest,1-focus)
+   }
   }
   const blend=w.ice+.54*w.storm
   sun.position.set(pos+21,y+21,z-24);sun.target.position.set(pos,y,z)
   sun.intensity=(2.47-1.56*blend)*(1-w.night*.85);rim.intensity=1.55-w.night
   ambient.intensity=1.68-.54*w.night-.31*blend
-  ambient.color.set(0xddeaff).lerp(new T.Color(0x68c3ff),w.ice)
+  ambient.color.set(0xddeaff).lerp(iceLight,w.ice)
   fog.density=(low?.014:.008)+w.storm*.027+.015*w.forest+.012*w.ice
-  fog.color.copy(light).lerp(dark,w.night).lerp(new T.Color(0x4192bc),w.ice*.62)
+  fog.color.copy(light).lerp(dark,w.night).lerp(iceFog,w.ice*.62)
   u.clock.value=t;u.climate.value.set(w.night,w.storm,w.ice,w.forest)
   u.focus.value.set(pos,d,c.school?1:w.park,1-clamp(air))
   u.view.value.set(Math.min(2.03,camera.aspect),heading*.215+(mode===3?-.17*Math.sin(orbit):0),roll,-.132+.073*w.night)
