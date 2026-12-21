@@ -654,9 +654,9 @@ pre {
 }
 #aim {
   z-index: 50;
-  width: 34px;
-  height: 34px;
-  filter: drop-shadow(0 1px 2px #05193088);
+  width: 38px;
+  height: 38px;
+  filter: drop-shadow(0 1px 2px #051930d9);
 }
 #aim svg {
   width: 100%;
@@ -734,9 +734,10 @@ body.cal #world {
 .stat i {
   font-style: normal;
 }
+.hud .stat strong{font-size:1.12em}
 .hud small {
-  color: #ffdf76;
-  font-size: 0.44em;
+  color: #ffe497;
+  font-size: max(10px, .50em);
 }
 .timer {
   gap: 0.27em;
@@ -900,12 +901,12 @@ body.cal #world {
     font-size: clamp(13px, 4.15vw, 25px);
   }
   .hud .stat {
-    padding: 0 0.38em;
+    padding: 0 .21em;
     min-width: 0;
   }
   .hud small {
     letter-spacing: 0;
-    font-size: 0.49em;
+    font-size: max(9px, .52em);
   }
   .hud .stats {
     flex: 1;
@@ -1002,6 +1003,16 @@ body.cal #world {
     bottom: 3%;
     font-size: 0.9em;
   }
+}
+@media (max-width: 459px) and (orientation: portrait) {
+  .hud {--sz:clamp(36px,10vw,44px);left:1.6%;right:1.6%}
+  .hud .stats{min-width:0;padding:.3em .08em}
+  .hud .stat{padding:0 .11em}
+  .hud .stat:last-child:nth-child(5){display:none}
+  .hud .stat strong{font-size:1.26em}
+  .hud small{font-size:clamp(8px,2.41vw,10px)}
+  #journey[data-game=vu] #radio{bottom:15%;max-width:90vw}
+  #journey[data-game=vu] #medal{bottom:8%;left:42%;max-width:70vw}
 }
 @media (min-width: 920px) and (orientation: landscape) {
   .places .wide {

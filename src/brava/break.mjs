@@ -24,10 +24,11 @@ export function swell(x,d,t){
 export function rideHeight(s,z=0){
   return floor(s.x)+swell(s.x,s.d-z,s.t)
 }
-export function lipPoint(w,d,t){
+export function lipPoint(w,d,t,detail=1){
   const [x,y]=section(w,2)
-  return [x+.062*Math.cos(d*3.55+1.4*t)+.022*Math.sin(6.11*d-t),
-    y+.086*Math.sin(d*2.85-2.63*t)+.026*Math.cos(d*5.48+t)]
+  const ripple=detail*(1-.42*w.curl)
+  return [x+ripple*(.043*Math.cos(d*2.45+1.4*t)+.009*Math.sin(4.11*d-t)),
+    y+ripple*(.051*Math.sin(d*2.15-2.13*t)+.012*Math.cos(d*4.28+t))]
 }
 export function boardMotion(s){
   const water=rideHeight(s),flying=smooth(0,1.17,s.air)

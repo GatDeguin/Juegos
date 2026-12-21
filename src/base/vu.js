@@ -13668,7 +13668,7 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
   function Zd(i) {
     let e = It(i.bar, i.sheen, (n, s) => 0.58 + 0.4 * s), t = It(i.flight, i.tip, (n, s) => 0.23 + 0.89 * s);
     return (n, s, r, a) => {
-      s > 0.32 ? t(n, s, r, a) : s > -0.32 ? e(n, r, s, a) : a.set(i.wing), a.multiplyScalar(0.97 - 0.32 * n * n);
+      s > 0.32 ? t(n, s, r, a) : s > -0.32 ? e(n, r, s, a) : a.set(i.wing), a.multiplyScalar((.98-.39*n*n)*(1-.63*Math.max(0,(Math.abs(s)-.56)/.44)**2));
     };
   }
   function q_(i) {
@@ -17580,7 +17580,7 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
   document.body.appendChild(qn);
   function uc() {
     let i = fe.aim === 2 ? "M0 0" : fe.aim === 1 ? '<path d="M1 20h14m10 0h14M20 1v14m0 10v14"/>' : '<circle cx="20" cy="20" r="12"/><path d="M2 20h11m14 0h11M20 2v11m0 14v11"/>', e = (t, n) => '<g stroke="' + t + '" stroke-width="' + n + '" fill="none">' + (fe.aim === 2 ? "" : i) + '<circle cx="20" cy="20" r="' + (fe.aim === 2 ? 3 : 1.1) + '" fill="' + t + '"/></g>';
-    qn.innerHTML = '<svg viewBox="0 0 40 40">' + e("#051629", 5) + e(fe.high ? "#ffff00" : "#fff", 2) + "</svg>", qn.hidden = !["cal", "game"].includes(H.page);
+    qn.innerHTML = '<svg viewBox="0 0 40 40">' + e("#03142b", 6.5) + e(fe.high ? "#ffff00" : "#fff9cc", 2.6) + "</svg>", qn.hidden = !["cal", "game"].includes(H.page);
   }
   function fh(i, e, t) {
     Yn = t, yf = { x: i, y: e };

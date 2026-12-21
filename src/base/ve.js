@@ -14488,10 +14488,12 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
     i.disc(0, -0.207, 0.113, 0.438, 0.424, Zo, 0, 16), i.ring(0, -0.205, 0.173, 0.433, 0.071, 14874623, 0, 16), i.disc(0, -0.208, 0.188, 0.362, 0.08, 206144, 0, 16), i.ring(0, -0.208, 0.194, 0.347, 0.024, Pi, 2, 16), i.strip(0, -0.208, 0.208, 0.536, 0.16, Pi, 2), i.strip(0, -0.208, 0.209, 0.16, 0.536, Pi, 2), i.disc(0, 0.344, 0.121, 0.528, 0.382, 14874623, 0, 18, 0.587), i.disc(0, 0.341, 0.181, 0.452,
     0.114, 206144, 0, 18, 0.506), i.strip(0, 0.65, -0.024, 0.038, 0.173, bt, 1), i.disc(0, 0.744, 0.021, 0.086, 0.109, Pi, 2, 10);
     for (let r of [-1, 1]) i.disc(r * 0.506, 0.325, 0.075, 0.093, 0.201, Zo, 0, 8, 1.374), i.disc(r * 0.513, 0.32, 0.09, 0.049, 0.047, Pi, 2, 8, 1.425), i.disc(r * 0.238, -0.582, 0.018, 0.134, 0.157, 14874623, 0, 10, 0.846), i.strip(r * 0.236, -0.683, 0.016, 0.148, 0.051, Pi, 2), t.disc(r * 0.174, 0, 0.203, 0.062, 0.031, Pi, 2, 12, 1.57), i.strip(r * 0.049, 0.279, 0.202, 0.121, 0.024, Pi, 2, r * 0.426);
-    e.strip(0.533, -0.054, 0.041, 0.322, 0.148, 14874623, 0, 0.602, 0.165), e.strip(0.696, 0.092, 0.061, 0.129, 0.326, Zo, 0, -0.473, 0.174), e.disc(0.659, 9e-3, 0.072, 0.124, 0.132, 14874623), e.disc(0.793, 0.256, 0.129, 0.17, 0.213, 14874623, 0, 12), e.disc(0.784, 0.241, 0.14, 0.084, 0.055, Zo);
+    e.strip(0.533, -0.054, 0.041, 0.322, 0.148, 14874623, 0, 0.602, 0.165), e.strip(0.696, 0.092, 0.061, 0.129, 0.326, Zo, 0, -0.473, 0.174), e.disc(0.659, 9e-3, 0.072, 0.124, 0.132, 14874623), e.disc(0.793, 0.256, 0.129, 0.17, 0.213, 0x79abc0, 0, 12), e.disc(0.784, 0.241, 0.14, 0.084, 0.055, Zo);
     for (let r = -1; r <= 1; r++) {
       let a = 0.795 + r * 0.119, o = 0.457 - 0.025 * Math.abs(r);
-      e.strip(a, o, 0.066, 0.108, 0.192, 14874623, 0, -r * 0.229, 0.129), e.disc(a + r * 0.019, o + 0.092, 0.066, 0.054, 0.129, 14874623, 0, 8);
+      e.strip(a, o-.019, .066, .092, .16, 0x6094a5, 0, -r*.229, .129);
+      e.disc(a+r*.012,o+.037,.07,.052,.126,0x183c4d,0,8);
+      e.disc(a+r*.022,o+.112,.078,.046,.109,0x9bcad6,0,8);
     }
     e.disc(0.627, 0.313, 0.104, 0.075, 0.152, 14874623, 0, 8, 1.311);
   }
@@ -14840,7 +14842,7 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
   var Fn = { start: ["Jugar campaña", "Play campaign"], resume: ["Continuar", "Continue"], modes: ["Modos de juego", "Game modes"], settings: ["Opciones", "Options"], tutorial: ["Tutorial", "Tutorial"], editor: ["Editor de secuencias", "Sequence editor"], credits: ["Créditos", "Credits"], records: ["Récords", "Records"], exit: ["Salir", "Exit"], back: ["Volver", "Back"], home: ["Menú principal",
   "Main menu"], restart: ["Reintentar", "Retry"], again: ["Volver a jugar", "Play again"], pause: ["Pausa", "Paused"], ready: ["Listo", "Ready"], next: ["Siguiente misión", "Next mission"], new: ["Nueva campaña", "New campaign"], campaign: ["Campaña", "Campaign"], arcade: ["Arcade", "Arcade"], attack: ["Score attack", "Score attack"], duo: ["Cooperativo", "Co-op"], practice: ["Práctica", "Prac\
 tice"], bench: ["Rendimiento", "Performance"], mission: ["Misión", "Mission"], sector: ["Sector", "Sector"], life: ["Integridad", "Integrity"], shots: ["Pulsos", "Pulses"], open: ["Expuesto", "Exposed"], cover: ["Cubrirse", "Cover"], safe: ["A cubierto", "In cover"], release: ["Salir de cobertura", "Leave cover"], empty: ["¡Recargá!", "Reload!"], loading: ["Recargando", "Reloading"], loaded: ["\
-Carga completa", "Fully charged"], objective: ["Eliminá los drones", "Disable drones"], help: ["No disparar", "Do not shoot"], rescue: ["Rescate", "Rescue"], danger: ["¡Cubrite!", "Take cover!"], bonus: ["Prisma", "Prism"], clear: ["Sector superado", "Sector clear"], boss: ["Guardián", "Guardian"], blocked: ["Bloqueado", "Blocked"], hit: ["Impacto", "Hit"], damage: ["Daño", "Damage"], prevent: [
+Carga completa", "Fully charged"], objective: ["Drones restantes", "Drones left"], help: ["No disparar", "Do not shoot"], rescue: ["Rescate", "Rescue"], danger: ["¡Cubrite!", "Take cover!"], bonus: ["Prisma", "Prism"], clear: ["Sector superado", "Sector clear"], boss: ["Guardián", "Guardian"], blocked: ["Bloqueado", "Blocked"], hit: ["Impacto", "Hit"], damage: ["Daño", "Damage"], prevent: [
   "Protegé la cruz", "Protect the cross"], player: ["Jugador", "Player"], turn: ["Cambio de turno", "Switch player"], score: ["Puntaje", "Score"], accuracy: ["Precisión", "Accuracy"], kills: ["Drones", "Drones"], saved: ["Rescates", "Rescues"], maxcombo: ["Mejor combo", "Best combo"], loss: ["Señal perdida", "Signal lost"], timeout: ["Se acabó el tiempo", "Time expired"], passed: ["Misión cump\
 lida", "Mission clear"], final: ["Nácar a salvo", "Nacre is safe"], victory: ["Victoria", "Victory"], gameover: ["Fin de la partida", "Game over"], alt: ["Vía rápida", "Express route"], no: ["No", "Off"], yes: ["Sí", "On"], access: ["Accesibilidad", "Accessibility"], controls: ["Controles", "Controls"], audio: ["Sonido y video", "Audio & video"], lang: ["Idioma", "Language"], clock: ["Reloj", "\
 Timer"], hifi: ["Gráficos", "Graphics"], difficulty: ["Dificultad", "Difficulty"], contrast: ["Alto contraste", "High contrast"], motion: ["Movimiento de cámara", "Camera motion"], flash: ["Destellos leves", "Subtle flashes"], subtitle: ["Avisos de sonido", "Audio captions"], text: ["Texto grande", "Large text"], size: ["Tamaño del blanco", "Target size"], assist: ["Margen de puntería", "Aim t\
@@ -14913,7 +14915,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
             E(F - me / 2 - 3, le - 6, me + 6, 13, bn), E(F - me / 2, le - 3, me * D.life / D.hp, 7, Kn(D.k) ? Di : Mn);
             for (let _e = 1; _e < D.hp; _e++) E(F - me / 2 + _e * me / D.hp - 1, le - 3, 2, 7, bn);
             Kn(D.k) && S(ts[D.k][d].toUpperCase(), F, le - 24, Di);
-          } else P([F - 17, le - 7, F, le + 5, F + 17, le - 7], bn, 9), P([F - 16, le - 8, F, le + 3, F + 16, le - 8], h.contrast ? It : Mn, 5);
+          } else E(F-23,le-14,46,23,"#031527ef"), P([F - 17, le - 7, F, le + 5, F + 17, le - 7], bn, 9), P([F - 16, le - 8, F, le + 3, F + 16, le - 8], h.contrast ? It : Mn, 5);
           if (D.warn) {
             let me = D.warn > 0.63 ? Mn : Di;
             v(F, H, ie * 0.68, bn, 8), v(F, H, ie * 0.68, me, 6, D.warn);
@@ -14946,7 +14948,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
         o.save(), o.globalAlpha = F, P([0, 333, 1060, 333, 965, 544, 0, 544], "#061528dc"), E(68, 369, 8, 139, Mn), p(D.toUpperCase(), 105, 381, 23, on, "left", "m"), p(c.scene.title[d].toUpperCase(), 105, 450, 70, It, "left", "italic 800"), p((e.i ? Mt[e.m].title[d] : Mt[e.m].brief[d]).slice(0, 100), 105, 507, 22, It, "left", "600"), o.restore();
       }
       let w = e.mode === "duo" ? "P" + e.player + " / " : e.mode === "campaign" ? "" : u(e.mode).toUpperCase() + "  /  ";
-      p(w + (e.mode === "editor" ? u("test") : yn(e.m + 1) + "   " + Mt[e.m].title[d]).toUpperCase(), 48, 48, 31, It, "left", "italic 800"), p(u("objective") + "   × " + c.left, 48, 86, 24, h.contrast ? It : "#c6deeb", "left", "600");
+      p(w + (e.mode === "editor" ? u("test") : yn(e.m + 1) + "   " + Mt[e.m].title[d]).toUpperCase(), 48, 48, 31, It, "left", "italic 800"), p(u("objective") + "   " + c.left, 48, 86, 24, h.contrast ? It : "#c6deeb", "left", "600");
       let I = c.rules.training ? "∞" : yn(Math.floor(c.clock));
       P([673, 0, 927, 0, 897, 99, 703, 99], bn + "eb"), E(703, 96, 194, 4, c.clock < 6 ? Mn : on), p(I, 810, 48, 78, c.clock < 6 ? Mn : It, c.rules.training ? "center" : "right", "italic 800"), c.rules.training || p("." + yn(Math.floor(c.clock % 1 * 100)), 815, 61, 39, c.clock < 6 ? Mn : on, "left", "italic 800"), p(Zi(l.score), 1454, 48, 47, It, "right", "italic 800"), l.combo > 1 && p("COMBO  ×" +
       l.combo, 1454, 91, 26, Di, "right", "italic 800"), e.mode === "duo" && p("P" + e.player, 1531, 129, 26, on, "center"), o.save(), o.translate(46, 834), o.transform(1, 0, -0.19, 1, 0, 0);

@@ -49,7 +49,7 @@ function canyon(scene,maps,flow){
   const s1=s0+50
   for(let j=0;j<2;j++){
    const blue=s0>=900&&s0<(j?1550:2050)||s0>=1750&&s0<2050
-   const geo=surface(36,levels.length-1,(u,v,k,i)=>{
+   const geo=surface(52,levels.length-1,(u,v,k,i)=>{
     const s=s0+50*u,b=valley(s),h=levels[i],d=j?1:-1
     const q=wave(s,j),iceTop=blue?1:0
     let top=24+q*23+32*sin(.013*s+j)+12*cos(.055*s)
@@ -67,7 +67,7 @@ function canyon(scene,maps,flow){
     const y=(h<=4?h:4+profile/(1+profile/Math.max(1,top-4))+rough*(noise-.5)+Math.min(0,top-4)*crest)-blend(s,3620,3910)*197
     const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
-    const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.21*cos(s*.09+y*.22)+random()*.19,.27,1.24)
+    const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
     const warp=.11*sin(.14*s+.13*h)+.053*cos(.34*s-.18*h)
     const t=blue?s*.031+sin(h*.064)*.24+warp*.53:s*.044+y*.009+warp
     const snow=iceTop*blend(y,11,25)

@@ -125,9 +125,9 @@ function materials(){
     result[key]=['arrow','finish','leaf','dial'].includes(key)?new T.MeshBasicMaterial({...opts,alphaTest:.45}):new T.MeshLambertMaterial(opts)
   }
   result.sky=new T.MeshBasicMaterial({map:image(skyImage),fog:false,side:T.DoubleSide,depthWrite:false})
-  for(const key of ['wood','road','water','tiles']){
+  for(const key of ['wood','road','water','tiles','stone']){
     const map=result[key].map
-    result[key]=new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:key==='water'?.12:.052,side:T.DoubleSide,
+    result[key]=new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:key==='water'?.12:key==='stone'?.025:.052,side:T.DoubleSide,
       vertexColors:true,shininess:key==='water'?42:12,specular:key==='water'?0xf3ce9d:0x6c6259})
   }
   result.fans=new T.MeshBasicMaterial({map:image(crowd),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
@@ -278,8 +278,14 @@ function arch(g,s){
     g.quad('plain',pt(a,inner,f),pt(b,inner,f),pt(b,w,.7),pt(a,w,.7),0x97765b)
   }
 }
-function marker(g,s,x,direction,w=1.45,h=1.02){
-  const X=center(s)+x,z=-s,y=elevation(s)+bank(s,x)
+// Las señales laterales se leen por encima del pasamanos. Los bloques de
+// colisión conservan la huella y la altura exacta de la pista.
+function marker(g,s,x,direction,w=1.45,h=1.02,post=0){
+  const X=center(s)+x,z=-s,y=elevation(s)+bank(s,x)+post
+  if(post){
+    g.box(X,y-post/2,z,.082,post,.082,iron)
+    g.box(X,y+h*.5,z,w+.064,h+.064,.38,ivory)
+  }
   g.box(X,y+h/2,z,w,h,.46,ink)
   g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
 }
@@ -353,7 +359,15 @@ function segment(g,s){
       rail(g,x-sign*.19,X-sign*.19,A+off(s)+.01,B+off(n)+.01,-s,-n,.095,lime)
       g.quad('wood',[x,A+off(s),-s],[X,B+off(n),-n],[X,B-.49,-n],[x,A-.49,-s])
     }else{
-      rail(g,x,X,A,B,-s,-n,.24,ivory)
+      // Cordones con junta, chaflán y una fase distinta de piedra por tramo.
+      const u=(s*.617+sign*.172)%1,v=(s*.238)%1
+      const curb=(t,dx,h)=>[mix(x,X,t)+sign*dx,mix(A,B,t)+h,-s-t]
+      const tint=[0xe3d6c8,0xddd5ca,0xede5d8,0xd4c9bd][(s+sign+1)%4]
+      for(const [l,low,r,high,col] of [[-.12,-.008,-.12,.197,0xb6a99a],[-.12,.197,-.085,.226,0xf7ecda],[-.085,.226,.117,.226,tint],[.117,.226,.117,-.02,0xb7aa9c]]){
+        const du=Math.hypot(r-l,high-low)*.48
+        g.quad('stone',curb(0,l,low),curb(0,r,high),curb(.985,r,high),curb(.985,l,low),col,[u,v,u+du,v+.47])
+        g.quad('stone',curb(.985,l,low),curb(.985,r,high),curb(1,r,high),curb(1,l,low),0x625a54,[u,v+.47,u+du,v+.48])
+      }
       g.quad('road',[x,A-.02,-s],[X,B-.02,-n],[X+sign*4,B-.02,-n],[x+sign*4,A-.02,-s],0xd5c2a7,[0,s/4,1,n/4])
     }
     const wall=(s>=385&&s<486)||(s>=896&&s<1030&&sign<0)||(s>=1050&&s<1160&&sign<0)
@@ -373,7 +387,12 @@ function segment(g,s){
     }
     if(s%15===0&&s>10&&!open&&s<1270&&!(s>726&&s<775)){
       const delta=heading(s+10)-heading(s)
-      if(Math.abs(delta)<.1||sign*delta<0)marker(g,s,sign*(a+.42),-sign,1,.98)
+      if(Math.abs(delta)>.067&&sign*delta<0)marker(g,s,sign*(a+.11),-sign,1.1,.78,1.31)
+      else if(Math.abs(delta)<=.067&&s%30===0){
+        const bx=x+sign*.074
+        g.box(bx,A+1.26,-s,.105,.49,.099,iron)
+        g.box(bx,A+1.413,-s,.115,.155,.11,lime)
+      }
     }
   }
   if(s>=900&&s<1024){

@@ -2,7 +2,7 @@ import * as T from 'three'
 import {swell,lipPoint,boardMotion,wakeAt} from './break.mjs'
 import skyUrl from './horizonte.webp'
 import foamUrl from './espuma.webp'
-import {shape,section,floor,toe,contact} from './surf.mjs'
+import {shape,section,floor,toe,contact,smooth} from './surf.mjs'
 
 const skyFn=`
 uniform sampler2D sky;
@@ -112,7 +112,10 @@ void main(){
  float arcLight=pow(sat(dot(reflected,normalize(vec3(-.28,.38,-1.)))),36.);
  water+=vec3(.58,.78,.75)*arcLight*rise*(.18+fres)*(.4+fiber);
  froth+=smoothstep(.30,.93,rim+.58*lather-.1+.3*a.x)*(.75+.25*fiber);
- if(u.y>5.89&&u.y+.36*micro.x+.26*noise.z+.27*lace2>6.30)discard;
+ // Lenguas finas de espuma en la cresta, sin dientes de recorte en la lejanía.
+ float sprayBand=smoothstep(5.27,6.14,u.y+.18*micro.z+.26*noise.g);
+ froth+=sprayBand*(.28+.44*lace2+.22*bubble);
+ if(u.y>6.03&&dist<12.&&u.y+.11*micro.x+.09*noise.z+.13*lace2>6.286)discard;
  // Dropping lip feeds a strip of aerated white water at the foot of the barrel.
  float impact=fold*(1.-rise)*smoothstep(.85,2.25,-wp.x+.79*noise.b);
  froth+=impact*(.31+1.3*lather+.5*fine.g);
@@ -219,10 +222,17 @@ export function ocean(scene){
    uniforms.trace.value.set(hand.x,hand.y,hand.z,+s.touch)
    const t=s.t
    for(let k=0;k<nz;k++){
-     const z=6-.124*k-.000189*Math.max(k-85,0)**3
+     const z=6-.124*k-.000454*Math.max(k-105,0)**3
      if(k<50)uniforms.history.value[k].fromArray(wakeAt(s,Math.max(0,z)))
-     const w=shape(t,z),travel=s.d-z
-     const lip=lipPoint(w,travel,t),[cx,cy]=section(w,2)
+     const travel=s.d-z
+     // La ondulación de la cresta se filtra antes de la malla lejana.
+     const w=shape(t,z)
+     const far=smooth(-6,-23,z)
+     w.rise+=(1+.083*Math.sin(.41*t+.37*z)-w.rise)*far
+     w.base+=(1.23-w.base)*far
+     // Filter wavelets when the distance between rows exceeds the wavelength.
+     const detail=1-smooth(.18,.64,.124+.001362*Math.max(0,k-105)**2)
+     const lip=lipPoint(w,travel,t,detail),[cx,cy]=section(w,2)
      for(let i=0;i<nx;i++){
        const j=k*nx+i,u=(i-75)/40
        if(i>155){
@@ -242,11 +252,11 @@ export function ocean(scene){
        const sheet=Math.max(0,Math.min(1,(u-1.52)*2.08))
        if(u<=2){
          const lift=swell(x,travel,t)*swellSize
-         y+=rough*(lift*(1-Math.min(1,Math.max(0,u))*.87)
-           +(.011+.012*Math.min(1,Math.abs(z)*.25))*Math.sin(travel*3.28-v*4.6+t*2.12)+.009*Math.sin(5.6*travel+v*6.21-t*3.3)+sheet*.071*Math.sin(travel*3.45+v*3.8+t))
-         x+=rough*Math.max(u,0)*(.014+.037*sheet)*Math.sin(travel*1.52+t*1.9+v)
+         y+=rough*detail*(1-.71*sheet)*(lift*(1-Math.min(1,Math.max(0,u))*.87)
+           +(.011+.012*Math.min(1,Math.abs(z)*.25))*Math.sin(travel*3.28-v*4.6+t*2.12)+.009*Math.sin(5.6*travel+v*6.21-t*3.3)+sheet*.038*Math.sin(travel*3.45+v*3.8+t))
+         x+=rough*detail*Math.max(u,0)*(.014+.012*sheet)*Math.sin(travel*1.52+t*1.9+v)
          if(u>1.82){
-           const k=((u-1.82)/.18)**2
+           const k=smooth(1.82,2,u)
            x+=k*(lip[0]-cx);y+=k*(lip[1]-cy)
          }
        }

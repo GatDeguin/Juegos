@@ -1,4 +1,4 @@
-import {start,step,frame,replaySample,retry,sector,names,clamp,routes,dt,clock} from './flight.mjs'
+import {start,step,frame,replaySample,retry,sector,names,clamp,routes,dt,clock,floor} from './flight.mjs'
 import {guide,Pass,records} from './coach.mjs'
 import {ghosts,atTime,split} from './ghost.mjs'
 import {highlight} from './highlight.mjs'
@@ -113,7 +113,7 @@ function hud(){
  ui.innerHTML=`<div class="meter"><div class="tag" id="sector"></div><div id="clock"></div><div class="routeLine"><i></i></div>
  <div id="split" hidden><span>FANTASMA</span><b></b></div></div>
  <div class="flybuttons">${btn('mode','','cam')}${btn('pause','','','pause')}</div>
- <div class="speed"><div><strong id="speed"></strong> KM/H</div><div class="ticks"></div><div class="gap">↕ ALTURA <b id="gap"></b></div></div>
+ <div class="speed"><div><strong id="speed"></strong> KM/H</div><div class="ticks"></div><div class="gap">PASO <b id="gap"></b> · SUELO <b id="floor"></b></div></div>
  <div id="chain" hidden><span>RACHA RASANTE</span><b></b></div><div id="msg"></div><div id="rec" hidden>● GRABANDO</div>`
  $('.flybuttons button:last-child').setAttribute('aria-label','Pausa')
  ui.hidden=!show
@@ -243,6 +243,7 @@ function syncHUD(){
  $('#speed').textContent=km(f.speed)
  $('.ticks').style.setProperty('--v',clamp(km(f.speed)/265)*100+'%')
  $('#gap').textContent=meters(f.gap)
+ $('#floor').textContent=Math.max(0,Math.round(f.y-floor(f.s,f.x)))+' m'
  $('#rec').hidden=!record.active
  if(state!=='flight')return
  const counter=$('#split')

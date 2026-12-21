@@ -1,4 +1,4 @@
-import {boardMotion} from './break.mjs'
+import {boardMotion,swell} from './break.mjs'
 import {suit} from './suit.js'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
@@ -25,13 +25,15 @@ function mat(color,shine=35){
 }
 const skin=mat(0xa35b36,28),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
 const hot=mat(0xf94316,27),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xe52a0a,78)
+const deckContact={value:new T.Vector2(0,1)}
 // Clear wet resin with salt spray concentrated towards the rails.
 for(const finish of [boardMat,wax]){
  const shade=finish.onBeforeCompile
  finish.customProgramCacheKey=()=>finish===boardMat?'brava-deck':'brava-resin'
  finish.onBeforeCompile=shader=>{
    shade(shader)
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.uniforms.deckContact=deckContact
+   shader.fragmentShader='uniform vec2 deckContact;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec2 deck=localSurface.xz*vec2(146.,121.);
      vec2 cell=floor(deck);
      vec2 seed=fract(vec2(43.43,51.22)*fract(dot(cell,vec2(.1425,.7193))));
@@ -45,7 +47,15 @@ for(const finish of [boardMat,wax]){
      front=mat2(.718,.696,-.696,.718)*front;
      rear=mat2(.199,.980,-.980,.199)*rear;
      float support=min(length(front/vec2(.091,.191)),length(rear/vec2(.09,.18)));
-     outgoingLight*=1.-.66*smoothstep(.0,.039,localSurface.y)*(1.-smoothstep(.4,1.45,support));`:''}
+     float footShade=.66*deckContact.y*(1.-smoothstep(.4,1.45,support));
+     vec2 palm=localSurface.xz-vec2(.25,-.084);
+     float grasp=.69*(1.-smoothstep(.2,1.15,length(palm/vec2(.093,.067))));
+     for(int digit=0;digit<4;digit++){
+       float n=float(digit);
+       vec2 fingertip=localSurface.xz-vec2(.165+.012*(n-1.)*(n-1.),-.049-.03*n);
+       grasp=max(grasp,.83*(1.-smoothstep(.27,1.14,length(fingertip/vec2(.043,.014)))));
+     }
+     outgoingLight*=1.-max(footShade,grasp*deckContact.x)*smoothstep(.0,.029,localSurface.y);`:''}
 
      outgoingLight+=vec3(.59,.76,.81)*bead*smoothstep(.51,.92,seed.x);
      outgoingLight+=vec3(.31,.19,.14)*smoothstep(.55,1.,rim);
@@ -102,6 +112,7 @@ function deck(parent){
  geo.setAttribute('position',new T.Float32BufferAttribute(a,3));geo.setIndex(idx);geo.computeVertexNormals()
  add(obj,geo,[boardMat,wax])
  ball(obj,boardMat,0,.045,1,.145,.039,.013)
+ ball(obj,carbon,.07,.078,.94,.024,.009,.026)
  ball(obj,carbon,0,.058,.61,.174,.016,.325)
  for(let i=0;i<11;i++)ball(obj,rubber,0,.073,.4+.044*i,.128,.004,.009)
  const stringer=[]
@@ -125,6 +136,44 @@ function deck(parent){
  }
  return obj
 }
+// Una sola manga de neoprene desde la cadera hasta el tobillo.
+// Los aros intermedios siguen la bisectriz para cubrir la rótula al flexionar.
+function trouser(parent){
+ const profile=[[-.11,.065],[-.04,.104],[.075,.116],[.26,.112],[.45,.105],[.69,.09],
+   [.8,.076],[.9,.072],[1,.072],[1.1,.068],[1.2,.065],[1.34,.072],[1.49,.069],
+   [1.62,.058],[1.79,.045],[1.92,.039],[2.02,.037]]
+ const n=18,geo=new T.BufferGeometry(),idx=[]
+ const pos=new T.BufferAttribute(new Float32Array(profile.length*n*3),3).setUsage(T.DynamicDrawUsage)
+ for(let j=1;j<profile.length;j++)for(let i=0;i<n;i++){
+   const a=(j-1)*n+i,b=(j-1)*n+(i+1)%n
+   idx.push(a,a+n,b,b,a+n,b+n)
+ }
+ geo.setAttribute('position',pos);geo.setIndex(idx)
+ const mesh=add(parent,geo,rubber)
+ mesh.frustumCulled=false
+ const u=V(),v=V(),side=V(),dir=V(),front=V(),p=V(),vertex=V()
+ const ring=Array.from({length:n},(_,i)=>[Math.cos(i*tau/n),Math.sin(i*tau/n)])
+ return (hip,knee,ankle)=>{
+   u.subVectors(knee,hip).normalize();v.subVectors(ankle,knee).normalize()
+   side.crossVectors(u,v)
+   if(side.lengthSq()<1e-6)side.crossVectors(u,Math.abs(u.x)<.9?side.set(1,0,0):side.set(0,0,1))
+   side.normalize()
+   const bend=clamp(1-u.dot(v),0,1)
+   for(let j=0;j<profile.length;j++){
+     const [t,r]=profile[j],k=clamp((t-.79)/.42)
+     dir.copy(u).lerp(v,k).normalize();front.crossVectors(side,dir)
+     if(t<1)p.lerpVectors(hip,knee,t);else p.lerpVectors(knee,ankle,t-1)
+     const fold=Math.max(0,1-Math.abs(1-t)*5)
+     for(let i=0;i<n;i++){
+       const [x,z]=ring[i]
+       vertex.copy(p).addScaledVector(side,x*r).addScaledVector(front,z*r*(1.04+.085*fold-.24*bend*fold*Math.max(0,z)))
+       pos.setXYZ(j*n+i,vertex.x,vertex.y,vertex.z)
+     }
+   }
+   pos.needsUpdate=true;geo.computeVertexNormals()
+ }
+}
+
 function hand(parent,sign){
  const group=new T.Group();parent.add(group)
  ball(group,skin,0,.001,.012,.046,.022,.066)
@@ -134,17 +183,28 @@ function hand(parent,sign){
  const fingers=[]
  for(let i=0;i<4;i++){
    const knuckle=new T.Group();group.add(knuckle)
-   knuckle.position.set((i-1.5)*.021*sign,0,-.033+.006*Math.abs(1-i))
+   knuckle.position.set((i-1.5)*.022*sign,0,-.042+.006*Math.abs(1-i))
    const l=[.092,.101,.093,.078][i]
-   ball(knuckle,skin,0,0,-.022,.011,.011,.034)
-   const distal=ball(knuckle,skin,0,-.006,-.042-(l-.042)*.5,.009,.009,(l-.036)*.55)
-   distal.rotation.x=-.21
-   fingers.push(knuckle)
+   ball(knuckle,skin,0,0,-l*.218,.010,.0104,l*.294)
+   const middle=new T.Group(),tip=new T.Group()
+   knuckle.add(middle);middle.add(tip)
+   middle.position.z=-l*.455;tip.position.z=-l*.296
+   ball(middle,skin,0,0,-l*.134,.009,.009,l*.208)
+   ball(tip,skin,0,0,-l*.105,.008,.0082,l*.164)
+   fingers.push({knuckle,middle,tip})
  }
- return {group,flex(curl,fan){
+ return {group,flex(curl,fan,catchRail=0){
+   // La mano derecha rodea el canto con el pulgar por debajo.
+   thumb.position.set(-.046*sign,-.015-.039*catchRail,-.016+.011*catchRail)
+   thumb.rotation.y=(.74-.38*clamp(curl,0,1.2))*sign*(1-catchRail)
+   thumb.rotation.x=-.24-.41*clamp(curl,0,1.2)-.71*catchRail
    for(let i=0;i<4;i++){
-     fingers[i].rotation.x=-.055-curl*(.23+.07*i)
-     fingers[i].rotation.y=(1.5-i)*(.102+.106*fan)*sign
+     const {knuckle,middle,tip}=fingers[i]
+     const bend=clamp(curl,0,1.2)
+     knuckle.rotation.x=-.052-bend*(.26+.064*i)
+     knuckle.rotation.y=(1.5-i)*(.14+.163*fan)*sign*(1-.63*bend)
+     middle.rotation.x=-.10-bend*(.65+.054*i)
+     tip.rotation.x=-.06-.48*bend
    }
  }}
 }
@@ -184,7 +244,7 @@ export function rider(scene){
     upper:bone(arm,hot,[[-.05,.088],[.17,.091],[.31,.084],[.55,.073],[.68,.071],[.86,.058],[1,.054]]),
     sleeve:bone(arm,carbon,[[0,.044],[.64,.039],[1,.034],[1.03,.032]]),
     trim:bone(arm,wax,[[0,.045],[1,.044]]),
-    elbow:ball(arm,hot,0,0,0,.054,.054,.054),
+    elbow:ball(arm,hot,0,0,0,.058,.058,.058),
     lower:bone(arm,hot,[[0,.055],[.11,.06],[.26,.062],[.48,.054],[.75,.041],[.99,.033],[1.014,.029]])})
    const foot=new T.Group();board.add(foot)
    foot.position.set(.013*sign,sign>0?.064:.058,sign*.37+.057)
@@ -194,14 +254,13 @@ export function rider(scene){
    ball(foot,skin,0,.039,.043,.043,.065,.067)
    for(let i=0;i<5;i++)ball(foot,skin,(i-2)*.02,.008,-.142+.009*Math.abs(i-1),.012,.014,.03)
    legs.push({foot,
-    thigh:bone(body,carbon,[[-.17,.04],[-.08,.11],[.075,.122],[.29,.112],[.47,.106],[.68,.094],[.81,.078],[1,.074]]),
-    knee:ball(body,carbon,0,0,0,.076,.077,.077),
-    calf:bone(body,rubber,[[0,.074],[.16,.065],[.34,.074],[.56,.066],[.77,.045],[1,.041]]),
+    suit:trouser(body),
     band:bone(body,sign>0?carbon:rubber,[[0,.05],[1,.051]])})
  }
  return (s,pov,portrait)=>{
    const {deck:base,bank,pitch,yaw,spin,flying}=boardMotion(s)
    const {x,reach,lean,shift,compress:low,load,swing,grip}=s
+   deckContact.value.set(grip*grip,pov?0:1)
    board.position.set(x,base,0);board.rotation.set(pitch,yaw,bank,'YXZ')
    board.updateMatrixWorld()
    const drive=lean-shift,rhythm=Math.sin(s.d*.63+s.t*1.7)
@@ -227,15 +286,23 @@ export function rider(scene){
      const socket=hip.clone().add(V(.088*Math.cos(1.03-yaw*.86)*sign,-.017,.114*Math.sin(1.03-yaw*.86)*sign))
      const pole=V(i?.88:1,.04,i?-.41-.57*low:-.83)
      const knee=hinge(socket,ankle,pole,.433,.43)
-     leg.thigh(socket,knee);leg.knee.position.copy(knee);leg.calf(knee,ankle)
+     if(!pov)leg.suit(socket,knee,ankle)
      leg.band(mix(ankle,knee,.04),mix(ankle,knee,.15))
      if(i){
-       const end=board.localToWorld(V(.07,.07,.94))
+       const end=board.localToWorld(V(.07,.086,.94))
+       // La holgura depende de los anclajes. El cabo flota en la estela
+       // y recupera la caída al perder el contacto con el agua.
+       const slack=Math.sqrt(Math.max(0,1.71**2-ankle.distanceToSquared(end)))*.42
+       const pull=clamp(s.speed/11)*(1-.8*flying)
        for(let j=0;j<=30;j++){
-         const a=j/30,k=Math.sin(a*Math.PI)
-         const drag=Math.sin(a*3.3+s.d*.81)*.039+Math.sin(a*10.5-s.t*6.7)*.036
-         const wave=drag*(1-.73*flying)+s.lean*.034
-         lineGeo.attributes.position.setXYZ(j,ankle.x+(end.x-ankle.x)*a+(.162+.061*Math.sin(a*6.5)+wave)*k,ankle.y+(end.y-ankle.y)*a+k*(.027-.205*flying+wave-.065*Math.sin(a*5.7)),ankle.z+(end.z-ankle.z)*a+(.31+.095*Math.cos(a*4.6)+wave)*k)
+         const a=j/30,k=Math.sin(a*Math.PI)*slack
+         const drift=.16*Math.sin(s.d*.5-7*a)+.092*Math.cos(12*a-s.t*3.2)
+         const X=ankle.x+(end.x-ankle.x)*a+k*(.35+.34*s.lean+.38*Math.cos(5*a)+pull*drift)
+         const Z=ankle.z+(end.z-ankle.z)*a+k*(.21+pull*(.77-.39*Math.cos(a*5.8)+drift))
+         const Y=ankle.y+(end.y-ankle.y)*a-k*(.62+.3*flying+.21*Math.sin(6*a))
+         const surface=floor(X)+swell(X,s.d-Z,s.t)+.018
+         const buoyant=clamp(Math.min(a,1-a)*10)*(1-flying)
+         lineGeo.attributes.position.setXYZ(j,X,Y+buoyant*Math.max(0,surface-Y),Z)
        }
        lineGeo.attributes.position.needsUpdate=true
      }
@@ -272,10 +339,10 @@ export function rider(scene){
      if(grip>0){
        if(i){
          // The palm locks to the rail in board space, including pitch, roll and yaw.
-         palm.lerp(board.localToWorld(V(.242,.058,-.084)),grip)
-         const pinch=board.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(-.43,-1.08,-.13,'ZYX')))
+         palm.lerp(board.localToWorld(V(.286,.043,-.084)),grip)
+         const pinch=board.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(.008,1.472,-.163,'ZYX')))
          hand.quaternion.slerp(pinch,grip)
-         arm.hand.flex(.25+grip,.15)
+         arm.hand.flex(.25-.15*grip,.15*(1-grip),grip)
        }else if(!pov){
          palm.y+=.42*grip;palm.x-=.06*grip
        }
@@ -283,7 +350,7 @@ export function rider(scene){
      const wrist=palm.clone().add(V(0,0,.051).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V(.09*sign,-.44,.99+.44*swing),.315,.29)
-     if(pov&&i&&grip>0)elbow.lerp(V(x+.53,base+.32,-.047+.10*portrait),grip)
+     if(pov&&i&&grip>0)elbow.lerp(V(x+.54,base+.385,-.035+.10*portrait),grip)
      if(!pov&&i){
        // When water pressure pulls on the hand, lift the elbow away from the rail.
        elbow.lerp(mix(shoulder,wrist,.54).add(V(.035,-.068,.064)),stretch*.84)
@@ -291,7 +358,7 @@ export function rider(scene){
      arm.group.visible=!pov||!i||reach>.022||grip>0
      arm.shoulder.position.copy(shoulder);arm.elbow.position.copy(elbow)
      const showElbow=pov&&i===1&&grip>0
-     const socketView=showElbow?V(x+.56,base+.51,.42+.24*portrait):shoulder
+     const socketView=showElbow?V(x+.59,base+.565,.395+.24*portrait):shoulder
      arm.shoulder.visible=!pov
      arm.upper(socketView,elbow).visible=arm.elbow.visible=!pov||showElbow
      arm.lower(elbow,wrist)

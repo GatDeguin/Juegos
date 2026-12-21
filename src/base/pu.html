@@ -743,8 +743,11 @@ footer > span {
 }
 #stars {
   position: absolute;
-  top: 12.6%;
-  left: 5%;
+  top: 22.2%;
+  left: 3%;
+  background: #051127ea;
+  padding: .08em .36em;
+  border-radius: .2em;
   transform: skewX(-10deg);
   color: var(--gold);
   text-shadow: 0 2px 4px #020d18;
@@ -759,8 +762,8 @@ footer > span {
 }
 #pause {
   position: absolute;
-  top: 13.2%;
-  right: 5%;
+  top: 22.2%;
+  right: 2%;
   background: #050921cc;
   justify-content: center;
   width: 2em;
@@ -884,6 +887,10 @@ footer > span {
   background: #070d21de;
   white-space: nowrap;
 }
+#journey[data-game=pu]:has(#radio:not([hidden])) #medal:not(.won){display:none}
+body:has(#cue:not(:empty)) #journey[data-game=pu] #medal:not(.won){display:none}
+body:has(#journey #radio:not([hidden])) #hotkeys,
+body:has(#journey #medal:not([hidden])) #hotkeys {visibility:hidden}
 #hotkeys {
   font-size: 0.8em;
 }
@@ -1079,9 +1086,11 @@ footer > span {
     grid-template-columns: 1fr 20% 1fr;
   }
   #stars {
+    top: 11.4%;
     font-size: 5vw;
   }
   #pause {
+    top: 11.4%;
     font-size: 4vw;
   }
   #hotkeys {

@@ -91,15 +91,27 @@ export function makeLandscape(scene,m,tex){
   bverts.setXYZ(i,v.x*r+.125*Math.cos(v.y*4),v.y,v.z*r)
  }
  bole.computeVertexNormals()
- const signal=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,2)
- // Fractured facets avoid regular, repeated outlines on the ridgeline.
- const verts=stone.attributes.position
+ const signal=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,3)
+ // Conservá las UV de la veta. Promediá las normales también a través
+ // de las costuras de textura, sin redondear por completo las aristas.
+ const verts=stone.attributes.position, shared=new Map(), keys=[]
  for(let i=0;i<verts.count;i++){
   const v=V().fromBufferAttribute(verts,i)
-  v.multiplyScalar(.89+.175*Math.sin(v.x*14+v.z*6)*Math.cos(v.y*11))
+  const key=[v.x,v.y,v.z].map(x=>Math.round(x*1e4)).join(',')
+  keys.push(key)
+  if(!shared.has(key))shared.set(key,V())
+  v.multiplyScalar(.954+.105*Math.sin(v.x*6+v.z*5)*Math.cos(v.y*4)+.034*Math.sin(v.x*13+v.y*9-v.z*5))
+  v.y*=1.13-.19*Math.abs(v.y)
   verts.setXYZ(i,v.x,v.y,v.z)
  }
  stone.computeVertexNormals()
+ const norm=stone.attributes.normal, tmp=V()
+ keys.forEach((key,i)=>shared.get(key).add(tmp.fromBufferAttribute(norm,i)))
+ for(const n of shared.values())n.normalize()
+ keys.forEach((key,i)=>{
+   tmp.fromBufferAttribute(norm,i).lerp(shared.get(key),.92).normalize()
+   norm.setXYZ(i,tmp.x,tmp.y,tmp.z)
+ })
  const parts=new Map(),jobs=new Map(),step=40
  let c,previousSector
  function* section(start){
@@ -142,9 +154,16 @@ export function makeLandscape(scene,m,tex){
    }
   }
   function flag(d,x,low=false){
-   const p=at(d,x,-.16),h=low?1.36:2.18
+   const p=at(d,x,-.16)
+   let rise=0
+   for(const dist of [2,5,9,14]){
+     const u=Math.max(0,d-dist)
+     rise=Math.max(rise,c.y(u,x*.83)-p.y-dist*.16)
+   }
+   const flutter=rnd(Math.floor(d)*7+Math.sign(x))
+   const h=(low?1.95:2.77)+Math.min(1.42,rise)+.22*flutter
    put(pole,stem,p.x,p.y+h*.5,p.z,.026,h,.026)
-   put(fabricGeo,fabric,p.x+.43,p.y+h-.182,p.z,.86,.365,1,0,.16,-.055)
+   put(fabricGeo,fabric,p.x+.57,p.y+h-.29,p.z,1.13+flutter*.09,low?.52:.69,1,0,.11+.32*flutter,-.115+.2*flutter)
    put(pole,stem,p.x,p.y+.51,p.z,.035,.46,.035)
   }
   function trunk(d,x,w,h,k){
@@ -352,22 +371,24 @@ export function makeLandscape(scene,m,tex){
    block(white,half*.43,top+4.1,-1.64,.95,.12,1.18)
   }
   if(start===0||start<=c.length&&end>c.length){
-   const finishLine=start!==0,d=finishLine?c.length:2.4,w=finishLine?10:2.49
+   const finishLine=start!==0,d=finishLine?c.length:2.4,w=finishLine?10:4.38
    const p=at(d)
    for(const k of [-1,1]){
     if(!finishLine){
      const yaw=-Math.atan(c.tangent(d)*.72)
-     const pos=V(k*w,0,0).applyAxisAngle(V(0,1,0),yaw).add(p)
+     // La salida sigue la curva inicial. Conservá el semáforo a la vista
+     // desde el casco y dejá espacio al barrido de la cámara de seguimiento.
+     const pos=V(k<0?-3.19:w,0,0).applyAxisAngle(V(0,1,0),yaw).add(p)
      const {x,z}=pos,y=c.y(-z,x-c.center(-z))
      put(bole,m.bark,x,y+.83,z,.162,3.51,.162)
      put(stone,white,x,y+2.56,z,.19,.086,.172)
-     put(stone,white,x,y+.043,z,.66,.36,.53)
+     put(stone,white,x,y-.018,z,.32,.18,.29)
      for(const h of [.64,.71,.78,1.45,2.27]){
       put(pole,h>2?red:brushed,x,y+h,z,.184,.091,.184,.086,yaw,k*.159)
      }
      for(let j=0;j<2;j++){
-      const u=V(-k*.635,1.42+j*.91,0).applyAxisAngle(V(0,1,0),yaw).add(pos)
-      put(fabricGeo,fabric,u.x,y+1.42+j*.91,u.z,-k*1.21,.205+j*.13,1,0,yaw,-k*.055)
+      const u=V(k*.47,1.42+j*.91,0).applyAxisAngle(V(0,1,0),yaw).add(pos)
+      put(fabricGeo,fabric,u.x,y+1.42+j*.91,u.z,k*.98,.205+j*.13,1,0,yaw,-k*.055)
      }
      if(k<0){
       const facing=Math.atan2(-x,-z),dx=Math.sin(facing),dz=Math.cos(facing)

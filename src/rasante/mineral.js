@@ -29,6 +29,16 @@ export function stone(map,ice,flow,bed=false){
    vec3 grit=textureGrad(map,coord*4.723,slope*4.723,crossSlope*4.723).rgb;
    vec2 joints=mat2(.62,-.81,.81,.62)*(mineralPoint.zy+.55*mineralPoint.xx)*.086;
    vec3 strata=texture2D(map,joints).rgb;
+   // Detalle en metros sobre los planos de pared. La mezcla es continua
+   // al pasar de un flanco al frente de las agujas, incluso en el hielo.
+   vec3 faceAxis=abs(normalize(cross(dFdx(mineralPoint),dFdy(mineralPoint))));
+   float steep=1.-smoothstep(.33,.86,faceAxis.y);
+   vec2 layer=vec2(.181,.124);
+   vec3 veinsX=texture2D(map,mineralPoint.zy*layer+strata.gr*.032).rgb;
+   vec3 veinsZ=texture2D(map,mineralPoint.xy*layer+strata.bg*.032).rgb;
+   vec3 bedding=mix(veinsZ,veinsX,smoothstep(.28,.82,faceAxis.x));
+   base=mix(base,bedding,.32*steep);
+   grit=mix(grit,bedding.bgr,.19*steep);
    #ifdef GLACIER
     diffuseColor.rgb*=base*(.4+grit*.92+.21*strata)*vec3(.83,1.14,.73);
    #else
@@ -71,7 +81,11 @@ export function stone(map,ice,flow,bed=false){
    #endif
    #include <opaque_fragment>
   `).replace('#include <fog_fragment>',`
+   vec3 beforeMist=gl_FragColor.rgb;
    #include <fog_fragment>
+   float below=smoothstep(6.,88.,cameraPosition.y-mineralPoint.y);
+   float detailWindow=below*(1.-smoothstep(231.,380.,vFogDepth));
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeMist,.62*detailWindow);
    float reach=1.-smoothstep(75.,245.,vFogDepth);
    float station=-mineralPoint.z;
    float gorge=max(1.-smoothstep(150.,340.,station),smoothstep(2055.,2120.,station)*(1.-smoothstep(2380.,2660.,station)));
@@ -90,10 +104,10 @@ export function stone(map,ice,flow,bed=false){
     vec3 ravine=mix(vec3(.106,.161,.198),vec3(.38,.398,.41),base.r*1.8);
     float braid=1.-smoothstep(1.,3.6,abs(river-width*1.45-6.*sin(.11*station)));
     vec3 ground=mix(current,ravine*(.63+.97*grit.r),bank*(1.-.8*braid));
-    ground=mix(ground,vec3(.49,.64,.75),.72*smoothstep(9.,355.,vFogDepth));
+    ground=mix(ground,vec3(.49,.64,.75),(.69-.42*detailWindow)*smoothstep(18.,364.,vFogDepth));
     gl_FragColor.rgb=mix(gl_FragColor.rgb,ground,gorge);
    #endif
-   gl_FragColor.a=mix(reach,1.-smoothstep(212.,413.,vFogDepth),gorge);
+   gl_FragColor.a=mix(reach,1.-smoothstep(212.,413.,vFogDepth),max(gorge,.61*detailWindow));
   `)
  }
  return mat

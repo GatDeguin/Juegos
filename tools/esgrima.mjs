@@ -5,6 +5,32 @@ import {foilControls} from '../src/esgrima-control.mjs'
 export function integrateFoil(source,patch){
   let html=source
   const change=(a,b)=>{html=patch(html,a,b)}
+  change('let z=new pt,e0=new b0(new Ss(.05,.17,8,16),r.shoe);e0.rotation.x=Math.PI/2,e0.scale.set(.95,1,.7),e0.position.set(0,.04,-.06),e0.castShadow=!0;let H=new b0(new an(.095,.018,.27),r.sole);H.position.set(0,.009,-.06),H.castShadow=!0,H.receiveShadow=!0,z.add(e0,H),this.g.add(z),this.m["foot"+G]=z',`let z=new pt;{
+ // Cortes transversales desde la puntera hasta el contrafuerte.
+ const widths=[.001,.027,.047,.053,.051,.045,.041,.043,.04,.021,.001],
+ depth=[-.201,-.195,-.178,-.14,-.104,-.069,-.032,.014,.05,.066,.07],
+ top=[.03,.042,.05,.056,.066,.082,.102,.108,.092,.077,.052];
+ function fit(sole){
+   const geo=new Ms(depth.map((d,j)=>new Z(widths[j],d)),20);
+   const a=geo.attributes.position,uv=geo.attributes.uv;
+   for(let p=0;p<a.count;p++){
+     const j=p%depth.length,d=depth[j],w=widths[j],v=a.getZ(p)/w;
+     const base=(j<3?[.018,.008,.002][j]:0)+(j===5?.005:0);
+     const bottom=base+.011,high=sole?bottom+.006:top[j],low=sole?base:bottom;
+     const h=sole?Math.sign(v)*Math.pow(Math.abs(v),.42):v;
+     a.setXYZ(p,a.getX(p)*(sole?1.04:1)+(G==='R'?1:-1)*.006*Math.sin(22*d),low+(high-low)*(1-h)*.5,d);
+     uv.setXY(p,uv.getX(p),d*4);
+   }
+   geo.computeVertexNormals();
+   const shoe=new b0(geo,sole?r.sole:r.shoe);
+   shoe.castShadow=shoe.receiveShadow=true;z.add(shoe);
+ }
+ fit(false);fit(true);
+ for(let j=0;j<4;j++){
+   const lace=new b0(new an(.042,.004,.006),r.sole);
+   lace.position.set(0,.067+j*.006,-.103+.014*j);lace.rotation.y=j%2?.16:-.16;z.add(lace);
+ }
+}this.g.add(z),this.m["foot"+G]=z`)
   // The physical scoreboard has the opponent on the left. Preserve the
   // colour assigned to each player and keep the centre clear for the guard.
   change('<div>Vos</div><div class="n p0" id="sc0">0</div><div id="clock">3:00</div><div class="n p1" id="sc1">0</div><div>Rival</div>',

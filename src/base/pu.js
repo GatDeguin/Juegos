@@ -13062,7 +13062,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       for (let { s: O, upper: V, lower: X, fist: G } of this.arms) {
         let ie = O !== c, H = ie ? 0 : d, se = ie ? 0 : u, ue = new Cn(O * 0.383, 0.689 + 0.022 * g, 0.02), ge = new Cn(O * (0.384 + 0.021 * f - 0.11 * T + 0.224 * se + 0.109 * w + 0.111 * C), 0.875 + 0.037 * je(t * 4.3 + O) + 0.078 * T - 0.29 * w + 0.156 * se - 0.396 * M * se + 0.526 * S - 0.441 * C, 0.421 + 0.026 * g - 0.322 * se - 0.06 * w - 0.422 * C), Ne = e.contact ? new Cn(...e.contact) : null;
         Ne ? (Ne.sub(this.root.position).applyQuaternion(this.root.quaternion.clone().invert()).divide(this.root.scale), Ne.divide(this.pelvis.scale).sub(this.trunk.position).applyQuaternion(this.trunk.quaternion.clone().invert()).divide(this.trunk.scale), ge.lerp(Ne, H)) : ge.lerp(new Cn(O * 0.126, s ? 0.55 : 1.068, a ? 1.18 : 1.1).applyQuaternion(this.trunk.quaternion.clone().invert()), H);
-        let Ke = new Cn(O * (0.461 + 0.241 * se), 0.293 + 0.314 * se - 0.217 * M * se + 0.13 * T + 0.555 * S, 0.147 - 0.32 * se - 0.2 * C);
+        let Ke = new Cn(O * (0.461 + 0.241 * se + (this.id===-1?.056*(1-H):0)), 0.293 + 0.314 * se - 0.217 * M * se + 0.13 * T + 0.555 * S, 0.147 - 0.32 * se - 0.2 * C);
         Ke.lerp(ue.clone().lerp(ge, 0.413).add(new Cn(O * 0.044, -0.071, 0)), H);
         let ot = ge.clone().lerp(Ke, 0.28);
         nd(V, ue, Ke, 0.395), nd(X, Ke, ot, 0.39), G.position.copy(ge), G.quaternion.copy(X.quaternion), G.rotateY(O * 0.12), G.rotateX(-0.105 + 0.075 * H);
@@ -13110,7 +13110,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
     pose(e, t, n, s) {
       let { action: r, side: a, special: o, high: c } = e, l = Math.min(1, (e.t + n) / Math.max(1, e.duration)), h = "idle";
       return s ? h = "win" : r === "hit" ? (h = "punch", l *= 0.28) : r === "recover" ? (h = "punch", l = 0.28 + 0.72 * l) : r === "wind" ? h = "wind" : r === "feint" ? (h = "wind", l = 0.56 * Math.sin(l * Math.PI)) : r === "stun" ? (h = l > 0.53 ? "stun" : "hurt", l = l > 0.53 ? (l - 0.53) / 0.47 : l / 0.53) : r === "dodge" ? h = a === 0 ? "duck" : "dodge" : r === "guard" || !t && r === "idle" &&
-      c ? h = "guard" : r === "down" && (h = "down", l = Math.min(1, (e.t + n) / 36)), { contact: t ? [0.045 + a * 0.093, c ? 1.9 : 1.34, o ? 0.27 : 0.36] : [-0.27 + a * 0.081, c ? 1.58 : 1.1, 1.01], time: this.time, action: h, side: (t ? -1 : 1) * a, low: !c, t: l, fatigue: 1 - e.hp / e.maxHp, special: o };
+      c ? h = "guard" : r === "down" && (h = "down", l = Math.min(1, (e.t + n) / 36)), { contact: t ? [0.045 + a * 0.093, c ? 1.9 : 1.34, o ? 0.27 : 0.36] : [-0.37 + a * 0.081, c ? 1.58 : 1.1, 1.01], time: this.time, action: h, side: (t ? -1 : 1) * a, low: !c, t: l, fatigue: 1 - e.hp / e.maxHp, special: o };
     }
     draw(e, t, n = 0) {
       let s = innerWidth, r = innerHeight, a = s / r, o = s + "/" + r + "/" + this.quality + "/" + devicePixelRatio, c = this.camera, l = this.hero, h = this.foe;
@@ -13118,7 +13118,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       l.root.visible = !!t, t) {
         c.clearViewOffset();
         let u = Math.max(0, 1.24 - a), d = t.state === "count" ? Math.min(1, t.timer / 42) : 0, f = this.reduced ? 0 : d * d * (3 - 2 * d);
-        c.fov = 32 + u * 29, c.position.set(0.04 + f * 0.95, 2.29 + f * 0.9, 4.12 + f * 1.5), c.lookAt(0, 1.64 - 0.68 * f, 0), h.root.rotation.y = -0.12, h.root.position.set(0.05, 0, 0), l.root.scale.setScalar(0.785), l.root.position.set(-0.29, 0, 1.26), h.pose(this.pose(t.enemy, false, n, t.winner === "enemy")), l.pose(this.pose(t.player, true, n, t.winner === "player"));
+        c.fov = 32 + u * 29, c.position.set(0.04 + f * 0.95, 2.29 + f * 0.9, 4.12 + f * 1.5), c.lookAt(0, 1.64 - 0.68 * f, 0), h.root.rotation.y = -0.12, h.root.position.set(0.05, 0, 0), l.root.scale.setScalar(0.785), l.root.position.set(-0.39, -0.018, 1.26), h.pose(this.pose(t.enemy, false, n, t.winner === "enemy")), l.pose(this.pose(t.player, true, n, t.winner === "player"));
       } else {
         let u = a < 0.92;
         c.fov = 34, c.position.set(0, 1.87, 2.96 + (u ? 0.42 : 0)), c.lookAt(0, u ? 1.64 : 1.786, 0), c.setViewOffset(s, r, -s * (u ? 0.14 : 0.235), 0, s, r), h.root.position.set(0, 0, 0), h.root.rotation.y = -0.4 + (this.reduced ? 0 : 0.07 * Math.sin(this.time * 0.75)), h.pose({ time: this.time, action: "idle", side: 1, low: false, t: 0, fatigue: 0, special: false });

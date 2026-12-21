@@ -90,12 +90,21 @@ function handle(g){
     const bolt=.021*a
     tube(h,chrome,.007,[bolt,.035,.036],[bolt,.046,.036],.007,6)
     tube(h,black,.0035,[bolt,.046,.036],[bolt,.047,.036],.0035,6)
-    blob(h,glove,a*.385,.014,.013,.068,.048,.065)
+    blob(h,glove,a*.386,.016,.024,.061,.041,.052)
     for(let j=0;j<4;j++){
-      const x=a*(.34+j*.029)
-      blob(h,black,x,.017-j*.002,-.024,.015,.029,j===0?.057:.036-j*.002)
-      blob(h,glove,x,-.008,-.031,.014,.024,.017)
-      blob(h,0x34363b,x,.038-j*.002,-.019,.012,.008,.023-j*.002)
+      const x=a*(.34+j*.029),y=.052-[.003,0,.002,.008][j]
+      const reach=[.068,.041,.038,.033][j]
+      // El índice se extiende al freno. Los otros dedos cierran sobre la goma.
+      const joint=[x,y-.016,-reach],tip=[x,y-.043,-reach+.002]
+      tube(h,glove,.015,[x,y,.023],joint,.013)
+      blob(h,0x3d4047,x,y+.006,.009,.013,.009,.021).rotation.x=-.19
+      blob(h,0x28282d,x,y-.006,-reach*.67,.012,.01,.013)
+      tube(h,black,.0125,joint,tip,.011)
+      blob(h,0x3e4047,...joint,.012,.013,.013)
+      tube(h,glove,.011,tip,[x,-.021,j===0?-.049:-.018],.009)
+      const patch=cube(h,0x363941,x,y+.011,.006,.021,.007,.025)
+      patch.rotation.x=-.21
+      for(const mark of [.003,.011])cube(h,j===0?red:0x949187,x,y+.014+mark*.23,mark,.014,.002,.002)
     }
     blob(h,black,a*.337,-.017,.028,.029,.03,.047)
     tube(h,0x111319,.058,[a*.391,.02,.05],[a*.408,.031,.12],.061,18)

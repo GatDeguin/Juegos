@@ -109,6 +109,17 @@ function feria(source,modules,pack){
   // Keep the duck lanes periodic, including the shorter water trough.
   // All shots share a cork mesh resource. Arc and tumble depend on flight time.
   const duck=(a,b)=>{html=patch(html,a,b)}
+  // Conservar el contraste de los blancos y hornear un patrón por tablón.
+  duck('new YE(new G.Vector2(g,C),.5,.32,1.4)',`new YE(new G.Vector2(g,C),.31,.215,1.85)`)
+  duck('Cg(y,{power:3,scale:.55})',`Cg(y,{power:2.15,scale:.55})`)
+  duck('y?["#ffffff","#c9c5bb"]',`y?["#f5ecdb","#acaca7"]`)
+  duck('color:16764698,roughness:.32,clearcoat:.8,clearcoatRoughness:.2,sheen:.3',`color:16760336,roughness:.49,clearcoat:.36,clearcoatRoughness:.34,sheen:.19`)
+  duck('p:[6,.7,0,1.4],seed:9',`p:[17,.63,0,1.4],seed:9`)
+  duck('g[h].repeat.set(3,.25)',`g[h].repeat.set(1,.82)`)
+  duck('float wearN=fbm(uv*vec2(N*2.,4.)*3.',`vec2 rubbed=uv+vec2(off*.41,hs(vec2(pi,13.))*.77);
+  float wearN=fbm(rubbed*vec2(N*2.,4.)*3.`)
+  duck('float chip=fbm(uv*vec2(N*5.,9.)*2.',`float chip=fbm(rubbed*vec2(N*5.,9.)*2.`)
+  duck('wearN*.55+chip*.45',`wearN*.55+chip*.45+(off-.52)*.095`)
   duck('B.arc(A*.8,I*.2,I*.09,0,7)','B.arc(A*.78,I*.115,I*.051,0,7)')
   duck('B.arc(A*.8,I*.2,I*.14,0,7)','B.arc(A*.78,I*.115,I*.105,0,7)')
   duck('x:-EB+(h+.5)*2*EB/tB.n','x:-(EB-.3)+(h+.5)*2*(EB-.3)/tB.n')

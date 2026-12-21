@@ -60,7 +60,10 @@ body.photo>*:not(#gl):not(#photoUI){visibility:hidden!important}
 #load div{text-align:center;font:700 clamp(22px,2.4vw,34px)/1.2 "Barlow Condensed",sans-serif}
 #load b{display:block;width:70px;height:70px;margin:0 auto 18px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#f3ff8a,#c9e62a 60%,#8ea617);animation:pulse 1s infinite}
 #score{position:fixed;top:2.2vh;left:2vw;display:grid;gap:3px;font-size:clamp(20px,2.4vw,34px);font-weight:700;z-index:5;filter:drop-shadow(0 6px 14px #0007)}
-#score .row{display:grid;grid-template-columns:.32em 7.2em 1.6em 2.3em;align-items:stretch;background:#0a1a35ea;border-radius:6px;overflow:hidden}
+#score .row{display:grid;grid-template-columns:.32em 5.7em 3.225em 3.225em;align-items:stretch;background:#0a1a35ea;border-radius:6px;overflow:hidden}
+#score .scoreLegend{display:grid;grid-template-columns:1fr 1fr;background:#06172bf2;border-radius:4px;justify-self:end;width:6.45em;text-align:center;padding:0.05em 0}
+#score .scoreLegend span{font:700 max(9px,.52em)/1.25 system-ui;color:#eef6fe}
+#score .scoreLegend span+span{color:var(--ball)}
 #score i{background:var(--c)}
 #score .nm{padding:.12em .5em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:.35em}
 #score .nm::after{content:"";flex:none;width:.34em;height:.34em;border-radius:50%;background:var(--ball);opacity:0}
@@ -110,7 +113,7 @@ body.photo>*:not(#gl):not(#photoUI){visibility:hidden!important}
 </style>
 <div id="vig"></div><div id="flare"></div>
 <div id="load"><div><b></b><span id="loadT">Preparando el estadio…</span></div></div>
-<div id="score" class="hide"><div class="row" id="r0"><i></i><span class="nm"></span><span class="g"></span><span class="pt"></span></div><div class="row" id="r1"><i></i><span class="nm"></span><span class="g"></span><span class="pt"></span></div><span id="srvN"></span></div>
+<div id="score" class="hide"><div class="scoreLegend"><span>Juegos</span><span>Puntos</span></div><div class="row" id="r0"><i></i><span class="nm"></span><span class="g"></span><span class="pt"></span></div><div class="row" id="r1"><i></i><span class="nm"></span><span class="g"></span><span class="pt"></span></div><span id="srvN"></span></div>
 <div id="banner"></div>
 <div id="msg"><b></b><span></span></div>
 <div id="toast"><b></b><span></span></div>
@@ -171,6 +174,10 @@ button small{display:block;font:600 .62em/1.2 Barlow,sans-serif;opacity:.75;marg
 #stats .k{text-align:center;opacity:.75}
 #serveBeat{position:fixed;left:50%;bottom:calc(4vh + 68px);z-index:6;transform:translateX(-50%);width:min(280px,45vw);pointer-events:none;border:2px solid #14233b;box-shadow:0 2px 8px #0007;height:12px;border-radius:12px;background:linear-gradient(90deg,#7e5141,#ffc05a 28%,#d9f43a 41% 59%,#ffc05a 72%,#7e5141)}
 body:has(#serveBeat:not(.hide)) #hint{font-size:clamp(14px,1.55vw,22px);padding:.35em .85em}
+#serveBeat.tracking{width:clamp(97px,11vw,160px);height:9px;bottom:auto}
+#serveBeat.tracking i{height:17px;top:-6px}
+#serveBeat.tracking.optimal{box-shadow:0 0 0 2px #faffd8,0 0 12px #98ff52}
+@media(max-width:540px){body:has(#split.hide) #hint{max-width:49vw;left:52%}}
 #serveBeat::before{content:"";position:absolute;inset:-4px 41%;border:2px solid #092337;border-radius:3px;box-shadow:0 0 0 1px #fff}
 #serveBeat i{position:absolute;top:-7px;height:22px;width:5px;background:white;border-radius:2px;box-shadow:0 0 4px #05142a}
 body:has(#split:not(.hide)) #serveBeat{bottom:calc(6vh + 115px)}
@@ -895,7 +902,7 @@ const CV=CD.map(v=>{const g=new THREE.BufferGeometry(),P=b64u(v.pos,Float32Array
 function crowdMat(V){const m=std({color:0xffffff,roughness:.82});m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,crowdU,{uShL:{value:V.shL},uShR:{value:V.shR}});
  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aPid;attribute float aArm;attribute float aPhase;attribute float aAng;attribute float aAct;attribute vec3 aSkin;attribute vec3 aShirt;attribute vec3 aPants;attribute vec3 aHair;uniform float uTime;uniform float uCheer;uniform float uWave;uniform vec3 uShL;uniform vec3 uShR;varying vec3 vCrowd;')
  .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nfloat wv=uWave*smoothstep(.55,1.,cos(aAng-uTime*1.7));float act=uCheer*step(.3,aAct);float upA=max(wv,act*(.62+.38*sin(uTime*4.+aPhase*5.)));float clap=uCheer*(1.-step(.3,aAct))*sin(uTime*15.+aPhase*7.);\nfloat sd=sign(aArm),wa=abs(aArm);float an=sd*(upA*2.5*'+(V.sit?'1.':'.9')+'+clap*.12)*smoothstep(.05,.6,wa);float ca=cos(an),sa=sin(an);mat3 RZ=mat3(ca,sa,0.,-sa,ca,0.,0.,0.,1.);objectNormal=mix(objectNormal,RZ*objectNormal,step(.05,wa));')
- .replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 pv=sd>0.?uShL:uShR;if(wa>.05)transformed=pv+RZ*(transformed-pv);float jump=act*max(0.,sin(uTime*8.+aPhase*3.))*'+(V.sit?'.1':'.22')+';transformed.y+=jump+wv*'+(V.sit?'.12':'.06')+';float head=smoothstep(.85,1.31,position.y);\n float tilt=.13*sin(aPhase*9.)+.048*sin(aPhase+uTime*.82);\n transformed.x+=head*tilt+sin(aPhase*16.)*.025;\n transformed.z+=head*(.06+.08*cos(aPhase*5.))+sin(uTime*.9+aPhase)*.019;\n transformed.y+=head*.062*sin(aPhase*31.);\n if(wa>.05){transformed.z+=wa*.079*sin(aPhase*8.);transformed.y+=wa*.114*cos(aPhase*6.);}\nvCrowd=aPid<.5?aSkin:aPid<1.5?aShirt:aPid<2.5?aPants:aPid<3.5?aHair:vec3(mix(.04,.7,step(.55,fract(aPhase*2.7))));vCrowd*=mix(.49,1.,smoothstep(.22,1.45,position.y))*(.88+.12*sin(aPhase*3.));');
+ .replace('#include <begin_vertex>','#include <begin_vertex>\nvec3 pv=sd>0.?uShL:uShR;if(wa>.05)transformed=pv+RZ*(transformed-pv);float jump=act*max(0.,sin(uTime*8.+aPhase*3.))*'+(V.sit?'.1':'.22')+';transformed.y+=jump+wv*'+(V.sit?'.12':'.06')+';float head=smoothstep(.85,1.31,position.y);\n float tilt=.13*sin(aPhase*9.)+.048*sin(aPhase+uTime*.82);\n transformed.x+=head*tilt+sin(aPhase*16.)*.025;\n transformed.z+=head*(.06+.08*cos(aPhase*5.))+sin(uTime*.9+aPhase)*.019;\n transformed.y+=head*.062*sin(aPhase*31.);\n if(wa>.05){transformed.z+=wa*.079*sin(aPhase*8.);transformed.y+=wa*.114*cos(aPhase*6.);}\nvCrowd=aPid<.5?aSkin:aPid<1.5?aShirt:aPid<2.5?aPants:aPid<3.5?aHair:vec3(mix(.04,.7,step(.55,fract(aPhase*2.7))));if(aPid>.5&&aPid<1.5&&aAct>.74)vCrowd=mix(vCrowd,vec3(.76,.73,.66),.38*step(.68,fract(position.y*12.+aPhase)));vCrowd*=mix(.49,1.,smoothstep(.22,1.45,position.y))*(.88+.12*sin(aPhase*3.));');
  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCrowd;').replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vCrowd;');};
  m.customProgramCacheKey=()=>'crowd'+V.name;return m;}
 function mergeG(list){let nv=0,ni=0;for(const g of list){nv+=g.attributes.position.count;ni+=g.index.count;}
@@ -918,16 +925,16 @@ function buildCrowd(){
    const lz=-(r+1)*.85-.15+.17,fl=2.6+r*.42,X=s.c[0]+a*c+lz*sn,Z=s.c[1]-a*sn+lz*c;seatsBy[si].push({X,Z,fl,ry});
    const blk=cl(si*7+Math.floor((a+s.w/2)/3.2),Math.floor(r/3)),occ=dens*(blk<.12?.15:.97)*(r>11?.8:1);
    if(Math.random()>occ)continue;
-   const stand=(r>=ROWS-2&&Math.random()<.35)||Math.random()<.035,vi=(stand?2:(Math.random()<.46?1:0))+(r<=hiRows?0:3),key=si*8+vi;
-   if(!groups.has(key))groups.set(key,{vi,L:[]});groups.get(key).L.push({X,Z,fl,ry,sc:rnd(.89,1.08)});}});
+   const seat=cl(a+si*17,r+8),stand=(r>=ROWS-2&&seat<.35)||seat<.018+.041*blk,vi=(stand?2:(cl(r+si,a)<.46?1:0))+(r<=hiRows?0:3),key=si*8+vi;
+   if(!groups.has(key))groups.set(key,{vi,L:[]});groups.get(key).L.push({X,Z,fl,ry,sc:.87+.23*cl(a,r+si*23),wide:.82+.32*cl(a+8,r+si),lean:(cl(a+6,r)-.5)*.28,fan:cl(si*7+Math.floor(a/3),Math.floor(r/2))});}});
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sv=new THREE.Vector3(),C=new THREE.Color(),mats={};
  for(const {vi,L:L_} of groups.values()){const V=CV[vi],n=L_.length;if(!n)continue;const g=V.g.clone();
   const at=(k,sz)=>{const a=new Float32Array(n*sz);g.setAttribute(k,new THREE.InstancedBufferAttribute(a,sz));return a;};
   const ph=at('aPhase',1),an=at('aAng',1),ac=at('aAct',1),sk=at('aSkin',3),sh=at('aShirt',3),pa=at('aPants',3),ha=at('aHair',3);
   const pick=(arr,o,i,j=.06)=>{C.setHex(arr[(Math.random()*arr.length)|0]);C.offsetHSL(0,rnd(-j,j)*.5,rnd(-j,j));C.toArray(o,i*3);};
   const M=new THREE.InstancedMesh(g,mats[vi]||(mats[vi]=crowdMat(V)),n);
-  L_.forEach((s,i)=>{q.setFromAxisAngle(UP,s.ry+rnd(-.29,.29));m4.compose(v.set(s.X,s.fl-V.minY*s.sc,s.Z),q,sv.setScalar(s.sc));M.setMatrixAt(i,m4);
-   ph[i]=Math.random()*6.28;an[i]=Math.atan2(s.Z,s.X);ac[i]=Math.random();pick(CROWD_PAL.skin,sk,i,.03);pick(CROWD_PAL.shirt,sh,i);pick(CROWD_PAL.pants,pa,i);
+  L_.forEach((s,i)=>{q.setFromEuler(new THREE.Euler(s.lean,s.ry+rnd(-.31,.31),s.lean*.54,'YXZ'));m4.compose(v.set(s.X,s.fl-V.minY*s.sc,s.Z),q,sv.set(s.sc*s.wide,s.sc,s.sc*(.65+.35*s.wide)));M.setMatrixAt(i,m4);
+   ph[i]=Math.random()*6.28;an[i]=Math.atan2(s.Z,s.X);ac[i]=Math.random();pick(CROWD_PAL.skin,sk,i,.03);pick(s.fan<.12?[0xe0dcd1,0x6885a1,0xedece2]:s.fan>.89?[0x8f3323,0xc55a36,0x373543]:CROWD_PAL.shirt,sh,i);pick(CROWD_PAL.pants,pa,i);
    if(Math.random()<.12){C.setHex(CROWD_PAL.shirt[(Math.random()*CROWD_PAL.shirt.length)|0]);C.toArray(ha,i*3);}else pick(CROWD_PAL.hair,ha,i,.04);});
   M.computeBoundingSphere();M.boundingSphere.radius+=1.5;   // margin for raised arms / jumps
   M.castShadow=S.gfx!=='bajo'&&vi<3;M.receiveShadow=true;M.frustumCulled=true;M.layers.set(LSTAD);scene.add(M);crowdObjs.push(M);}
@@ -1916,10 +1923,14 @@ const serviceHalo=new THREE.Mesh(new THREE.CylinderGeometry(.62,.73,.35,48,1,tru
 }));
 serviceHalo.position.y=.175;aimLanding.add(serviceHalo);
 const beat=$('#serveBeat'),needle=beat.firstElementChild;
+const beatAt=new THREE.Vector3();
 function assistServe(){
  const show=S.assist&&!S.demo&&!S.menu&&S.phase==='serve'&&!S.srv.cpu&&!S.photoRun;
  aimLanding.visible=show;
  beat.classList.toggle('hide',!show||!S.toss);
+ const track=!!(show&&S.toss&&S.mode!=='vs'&&innerWidth>=535&&innerHeight>=360);
+ beat.classList.toggle('tracking',track);
+ if(!track){beat.style.left='';beat.style.top=''}
  if(!show)return;
  const p=S.srv,t=S.toss?S.gt-S.toss.t0:0;
  aimLanding.position.set(serveDestination(serveAim(p)),.016,-p.side*5.1);
@@ -1927,6 +1938,15 @@ function assistServe(){
  outer.scale.setScalar(S.toss?1-.55*q:1+Math.sin(now*4)*.045);
  outer.material.color.set(q>.85?0x6bff86:0xf1ff7c);serviceHalo.material.uniforms.glow.value.copy(outer.material.color);serviceHalo.scale.set(outer.scale.x,.85+q*.55,outer.scale.x);
  if(S.toss){
+  if(track){
+   // Mantener la ventana de impacto debajo del lanzamiento. Dejar libre
+   // la silueta de la pelota y el marcador en la esquina izquierda.
+   beatAt.copy(ballG.position).project(camNow());
+   const px=clamp((1+beatAt.x)*.5*innerWidth,86,innerWidth-86);
+   beat.style.left=px+'px';
+   beat.style.top=clamp((1-beatAt.y)*.5*innerHeight+clamp(innerHeight*.091,40,82),px<434?145:90,innerHeight-87)+'px';
+   beat.classList.toggle('optimal',t>=.4223&&t<=.6077);
+  }
   needle.style.left='calc('+clamp(t/1.03*100,0,100)+'% - 2px)';
   if(!S.toss.beep&&t>.415){S.toss.beep=true;tone(875,1170,.067,.058,'sine',out())}
  }
@@ -3100,6 +3120,19 @@ const GradeShader={uniforms:{tDiffuse:{value:null},uSat:{value:1},uCon:{value:1}
  float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
  void main(){vec2 d=vUv-.5;float r2=dot(d,d);vec2 off=d*uCA*.0035*r2*4.;
   vec3 c=vec3(texture2D(tDiffuse,vUv+off).r,texture2D(tDiffuse,vUv).g,texture2D(tDiffuse,vUv-off).b);
+  // Suavizado espacial sobre bordes arquitectónicos. Conservá la pelota y las líneas del piso.
+  if(vUv.y>.57 && c.g-c.b<.16){
+    vec2 px=1./vec2(textureSize(tDiffuse,0));
+    vec3 luma=vec3(.2126,.7152,.0722);
+    vec2 grad=vec2(dot(texture2D(tDiffuse,vUv+vec2(px.x,0)).rgb-texture2D(tDiffuse,vUv-vec2(px.x,0)).rgb,luma),
+                   dot(texture2D(tDiffuse,vUv+vec2(0,px.y)).rgb-texture2D(tDiffuse,vUv-vec2(0,px.y)).rgb,luma));
+    float edge=length(grad);
+    if(edge>.09){
+      vec2 along=vec2(-grad.y,grad.x)*px*.86/edge;
+      vec3 aa=.5*(texture2D(tDiffuse,vUv-along).rgb+texture2D(tDiffuse,vUv+along).rgb);
+      c=mix(c,aa,.58*smoothstep(.09,.38,edge)*smoothstep(.57,.68,vUv.y));
+    }
+  }
   if(uTilt>.001){float b=smoothstep(.1,.45,abs(vUv.y-.5))*uTilt;if(b>.001){vec3 acc=vec3(0.);for(int i=-3;i<=3;i++)for(int j=-1;j<=1;j++)acc+=texture2D(tDiffuse,vUv+vec2(float(j)*1.6,float(i))*b*.0045).rgb;c=mix(c,acc/21.,b);}}
   float l=dot(c,vec3(.2126,.7152,.0722));c=mix(vec3(l),c,uSat);c=(c-.5)*uCon+.5;c=c*uTint+uLift;
   c*=1.-uVig*smoothstep(.15,.8,r2*1.7);c+=(hash(vUv*vec2(1733.,977.)+fract(uTime))-.5)*uGrain;

@@ -219,7 +219,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  const bins=new Map(),figures=[0,1,2].map(model),blocks=new Map()
  const prevSeat=new Map()
  for(const o of people){
-  const aisle=Math.floor((o.p.x+o.p.z)*.085)
+  const aisle=Math.floor((o.p.x+o.p.z)*.085)+Math.round(11*o.yaw)
   const energy=.5+.5*sinSector(aisle,o.r)
   // Cuerpos completos en las filas de prensa y las cabeceras.
   // Lejos del campo las siluetas interpoladas reducen el coste por asiento.
@@ -227,13 +227,16 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    const sector=[o.yaw,Math.floor((o.p.x+o.p.z)/23),o.r<6?0:o.r<16?1:2].join('/')
    const block=blocks.get(sector)||[]
    const near=prevSeat.get(o.yaw)||[]
+   const place=Math.floor((o.p.x+o.p.z)*1.8)
+   const seatPhase=Math.sin((place*17.31+o.r*83.41+o.yaw*4.32)*2.1)*4937.21
+   const family=seatPhase-Math.floor(seatPhase)
    let id=0
    for(let t=0;t<9;t++){
-    id=Math.floor(rand()*faces.length)
+    id=Math.floor((rand()+family)*faces.length)%faces.length
     if(!near.includes(id))break
    }
    near.push(id);if(near.length>82)near.shift();prevSeat.set(o.yaw,near)
-   block.push({...o,id,standing:rand()<.085+.28*energy});blocks.set(sector,block)
+   block.push({...o,id,family,standing:rand()<.05+.13*energy+.19*family});blocks.set(sector,block)
    continue
   }
   const index=rand()<.18+.49*energy?2:rand()<.47?0:1
@@ -339,7 +342,10 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    team=mix(team,vec3(.39,.22,.12),max(sleeve*(1.-smoothstep(.31,.38,h)),smoothstep(.485,.577,h)*(1.-smoothstep(.07,.12,abs(localX)))));
    vec3 weave=texture2D(map,jerseyAt(cloth,vec2(localX*4.41,(h-.346)*5.5))).rgb;
    float jersey=smoothstep(.117,.24,h)*(1.-smoothstep(.487,.54,h));
-   team=mix(team,weave,.83*jersey*(1.-.54*sleeve));
+   team=mix(team,weave,(.52+.32*fract(cloth*4.17))*jersey*(1.-.54*sleeve));
+   // El cuello y la cara conservan los colores del atlas.
+   float stripe=1.-smoothstep(.021,.038,abs(h-.39));
+   team=mix(team,vec3(.78,.72,.62),stripe*jersey*step(.77,fract(cloth*7.13))*.68);
    diffuseColor.rgb=mix(team,diffuseColor.rgb,neck);
    float torso=smoothstep(.105,.33,h)*(1.-smoothstep(.59,.73,h));
    vec3 dye=mix(vec3(.71,.78,.87),vec3(1.24,1.07,.91),cloth);
@@ -361,16 +367,16 @@ function terrace(scene,blocks,atlas,rand,uniforms){
   const geo=g.clone(),row=group[0].r
   if(row>=6)geo.setIndex(row<16?middle:far)
   const seated=new T.InstancedMesh(geo,mat,group.length),slots=[],centers=[],raised=[]
-  group.forEach(({p,yaw,r,id,standing},i)=>{
+  group.forEach(({p,yaw,r,id,family,standing},i)=>{
    const h=.87+.24*rand()+.044*sinSector(Math.floor(p.x+p.z),r),jitter=rand()-.5;centers.push(...faces[id])
    m.position.copy(p);m.position.y+=.35*(1-h)+.045*jitter+(standing?.31:0);m.position.addScaledVector(V(Math.sin(yaw),0,Math.cos(yaw)),rand()*.22-.084)
-   m.scale.set(.816+.21*rand(),h,.91+rand()*.13)
+   m.scale.set(.78+.34*family,h,.86+rand()*.25)
    m.rotation.set(.065*rand()-.027,yaw+jitter*.7,(rand()-.5)*.205,'YXZ');m.updateMatrix()
    seated.setMatrixAt(i,m.matrix);raised.push(standing?.39/h:0)
    const l=(.49+.49*rand())*(1-.42*r/32)
    tone.setRGB(l*(.85+rand()*.24),l*(.92+.09*rand()),l*(.85+.34*rand()))
    seated.setColorAt(i,tone)
-   slots.push(id,rand()-.5,rand(),rand())
+   slots.push(id,rand()-.5,rand(),family)
   })
   geo.setAttribute('raised',new T.InstancedBufferAttribute(new Float32Array(raised),1))
   geo.setAttribute('centerPx',new T.InstancedBufferAttribute(new Float32Array(centers),2))

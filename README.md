@@ -6,7 +6,13 @@
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/arcade-rsi-1/Juegos-Arcade-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/arcade-rsi-2/Juegos-Arcade-RSI2-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+
+## Novedades de los doce juegos
+
+En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
+
+[Ver los cambios y las pruebas](informes/arcade/20261221-1344/RSI.md) · [Descargar comparaciones de partidas](https://github.com/GatDeguin/Juegos/releases/tag/arcade-rsi-2)
 
 ## Elegí el estilo de la biblioteca
 

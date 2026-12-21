@@ -53,6 +53,19 @@ for(const pov of [false,true]){
    if(state.grip>.999){
      const local=deck.worldToLocal(palm.position.clone())
      assert.ok(local.x>.241&&local.x<.306&&Math.abs(local.y)<.069&&Math.abs(local.z)<.21)
+     // Distancia de las cuatro yemas al perfil elíptico de la tabla.
+     const fingers=palm.children.filter(o=>o.isGroup)
+     assert.equal(fingers.length,4)
+     const tips=fingers.map(joint=>{
+       const mid=joint.children.find(o=>o.isGroup)
+       const end=mid.children.find(o=>o.isGroup).children[0]
+       const p=deck.worldToLocal(end.getWorldPosition(new T.Vector3()))
+       const u=(1-p.z)/2.18,r=.292*Math.sin((.13+.87*u)*Math.PI)**.64
+       const top=.043*Math.sqrt(1-(p.x/r)**2)+.148*u**6+.044*(1-u)**4
+       assert.ok(p.y-top>.006&&p.y-top<.013,'Yema fuera del canto')
+       return p
+     })
+     for(let i=1;i<tips.length;i++)assert(tips[i].distanceTo(tips[i-1])>.018)
      locked++
    }
  }

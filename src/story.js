@@ -156,7 +156,7 @@ export function createStory(id,scenes,api){
     else if(now>expires)caption.hidden=true
     if(panel.open)return true
     if(!cut){
-      goal.hidden=!task||!options.goals||!api.playing()||now>task.until
+      goal.hidden=(id==='pu'&&!caption.hidden)||!task||!options.goals||!api.playing()||now>task.until
       return false
     }
     api.pump(now)
@@ -206,7 +206,7 @@ export function createStory(id,scenes,api){
     updateGoal()
   }
   function updateGoal(){
-    goal.textContent=(task.won?'★  ':'☆  ')+task.name+'   '+task.count+' / '+task.target
+    goal.textContent=(id==='ve'?'BONUS · ':'')+(task.won?'★  ':'☆  ')+task.name+'   '+task.count+' / '+task.target
     goal.classList.toggle('won',task.won)
   }
   function event(kind,combo,fast){

@@ -101,8 +101,8 @@ body.tv #bug{display:flex}body.tv #chan{display:block}
 #bugT{background:#1c2c44;color:#fff;font-variant-numeric:tabular-nums}
 #chan{top:4.2vh;right:4vw;color:rgba(255,255,255,.82);font-size:clamp(14px,1.3vw,24px);font-weight:800;text-align:right;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.5)}
 #chan b{color:#7cc8ee}#chan small{display:block;font-size:.55em;font-weight:600;letter-spacing:.08em;margin-top:.25em;opacity:.85}
-#l3{left:4vw;bottom:7vh;font-size:clamp(16px,1.6vw,30px);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35);display:flex;transform:translateX(-120%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
-body.tv #l3{display:flex}body.tv #l3.on{transform:none}
+#l3{left:4vw;bottom:7vh;font-size:clamp(16px,1.6vw,30px);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.35);transform:translateX(calc(-100% - 4vw - 16px));visibility:hidden;transition:transform .38s cubic-bezier(.2,.8,.2,1),visibility 0s .38s}
+body.tv #l3{display:flex}body.tv #l3.on{transform:none;visibility:visible;transition-delay:0s}
 #l3 b{background:#0e1a2b;color:#fff;padding:.3em .8em;font-weight:800}#l3 span{background:#f4f4f4;color:#0e1a2b;padding:.3em .8em;font-weight:700}
 #repBug{top:4.2vh;right:13vw;background:#0e1a2b;color:#fff;font-weight:800;font-size:clamp(14px,1.3vw,24px);padding:.22em .7em}
 body.tv.rep #repBug{display:block}
