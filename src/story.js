@@ -1,3 +1,4 @@
+export {HeavyBag} from './vision/heavy-bag.mjs'
 export {Ring,validMotion,ringWorld} from './vision/ring.mjs'
 import {Camera} from './vision/camera.js'
 import {Stage} from './scene.js'

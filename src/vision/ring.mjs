@@ -59,6 +59,7 @@ export function sweep(from,to,a,b,c,d,radius){
   return null
 }
 function zones(p){
+  if(p.bag)return [[p.bottom,p.top,.196,'bag']]
   const {head,chest,hip,arms}=p,base=mix(hip,chest,.28)
   const list=[
     [plus(head,0,-.049,0),plus(head,0,.038,0),.112,'head'],
@@ -133,7 +134,7 @@ export class Ring{
     const pose={...raw,arms:raw.arms.slice()}
     const before=fresh&&!sample[0]?pose:this.player
     this.player=pose
-    const foe=this.foe=rival(f,old)
+    const foe=this.foe=f.bag?f.bag.shape():rival(f,old)
     const e=f.enemy,wind=e.action==='wind',left=e.duration-e.t
     const length=f.move.id===2||f.move.id===5?17:13
     if(!wind&&e.action!=='hit')this.shot=null
@@ -169,13 +170,17 @@ export class Ring{
         const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,old,foe,previous)
         if(hit){
           attacks.push(hit)
-          if(!hit.miss)this.hands[i].touch=hit
+          if(!hit.miss)this.hands[i].touch={...hit,frame:f.frame}
         }
       }
     }
     for(let i=0;i<2;i++){
       const hand=this.hands[i],touch=hand.touch,arm=raw.arms[i]
       if(!touch||!arm||!hand.lock)continue
+      if(foe.bag&&old&&touch.frame!==f.frame){
+        touch.center=touch.center.map((v,j)=>v+foe.center[j]-old.center[j])
+        touch.frame=f.frame
+      }
       const offset=sub(arm.fist,touch.center),depth=-dot(offset,touch.normal)
       const lateral=Math.sqrt(Math.max(0,dot(offset,offset)-depth*depth))
       if(depth<-.012||lateral>.205){hand.touch=null;continue}
@@ -225,7 +230,7 @@ export class Ring{
     const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
     const normal=clip(hit.approach/dt,.1,5)
     const power=clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
-    return {...hit,power,speed,technique:upper?1024:hook?512:0,side:i?1:-1,
+    return {...hit,power,speed,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
       high:hit.blocked?hit.point[1]>1.49:hit.zone==='head'}
   }
 }

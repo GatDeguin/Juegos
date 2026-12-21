@@ -175,7 +175,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       }
       const {chest,yaw}=state.ring.player
       const joint=local(glove.elbow)
-      const shoulder=local([chest[0]+side*.215,chest[1]-.05,chest[2]+side*yaw*.18])
+      const shoulder=local([chest[0]+side*.215,chest[1]-(state.bag?.125:.05),chest[2]+side*yaw*.18])
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().normalize()
       punch=T.MathUtils.clamp(dir.z,0,1)

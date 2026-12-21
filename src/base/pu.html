@@ -1238,6 +1238,51 @@ body:has(#journey #medal:not([hidden])) #hotkeys {visibility:hidden}
     top: 24%;
   }
 }
+#bagHud,#bagCue,#bagFeedback {
+  position:absolute;
+  font-style:italic;
+  text-transform:uppercase;
+  text-shadow:0 2px 3px #050a18;
+  color:#fff;
+  line-height:1;
+  pointer-events:none;
+}
+#bagHud {
+  top:3.4%;left:50%;transform:translateX(-50%);
+  display:grid;grid-template-columns:1fr 1fr 1.25fr 1fr 1fr;
+  background:linear-gradient(110deg,#081630ec,#101526e8);
+  border-top:2px solid #ffc72e;
+  box-shadow:0 5px 12px #02051445;
+  width:min(82vw,105vh);
+  padding:.38em .6em;
+  font-size:clamp(12px,min(2.7vh,3vw),24px);
+}
+#bagHud div {position:relative;text-align:center;border-right:1px solid #94b0ea4a}
+#bagHud div:last-child {border:none}
+#bagHud small,#bagCue small {display:block;font-size:.82em;letter-spacing:.085em;color:#afc3db}
+#bagHud b {display:block;font-size:1.62em;line-height:1.1}
+#bagHud .bagClock b {color:#ffce36}
+#bagMeter {position:absolute;height:3px;width:88%;left:6%;bottom:-.2em;background:#ffca24;transform-origin:left}
+#bagCue {
+  top:22%;left:3.6%;padding:.54em .88em;
+  background:#080e20eb; border-left:4px solid var(--zone);
+  --zone:#ffcb3f;
+  font-size:clamp(13px,min(3vh,2.9vw),27px);
+}
+#bagCue[data-zone=high]{--zone:#6ce6ff}
+#bagCue b {display:block;margin-top:.15em;color:var(--zone);font-size:1.3em}
+#bagFeedback:not(:empty) {
+  left:3.6%;top:36%;background:#070d21d9;padding:.42em .65em;
+  font-size:clamp(12px,min(2.55vh,2.6vw),23px);
+}
+#bagHud ~ #pause {top:4%;right:2%;font-size:clamp(13px,2.9vh,26px)}
+#bagHud ~ #attack .touch:last-child {position:static;color:inherit}
+@media(max-aspect-ratio:1/1){
+  #bagHud{top:2%;width:96vw}
+  #bagHud ~ #pause {top:12%}
+  #bagCue {top:12%}
+  #bagFeedback:not(:empty){top:19%}
+}
 </style></head><body><canvas id="scene" aria-hidden="true"></canvas><div id="shade"></div><main id="ui"></main><div id="toast" role="status" aria-live="polite"></div><div id="fatal" role="alert"></div>
 <output id="meter"></output>
 <!--MODULE--><!--

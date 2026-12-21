@@ -2,6 +2,8 @@ import * as T from 'three'
 import {gauntlets,poseHands} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
+import {createBag} from './bag-view.js'
+import {HeavyBag} from './vision/heavy-bag.mjs'
 
 const sin=Math.sin,cos=Math.cos
 const paint=(color,metalness=.18,roughness=.42)=>new T.MeshStandardMaterial({color,metalness,roughness})
@@ -193,6 +195,10 @@ export class Stage {
     const ring=first&&this.state?.state==='fight'?this.state.ring:null
     const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
     if(first){
+      const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
+      if(this.previewBag&&!reduced)this.demoBag.twist=.21*Math.sin(time*1.85)
+      if(bag&&!this.bagView)this.bagView=createBag(w.scene)
+      this.bagView?.(bag,reduced)
       this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1))
       this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
       const actor=w.hero
@@ -250,7 +256,7 @@ export class Stage {
         c.updateProjectionMatrix()
       }else{
         actor.root.rotation.y=Math.PI
-        w.foe.root.visible=true
+        w.foe.root.visible=!bag
         if(pov){
           actor.root.visible=false
           const player=this.player
@@ -270,7 +276,11 @@ export class Stage {
             c.lookAt(x*motion*.26,1.60+(y-1.86)*motion*.2,0)
             c.rotateZ(-.074*x*motion)
           }
-          c.fov=(tracked?66:61)+Math.max(0,1.18-c.aspect)*18
+          if(bag){
+            c.position.z+=.14
+            c.lookAt(c.position.x*.22,1.43+(c.position.y-1.91)*.24,.09)
+          }
+          c.fov=(bag?72:tracked?66:61)+Math.max(0,1.18-c.aspect)*18
           c.updateProjectionMatrix()
         }
       }
