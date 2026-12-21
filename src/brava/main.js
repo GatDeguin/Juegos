@@ -1,0 +1,295 @@
+import {create,step,dt,tube,ramp} from './surf.mjs'
+import {view} from './view.js'
+import {openCamera} from './camera.js'
+import {sound} from './sound.js'
+
+import {photo,canRecord,record as capture} from './export.js'
+let exporting=null
+const $=id=>document.getElementById(id)
+const canvas=$('world'),main=document.querySelector('main'),video=document.querySelector('video')
+const keys=new Set(),touches=new Map()
+const read=(key,d)=>{try{return JSON.parse(localStorage.getItem('brava.'+key))??d}catch{return d}}
+function save(key,val){try{localStorage.setItem('brava.'+key,JSON.stringify(val))}catch{}}
+let fromCam=false,first=0,final=0
+let game,cam,mode='home',pov=read('pov',false),reduced=read('reduce',matchMedia('(prefers-reduced-motion: reduce)').matches)
+let mute=read('mute',true),short=read('short',false),showCamera=read('preview',true),guides=read('guides',true)
+let best=read('best',0),record=false,frame=create(),frames=[],replay=0,playing=false,clean=false
+let staleMs=0,lost=false,hint='',last=0,lag=0,slow=0,perfCount=0,quality=1,trackTime=0
+const qa=location.hash==='#qa',latencies=[]
+const fmt=s=>Math.floor(s).toLocaleString('es-AR')
+const score=s=>fmt(s.score)
+const logo='<div class="brand">BRAVA</div>'
+const icons={
+ cam:'<rect x="2" y="5" width="14" height="14" rx="3"/><path d="m16 10 6-3v10l-6-3"/>',
+ keys:'<rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1M5 12h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1m3.5 0h.1M8 15.4h8"/>',
+ pause:'<path d="M8 5v14m8-14v14" stroke-width="4"/>',
+ sound:'<path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8m3-11q7 7 0 14"/>',
+ mute:'<path d="M3 9h4l5-5v16l-5-5H3zM16 9l6 6m0-6-6 6"/>',
+ eye:'<path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+ full:'<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+ wave:'<path d="M1 24C18 24 17 4 38 4C49 4 53 10 55 15C47 10 37 12 37 19C37 22 40 24 45 24H58M12 24C23 23 23 12 34 11M24 24H32" stroke-width="3.8"/>'
+}
+const icon=k=>'<svg viewBox="0 0 '+(k==='wave'?'60 28':'24 24')+'" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">'+icons[k]+'</svg>'
+const btn=(id,html,cls='',label='')=>'<button id="'+id+'" class="'+cls+'" '+(label?'aria-label="'+label+'" title="'+label+'"':'')+'>'+html+'</button>'
+const flip=()=>btn('swap','<kbd>C</kbd> '+(pov?'POV':'3.ª persona'),'view','Cambiar cámara')
+const options=()=>'<div class="options">'+btn('sound',icon(mute?'mute':'sound'),'glass',mute?'Activar sonido':'Silenciar')+(document.fullscreenEnabled?btn('full',icon('full'),'glass','Pantalla completa'):'')+'</div>'
+const back=()=>btn('home','← Inicio','back')
+const check=(key,title,on)=>btn(key,(on?'● ':'○ ')+title,'check '+(on?'on':''))
+const prefs=()=>'<div class="prefs">'+check('guides','Ayudas',guides)+check('reduce','Movimiento reducido',reduced)+(cam?check('preview','Ver webcam',showCamera)+check('short','Gestos cortos',short):'')+'</div>'
+const manual=()=>btn('manual',icon('keys')+' Usar teclado o táctil','secondary')
+const library='<a class="library" href="'+libraryPath+'">← Biblioteca</a>'
+function display(page,html){
+ if(exporting)finishClip(false)
+ mode=page;main.dataset.page=page;main.innerHTML=html
+ document.body.dataset.page=page
+ video.hidden=!cam||!(page==='cal'||page==='ride'&&showCamera)
+ keys.clear();touches.clear();last=performance.now();lag=0
+ if(page!=='replay')main.classList.remove('clean')
+ if(page!=='ride'&&page!=='replay')sound.silence()
+}
+function stopCamera(){cam?.close();cam=null;video.hidden=true}
+function home(){
+ stopCamera();frames=[];lost=false
+ display('home',options()+'<div class="hero"><div class="caption">'+icon('wave')+' Punta Aguja</div><h1>BRAVA</h1><div class="sub">Surf con webcam</div><div class="stack">'+btn('cam',icon('cam')+'Jugar con webcam <b>→</b>','primary')+btn('keyboard',icon('keys')+' Teclado o táctil','secondary')+'</div></div>'+library+(best?'<div class="best">Récord local · '+fmt(best)+'</div>':''))
+}
+function init(){
+ if(!game){
+   try{game=view(canvas)}catch{
+     display('error','<section>'+logo+'<h2>Falta WebGL 2</h2><p>Activá la aceleración gráfica en Chrome o Edge y volvé a abrir el juego.</p>'+library+'</section>');return false
+   }
+ }
+ return true
+}
+function guide(){
+ stopCamera()
+ display('guide',options()+'<section>'+logo+'<h2>Leé la ola</h2><p>Una línea perfecta combina 3 s en el tubo, 1 s de roce continuo y un aéreo con recepción limpia. Tenés tres intentos en 45 s.</p><ul><li><kbd>← →</kbd> Girá para subir o bajar la pared.</li><li><kbd>Espacio</kbd> Agachate para entrar al tubo.</li><li><kbd>M</kbd> Extendé la mano junto a la pared.</li><li><kbd>C</kbd> Alterná la cámara. <kbd>Esc</kbd> Pausa.</li></ul><p>En la rampa, soltá Espacio para saltar y apretalo de nuevo para aterrizar. También podés usar los botones táctiles.</p>'+prefs()+btn('start','Entrar al agua →','primary')+'</section>'+back())
+}
+function cameraError(){
+ stopCamera()
+ display('error','<section>'+logo+'<h2>Sin cámara</h2><p>No pudimos iniciar la webcam. Revisá el permiso de cámara y cerrá otras apps que la estén usando.</p>'+btn('cam','Reintentar','primary')+manual()+'</section>'+back())
+}
+function calibrate(){
+ stopCamera();if(!init())return
+ display('cal',options()+'<section>'+logo+'<div class="caption">Calibración</div><h2>Buscá tu centro</h2><p>Separá los pies. Mostrá hombros, caderas y rodillas durante dos segundos.</p><strong id="detect">Iniciando la cámara…</strong><progress max="1" value="0"></progress><div class="meters" id="meters" hidden><span>Giro</span><meter min="-1" max="1" id="lean"></meter><span>Flexión</span><meter id="squat"></meter><span>Mano</span><meter id="arm"></meter></div><p class="foot">Probá girar, agacharte y extender la derecha. Durante la ola, mantené la izquierda arriba para cambiar de vista. El video se procesa acá.</p>'+prefs()+btn('start','Entrar al agua →','primary')+manual()+'</section>'+back())
+ $('start').disabled=true
+ cam=openCamera(video,(pose,m,flip)=>{
+   if(flip&&mode==='ride')toggle()
+   trackTime=m?performance.now():0
+   if(mode!=='cal')return
+   const out=pose.read(performance.now())
+   $('meters').hidden=!pose.base
+   $('lean').value=out.turn;$('squat').value=out.low;$('arm').value=out.reach
+   $('start').disabled=!m||!pose.base
+   $('detect').textContent=!m?'Entrá en cuadro':!pose.base?'Quedate así…':out.low>.47?'Agachado':out.reach>.55?'Mano extendida':Math.abs(out.turn)>.25?(out.turn>0?'Derecha':'Izquierda'):'Postura detectada'
+   main.querySelector('progress').value=pose.progress
+ },cameraError)
+ cam.pose.short=short
+ main.querySelector('.prefs').outerHTML=prefs()
+}
+const touchPad=()=>'<div class="pad"><div><button data-key="ArrowLeft" aria-label="Izquierda">←</button><button data-key="ArrowRight" aria-label="Derecha">→</button></div><div><button data-key="KeyM">Mano</button><button data-key="Space">Bajar</button></div></div>'
+function ride(){
+ if(!init())return
+ staleMs=0;lost=false;record=false;clean=false;hint='';main.classList.remove('clean')
+ display('ride','<div class="points"><div><span id="score"></span><i id="chain"></i></div><b id="move"></b><div id="goals" aria-label="Objetivos del tramo"></div></div><div id="time"></div><div id="hint"></div>'+btn('pause',icon('pause'),'glass','Pausa')+flip()+(cam?'':touchPad()))
+ if(cam)video.hidden=!showCamera
+ draw();sound.set(!mute)
+}
+function start(){fromCam=!!cam;frame=create();frames=[{...frame}];ride()}
+function pause(){
+ if(mode!=='ride'&&mode!=='pause')return
+ display('pause',options()+'<section>'+logo+'<h2>'+(lost?'Volvé al cuadro':'Pausa')+'</h2><p>'+(cam?'Incliná el torso para girar. Bajá la cadera para el tubo. Extendé la derecha junto a la pared. Levantá la izquierda para cambiar de vista.':'Flechas para girar, Espacio para agacharte, M para rozar el agua.')+'</p>'+btn('resume','Seguir →','primary')+flip()+prefs()+'<div class="links">'+(cam?btn('recal','Recalibrar')+btn('manual','Usar teclado'):'')+btn('restart','Reiniciar')+btn('home','Inicio')+'</div></section>')
+}
+function wipe(){
+ display('fall','<section><div class="caption">Caída</div><h2>'+frame.failed+'</h2><p>'+(frame.failed.includes('labio')?'Agachate antes del cierre o girá a la izquierda para pasar por afuera.':frame.failed.includes('dura')?'Flexioná las piernas y centrá el peso antes de tocar el agua.':'Volvé hacia la derecha antes de alejarte de la pared.')+'</p>'+btn('retry','Reintentar tramo →','primary')+btn('home','Inicio','secondary')+'</section>')
+}
+function retry(){
+ let tick=Math.max(0,frame.tick-180)
+ while(tick>0&&(frames[tick].air||tube(tick/60)>.12))tick--
+ frame={...frames[tick],chain:1,inside:0};frames.length=tick+1
+ frames[tick]={...frame};ride()
+}
+function result(){
+ if(cam)stopCamera()
+ if(Math.floor(frame.score)>best){best=Math.floor(frame.score);save('best',best);record=true}
+ display('result','<section><div class="caption">'+(record?'Nuevo récord':'Fin de la ola')+'</div><h2>'+score(frame)+' pts</h2><p class="summary">Líneas perfectas <b>'+frame.lines+' / 3</b><br>Tubos de 3 s <b>'+frame.tubes+'</b> · Roces de 1 s <b>'+frame.drags+'</b> · Aéreos <b>'+frame.landed+'</b><br>Mejor tubo <b>'+frame.best.toFixed(1).replace('.',',')+' s</b> · Mejor roce <b>'+(frame.longest/60).toFixed(1).replace('.',',')+' s</b><br>Récord local <b>'+fmt(best)+'</b></p>'+btn('best','Mejores 8 s →','primary')+btn('replay','Repetición completa','secondary')+btn('restart',fromCam?'Otra ola con webcam':'Otra ola','secondary')+btn('home','Inicio','secondary')+'</section>')
+}
+function repeat(highlight=false){
+ first=0;final=frames.length-1
+ if(highlight){
+   let peak=-1
+   for(let end=480;end<frames.length;end++){
+     const delta=frames[end].score-frames[end-480].score
+     if(delta>peak){peak=delta;first=end-480;final=end}
+   }
+ }
+ replay=first;playing=true;clean=false
+ display('replay','<div class="replaybar">'+btn('play','Pausa')+'<input type="range" id="seek" aria-label="Recorrer repetición" min="'+first+'" max="'+final+'" value="'+first+'">'+flip()+btn('photo','Foto','', 'Guardar foto sin controles')+(highlight&&canRecord?btn('clip','Guardar 8 s'):'')+btn('clean',icon('eye'),'','Ocultar controles')+btn('exit','Salir')+'</div>')
+ sound.set(!mute);draw()
+}
+function finishClip(save){
+ const stop=exporting
+ exporting=null
+ stop?.(save)
+ main.classList.remove('saving')
+ if($('clip'))$('clip').textContent='Guardar 8 s'
+}
+function clip(){
+ if(exporting){finishClip(false);return}
+ if(mode!=='replay'||final-first!==480)return
+ replay=first;playing=true;last=performance.now();lag=0
+ $('play').textContent='Pausa'
+ sound.set(!mute)
+ draw()
+ exporting=capture(canvas,()=>{
+   finishClip(false)
+   if($('clip'))$('clip').textContent='Reintentar'
+ })
+ if(exporting){
+   main.classList.add('saving')
+   $('clip').textContent='Cancelar'
+ }
+}
+function toggle(){
+ pov=!pov;save('pov',pov)
+ if($('swap'))$('swap').innerHTML='<kbd>C</kbd> '+(pov?'POV':'3.ª persona')
+ draw()
+}
+function coaching(s){
+ const cycle=s.t%13
+ if(cam&&performance.now()-cam.pose.at>430)return 'Volvé al cuadro'
+ if(!guides)return ''
+ if(s.t<3.3)return cam?'Incliná los hombros para girar':'←  →   Girá para tomar velocidad'
+ const pad=!cam&&matchMedia('(pointer:coarse),(max-width:800px)').matches
+ if(s.air>.06)return 'Flexioná para aterrizar'
+ if(cycle>4.9&&cycle<7.33)return cam?'Bajá la cadera':pad?'Mantené Bajar':'Espacio  ·  Agachate'
+ if(s.inside&&!s.touch)return s.x<.71?'Acercate a la pared derecha':cam?'Extendé la mano derecha':pad?'Mantené Mano':'M  ·  Rozá la pared'
+ if(s.t>12&&s.t<41&&(cycle>12.15||cycle<1.31))return 'Agachate para tomar impulso'
+ if(s.t>41.9&&s.lines===3)return 'Tres líneas perfectas'
+ if(ramp(s.t)>.45&&!s.air&&s.low>.45&&cycle<2.1)return s.x<-.22?'Subí a la derecha':cam?'Estirá las piernas':pad?'Soltá Bajar':'Soltá Espacio'
+ return ''
+}
+function draw(){
+ if(!game)return
+ const s=mode==='replay'?frames[replay]:frame
+ game.draw(s,pov,reduced)
+ if(mode==='ride'){
+   if(qa&&trackTime){latencies.push(performance.now()-trackTime);trackTime=0}
+   $('score').textContent=score(s)
+   $('chain').textContent='×'+s.chain
+   $('move').textContent=s.air?'Aéreo · '+s.air.toFixed(1)+' m':s.inside?(s.touch?'Roce':'Tubo')+' · '+s.inside.toFixed(1)+' s':s.t<s.until?s.label:Math.round(3.6*s.speed)+' km/h'
+   $('time').textContent='0:'+String(Math.ceil(45-s.t)).padStart(2,'0')
+   const goals=$('goals'),stamp=s.set+'-'+s.goals
+   if(goals.dataset.value!==stamp){
+     goals.dataset.value=stamp
+     goals.innerHTML='<strong>'+s.set+'/3</strong>'+['Tubo','Roce','Aéreo'].map((name,i)=>'<em class="'+(s.goals&(1<<i)?'won':'')+'">'+(s.goals&(1<<i)?'✓ ':'')+name+'</em>').join('')
+     goals.hidden=!guides
+   }
+   const text=coaching(s)
+   if(text!==hint){hint=text;$('hint').textContent=text}
+ }else if(mode==='replay')$('seek').value=replay
+ if(mode==='ride'||mode==='replay'&&playing)sound.update(s)
+}
+function input(){
+ if(cam)return cam.pose.read(performance.now())
+ const down=k=>+(keys.has(k)||[...touches.values()].includes(k))
+ return {turn:down('ArrowRight')-down('ArrowLeft'),low:down('Space'),reach:down('KeyM')}
+}
+function advance(control){
+ step(frame,control);frames.push({...frame})
+ if(frame.failed||frame.done){draw();frame.failed?wipe():result()}
+}
+function loop(now){
+ requestAnimationFrame(loop)
+ const elapsed=Math.max(0,now-last);last=now
+ if(mode!=='ride'&&mode!=='replay')return
+ if(mode==='replay'&&!playing)return
+ const control=input()
+ // Freeze before neutral input can release a charged jump. Count time with missing
+ // samples only while rendering, so a single long browser stall cannot trigger a pause.
+ if(mode==='ride'&&control.stale){
+   staleMs+=Math.min(elapsed,100);lag=0
+   if(control.lost&&staleMs>=800){lost=true;pause()}
+   else draw()
+   return
+ }
+ staleMs=0
+ lag+=Math.min(.1,elapsed/1000)
+ while(lag>=dt){
+   lag-=dt
+   if(mode==='ride'){
+     advance(control)
+     if(mode!=='ride')return
+   }else if(replay<final)replay++
+   else{if(exporting)finishClip(true);playing=false;$('play').textContent='Repetir';sound.silence();break}
+ }
+ draw()
+ if(!qa&&mode==='ride'){
+   slow+=+(elapsed>24)
+   if(++perfCount>=120){
+     if(slow>30&&quality>.63){quality-=.15;game.quality(quality)}
+     slow=perfCount=0
+   }
+ }
+}
+const actions={
+ home,keyboard:guide,cam:calibrate,recal:calibrate,start,retry,replay:repeat,exit:result,
+ restart(){if(mode==='result'&&fromCam)calibrate();else start()},
+ best(){repeat(true)},
+ resume(){if(cam&&cam.pose.read(performance.now()).lost){lost=true;pause()}else ride()},
+ manual(){const resume=mode==='pause';fromCam=false;stopCamera();resume?ride():guide()},
+ pause,swap:toggle,clip,
+ photo(){draw();photo(canvas,replay,pov)},
+ play(){if(exporting)return;if(replay>=final)replay=first;playing=!playing;$('play').textContent=playing?'Pausa':'Seguir';if(playing)sound.set(!mute);else sound.silence()},
+ clean(){if(exporting)return;clean=!clean;main.classList.toggle('clean',clean)},
+ full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})},
+ sound(){mute=!mute;save('mute',mute);$('sound').innerHTML=icon(mute?'mute':'sound');$('sound').title=mute?'Activar sonido':'Silenciar';$('sound').setAttribute('aria-label',$('sound').title);sound.set(!mute);if(mute)sound.silence()},
+ guides(){guides=!guides;save('guides',guides)},
+ reduce(){reduced=!reduced;save('reduce',reduced)},
+ preview(){showCamera=!showCamera;save('preview',showCamera)},
+ short(){short=!short;save('short',short);if(cam)cam.pose.short=short}
+}
+main.addEventListener('click',e=>{
+ if(clean&&mode==='replay'){actions.clean();return}
+ const id=e.target.closest('button')?.id
+ if(!id)return
+ actions[id]?.()
+ if(['guides','reduce','preview','short'].includes(id))main.querySelector('.prefs').outerHTML=prefs()
+})
+main.addEventListener('input',e=>{if(e.target.id==='seek'&&!exporting){replay=+e.target.value;draw()}})
+main.addEventListener('pointerdown',e=>{
+ const key=e.target.dataset.key
+ if(key){e.target.setPointerCapture(e.pointerId);touches.set(e.pointerId,key)}
+})
+for(const ev of ['pointercancel','pointerup','lostpointercapture'])main.addEventListener(ev,e=>touches.delete(e.pointerId))
+addEventListener('keydown',e=>{
+ if(e.altKey||e.metaKey||e.ctrlKey)return
+ const k=e.code
+ if(k==='Escape'&&!e.repeat){
+   if(mode==='replay'){if(clean)actions.clean();else result()}
+   else if(mode==='pause')actions.resume()
+   else if(mode==='ride')pause()
+   else home()
+   return
+ }
+ if(k==='KeyC'&&!e.repeat&&$('swap'))toggle()
+ if(mode==='ride'&&['ArrowRight','ArrowLeft','KeyM','Space'].includes(k)){e.preventDefault();keys.add(k)}
+ if(mode==='replay'&&k==='Space'&&!e.repeat){e.preventDefault();actions.play()}
+ if(mode==='replay'&&k==='KeyH'&&!e.repeat)actions.clean()
+ if(k==='Enter'&&!e.repeat&&document.activeElement===document.body){
+   if(mode==='fall')retry()
+   else if(mode==='guide'||mode==='cal'&&!$('start').disabled)start()
+ }
+})
+addEventListener('keyup',e=>keys.delete(e.code))
+addEventListener('blur',()=>{if(exporting)finishClip(false);keys.clear();touches.clear();if(mode==='ride')pause()})
+addEventListener('pagehide',()=>{if(exporting)finishClip(false);stopCamera()})
+addEventListener('resize',()=>{if(exporting)finishClip(false);if(game&&['pause','fall','result','replay'].includes(mode))draw()})
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='ride')pause()})
+canvas.addEventListener('webglcontextrestored',()=>{if(game)draw()})
+home()
+if(qa&&init())window.brava={
+ draw:(s,p)=>game.draw(s,p),get state(){return frame},get mode(){return mode},get pov(){return pov},
+ get history(){return frames},get pose(){return cam?.pose},latencies,
+ advance,paint:draw
+}
+requestAnimationFrame(loop)

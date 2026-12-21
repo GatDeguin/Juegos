@@ -1,0 +1,97 @@
+// Uso: node tools/brava-clip.mjs [ruta-a-ffmpeg]. No usa la webcam.
+import {chromium} from 'playwright'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {pathToFileURL} from 'node:url'
+import {writeFileSync,mkdirSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {create,step,smooth} from '../src/brava/surf.mjs'
+import {Pose,measure} from '../src/brava/pose.mjs'
+
+const dir='qa/brava/'
+mkdirSync(dir,{recursive:true})
+function gesture(time){
+ const right=smooth(5.26,5.83,time)-smooth(6.27,6.91,time)
+ const crouch=smooth(6.25,6.92,time)-smooth(11.41,12.03,time)
+ const arm=smooth(8.49,9.28,time)-smooth(10.7,11.42,time)
+ const p=[],x=.5+.115*right+.041*arm,y=.255+.181*crouch
+ function point(i,x,y){p[i]={x:1-x,y}}
+ point(0,x,y-.093)
+ for(const r of [-1,1]){
+   const d=r===1?1:0,theta=.053*right*r
+   point(11+d,x+.104*r,y+theta)
+   point(13+d,x+(.146+.12*arm)*r,y+.075+theta*1.6)
+   point(15+d,x+(.17+.20*arm)*r,y+.135-.088*arm+theta*2)
+   point(23+d,.5+.036*right+.077*r,.525+.14*crouch)
+   point(25+d,.5+(.13+.064*crouch)*r,.718+.009*crouch)
+   point(27+d,.5+.159*r,.922)
+ }
+ return p
+}
+const pose=new Pose(),s=create(),samples=[]
+for(let i=-132;i<780;i++){
+ const t=i/60,p=gesture(t),now=(i+132)*1000/60
+ pose.feed(measure(p),now)
+ if(i<0)continue
+ if(i>=300&&i%2===0)samples.push({s:{...s},p,pov:i>=539})
+ step(s,pose.read(now))
+ assert.ok(!s.failed,s.failed)
+}
+assert.ok(s.graze>1&&s.best>3)
+assert.equal(samples.length,240)
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ const page=await browser.newPage({viewport:{width:1920,height:1080},offline:true})
+ await page.goto(pathToFileURL(process.env.BRAVA_HTML||'Brava-Offline.html').href+'#qa')
+ await page.waitForFunction(()=>window.brava)
+ await page.evaluate(async()=>{
+  await document.fonts.load('italic 900 78px Race')
+  await document.fonts.load('800 18px Archivo')
+  document.querySelector('main').hidden=true
+  const output=document.createElement('canvas');output.width=1920;output.height=1080
+  const c=output.getContext('2d'),game=document.querySelector('#world')
+  window.renderSample=({s,p,pov})=>{
+    brava.draw(s,pov)
+    c.drawImage(game,0,0)
+    c.save()
+    const shade=c.createLinearGradient(0,0,0,227)
+    shade.addColorStop(0,'rgba(0,19,27,.55)');shade.addColorStop(1,'rgba(0,19,27,0)')
+    c.fillStyle=shade;c.fillRect(0,0,1920,227)
+    c.fillStyle='#fff8e6';c.font='italic 900 88px Race';c.fillText('BRAVA',60,110)
+    c.fillStyle='#ff542c';c.fillRect(63,133,48,6)
+    c.font='800 21px Archivo';c.letterSpacing='2px';c.fillStyle='#fff8e6'
+    c.fillText(pov?'POV':'3.ª PERSONA',125,145)
+    c.translate(1596,51)
+    c.beginPath();c.roundRect(0,0,263,276,20);c.fillStyle='rgba(0,20,27,.80)';c.fill()
+    c.strokeStyle='rgba(221,255,246,.43)';c.lineWidth=2;c.stroke()
+    c.fillStyle='#89ffce';c.beginPath();c.arc(33,246,5,0,Math.PI*2);c.fill()
+    c.fillStyle='#fff9ec';c.font='800 18px Archivo';c.letterSpacing='1.3px';c.fillText('POSE SIMULADA',49,253)
+    const xy=i=>[(1-p[i].x)*263,p[i].y*221+9]
+    const line=(a,b,w,col)=>{
+      c.strokeStyle=col;c.lineCap='round';c.lineWidth=w
+      c.beginPath();c.moveTo(...xy(a));c.lineTo(...xy(b));c.stroke()
+    }
+    const circle=(i,r,col)=>{c.beginPath();c.arc(...xy(i),r,0,Math.PI*2);c.fillStyle=col;c.fill()}
+    for(let d=0;d<2;d++){
+      line(11+d,23+d,6,'#91a9ae')
+      line(11+d,13+d,8,'#ff582c');line(13+d,15+d,7,'#ff582c')
+      line(23+d,25+d,8,'#fff5e5');line(25+d,27+d,7,'#fff5e5')
+      circle(15+d,6,'#89ffce')
+    }
+    line(11,12,7,'#ff582c');line(23,24,6,'#91a9ae')
+    circle(0,13,'#fff5e5')
+    c.restore()
+    return output.toDataURL('image/jpeg',.961).split(',')[1]
+  }
+ })
+ const file=dir+(process.env.BRAVA_CLIP||'BRAVA-X.mp4')
+ const ff=spawn(process.argv[2]||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-preset','medium','-crf','18','-maxrate','16M','-bufsize','20M','-pix_fmt','yuv420p','-movflags','+faststart',file],{windowsHide:true,stdio:['pipe','ignore','inherit']})
+ const done=once(ff,'close')
+ for(let i=0;i<samples.length;i++){
+   const buf=Buffer.from(await page.evaluate(data=>renderSample(data),samples[i]),'base64')
+   if([0,35,78,114,120,143,165,210,239].includes(i))writeFileSync(file.slice(0,-4)+'-'+i+'.jpg',buf)
+   if(!ff.stdin.write(buf))await once(ff.stdin,'drain')
+ }
+ ff.stdin.end();assert.equal((await done)[0],0)
+ console.log(file,'8 s · 30 fps · 1080p · contacto',s.graze.toFixed(2))
+}finally{await browser.close()}

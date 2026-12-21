@@ -1,0 +1,123 @@
+// Metres, seconds, +X up the face, travel along -Z. Camera state never enters here.
+export const dt=1/60
+export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
+export const mix=(a,b,k)=>a+(b-a)*k
+export function smooth(a,b,x){const u=clamp((x-a)/(b-a));return u*u*(3-2*u)}
+export const tube=t=>Math.max(...[9,22,35].map(m=>smooth(3.45,1.38,Math.abs(m-t))))
+export const ramp=t=>Math.max(...[15,28,41].map(m=>smooth(2.3,.36,Math.abs(m-t))))
+export const toe=1.1
+export const floor=x=>.067*Math.max(0,x+1.75)**2
+export function shape(t,z=0){
+  const curl=tube(t+z*.06)*smooth(-2.95,-.26,z)
+  const kick=ramp(t-z*.11)
+  const radius=.60+.087*Math.sin(t*1.46+z*.36)
+  return {curl,radius,kick,h:floor(toe),base:1.23+.075*Math.sin(t*2+z*.58)}
+}
+// Arc parameter runs from the sloped face to the vertical wall, then back over the rider.
+export function section(w,u){
+  const {curl:c,radius:r,h,base,kick}=w
+  if(u<=1)return [toe+r*(1+kick*.35)*(1-(1-u)**2),mix(h,base,u)-kick*.25*u]
+  const q=u-1, a=q*2.91
+  const x=toe+r*(1+kick*.35)+mix(.72*q*q,2.16*(Math.cos(a)-1),c)
+  const y=base-.25*kick+mix((2.28-2.92*kick)*q,Math.sin(a)*1.08-1.33*q**5,c)+3.15*c*(1-c)*q*q
+  return [x,y]
+}
+export function wallAt(w,y){
+  if(y<=w.h)return Math.sqrt(Math.max(0,y)/.067)-1.75
+  const crest=w.base-.25*w.kick
+  if(y<crest)return section(w,(y-w.h)/(crest-w.h))[0]
+  // Find the first crossing on the rising face, including partial curls.
+  let lo=1,hi=1.5
+  if(section(w,hi)[1]<y){
+    if(section(w,2)[1]<y)return toe+w.radius+3
+    lo=hi;hi=2
+  }
+  for(let n=0;n<17;n++){
+    const mid=(lo+hi)/2
+    if(section(w,mid)[1]<y)lo=mid
+    else hi=mid
+  }
+  return section(w,(lo+hi)/2)[0]
+}
+export function create(){
+  return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
+    charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
+    label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
+    set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
+}
+export function contact(s){
+  const z=-.505,w=shape(s.t,z),y=floor(s.x)+1.13-.26*s.low+s.air+s.handY*.14*s.reach
+  const wall=wallAt(w,y)
+  const maxX=s.x+.39+.55*s.reach+.11*Math.max(0,s.turn)
+  return {wall,y,z,gap:wall-maxX,x:Math.min(wall,maxX)}
+}
+function award(s,label,points){
+  s.score+=points*s.chain;s.chain=Math.min(5,s.chain+1)
+  s.label=label;s.until=s.t+1.35
+}
+export function step(s,input={}){
+  if(s.done||s.failed)return
+  s.t=++s.tick*dt
+  const t=s.t,c=tube(t)
+  // Each of three sections rewards a complete line. Reset once after the landing window.
+  const set=Math.min(3,1+Math.floor((t-4)/13))
+  if(set>s.set){s.set=set;s.goals=0;s.streak=0}
+  s.splash=Math.max(0,s.splash-dt*2.4)
+  s.turn=mix(s.turn,clamp(input.turn||0,-1,1),.16)
+  s.low=mix(s.low,clamp(input.low||0),.2)
+  s.reach=mix(s.reach,clamp(input.reach||0),.25)
+  s.handY=mix(s.handY,clamp(input.handY||0,-1,1),.2)
+  if(s.low>.72&&s.air===0&&t-s.released>.48)s.charged=true
+  if(s.charged&&s.low<.32){
+    s.charged=false;s.released=t
+    if(ramp(t)>.45&&s.x>-.22){
+      s.up=5.4;s.jumps++;s.peak=0
+    }else{s.speed+=1.5;s.pumps++}
+  }
+  if(s.up||s.air){
+    s.up-=10*dt;s.air+=s.up*dt;s.peak=Math.max(s.peak,s.air)
+    if(s.air<=0){
+      s.up=s.air=0
+      if(s.low<.36||Math.abs(s.turn)>.75)s.failed='Recepción dura'
+      else {
+        s.landed++;s.splash=1;s.goals|=4
+        if(s.goals===7){s.lines++;award(s,'Línea perfecta',1000)}
+        else award(s,'Recepción limpia',500)
+      }
+    }
+  }
+  const target=s.turn*1.7-.155*s.x
+  s.dx=mix(s.dx,target,s.air?.014:.087)
+  s.x+=s.dx*dt
+  if(s.x>1.05){s.x=1.05;s.dx=Math.min(0,s.dx)}
+  if(s.x< -2.78)s.failed='Perdiste la ola'
+  s.speed=mix(s.speed,8.95+1.7*s.low-.86*s.x-1.08*Math.abs(s.dx),.027)
+  s.d+=s.speed*dt
+  s.bank=mix(s.bank,.134*Math.max(0,s.x+1.75)-.32*s.turn,.15)
+  if(Math.abs(s.dx)>.46){
+    const side=Math.sign(s.dx)
+    if(s.lastSide!==side){s.lastSide=side;s.carve=0}
+    s.carve+=Math.abs(s.dx)*dt
+    if(s.carve>=.79){s.carve=-10;award(s,'Giro',180)}
+  }
+  const inLine=s.x>-.82
+  if(c>.8&&inLine&&s.low<.47)s.failed='Te alcanzó el labio'
+  const hit=contact(s)
+  s.touch=s.reach>.48&&hit.gap<=0&&s.air===0&&!s.failed
+  if(s.touch)s.graze+=dt
+  s.near=hit.gap
+  const inside=c>.63&&inLine&&s.low>.45&&!s.failed
+  s.streak=inside&&s.touch?s.streak+1:0
+  s.longest=Math.max(s.longest,s.streak)
+  if(s.streak>=60&&!(s.goals&2)){s.drags++;s.goals|=2;s.score+=180*s.chain}
+  if(inside){
+    s.inside+=dt;s.best=Math.max(s.best,s.inside)
+    if(s.inside>=3-1e-8&&!(s.goals&1)){s.tubes++;s.goals|=1;s.score+=120*s.chain}
+    s.score+=dt*(130+140*s.touch)*s.chain
+  }else if(s.inside){
+    if(c<.65&&!s.failed&&s.inside>.64)award(s,'Tubo · '+s.inside.toFixed(1).replace('.',',')+' s',220)
+    s.inside=0
+  }
+  if(s.failed){s.chain=1;s.touch=false}
+  if(s.tick>=2700&&!s.failed)s.done=true
+}
