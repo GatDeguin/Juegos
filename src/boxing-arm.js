@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 let skin
-function skinMaterial(){
+export function skinMaterial(){
   if(skin)return skin
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=512
@@ -36,8 +36,8 @@ function skinMaterial(){
 }
 // One skin from deltoid to wrist. Round the measured elbow and orient
 // the paired muscle bellies relative to the plane of flexion.
-export function boxingArm(root){
-  const n=36,m=52
+export function boxingArm(root,legSkin=null){
+  const n=legSkin?24:36,m=legSkin?24:52
   const g=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array((n+1)*(m+1)*3),3)
   const idx=[],uv=[],rgb=[],profile=[]
   const bell=(x,width)=>Math.exp(-((x/width)**2))
@@ -46,6 +46,18 @@ export function boxingArm(root){
     for(let i=0;i<=n;i++){
       const k=j*(n+1)+i,a=2*Math.PI*i/n
       if(i<n&&j<m)idx.push(k,k+1,k+n+1,k+1,k+n+2,k+n+1)
+      if(legSkin){
+        // One continuous surface through the bent knee, including the patella and calf.
+        const x=Math.cos(a),z=Math.sin(a),k=t-1
+        const patella=bell(k,.105)*bell(z-1,.39)
+        const calf=bell(k-.34,.208),quad=bell(k+.34,.25)
+        const r=.093+.036*quad+.021*calf+.012*patella-.037*bell(k-.9,.33)
+        profile.push([x*r,z*r-.012*calf+.008*patella])
+        const ao=(1-.35*bell(k+.4,.186)-.2*bell(k-.665,.118))*(1-.22*bell(k,.1)*Math.max(0,-z))
+        rgb.push(ao,ao*(1-.145*patella),ao*(1-.12*patella))
+        uv.push(i/n,j/m)
+        continue
+      }
       const fore=t-1,vein=bell(Math.sin(a+.75+.52*Math.sin(t*7)),.052)*bell(t-1.49,.31)
       const base=t<1?.074+.037*bell(t-.22,.31)+.017*bell(t-.61,.24):
         .072+.014*bell(fore-.25,.19)-.022*fore+.003*bell(fore-.78,.09)
@@ -60,7 +72,7 @@ export function boxingArm(root){
   g.setAttribute('position',pos);g.setIndex(idx)
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-  const tube=new T.Mesh(g,skinMaterial());tube.frustumCulled=false
+  const tube=new T.Mesh(g,legSkin||skinMaterial());tube.frustumCulled=false
   root.add(tube)
   const upper=new T.Vector3(),fore=new T.Vector3(),across=new T.Vector3(),inside=new T.Vector3()
   const center=new T.Vector3(),along=new T.Vector3()
@@ -73,7 +85,7 @@ export function boxingArm(root){
     across.normalize()
     for(let j=0,k=0;j<=m;j++){
       const u=2*j/m-1,s=T.MathUtils.clamp((u+.175)/.35,0,1)
-      center.copy(elbow).addScaledVector(upper,Math.min(u,-.175*s*s+.35*s-.175)-.45*Math.max(0,-u)**3)
+      center.copy(elbow).addScaledVector(upper,Math.min(u,-.175*s*s+.35*s-.175)-(legSkin?0:.45)*Math.max(0,-u)**3)
         .addScaledVector(fore,Math.max(u,.175*s*s))
       along.lerpVectors(upper,fore,s).normalize()
       inside.crossVectors(along,across).normalize()

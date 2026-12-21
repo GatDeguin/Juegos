@@ -47,6 +47,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       if (this.opts = { seed: 1, difficulty: 1, rounds: 3, seconds: 60, mode: "arcade", fixedMove: e.mode === "tutorial" ? 0 : -1, holdRise: true, ...e }, this.opts.difficulty = dl(Math.floor(this.opts.difficulty), 0, 2), this.opts.rounds = this.opts.mode === "trial" ? 1 : dl(Math.floor(this.opts.rounds), 1, 3), this.opts.seconds = dl(Math.round(this.opts.seconds), 1, 360), this.rng = this.opts.seed >>>
       0, this.training = ["practice", "tutorial"].includes(this.opts.mode), this.left = this.opts.seconds * 60, this.foe = qt[e.rival], !this.foe) throw new Error("Invalid rival");
       this.enemy = hh(this.foe.hp);
+      if(e.duel===1)this.duel=new JuegosTV.Duel(this)
       if(e.mode==="bag"||e.mode==="bagDrill"){
         this.training=true
         this.state="fight"
@@ -61,9 +62,10 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       this.events.push({ kind: e, who: t, value: n, frame: this.frame, impact });
     }
     ready(e) {
-      bt(this.enemy, "idle", e), this.enemy.high = this.rand() < 0.58, this.open = 0;
+      bt(this.enemy, "idle", e), this.enemy.high = this.duel?.adaptive?this.duel.guard(this):this.rand() < 0.58, this.open = 0;
     }
     resume() {
+      this.duel?.reset(this)
       this.state = "fight", this.timer = 0, this.queue = [], bt(this.player, "idle"), this.ready(45), this.emit("bell", "player", this.round);
     }
     end(e, t) {
@@ -109,7 +111,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       let { foe: e, opts: t, enemy: n } = this, s = n.hp <= n.maxHp * 0.5 || this.round > 1, r = this.training && ui[t.fixedMove];
       if (r) this.queue = [r.id];
       else if (!this.queue.length) {
-        let a = e.chains.filter((c) => s || c.length <= 2), o = this.rand() < 0.52 && s ? e.chains[e.chains.length - 1] : a[Math.floor(this.rand() * a.length)];
+        let a = e.chains.filter((c) => s || c.length <= 2), o = this.duel?.adaptive?this.duel.choose(this,a,ui):this.rand() < 0.52 && s ? e.chains[e.chains.length - 1] : a[Math.floor(this.rand() * a.length)];
         this.queue = [...o];
       }
       this.move = ui[this.queue.shift()], n.side = this.move.side, n.high = this.move.high, !r && this.rand() < e.bluff * (s ? 1 : 0.7) ? (n.side = -n.side, bt(n, "feint", 19), this.emit("feint", "enemy", this.move.id)) : this.warning();
@@ -119,6 +121,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       e.side = t.side, e.high = t.high;
       let r = Math.max($r[s.difficulty], t.warn + [13, 0, -7][s.difficulty] - n.pace - (e.hp <= e.maxHp / 2 ? 3 : 0));
       if(s.rhythm&&s.rival<3&&s.difficulty<2)r+=Math.max(0,14-4*s.rival-3*this.stats.dodges)
+      if(this.duel?.adaptive)r+=Math.round((100-e.stamina)*.09+this.rand()*5)-2
       bt(e, "wind", r), this.emit("warn", "enemy", t.id);
     }
     charge() {
@@ -131,6 +134,11 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       if(contact){
         r=0;a=!!contact.miss;o=!!contact.blocked
         this.ring.notice={...contact,incoming:true,frame:this.frame}
+      }
+      if(this.duel&&!a){
+        this.duel.homeHit={frame:this.frame,high:contact?contact.zone==="head":n.high,
+          side:n.side,blocked:o,point:contact?.point||[n.side*.074,n.high?1.635:1.34,.112],
+          force:dl(n.power/16*(contact?.power||1),.24,1.6)}
       }
       if (this.history.push({ frame: this.frame, round: this.round, move: n.id, key: r, ok: a || o,zone:contact?.zone }), a) {
         this.open = n.recover + 5 + (this.opts.rhythm&&this.opts.rival<3?10:0), this.stats.dodges++, this.emit("dodge", "player", n.id), (contact || e.t <= 10) && this.charge(), e.points++;
@@ -149,7 +157,16 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       let { player: e, enemy: t } = this;
       bt(e, "hit", 4), this.emit("swing", "player");
       let n = this.open > 0;
-      if (contact ? contact.blocked : !e.special && !n && t.action !== "stun" && (t.action !== "idle" || t.high === e.high && t.stamina >= 12)) {
+      if(!contact&&this.duel?.avoids(this)){
+        this.duel.see(this,{miss:true},false)
+        return
+      }
+      const covered=contact?contact.blocked:!e.special&&!n&&t.action!=="stun"&&(t.action!=="idle"||t.high===e.high&&t.stamina>=12)
+      if(this.duel){
+        this.duel.see(this,contact,covered)
+        this.duel.receive(this,contact,covered,n)
+      }
+      if (covered) {
         t.stamina = Math.max(0, t.stamina - 12), this.emit("parry", "enemy");
         return;
       }
@@ -163,9 +180,15 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
           this.emit("flow","player",this.streak)
         }
       }
+      if(this.duel&&!e.special&&!contact)s=Math.min(t.hp,Math.max(1,Math.round(s*(.78+.26*this.duel.last.force))))
       if (t.hp -= s, e.points += s, this.stats.landed++, this.emit(n ? "counter" : "land", "player", s), n && (this.stats.counters++, e.special || this.charge()), this.open = 0, t.side = e.side, t.high = e.high, !t.hp) {
         this.fall("enemy");
         return;
+      }
+      if(this.duel&&this.opts.mode!=="tutorial"){
+        const stun=Math.round(6+8*this.duel.last.force+(e.special?18:n?12:t.stamina<12?8:0))
+        bt(t,"stun",stun)
+        return
       }
       e.special || n || t.stamina < 12 ? (e.special && (this.queue = []), bt(t, "stun", e.special ? 39 : 30)) : t.action !== "stun" && bt(t, "stun", 13);
     }
@@ -184,6 +207,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         ring.notice={...hit,incoming:false,frame:this.frame}
         p.side=hit.side
         if(hit.miss){
+          this.duel?.see(this,hit,false)
           p.stamina=Math.max(0,p.stamina-6)
           this.emit("swing","player")
           continue
@@ -277,6 +301,10 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
           break;
         case "fight":
           this.left--, this.open && this.open--;
+          if(this.duel){
+            this.duel.tick(this)
+            if(!sample)this.duel.foe(this,this.duel.pose)
+          }
           const reply=sample?this.spatialTick(sample):null
           if(!sample)this.playerTick(e,t)
           let n = this.events.some((s) => s.kind === "down" || this.enemy.t === 0 && (s.kind === "counter" || s.kind === "land"));
@@ -12650,10 +12678,26 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
         return this.root.add(P), P;
       }, r = s(new Ft(7.5, 7.5), Xg(t));
       r.rotation.x = -Math.PI / 2;
+      const grain=n(Rn(512,512,ctx=>{
+        const noise=Ho(8241)
+        ctx.fillStyle="#888";ctx.fillRect(0,0,512,512)
+        for(let j=0;j<512;j+=2){
+          ctx.fillStyle=j%4?"#999":"#777";ctx.fillRect(0,j,512,1)
+          ctx.fillStyle="#ffffff35";ctx.fillRect(j,0,1,512)
+        }
+        for(let j=0;j<330;j++){
+          ctx.beginPath();ctx.arc(noise()*512,noise()*512,4+noise()*46,0,.2+noise()*2)
+          ctx.strokeStyle=noise()<.5?"#fff3":"#0004";ctx.stroke()
+        }
+      }))
+      grain.wrapS=grain.wrapT=1000;grain.repeat.set(6,6)
+      r.material=n(new zi({map:r.material.map,color:0xafbed3,bumpMap:grain,bumpScale:.002,roughness:.83}))
+      r.receiveShadow=true
       let a = qg(t), o = e === 0 ? 2.3 : e === 1 ? 1.78 : 1.98, c = [[10.5, -1.48, o + 0.04]];
       e === 0 ? c.push([13, 2.88, 6.87]) : s(Pc(13, o + 0.46, 7.52), e === 1 ? Gg() : Wg());
       for (let [w, E, x] of c) {
         let M = s(Pc(w, E, x), a);
+        M.material.color.setHex(0x7a869a)
         M.material.onBeforeCompile = (P) => {
           P.uniforms.wave = this.wave, P.vertexShader = `uniform vec2 wave;
 ` + P.vertexShader.replace("#include <uv_vertex>", `#include <uv_vertex>
@@ -12719,7 +12763,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       l.forEach(([w, E, x, M], P) => {
         let N = new F(...w), O = new F(...E), V = O.clone().sub(N), X = new F(x, V.length(), x);
         T.setMatrixAt(P, new st().compose(N.lerp(O, 0.5), new rn().setFromUnitVectors(v, V.normalize()), X)), T.setColorAt(P, new Ce(M));
-      }), this.root.add(T);
+      }), T.castShadow=true,T.receiveShadow=true,this.root.add(T);
       let S = Ho(891), C = [];
       for (let w = 0; w < 272; w++) C.push((S() - 0.5) * 10, S() * 4.4, -1 - S() * 4.4);
       let R = n(new Jt());
@@ -13580,6 +13624,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       let r = { bell: "opening", parry: "blocked", block: "blocked", hurt: "hit", land: "hit", counter: "counter", dodge: "dodge", special: "star", rise: "rise" };
       if (r[e.kind] && (this.caption = s(r[e.kind]), this.until = t.frame + 32), ["hurt", "counter", "land", "block", "parry"].includes(e.kind)) {
         this.recent = t.frame;
+        if(t.duel)return
         let a = tt("vfx");
         if (!a) return;
         let o = e.kind === "hurt" || e.kind === "block";
@@ -14052,7 +14097,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
     duck:on=>Un.mix(Y.volume,Y.music*(on?.23:1),Y.effects*(on?.4:1)),
     film:(t,dt)=>Qt.draw(dt,qe.f,0)
   })
-  if(location.hash==='#qa')window.storyTest={story,world:Qt,start:n=>ji('campaign',n),practice:()=>ji('practice',0),get fight(){return qe?.f},cam:Je}
+  if(location.hash==='#qa')window.storyTest={story,world:Qt,start:n=>ji('campaign',n),practice:(id=0)=>ji('practice',id),get fight(){return qe?.f},cam:Je}
  
   function Qi(i, e = 2600) {
     clearTimeout(vd), tt("toast").textContent = i, vd = window.setTimeout(() => tt("toast").textContent = "", e);
@@ -14176,6 +14221,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     let s = { rival: e, seed: n ?? crypto.getRandomValues(new Uint32Array(1))[0], difficulty: i === "tutorial" ? 0 : Y.difficulty, rounds: Y.rounds, seconds: Y.seconds, mode: i, fixedMove: i === "tutorial" ? 0 : t, holdRise: Y.assist };
     s.corner=i==="campaign"
     s.rhythm=s.corner
+    if(i!=="bag"&&i!=="bagDrill")s.duel=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
@@ -14490,7 +14536,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         if(!i.playback)Bt.rumble(Math.min(.78,.48*n.impact.power))
         continue
       }
-      Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side)
+      if(!e.duel||!["land","parry","counter","block","hurt"].includes(n.kind))Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side)
       if(["hurt", "land", "counter", "block", "parry"].includes(n.kind)){
         Kc=true
         if(!i.playback)Bt.rumble(n.kind==="hurt"?.83:.39)
@@ -14505,6 +14551,14 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         continue
       }
       story.event(ev.kind)
+      if(e.duel&&["land","parry","counter","block","hurt"].includes(ev.kind)){
+        const blow=["block","hurt"].includes(ev.kind)?e.duel.homeHit:e.duel.last
+        if(blow){
+          story.foley.play("boxing",.5+.59*blow.point[0],ev.kind,blow)
+          if(!blow.blocked&&ev.kind!=="hurt")story.stage.sweat=blow
+          continue
+        }
+      }
       const screen=impactPoint(e)
       story.foley.play(e.bag&&ev.kind==="land"?"leather":ev.kind,screen?.x??(.5+.27*e[ev.who].side),ev.value)
       story.stage.fx?.signal(ev.kind,screen?.x??(.5+.068*e.player.side),screen?.y??(e.player.high?.42:.62),ev.value,e.player.side)

@@ -1,0 +1,207 @@
+// One deterministic fight clock for perception, balance and the visible guard.
+// All distances in the collision model are metres. +Z points away from Vega.
+const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
+const blend=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k)
+const curve=x=>clamp(x)**2*(3-2*clamp(x))
+const plus=(p,x,y,z)=>[p[0]+x,p[1]+y,p[2]+z]
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0)
+const state=()=>({x:0,v:0})
+function spring(s,goal,k,damping){
+  s.v+=(k*(goal-s.x)-damping*s.v)/60
+  s.x+=s.v/60
+}
+const channels=['headX','headY','headZ','yaw','pitch','roll','ribs','fold','root','back','left','right']
+export class Duel{
+  constructor(f){
+    this.id=f.opts.rival
+    this.level=clamp(.1+this.id*.032+.16*f.opts.difficulty)
+    this.lead=this.id===6?1:-1
+    this.delay=Math.round(17-this.level*9)
+    this.bias=0;this.pattern=0;this.pressure=0;this.exposure=0;this.observed=[]
+    this.load=Object.fromEntries(channels.map(k=>[k,state()]))
+    this.stepX=state();this.stepZ=state();this.slip=state();this.reset(f);this.foe(f,null)
+  }
+  reset(f){
+    this.next=f.frame+22;this.targetX=this.targetZ=this.evade=0
+    this.guardUntil=this.escapeUntil=0
+    this.stepX=state();this.stepZ=state();this.slip=state()
+    this.last=null;this.homeHit=null;this.observed.length=0;this.bias=0;this.pattern=0;this.pressure=0
+    this.steps=[-1,1].map(side=>({side,x:.158*side,z:.88-side*this.lead*.134,lift:0}))
+    this.swingFoot=null
+    for(const key of channels)this.load[key]=state()
+  }
+  footwork(x,z){
+    // Commit one foot at a time. The lead foot opens a lane and the other
+    // catches up, including a short recovery step after a heavy counter.
+    if(!this.swingFoot){
+      let score=.052
+      for(const foot of this.steps){
+        const dx=x+.158*foot.side-foot.x,dz=z-.134*foot.side*this.lead-foot.z
+        const cost=Math.hypot(dx,dz)+.24*(foot.side*dx-foot.side*this.lead*dz)
+        if(cost>score){
+          score=cost
+          this.swingFoot={foot,x:foot.x,z:foot.z,dx,dz,t:0}
+        }
+      }
+    }
+    const move=this.swingFoot
+    if(!move)return
+    const u=++move.t/10
+    move.foot.x=move.x+move.dx*curve(u)
+    move.foot.z=move.z+move.dz*curve(u)
+    move.foot.lift=.043*Math.sin(Math.PI*u)
+    if(u>=1){move.foot.lift=0;this.swingFoot=null}
+  }
+  get adaptive(){return this.readsEnabled}
+  see(f,hit,blocked){
+    if(!this.adaptive)return
+    this.observed.push({at:f.frame+this.delay,side:f.player.side,level:hit?.miss?0:f.player.high?1:-1,
+      force:hit?.power||1,blocked})
+  }
+  guard(f){
+    return f.rand()<clamp(.55+this.bias*(.23+.25*this.level),.16,.9)
+  }
+  choose(f,chains,moves){
+    // Prefer the exposed level. Slow down tired fighters and avoid the
+    // same opening twice, without giving them access to queued input.
+    const weights=chains.map(chain=>{
+      const m=moves[chain[0]],zone=m.high?1:-1
+      let w=1+.85*zone*this.exposure
+      if(m.id===this.previousMove)w*=.45
+      if(chain.length>1)w*=f.enemy.stamina<36?.09:1+.25*this.level
+      if(m.id===0||m.id===3)w*=1+this.pressure*.34+(this.stepZ.x>0?.36:0)
+      if(m.id===2||m.id===5)w*=1+Math.abs(this.pattern)*.47
+      return Math.max(.055,w)
+    })
+    let draw=f.rand()*weights.reduce((a,b)=>a+b,0)
+    let index=0
+    while(index<weights.length-1&&(draw-=weights[index])>0)index++
+    const result=chains[index]
+    this.previousMove=result[0]
+    // Several later opponents have no single-shot entries in their
+    // playbook. They must still be able to break off an expensive series.
+    const budget=1+Math.floor(Math.max(0,f.enemy.stamina-22)/17)
+    return result.slice(0,budget)
+  }
+  tick(f){
+    this.readsEnabled=f.opts.mode!=='tutorial'&&!(f.training&&f.opts.fixedMove>=0)
+    const e=f.enemy,free=e.action==='idle'||e.action==='recover'&&e.t>9
+    this.bias*=.9984;this.pattern*=.998;this.pressure*=.986
+    while(this.observed.length&&this.observed[0].at<=f.frame){
+      const read=this.observed.shift()
+      if(read.level)this.bias=.61*this.bias+.39*read.level
+      this.pattern=.56*this.pattern+.44*read.side
+      this.pressure=clamp(this.pressure+.36*read.force,0,1.6)
+      this.next=Math.min(f.frame,this.next)
+      if(read.blocked&&e.action==='idle'&&e.stamina>35)e.duration=Math.min(e.duration,e.t+11)
+    }
+    if(!this.adaptive)this.evade=this.targetX=this.targetZ=0
+    else if(f.frame>=this.next&&free&&!f.open){
+      const seen=f.ring?.player
+      const gloves=seen?.arms.filter(Boolean)
+      const shield=gloves?.length?gloves.reduce((n,a)=>n+clamp((a.fist[1]-seen.chest[1])*5,-1,1),0)/gloves.length:
+        f.player.action==='guard'?.86:0
+      this.exposure=.44*this.exposure-.56*shield
+      const lane=seen?.head[0]||0
+      const corner=this.pattern>.26?-1:this.pattern<-.26?1:f.rand()<.5?-1:1
+      const read=Math.abs(this.bias)+Math.abs(this.pattern)*.42
+      const escape=this.pressure>.53&&f.rand()<.21+this.level*.37+read*.21
+      this.targetX=clamp(lane*.56+corner*(escape?.134:.035+.061*f.rand()),-.207,.207)
+      this.targetZ=escape||e.stamina<30?.081:-.035+.042*f.rand()
+      this.escapeUntil=escape?f.frame+17:0
+      this.evade=escape?corner*.093:0
+      if(read>.42&&f.rand()<.38+.5*this.level){
+        e.high=this.bias>0;this.guardUntil=f.frame+26
+      }
+      this.next=f.frame+26+Math.round(f.rand()*24)
+    }
+    if(f.frame>=this.escapeUntil)this.evade=0
+    const closing=e.action==='wind'||e.action==='hit'
+    spring(this.slip,free&&!f.open?this.evade:0,276,27)
+    spring(this.stepX,this.targetX,46,12.7)
+    spring(this.stepZ,closing?-.048:f.open?-.025:this.targetZ,63,15)
+    for(const key of channels){
+      const soft=['root','fold','back','ribs'].includes(key)
+      spring(this.load[key],0,soft?96:key==='pitch'?232:315,soft?14:22)
+    }
+  }
+  avoids(f){
+    return this.adaptive&&!f.open&&!f.player.special&&f.enemy.action==='idle'&&
+      (f.player.high&&Math.abs(this.slip.x)>.059||this.stepZ.x>.069)
+  }
+  receive(f,hit,blocked,counter){
+    const p=f.player,r=this.load,side=p.side,high=p.high
+    const type=p.special?1024:p.technique
+    const dir=hit?.direction||[type===512?-side*.77:-side*.16,type===1024?.81:high?.08:-.11,type?.63:.98]
+    const center=(high?this.pose?.head:this.pose?.chest)||[0,high?1.68:1.47,.83]
+    const point=hit?.point||(blocked&&this.pose?plus(this.pose.arms[side<0?0:1].fist,0,0,-.082):
+      plus(center,side*(type===512?.095:.051),high?-.058:-.119,-.09))
+    const dx=clamp((point[0]-center[0])/.112,-1,1)
+    const square=hit?.normal?clamp(-dot(dir,hit.normal)):.94
+    const speed=hit?.speed||(p.special?6.9:p.strong?5.3:3.75)
+    const surface=r.back.v+(high?r.headZ.v:0)
+    const closing=clamp(speed*square-dir[2]*surface,0,12)
+    const impulse=(.91+.18*counter)*(3.09+3.3*(hit?.transfer||0))*(.27*speed+.73*closing)
+    const force=clamp(impulse/14,.08,1.68)
+    const k=force*(blocked?.22:1),yaw=clamp(dx*dir[2]+dir[0],-1,1)
+    const past=clamp(1-f.enemy.stamina/100)
+    const push=(name,value)=>{r[name].v+=value*k}
+    if(!blocked&&hit)hit.power=clamp(hit.power*(1-clamp(surface*.11,-.14,.19)),.21,1.55)
+    if(blocked){
+      const edge=hit?.guardArm??(side<0?0:1)
+      r[edge?'right':'left'].v+=force*2.43
+    }
+    if(high){
+      push('headX',dir[0]*2.4+.57*yaw)
+      push('headY',dir[1]*2.03+.18)
+      push('headZ',dir[2]*2.19)
+      push('yaw',15.8*yaw);push('roll',-4.9*dir[0]-2.2*yaw)
+      push('pitch',-6.4*dir[2]-11*dir[1])
+      push('ribs',2.3*yaw)
+    }else{
+      push('fold',4.15);push('ribs',4.1*yaw)
+      push('headY',-1.4);push('headX',-.92*dx);push('pitch',2.46)
+      f.enemy.stamina=Math.max(0,f.enemy.stamina-7*k)
+    }
+    push('root',dir[0]*1.2+.33*yaw)
+    push('back',dir[2]*(.94+past*.69))
+    if(!blocked&&this.adaptive){
+      if(counter||force>1.14||!high&&f.enemy.stamina<31)f.queue=[]
+      if(force>.8)this.targetZ=.046
+    }
+    this.last={frame:f.frame,point,side,force,high,blocked,square,impulse}
+    return this.last
+  }
+  foe(f,prev){
+    const e=f.enemy,t=f.frame/60,r=this.load
+    const wind=e.action==='wind',feint=e.action==='feint',hit=e.action==='hit'
+    const open=f.open>0||e.action==='stun'||e.stamina<12
+    const fatigue=.68*(1-e.stamina/100)+.32*(1-e.hp/e.maxHp)
+    const phase=e.t/Math.max(1,e.duration),load=(wind||feint)?Math.sin(Math.PI*phase):0
+    const throwPhase=wind?curve(1-(e.duration-e.t)/14):hit?1:e.action==='recover'?1-curve(e.t/14):0
+    const weight=.012*Math.sin(t*4.1+this.id)*(.6+fatigue)
+    const x=this.stepX.x+r.root.x,z=.832+this.stepZ.x+r.back.x
+    this.footwork(x,z+.052)
+    const yaw=-.32*this.lead-e.side*(throwPhase*.63-load*.26)+r.ribs.x+.06*Math.sin(t*3.4)
+    const crouch=.023*load+.034*fatigue+.053*throwPhase*(!e.high)+Math.max(0,r.fold.x)*.26
+    const y=1.47+weight-crouch
+    const chest=[x+this.slip.x*.52-e.side*.038*throwPhase,y,z-.084*throwPhase-.045*r.fold.x]
+    const head=plus(chest,this.slip.x*.65+r.headX.x+.013*Math.sin(t*3.6)-e.side*.044*throwPhase,
+      .204+r.headY.x-.013*load,-.046+r.headZ.x-.019*throwPhase-.075*r.fold.x)
+    const arms=[-1,1].map((side,i)=>{
+      const active=side===e.side&&(wind||feint)
+      const low=!e.high&&!active
+      const guard=f.frame<this.guardUntil
+      const reach=side===this.lead?.042:0
+      const recoil=r[i?'right':'left'].x
+      const ideal=plus(chest,side*((open?.21:guard?.085:.115)+(active?.07*load:0)),
+        (low?(side===this.lead?-.076:-.035):.136)+(active?.026*load:0)-(open?.116:0)+.009*Math.cos(t*4+side)-recoil*.52,
+        -.171-reach+(active?.107*load:0)+recoil+side*.07*yaw)
+      const fist=prev?blend(prev.arms[i].fist,ideal,.38):ideal
+      const compression=clamp(recoil*13)
+      return {fist,compression,elbow:plus(chest,side*(.207+.047*load*active),-.151-.056*low,-.067)}
+    })
+    return this.pose={head,chest,steps:this.steps,hip:[x,1+weight-crouch*.56,z+.052],arms,yaw,
+      face:[r.pitch.x,r.yaw.x,r.roll.x],fold:r.fold.x}
+  }
+}

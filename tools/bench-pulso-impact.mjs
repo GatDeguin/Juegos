@@ -5,7 +5,8 @@ import {readFileSync,existsSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-const reference='80e0be315084876bfb903b4fb3f61e4420a268ef'
+const ring=process.argv.includes('--ring')
+const reference=ring?'4eb6e14b5f2ee664972e3eb1788a01ef9cccadc9':'80e0be315084876bfb903b4fb3f61e4420a268ef'
 const original=execFileSync('git',['show',reference+':docs/Pulso.html'],{maxBuffer:8*1024*1024})
 const server=createServer((req,res)=>{
   const name=resolve('docs','.'+new URL(req.url,'http://localhost').pathname)
@@ -29,15 +30,29 @@ try{
 
   p.setDefaultTimeout(11500)
 
- const click=async n=>p.locator('[data-act="'+n+'"]').first().click()
- await click('training');await click('bagMenu');await click('bag')
- await p.waitForTimeout(1000)
- const result=await p.evaluate(async()=>{
+ if(ring){
+   await p.evaluate(()=>storyTest.practice())
+   await p.waitForFunction(()=>pulso.fight?.state==='fight')
+   await p.evaluate(()=>{
+     const f=pulso.fight
+     f.rng=7331;f.opts.fixedMove=0;f.ready(46)
+     storyTest.story.options.pov=0
+   })
+ }else{
+   const click=async n=>p.locator('[data-act="'+n+'"]').first().click()
+   await click('training');await click('bagMenu');await click('bag')
+   await p.waitForTimeout(1000)
+ }
+ const result=await p.evaluate(async ring=>{
    const c=pulso.view.renderer?.getContext?.()||pulso.view.gl?.getContext?.()||document.querySelector('canvas')?.getContext('webgl2')
    const ext=c?.getExtension('WEBGL_debug_renderer_info')
    const info=ext?c.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
    const f=pulso.fight,step=f.step.bind(f);let i=0
-   f.step=()=>{step(i%42===0?[1,8,2,4][Math.floor(i/42)%4]:0);i++}
+   const interval=ring?35:42
+   f.step=()=>{
+     step(i%interval===0?[1,8,2,4][Math.floor(i/interval)%4]:ring&&i%105>=74?128:0)
+     i++
+   }
    await new Promise(r=>setTimeout(r,3600))
    const start=performance.now(),times=[]
    let last=start
@@ -53,8 +68,8 @@ try{
    })
    const sorted=times.slice().sort((a,b)=>a-b),p=x=>sorted[Math.floor(x*times.length)]
    return {info,ms:last-start,hits:f.stats.landed,fps:times.length*1000/times.reduce((a,b)=>a+b),p50:p(.5),p95:p(.95),p99:p(.99),max:p(.99999),low:1000/p(.99)}
- })
- assert.ok(result.hits>22)
+ },ring)
+ assert.ok(result.hits>(ring?0:22))
  console.log(JSON.stringify({variant,...result}))
  await p.close()
 }

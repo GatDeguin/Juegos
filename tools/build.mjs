@@ -78,7 +78,8 @@ for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
   const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
-  const js=common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+',RADIO='+JSON.stringify(radio[k])+',PROP="'+model+'";\n'+base
+  const boxer=k==='pu'?'const RING_MESH="'+fs.readFileSync('src/props/ring.bin').toString('base64')+'",RING_SKIN='+read('src/props/ring-textures.json')+';':''
+  const js=boxer+common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+',RADIO='+JSON.stringify(radio[k])+',PROP="'+model+'";\n'+base
   new vm.Script(js,{filename:name})
   const html=read('src/base/'+k+'.html').replace('</style>',()=>'</style><style>'+style+'</style>')
   const code='<script>'+js.replaceAll('</script','<\\/script')+'</script>'

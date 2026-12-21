@@ -60,7 +60,20 @@ export class Foley {
       s.stop(t+dur+.015)
     }
     const buffer=this.noise
-    if(kind==='leather'){
+    if(kind==='boxing'){
+      const {blocked,high,force}=hit
+      const k=.16+.71*Math.min(1.2,force)
+      const hz=blocked?234:high?159:116
+      note(hz,hz*.36,blocked?.154:.266,k*(blocked?.155:.26),'sine',0,.004)
+      note(blocked?1280:high?820:397,136,.18,.40*k,'noise',.003,.004)
+      note(blocked?3410:2180,710,.085,k*(high?.26:.15),'noise',0,.001)
+      if(!blocked){
+        note(high?108:84,46,.26,.119*k,'sine',.019)
+        note(480,266,.32,.25*k,'noise',.052,.038)
+        note(1090,540,.31,.084*k,'noise',.046,.031)
+        if(amount==='counter')note(646,1550,1.23,.15,'noise',.087,.23)
+      }else note(1440,560,.153,.133*k,'noise',.018,.007)
+    }else if(kind==='leather'){
       const energy=Math.min(1,amount/100),k=.08+.92*energy**.73
       const brush=Math.min(1,(hit?.slip||0)/4)
       const high=hit?.height||0

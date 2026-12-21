@@ -2,6 +2,7 @@ import * as T from 'three'
 import {gauntlets,poseHands,prop} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
+import {fighters} from './ring-poses.js'
 import {createBag} from './bag-view.js'
 import {createTrainingRoom} from './training-room.js'
 import {HeavyBag} from './vision/heavy-bag.mjs'
@@ -111,6 +112,16 @@ class Debris {
     this.active=[]
     this.dummy=new T.Object3D()
   }
+  sweat(hit){
+    const p=new T.Vector3(...ringWorld(hit.point))
+    const count=Math.floor((hit.high?18:7)*hit.force)
+    for(let i=0;i<count;i++){
+      const a=Math.random()*6.283,s=.39+Math.random()*1.16*hit.force
+      this.active.push({p:p.clone(),v:new T.Vector3(.65*hit.side+s*cos(a),s*sin(a)+.69,.07-Math.random()*.9),
+        g:7.2,life:.16+.32*Math.random(),bounce:0,color:new T.Color(0xbee3ff),r:.0021+.0032*Math.random(),a})
+    }
+    if(this.active.length>64)this.active.splice(0,this.active.length-64)
+  }
   powder(hit){
     const pos=new T.Vector3(...ringWorld(hit.point))
     const k=hit.power/1.55
@@ -205,10 +216,16 @@ export class Stage {
     const voice=cut?.level||0,beat=motion*sin(time*1.78)
     const first=this.id==='pu', wild=this.id==='vu'
     const ring=first&&this.state?.state==='fight'?this.state.ring:null
-    const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
+    const pov=first&&!cut&&gameplay&&!(this.state?.duel&&this.state.state==="count")&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
     if(first){
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
       w.inGym=!!bag
+      if(this.boutLights&&(!this.state?.duel||cut)){
+        for(const [l,p,color,intensity] of this.boutLights){
+          l.position.copy(p);l.color.copy(color);l.intensity=intensity
+        }
+        this.boutLights=null
+      }
       if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag)
       this.trainingRoom?.(bag,reduced)
       w.contactShadows[0].visible=!bag||!pov&&!!this.state
@@ -412,10 +429,45 @@ export class Stage {
         }
       }
     }
+    const bout=first&&!cut&&this.state?.duel?this.state:null
+    if(bout&&!this.boutLights){
+      const design=[[-2.6,5,2.1,0xffe0c1,2.19],[2.9,3.6,-2.65,0xb2dfff,3.14],[.9,1.1,3,0xffe4d2,.32]]
+      this.boutLights=w.scene.children.filter(l=>l.isDirectionalLight).map((l,i)=>{
+        const original=[l,l.position.clone(),l.color.clone(),l.intensity]
+        if(design[i]){
+          const [x,y,z,t,k]=design[i]
+          l.position.set(x,y,z);l.color.set(t);l.intensity=k
+        }
+        return original
+      })
+    }
+    if(bout&&!this.fighters)this.fighters=fighters(w.scene)
+    const stance=this.fighters?.(w,bout,pov)
+    if(bout&&pov){
+      c.position.z+=ring?.02:.207
+      c.lookAt(c.position.x*.22,1.709+(c.position.y-1.81)*.29,.13)
+      const blow=bout.duel.homeHit
+      if(blow&&!reduced){
+        const age=bout.frame-blow.frame,k=blow.force*(blow.blocked?.21:1)*Math.exp(-age*.188)*sin(age*.48)
+        c.position.z+=.073*k;c.rotateZ(blow.side*k*.035);c.rotateX((blow.high?.038:-.027)*k)
+      }
+      c.fov=(ring?65:59)+Math.max(0,1.18-c.aspect)*27
+      c.updateProjectionMatrix()
+    }
+    if(bout&&!pov){
+      c.clearViewOffset()
+      c.position.set(-2.11,2.14,3.4)
+      const falling=bout.player.action==="down"?bout.player:bout.enemy
+      const follow=bout.state==="count"?T.MathUtils.smoothstep(falling.t,10,36)*
+        (1-T.MathUtils.smoothstep(bout.rise,.65,1)):0
+      c.lookAt(0,1.48-.76*follow,.71)
+      c.fov=35+Math.max(0,1.2-c.aspect)*31
+      c.updateProjectionMatrix()
+    }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
-    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov&&ring?ring.player.arms:null)
+    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov?(stance||ring?.player)?.arms:null)
     this.fill.color.set(w.inGym?0xffdfb5:first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat
@@ -430,6 +482,9 @@ export class Stage {
       this.lamp.color.set(b.success?0xffcb43:0x69dbff)
       this.impact=this.flash?(first?1.3:7):0
     }
+    if(bout)this.fill.intensity*=.29
+    if(this.sweat&&bout&&!reduced&&quality!==0)this.spark.sweat(this.sweat)
+    this.sweat=null
     if(this.dust&&!reduced&&gameplay&&w.inGym&&quality!==0)this.spark.powder(this.dust)
     this.dust=null
     this.bursts.length=0

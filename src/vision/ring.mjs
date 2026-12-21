@@ -120,6 +120,8 @@ function flight(shot,t){
   return plus(p,dir*arc*(hook?.265:.028),arc*(hammer?.19:hook?.025:.009),hook?-.166*arc:0)
 }
 
+export {Duel} from './duel.mjs'
+
 export class Ring{
   hands=[{},{}]
   lastMotion=null
@@ -134,7 +136,7 @@ export class Ring{
     const pose={...raw,arms:raw.arms.slice()}
     const before=fresh&&!sample[0]?pose:this.player
     this.player=pose
-    const foe=this.foe=f.bag?f.bag.shape():rival(f,old)
+    const foe=this.foe=f.bag?f.bag.shape():f.duel?f.duel.foe(f,old):rival(f,old)
     const e=f.enemy,wind=e.action==='wind',left=e.duration-e.t
     const length=f.move.id===2||f.move.id===5?17:13
     if(!wind&&e.action!=='hit')this.shot=null
@@ -167,7 +169,7 @@ export class Ring{
       for(let i=0;i<2;i++){
         const a=pose.arms[i],b=previous?.arms[i]
         if(!a||!b||!sample[0]||!old){this.hands[i]={};continue}
-        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,old,foe,previous)
+        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,old,foe,previous,f.duel)
         if(hit){
           attacks.push(hit)
           if(!hit.miss)this.hands[i].touch={...hit,frame:f.frame}
@@ -200,7 +202,7 @@ export class Ring{
     if(wind&&left<=1&&!reply)reply={miss:true,zone:'air'}
     return {attacks:attacks.sort((a,b)=>a.t-b.t),reply}
   }
-  punch(i,from,to,dt,old,foe,before){
+  punch(i,from,to,dt,old,foe,before,duel){
     const hand=this.hands[i],d=sub(to,from),speed=norm(d)/dt
     const reach=to[2]-this.player.chest[2]
     if(speed>13){this.hands[i]={};return null}
@@ -237,8 +239,9 @@ export class Ring{
     const rotation=(this.player.yaw-before.yaw)*(i?1:-1)/dt
     const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
     const normal=clip(hit.approach/dt,.1,5)
-    const power=clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
-    return {...hit,power,speed,transfer,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
+    const power=duel?clip(.15+.257*normal+.043*speed+transfer,.24,1.55):
+      clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
+    return {...hit,guardArm:hit.side,power,speed,transfer,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
       high:hit.blocked?hit.point[1]>1.49:hit.zone==='head'}
   }
 }

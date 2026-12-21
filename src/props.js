@@ -149,9 +149,9 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
         v.x*=side
         return v.divideScalar(scale)
       }
-      const {chest,yaw}=state.ring.player
+      const {chest,yaw}=state.ring?.player||state.duel.view
       joint=local(glove.elbow)
-      const shoulder=local([chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:.05),chest[2]+side*yaw*.18-(state.bag?.072:0)])
+      const shoulder=local([chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:state.duel?.19:.05),chest[2]+side*yaw*.18-(state.bag||state.duel?.072:0)])
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().normalize()
       punch=T.MathUtils.clamp(dir.z,0,1)
@@ -171,7 +171,9 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       thumb.rotation.z=.164*(flex-.7);thumb.position.x=.019*(flex-.7)
       const bag=state?.bag,hit=bag?.dents.findLast(d=>d.side===side)
       const age=hit?bag.frame-hit.frame:99
-      const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):0
+      const blow=state?.duel?.last
+      const load=blow?.side===side?blow.force*Math.exp(-(state.frame-blow.frame)*.39):0
+      const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):glove?.compression||load
       hand.scale.set(1+squeeze*.069,1-squeeze*.143,1+squeeze*.052)
       if(glove)hand.position.copy(joint).normalize().multiplyScalar(.028+.011*squeeze)
       else hand.position.set(0,0,0)

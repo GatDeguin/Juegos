@@ -140,11 +140,11 @@ export class Air {
     this.seen=new WeakSet()
   }
   update(w,time,cut,chapter,enabled,reduced,quality){
-    this.dust(time,enabled&&!reduced)
+    this.dust(time,enabled&&!reduced&&!(this.id==='pu'&&w.foe.pelvis.visible===false))
     this.shafts(time,enabled&&!w.inGym,cut,chapter)
     const scene=w.scene,id=this.id
     scene.environment=enabled?this.environment:null
-    scene.environmentIntensity=id==='pu'?(w.inGym?.28:.52):id==='ve'?.58:.37
+    scene.environmentIntensity=id==='pu'?(w.inGym?.28:w.foe.pelvis.visible?.52:.21):id==='ve'?.58:.37
     if(!enabled)scene.environmentIntensity=0
     const objects=id==='pu'?[w.hero.root,w.foe.root]:id==='vu'?[w.dog.root,...w.birds.map(b=>b.root)]:w.units.map(a=>a.root)
     const r=w.renderer||w.gl
