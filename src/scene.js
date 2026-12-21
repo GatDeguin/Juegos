@@ -444,7 +444,7 @@ export class Stage {
     if(bout&&!this.fighters)this.fighters=fighters(w.scene)
     const stance=this.fighters?.(w,bout,pov)
     if(bout&&pov){
-      c.position.z+=ring?.02:.207
+      c.position.z+=ring?(bout.opts.arm3d?-.089:.02):.207
       c.lookAt(c.position.x*.22,1.709+(c.position.y-1.81)*.29,.13)
       const blow=bout.duel.homeHit
       if(blow&&!reduced){

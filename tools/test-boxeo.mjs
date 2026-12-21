@@ -18,7 +18,7 @@ const pose=(p,dt=33)=>packPose(model(p),dt)
 const origin=pose()
 const air=[-.4,1.65,.2],guard=[-.055,1.65,.185]
 const fight=(fixedMove=0)=>{
-  const f=new Fight({mode:'practice',fixedMove,rival:0,duel:process.argv.includes('--duel')?1:0})
+  const f=new Fight({mode:'practice',fixedMove,rival:0,duel:process.argv.includes('--duel')?1:0,arm3d:process.argv.includes('--tracked')?1:0})
   f.resume()
   return f
 }
@@ -161,7 +161,7 @@ for(const fps of [12,20,30,60,120]){
 }
 
 function replay(hz,spatial){
- const game=new Session({rival:1,seconds:30,mode:'arcade',rounds:1,duel:process.argv.includes('--duel')?1:0})
+ const game=new Session({rival:1,seconds:30,mode:'arcade',rounds:1,duel:process.argv.includes('--duel')?1:0,arm3d:process.argv.includes('--tracked')?1:0})
  let credit=0
  while(!game.done){
    credit+=60

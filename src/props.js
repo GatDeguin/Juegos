@@ -2,7 +2,8 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glove,articulate} from './vision/glove.ts'
 import {hide} from './hide.js'
-import {boxingArm} from './boxing-arm.js'
+import {boxingArm,gloveFrame} from './boxing-arm.js'
+import {shoulderAt} from './vision/arm.mjs'
 import {ringWorld} from './vision/ring.mjs'
 
 // A small repeating grain, with occasional long creases breaking up the specular
@@ -146,20 +147,17 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       root.position.set(...ringWorld(glove.fist)).sub(c.position).applyQuaternion(inv)
       const local=xyz=>{
         const v=new T.Vector3(...ringWorld(xyz)).sub(c.position).applyQuaternion(inv).sub(root.position)
-        v.x*=side
         return v.divideScalar(scale)
       }
       const {chest,yaw}=state.ring?.player||state.duel.view
       joint=local(glove.elbow)
-      const shoulder=local([chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:state.duel?.19:.05),chest[2]+side*yaw*.18-(state.bag||state.duel?.072:0)])
+      const shoulder=local(state.ring&&state.opts.arm3d?shoulderAt(state.ring.player,side):
+        [chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:state.duel?.19:.05),chest[2]+side*yaw*.18-(state.bag||state.duel?.072:0)])
       limb(new T.Vector3(),joint,shoulder)
-      const dir=joint.clone().normalize()
-      punch=T.MathUtils.clamp(dir.z,0,1)
-      hand.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir)
-      hand.rotateY(-.31-.72*punch+.24*(a.roll||0))
-      hand.rotateZ(.06*side)
+      const dir=joint.clone().negate().applyQuaternion(c.quaternion)
+      gloveFrame(hand.quaternion,dir,side).premultiply(inv)
     }else limb?.()
-    root.scale.set(side*scale,scale,scale)
+    root.scale.set((glove?1:side)*scale,scale,scale)
     const elbow=a.elbow&&a.wrist?T.MathUtils.clamp((a.wrist.x-a.elbow.x)*side,-.56,.56):0
     if(!glove){
       arm.rotation.z=.31-.32*elbow
@@ -174,7 +172,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       const blow=state?.duel?.last
       const load=blow?.side===side?blow.force*Math.exp(-(state.frame-blow.frame)*.39):0
       const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):glove?.compression||load
-      hand.scale.set(1+squeeze*.069,1-squeeze*.143,1+squeeze*.052)
+      hand.scale.set((glove?side:1)*(1+squeeze*.069),1-squeeze*.143,1+squeeze*.052)
       if(glove)hand.position.copy(joint).normalize().multiplyScalar(.028+.011*squeeze)
       else hand.position.set(0,0,0)
     }else{

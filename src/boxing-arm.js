@@ -1,5 +1,29 @@
 import * as T from 'three'
 
+// The original glove points along +Y. The badge is on +Z and the right
+// thumb sits on -X. Build the wrist frame before mirroring the left mesh.
+// Both fighters use this convention in their own forward (-Z) space.
+const reverse=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)
+const along=new T.Vector3(),across=new T.Vector3(),back=new T.Vector3()
+const basis=new T.Matrix4()
+export function gloveFrame(q,direction,side,turned=false){
+  along.copy(direction).normalize()
+  if(turned)along.applyQuaternion(reverse)
+  if(along.lengthSq()<.99)along.set(0,1,0)
+  // Pronate as the forearm extends. A rising fist stays closer to neutral.
+  const forward=T.MathUtils.smoothstep(-along.z,.28,.94)
+  const hook=T.MathUtils.smoothstep(-side*along.x,.43,.94)
+  const turn=Math.max(forward,.85*hook)
+  back.set(side*(1-.82*turn),.12+turn,-.29*(1-turn))
+  across.crossVectors(along,back)
+  if(across.lengthSq()<.012)across.crossVectors(along,back.set(0,0,1))
+  across.normalize()
+  back.crossVectors(across,along).normalize()
+  q.setFromRotationMatrix(basis.makeBasis(across,along,back))
+  if(turned)q.premultiply(reverse)
+  return q
+}
+
 let skin
 export function skinMaterial(){
   if(skin)return skin

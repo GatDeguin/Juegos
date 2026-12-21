@@ -31,7 +31,7 @@ export class Camera {
     this.worker=this.second=this.tracker=this.owner=null
     this.started=this.busy=this.viewBusy=this.centered=this.ready=this.locked=false
     this.gesture=this.lastCenter=this.time=this.lastView=0
-    this.frame=-1
+    this.frame=this.viewFrame=-1
     this.preferred=1
   }
   resetCenter(){this.box?.reset();this.centered=false;this.lastCenter=0}

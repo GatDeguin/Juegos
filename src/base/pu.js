@@ -13404,7 +13404,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     read(e, t, n = 1, s = true) {
       this.confirm = false;
       const box=story.cam.box;
-      if(s&&box.enabled&&!story.cam.failed){
+      if(box.enabled){
         this.mask=0;this.unstable=false;this.confirmProgress=0;this.wasFight=true;
         return;
       }
@@ -13474,7 +13474,41 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     confirm = false;
     confirmProgress = 0;
     lastKey = 0;
+    // Body tracking and calibrated image zones are mutually exclusive.
+    get spatial(){return story.cam.box.enabled}
+    get canPlay(){
+      if(this.status!=="ready")return false
+      const box=story.cam.box
+      return !this.spatial||box.fresh(performance.now())&&box.arms.every(Boolean)
+    }
+    updateSetup(){
+      const status=tt("camkey")
+      if(!status||!this.stream)return
+      const label=this.spatial?this.poseStatus:this.status==="ready"?Gc[Y.lang][this.lastKey]||$("ready"):""
+      if(status.textContent!==label)status.textContent=label
+      const start=Ci.querySelector('[data-act="cameraGo"]')
+      if(start)start.hidden=!this.canPlay
+    }
+    get poseStatus(){
+      const box=story.cam.box
+      if(!story.cam.ready)return this.lang?"Loading body tracking…":"Cargando seguimiento…"
+      if(!box.fresh(performance.now()))return this.lang?"Face the camera and show both shoulders":"Mostrá la cara y los hombros"
+      if(!box.arms.every(Boolean))return this.lang?"Show both elbows and fists":"Mostrá ambos codos y puños"
+      return this.status==="ready"?(this.lang?"3D tracking ready":"Seguimiento 3D listo"):(this.lang?"Hold your guard":"Mantené la guardia")
+    }
+    switchMode(){
+      story.cam.box.enabled=!this.spatial
+      story.cam.resetCenter()
+      this.sensors.reset()
+      this.lastKey=this.confirmProgress=this.progress=0
+      this.confirm=false
+      if(!this.stream)return
+      this.status="align"
+      if(this.spatial)this.calibrate()
+    }
     get zoom() {
+      if(this.spatial)return 1
+
       return this.magnification;
     }
     set zoom(e) {
@@ -13483,7 +13517,9 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       t !== this.magnification && (this.magnification = t, (this.status === "ready" || this.status === "calibrating") && (this.status = "align", this.sensors.reset(), this.confirm = false, this.lastKey = this.confirmProgress = this.progress = 0));
     }
     get error() {
-      return this.status === "error" ? Ki[this.lang][this.cause] : "";
+      if(this.status!=="error")return ""
+      if(this.cause==="tracking")return this.lang?"3D tracking could not start. Reconnect or try Circles.":"No se pudo iniciar el seguimiento 3D. Reconectá o probá el modo Círculos."
+      return Ki[this.lang][this.cause];
     }
     constructor() {
       this.preview.width = hn * Pn, this.preview.height = Gn * Pn, this.preview.setAttribute("aria-hidden", "true"), this.canvas.width = hn, this.canvas.height = Gn, this.video.muted = true, this.video.playsInline = true, this.video.autoplay = true;
@@ -13503,7 +13539,9 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         if (n.onended = () => {
           this.gen === e && this.fail("disconnect");
         }, this.video.srcObject = t, await this.video.play(), e !== this.gen) return;
-        this.lastVideoTime = -1, this.lastFrame = this.lastPoll = performance.now(), this.status = "align", this.poll(false);
+        this.lastVideoTime = -1, this.lastFrame = this.lastPoll = performance.now(), this.status = "align";
+        if(this.spatial)this.calibrate()
+        this.poll(false);
       } catch {
         if (e !== this.gen) return;
         throw this.fail("error"), new Error(this.error);
@@ -13514,14 +13552,39 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     }
     stop() {
       if (++this.gen, this.stream) for (let e of this.stream.getTracks()) e.onended = null, e.stop();
+      if(story.cam.owner===this)story.cam.disconnect()
+      story.cam.failed=false
       this.stream = null, this.video.pause(), this.video.srcObject = null, this.ctx.clearRect(0, 0, hn * Pn, Gn * Pn), this.tiny.clearRect(0, 0, hn, Gn), this.status = "off", this.sensors.reset(), this.confirm = false, this.confirmProgress = this.lastKey = this.progress = this.learned = 0;
     }
     calibrate() {
-      !this.stream || this.status === "request" || (this.sensors.reset(), this.status = "calibrating", this.calibration = performance.now(), this.progress = this.lastKey = this.learned = this.confirmProgress = 0, this.lastLearn = -1, this.confirm = false);
+      if(!this.stream||this.status==="request")return
+      this.sensors.reset()
+      this.status="calibrating"
+      this.calibration=performance.now()
+      this.progress=this.lastKey=this.learned=this.confirmProgress=0
+      this.lastLearn=-1
+      this.confirm=false
+      if(this.spatial)story.cam.resetCenter()
+    }
+    pollPose(t){
+      const box=story.cam.box
+      if(this.status!=="calibrating")return
+      if(!box.fresh(t)||box.last<this.calibration||!box.arms.every(Boolean)){
+        this.lastLearn=-1
+        this.progress=0
+        return
+      }
+      if(this.lastLearn<0)this.lastLearn=box.last
+      this.progress=Yo((box.last-this.lastLearn)/340,0,1)
+      if(this.progress===1)this.status="ready"
     }
     poll(e = true) {
       if (this.confirm = false, !this.stream || this.status === "request") return 0;
       let t = performance.now(), n = this.video;
+      if(this.spatial&&(story.cam.failed||this.status==="calibrating"&&!story.cam.ready&&t-this.calibration>20000)){
+        this.fail("tracking")
+        return 0
+      }
       t - this.lastPoll > 2e3 && (this.lastFrame = t), this.lastPoll = t;
       let s = this.stream.getVideoTracks()[0];
       if (!s || s.readyState === "ended") return this.fail("disconnect"), 0;
@@ -13535,7 +13598,13 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       } catch {
         return r.resetTransform(), this.fail("disconnect"), 0;
       }
-      if (r.resetTransform(), this.status === "calibrating" || this.status === "ready") {
+      r.resetTransform()
+      if(this.spatial){
+        this.pollPose(t)
+        this.draw(t)
+        return 0
+      }
+      if (this.status === "calibrating" || this.status === "ready") {
         a.drawImage(this.preview, 0, 0, hn, Gn);
         let l = a.getImageData(0, 0, hn, Gn).data;
         if (this.status === "calibrating") {
@@ -13547,11 +13616,18 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     }
     draw(e) {
       let t = this.ctx, n = Ki[this.lang], s = this.status === "ready";
+      if(this.spatial){
+        const box=story.cam.box
+        box.draw(t,this.zoom,e,this.lang)
+        if(!s){
+          t.fillStyle="#0a1021cc";t.fillRect(0,350,640,10)
+          t.fillStyle="#57f0d3";t.fillRect(0,350,this.progress*640,10)
+        }
+        return
+      }
       t.save(), s || (t.fillStyle = "rgba(6,11,28,.32)", t.fillRect(0, 0, hn * Pn, Gn * Pn), t.strokeStyle = "rgba(255,255,255,.9)", t.lineWidth = 3, t.setLineDash([7, 7]), t.beginPath(), t.ellipse(320, 137, 43, 56, 0, 0, Math.PI * 2), t.moveTo(292, 186), t.bezierCurveTo(276, 213, 211, 183, 215, 337), t.moveTo(348, 186), t.bezierCurveTo(364, 213, 429, 183, 425, 337), t.stroke(), t.setLineDash([])),
       t.textAlign = "center", t.textBaseline = "middle";
-      const boxing=story.cam.box;
-      if(s&&boxing.enabled&&!story.cam.failed)boxing.draw(t,this.zoom,e,this.lang);
-      if(!(s&&boxing.enabled&&!story.cam.failed&&this.wasFight))for (let a of this.sensors.zones) {
+      for (let a of this.sensors.zones) {
         let o = a.cx * Pn, c = a.cy * Pn, l = a.label[this.lang], h = s && a.hot && !this.sensors.unstable, u = a.group === 0 ? "#6ff9ff" : a.group === 1 ? "#ffe171" : "#fff";
         t.beginPath(), t.arc(o, c, 36, 0, Math.PI * 2), t.fillStyle = h ? "#f8ca31" : "rgba(7,15,33,.66)", t.fill(), t.lineWidth = h ? 5 : 2.5, t.strokeStyle = h ? "#fff" : u, t.stroke(), !a.hot && a.power > 0.05 && (t.beginPath(), t.arc(o, c, 34, -Math.PI / 2, Math.PI * (2 * Math.min(1, a.power) - 0.5)), t.lineWidth = 5, t.strokeStyle = "#fff", t.stroke()), t.fillStyle = h ? "#151528" : u, t.font =
         "900 " + (l.length === 1 ? 38 : l.length > 5 ? 15 : 21) + "px Arial,sans-serif", t.fillText(l, o, c + 2, 65);
@@ -13599,7 +13675,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
           <div id="bagCue"><small></small><b></b></div><div id="bagFeedback"></div><div id="call"></div>
           ${s&&r.mirror?'<div id="mini"></div>':''}
           ${r.touch&&!s?`<div id="attack">${c([0,1,2,3])}</div>`:""}
-          <div id="hotkeys"></div>`
+          ${s||r.touch?"":'<div id="hotkeys"></div>'}`
         this.paint(t,n,s)
         return
       }
@@ -13607,7 +13683,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
    <div id="stars"></div><button id="pause" data-act="pause" aria-label="${a("pause")}">${oi("pause")}</button>
    <div id="cue"></div><div id="call"></div><div id="caption"></div><div id="lesson"></div>
    ${s && r.mirror && !n ? '<div id="mini"></div>' : ""}
-   ${n ? `<div id="replayTag">► ${a("replay")}</div>` : r.touch ? `<div id="defense">${c([4, 7, 5, 6])}</div><div id="attack">${c([0, 1, 2, 3, 8])}</div>` : '<div id="hotkeys"></div>'}
+   ${n ? `<div id="replayTag">► ${a("replay")}</div>` : s ? "" : r.touch ? `<div id="defense">${c([4, 7, 5, 6])}</div><div id="attack">${c([0, 1, 2, 3, 8])}</div>` : '<div id="hotkeys"></div>'}
    <button id="skip" data-act="skip">${a("skip")} »</button>`, !r.touch && !n && !s && t.opts.mode !== "tutorial") {
         let l = (h) => "<kbd>" + Fs(r.keys[h]) + "</kbd>";
         tt("hotkeys").innerHTML = `${l(0)}${l(1)} ${a("attackHint")}　 ${l(2)}${l(3)} ${a("bodyHint")}　 ${l(4)}${l(5)} ${a("dodge")}　 ${l(6)} ${a("duck")}　 ${l(7)} ${a("guard")}　 ${l(8)} ★`;
@@ -13655,8 +13731,8 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       }
       const last=b.last
       let note=""
-      if(!b.started)note=en?"Throw your first punch":"Tirá el primer golpe"
-      else if(last&&b.frame-last.frame<45){
+      if(!b.started&&!f.lost)note=en?"Throw your first punch":"Tirá el primer golpe"
+      else if(!f.lost&&last&&b.frame-last.frame<45){
         const name=last.technique===1024?"Uppercut":last.technique===512?(en?"Hook":"Gancho"):(en?"Straight":"Recto")
         note=last.miss?(en?"Out of reach":"Al aire"):last.correct?(b.drill?"✓  ":"")+name+" · "+(last.high?highName:lowName):
           last.wrongHand?(en?"Other hand":"Cambiá de mano"):(en?"Aim at the lit ring":"Apuntá al aro encendido")
@@ -14122,7 +14198,7 @@ sabled])")].filter((i) => !i.hidden);
  <div class="modes">${Le("campaign", story.title(false) + e, "cup", "primary")}${Le("arcade", $("arcade"), "arcade")}${Le("training", $("training"), "train")}${Le("trial", $("trial"), "clock")}</div>
  <div class="quick">${Le("tutorial", $("tutorial"), "book")}${Le("board", $("board"), "board")}</div></div>
  ${i}<footer>${Le("keys", $("keys"), "arcade")}${Le("credits", $("credits"), "info")}${Le("exit", $("exit"), "exit")}
- <span>${Je.status === "ready" ? Ki[Y.lang].confirm : `<kbd>↑</kbd><kbd>↓</kbd> ${$("navigate")}　 <kbd>ENTER</kbd> ${$("accept")}`}</span></footer>`;
+ <span>${Je.status === "ready" ? Je.spatial?(Y.lang?"3D boxing connected":"Boxeo 3D conectado"):Ki[Y.lang].confirm : `<kbd>↑</kbd><kbd>↓</kbd> ${$("navigate")}　 <kbd>ENTER</kbd> ${$("accept")}`}</span></footer>`;
   }
   function w_() {
     let i = qt[un], e = Math.floor(un / 6), t = qt.map((s, r) => `<button class="pick ${r === un ? "chosen" : ""}" data-act="rival${r}" aria-label="${s.name}" aria-pressed="${r === un}">${b_(r)}<span>${s.boss ? "★ " : ""}${s.name}</span></button>`).join(""), n = ci === "practice" ? St("fixed", "movement", Ri < 0 ? $("pattern") : ui[Ri].name[Y.lang]) + St("slow", "slow", nh(il)) : `<p>${ci === "t\
@@ -14132,16 +14208,34 @@ rial" ? $("trialInfo") + " " : ""}${ih(Y.difficulty)} · ${ci === "trial" ? 1 : 
  ${n}${Le("start", $("fight"), "play", "primary")}</div>${Le(ci === "practice" ? "training" : "home", $("back"), "back", "back")}</section><div class="venue">${kc[e]}</div>`;
   }
   function T_() {
-    let i = Ki[Y.lang], e = Je.status, t = e === "off" || e === "error", n = t ? Je.error || $("privacy") : e === "request" ? $("request") : i[e], s = t ? Le("link", $("link"), "cam", "primary") : e === "request" ? "" : (e === "ready" ? Le("cameraGo", $(sl==="bagMenu"?"bagMenu":sl === "pause" ? "resume" : "playCam"), "play", "primary") : "") + (e === "calibrating" ? "" : Le("calibrate", $("calibrate"), "cam", e === "ready" ?
-    "" : "primary")) + St("zoom", "cameraZoom", Je.zoom + "×") + St("sensitivity", "sens", Ai(Y.sensitivity)) + St("mirror", "mirror", nh(Y.mirror));
-    const boxing=story.cam.box;
-    if(boxing.enabled&&e==='ready'&&!story.cam.failed)n=Y.lang?'Keep head, elbows and hands in view. Block with either glove or forearm, or move your head and torso out of the path.':'Mostrá cabeza, codos y manos. Interponé un guante o el antebrazo, o sacá la cabeza y el torso de la trayectoria.';
-    if(e!=='request')s+=Le('boxing3d',boxing.enabled?(Y.lang?'3D boxing ✓':'Boxeo 3D ✓'):(Y.lang?'Circles':'Círculos'),'cam');
+    const copy=Ki[Y.lang],state=Je.status,spatial=Je.spatial
+    const idle=state==="off"||state==="error",request=state==="request",ready=state==="ready"
+    const tr=(es,en)=>Y.lang?en:es
     const inBag=sl==="bagMenu"||sl==="pause"&&qe?.f.bag
-    if(inBag&&boxing.enabled&&e==="ready"&&!story.cam.failed)
-      n=Y.lang?"Keep your head, elbows and fists in frame. Aim, then bring your glove back.":"Mantené cabeza, codos y puños en cuadro. Apuntá al aro y recogé el guante."
-    const guide=boxing.enabled&&inBag?(Y.lang?"Use short, controlled punches. Blue is high, gold is low.":"Usá golpes cortos y controlados. El blanco celeste está arriba y el dorado, abajo."):boxing.enabled?(Y.lang?'Aim at an opening and pull back. Short punches can miss. Land a rising uppercut to use a star.':'Apuntá al hueco y recogé el brazo. Si te quedás corto, fallás. Para usar una estrella, conectá un uppercut de abajo hacia arriba.'):i.guide;
-    Ln($("cam"), "camBack", `<div class="websetup"><div><div id="preview"></div><strong id="camkey"></strong><p>${guide}</p></div><div><p>${n}</p>${s}${t ? "" : Le("stopCam", $("stopCam"), "exit")}${Le("full", $("full"), "full")}</div></div>`, true, "TV　/　WEBCAM"), t || e === "request" ? tt("preview").innerHTML = oi("cam") : tt("preview").append(Je.preview);
+    const mode=spatial?tr("Boxeo 3D","3D boxing"):tr("Círculos","Circles")
+    const guide=spatial?inBag?
+      tr("Apuntá al saco y recogé el puño. El blanco celeste es alto y el dorado es bajo.","Aim at the bag and bring your fist back. Blue is high and gold is low."):
+      tr("Interponé un guante para cubrirte o mové la cabeza para esquivar.","Block with a glove or move your head to slip a punch."):copy.guide
+    let note=idle?Je.error||tr("La imagen se procesa en tu equipo, sin micrófono ni grabación.","Video stays on your device. No microphone or recording."):
+      request?$("request"):!spatial?copy[state]:ready?
+      tr("Usá golpes cortos y controlados. Volvé a la guardia entre golpes.","Use short controlled punches. Return to guard between punches."):
+      tr("Ponete de frente, con la cabeza, los codos y los dos puños en cuadro. Quedate en guardia un instante.","Face the camera with your head, elbows and both fists in view. Hold your guard briefly.")
+    let buttons=""
+    if(idle)buttons=Le("link",$("link"),"cam","primary")
+    else if(ready)buttons=Le("cameraGo",$(sl==="bagMenu"?"bagMenu":sl==="pause"?"resume":"playCam"),"play","primary")
+    if(!request&&!idle)buttons+=Le("stopCam",$("stopCam"),"exit")
+    if(ready||state==="align")buttons+=Le("calibrate",ready?tr("Recalibrar","Recalibrate"):$("calibrate"),"cam",ready?"":"primary")
+    if(ready||state==="align"){
+      if(!spatial)buttons+=St("zoom","cameraZoom",Je.zoom+"×")
+      buttons+=St("sensitivity","sens",Ai(Y.sensitivity))+St("mirror","mirror",nh(Y.mirror))
+    }
+    if(!request){
+      if(state!=="calibrating")buttons+=Le("boxing3d",spatial?tr("Usar círculos","Use circles"):tr("Usar Boxeo 3D","Use 3D boxing"),"cam")
+    }
+    const preview='<div id="preview"></div><strong id="camkey" role="status"></strong>'
+    Ln($("cam"),"camBack",'<div class="websetup"><div>'+preview+'<p>'+guide+'</p></div><div><p>'+note+'</p>'+buttons+'</div></div>',true,"PULSO　/　"+mode)
+    if(idle||request)tt("preview").innerHTML=oi("cam")
+    else{tt("preview").append(Je.preview);Je.updateSetup()}
   }
   function E_() {
     let i = (t, n) => St(t, n, nh(!!Y[t])), e = "";
@@ -14222,6 +14316,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     s.corner=i==="campaign"
     s.rhythm=s.corner
     if(i!=="bag"&&i!=="bagDrill")s.duel=1
+    s.arm3d=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
@@ -14368,16 +14463,14 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
           }
           break;
         case "link":
-          Je.start().catch(() => {
-            Je.status === "error" && Qi(Je.error);
-          }), at("webcam", true);
+          // The setup panel already displays permission and connection errors.
+          Je.start().catch(()=>{});at("webcam",true);
           break;
         case "stopCam":
           Je.stop(), at("webcam", true);
           break;
         case "boxing3d":
-          story.cam.box.enabled=!story.cam.box.enabled;
-          story.cam.box.reset();Je.sensors.reset();at("webcam",true);
+          Je.switchMode();at("webcam",true);
           break;
         case "calibrate":
           Je.calibrate(), at("webcam", true);
@@ -14386,6 +14479,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
           Je.status !== "ready" && Je.stop(), at(sl);
           break;
         case "cameraGo":
+          if(!Je.canPlay)break
           sl === "pause" ? at("fight") : sl==="bagMenu"?at("bagMenu"):es("campaign");
           break;
         case "replay":
@@ -14529,7 +14623,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     const sample=spatial?story.cam.box.snapshot(performance.now()):null
     e.lost=spatial&&!sample&&["count","fight"].includes(e.state)
     if(e.lost)return false
-    if(spatial)t=0
+    if(spatial)t=["intro","break"].includes(e.state)?t&Ge.Special:0
     Xs && t && (nl = true), i.tick(!i.playback && e.opts.mode==="campaign" && ["intro","break"].includes(e.state)?t&~Ge.Special:t,sample);
     for (let n of e.events) {
       if(n.impact){
@@ -14578,7 +14672,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     Zc = i, Bt.poll(ke === "fight");
     let n = ke === "fight" && !qe?.playback, s = Je.poll(n);
     if(n&&story.cam.box.enabled&&!story.cam.failed)s=0;
-    Je.status !== _d && (_d = Je.status, ke === "webcam" ? at(ke, true) : Je.status === "error" && (n ? Ws(Je.error) : Qi(Je.error))), Je.status === "ready" && (ke === "webcam" && tt("camkey") && (tt("camkey").textContent = Gc[Y.lang][Je.lastKey] || $("ready")), Je.confirm && !n && ke !== "fight" && ["home", "results", "pause", "webcam", "training", "select"].includes(ke) && cl("ok")), n && (Bt.pending |=
+    Je.status !== _d && (_d = Je.status, ke === "webcam" ? at(ke, true) : Je.status === "error" && (n ? Ws(Je.error) : Qi(Je.error))), ke==="webcam"&&Je.updateSetup(), Je.status === "ready" && !Je.spatial && (Je.confirm && !n && ke !== "fight" && ["home", "results", "pause", "webcam", "training", "select"].includes(ke) && cl("ok")), n && (Bt.pending |=
     s & ~Bt.cam, Bt.cam = s);
     let r = qe?.f, a = ke === "fight" && !!r;
     if (a && Y.meter) {

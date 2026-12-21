@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {prop,leather} from './props.js'
-import {boxingArm,skinMaterial} from './boxing-arm.js'
+import {boxingArm,skinMaterial,gloveFrame} from './boxing-arm.js'
 import {ringWorld} from './vision/ring.mjs'
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const up=vec(0,1,0),one=vec(1,1,1),unit=.159
@@ -289,7 +289,7 @@ export function boxer(scene,hero){
     rgb.needsUpdate=true;pos.needsUpdate=true
     bodyMat.roughness=.984-.168*tired-.057*(1-who.hp/who.maxHp)
     const hip=world(p.hip),chest=world(p.chest),face=world(p.head)
-    const yaw=hero?p.yaw:-p.yaw
+    const yaw=hero?(f.ring?Math.asin(clamp(p.yaw,-.85,.85)):p.yaw):-p.yaw
     const lean=clamp((hip.x-chest.x)*1.3,-.48,.48)
     const turn=qRot(.056+(p.fold||0),yaw,lean)
     const orient=qRot(.085+h[0]+(close?.046:0),h[1]+yaw*.22-.45*face.x,h[2]+lean*.32)
@@ -339,10 +339,11 @@ export function boxer(scene,hero){
       bones[k+3].matrix.copy(bones[k+2].matrix);bones[k+3].matrixWorldNeedsUpdate=true
       const m=gloves[i]
       m.position.copy(fist).addScaledVector(d,-.066)
-      m.quaternion.setFromUnitVectors(up,d)
-      m.rotateY(side*(-.51-.76*d.z))
+      // In fighter-local space the camera faces the model. Screen left
+      // is the anatomical right glove, including when Vega turns around.
+      gloveFrame(m.quaternion,d,-side,true)
       const compression=arm?.compression||0
-      m.scale.set(side*(1.53+compression*.12),1.34-compression*.18,1.56)
+      m.scale.set(-side*(1.53+compression*.12),1.34-compression*.18,1.56)
     }
   }
   return {pose,root,contacts:[...feet,...gloves]}

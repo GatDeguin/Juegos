@@ -8,7 +8,7 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-rival/Juegos-Arcade-Pulso-Rival-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -235,7 +235,9 @@ Con la webcam, probá dos rectos cortos desde la misma guardia y variá el ángu
 
 ### Boxeo 3D en Pulso
 
-Entrá en **Webcam**, elegí **Boxeo 3D** y calibrá en guardia con cabeza, hombros, codos y puños visibles. Incluí la cadera si tenés espacio. Empezá en **Sparring**. Usá movimientos cortos y controlados, dejá espacio alrededor y mantené distancia de la pantalla.
+Entrá en **Webcam → Boxeo 3D** y activá la cámara. Quedate de frente, en guardia, con la cabeza, los hombros, los codos y los dos puños visibles. Incluí la cadera si tenés espacio. Cuando aparezca **Seguimiento 3D listo**, probá un recto por lado. Las dos barras de la vista previa indican cuánto avanza cada guante desde el hombro. El dorado indica una extensión alta. El acierto depende de dónde esté el rival y de su guardia.
+
+Elegí **Jugar con cámara** y empezá en **Sparring**. Usá movimientos cortos y controlados, dejá espacio alrededor y mantené distancia de la pantalla. Si cambiás de lugar, usá **Recalibrar**. **Usar círculos** activa el modo clásico por zonas. Con **Apagar cámara** recuperás el control manual. [Ver una comparación de los mismos golpes](informes/pulso/20261221-alcance/README.md).
 
 - **Ataque.** Tirá el recto por un hueco, hacé un arco hacia adentro para el gancho o subí el puño desde abajo para el uppercut. Recogé el brazo entre golpes. Importan el alcance, la velocidad, el ángulo y el movimiento de los hombros. Un guante quieto no vuelve a puntuar. Si tenés una estrella, la gastás al conectar un uppercut.
 - **Defensa.** Poné un guante entre el golpe y la cara. Cerrá el codo para proteger las costillas. También podés desviar un golpe cruzando el antebrazo a tiempo. Si dejás el centro abierto, levantar los dos puños a los costados no te cubre.

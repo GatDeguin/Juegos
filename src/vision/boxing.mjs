@@ -1,6 +1,8 @@
+import {solveArm,shoulderAt,ramp} from './arm.mjs'
 import {packPose} from './ring.mjs'
 // Pose se recibe ya espejada. Los índices anatómicos y el signo de Z
 // se conservan incluso cuando un puño cruza la línea central.
+const plus=(a,b,k)=>a.map((x,i)=>x+b[i]*k)
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
 const valid=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)&&(p.visibility??1)>.39
 const lerp=(a,b,k)=>a+(b-a)*k
@@ -12,24 +14,49 @@ const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 const smooth=(a,b,k)=>a?b.map((v,i)=>lerp(a[i],v,k)):b
 const delta=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
 
-// The wrist can be hidden by the knuckles. Prefer hand landmarks only
-// when their wrist matches this arm in both space and capture time.
-function knuckles(p,i,tracking,t,aspect,span){
-  const wrist=p[15+i]
-  let best=.23*span,result=null
+const span2=(a,b,aspect)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y)
+const vis=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)?Math.min(p.visibility??1,p.presence??1):0
+// Correct a whole-body front/back inversion during occlusion. Never relabel
+// wrists just because they cross. Image coordinates have already been mirrored.
+function front(points,flip){
+  if(!flip)return points
+  const out=points.slice()
+  for(let i=11;i<25;i+=2){out[i]=points[i+1];out[i+1]=points[i]}
+  return out
+}
+
+function handPoints(p,tracking,t,aspect,span){
+  const pairs=[],assigned=[null,null],used=new Set()
   for(let j=0;j<2;j++){
-    const hand=tracking?.filtered[j]
-    if(!hand?.[17]||Math.abs(t-tracking.sampleAt[j])>90)continue
-    const distance=Math.hypot((hand[0].x-wrist.x)*aspect,hand[0].y-wrist.y)
-    if(distance<best){
-      best=distance
-      result=midpoint(hand[5],hand[17])
+    const hand=tracking?.filtered?.[j]
+    if(!hand?.[17]||Math.abs(t-tracking.sampleAt[j])>68)continue
+    for(let i=0;i<2;i++){
+      const wrist=p[15+i]
+      if(!wrist)continue
+      const dist=span2(hand[0],wrist,aspect)/span
+      if(dist<.295)pairs.push({dist,i,j,hand})
     }
   }
-  if(result)return result
+  for(const {i,j,hand} of pairs.sort((a,b)=>a.dist-b.dist)){
+    if(used.has(j)||assigned[i])continue
+    assigned[i]=hand;used.add(j)
+  }
+  return assigned
+}
+function measure(p,w,i,hand,aspect,span){
+  const s=11+i,e=s+2,r=s+4,el=p[e],wr=p[r]
+  const good=vis(wr)>.31&&wr.x>=0&&wr.x<=1&&wr.y>=0&&wr.y<=1
+  if(!good&&!hand)return null
   const finger=p[19+i]
-  return valid(finger)&&Math.hypot((finger.x-wrist.x)*aspect,finger.y-wrist.y)<span*.44?
-    midpoint(wrist,finger):wrist
+  const end=hand?midpoint(hand[5],hand[17]):
+    valid(finger)&&span2(wr,finger,aspect)<span*.55?midpoint(wr,finger):wr
+  const width=hand?span2(hand[5],hand[17],aspect):0
+  const elbow=vis(el)>.28?el:null
+  const arm=elbow&&valid(w[e])&&valid(w[r])?length(w[s],w[e])+length(w[e],w[r]):0
+  const depth=valid(w[r])&&vis(wr)>.3?(w[s].z-w[r].z)*(arm>.22&&arm<1.03?clamp(.62/arm,.78,1.19):1):null
+  return {end,width,elbow,depth,arm,
+    upper:elbow?span2(p[s],el,aspect)/span:null,
+    lower:elbow?span2(el,end,aspect)/span:null}
 }
 
 export class Boxing {
@@ -37,80 +64,159 @@ export class Boxing {
   reset(){
     this.samples=[];this.base=null;this.ready=false
     this.last=-Infinity;this.points=null;this.arms=[null,null]
-    this.body=null;this.frame=null
+    this.body=null;this.frame=null;this.history=[null,null]
+    this.flipped=false;this.clearAt=-Infinity
   }
   fresh(now){return this.enabled&&this.ready&&now-this.last<230}
   snapshot(now){return this.fresh(now)?this.frame:null}
-  ingest({pose:p,world:w,time:t},aspect,sensitivity=1,tracking=null){
-    if(!this.enabled||!p||!w||!Number.isFinite(t)||t<=this.last)return
-    const visible=i=>valid(p[i])&&valid(w[i])
-    if(![0,11,12].every(visible))return
-    const span=Math.hypot((p[12].x-p[11].x)*aspect,p[12].y-p[11].y)
-    if(span<.075||span>.93)return
-    const mid=midpoint(p[11],p[12]),nose=p[0]
-    const hips=visible(23)&&visible(24)?midpoint(p[23],p[24]):null
-    const sz=(w[11].z+w[12].z)*.5
+  ingest({pose,world,time:t,paths},aspect,sensitivity=1,tracking=null){
+    if(!this.enabled||!pose||!world||!Number.isFinite(t)||t<=this.last)return
+    if(![11,12].every(i=>valid(pose[i])&&valid(world[i])))return
+    const span=span2(pose[11],pose[12],aspect)
     const gap=t-this.last,dt=clamp(gap*.001,.008,.16)
+    const b0=this.base
+    if(span>.93||!b0&&(span<.075||pose[12].x<=pose[11].x)||!Number.isFinite(aspect))return
     if(gap>220){
-      this.body=null;this.arms=[null,null]
-      if(!this.base)this.samples=[]
+      this.body=null;this.arms=[null,null];this.history=[null,null]
+      if(!b0)this.samples=[]
     }
+    const separation=(pose[12].x-pose[11].x)*aspect
+    if(Math.abs(separation)>(b0?.span||span)*.22)this.flipped=separation<0
+    const p=front(pose,this.flipped),w=front(world,this.flipped)
+    const visible=i=>valid(p[i])&&valid(w[i])
+    const mid=midpoint(p[11],p[12]),nose=p[0]
+    const sz=(w[11].z+w[12].z)*.5
+    const obscured=this.flipped||!visible(0)||b0&&
+      (span<b0.span*.72||sz-w[0].z<-.01)
+    if(!obscured)this.clearAt=t
+    if(obscured&&(!this.body||t-this.clearAt>380))return
+    const hips=visible(23)&&visible(24)?midpoint(p[23],p[24]):null
+    const hands=handPoints(p,tracking,t,aspect,b0?.span||span)
+    const observed=hands.map((h,i)=>measure(p,w,i,h,aspect,b0?.span||span))
     this.last=t;this.points=p
-    const sample={span,x:nose.x,y:nose.y,sx:mid.x,sy:mid.y,hip:hips?.y,hx:hips?.x,
-      neck:sz-w[0].z,depth:sz,width:length(w[11],w[12])}
     if(!this.base){
+      if(observed.some(a=>!a?.elbow)){this.samples=[];return}
       const first=this.samples[0]
-      if(first&&Math.hypot((mid.x-first.sx)*aspect,mid.y-first.sy)>span*.185)this.samples=[]
+      if(first&&(Math.hypot((mid.x-first.sx)*aspect,mid.y-first.sy)>span*.185||
+          Math.abs(span/first.span-1)>.22))this.samples=[]
+      const sample={span,x:nose.x,y:nose.y,sx:mid.x,sy:mid.y,hip:hips?.y,hx:hips?.x,
+        neck:sz-w[0].z,depth:sz,width:length(w[11],w[12])}
+      for(let i=0;i<2;i++){
+        const a=observed[i]
+        if(!a)continue
+        for(const key of ['depth','upper','lower','width'])sample[key+i]=a[key]
+        sample['x'+i]=(a.end.x-mid.x)*aspect/span
+        sample['y'+i]=(mid.y-a.end.y)/span
+      }
       this.samples.push({...sample,t})
-      if(this.samples.length<5||t-this.samples[0].t<300)return
+      if(this.samples.length<5||t-this.samples[0].t<320)return
       this.base={}
-      for(const key of Object.keys(sample))this.base[key]=median(this.samples.map(s=>s[key]).filter(Number.isFinite))
+      for(const key of new Set(this.samples.flatMap(Object.keys))){
+        this.base[key]=median(this.samples.map(s=>s[key]).filter(Number.isFinite))
+      }
       this.ready=true
     }
     const b=this.base,k=1-Math.exp(-dt*31),scale=clamp(sensitivity,.72,1.4)
-    const unit=.42/b.span,metric=clamp(.39/b.width,.85,1.28)
+    const unit=.42/b.span,metric=clamp(.39/Math.max(.25,b.width),.85,1.28)
     const dx=(u,v)=>clamp((u-v)*aspect*unit*scale,-.48,.48)
     const dy=(u,v)=>clamp((v-u)*unit*scale,-.53,.23)
-    // Shoulder width alone contracts when turning. Blend torso length,
-    // foreshortening and shoulder depth to separate a pivot from a retreat.
     const yaw=clamp((w[11].z-w[12].z)*metric/.39,-.85,.85)
     const size=span/b.span
     const trunk=hips&&b.hip>b.sy+.08?(hips.y-mid.y)/(b.hip-b.sy):1
-    const dolly=clamp((size-1+.31*yaw*yaw)*.53+(trunk-1)*.28,-.23,.22)
+    // One shoulder may slide behind the cheek during a punch. If the
+    // projected torso length stays constant that isn't a backward step.
+    const reliableHips=hips&&b.hip>b.sy+.08
+    const widthChange=size-1+.31*yaw*yaw
+    const dolly=clamp(reliableHips?.81*(trunk-1)+.26*clamp(widthChange-trunk+1,-.072,.072):
+      .47*widthChange,-.23,.22)
     const weight=clamp((b.depth-sz)*metric,-.18,.18)
-    const z=clamp(dolly+.55*weight,-.265,.22)
-    const head=smooth(this.body?.head,[dx(nose.x,b.x),1.68+dy(nose.y,b.y),
-      z+clamp((sz-w[0].z-b.neck)*metric,-.13,.125)],k)
-    const chest=smooth(this.body?.chest,[dx(mid.x,b.sx),1.47+dy(mid.y,b.sy),z-.052],k)
-    const hip=smooth(this.body?.hip,[hips&&b.hx?dx(hips.x,b.hx):chest[0]*.68,
-      1+(hips&&b.hip?dy(hips.y,b.hip):chest[1]-1.47),dolly-.09],k)
-    this.body={head,chest,hip,yaw:lerp(this.body?.yaw??yaw,yaw,k)}
-    for(let i=0;i<2;i++){
-      const s=11+i,e=13+i,r=15+i
-      if(!visible(e)||!visible(r)||p[r].x<0||p[r].x>1||p[r].y<0||p[r].y>1){
-        this.arms[i]=null;continue
-      }
-      const arm=length(w[s],w[e])+length(w[r],w[e])
-      if(arm<.245||arm>1.04){this.arms[i]=null;continue}
-      const point=knuckles(p,i,tracking,t,aspect,b.span)
-      const convert=(uv,j,tip)=>{
-        const depth=(sz-w[j].z)*metric
-        const perspective=unit*clamp(1-.32*depth-.4*dolly,.69,1.17)
-        const x=(uv.x-mid.x)*aspect*perspective
-        const y=(mid.y-uv.y)*perspective
-        // Normalize anatomical reach, without turning elbow extension into
-        // forward movement when a player punches sideways.
-        const extension=clamp(.615/arm,.88,1.3)
-        const forward=(sz-w[s].z)*metric+(w[s].z-w[j].z)*extension
-        return [chest[0]+clamp(x,-.82,.82),chest[1]+clamp(y,-.84,.68),
-          chest[2]+clamp(forward+(tip?.082:0),-.23,tip?.853:.49)]
-      }
-      const fist=convert(point,r,true),elbow=convert(p[e],e,false),a=this.arms[i]
-      const speed=a?delta(fist,a.fist)/dt:0
-      const alpha=1-Math.exp(-dt*(19+clamp(speed*16,0,52)))
-      this.arms[i]={fist:smooth(a?.fist,fist,alpha),elbow:smooth(a?.elbow,elbow,k)}
+    const z=clamp(dolly+.32*weight,-.265,.22)
+    // A foreground fist can reverse the estimated nose and shoulders together.
+    // Keep the last trustworthy frame of reference during that short interval.
+    if(!obscured){
+      const head=smooth(this.body?.head,[dx(nose.x,b.x),1.68+dy(nose.y,b.y),
+        z+clamp((sz-w[0].z-b.neck)*metric,-.13,.125)],k)
+      const chest=smooth(this.body?.chest,[dx(mid.x,b.sx),1.47+dy(mid.y,b.sy),z-.052],k)
+      const hip=smooth(this.body?.hip,[hips&&b.hx?dx(hips.x,b.hx):chest[0]*.68,
+        1+(hips&&b.hip?dy(hips.y,b.hip):chest[1]-1.47),dolly-.09],k)
+      this.body={head,chest,hip,yaw:lerp(this.body?.yaw??yaw,yaw,k)}
+      this.reference={mid,dolly}
     }
+    for(let i=0;i<2;i++)this.solve(i,observed[i],t,dt,unit,aspect,scale,obscured,paths?.[i])
     this.frame=packPose({...this.body,arms:this.arms},gap>220?0:Math.max(8,gap))
+  }
+  solve(i,a,t,dt,unit,aspect,scale,occluded,flow){
+    const prev=this.history[i],b=this.base,side=i?1:-1
+    if(!a){
+      if(prev&&t-prev.time<=90)return
+      this.history[i]=this.arms[i]=null
+      return
+    }
+    const {chest}=this.body,{mid,dolly}=this.reference
+    const shoulder=shoulderAt(this.body,side)
+    const guided=flow?.quality>.32&&Number.isFinite(flow.x+flow.y)
+    const assist=guided?(occluded?.43:.06):0
+    const wrist={x:lerp(a.end.x,flow?.x??a.end.x,assist),y:lerp(a.end.y,flow?.y??a.end.y,assist)}
+    const lowerTarget=guided?ramp((flow.y-mid.y)/b.span,.05,.36):0
+    if(lowerTarget){
+      wrist.x=lerp(wrist.x,flow.x,.5*lowerTarget)
+      wrist.y=lerp(wrist.y,flow.y,.69*lowerTarget)
+    }
+    const lateral=(wrist.x-mid.x)*aspect/b.span
+    const inward=side*((b['x'+i]??side*.38)-lateral)
+    const motion=ramp(inward,.12,.36)
+    const optical=guided?ramp(side*((b['x'+i]??side*.38)-(flow.x-mid.x)*aspect/b.span),.05,.23):motion
+    const up=b['upper'+i]||.67,low=b['lower'+i]||.77
+    const rest=b['depth'+i]??.19
+    const inGuard=b['y'+i]>-.21&&b['y'+i]<.85&&rest>0&&rest<.49
+    const restZ=inGuard?clamp(rest*.50+.122,.175,.303):clamp(rest+.08,-.09,.46)
+    const palm=b['width'+i]
+    const growth=palm>.008&&a.width?clamp((a.width/palm-1-dolly)/.46):0
+    const rawDepth=clamp((a.depth??(prev?.depth||.21)-.08)+.08,-.16,.714)
+    const measured=inGuard?restZ+clamp((rawDepth-.08-rest)/Math.max(.18,.613-rest),-.6,1)*(.705-restZ):rawDepth
+    const lengthXY=Math.hypot((wrist.x-mid.x)*aspect*unit-side*.195,(mid.y-wrist.y)*unit)
+    const close=ramp(.59-lengthXY,0,.31)
+    // Recover foreshortened limbs from their projected lengths. A fist
+    // travelling across the image must not gain reach from speed alone.
+    const shorten=a.elbow?1-(.64*a.upper/up+.36*a.lower/low):0
+    const lift=a.elbow?1-a.upper/up:0
+    const folding=ramp(shorten,.055,.26)*ramp(lift,.15,.45)
+    const cue=Math.max(folding*(.24+.76*motion),.88*growth*folding)*close
+    let depth=lerp(measured,.714,cue)
+    if(occluded){
+      const straight=motion*close*clamp(.75*optical+.35)*clamp(.30*optical+.85*ramp(lift,.065,.23)+.36*folding)
+      depth=lerp(restZ,.715,straight)
+      if(prev&&straight<.22&&optical<.24)depth=lerp(prev.depth,restZ,.44)
+    }
+    // For a low straight, the forearm foreshortens before the upper arm.
+    // Use the downward optical path to reject a simple dip of the torso.
+    const lower=a.elbow?a.lower/low:1
+    const lowReach=lowerTarget*motion*ramp(1-lower,.14,.47)
+    if(inGuard&&lowReach>.1&&inward>.18)depth=Math.max(depth,lerp(restZ,.712,lowReach))
+    if(prev&&(occluded||lowerTarget>.36)&&motion>.48&&depth<prev.depth)
+      depth=Math.max(depth,prev.depth-dt*1.18)
+    depth=clamp(depth+(scale-1)*.32*Math.max(0,depth-restZ),-.16,.714)
+    const project=(point,z)=>{
+      const factor=unit*clamp(1-.36*z-.44*dolly,.62,1.16)
+      return [chest[0]+(point.x-mid.x)*aspect*factor,chest[1]+(mid.y-point.y)*factor,shoulder[2]+z]
+    }
+    const goal=project(wrist,depth)
+    goal[1]+=.038*ramp(depth,.3,.6)
+    if(occluded&&prev&&motion<.18&&optical<.24){
+      goal[0]=lerp(prev.fist[0],goal[0],.18)
+      goal[1]=lerp(prev.fist[1],goal[1],.18)
+    }
+    const pole=a.elbow?project(a.elbow,depth*.48):prev?.elbow||plus(shoulder,[.06*side,-.25,.11],1)
+    const old=this.arms[i]
+    const speed=old?delta(goal,old.fist)/dt:0
+    const alpha=1-Math.exp(-dt*(20+clamp(speed*18,0,57)))
+    const filtered=smooth(old?.fist,goal,alpha)
+    // A bad re-identification cannot teleport a glove across the entire ring.
+    const change=old?delta(filtered,old.fist):0
+    const target=change>dt*7.6?smooth(old.fist,filtered,dt*7.6/change):filtered
+    const arm=solveArm(shoulder,target,smooth(prev?.elbow,pole,alpha),side)
+    this.history[i]={time:t,depth,elbow:arm.elbow,fist:arm.fist}
+    this.arms[i]=arm
   }
   draw(ctx,zoom,now,english){
     if(!this.enabled)return
@@ -125,6 +231,14 @@ export class Boxing {
         ctx.strokeStyle=i&&this.arms[i-15]?'#6affa9':'#ffce3f';ctx.beginPath();ctx.arc(...map(i),i?15:8,0,Math.PI*2);ctx.stroke()
       }
     }
+    if(this.fresh(now))this.arms.forEach((a,i)=>{
+      const x=18+i*484,y=330
+      const extension=a?ramp(a.fist[2]-shoulderAt(this.body,i?1:-1)[2],.18,.68):0
+      ctx.fillStyle='#0a1021c9';ctx.fillRect(x-7,y-8,134,24)
+      ctx.fillStyle='#577282';ctx.fillRect(x,y,120,7)
+      ctx.fillStyle=extension>.80?'#ffca3e':'#64ffda'
+      ctx.fillRect(x+(i?120*(1-extension):0),y,120*extension,7)
+    })
     ctx.fillStyle='#0a1021dd';ctx.fillRect(8,8,205,32)
     ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='left';ctx.textBaseline='middle'
     const missing=this.arms.filter(a=>!a).length

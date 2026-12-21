@@ -1,3 +1,5 @@
+import {shoulderAt,solveArm} from './arm.mjs'
+
 // Ring coordinates in metres. +X is screen right, +Y up, +Z towards the rival.
 // The simulation, taped poses and both cameras share this convention.
 const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
@@ -128,6 +130,7 @@ export class Ring{
   shot=null
   notice=null
   update(f,sample){
+    const tracked=f.opts.arm3d===1&&(!f.bag||f.bag.camera)
     const fresh=this.lastMotion!==sample
     const old=this.foe,previous=this.raw
     const raw=this.raw=fresh?unpackPose(sample):previous
@@ -169,13 +172,16 @@ export class Ring{
       for(let i=0;i<2;i++){
         const a=pose.arms[i],b=previous?.arms[i]
         if(!a||!b||!sample[0]||!old){this.hands[i]={};continue}
-        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,old,foe,previous,f.duel)
+        // A camera sample may span multiple physics ticks. Sweep both sides
+        // over that same interval, instead of only the last opponent step.
+        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,tracked?this.lastTarget||old:old,foe,previous,f.duel,tracked)
         if(hit){
           attacks.push(hit)
           if(!hit.miss)this.hands[i].touch={...hit,frame:f.frame}
         }
       }
     }
+    if(fresh)this.lastTarget=foe
     for(let i=0;i<2;i++){
       const hand=this.hands[i],touch=hand.touch,arm=raw.arms[i]
       if(arm&&f.bag?.camera){
@@ -183,6 +189,11 @@ export class Ring{
         continue
       }
       if(!touch||!arm||!hand.lock)continue
+      if(tracked&&old&&!foe.bag&&touch.frame!==f.frame){
+        const anchor=p=>touch.blocked?p.arms[touch.guardArm]?.fist:touch.high?p.head:p.chest
+        const a=anchor(old),b=anchor(foe)
+        if(a&&b)touch.center=touch.center.map((x,j)=>x+b[j]-a[j])
+      }
       if(foe.bag&&old&&touch.frame!==f.frame){
         const u=clip((touch.point[1]-old.bottom[1])/(old.top[1]-old.bottom[1]))
         const motion=sub(mix(foe.bottom,foe.top,u),mix(old.bottom,old.top,u))
@@ -199,14 +210,19 @@ export class Ring{
         pose.arms[i]={fist:arm.fist.map((v,j)=>v+correction[j]),elbow:arm.elbow.map((v,j)=>v+.32*correction[j])}
       }
     }
+    if(tracked)pose.arms.forEach((a,i)=>{
+      if(!a||a===raw.arms[i])return
+      // A glove arrested on the surface must also flex the elbow.
+      Object.assign(a,solveArm(shoulderAt(pose,i?1:-1),a.fist,a.elbow,i?1:-1))
+    })
     if(wind&&left<=1&&!reply)reply={miss:true,zone:'air'}
     return {attacks:attacks.sort((a,b)=>a.t-b.t),reply}
   }
-  punch(i,from,to,dt,old,foe,before,duel){
+  punch(i,from,to,dt,old,foe,before,duel,tracked){
     const hand=this.hands[i],d=sub(to,from),speed=norm(d)/dt
     const reach=to[2]-this.player.chest[2]
     if(speed>13){this.hands[i]={};return null}
-    if(hand.wide&&d[2]<-.32*dt&&!hand.lock){
+    if(hand.wide&&d[2]<-.32*dt&&!hand.lock&&(!tracked||reach<hand.peak-.092)){
       hand.wide=false;hand.lock=true
       return {miss:true,t:1,side:i?1:-1,zone:'air'}
     }
