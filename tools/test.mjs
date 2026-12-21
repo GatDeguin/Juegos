@@ -128,12 +128,12 @@ async function testMenu(){
   const tennis=offline?'Tenis-Offline.html':'Tenis.html'
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
-  const surf=offline?'Brava-Offline.html':'Brava.html'
   const wings=offline?'Rasante-Offline.html':'Rasante.html'
-  const bike=offline?'Desnivel-Offline.html':'Desnivel.html'
+  const surf=offline?'Brava-Offline.html':'Brava.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'
   const foil=offline?'Esgrima-Offline.html':'esgrima.html'
   const football=offline?'Tiro-Libre-Offline.html':'tiro-libre.html'
+  const bike=offline?'Desnivel-Offline.html':'Desnivel.html'
   const fail=reason=>{errors.push(reason);console.error('menú/deportes',String(reason).slice(0,260))}
   p.on('pageerror',fail)
   p.on('response',r=>{if(r.status()>=400)fail(r.status()+' '+r.url())})
@@ -143,14 +143,14 @@ async function testMenu(){
   try{
     const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
     await p.goto(menu)
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,snow,wings,bike,surf])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,bike,snow,surf,wings])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
     for(const [width,height] of [[390,844],[844,390],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',surf],['ArrowRight',games[0][1]],['ArrowDown',fair],['ArrowUp',games[0][1]],['ArrowLeft',surf],['ArrowLeft',bike],['ArrowLeft',wings],['ArrowLeft',snow],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
+    for(const [key,expected] of [['ArrowLeft',wings],['ArrowRight',games[0][1]],['ArrowDown',fair],['ArrowUp',games[0][1]],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
     }

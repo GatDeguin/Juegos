@@ -88,20 +88,26 @@ export function gap(x,y,s){
  }
  return d
 }
-export const span=tuck=>.993-.399*tuck
+export const armSweep=tuck=>.248+.78*tuck
+export const incidence=tuck=>.036-.022*tuck
+// Knuckle centre in the local armature. The glove sits 0.677 m from the shoulder.
+export const span=tuck=>.145+.887*cos(armSweep(tuck))-.051*sin(armSweep(tuck))
+export const handZ=tuck=>-.445+.887*sin(armSweep(tuck))+.051*cos(armSweep(tuck))
 // Envelope of the banking flyer. Sample swept centres at <= 55 mm, never wider than a fingertip.
 export function envelope(f){
- const a=span(f.tuck),roll=f.roll,c=cos(roll),r=sin(roll),p=f.pitch
+ const a=span(f.tuck),roll=f.roll,c=cos(roll),r=sin(roll),p=f.pitch+incidence(f.tuck)
+ const cp=cos(p),sp=sin(p),cy=cos(f.yaw),sy=sin(f.yaw)
  const out=[]
  const ball=(x,y,z,radius)=>{
-  const v=y*c-x*r
-  out.push([f.x+x*c+y*r,f.y+v*cos(p)-z*sin(p),f.s-z*cos(p)-v*sin(p),radius])
+  // Match the suit's YXZ rotation: bank, pitch, then heading.
+  const v=y*c-x*r,u=x*c+y*r,w=z*cp+v*sp
+  out.push([f.x+u*cy-w*sy,f.y+v*cp-z*sp,f.s-w*cy-u*sy,radius])
  }
  ball(0,.08,-.737,.16);ball(0,0,-.34,.253);ball(0,0,.034,.21)
  for(const j of [-1,1]){
   ball(j*.255,0,.53,.146);ball(j*.325,-.03,1.01,.12)
   ball(j*a*.56,.01,-.322+.19*f.tuck,.125)
-  ball(j*a,0,-.175+.39*f.tuck,.077)
+  ball(j*a,0,handZ(f.tuck),.077)
  }
  return out
 }
@@ -143,21 +149,32 @@ export function step(f,{turn=0,dive=0}){
   return
  }
  const last=envelope(f),oldS=f.s
- f.roll=approach(f.roll,.88*clamp(turn,-1,1),7,dt)
+ const v=f.speed,pressure=clamp((v/55)**2,.12,1.55)
+ f.roll=approach(f.roll,.88*clamp(turn,-1,1),5.1+1.9*pressure,dt)
  f.tuck=approach(f.tuck,clamp(dive),5.3,dt)
- const slope=grade(f.s),v=f.speed
- const lift=clamp((v-16)/37),drag=(.00087+.00019*Math.abs(f.roll)-.00015*f.tuck)*v*v
- // A damped arcade glide. Tucking trades up to 11 m of altitude for speed.
- const vertical=(-f.h*.89-f.fall*1.56+(lift-1)*2-10*f.tuck-1.44*f.roll**2)
- f.fall+=vertical*dt
+ const lift=clamp((v-16)/37),bank=1-cos(f.roll)
+ // The valley provides the trim glide path. Banking loses vertical lift.
+ // Reopening a loaded wing arrests a dive and trades speed back for height.
+ const flare=Math.max(0,f.tuck-clamp(dive))*pressure*blend(-f.h,1.4,5)
+ const accel=-.89*f.h-1.56*f.fall+2*(lift-1)-10*f.tuck-3.04*bank*pressure+6.4*flare
+ f.fall+=accel*dt
  f.h+=f.fall*dt
- const pitch=atan(slope+f.fall/Math.max(10,v))
- f.speed=clamp(v+(-9.81*sin(pitch)-drag+1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))*dt,5,79)
- f.vx=approach(f.vx,sin(f.roll)*(12+v*.106),3.55,dt)
- f.yaw=atan(f.vx/Math.max(13,v));f.pitch=approach(f.pitch,pitch,6,dt)
- f.s+=f.speed*cos(pitch)*cos(f.yaw)*dt
+ const drag=(.00087+.00042*bank-.00015*f.tuck+.00051*flare)*v*v
+ const slope=grade(f.s+.5*v*dt)
+ const sink=atan(slope+f.fall/Math.max(10,v))
+ f.speed=clamp(v+(-9.81*sin(sink)-drag+1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))*dt,5,79)
+ const authority=blend(v,5,30)*(1-.21*f.tuck)
+ f.vx=approach(f.vx,sin(f.roll)*(12+v*.106)*authority,2.9+.65*pressure,dt)
+ // Solve |velocity|² = vx² + ds² + (grade*ds + fall)² in the valley frame.
+ const along=Math.max(0,f.speed*f.speed-f.vx*f.vx)
+ const forward=(sqrt(Math.max(0,along*(1+slope*slope)-f.fall*f.fall))-slope*f.fall)/(1+slope*slope)
+ f.s+=forward*dt
  f.x+=f.vx*dt
- f.y=path(f.s)+f.h
+ const nextY=path(f.s)+f.h
+ f.yaw=Math.atan2(f.vx,forward)
+ const pitch=Math.atan2((nextY-f.y)/dt,hypot(forward,f.vx))
+ f.pitch=approach(f.pitch,pitch,6,dt)
+ f.y=nextY
  f.gap=sweep(last,envelope(f))
  f.fastest=Math.max(f.fastest,f.speed)
  if(f.gap<=0){
@@ -174,8 +191,30 @@ export function step(f,{turn=0,dive=0}){
  for(const s of routes[f.id].steps)if(f.s>=s)f.checkpoint=s
  if(f.s>=routes[f.id].end)f.done=true
 }
+// Use an analytic drag curve for the non-playable canopy phase. Preserve the
+// velocity at release. The risers load first, then the pilot swings underneath.
+export function deployment(f,t){
+ const load=blend(t,.06,1.46),swing=Math.max(0,t-.72)
+ const coast=.72*(1-Math.exp(-t/.72)),brake=Math.exp(-t/.72)
+ const forward=f.speed*cos(f.pitch)*cos(f.yaw),sink=f.speed*sin(f.pitch)
+ const pitch=lerp(f.pitch,1.51,load)+.23*sin(swing*5.7)*Math.exp(-swing*1.32)
+ return {...f,t:f.t+t,s:f.s+10*t+(forward-10)*coast,
+  x:f.x+f.speed*cos(f.pitch)*sin(f.yaw)*coast,
+  y:f.y-3.85*t+(sink+3.85)*coast,
+  speed:10+(f.speed-10)*brake,roll:f.roll*(1-load)+.054*load*sin(swing*2.63),
+  pitch,yaw:f.yaw*brake,tuck:lerp(f.tuck,1,blend(t,0,.96))}
+}
 export const frame=f=>({s:f.s,x:f.x,y:f.y,speed:f.speed,roll:f.roll,tuck:f.tuck,pitch:f.pitch,yaw:f.yaw,
  t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset})
+// Interpolate slow motion between simulation ticks. Keep cuts at checkpoint resets.
+const continuous=['s','x','y','speed','roll','tuck','pitch','yaw','t','gap']
+export function replaySample(frames,tick){
+ const i=Math.floor(tick),u=tick-i,a=frames[i],b=frames[i+1]
+ if(!a||!u||!b||a.pass!==b.pass||a.reset||b.reset)return a
+ const result={...a}
+ for(const k of continuous)result[k]=lerp(a[k],b[k],u)
+ return result
+}
 export const clock=t=>{
  const n=Math.floor(t*100+1e-6),two=x=>String(x).padStart(2,'0')
  return two(Math.floor(n/6000))+':'+two(Math.floor(n/100)%60)+'.'+two(n%100)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {horizon} from './horizon.js'
 import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
@@ -34,30 +35,13 @@ function place(scene,geometry,material,x=0,y=0,z=0){
  const mesh=new T.Mesh(geometry,material)
  mesh.position.set(x,y,z);scene.add(mesh);return mesh
 }
-function skyDome(scene,sky){
- const d=place(scene,new T.SphereGeometry(1300,56,32),new T.ShaderMaterial({
-  uniforms:{sky:{value:sky},lake:{value:0}},side:T.BackSide,depthWrite:false,
-  vertexShader:`varying vec3 viewDir;void main(){viewDir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`varying vec3 viewDir;uniform sampler2D sky;uniform float lake;
-  void main(){
-   vec3 d=normalize(viewDir);
-   float yaw=atan(d.x,-d.z); float u=mix(yaw*.48+.565, .5+.5*sin(yaw), smoothstep(.85,2.8,abs(yaw)));
-   u-=lake*.16;float v=asin(d.y)*.89+.714-.102*lake;
-   vec3 s=texture2D(sky,vec2(u,clamp(v,.003,.992))).rgb;
-   s=mix(s,vec3(.06,.21,.34),1.-smoothstep(-.12,.12,v));
-   s=mix(s,vec3(.05,.21,.52),smoothstep(.91,1.,v));
-   gl_FragColor=vec4(s,1.);
-   #include <colorspace_fragment>
-  }`
- }))
- d.renderOrder=-100;return d
-}
 function canyon(scene,maps,flow){
- const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow)
+ const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow),bed=stone(cliff,false,flow,true)
  const random=rng()
  const pieces=[]
  const add=(start,end,geo,mat)=>{
   const m=place(scene,geo,mat);pieces.push({start,end,m});m.receiveShadow=true
+  m.castShadow=true
   return m
  }
  const levels=[-355,-238,-180,-130,-94,-65,-44,-32,-23,-16,-12,-9,-6,-4,-2,0,2,4,6,9,12,16,21,27,35,46,58,76,110,161,233]
@@ -84,9 +68,10 @@ function canyon(scene,maps,flow){
     const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
     const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.21*cos(s*.09+y*.22)+random()*.19,.27,1.24)
-    const t=blue?(s*.031+sin(h*.064)*.24):s*.042
+    const warp=.11*sin(.14*s+.13*h)+.053*cos(.34*s-.18*h)
+    const t=blue?s*.031+sin(h*.064)*.24+warp*.53:s*.044+y*.009+warp
     const snow=iceTop*blend(y,11,25)
-    return [x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04,shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    return [x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
    })
    add(s0,s1,geo,blue?glacier:rock)
   }
@@ -95,7 +80,7 @@ function canyon(scene,maps,flow){
    const l=.19+random()*.25
    return [x,floor(s,x,b)-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
   })
-  add(s0,s1,geo,s0>=850&&s0<2050?glacier:rock)
+  add(s0,s1,geo,s0>=850&&s0<2050?glacier:bed)
  }
  function wave(s,j){return sin(s*.11+4*j)*.54+.21*cos(s*.7)+sin(s*.038+j)*.73}
  for(const [s,x,r,H] of needles){
@@ -123,8 +108,8 @@ function canyon(scene,maps,flow){
  })
  const crystal=stone(ice,true,flow);crystal.flatShading=true
  const gate=add(1640,1710,geo,crystal);gate.castShadow=true
- return f=>{
-  for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-64
+ return (f,reverse)=>{
+  for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-(reverse?285:64)
  }
 }
 function water(scene,ice){
@@ -149,13 +134,23 @@ function water(scene,ice){
  }
 }
 function forestLayer(scene,map){
- const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.54})
+ const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.5,transparent:true,forceSinglePass:true})
+ material.onBeforeCompile=shader=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   if(-mvPosition.z>247.)gl_Position=vec4(2.,2.,2.,1.);
+  `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+   #include <fog_fragment>
+   gl_FragColor.a*=1.-smoothstep(108.,220.,vFogDepth);
+  `)
+ }
  const rand=rng(775)
  const trees=forest.map(([s,x,l,y])=>[s,x,l,y])
  for(let i=0;i<4800;i++){
   const s=2610+rand()*1040,b=valley(s),j=i%2,d=j*2-1
   let x=b[j]+d*rand()*75,h=floor(s,x,b)
-  if(i%4===0)x=d*(7+rand()*13)
+  if(i%4===0){x=(i%8===4?1:-1)*(14+rand()*12);h=Math.min(floor(s,x,b),path(s)-14.5)}
   else h+=Math.abs(x-b[j])*(.18+rand()*.15)
   trees.push([s,x,4+rand()*8,h])
  }
@@ -170,15 +165,15 @@ function forestLayer(scene,map){
    p.updateMatrix();obj.setMatrixAt(i*2+k,p.matrix);obj.setColorAt(i*2+k,tint)
   }
  })
- scene.add(obj);return f=>obj.visible=f.s>2150&&f.s<3800
+ obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
 }
 export function terrain(scene,maps){
- const dome=skyDome(scene,maps[2])
+ const distant=horizon(scene,maps)
  const flow={value:V()}
  const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
  return (f,cam,motion)=>{
   const v=motion?f.speed/78:0
   flow.value.set(v*Math.tan(f.yaw),v*Math.tan(f.pitch),-v)
-  dome.material.uniforms.lake.value=blend(f.s,3000,3930);dome.position.copy(cam.position);fx(f,flow.value);draw(f);river(f);trees(f)
+  distant(f,cam);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
  }
 }

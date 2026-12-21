@@ -2,14 +2,15 @@ import * as T from 'three'
 
 // Preserve the real cliff silhouette and bump detail. The blue light travelling
 // through a fractured face is strongest in pale seams seen at grazing angles.
-export function stone(map,ice,flow){
+export function stone(map,ice,flow,bed=false){
  const mat=new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:ice?.26:.65,
   roughness:ice?.37:.57,color:ice?0x84eae1:0xbac1ce,side:T.DoubleSide,vertexColors:true,
   transparent:true,forceSinglePass:true,flatShading:false})
- mat.defines=ice?{GLACIER:1}:{}
+ mat.defines=ice?{GLACIER:1}:bed?{RIVERBED:1}:{}
  mat.onBeforeCompile=shader=>{
   shader.uniforms.airflow=flow
-  shader.fragmentShader='uniform vec3 airflow;\n'+shader.fragmentShader
+  shader.vertexShader='varying vec3 mineralPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n mineralPoint=position;')
+  shader.fragmentShader='uniform vec3 airflow; varying vec3 mineralPoint;\n'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec2 coord=vMapUv;
    // Project the distance flown during the exposure into the tangent UV field.
@@ -26,10 +27,14 @@ export function stone(map,ice,flow){
    vec2 crossSlope=length(shift)>length(dx)+length(dy)?axis:dy;
    vec3 base=textureGrad(map,coord,slope,crossSlope).rgb;
    vec3 grit=textureGrad(map,coord*4.723,slope*4.723,crossSlope*4.723).rgb;
+   vec2 joints=mat2(.62,-.81,.81,.62)*(mineralPoint.zy+.55*mineralPoint.xx)*.086;
+   vec3 strata=texture2D(map,joints).rgb;
    #ifdef GLACIER
-    diffuseColor.rgb*=base*(.45+grit*.94)*vec3(.83,1.14,.73);
+    diffuseColor.rgb*=base*(.4+grit*.92+.21*strata)*vec3(.83,1.14,.73);
    #else
-    diffuseColor.rgb*=base*(.72+grit*1.24);
+    diffuseColor.rgb*=base*(.6+grit*1.08+.97*strata);
+    float quartz=smoothstep(.42,.77,strata.g+.18*grit.g);
+    diffuseColor.rgb+=vec3(.087,.079,.071)*quartz;
    #endif
   `).replace('#include <opaque_fragment>',`
    vec3 eyeDir=normalize(vViewPosition);
@@ -43,7 +48,7 @@ export function stone(map,ice,flow){
    float backLight=smoothstep(-.53,.86,bounce.y);
    vec3 amber=vec3(1.,.56,.29);
    #ifdef GLACIER
-    float fissure=smoothstep(.094,.55,base.g+.22*grit.g);
+    float fissure=smoothstep(.12,.62,base.g+.22*grit.g+.11*strata.g);
     vec3 deep=vec3(.005,.055,.074);
     vec3 skyTint=mix(vec3(.018,.084,.16),vec3(.58,.84,.99),backLight);
     outgoingLight+=deep*(.35+base.b)+vec3(.035,.47,.54)*fissure*(.2+.68*edge);
@@ -55,11 +60,39 @@ export function stone(map,ice,flow){
     float wet=smoothstep(.06,.6,base.r+grit.r*.63);
     outgoingLight+=vec3(.006,.011,.025)+vec3(.09,.18,.34)*edge*(.28+wet);
     outgoingLight+=amber*(glint*(.1+wet)*1.55+ridge*wet*.21);
+    // Broken snow line at the high pass. Down-facing ledges stay bare.
+    float alpine=1.-smoothstep(610.,910.,-mineralPoint.z);
+    float cover=alpine*smoothstep(.36,.91,nWorld.y+.39*strata.r+.13*grit.r);
+    float exposed=smoothstep(.09,.98,dot(nWorld,normalize(vec3(-.76,.62,-.35))));
+    vec3 powder=mix(vec3(.18,.285,.43),vec3(.96,.78,.62),exposed)*(.48+.72*grit.r);
+    outgoingLight=mix(outgoingLight,powder,cover);
+    outgoingLight+=alpine*amber*.33*exposed*sunlit;
    #endif
    #include <opaque_fragment>
   `).replace('#include <fog_fragment>',`
    #include <fog_fragment>
-   gl_FragColor.a=1.-smoothstep(75.,245.,vFogDepth);
+   float reach=1.-smoothstep(75.,245.,vFogDepth);
+   float station=-mineralPoint.z;
+   float gorge=max(1.-smoothstep(150.,340.,station),smoothstep(2055.,2120.,station)*(1.-smoothstep(2380.,2660.,station)));
+   #ifndef RIVERBED
+    // Soften the meeting of the canyon wall and riverbed without fogging
+    // the rims into solid white silhouettes against the distant mountain.
+    float deepValley=smoothstep(.12,.58,normalize(vViewPosition).y)*gorge;
+    gl_FragColor.rgb*=1.-deepValley*vec3(.4,.31,.21);
+    gorge=deepValley;
+   #else
+    float bend=sin(station*.038)*.56+.35*cos(station*.093)+.1*sin(station*.28);
+    float width=10.8+5.8*sin(station*.047)+9.*grit.b;
+    float river=abs(mineralPoint.x-12.*bend-3.*base.r);
+    float bank=smoothstep(width*.77,width+.8,river);
+    vec3 current=mix(vec3(.087,.49,.55),vec3(.48,.83,.82),smoothstep(.08,.33,grit.g));
+    vec3 ravine=mix(vec3(.106,.161,.198),vec3(.38,.398,.41),base.r*1.8);
+    float braid=1.-smoothstep(1.,3.6,abs(river-width*1.45-6.*sin(.11*station)));
+    vec3 ground=mix(current,ravine*(.63+.97*grit.r),bank*(1.-.8*braid));
+    ground=mix(ground,vec3(.49,.64,.75),.72*smoothstep(9.,355.,vFogDepth));
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,ground,gorge);
+   #endif
+   gl_FragColor.a=mix(reach,1.-smoothstep(212.,413.,vFogDepth),gorge);
   `)
  }
  return mat

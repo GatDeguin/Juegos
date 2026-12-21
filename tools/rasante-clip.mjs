@@ -3,10 +3,12 @@ import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import {seed,dt,start} from '../src/rasante/flight.mjs'
 import {atTime} from '../src/rasante/ghost.mjs'
+import {run} from './rasante-flight.mjs'
+const tour=process.argv.includes('--tour')
 const duel=process.argv.includes('--duel')
 const revision=process.argv.includes('--rsi4')
-const replay=duel||revision||process.argv.includes('--replay')
-const folder=revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
+const replay=tour||duel||revision||process.argv.includes('--replay')
+const folder=tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
 const name=folder+'Rasante.mp4'
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
@@ -19,6 +21,11 @@ try{
  await p.waitForTimeout(500)
  if(replay){
   const capture=JSON.parse(fs.readFileSync(duel?'qa/rasante/rsi3/duelo.json':'informes/rasante/teclas.json'))
+  if(!duel){
+   const expected=JSON.parse(fs.readFileSync('informes/rasante/vuelo-rsi5.json'))
+   capture.f=expected.f
+   capture.inputs=capture.inputs.slice(0,expected.frames-1)
+  }
   if(duel)await p.evaluate(track=>window.rival=track,capture.inputs.map((_,i)=>atTime(capture.opponent,i*dt)))
   await p.evaluate(capture=>{
    const g=__flight,{history,f,inputs}=g.current
@@ -62,6 +69,11 @@ try{
    if(key)sync.push(data.length)
    if(desc)avc=Buffer.from(desc,'base64')
  })
+ if(tour){
+  const {frames,f}=run('valley')
+  if(!f.done||f.crashes)throw Error('Revisar recorrido completo')
+  await p.evaluate(frames=>{window.longRun=frames},frames)
+ }
  await p.evaluate(async()=>{
   const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
   window.writes=[]
@@ -85,11 +97,23 @@ try{
   await stillAt(1915,'chase','espejo')
   await stillAt(1930,'front','ras')
   const k=h.length-1441
+  // A 12 second cut of the long route. Keep 1:1 simulation speed within each shot.
+  const cuts=[[0,0,'pov'],[24,230,'chase'],[54,1576,'chase'],[100,1648,'pov'],
+   [131,1860,'chase'],[166,1906,'front'],[190,2090,'pov'],[221,3050,'chase'],[250,3968,'chase']]
+  const tour=window.longRun
+  const shots=tour&&cuts.map(([start,s,mode])=>({start,mode,index:tour.findIndex(a=>a.s>=s)}))
   let prev
   for(let i=0;i<360;i++){
-   const f=h[k+4*i]
-   const shot=__flight.highlight(f.s,i/30,true)
-   view.render(f,shot.mode,false,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
+   let shot
+   if(tour){
+    shot=shots.findLast(a=>a.start<=i)
+    const index=shot.index+(i-shot.start)*4,last=tour.length-1
+    view.render(tour[Math.min(index,last)],shot.mode,false,Math.max(0,index-last)*__flight.dt)
+   }else{
+    const f=h[k+4*i]
+    shot=__flight.highlight(f.s,i/30,true)
+    view.render(f,shot.mode,false,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
+   }
    const frame=new VideoFrame(world,{timestamp:Math.round(i*1e6/30),duration:33333})
    enc.encode(frame,{keyFrame:i%60===0||shot.mode!==prev})
    frame.close()

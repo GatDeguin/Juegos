@@ -1,4 +1,4 @@
-import {start,step,frame,retry,sector,names,clamp,routes,dt,clock} from './flight.mjs'
+import {start,step,frame,replaySample,retry,sector,names,clamp,routes,dt,clock} from './flight.mjs'
 import {guide,Pass,records} from './coach.mjs'
 import {ghosts,atTime,split} from './ghost.mjs'
 import {highlight} from './highlight.mjs'
@@ -174,7 +174,7 @@ function replayFrame(a){
  view.render(a,replay.mode,stable,0,replay)
 }
 function savePhoto(){
- const a=history[Math.floor(replay.at)]
+ const a=replaySample(history,replay.at)
  if(!a)return
  replay.running=false
  replayFrame(a)
@@ -204,7 +204,7 @@ function review(){
 function updateReplay(delta){
  if(replay.running)replay.at+=delta*replay.rate/dt
  if(replay.at>=history.length-1){replay.at=history.length-1;replay.running=false}
- const a=history[Math.floor(replay.at)]
+ const a=replaySample(history,replay.at)
  if(replay.cut){
   const t=(replay.at-replay.from)*dt
   Object.assign(replay,highlight(a.s,t,replay.arch))
@@ -421,7 +421,7 @@ function animate(now){
  if(web)camera.pump(now)
  if(state==='canopy'){
   canopyTime+=delta
-  view.render(f,'chase',true,canopyTime)
+  view.render(f,'chase',stable,canopyTime)
   if(canopyTime>3.6)finish()
   return
  }

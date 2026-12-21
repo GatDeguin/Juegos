@@ -1,6 +1,6 @@
 # Arte de Desnivel
 
-La propuesta original conserva la dirección de arte y los prompts de las veinte imágenes conceptuales. La portada (`home.webp` y `docs/desnivel.webp`), el mapa (`map.webp`), la guía (`poses.webp`) y la meta (`finish.webp`) usan el arte base de las tomas 01, 02, 04 y 20, respectivamente. Las imágenes están comprimidas en WebP.
+La [propuesta original](../../propuestas/desnivel/Prompt.md) conserva la dirección de arte y los prompts de las veinte imágenes conceptuales. La portada (`home.webp` y `docs/desnivel.webp`), el mapa (`map.webp`), la guía (`poses.webp`) y la meta (`finish.webp`) usan el arte base de las tomas 01, 02, 04 y 20, respectivamente. Las imágenes están comprimidas en WebP.
 
 La bicicleta, el ciclista, el circuito, las casas, los puentes y el tranvía son geometría 3D construida en `city.js` y `bike.js`. La madera, las tejas, los indicadores y el reloj se dibujan en Canvas. La interfaz y las cifras de la carrera se generan con HTML y CSS. Three.js renderiza la partida y la repetición.
 

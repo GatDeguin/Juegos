@@ -309,10 +309,7 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
 html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}
 html.still nav a{transform:none}
 html.still .glint{opacity:0}
-nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);background-size:cover;background-position:50% 30%}
-@media(min-aspect-ratio:6/5) and (orientation:landscape){
- [data-style=orbit] nav a[data-snow] .art{height:118%;background-position:50% 25%}
-}
+nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);background-size:cover;background-position:86% 50%}
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
  html:not([data-style=orbit]) nav{grid-template-columns:repeat(10,minmax(0,1fr))}
  html:not([data-style=orbit]) nav a{grid-column:span 2;aspect-ratio:1.14}
@@ -323,26 +320,19 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
  [data-style=orbit] nav{grid-template-rows:repeat(5,1fr)}
  [data-style=orbit] nav a{aspect-ratio:3.55}
  [data-style=orbit] nav a:nth-child(odd):last-child{grid-column:1/-1;aspect-ratio:auto}
+ [data-style=orbit] nav a[data-bike] .art{height:118%;background-position:90% 22%}
 }
 @media(max-height:600px) and (orientation:landscape){
  html:not([data-style=orbit]) nav a{aspect-ratio:1.32}
  [data-style=orbit] nav a{aspect-ratio:4.15}
 }
+nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);background-size:cover;background-position:50% 30%}
+@media(min-aspect-ratio:6/5) and (orientation:landscape){
+ [data-style=orbit] nav a[data-snow] .art{height:118%;background-position:50% 25%}
+}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 
 nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp);background-size:cover;background-position:48% 62%}
-nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);background-size:cover;background-position:86% 50%}
- [data-style=orbit] nav a[data-bike] .art{height:118%;background-position:90% 22%}
-@media(min-aspect-ratio:6/5) and (orientation:landscape){
- html:not([data-style=orbit]) nav:has(a:nth-child(11)){grid-template-columns:repeat(12,minmax(0,1fr))}
- html:not([data-style=orbit]) nav a:first-child:nth-last-child(11){grid-column:2/span 2}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) h2{font-size:min(1.72vw,2.78svh,40px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) a:nth-child(7) h2{font-size:min(1.45vw,2.36svh,34px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) .copy p{font-size:min(.75vw,1.26svh,18px)}
- [data-style=orbit] nav:has(a:nth-child(11)){grid-template-rows:repeat(6,1fr)}
- [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
- [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
-}
 nav a[data-surf] .art,#spot[data-surf] .art{background-image:url(brava.webp);background-size:cover;background-position:58% 40%}
 /* Stills captured in the same instant of the ride. Keep the illustrated cover at rest. */
 @keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
@@ -355,6 +345,16 @@ html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike]) .art::after
 html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{background-image:url(brava-pov.webp);animation-delay:4.35s}
 :is(nav a,#spot)[data-bike] .art::before{background-image:url(desnivel-salto.webp)}
 html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image:url(desnivel-pov.webp);animation-delay:4.35s}
+@media(min-aspect-ratio:6/5) and (orientation:landscape){
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)){grid-template-columns:repeat(12,minmax(0,1fr))}
+ html:not([data-style=orbit]) nav a:first-child:nth-last-child(11){grid-column:2/span 2}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) h2{font-size:min(1.72vw,2.78svh,40px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) a:nth-child(7) h2{font-size:min(1.45vw,2.36svh,34px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(11)) .copy p{font-size:min(.75vw,1.26svh,18px)}
+ [data-style=orbit] nav:has(a:nth-child(11)){grid-template-rows:repeat(6,1fr)}
+ [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
+ [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
+}
 </style>
 </head>
 <body>
@@ -471,28 +471,28 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
    <div class="copy"><h2>Esgrima</h2><p>Florete <span>•</span> 3 dificultades</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="FILO.html" data-snow style="--tone:#6ef1ff;--i:8" data-story="Tallá tu línea en la nieve, cruzá el glaciar y llegá bajo la aurora austral.">
+  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:8" data-story="Practicá el salto sobre el tranvía, corré por Praga y guardá el clip.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">09</span>
-   <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
-   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
-  </a>
-  <a href="Rasante.html" data-wings style="--tone:#ffce23;--i:9" data-story="Abrí los brazos, atravesá el Ojo de Hielo y planeá sobre el bosque hasta el lago.">
-   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
-   <span class="num" aria-hidden="true">10</span>
-   <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
-   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
-  </a>
-  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:10" data-story="Practicá el salto sobre el tranvía, corré por Praga y guardá el clip.">
-   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
-   <span class="num" aria-hidden="true">11</span>
    <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Brava.html" data-surf style="--tone:#ff7454;--i:11" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
+  <a href="FILO.html" data-snow style="--tone:#6ef1ff;--i:9" data-story="Tallá tu línea en la nieve, cruzá el glaciar y llegá bajo la aurora austral.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">10</span>
+   <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Brava.html" data-surf style="--tone:#ff7454;--i:10" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">11</span>
+   <div class="copy"><h2>BRAVA</h2><p>Surf <span>•</span> Punta Aguja</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Rasante.html" data-wings style="--tone:#ffce23;--i:11" data-story="Abrí los brazos, atravesá el Ojo de Hielo y planeá sobre el bosque hasta el lago.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">12</span>
-   <div class="copy"><h2>BRAVA</h2><p>Surf <span>•</span> Punta Aguja</p></div>
+   <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
  </nav>
@@ -593,10 +593,10 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- spot.toggleAttribute('data-bike',card.hasAttribute('data-bike'))
- spot.toggleAttribute('data-surf',card.hasAttribute('data-surf'))
  spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
+ spot.toggleAttribute('data-surf',card.hasAttribute('data-surf'))
  spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
+ spot.toggleAttribute('data-bike',card.hasAttribute('data-bike'))
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
  $('#meta').textContent=card.querySelector('p').textContent
  spot.querySelector('p').textContent=card.dataset.story
@@ -787,15 +787,15 @@ function signature(){
    }
    line(-1.55*r,0,0,0,accent,2);line(-.81*r,-1.42*r,.81*r,-1.42*r,accent,2)
    b.restore()
-  }else if(cards[game].hasAttribute('data-surf')){
-   for(let i=0;i<72;i++){
-    const k=i/71,arc=k*Math.PI*1.56+.48
-    const ripple=Math.sin(11*i+5*t)*.035
-    dot(w*(.53+(.31+ripple)*Math.sin(arc)*t),h*(.58+(.41+ripple)*Math.cos(arc)*t),1+2*(1-t),i%4?'#95ffef':'#fff2d9')
-   }
   }else if(cards[game].hasAttribute('data-wings')){
    b.save();b.translate(w*(.14+.72*t),h*(.1+.55*t));b.rotate(.18+.32*Math.sin(t*6));b.fillStyle=accent
    b.beginPath();b.moveTo(-w*.16,0);b.lineTo(0,w*.065);b.lineTo(w*.16,0);b.lineTo(0,w*.155);b.fill();b.restore()
+  }else if(cards[index].hasAttribute('data-surf')){
+    for(let i=0;i<72;i++){
+     const k=i/71,arc=k*Math.PI*1.56+.48
+     const ripple=Math.sin(11*i+5*t)*.035
+     dot(w*(.53+(.31+ripple)*Math.sin(arc)*t),h*(.58+(.41+ripple)*Math.cos(arc)*t),1+2*(1-t),i%4?'#95ffef':'#fff2d9')
+    }
   }else if(cards[index].hasAttribute('data-snow')){
    for(let i=0;i<64;i++){
     const u=(i*13%63)/63,f=.3+.7*(Math.sin(i*3.71)*.5+.5)

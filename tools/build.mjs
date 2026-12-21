@@ -7,11 +7,11 @@ import vm from 'node:vm'
 import {buildTennis} from './tenis.mjs'
 import {buildFreeKick} from './tiro-libre.mjs'
 import {buildGolf} from './golf.mjs'
-import {buildDesnivel} from './desnivel.mjs'
-import {buildBrava} from './brava.mjs'
 import {buildRasante} from './rasante.mjs'
+import {buildBrava} from './brava.mjs'
 import {buildFilo} from './filo.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
+import {buildDesnivel,localMenu} from './desnivel.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
@@ -44,21 +44,7 @@ const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
 if(portable){
-  const menu=read('docs/index.html')
-    .replace('href="Desnivel.html"','href="Desnivel-Offline.html"')
-    .replace('href="Brava.html"','href="Brava-Offline.html"')
-    .replace('href="Rasante.html"','href="Rasante-Offline.html"')
-    .replace('href="FILO.html"','href="FILO-Offline.html"')
-    .replace('href="Tenis.html"','href="Tenis-Offline.html"')
-    .replace('href="Golf.html"','href="Golf-Offline.html"')
-    .replace('href="Feria_Nocturna.html"','href="Feria-Nocturna-Offline.html"')
-    .replace('href="esgrima.html"','href="Esgrima-Offline.html"')
-    .replace('href="tiro-libre.html"','href="Tiro-Libre-Offline.html"')
-    .replace(/[\w-]+\.(?:jpg|webp|woff2)/g,file=>{
-    const mime=file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':'font/woff2'
-    return 'data:'+mime+';base64,'+fs.readFileSync('docs/'+file).toString('base64')
-  })
-  fs.writeFileSync('Jugar.html',menu)
+  fs.writeFileSync('Jugar.html',localMenu().replace('href="FILO.html"','href="FILO-Offline.html"'))
   for(const f of ['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/hand.task','models/face.task','models/pose.task']){
     pack[f]=gzipSync(fs.readFileSync('docs/'+f),{level:7}).toString('base64')
   }
@@ -81,9 +67,9 @@ buildFreeKick({modules,esbuild,pack})
 buildGolf(portable,esbuild)
 buildArcade({modules,pack})
 buildFilo({esbuild,modules,pack})
-buildRasante({esbuild,modules,pack})
 buildBrava({esbuild,modules,pack})
-buildDesnivel({esbuild,modules,pack})
+buildRasante({esbuild,modules,pack})
+buildDesnivel({modules,esbuild,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code

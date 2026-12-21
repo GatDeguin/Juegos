@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {wake} from './wake.js'
+import {armSweep,incidence} from './flight.mjs'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const {cos,sin,PI}=Math
@@ -111,7 +112,8 @@ function wing(root,j){
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
  const m=mesh(root,geo,material);m.frustumCulled=false
- return (tuck,time)=>{
+ return (tuck,time,deploy)=>{
+  m.scale.x=1-.49*deploy
   for(let r=0,i=0;r<=ny;r++)for(let c=0;c<=nx;c++,i++){
    const u=c/nx,v=r/ny
    const lead=-.429+.208*u+.395*u*tuck,end=.77-.969*Math.sqrt(u)+.41*u*tuck
@@ -126,6 +128,7 @@ function wing(root,j){
 export function makePilot(scene,cam,env){
  const root=group(scene),body=group(root),helmet=group(body,0,.169,-.736)
  panels(body,gold,[[-.66,0,0,.09,.08],[-.53,0,.014,.213,.129],[-.4,0,.014,.254,.151],[-.21,0,0,.22,.138],[0,0,0,.165,.126],[.14,0,0,.185,.139],[.23,0,0,.12,.081]])
+ oval(body,carbon,0,.043,-.612,.13,.117,.129)
  box(body,boot,0,.148,-.19,.347,.167,.658,.081)
  box(body,trim,0,.229,-.214,.302,.046,.471,.019)
  box(body,boot,0,.244,-.175,.28,.026,.266,.01)
@@ -133,6 +136,10 @@ export function makePilot(scene,cam,env){
  // Reflective harness piping, stitched seams and side buckles.
  for(const side of [-1,1]){
   box(body,trim,.118*side,.246,-.185,.024,.021,.375,.005)
+  box(body,carbon,.108*side,.22,.059,.033,.034,.216,.008).rotation.y=-.43*side
+  box(body,yellow,.095*side,.245,.078,.01,.01,.073,.004).rotation.y=-.43*side
+  for(let k=0;k<3;k++)box(body,carbon,.148*side,.189,-.32+.115*k,.038,.052,.022,.004)
+  box(body,trim,.178*side,.071,-.23,.047,.171,.078,.012).rotation.z=.32*side
   box(body,yellow,.119*side,.259,-.185,.008,.004,.27,.002)
   box(body,carbon,.102*side,.252,-.02,.061,.019,.064,.005)
   box(body,trim,.102*side,.263,-.019,.035,.009,.031,.003)
@@ -140,9 +147,27 @@ export function makePilot(scene,cam,env){
  }
  for(let i=0;i<4;i++)box(body,i===1?yellow:white,0,.261,-.39+i*.015,.086-i*.018,.004,.006,.002)
  oval(helmet,carbon,0,0,0,.159,.166,.179)
- const visor=paint(0xffa03a,.128,.42)
- visor.envMap=env;visor.envMapIntensity=1.5
- oval(helmet,visor,0,.012,-.096,.15,.119,.115)
+ for(const sign of [-1,1]){
+  box(helmet,trim,.059*sign,.097,.12,.041,.021,.064,.009).rotation.x=-.66
+  box(helmet,boot,.059*sign,.106,.121,.025,.015,.042,.004).rotation.x=-.66
+  box(helmet,yellow,.094*sign,.013,.132,.045,.012,.021,.004).rotation.y=.7*sign
+ }
+ oval(helmet,boot,0,.008,-.09,.155,.125,.123)
+ const visor=paint(0x9e521e,.19,.51)
+ if(env){
+  visor.onBeforeCompile=shader=>{
+   shader.uniforms.summit={value:env}
+   shader.fragmentShader='uniform sampler2D summit;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 eye=normalize(vViewPosition);
+    vec3 reflected=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+    vec3 sky=texture2D(summit,vec2(.53-.39*reflected.x,.54+.44*reflected.y)).rgb;
+    float edge=pow(1.-abs(dot(normal,eye)),2.);
+    outgoingLight=vec3(.028,.012,.004)+sky*vec3(1.29,.81,.51)+.24*outgoingLight+edge*vec3(.48,.18,.023);
+    #include <opaque_fragment>
+   `)
+  }
+ }
+ oval(helmet,visor,0,.012,-.106,.152,.115,.117)
  oval(helmet,yellow,0,.004,.001,.022,.166,.18)
  box(helmet,carbon,0,-.074,-.152,.212,.059,.076,.027)
  const wings=[],arms=[],pov=[],trails=[],hand=V()
@@ -159,6 +184,8 @@ export function makePilot(scene,cam,env){
   foot.rotation.y=.145
   box(foot,boot,0,-.047,.028,.142,.235,.162,.048)
   box(foot,trim,0,-.045,.105,.15,.257,.044,.021)
+  for(let k=0;k<3;k++)box(foot,trim,0,.023-k*.037,-.054,.13,.017,.028,.006)
+  for(const side of [-1,1])box(foot,yellow,.071*side,-.04,.07,.008,.165,.013,.004).rotation.x=.18
   for(let i=0;i<6;i++)for(const side of [-1,1])
    box(foot,boot,.033*side,.051-i*.039,.13,.055,.027,.014,.004).rotation.z=.26*side
   box(foot,yellow,0,-.043,.133,.012,.04,.007,.003)
@@ -179,21 +206,22 @@ export function makePilot(scene,cam,env){
  }
  tail.computeVertexNormals();const fabric=ripstop(gold.clone(),7);fabric.side=T.DoubleSide;mesh(body,tail,fabric)
  batch(body);batch(helmet)
- return (f,mode)=>{
+ if(cam)root.traverse(part=>{if(part.isMesh&&!part.material.transparent){part.castShadow=true;part.receiveShadow=true}})
+ return (f,mode,deploy=0)=>{
   root.visible=mode!=='pov'&&mode!=='boots'
   root.position.set(f.x,f.y,-f.s)
-  root.rotation.set(f.pitch+.036,-f.yaw,-f.roll,'YXZ')
+  root.rotation.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
   helmet.rotation.set(.14,-f.roll*.24,f.roll*.41)
   for(let k=0;k<2;k++){
    const j=k*2-1
-   arms[k].rotation.y=-.248-.78*f.tuck
-   wings[k](f.tuck,f.t)
+   arms[k].rotation.y=-armSweep(f.tuck)*(1-deploy)+.86*deploy
+   wings[k](f.tuck,f.t,deploy)
    if(!cam)continue
-   if(root.visible){
+   if(root.visible&&deploy<.08){
     hand.set(.806,0,.096).applyQuaternion(arms[k].quaternion)
     hand.x=j*(.145+hand.x);hand.z-=.445
     trails[k](f,hand)
-   }
+   }else if(deploy)trails[k]({...f,speed:0},hand)
    const a=pov[k];a.visible=mode==='pov'
    if(a.visible){
     const half=Math.tan(cam.fov*Math.PI/360)
@@ -209,54 +237,106 @@ export function makePilot(scene,cam,env){
 export function equipment(scene,rock){
  const canopy=group(scene),silk=gold.clone()
  silk.side=T.DoubleSide
- const span=8.5
- function cell(index){
-  const g=new T.PlaneGeometry(1,1,12,14),p=g.attributes.position
-  for(let i=0;i<p.count;i++){
-   const u=p.getX(i)+.5,v=p.getY(i)+.5
-   const x=((index+u)/16-.5)*span,z=(v-.5)*2.7
-   p.setXYZ(i,x,5.62-.068*x*x-.235*z*z+.115*sin(u*PI),z)
+ const span=8.5,lines=[],tape=carbon.clone()
+ tape.side=T.DoubleSide
+ // Ram-air cells share the arched span. A rounded leading edge joins the
+ // upper and lower skins and both surfaces taper to the trailing seam.
+ const profile=(u,v,layer,i)=>{
+  const x=((i+u)/16-.5)*span
+  const chord=2.57-.035*x*x,z=(v-.5)*chord
+  const height=Math.sqrt(Math.max(0,1-(v*2-1)**2))*(1.34-.83*v)
+  const y=5.63-.075*x*x+.20*Math.sin(PI*v)-.16*v
+  return V(x,y+layer*height*(.178+.114*sin(PI*u)),z)
+ }
+ for(let i=0;i<16;i++){
+  const cloth=i===1||i===3?tape:silk
+  const geo=new T.PlaneGeometry(1,1,8,32),p=geo.attributes.position
+  for(let k=0;k<p.count;k++){
+   const u=p.getX(k)+.5,a=(.5-p.getY(k))*2*PI
+   const point=profile(u,.5-.5*cos(a),a<PI?1:-1,i)
+   p.setXYZ(k,point.x,point.y,point.z)
   }
-  g.computeVertexNormals()
-  const m=index===1||index===3?carbon.clone():silk
-  m.side=T.DoubleSide
-  mesh(canopy,g,m)
-  const lip=new T.Mesh(new T.BoxGeometry(.525,.18,.29),m)
-  const x=((index+.5)/16-.5)*span
-  lip.position.set(x,5.11-.068*x*x,1.27);lip.rotation.z=-.136*x
-  canopy.add(lip)
-  for(const z of [-1.14,1.12]){
-   const start=V(Math.sign(x)*.19,.31,0),end=V(x,5.31-.068*x*x,z)
-   const line=new T.Line(new T.BufferGeometry().setFromPoints([start,end]),new T.LineBasicMaterial({color:0xece1d1,transparent:true,opacity:.7}))
-   canopy.add(line)
+  geo.computeVertexNormals()
+  mesh(canopy,geo,cloth)
+  for(const u of i===15?[0,1]:[0]){
+   const rib=new T.PlaneGeometry(1,1,16,1),pos=rib.attributes.position
+   for(let k=0;k<pos.count;k++){
+    const point=profile(u,.5-.5*cos(PI*(pos.getX(k)+.5)),2*pos.getY(k),i)
+    pos.setXYZ(k,point.x,point.y,point.z)
+   }
+   rib.computeVertexNormals();mesh(canopy,rib,cloth)
+  }
+  if(i%2===0||i===15){
+   const j=i<8?-1:1
+   for(const v of [.24,.76]){
+    const end=profile(.5,v,-1,i),join=V(.26*j+end.x*.1,1.48,(v-.5)*.91)
+    lines.push(V(.18*j,.39,.04),join,join,end)
+   }
   }
  }
- for(let i=0;i<16;i++)cell(i)
+ batch(canopy)
+ const webbing=new T.BufferGeometry().setFromPoints(lines)
+ const cords=new T.LineSegments(webbing,new T.LineBasicMaterial({color:0xffead4,transparent:true,opacity:.68}))
+ cords.frustumCulled=false
+ scene.add(cords)
+ const harness=new T.Euler(),anchor=V(),end=V(),joint=V()
  const ledge=group(scene)
- const stone=new T.MeshStandardMaterial({map:rock})
- const block=box(ledge,stone,0,-1.45,2.45,10,2.74,5.2,.2)
- block.rotation.y=.07
+ const stone=new T.MeshStandardMaterial({map:rock,bumpMap:rock,bumpScale:.53,vertexColors:true,roughness:.83,side:T.DoubleSide})
+ const shelf=new T.PlaneGeometry(11,6,72,28)
+ const p=shelf.attributes.position,tint=[]
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=3-p.getY(i)
+  const relief=sin(x*7+z*2.67)+.65*cos(x*14-z*8)+.31*sin(x*23+z*9)
+  const r=Math.min(1,Math.abs(x)*.8)
+  const l=.5+.18*relief+.14*sin(z*21)
+  tint.push(l*.96,l,l*1.11)
+  p.setXYZ(i,x,-.062+.12*r*relief-(z<.01?.63:0),z-.42+r*.14*relief)
+  shelf.attributes.uv.setXY(i,x*.33,z*.4)
+ }
+ shelf.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ shelf.computeVertexNormals();mesh(ledge,shelf,stone)
  const boots=group(scene)
  for(const j of [-1,1]){
-  const limb=group(boots,.235*j,0,.11)
-  limb.rotation.y=-j*.17
-  box(limb,boot,0,.04,0,.171,.16,.35,.045)
-  box(limb,trim,0,.007,0,.185,.068,.364)
-  for(let k=0;k<4;k++)box(limb,carbon,0,.123,-.125+.025*k,.133,.01,.012)
-  panels(limb,boot,[[.014,0,.143,.075,.085],[.075,0,.269,.101,.076],[.119,0,.31,.108,.079]])
-  panels(limb,gold,[[.092,0,.29,.104,.094],[.174,0,.46,.12,.11],[.245,0,.79,.135,.15],[.33,0,1.06,.142,.163]])
-  panels(limb,carbon,[[.177,0,.45,.128,.12],[.202,0,.54,.135,.135]])
-  panels(limb,carbon,[[.196,0,.569,.138,.126],[.216,0,.615,.136,.133]])
-  box(limb,trim,0,.664,.175,.171,.255,.084,.038).rotation.x=.23
-  box(limb,yellow,0,.135,-.069,.053,.009,.015,0)
+  const limb=group(boots,.207*j,0,.008)
+  limb.rotation.y=-j*.14
+  box(limb,boot,0,.044,0,.153,.142,.333,.045)
+  box(limb,trim,0,-.008,0,.166,.053,.349,.016)
+  box(limb,carbon,0,.055,-.11,.149,.092,.127,.034)
+  for(let k=0;k<4;k++)box(limb,k===2?yellow:trim,0,.113,-.108+.028*k,.114,.012,.014,.004)
+  const shin=group(limb,0,0,.07)
+  shin.rotation.x=-PI/2
+  panels(shin,boot,[[.05,0,0,.071,.073],[.14,0,0,.074,.076],[.22,0,.01,.077,.071]])
+  panels(shin,gold,[[.19,0,.01,.083,.089],[.36,0,-.012,.09,.097],[.55,0,-.032,.104,.108],[.62,0,-.043,.105,.105],[.76,0,-.14,.113,.126],[1.1,0,-.45,.13,.133]])
+  for(const z of [.29,.37])panels(shin,carbon,[[z,0,-.01,.099,.108],[z+.035,0,-.012,.101,.11]])
+  box(limb,carbon,0,.585,.035,.175,.188,.117,.041).rotation.x=.19
+  box(limb,trim,0,.59,-.012,.123,.139,.063,.027)
+  batch(limb)
  }
  return (f,launch,pov,q)=>{
   ledge.visible=launch&&pov;boots.visible=launch&&pov
-  canopy.visible=q>0
+  cords.visible=canopy.visible=q>0
   if(q>0){
-   canopy.position.set(f.x,f.y,-f.s)
-   canopy.scale.set(.11+.89*q,.15+.85*q,.36+.64*q)
-   canopy.rotation.x=.35*(1-q);canopy.rotation.z=.06*sin(f.t*2)
+   // The bag lifts out of the pack before the span opens. Anchor both
+   // risers to the shoulders, independently of the inflating cell geometry.
+   const lift=.066+.934*Math.pow(q,.77)
+   const trail=.59*sin(PI*q)-.12*(1-q)
+   canopy.position.set(f.x,f.y,-f.s+trail)
+   canopy.scale.set(.02+.98*q,lift,.044+.956*q)
+   canopy.rotation.x=.15*(1-q);canopy.rotation.z=-f.roll*.8
+   cords.position.set(f.x,f.y,-f.s)
+   harness.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
+   const points=webbing.attributes.position
+   for(let i=0;i<lines.length;i+=4){
+    anchor.set(lines[i].x,.141,-.41).applyEuler(harness)
+    end.copy(lines[i+3]).multiply(canopy.scale).applyQuaternion(canopy.quaternion)
+    end.z+=trail
+    joint.copy(anchor).lerp(end,.23)
+    joint.x+=q*(lines[i+1].x-.23*end.x-.77*anchor.x)
+    points.setXYZ(i,anchor.x,anchor.y,anchor.z)
+    for(let k=1;k<=2;k++)points.setXYZ(i+k,joint.x,joint.y,joint.z)
+    points.setXYZ(i+3,end.x,end.y,end.z)
+   }
+   points.needsUpdate=true
   }
  }
 }

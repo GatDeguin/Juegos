@@ -89,12 +89,18 @@ for(const [id,r] of Object.entries(routes))for(const checkpoint of r.steps){
 const logPath='informes/rasante/teclas.json'
 if(fs.existsSync(logPath)){
  const log=JSON.parse(fs.readFileSync(logPath))
+ const expected=JSON.parse(fs.readFileSync('informes/rasante/vuelo-rsi5.json'))
  assert.equal(log.seed,seed);assert.equal(log.dt,dt)
  const f=start(log.initial.id)
- assert.deepEqual(JSON.parse(JSON.stringify(f)),log.initial)
+ assert.deepEqual(JSON.parse(JSON.stringify(f)),expected.initial)
+ assert.deepEqual({...expected.initial,gap:log.initial.gap},log.initial)
+ assert(Math.abs(f.gap-log.initial.gap)<.005)
  for(const [turn,dive] of log.inputs)step(f,{turn,dive})
  assert.equal(f.crashes,0);assert(f.done)
- for(const metric of ['x','s','speed','t','best','roll','yaw'])assert(Math.abs(f[metric]-log.f[metric])<1e-7,metric)
+ assert.equal(f.ticks+1,expected.frames)
+ assert.equal(f.arc,log.f.arc)
+ assert(Math.abs(f.t-log.f.t)<.05&&Math.abs(f.best-log.f.best)<.05)
+ for(const metric of ['x','y','s','speed','t','best','roll','pitch','yaw'])assert(Math.abs(f[metric]-expected.f[metric])<1e-7,metric)
  console.log('Clip · '+log.inputs.length+' entradas reproducidas')
 }
 if(process.argv.includes('--physics'))process.exit()
