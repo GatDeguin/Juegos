@@ -17,15 +17,20 @@ export function createView(canvas,assets){
  sun.shadow.normalBias=.018;sun.shadow.bias=-.00027;sun.shadow.camera.updateProjectionMatrix()
  const fog=new T.FogExp2(0xc1d4e6,.011);scene.fog=fog
  const tex={},loader=new T.TextureLoader()
- const ready=Promise.all(['alba','noche','material','lenga','tela','meta','pliegues','rama'].map(n=>new Promise((resolve,reject)=>{
+ const loaded=Promise.all(['alba','noche','material','lenga','tela','meta','pliegues','rama'].map(n=>new Promise((resolve,reject)=>{
   tex[n]=loader.load(assets[n],resolve,undefined,reject)
   tex[n].colorSpace=T.SRGBColorSpace
  })))
  const env=tex.alba.clone();env.mapping=T.EquirectangularReflectionMapping
- ready.then(()=>{env.image=tex.alba.image;env.needsUpdate=true})
  tex.tela.colorSpace=T.NoColorSpace
  tex.pliegues.colorSpace=T.NoColorSpace;tex.pliegues.anisotropy=4
  const a=rider(scene,env,tex.tela,tex.pliegues),m=surfaces(scene,tex),trail=makeLandscape(scene,m,tex),fx=powder(scene)
+ // Upload distant scenery while the equipment screen loads, before the first descent.
+ // Otherwise entering the forest or the last 200 m can trigger a large texture transfer.
+ const ready=loaded.then(()=>{
+  env.image=tex.alba.image;env.needsUpdate=true
+  for(const map of [tex.lenga,tex.rama,tex.meta,trail.finishMap])r.initTexture(map)
+ })
  // A condor crossing the sun casts a moving silhouette near the cave exit.
  const bird=new T.Group(),wings=[]
  scene.add(bird)
@@ -82,7 +87,7 @@ export function createView(canvas,assets){
   fog.density=0;r.render(scene,camera)
  }
  const iceLight=new T.Color(0x68c3ff),iceFog=new T.Color(0x4192bc)
- let crowdShadows
+ let programShadows
  function draw(c,s,o,mode,history,at,orbit=0){
   const low=o.quality==='eco',u=m.data
   if(last!==c){
@@ -99,8 +104,9 @@ export function createView(canvas,assets){
   a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin,air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
   a.pose({...s,slide:slideAmount(c,s),finish:c.length-2},side)
   trail.update(c,s,low)
-  if(crowdShadows!==r.shadowMap.enabled){
-   crowdShadows=r.shadowMap.enabled
+  if(programShadows!==r.shadowMap.enabled){
+   programShadows=r.shadowMap.enabled
+   r.compileAsync(trail.programs,camera,scene)
    r.compileAsync(trail.spectators,camera,scene)
   }
   shadow.visible=false

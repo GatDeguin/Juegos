@@ -336,5 +336,11 @@ export function makeLandscape(scene,m,tex){
   }
   for(const [key,g] of parts)g.visible=key>=pos-40&&key<=pos+visible
  }
- return {update,clear,spectators:stands.crowd}
+ // The distant course uses shader variants which may not appear at the starting gate.
+ // Compile matching instanced meshes without adding placeholders to the scene.
+ const programs=new T.Group()
+ for(const [shape,mat] of [[plane,finish],[plane,lodge],[twig,leaves],[pole,m.bark],[cube,m.rock],[cube,bright],[pole,gold]]){
+  programs.add(new T.InstancedMesh(shape,mat,1))
+ }
+ return {update,clear,spectators:stands.crowd,finishMap:finish.map,programs}
 }
