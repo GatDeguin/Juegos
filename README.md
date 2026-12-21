@@ -6,7 +6,7 @@
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/golf-visibilidad/Juegos-Arcade-Golf-Visibilidad-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tenis-red/Juegos-Arcade-Tenis-Red-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -182,7 +182,11 @@ El juego calcula cuánto cielo HDRI se ve desde 289 puntos de la cancha bajo la 
 
 Con **Jugar con cámara**, dejá espacio libre a tu alrededor y ubicate a unos tres metros de la webcam, con los pies dentro del encuadre. Levantá las dos manos para empezar. Mové una mano para apuntar y hacé el gesto de patear sin pelota. La velocidad del pie controla la potencia. En **Ajustes** podés cambiar la sensibilidad, la dificultad y los tiros por ronda, o volver al teclado.
 
-## Tenis POV en la versión 2.3
+## Tenis POV
+
+[Jugá en el navegador](https://gatdeguin.github.io/Juegos/Tenis.html?v=eca77059) · [Descargá Tenis sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tenis-red/Tenis-Offline.html) · [Compará la misma dejada antes y después](informes/tenis/20261221-1653/dejadas.md)
+
+Para llegar a una **pelota corta**, calibrá de frente y dejá espacio para un paso. Acercate a la cámara apenas veas que el rival la deja corta. Mantené la posición y llevá la raqueta hacia la pelota antes del segundo pique. Con **Aro de ayuda** activado, el avatar frena cerca del pique previsto. Al volver a la posición de calibración, retrocede al fondo. También podés avanzar y retroceder con la rueda del mouse.
 
 El saque ahora termina de armarse durante los 58 milisegundos posteriores al segundo gesto. La pelota y el encordado comparten el punto de contacto. La ayuda corrige la posición de la raqueta dentro del alcance del brazo. Al desactivarla también se ocultan los aros, los destellos y las estelas de golpe.
 
