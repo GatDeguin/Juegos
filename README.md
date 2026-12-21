@@ -25,13 +25,15 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 
 ## BRAVA
 
+La portada alterna entre las dos cámaras al seleccionarla con las animaciones activadas. La tabla sigue el oleaje y la estela reacciona al giro y a la recepción. Con **C** podés cambiar de vista mientras surfeás y en la repetición.
+
 Para lograr una **línea perfecta**, permanecé tres segundos en el tubo, rozá la pared con la mano durante un segundo seguido y aterrizá el aéreo. Podés conseguir tres en una ola.
 
 - Mostrá hombros, caderas y rodillas durante la calibración. Incliná el torso para girar y bajá la cadera al entrar al tubo. Subí hacia la derecha y extendé la mano para rozar el agua. Mantené la mano izquierda levantada medio segundo para alternar la cámara.
 - En la rampa, estirá las piernas para saltar y volvé a flexionarlas antes de aterrizar. Con teclado soltá Espacio y apretalo otra vez.
 - Al terminar, **Mejores 8 s** elige el tramo con más puntos. Podés cambiar de vista, bajar una **Foto** en PNG o usar **Guardar 8 s** en los navegadores compatibles. El video se graba en tiempo real y sin sonido, en MP4 o WebM según el navegador. Solo se exporta la escena 3D. La cámara se procesa en el dispositivo y se apaga al volver al inicio o terminar la ola.
 
-Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mjs`. Abrí `Brava-Offline.html` para jugar sin conexión. Ejecutá `node tools/test-brava.mjs` para probar ambas versiones con una entrada de video simulada. Consultá las [capturas y pruebas de BRAVA](informes/brava/RSI2.md).
+Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mjs`. Abrí `Brava-Offline.html` para jugar sin conexión. Ejecutá `node tools/test-brava.mjs` para probar ambas versiones con una entrada de video simulada. Consultá las [capturas y pruebas de BRAVA](informes/brava/RSI3.md).
 
 ## RASANTE
 
