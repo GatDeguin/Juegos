@@ -37,6 +37,7 @@ export function install(api){
  st.api=api;st.quality=api.quality
  let storage;try{storage=localStorage}catch{}
  const saved=loadSaved(api.test?undefined:storage),params=new URLSearchParams(location.search),courseOf=id=>COURSES.find(c=>c.id===id)||COURSES[0]
+ st.preferences=saved
  let match,avatars=[],fx,world,props,crowd,marks=[],mood={},last=V(),started=false,choice,before='',posed=false
  const A=()=>api.A,g=()=>api.golfer
 
@@ -183,7 +184,7 @@ export function install(api){
    else{setPlayers(choice.players);plus.ready();api.startHole(0,true)}
   },
   preparePlayers(list){setPlayers(list);plus.ready();seat()},
-  openMenu(root){choice=openMenu({plus,root});pauseButton(api)},play:()=>plus.begin(choice()),save(){saveAll(saved,storage)}
+  openMenu(root){choice=openMenu({plus,root});pauseButton(api,plus)},play:()=>plus.begin(choice()),save(){saveAll(saved,storage)}
  }
  return plus
 }

@@ -6,7 +6,7 @@
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-despegue/Juegos-Arcade-Rasante-Cumbre-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/golf-visibilidad/Juegos-Arcade-Golf-Visibilidad-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -109,6 +109,10 @@ Elegí **Principiante**, **Club** o **Élite**, la cantidad de tocados y la cali
 - Avanzá o retrocedé con un paso y extendé el brazo al hacer el fondo. C muestra u oculta la vista previa de la cámara. Esc vuelve al menú y apaga la cámara.
 
 ## Golf Serrano
+
+En **Niebla** podés elegir **Auto**, **Sin niebla** u **Original**. Auto conserva una bruma baja en Bosque y Costa y despeja las demás canchas. Durante la ronda, abrí **☰** para cambiarla sin perder el turno. La elección se guarda en este navegador.
+
+[Descargá Golf Serrano](https://github.com/GatDeguin/Juegos/releases/download/golf-visibilidad/Golf-Offline.html) · [Compará las 12 salidas](informes/golf/20261221-1634/visibilidad.md)
 
 Antes de empezar elegí la cancha: **Sierra**, **Costa**, **Bosque** o **Desierto**. Para jugar con otras personas en el mismo equipo tocá **Sumar jugador**, hasta cuatro. Juega siempre quien está más lejos del hoyo y un cartel avisa de quién es el turno. Podés ganar por total de golpes o por hoyos ganados.
 

@@ -44,6 +44,7 @@ export function loadSaved(storage){
  let raw={};try{raw=JSON.parse(storage.getItem(KEY))||{}}catch{}
  const list=Array.isArray(raw.players)&&raw.players.length?raw.players.slice(0,MAX_PLAYERS):[{}]
  const names=cleanNames(list.map(p=>p?.name))
- return {players:list.map((p,i)=>({name:names[i],look:cleanLook(p?.look,PRESETS[i])})),mode:raw.mode==='hoyos'?'hoyos':'golpes',course:typeof raw.course==='string'?raw.course:'sierra',quality:['high','med','low'].includes(raw.quality)?raw.quality:null}
+ return {players:list.map((p,i)=>({name:names[i],look:cleanLook(p?.look,PRESETS[i])})),mode:raw.mode==='hoyos'?'hoyos':'golpes',course:typeof raw.course==='string'?raw.course:'sierra',quality:['high','med','low'].includes(raw.quality)?raw.quality:null,
+  fog:['off','original'].includes(raw.fog)?raw.fog:'auto'}
 }
 export function saveAll(data,storage){try{storage.setItem(KEY,JSON.stringify(data))}catch{/* El juego funciona igual sin guardar. */}}

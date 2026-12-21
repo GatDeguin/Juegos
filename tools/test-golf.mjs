@@ -45,6 +45,8 @@ export async function testGolf(p,{menu,golf,fixture}){
   assert.equal(await p.title(),name+' · 3 hoyos')
   assert.equal(await p.textContent('#title h1'),name)
   assert.equal(await p.evaluate(()=>document.activeElement.id),'bKey')
+  const fogChoice=(root,label)=>p.locator(root+' .gpFog').getByRole('radio',{name:label,exact:true})
+  assert.equal(await fogChoice('#title','Auto').getAttribute('aria-checked'),'true')
   await snap('inicio')
   await p.setViewportSize({width:390,height:844})
   assert.ok(await p.evaluate(()=>['bCam','bKey'].every(id=>{
@@ -58,6 +60,23 @@ export async function testGolf(p,{menu,golf,fixture}){
   await p.keyboard.press('Space')
   await wait(()=>GOLF.G.state==='address')
   assert.equal(await p.innerText('#hNum'),'1')
+  // Las capas de bruma se pueden ajustar sin reiniciar el hoyo ni perder la puntería.
+  const round=()=>p.evaluate(()=>[GOLF.G.hole,GOLF.G.strokes,GOLF.G.aim,GOLF.G.ball.x,GOLF.G.ball.z])
+  const startRound=await round()
+  await p.click('#gpBars')
+  for(const [label,key] of [['Sin niebla','off'],['Original','original'],['Auto','auto']]){
+    await fogChoice('#score',label).click()
+    await p.waitForFunction(key=>{
+      const {mixMat,volMat}=GOLF.post
+      const {uDens,uAuto}=mixMat.uniforms
+      const {uShafts,uMist}=volMat.uniforms
+      return GOLF.plus.saved.fog===key && uAuto.value===Number(key==='auto') &&
+        (key==='off'?uDens.value===0&&uShafts.value===0&&uMist.value===0:uDens.value>0&&uShafts.value>0)
+    },key)
+    assert.equal(await fogChoice('#score',label).getAttribute('aria-checked'),'true')
+  }
+  await p.getByText('Seguir jugando',{exact:true}).click()
+  assert.deepEqual(await round(),startRound)
   await checkGolfer(p)
   await checkClubs(p)
   const club=await p.innerText('#cName')

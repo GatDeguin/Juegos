@@ -35,6 +35,15 @@ body #title>#gpSetup{flex:0 1 auto;min-height:0;overflow:auto;width:min(100%,118
 .gpX{padding:0;width:2.2em}
 .gpLine{display:flex;flex-wrap:wrap;gap:.4em;align-items:center}
 #gpMode{margin-top:.75em}#gpMode p,#gpQ p{font-size:.84em;text-align:left;margin:.4em 0 0}
+.gpFog{margin-top:.85em}
+.gpFog .gpLine{gap:.34em}
+.gpFog p{font-size:.9em;margin:.45em 0 0;line-height:1.35}
+#gpSetup .gpFog p{text-align:left}
+.gpFog b{display:block;margin-bottom:.5em}
+#score .gpFog{margin:1em auto 1.35em;text-align:center}
+#score .gpFog .gpLine{justify-content:center;margin:.45em 0}
+#score .gpFog .gpB{font-size:1em;min-height:36px}
+#score:has(.gpFog){max-height:94dvh;overflow:auto}
 #gpQ{margin-top:.85em;padding-top:.75em;border-top:1px solid #ffffff24}
 #gpHelp{width:min(100%,60em);font-size:clamp(12px,.95vw,17px)}
 #gpHelp summary{cursor:pointer;font-weight:700;padding:.2em}
@@ -107,6 +116,21 @@ const choice=(label,options,value,set)=>{
 }
 const focusIn=box=>box.querySelector('[role=radio][tabindex="0"]')?.focus()
 
+// La selección se aplica al render actual. No recarga la cancha ni la ronda.
+function fogControl(plus){
+ const options=[['auto','Auto'],['off','Sin niebla'],['original','Original']]
+ const hints={auto:'Bruma suave al amanecer y en la costa.',off:'Vista despejada en todas las canchas.',original:'Conserva la intensidad original de cada cancha.'}
+ const box=make('div',{className:'gpFog'})
+ function draw(){
+  const mode=plus.saved.fog
+  box.replaceChildren(make('b',{textContent:'Niebla'}),choice('Niebla',options,mode,v=>{
+   plus.saved.fog=v;plus.save();draw();focusIn(box)
+  }),make('p',{textContent:hints[mode]}))
+ }
+ draw()
+ return box
+}
+
 export function openMenu({plus,root}){
  styles()
  const s=plus.saved,setup={players:s.players.map(p=>({name:p.name,look:{...p.look}})),mode:s.mode,course:plus.st.course.id}
@@ -143,7 +167,7 @@ export function openMenu({plus,root}){
   if(v===q)return;s.quality=v;store();const u=new URL(location.href);if(u.searchParams.has('q')){u.searchParams.delete('q');location.replace(u.href)}else location.reload()
  }),make('p',{textContent:'Si el juego va lento, bajala. El cambio recarga la página.'}))
  const help=make('details',{id:'gpHelp'},make('summary',{textContent:'Cómo se juega'}),make('p',{textContent:'De a varios, se turnan en el mismo equipo. Primero salen todos y después juega quien está más lejos del hoyo.'}),texts)
- root.replaceChildren(h1,sub,make('div',{id:'gpSetup'},make('section',{className:'gpBox'},make('h2',{textContent:'Cancha'}),grid),make('section',{className:'gpBox'},make('h2',{textContent:'Jugadores'}),list,add,mode,quality)),help,row)
+ root.replaceChildren(h1,sub,make('div',{id:'gpSetup'},make('section',{className:'gpBox'},make('h2',{textContent:'Cancha'}),grid),make('section',{className:'gpBox'},make('h2',{textContent:'Jugadores'}),list,add,mode,quality,fogControl(plus))),help,row)
  draw();pick(setup.course)
 
  // Editor: el avatar se ve parado en la cancha, con la luz real.
@@ -214,13 +238,13 @@ export function turnSign(match,api){
  api.hud.banner('Turno de '+match.player.name,b?'Golpe '+(match.player.strokes+1)+' · a '+(d<10?d.toFixed(1).replace('.',','):Math.round(d))+' m del hoyo':'Sale del tee',2200)
 }
 
-// Botón para salir de la partida sin cerrar el juego.
-export function pauseButton(api){
+// Ajustar la visibilidad o salir de la partida sin cerrar el juego.
+export function pauseButton(api,plus){
  const top=document.getElementById('topR');if(!top||document.getElementById('gpBars'))return
  styles();const quiet=e=>e.stopPropagation();api.hud.el('score').addEventListener('keydown',quiet) // Enter elige el botón, no golpea
  top.append(make('button',{id:'gpBars',className:'panel',type:'button','aria-label':'Menú de la partida',textContent:'☰',on:{keydown:quiet,click:e=>{
   e.currentTarget.blur();const box=api.hud.el('score');if(box.style.display==='block')return
-  box.replaceChildren(make('h2',{textContent:'¿Salir de la partida?',style:'text-align:center'}),make('p',{className:'gpSmall',textContent:'Los golpes de esta ronda no se guardan.'}),
+  box.replaceChildren(make('h2',{textContent:'Partida',style:'text-align:center'}),fogControl(plus),make('p',{className:'gpSmall',textContent:'Si volvés al menú, perdés los golpes de esta ronda.'}),
    make('div',{className:'gpRow'},make('button',{className:'btn',textContent:'Seguir jugando',on:{click:()=>{box.style.display='none'}}}),make('button',{className:'btn sec',textContent:'Volver al menú',on:{click:()=>location.reload()}})))
   box.style.display='block';box.querySelector('.btn').focus()
  }}}))

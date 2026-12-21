@@ -32,11 +32,14 @@ float ld(vec2 uv){float z=textureLod(tDepth,uv,0.).x*2.-1.;return 2.*uNear*uFar/
 void main(){float d0=ld(vUv);vec4 s=vec4(0.);float w=0.;
  for(int i=-3;i<=3;i++){vec2 uv=vUv+uDir*float(i)*1.35/uRes;float d=ld(uv),k=exp(-float(i*i)/7.)*exp(-abs(d-d0)/(.035*d0+.02)*2.);s+=texture(tMap,uv)*k;w+=k;}
  gl_FragColor=s/w;}`
-const VOL=`uniform highp sampler2DShadow tShadow;uniform sampler2D tDepth,uHeight,uNoise;uniform mat4 uInv,uCam,uShadowM;uniform vec3 uEye,uSun,uSunC,uSky;uniform vec2 uRes;uniform float uTime,uShafts,uMist,uTop;uniform vec2 uWind;${COMMON}
+const VOL=`uniform highp sampler2DShadow tShadow;uniform sampler2D tDepth,uHeight,uNoise;uniform mat4 uInv,uCam,uShadowM;uniform vec3 uEye,uSun,uSunC,uSky;uniform vec2 uRes;uniform float uTime,uShafts,uMist,uTop,uAuto;uniform vec2 uWind;${COMMON}
 float hAt(vec2 p){return textureLod(uHeight,(p+320.5)/641.,0.).r;}
 void main(){
  vec3 V=viewAt(tDepth,uInv,vUv),D=mat3(uCam)*V;float L=length(D);D/=L;float far=min(L,FAR),j=ign(gl_FragCoord.xy+fract(uTime*3.1)*17.);
  float mu=dot(D,uSun),g=.76,ph=(1.-g*g)/pow(1.+g*g-2.*g*mu,1.5)*.0796,g2=.35,ph2=(1.-g2*g2)/pow(1.+g2*g2-2.*g2*mu,1.5)*.0796;
+ // Low sun can turn the entire fairway white. Compress just the forward
+ // scattering peak, leaving the sky and direct light on the ground alone.
+ ph/=1.+uAuto*3.7*ph;
  vec3 acc=vec3(0.);float T=1.,prev=0.;
  for(int i=0;i<STEPS;i++){
   float f=(float(i)+j)/float(STEPS),t=far*f*mix(f,1.,.3),dt=t-prev;prev=t;vec3 p=uEye+D*t;
@@ -46,13 +49,13 @@ void main(){
   float sm=uShafts*.00085*exp(-max(p.y-uEye.y,0.)*.012);
   float m=0.;
   if(uMist>0.){vec2 q=p.xz+uWind*uTime*.25;float n=textureLod(uNoise,q/74.+p.y*.013,0.).r*.65+textureLod(uNoise,q/21.-p.y*.03,0.).g*.35;
-   m=uMist*.024*exp(-max(up,0.)/uTop)*smoothstep(.36,.68,n)*smoothstep(1.,9.,t);}
+   m=uMist*.024*exp(-max(up,0.)/uTop)*smoothstep(.36+.095*uAuto,.68,n)*smoothstep(1.+uAuto*10.,9.+uAuto*31.,t);}
   float s=sm+m;vec3 in_=uSunC*lit*(sm*ph*2.6+m*(ph*.55+ph2*.5))+uSky*m*.32;
   float tr=exp(-s*dt);acc+=T*in_*dt;T*=mix(1.,tr,m/(s+1e-6));
  }
  gl_FragColor=vec4(acc,T);
 }`
-const MIX=`uniform sampler2D tColor,tDepth,tGI,tVol;uniform mat4 uInv,uCam;uniform vec3 uEye,uFogC,uSunFogC,uSun;uniform vec2 uHalf;uniform float uDens,uFall,uAO,uGI,uExp,uNear,uFar,uDebug;${COMMON}
+const MIX=`uniform sampler2D tColor,tDepth,tGI,tVol;uniform mat4 uInv,uCam;uniform vec3 uEye,uFogC,uSunFogC,uSun;uniform vec2 uHalf;uniform float uDens,uFall,uAuto,uAO,uGI,uExp,uNear,uFar,uDebug;${COMMON}
 float ld(vec2 uv){float z=textureLod(tDepth,uv,0.).x*2.-1.;return 2.*uNear*uFar/(uFar+uNear-z*(uFar-uNear));}
 vec4 up(sampler2D t,float d0){vec2 b=(floor(vUv*uHalf-.5)+.5)/uHalf;vec4 s=vec4(0.);float w=0.;
  for(int i=0;i<4;i++){vec2 uv=b+vec2(i&1,i>>1)/uHalf;vec2 f=1.-abs(vUv-uv)*uHalf;float k=max(f.x*f.y,.01)/(.02+abs(ld(uv)-d0)/d0);s+=texture(t,uv)*k;w+=k;}return s/w;}
@@ -65,7 +68,13 @@ void main(){
   // Oclusión con tinte: los rincones conservan el color del material.
   c*=mix(vec3(ao),pow(vec3(ao),1.-.45*al),.7);c+=g.rgb*al*uGI;
   float dy=D.y*L,it=abs(dy)>.01?(1.-exp(-uFall*dy))/(uFall*D.y):L,od=uDens*exp(-uFall*uEye.y)*it;
-  vec3 e=exp(-od*vec3(.78,.92,1.18)),fc=mix(uFogC,uSunFogC,pow(max(dot(D,uSun),0.),6.));c=c*e+fc*(1.-e);
+  // Keep depth cues on the distant hills but preserve contrast at the
+  // playing distances, including the long par 5 on the coast.
+  float protect=uAuto*(1.-smoothstep(430.,1100.,L));
+  od*=1.-.77*protect;
+  vec3 e=exp(-od*vec3(.78,.92,1.18));
+  vec3 fc=mix(uFogC,uSunFogC,(1.-.75*protect)*pow(max(dot(D,uSun),0.),6.));
+  c=c*e+fc*(1.-e);
  }
  vec4 v=up(tVol,d0);c=c*v.a+v.rgb;
  gl_FragColor=vec4(min(c,vec3(200.))*uExp,1.);
@@ -124,8 +133,8 @@ export class Post{
   const m4=()=>new T.Matrix4(),v3=()=>new T.Vector3(),v2=()=>new T.Vector2()
   this.giMat=pass({tDepth:null,tColor:null,uProj:m4(),uInv:m4(),uRes:v2(),uTime:0},GI,{NS:lv.ns})
   this.blurMat=pass({tMap:null,tDepth:null,uDir:v2(),uRes:v2(),uNear:.1,uFar:1e3},BLUR)
-  this.volMat=pass({tShadow:null,tDepth:null,uHeight:null,uNoise:null,uInv:m4(),uCam:m4(),uShadowM:m4(),uEye:v3(),uSun:v3(),uSunC:v3(),uSky:v3(),uRes:v2(),uTime:0,uShafts:1,uMist:0,uTop:5,uWind:v2()},VOL,{STEPS:lv.steps,FAR:'230.'})
-  this.mixMat=pass({tColor:null,tDepth:null,tGI:null,tVol:null,uInv:m4(),uCam:m4(),uEye:v3(),uFogC:v3(),uSunFogC:v3(),uSun:v3(),uHalf:v2(),uDens:0,uFall:.001,uAO:1,uGI:1,uExp:1,uNear:.1,uFar:1e3,uDebug:0},MIX)
+  this.volMat=pass({tShadow:null,tDepth:null,uHeight:null,uNoise:null,uInv:m4(),uCam:m4(),uShadowM:m4(),uEye:v3(),uSun:v3(),uSunC:v3(),uSky:v3(),uRes:v2(),uTime:0,uShafts:1,uMist:0,uTop:5,uAuto:1,uWind:v2()},VOL,{STEPS:lv.steps,FAR:'230.'})
+  this.mixMat=pass({tColor:null,tDepth:null,tGI:null,tVol:null,uInv:m4(),uCam:m4(),uEye:v3(),uFogC:v3(),uSunFogC:v3(),uSun:v3(),uHalf:v2(),uDens:0,uAuto:1,uFall:.001,uAO:1,uGI:1,uExp:1,uNear:.1,uFar:1e3,uDebug:0},MIX)
   this.dofMat=pass({tColor:null,tDepth:null,uNear:.1,uFar:1e3,uFocus:10,uAperture:.1,uRes:v2()},DOF)
   this.adaptMat=pass({tColor:null,tPrev:null,uRate:1},ADAPT)
   this.finalMat=pass({tColor:null,tAdapt:null,uTime:0,uVig:.3,uGrain:.03,uCA:0,uSat:1,uContrast:1,uFlare:0,uBars:0,uSharp:.3,uFade:1,uRes:v2(),uSun:v3(),uLift:v3(),uGamma:v3(),uGain:v3()},FINAL.replace('TONEMAP',TONEMAP))
@@ -152,13 +161,25 @@ export class Post{
   const v=this.volMat.uniforms,f=course.fog
   v.tShadow.value=map.map?.depthTexture||null;v.tDepth.value=depth;v.uHeight.value=st.height;v.uNoise.value=st.noise;v.uInv.value.copy(cam.projectionMatrixInverse);v.uCam.value.copy(cam.matrixWorld);v.uShadowM.value.copy(map.matrix)
   v.uEye.value.setFromMatrixPosition(cam.matrixWorld);v.uSun.value.copy(light.sunDir);v.uSunC.value.setFromColor(light.sunColor).multiplyScalar(light.sunIntensity);v.uSky.value.setFromColor(light.skyAvg)
-  v.uTime.value=time;v.uShafts.value=f.shafts;v.uMist.value=f.mist;v.uTop.value=f.mistTop||5;v.uWind.value.set(st.wind.x,st.wind.z)
-  if(v.tShadow.value){this.draw(this.volMat,this.vol[0]);this.blur(this.vol,cam)}else{r.setRenderTarget(this.vol[0]);r.setClearColor(0,1);r.clear()}
+  const mode=st.preferences.fog,auto=mode==='auto',off=mode==='off'
+  v.uTime.value=time;v.uAuto.value=auto?1:0;v.uWind.value.set(st.wind.x,st.wind.z)
+  v.uShafts.value=off?0:f.shafts*(auto?.32:1)
+  v.uMist.value=off?0:auto?f.lowMist:f.mist
+  v.uTop.value=auto?(f.lowTop||2):(f.mistTop||5)
+  if(!off&&v.tShadow.value){this.draw(this.volMat,this.vol[0]);this.blur(this.vol,cam)}else{r.setRenderTarget(this.vol[0]);r.setClearColor(0,1);r.clear()}
   const m=this.mixMat.uniforms;m.tColor.value=this.rtScene.texture;m.tDepth.value=depth;m.tGI.value=this.gi[0].texture;m.tVol.value=this.vol[0].texture
   m.uInv.value.copy(cam.projectionMatrixInverse);m.uCam.value.copy(cam.matrixWorld);m.uEye.value.copy(v.uEye.value);m.uFogC.value.setFromColor(light.fogColor);m.uSunFogC.value.setFromColor(light.sunFogColor);m.uSun.value.copy(light.sunDir)
-  m.uDens.value=f.density;m.uFall.value=f.falloff;m.uAO.value=p.ao;m.uGI.value=p.gi;m.uExp.value=p.exposure*light.exposure;m.uNear.value=cam.near;m.uFar.value=cam.far
+  m.uAuto.value=v.uAuto.value;m.uDens.value=off?0:f.density;m.uFall.value=f.falloff;m.uAO.value=p.ao;m.uGI.value=p.gi;m.uExp.value=p.exposure*light.exposure;m.uNear.value=cam.near;m.uFar.value=cam.far
   this.draw(this.mixMat,this.full[0]);let out=0
-  if(p.dof){const d=this.dofMat.uniforms;d.tColor.value=this.full[0].texture;d.tDepth.value=depth;d.uNear.value=cam.near;d.uFar.value=cam.far;d.uFocus.value=p.focus;d.uAperture.value=p.aperture;this.draw(this.dofMat,this.full[1]);out=1}
+  if(p.dof){
+   const d=this.dofMat.uniforms,a=st.api.A
+   d.tColor.value=this.full[0].texture;d.tDepth.value=depth
+   d.uNear.value=cam.near;d.uFar.value=cam.far;d.uFocus.value=p.focus
+   // Al apuntar y seguir la pelota, mantené nítida la zona de caída.
+   const playing=!a.title&&(a.state==='address'||a.state==='swing'||a.state==='flight'||a.state==='settle')
+   d.uAperture.value=p.aperture*(playing&&mode!=='original'?.42:1)
+   this.draw(this.dofMat,this.full[1]);out=1
+  }
   const a=this.adaptMat.uniforms;a.tColor.value=this.full[out].texture;a.tPrev.value=this.adapt[0].texture
   a.uRate.value=this.reset>0||st.api.test?1:1-Math.exp(-Math.min(.1,Math.max(.001,time-this.last))*1.4);this.reset--;this.last=time
   this.draw(this.adaptMat,this.adapt[1]);this.adapt.reverse()
