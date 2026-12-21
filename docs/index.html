@@ -343,6 +343,7 @@ nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);
  [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
  [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
 }
+nav a[data-surf] .art,#spot[data-surf] .art{background-image:url(brava.webp);background-size:cover;background-position:58% 40%}
 </style>
 </head>
 <body>
@@ -477,6 +478,12 @@ nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);
    <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Brava.html" data-surf style="--tone:#ff7454;--i:11" data-story="Incliná el cuerpo para girar y agachate para entrar al tubo en Punta Aguja.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">12</span>
+   <div class="copy"><h2>BRAVA</h2><p>Surf <span>•</span> Punta Aguja</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -576,6 +583,7 @@ function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
  spot.toggleAttribute('data-bike',card.hasAttribute('data-bike'))
+ spot.toggleAttribute('data-surf',card.hasAttribute('data-surf'))
  spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
  spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -768,6 +776,12 @@ function signature(){
    }
    line(-1.55*r,0,0,0,accent,2);line(-.81*r,-1.42*r,.81*r,-1.42*r,accent,2)
    b.restore()
+  }else if(cards[game].hasAttribute('data-surf')){
+   for(let i=0;i<72;i++){
+    const k=i/71,arc=k*Math.PI*1.56+.48
+    const ripple=Math.sin(11*i+5*t)*.035
+    dot(w*(.53+(.31+ripple)*Math.sin(arc)*t),h*(.58+(.41+ripple)*Math.cos(arc)*t),1+2*(1-t),i%4?'#95ffef':'#fff2d9')
+   }
   }else if(cards[game].hasAttribute('data-wings')){
    b.save();b.translate(w*(.14+.72*t),h*(.1+.55*t));b.rotate(.18+.32*Math.sin(t*6));b.fillStyle=accent
    b.beginPath();b.moveTo(-w*.16,0);b.lineTo(0,w*.065);b.lineTo(w*.16,0);b.lineTo(0,w*.155);b.fill();b.restore()

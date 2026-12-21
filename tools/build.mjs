@@ -8,6 +8,7 @@ import {buildTennis} from './tenis.mjs'
 import {buildFreeKick} from './tiro-libre.mjs'
 import {buildGolf} from './golf.mjs'
 import {buildDesnivel} from './desnivel.mjs'
+import {buildBrava} from './brava.mjs'
 import {buildRasante} from './rasante.mjs'
 import {buildFilo} from './filo.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
@@ -45,6 +46,7 @@ const pack=portable?{}:null
 if(portable){
   const menu=read('docs/index.html')
     .replace('href="Desnivel.html"','href="Desnivel-Offline.html"')
+    .replace('href="Brava.html"','href="Brava-Offline.html"')
     .replace('href="Rasante.html"','href="Rasante-Offline.html"')
     .replace('href="FILO.html"','href="FILO-Offline.html"')
     .replace('href="Tenis.html"','href="Tenis-Offline.html"')
@@ -80,6 +82,7 @@ buildGolf(portable,esbuild)
 buildArcade({modules,pack})
 buildFilo({esbuild,modules,pack})
 buildRasante({esbuild,modules,pack})
+buildBrava({esbuild,modules,pack})
 buildDesnivel({esbuild,modules,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
