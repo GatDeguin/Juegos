@@ -1,0 +1,130 @@
+import {chromium} from 'playwright'
+import {pathToFileURL} from 'node:url'
+import fs from 'node:fs'
+import {seed,dt,start} from '../src/rasante/flight.mjs'
+const replay=process.argv.includes('--replay')
+const folder=replay?'qa/rasante/rsi2/':'qa/rasante/'
+fs.mkdirSync(folder,{recursive:true})
+const name=folder+'Rasante.mp4'
+const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
+try{
+ const p=await browser.newPage({viewport:{width:1280,height:720}})
+ p.on('pageerror',e=>console.log(e))
+ await p.goto(pathToFileURL('Rasante-Offline.html').href+'?qa=1')
+ await p.click('[data-do=ice]');await p.click('[data-do=keys]')
+ await p.waitForSelector('.ready')
+ await p.waitForTimeout(500)
+ if(replay){
+  const capture=JSON.parse(fs.readFileSync('informes/rasante/teclas.json'))
+  await p.evaluate(capture=>{
+   const g=__flight,{history,f,inputs}=g.current
+   for(const [turn,dive] of capture.inputs){
+    g.step(f,{turn,dive});history.push(g.frame(f));inputs.push([turn,dive])
+   }
+   if(!f.done||Math.abs(f.best-capture.f.best)>1e-6)throw Error('La repetición difiere de la toma')
+   g.finish()
+  },capture)
+ }else{
+ // Keyboard run in the actual page. The replay reads recorded physics states.
+ await p.evaluate(()=>{
+  const key=(code,on)=>window.dispatchEvent(new KeyboardEvent(on?'keydown':'keyup',{code}))
+  key('Space',true);key('Space',false)
+  let last=''
+  function act(){
+   const {f,state}=__flight.current
+   if(state!=='flight')return
+   const s=f.s
+   const code=s>1498&&s<1534?'ArrowLeft':s>1541&&s<1624?'ArrowRight':s>1720&&s<1762?'ArrowLeft':s>1859&&s<1868?'ArrowUp':''
+   if(last!==code){
+    if(last)key(last,false)
+    if(code)key(code,true)
+    last=code
+   }
+   requestAnimationFrame(act)
+  }
+  act()
+ })
+ }
+ await p.waitForFunction(()=>__flight.current.state==='finish',null,{timeout:75000})
+ const log=await p.evaluate(()=>{const {history,inputs,f}=__flight.current;return {f,inputs,frames:history.length}})
+ if(log.f.crashes)throw Error('Pasada con un impacto. Revisar antes de grabar.')
+ console.log(replay?'Repetición del teclado':'Juego real, teclas automatizadas',log.frames,log.f.arc,log.f.best)
+ fs.writeFileSync(folder+'teclas.json',JSON.stringify({seed,dt,initial:start('ice'),...log}))
+ await p.exposeFunction('still',(s,img)=>fs.writeFileSync(folder+s+'.jpg',Buffer.from(img.split(',')[1],'base64')))
+ const data=[],sync=[]
+ let avc
+ await p.exposeFunction('save',({key,chunk,desc})=>{
+   data.push(Buffer.from(chunk,'base64'))
+   if(key)sync.push(data.length)
+   if(desc)avc=Buffer.from(desc,'base64')
+ })
+ await p.evaluate(async()=>{
+  const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
+  window.writes=[]
+  const enc=window.enc=new VideoEncoder({output(chunk,meta){
+     const out=new Uint8Array(chunk.byteLength);chunk.copyTo(out)
+     const desc=meta.decoderConfig?.description
+     writes.push(save({chunk:b64(out),key:chunk.type==='key',desc:desc?b64(new Uint8Array(desc)):null}))
+  },error:e=>{throw e}})
+  enc.configure({codec:'avc1.4d401f',width:1280,height:720,bitrate:12500000,framerate:30,latencyMode:'realtime',avc:{format:'avc'},hardwareAcceleration:'prefer-software'})
+  const {current:{history:h,view}}=__flight
+  const world=document.querySelector('#world')
+  view.resize('high')
+  const stillAt=async(n,m,name)=>{
+   view.render(h.find(a=>a.s>=n),m,false)
+   await still(name,world.toDataURL('image/jpeg',.96))
+  }
+  await stillAt(1612,'chase','giro')
+  await stillAt(1651,'chase','arco')
+  await stillAt(1651,'pov','casco')
+  await stillAt(1915,'chase','espejo')
+  await stillAt(1930,'front','ras')
+  const k=h.length-1441
+  let prev
+  for(let i=0;i<360;i++){
+   const f=h[k+4*i]
+   const mode=f.s<1643?'chase':f.s<1815?'pov':f.s<1906?'chase':f.s<1975?'front':f.s<2024?'chase':'pov'
+   view.render(f,mode,true)
+   const frame=new VideoFrame(world,{timestamp:Math.round(i*1e6/30),duration:33333})
+   enc.encode(frame,{keyFrame:i%60===0||mode!==prev})
+   frame.close()
+   prev=mode
+   if(enc.encodeQueueSize>6)await new Promise(r=>enc.addEventListener('dequeue',r,{once:true}))
+   if(i%24===0)await new Promise(r=>setTimeout(r,0))
+  }
+  await enc.flush();await Promise.all(writes);enc.close()
+ })
+ if(!avc||data.length!==360)throw Error('Faltan cuadros en la exportación')
+ // Same 30 fps AVC container layout as the Desnivel QA utility.
+ const cat=(...xs)=>Buffer.concat(xs.map(x=>Buffer.isBuffer(x)?x:Buffer.from(x)))
+ const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
+ const u16=n=>{const b=Buffer.alloc(2);b.writeUInt16BE(n);return b}
+ const z=n=>Buffer.alloc(n)
+ const box=(type,...xs)=>{const data=cat(type,...xs);return cat(u32(4+data.length),data)}
+ const full=(type,...xs)=>box(type,z(4),...xs)
+ const M=cat(u32(65536),z(12),u32(65536),z(12),u32(1073741824))
+ const n=data.length
+ const ftyp=box('ftyp','isom',u32(512),'isomiso2avc1mp41')
+ const mvhd=full('mvhd',z(8),u32(30),u32(n),u32(65536),u16(256),z(10),M,z(24),u32(2))
+ const tkhd=box('tkhd',u32(7),z(8),u32(1),z(4),u32(n),z(16),M,u32(1280*65536),u32(720*65536))
+ const mdhd=full('mdhd',z(8),u32(30000),u32(n*1000),u16(0x55c4),z(2))
+ const hdlr=full('hdlr',z(4),'vide',z(12),'Rasante',z(1))
+ const vmhd=box('vmhd',u32(1),z(8)),dinf=box('dinf',full('dref',u32(1),box('url ',u32(1))))
+ const desc=box('avc1',z(6),u16(1),z(16),u16(1280),u16(720),u32(4718592),u32(4718592),z(4),u16(1),z(32),u16(24),u16(65535),box('avcC',avc))
+ function movie(offset){
+   const table=box('stbl',full('stsd',u32(1),desc),full('stts',u32(1),u32(n),u32(1000)),
+     full('stss',u32(sync.length),...sync.map(u32)),full('stsc',u32(1),u32(1),u32(n),u32(1)),
+     full('stsz',z(4),u32(n),...data.map(b=>u32(b.length))),full('stco',u32(1),u32(offset)))
+   return box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,box('minf',vmhd,dinf,table))))
+ }
+ fs.writeFileSync(name,cat(ftyp,movie(ftyp.length+movie(0).length+8),box('mdat',...data)))
+ await p.goto(pathToFileURL(name).href)
+ console.log(await p.evaluate(async()=>{
+  const v=document.querySelector('video');v.muted=true
+  if(!v.readyState)await new Promise(ok=>v.onloadedmetadata=ok)
+  for(const t of [.1,v.duration/2,v.duration-.12]){
+    await new Promise(ok=>{v.onseeked=ok;v.currentTime=t})
+  }
+  return [v.videoWidth,v.videoHeight,v.duration,v.error?.message]
+ }))
+}finally{await browser.close()}

@@ -330,6 +330,7 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
 }
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 
+nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp);background-size:cover;background-position:48% 62%}
 </style>
 </head>
 <body>
@@ -452,6 +453,12 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
    <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Rasante.html" data-wings style="--tone:#ffce23;--i:9" data-story="Abrí los brazos, atravesá el Ojo de Hielo y planeá sobre el bosque hasta el lago.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">10</span>
+   <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -550,6 +557,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
+ spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
  spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
  $('#meta').textContent=card.querySelector('p').textContent
@@ -575,7 +583,8 @@ function select(i,focus=false,quiet=false){
  card.classList.add('active');card.setAttribute('aria-current','true')
  if(prev!==index||quiet)updateSpot()
  if(prev!==index&&!quiet){
-  ping([[330,392,440,494,523,587,659,784,880][index]],.034)
+  const notes=[330,392,440,494,523,587,659,784,880,988,1047,1175]
+  ping([notes[index%notes.length]],.034)
   if(!timer){burst(card,9);signature()}
  }
  if(focus){
@@ -668,6 +677,7 @@ addEventListener('keydown',e=>{
  }
  if(e.key.startsWith('Arrow')){e.preventDefault();move(e.key)}
  else if(e.key==='Escape')stopRoll()
+ else if(e.key==='Home'||e.key==='End'){e.preventDefault();stopRoll();select(e.key==='Home'?0:cards.length-1,true)}
  else if(e.key==='Enter'&&!e.target.closest('button')){
    e.preventDefault();if(!e.repeat&&!timer)launch(index)
  }else if(!e.repeat&&e.key.toLowerCase()==='r')shuffle()
@@ -723,6 +733,9 @@ function signature(){
     line(x+dx*lead,y+dy*lead,x+dx*(lead+.48),y+dy*(lead+.48),thickness<2?'#fff':b.shadowColor,thickness)
    }
    sparks(x,y,t,w*.16,b.shadowColor,10)
+  }else if(cards[game].hasAttribute('data-wings')){
+   b.save();b.translate(w*(.14+.72*t),h*(.1+.55*t));b.rotate(.18+.32*Math.sin(t*6));b.fillStyle=accent
+   b.beginPath();b.moveTo(-w*.16,0);b.lineTo(0,w*.065);b.lineTo(w*.16,0);b.lineTo(0,w*.155);b.fill();b.restore()
   }else if(cards[index].hasAttribute('data-snow')){
    for(let i=0;i<64;i++){
     const u=(i*13%63)/63,f=.3+.7*(Math.sin(i*3.71)*.5+.5)

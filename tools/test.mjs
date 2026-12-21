@@ -128,6 +128,7 @@ async function testMenu(){
   const tennis=offline?'Tenis-Offline.html':'Tenis.html'
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
+  const wings=offline?'Rasante-Offline.html':'Rasante.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'
   const foil=offline?'Esgrima-Offline.html':'esgrima.html'
   const football=offline?'Tiro-Libre-Offline.html':'tiro-libre.html'
@@ -140,14 +141,14 @@ async function testMenu(){
   try{
     const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
     await p.goto(menu)
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,snow])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,snow,wings])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
     for(const [width,height] of [[390,844],[844,390],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',snow],['ArrowRight',games[0][1]],['ArrowDown',golf],['ArrowUp',games[0][1]],['ArrowLeft',snow],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
+    for(const [key,expected] of [['ArrowLeft',wings],['ArrowRight',games[0][1]],['ArrowDown',golf],['ArrowUp',games[0][1]],['ArrowLeft',wings],['ArrowLeft',snow],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
     }

@@ -19,6 +19,19 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Feria Nocturna](https://gatdeguin.github.io/Juegos/Feria_Nocturna.html) | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
 | [Esgrima](https://gatdeguin.github.io/Juegos/esgrima.html) | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
 | [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
+| [RASANTE](https://gatdeguin.github.io/Juegos/Rasante.html) | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
+
+## RASANTE
+
+Elegí **Ojo de Hielo** para probar el arco. Cuando aparezca la bifurcación, inclinate a la derecha para atravesarlo o a la izquierda para rodearlo. Volvé al centro antes del espejo. En **Vuelo completo**, esquivá también la aguja del bosque. El paracaídas se abre al cruzar la meta.
+
+- Con **webcam**, mostrá hombros y manos, seguí las tres posturas y volvé al centro. Podés usar solo los hombros. Si salís del cuadro, el reloj se pausa. La postura se procesa en el equipo.
+- Con **teclado**, saltá con Espacio, girá con ← → y mantené ↑ para picar. En una pantalla táctil, tocá para salir y arrastrá en la dirección del giro o hacia arriba para picar.
+- **C** cambia la vista, **H** oculta los indicadores, **P** abre la pausa y **R** vuelve al último control con dos segundos de penalización. En la pausa podés apagar la guía de giro, fijar el horizonte y ajustar el sonido y la calidad.
+- Volá a menos de dos metros de la superficie para encadenar metros rasantes. Cada recorrido guarda tus récords de tiempo, cercanía y distancia continua. En la repetición, **Foto** descarga el cuadro elegido en PNG sin webcam ni indicadores.
+- **E** graba hasta 12 segundos de juego sin cámara ni audio. Para incluir la webcam, elegí **Grabar 12 s con mi imagen** en la pausa. Descargá el WebM en la pausa o al terminar. La repetición guarda solo el vuelo y permite ver la mejor pasada en cámara lenta.
+
+Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Consultá el [registro de pruebas y capturas](informes/rasante/RSI2.md).
 
 ## FILO
 

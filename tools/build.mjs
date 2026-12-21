@@ -7,6 +7,7 @@ import vm from 'node:vm'
 import {buildTennis} from './tenis.mjs'
 import {buildFreeKick} from './tiro-libre.mjs'
 import {buildGolf} from './golf.mjs'
+import {buildRasante} from './rasante.mjs'
 import {buildFilo} from './filo.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 
@@ -42,14 +43,15 @@ let offline=''
 const pack=portable?{}:null
 if(portable){
   const menu=read('docs/index.html')
+    .replace('href="Rasante.html"','href="Rasante-Offline.html"')
     .replace('href="FILO.html"','href="FILO-Offline.html"')
     .replace('href="Tenis.html"','href="Tenis-Offline.html"')
     .replace('href="Golf.html"','href="Golf-Offline.html"')
     .replace('href="Feria_Nocturna.html"','href="Feria-Nocturna-Offline.html"')
     .replace('href="esgrima.html"','href="Esgrima-Offline.html"')
     .replace('href="tiro-libre.html"','href="Tiro-Libre-Offline.html"')
-    .replace(/[\w-]+\.(?:jpg|woff2)/g,file=>{
-    const mime=file.endsWith('.jpg')?'image/jpeg':'font/woff2'
+    .replace(/[\w-]+\.(?:jpg|webp|woff2)/g,file=>{
+    const mime=file.endsWith('.jpg')?'image/jpeg':file.endsWith('.webp')?'image/webp':'font/woff2'
     return 'data:'+mime+';base64,'+fs.readFileSync('docs/'+file).toString('base64')
   })
   fs.writeFileSync('Jugar.html',menu)
@@ -75,6 +77,7 @@ buildFreeKick({modules,esbuild,pack})
 buildGolf(portable,esbuild)
 buildArcade({modules,pack})
 buildFilo({esbuild,modules,pack})
+buildRasante({esbuild,modules,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code

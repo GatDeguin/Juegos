@@ -1,0 +1,182 @@
+// Metres, seconds. World coordinates (x, y, -s). Keep the simulation independent of Three.
+export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(v,b))
+export const lerp=(a,b,f)=>a+(b-a)*f
+export const ease=t=>clamp(t)**2*(3-2*clamp(t))
+export const blend=(s,a,b)=>ease((s-a)/(b-a))
+export const approach=(a,b,r,dt)=>lerp(a,b,1-Math.exp(-r*dt))
+export const dt=1/120, seed=62873
+export const eye=1680,mirror=1915,lip=2050
+export const names=['La Aguja','Ojo de Hielo','Las Lengas']
+export const sector=s=>s<1130?0:s<lip?1:2
+export const routes={
+  valley:{name:'Vuelo completo',start:0,end:4000,steps:[0,455,897,1130,1470,1750,2080,2680,3010,3260,3610]},
+  ice:{name:'Ojo de Hielo',start:1360,end:2140,steps:[1360,1470,1750,2080]}
+}
+export function rng(i=seed){return ()=>((i=Math.imul(i,1664525)+1013904223>>>0)/4294967296)}
+const {sin,cos,sqrt,abs,hypot,atan}=Math
+const ramp=(s,a)=>Math.max(0,s-a)
+function integral(s,a,b){
+ const d=clamp(s-a,0,b-a)
+ return d*d/(2*(b-a))+ramp(s,b)
+}
+// Mean descent through the air mass, with a high drop and a shallower glide over the mirror.
+export function path(s){
+ return -.3*s-178*(1-Math.exp(-s/152))+.19*(integral(s,1450,1670)-integral(s,2050,2190))
+   -.29*(integral(s,2050,2220)-integral(s,2450,2690))+.12*integral(s,3510,3920)
+}
+export const grade=s=>(path(s+.25)-path(s-.25))*2
+// Left face, right face, clearance to the valley floor. Broad outside lines at both forks.
+const stations=[
+ [-100,-28,24,165],[0,-5,50,188],[90,-6,74,170],[220,-18,42,96],[370,-43,23,45],
+ [510,-15,17,22],[635,-27,8,7],[715,-18,19,16],[845,-11,30,24],[965,-38,35,50],
+ [1130,-28,45,19],[1210,-23,14,24],[1320,-14,12,18],[1420,-8,23,16],[1500,-18,10,21],
+ [1555,-23,12,36],[1620,-52,26,78],[1680,-62,26,72],[1755,-35,26,29],
+ [1810,-19,15,8],[1875,-19,24,1.58],[2000,-24,26,1.58],[2050,-44,58,2.5],
+ [2110,-58,95,184],[2180,-26,77,203],[2290,-142,58,210],[2490,-42,65,135],[2680,-23,26,57],
+ [2850,-12,57,19],[3020,-38,28,12],[3150,-48,18,17],[3270,-20,49,13],
+ [3450,-15,35,10],[3590,-37,35,12],[3670,-42,42,66],[3830,-98,115,170],[4250,-240,260,320]]
+export function valley(s){
+ let a=0,b=stations.length-1
+ while(b-a>1){const m=(a+b)>>1;if(s<stations[m][0])b=m;else a=m}
+ const p=stations[a],q=stations[b],t=blend(s,p[0],q[0])
+ return [lerp(p[1],q[1],t),lerp(p[2],q[2],t),lerp(p[3],q[3],t)]
+}
+export function wall(s,j,h,bounds=valley(s)){
+ const d=j?1:-1,w=bounds[j]
+ return w+d*(Math.max(h-3,0)*(.24+.16*sin(s*.019))+.84*sin(.124*s+h*.12+j*3)
+   +.66*sin(s*.237-h*.19)+.25*cos(s*.53+h*.36)+1.4*cos(s*.063+j)+Math.max(0,h)*blend(s,2880,3610)*1.7)
+}
+export function floor(s,x,b=valley(s)){
+ const rough=1-blend(s,1760,1870)+blend(s,2050,2170)
+ return path(s)-b[2]+rough*(1.5*sin(s*.06+x*.21)+.52*cos(x*.51-s*.19)+.28*cos(x*1.3+s*.2))
+}
+// Tapered rock needles. Collision and rendering use the same station and radii.
+export const needles=[
+ [540,-8,4,14],[743,10,5,21],[978,-11,7,32],[1150,13,7,23],[1270,-8,4,16],
+ [2720,11,6,27],[2940,-13,7,22],[3185,1,5,25],[3344,-11,6,19],[3550,11,6,14]]
+export const widthAt=(r,H,h)=>r*clamp(1-h/H,0,2)**.56
+// Arch centreline in its transverse plane. Each element is x, height and radius.
+export const arch=[[-17,-75,8],[-16,-27,8],[-14,-8,6.6],[-13,1,5.7],[-11,7,5.4],
+ [-7,12,5.7],[0,16,5],[6,17,5],[11,14,5.5],[16,9,6],[20,1,7],[22,-25,10]].map(([x,y,r])=>[x+13,y,r])
+export const archZ=(x,y)=>eye+sin(y*.12+x*.19)*2
+function archGap(x,h,s){
+ let closest=100
+ for(let i=1;i<arch.length;i++){
+  const [a,b,c]=arch[i-1],[u,v,w]=arch[i],z=archZ(a,b),dx=u-a,dy=v-b,dz=archZ(u,v)-z
+  const t=clamp(((x-a)*dx+(h-b)*dy+(s-z)*dz)/(dx*dx+dy*dy+dz*dz))
+  closest=Math.min(closest,hypot(x-a-dx*t,h-b-dy*t,s-z-dz*t)-lerp(c,w,t))
+ }
+ return closest
+}
+export const forest=[]
+const rand=rng()
+for(let s=2690;s<3650;s+=4){
+ const b=valley(s),x=lerp(b[0],b[1],rand()),height=4+rand()*5*(abs(x)>6?1:.54)
+ forest.push([s,x,height,floor(s,x,b)])
+}
+export function gap(x,y,s){
+ const b=valley(s),h=y-path(s)
+ let d=Math.min(x-wall(s,0,h,b),wall(s,1,h,b)-x,(y-floor(s,x,b))/sqrt(1+grade(s)**2))
+ if(abs(s-eye)<55)d=Math.min(d,archGap(x,y-path(eye),s))
+ for(const [z,a,r,H] of needles)if(abs(s-z)<35)d=Math.min(d,hypot(s-z,x-a)-widthAt(r,H,y-path(z)))
+ if(s>2670&&s<3670){
+  const k=Math.floor((s-2690)/4)
+  for(let i=Math.max(0,k-4);i<=Math.min(forest.length-1,k+4);i++){
+   const [z,a,l,f]=forest[i]
+   d=Math.min(d,hypot(s-z,x-a,y-f-l*.69)-l*.35)
+  }
+ }
+ return d
+}
+export const span=tuck=>.993-.399*tuck
+// Envelope of the banking flyer. Sample swept centres at <= 55 mm, never wider than a fingertip.
+export function envelope(f){
+ const a=span(f.tuck),roll=f.roll,c=cos(roll),r=sin(roll),p=f.pitch
+ const out=[]
+ const ball=(x,y,z,radius)=>{
+  const v=y*c-x*r
+  out.push([f.x+x*c+y*r,f.y+v*cos(p)-z*sin(p),f.s-z*cos(p)-v*sin(p),radius])
+ }
+ ball(0,.08,-.737,.16);ball(0,0,-.34,.253);ball(0,0,.034,.21)
+ for(const j of [-1,1]){
+  ball(j*.255,0,.53,.146);ball(j*.325,-.03,1.01,.12)
+  ball(j*a*.56,.01,-.322+.19*f.tuck,.125)
+  ball(j*a,0,-.175+.39*f.tuck,.077)
+ }
+ return out
+}
+export function sweep(prev,next,measure=gap){
+ let d=Infinity
+ for(let i=0;i<next.length;i++){
+  const a=prev[i],b=next[i],len=hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])
+  const n=Math.max(1,Math.ceil(len/.055))
+  const final=measure(...b)-b[3]
+  d=Math.min(d,final)
+  if(final>len*3+.25 && measure===gap)continue
+  for(let k=0;k<n;k++){
+   const u=k/n
+   d=Math.min(d,measure(lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u))-b[3])
+  }
+ }
+ return d
+}
+function launch(s){
+ return {s,x:0,y:path(s),speed:s?58:5,vx:0,fall:0,h:0,roll:0,tuck:0,pitch:atan(grade(s)),yaw:0,gap:12}
+}
+export function start(id='valley'){
+ const route=routes[id]
+ const f={...launch(route.start),id,t:0,ticks:0,penalty:0,crashes:0,checkpoint:route.start,
+  best:Infinity,bestAt:0,fastest:0,arc:'',candidates:[],done:false,reset:0,pass:0}
+ f.gap=sweep(envelope(f),envelope(f))
+ return f
+}
+export function retry(f){
+ Object.assign(f,launch(f.checkpoint))
+ f.reset=0;f.pass++;f.penalty+=2;f.candidates.length=0
+ if(f.s<eye)f.arc=''
+}
+export function step(f,{turn=0,dive=0}){
+ if(f.done)return
+ f.t=++f.ticks*dt
+ if(f.reset>0){
+  if(--f.reset===0)retry(f)
+  return
+ }
+ const last=envelope(f),oldS=f.s
+ f.roll=approach(f.roll,.88*clamp(turn,-1,1),7,dt)
+ f.tuck=approach(f.tuck,clamp(dive),5.3,dt)
+ const slope=grade(f.s),v=f.speed
+ const lift=clamp((v-16)/37),drag=(.00087+.00019*Math.abs(f.roll)-.00015*f.tuck)*v*v
+ // A damped arcade glide. Tucking trades up to 11 m of altitude for speed.
+ const vertical=(-f.h*.89-f.fall*1.56+(lift-1)*2-10*f.tuck-1.44*f.roll**2)
+ f.fall+=vertical*dt
+ f.h+=f.fall*dt
+ const pitch=atan(slope+f.fall/Math.max(10,v))
+ f.speed=clamp(v+(-9.81*sin(pitch)-drag+1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))*dt,5,79)
+ f.vx=approach(f.vx,sin(f.roll)*(12+v*.106),3.55,dt)
+ f.yaw=atan(f.vx/Math.max(13,v));f.pitch=approach(f.pitch,pitch,6,dt)
+ f.s+=f.speed*cos(pitch)*cos(f.yaw)*dt
+ f.x+=f.vx*dt
+ f.y=path(f.s)+f.h
+ f.gap=sweep(last,envelope(f))
+ f.fastest=Math.max(f.fastest,f.speed)
+ if(f.gap<=0){
+  f.crashes++;f.reset=75;f.gap=0
+  return
+ }
+ // Keep only passes that survived the next 0.5 s. A crash must not win proximity.
+ f.candidates.push([f.gap,f.ticks])
+ while(f.candidates.length>60||f.s>=routes[f.id].end&&f.candidates.length){
+  const [d,n]=f.candidates.shift()
+  if(d<f.best){f.best=d;f.bestAt=n}
+ }
+ if(oldS<eye&&f.s>=eye)f.arc=f.x<0?'Exterior':'Arco'
+ for(const s of routes[f.id].steps)if(f.s>=s)f.checkpoint=s
+ if(f.s>=routes[f.id].end)f.done=true
+}
+export const frame=f=>({s:f.s,x:f.x,y:f.y,speed:f.speed,roll:f.roll,tuck:f.tuck,pitch:f.pitch,yaw:f.yaw,
+ t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset})
+export const clock=t=>{
+ const n=Math.floor(t*100+1e-6),two=x=>String(x).padStart(2,'0')
+ return two(Math.floor(n/6000))+':'+two(Math.floor(n/100)%60)+'.'+two(n%100)
+}

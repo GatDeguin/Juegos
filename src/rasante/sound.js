@@ -1,0 +1,54 @@
+import {wall,path,clamp,blend} from './flight.mjs'
+export function air(){
+ let ctx,out,wind,echo,pan,near,water,buf
+ function start(){
+  if(ctx){ctx.resume();return}
+  ctx=new AudioContext()
+  out=ctx.createGain();out.gain.value=0;out.connect(ctx.destination)
+  buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
+  const samples=buf.getChannelData(0)
+  for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
+  const src=ctx.createBufferSource();src.buffer=buf;src.loop=true
+  wind=ctx.createBiquadFilter();wind.type='lowpass'
+  echo=ctx.createBiquadFilter();echo.type='bandpass';echo.Q.value=4
+  near=ctx.createGain();pan=ctx.createStereoPanner()
+  const mist=ctx.createBiquadFilter(),cliff=ctx.createStereoPanner()
+  mist.type='bandpass';mist.frequency.value=445;mist.Q.value=.48
+  water=ctx.createGain();water.gain.value=0;cliff.pan.value=-.74
+  src.connect(mist).connect(water).connect(cliff).connect(out)
+  src.connect(wind).connect(out);src.connect(echo).connect(near).connect(pan).connect(out);src.start()
+ }
+ function update(f,play){
+  if(!ctx)return
+  const t=ctx.currentTime
+  out.gain.setTargetAtTime(play?.52:0,t,.09)
+  if(!play)return
+  const h=f.y-path(f.s),L=f.x-wall(f.s,0,h),R=wall(f.s,1,h)-f.x
+  water.gain.setTargetAtTime(1.16*blend(f.s,2020,2160)*(1-blend(f.s,2180,2350)),t,.14)
+  wind.frequency.setTargetAtTime(95+f.speed**2*.18,t,.08)
+  echo.frequency.setTargetAtTime(720+f.speed*22,t,.09)
+  near.gain.setTargetAtTime(clamp(1-f.gap/9)*1.28,t,.08)
+  pan.pan.setTargetAtTime(clamp((L-R)*.19,-1,1),t,.07)
+ }
+ function note(hit=false){
+  if(!ctx)return
+  const s=ctx.createOscillator(),a=ctx.createGain(),t=ctx.currentTime
+  s.type=hit?'triangle':'sine';s.frequency.value=hit?140:460
+  s.frequency.exponentialRampToValueAtTime(hit?32:920,t+.19)
+  a.gain.value=hit?.34:.054;a.gain.exponentialRampToValueAtTime(.001,t+.35)
+  s.connect(a).connect(ctx.destination);s.start();s.stop(t+.36)
+ }
+ function deploy(){
+  if(!ctx)return
+  const t=ctx.currentTime
+  const src=ctx.createBufferSource(),sail=ctx.createBiquadFilter(),gain=ctx.createGain()
+  src.buffer=buf;sail.type='lowpass';sail.frequency.value=270
+  sail.frequency.exponentialRampToValueAtTime(2450,t+.34)
+  sail.frequency.exponentialRampToValueAtTime(490,t+1.25)
+  const volume=gain.gain
+  volume.value=.001
+  for(const [delay,a] of [[.22,.04],[.34,.55],[.49,.17],[.69,.34],[1.18,.09],[2.98,.001]])volume.exponentialRampToValueAtTime(a,t+delay)
+  src.connect(sail).connect(gain).connect(ctx.destination);src.start();src.stop(t+3)
+ }
+ return {start,update,note,deploy}
+}
