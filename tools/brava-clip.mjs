@@ -1,4 +1,4 @@
-// Uso: node tools/brava-clip.mjs [ruta-a-ffmpeg]. No usa la webcam.
+// Uso: node tools/brava-clip.mjs [ruta-a-ffmpeg] [--ola]. No usa la webcam.
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -8,11 +8,15 @@ import assert from 'node:assert/strict'
 import {create,step,smooth} from '../src/brava/surf.mjs'
 import {Pose,measure} from '../src/brava/pose.mjs'
 
+const extended=process.argv.includes('--ola')
+const seconds=extended?12:8
 const dir='qa/brava/'
 mkdirSync(dir,{recursive:true})
 function gesture(time){
  const right=smooth(5.26,5.83,time)-smooth(6.27,6.91,time)
  const crouch=smooth(6.25,6.92,time)-smooth(11.41,12.03,time)
+   +smooth(12.98,13.51,time)-smooth(14.45,14.94,time)
+   +smooth(15.21,15.62,time)-smooth(16.21,16.86,time)
  const arm=smooth(8.49,9.28,time)-smooth(10.7,11.42,time)
  const p=[],x=.5+.115*right+.041*arm,y=.255+.181*crouch
  function point(i,x,y){p[i]={x:1-x,y}}
@@ -29,16 +33,17 @@ function gesture(time){
  return p
 }
 const pose=new Pose(),s=create(),samples=[]
-for(let i=-132;i<780;i++){
+for(let i=-132;i<300+seconds*60;i++){
  const t=i/60,p=gesture(t),now=(i+132)*1000/60
  pose.feed(measure(p),now)
  if(i<0)continue
- if(i>=300&&i%2===0)samples.push({s:{...s},p,pov:i>=539})
+ if(i>=300&&i%2===0)samples.push({s:{...s},p,pov:i>=539&&i<811})
  step(s,pose.read(now))
  assert.ok(!s.failed,s.failed)
 }
 assert.ok(s.graze>1&&s.best>3)
-assert.equal(samples.length,240)
+assert.equal(samples.length,seconds*30)
+if(extended)assert.equal(s.landed,1)
 const browser=await chromium.launch({channel:'chrome'})
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},offline:true})
@@ -84,14 +89,14 @@ try{
     return output.toDataURL('image/jpeg',.961).split(',')[1]
   }
  })
- const file=dir+(process.env.BRAVA_CLIP||'BRAVA-X.mp4')
- const ff=spawn(process.argv[2]||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-preset','medium','-crf','18','-maxrate','16M','-bufsize','20M','-pix_fmt','yuv420p','-movflags','+faststart',file],{windowsHide:true,stdio:['pipe','ignore','inherit']})
+ const file=dir+(process.env.BRAVA_CLIP||(extended?'BRAVA-Ola-12s.mp4':'BRAVA-X.mp4'))
+ const ff=spawn(process.argv.slice(2).find(s=>s!=='--ola')||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-preset','medium','-crf','18','-maxrate','16M','-bufsize','20M','-pix_fmt','yuv420p','-movflags','+faststart',file],{windowsHide:true,stdio:['pipe','ignore','inherit']})
  const done=once(ff,'close')
  for(let i=0;i<samples.length;i++){
    const buf=Buffer.from(await page.evaluate(data=>renderSample(data),samples[i]),'base64')
-   if([0,35,78,114,120,143,165,210,239].includes(i))writeFileSync(file.slice(0,-4)+'-'+i+'.jpg',buf)
+   if([0,35,78,114,120,143,165,210,239,266,291,310,317,330,358].includes(i))writeFileSync(file.slice(0,-4)+'-'+i+'.jpg',buf)
    if(!ff.stdin.write(buf))await once(ff.stdin,'drain')
  }
  ff.stdin.end();assert.equal((await done)[0],0)
- console.log(file,'8 s · 30 fps · 1080p · contacto',s.graze.toFixed(2))
+ console.log(file,seconds,'s · 30 fps · 1080p · contacto',s.graze.toFixed(2))
 }finally{await browser.close()}

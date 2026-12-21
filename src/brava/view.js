@@ -2,16 +2,19 @@ import * as T from 'three'
 import {ocean} from './sea.js'
 import {spray} from './spray.js'
 import {rider} from './rider.js'
-import {floor,tube,clamp} from './surf.mjs'
+import {boardMotion} from './break.mjs'
+import {floor,tube,clamp,smooth} from './surf.mjs'
 
 export function view(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:location.hash==='#qa'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.024,310)
- const water=ocean(scene),surfer=rider(scene),mist=spray(scene)
+ const rig=new T.Group();scene.add(rig)
+ const surfer=rider(rig)
  const light=new T.HemisphereLight(0xffeee0,0x74e6ee,1.65)
  const key=new T.DirectionalLight(0xffc88d,3.4);key.position.set(-5,2,-5)
  const edge=new T.DirectionalLight(0xe1faff,1.25);edge.position.set(3,6,3)
  scene.add(light,key,edge)
+ const water=ocean(scene),mist=spray(scene,water.foam)
  let scale=1
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
@@ -28,19 +31,25 @@ export function view(canvas){
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54))
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)
-   const z=wide?3.65:3.1
+   const {spin,water:surface}=boardMotion(s)
+   const motion=reduced?0:1
+   const height=floor(s.x)+(surface-floor(s.x))*.36*motion
+   const z=wide?3.8:3.19+.09*c-.13*spin
    if(pov){
      camera.position.copy(face)
-     camera.position.x=s.x-.11+.27*portrait*s.reach
+     camera.position.x=s.x-.074+.24*portrait*s.reach+.08*s.lean*motion
+     camera.position.y+=.058-.023*s.load*motion
      camera.position.z=.31+.17*portrait
-     camera.fov=wide?107:83
-     camera.lookAt(s.x+.02+.28*s.dx+.73*portrait*s.reach,camera.position.y-(.52+.68*(1-s.low)), -2.85)
+     camera.fov=wide?107:81+motion*(1.3*s.compress+2*spin)
+     camera.lookAt(s.x-.055+.28*s.heading+.82*portrait*s.reach+.18*spin,camera.position.y-(.52+.74*(1-s.compress)+.49*spin), -2.85)
    }else{
-     camera.position.set(s.x-.85+Math.min(0,s.x)*-.4,floor(s.x)+1.13+.33*s.air-.25*c,z)
-     camera.fov=wide?68:52
-     camera.lookAt(s.x-.53+.19*s.dx+.20*portrait,floor(s.x)+.78+.57*s.air-.21*c,-1.4)
+     const escape=smooth(-.32,-1.75,s.x)*c
+     const side=1.17-.52*c-.26*portrait+.48*spin+.16*s.shift*motion-1.64*escape
+     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.3+.48*s.air-.20*c+.10*s.load,z)
+     camera.fov=wide?68:47+1.8*c
+     camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.733+.64*s.air-.147*c,-1.44)
    }
-   if(!reduced)camera.rotateZ(-.054*s.turn)
+   if(!reduced)camera.rotateZ(-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    camera.updateProjectionMatrix()
    light.intensity=1.65-.51*c;key.intensity=3.4-1.11*c
    renderer.render(scene,camera)

@@ -8,18 +8,27 @@ export const ramp=t=>Math.max(...[15,28,41].map(m=>smooth(2.3,.36,Math.abs(m-t))
 export const toe=1.1
 export const floor=x=>.067*Math.max(0,x+1.75)**2
 export function shape(t,z=0){
-  const curl=tube(t+z*.06)*smooth(-2.95,-.26,z)
+  // The pocket peels away down the line. Each set has its own length and pitch.
+  const swell=Math.sin(.41*t+.53*z)
+  const curl=tube(t+z*.044)*smooth(-4.32-.82*swell,-.50,z)
+  const rise=1+.10*swell+.055*Math.sin(.98*z-1.8*t)
+  const throwWidth=2.15+.092*Math.sin(t*.73+z*.52)
   const kick=ramp(t-z*.11)
   const radius=.60+.087*Math.sin(t*1.46+z*.36)
-  return {curl,radius,kick,h:floor(toe),base:1.23+.075*Math.sin(t*2+z*.58)}
+  return {curl,radius,kick,rise,throwWidth,h:floor(toe),base:1.23+.075*Math.sin(t*2+z*.58)}
 }
 // Arc parameter runs from the sloped face to the vertical wall, then back over the rider.
 export function section(w,u){
   const {curl:c,radius:r,h,base,kick}=w
   if(u<=1)return [toe+r*(1+kick*.35)*(1-(1-u)**2),mix(h,base,u)-kick*.25*u]
-  const q=u-1, a=q*2.91
-  const x=toe+r*(1+kick*.35)+mix(.72*q*q,2.16*(Math.cos(a)-1),c)
-  const y=base-.25*kick+mix((2.28-2.92*kick)*q,Math.sin(a)*1.08-1.33*q**5,c)+3.15*c*(1-c)*q*q
+  const q=u-1,a=q*2.74
+  // A steepening shoulder, a forward-pitching lip, then a falling sheet of water.
+  const lip=smooth(.43,1,q)
+  const shoulder=.77*q*q-(1-kick)*(1.04+.29*w.rise)*lip*lip
+  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*(Math.cos(a)-1),c)
+  const open=mix((2.72*q-.64*q**4)*w.rise,-.64*q,kick)
+  const crest=1.32*w.rise*Math.sin(a)-(1.61+.18*w.rise)*q**5
+  const y=base-.25*kick+mix(open,crest,c)+3.55*c*(1-c)*q*q
   return [x,y]
 }
 export function wallAt(w,y){
@@ -43,6 +52,7 @@ export function create(){
   return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
+    heading:0,compress:0,lean:0,shift:0,swing:0,load:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
 }
 export function contact(s){
@@ -65,7 +75,9 @@ export function step(s,input={}){
   s.splash=Math.max(0,s.splash-dt*2.4)
   s.turn=mix(s.turn,clamp(input.turn||0,-1,1),.16)
   s.low=mix(s.low,clamp(input.low||0),.2)
-  s.reach=mix(s.reach,clamp(input.reach||0),.25)
+  // A full key press or reacquired wrist cannot teleport the hand into the wall.
+  const reachTarget=clamp(input.reach||0)
+  s.reach+=clamp((reachTarget-s.reach)*.28,-.054,.047)
   s.handY=mix(s.handY,clamp(input.handY||0,-1,1),.2)
   if(s.low>.72&&s.air===0&&t-s.released>.48)s.charged=true
   if(s.charged&&s.low<.32){
@@ -100,6 +112,14 @@ export function step(s,input={}){
     s.carve+=Math.abs(s.dx)*dt
     if(s.carve>=.79){s.carve=-10;award(s,'Giro',180)}
   }
+  // Follow-through at a fixed rate independent of camera or render FPS.
+  const flight=smooth(.04,1.12,s.air)
+  s.compress=mix(s.compress,Math.max(s.low,flight*.91),.15)
+  s.heading=mix(s.heading,s.dx,.158)
+  s.lean=mix(s.lean,s.turn,.117)
+  s.shift=mix(s.shift,s.lean,.105)
+  s.swing=mix(s.swing,s.reach,.139)
+  s.load=mix(s.load,s.splash,.23)
   const inLine=s.x>-.82
   if(c>.8&&inLine&&s.low<.47)s.failed='Te alcanzó el labio'
   const hit=contact(s)

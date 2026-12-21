@@ -1,0 +1,29 @@
+import {floor,section,smooth} from './surf.mjs'
+
+// All samplers work in metres along the same path. The long waves lift the board,
+// the shorter ones break up the reflection without shaking the camera.
+export function swell(x,d,t){
+  return .041*Math.sin(d*.94+x*1.48-t*1.94)
+    +.023*Math.sin(d*1.71-x*2.03+t*1.2)
+    +.009*Math.sin(d*3.55+x*.71-t*3.3)
+}
+export function rideHeight(s,z=0){
+  return floor(s.x)+swell(s.x,s.d-z,s.t)
+}
+export function lipPoint(w,d,t){
+  const [x,y]=section(w,2)
+  return [x+.067*Math.cos(d*4.75+1.4*t)+.045*Math.sin(8.21*d-t),
+    y+.098*Math.sin(d*3.25-2.63*t)+.052*Math.cos(d*7.1+t)]
+}
+export function boardMotion(s){
+  const water=rideHeight(s),flying=smooth(0,1.17,s.air)
+  const launch=Math.min(1,Math.max(0,(s.t-s.released)*8))
+  const spin=flying*(.75+.19*Math.sin(s.up*.43))
+  const chop=(rideHeight(s,-.62)-rideHeight(s,.62))*.64
+  const yaw=-.216*s.heading+.155*s.compress+.97*spin+.033*Math.sin(s.d*.71)
+  // Match the cross-slope sampled by the nose and tail when pointing up the face.
+  const grade=.134*Math.max(0,s.x+1.75)
+  const pitch=.057+(chop-grade*Math.sin(yaw))*(1-flying)+s.up*.061*flying*launch+.033*s.load
+  const bank=s.bank*.86-.49*spin+.025*Math.sin(s.d*2.1)
+  return {water,flying,spin,pitch,bank,yaw,deck:water+.033+s.air-.029*s.load}
+}

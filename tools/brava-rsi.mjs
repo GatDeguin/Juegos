@@ -14,6 +14,7 @@ const errors=[]
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720},offline:true})
  p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
  await p.goto(pathToFileURL('docs/Brava.html').href+'#qa')
  await p.waitForFunction(()=>window.brava,null,{timeout:5000})
  await p.evaluate(()=>{document.querySelector('main').hidden=true})
@@ -55,6 +56,20 @@ try{
    for(const [id,s] of [['exterior',neutral],['dificil',histories.dificil[540]],['reserva',histories.reserva[540]]]){
      await render(s,pov,id+(pov?'-pov':'-3'))
    }
+ }
+ // Optional capture of the library previews straight from the live renderer.
+ if(process.argv.includes('--portadas')){
+   await p.setViewportSize({width:912,height:756})
+   await p.waitForFunction(()=>document.querySelector('canvas').width===912)
+   for(const pov of [true,false]){
+     const image=await p.evaluate(([s,pov])=>{
+       brava.draw(s,pov)
+       return document.querySelector('canvas').toDataURL('image/webp',.88).split(',')[1]
+     },[frames[540],pov])
+     writeFileSync('docs/brava-'+(pov?'pov':'tubo')+'.webp',Buffer.from(image,'base64'))
+   }
+   await p.setViewportSize({width:1280,height:720})
+   await p.waitForFunction(()=>document.querySelector('canvas').width===1280)
  }
  const perf=await p.evaluate(async frames=>{
    const wait=()=>new Promise(r=>requestAnimationFrame(r))
