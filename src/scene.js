@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {gauntlets,poseHands} from './props.js'
 import {Effects} from './effects.js'
+import {ringWorld} from './vision/ring.mjs'
 
 const sin=Math.sin,cos=Math.cos
 const paint=(color,metalness=.18,roughness=.42)=>new T.MeshStandardMaterial({color,metalness,roughness})
@@ -174,8 +175,8 @@ export class Stage {
     this.fall=null
     this.fx?.clear()
   }
-  hit(x,y,success,z){
-    if(this.bursts.length<8)this.bursts.push({x,y,success,z})
+  hit(x,y,success,z,point=null){
+    if(this.bursts.length<8)this.bursts.push({x,y,success,z,point})
     if(this.id==='vu')this.fall={x,y,t:0}
   }
   draw(w,gameplay,cut,reduced,quality){
@@ -189,7 +190,8 @@ export class Stage {
     const ease=p*p*(3-2*p)
     const voice=cut?.level||0,beat=motion*sin(time*1.78)
     const first=this.id==='pu', wild=this.id==='vu'
-    const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!hands)
+    const ring=first&&this.state?.state==='fight'?this.state.ring:null
+    const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
     if(first){
       this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1))
       this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
@@ -253,16 +255,22 @@ export class Stage {
           actor.root.visible=false
           const player=this.player
           const phase=Math.min(1,player.t/Math.max(1,player.duration))
-          const tracked=this.cam.box?.fresh(this.last)?this.cam.box.head:null
+          const tracked=ring?.player.head
           const slip=motion*(!tracked&&player.action==='dodge'?sin(phase*Math.PI):0)
           const hit=motion*(player.action==='stun'?sin(phase*Math.PI)**2:0)
-          const duck=tracked?motion*T.MathUtils.clamp(tracked.y*1.56,-.24,1):player.side===0?slip:0
-          const lean=player.side*(slip*.37+hit*.092)+motion*(tracked?.x||0)*.61
+          const duck=player.side===0?slip:0
+          const lean=player.side*(slip*.37+hit*.092)
           const down=player.action==='down'?T.MathUtils.smoothstep(player.t,1,40)*motion:0
-          c.position.set(-.02+lean,1.81+.013*beat-.43*duck-1.29*down,1.68+.21*hit+.48*down-motion*(tracked?.z||0)*.73)
+          c.position.set(-.02+lean,1.81+.013*beat-.43*duck-1.29*down,1.68+.21*hit+.48*down)
           c.lookAt(.18*lean,1.69-.16*duck-.28*down,0)
           c.rotateZ(-.18*lean+.32*down)
-          c.fov=61+Math.max(0,1.18-c.aspect)*18
+          if(tracked){
+            const [x,y,z]=ringWorld(tracked)
+            c.position.set(x*motion+lean,1.91+(y-1.86)*motion,1.815+(z-1.46)*motion+.114*hit)
+            c.lookAt(x*motion*.26,1.60+(y-1.86)*motion*.2,0)
+            c.rotateZ(-.074*x*motion)
+          }
+          c.fov=(tracked?66:61)+Math.max(0,1.18-c.aspect)*18
           c.updateProjectionMatrix()
         }
       }
@@ -337,7 +345,7 @@ export class Stage {
       }
     }
     // Off-axis perspective. At the reticle plane projected targets remain fixed.
-    const axis=pov&&this.cam.box?.fresh(this.last)?0:depth
+    const axis=ring?0:depth
     const ox=(v.x+.024*v.gx)*axis*(first?.36:.55),oy=(v.y+.018*v.gy)*axis*.32
     const oz=v.z*axis*(first?.35:.56)
     c.position.x+=ox;c.position.y+=oy;c.position.z-=oz
@@ -358,7 +366,7 @@ export class Stage {
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
-    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov&&this.cam.box?.fresh(this.last)?this.cam.box.arms:null)
+    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov&&ring?ring.player.arms:null)
     this.fill.color.set(first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat
@@ -367,6 +375,7 @@ export class Stage {
       pos.x*=b.z/c.projectionMatrix.elements[0]
       pos.y*=b.z/c.projectionMatrix.elements[5]
       pos.z=-b.z;pos.applyQuaternion(c.quaternion).add(c.position)
+      if(b.point)pos.set(...b.point)
       this.spark.burst(pos,b.success,quality)
       this.lamp.position.copy(pos)
       this.lamp.color.set(b.success?0xffcb43:0x69dbff)

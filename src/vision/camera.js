@@ -62,8 +62,8 @@ export class Camera {
       if(data.ready){this.ready=true;port.onmessage?.({data});return}
       this.busy=false
       const now=performance.now()
-      if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity)
       tracking.ingest(data,now)
+      if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity,tracking)
       const before=this.preferred
       if(this.options.dominant)this.preferred=this.options.dominant-1
       else if(now-tracking.seen[before]>Math.min(390,tracking.timeout)&&tracking.seen[1-before]===now)this.preferred=1-before
@@ -86,7 +86,7 @@ export class Camera {
         if(data.ready)this.started=true
         else {
           tracking.spatial(data,performance.now())
-          if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity)
+          if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity,tracking)
         }
         this.viewBusy=false
       }

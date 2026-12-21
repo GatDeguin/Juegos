@@ -1,3 +1,4 @@
+import {packPose} from './ring.mjs'
 // Pose se recibe ya espejada. Los índices anatómicos y el signo de Z
 // se conservan incluso cuando un puño cruza la línea central.
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -7,41 +8,56 @@ const midpoint=(l,r)=>({x:(l.x+r.x)/2,y:(l.y+r.y)/2})
 const median=v=>v.sort((a,b)=>a-b)[v.length>>1]
 const length=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)
 
+
+const smooth=(a,b,k)=>a?b.map((v,i)=>lerp(a[i],v,k)):b
+const delta=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])
+
+// The wrist can be hidden by the knuckles. Prefer hand landmarks only
+// when their wrist matches this arm in both space and capture time.
+function knuckles(p,i,tracking,t,aspect,span){
+  const wrist=p[15+i]
+  let best=.23*span,result=null
+  for(let j=0;j<2;j++){
+    const hand=tracking?.filtered[j]
+    if(!hand?.[17]||Math.abs(t-tracking.sampleAt[j])>90)continue
+    const distance=Math.hypot((hand[0].x-wrist.x)*aspect,hand[0].y-wrist.y)
+    if(distance<best){
+      best=distance
+      result=midpoint(hand[5],hand[17])
+    }
+  }
+  if(result)return result
+  const finger=p[19+i]
+  return valid(finger)&&Math.hypot((finger.x-wrist.x)*aspect,finger.y-wrist.y)<span*.44?
+    midpoint(wrist,finger):wrist
+}
+
 export class Boxing {
   constructor(){this.enabled=true;this.reset()}
   reset(){
-    this.history=[];this.samples=[];this.base=null
-    this.ready=false;this.last=-Infinity;this.lastAction=-Infinity
-    this.head={x:0,y:0,z:0};this.arms=[null,null];this.lock=[true,true]
-    this.guard=this.evade=this.pulse=0;this.until=0;this.technique=''
-    this.points=null;this.armed=true
+    this.samples=[];this.base=null;this.ready=false
+    this.last=-Infinity;this.points=null;this.arms=[null,null]
+    this.body=null;this.frame=null
   }
   fresh(now){return this.enabled&&this.ready&&now-this.last<230}
-  // Los bits extra guardan la técnica y la intensidad en la repetición.
-  action(key){
-    if(!(key&15))return key
-    return key|(this.technique==='Gancho'?512:this.technique==='Uppercut'?1024:0)|
-      (this.strong?2048:0)
-  }
-  input(now){
-    if(!this.fresh(now))return 0
-    if(now<this.until)return this.pulse
-    return this.evade||this.guard
-  }
-  ingest({pose:p,world:w,time:t},aspect,sensitivity=1){
+  snapshot(now){return this.fresh(now)?this.frame:null}
+  ingest({pose:p,world:w,time:t},aspect,sensitivity=1,tracking=null){
     if(!this.enabled||!p||!w||!Number.isFinite(t)||t<=this.last)return
     const visible=i=>valid(p[i])&&valid(w[i])
     if(![0,11,12].every(visible))return
     const span=Math.hypot((p[12].x-p[11].x)*aspect,p[12].y-p[11].y)
-    if(span<.095||span>.93)return
-    const mid=midpoint(p[11],p[12]),nose=p[0],hips=visible(23)&&visible(24)?midpoint(p[23],p[24]):null
-    const gap=t-this.last,dt=clamp(gap*.001,.008,.13)
+    if(span<.075||span>.93)return
+    const mid=midpoint(p[11],p[12]),nose=p[0]
+    const hips=visible(23)&&visible(24)?midpoint(p[23],p[24]):null
+    const sz=(w[11].z+w[12].z)*.5
+    const gap=t-this.last,dt=clamp(gap*.001,.008,.16)
     if(gap>220){
-      this.history=[];this.lock=[true,true];this.guard=this.evade=this.until=0
-      this.arms=[null,null];if(!this.base)this.samples=[]
+      this.body=null;this.arms=[null,null]
+      if(!this.base)this.samples=[]
     }
     this.last=t;this.points=p
-    const sample={span,x:nose.x,y:nose.y,sx:mid.x,sy:mid.y,hip:hips?.y}
+    const sample={span,x:nose.x,y:nose.y,sx:mid.x,sy:mid.y,hip:hips?.y,hx:hips?.x,
+      neck:sz-w[0].z,depth:sz,width:length(w[11],w[12])}
     if(!this.base){
       const first=this.samples[0]
       if(first&&Math.hypot((mid.x-first.sx)*aspect,mid.y-first.sy)>span*.185)this.samples=[]
@@ -51,65 +67,50 @@ export class Boxing {
       for(const key of Object.keys(sample))this.base[key]=median(this.samples.map(s=>s[key]).filter(Number.isFinite))
       this.ready=true
     }
-    const b=this.base,k=1-Math.exp(-dt*26),scale=clamp(sensitivity,.68,1.45)
-    const lean=((nose.x-b.x)*.78+(mid.x-b.sx)*.22)*aspect/b.span
-    const bend=((nose.y-b.y)*.67+(mid.y-b.sy)*.33)/b.span
-    const h=this.head
-    h.x=lerp(h.x,clamp(lean,-.95,.95),k)
-    h.y=lerp(h.y,clamp(bend,-.45,.95),k)
-    h.z=lerp(h.z,clamp(span/b.span-1,-.44,.44),k*.62)
-    const dip=hips&&b.hip?(hips.y-b.hip)/b.span:0
-    const duck=h.y+.19*clamp(dip,0,.6)
-    const side=h.x<0?16:32
-    this.evade=duck*scale>(this.evade===64?.205:.32)?64:
-      Math.abs(h.x)*scale>(this.evade===side?.172:.28)?side:0
-    const frame={t,gloves:[]}
-    this.history=this.history.filter(a=>t-a.t<=230)
-    let cover=0,best=null,overhead=0
+    const b=this.base,k=1-Math.exp(-dt*31),scale=clamp(sensitivity,.72,1.4)
+    const unit=.42/b.span,metric=clamp(.39/b.width,.85,1.28)
+    const dx=(u,v)=>clamp((u-v)*aspect*unit*scale,-.48,.48)
+    const dy=(u,v)=>clamp((v-u)*unit*scale,-.53,.23)
+    // Shoulder width alone contracts when turning. Blend torso length,
+    // foreshortening and shoulder depth to separate a pivot from a retreat.
+    const yaw=clamp((w[11].z-w[12].z)*metric/.39,-.85,.85)
+    const size=span/b.span
+    const trunk=hips&&b.hip>b.sy+.08?(hips.y-mid.y)/(b.hip-b.sy):1
+    const dolly=clamp((size-1+.31*yaw*yaw)*.53+(trunk-1)*.28,-.23,.22)
+    const weight=clamp((b.depth-sz)*metric,-.18,.18)
+    const z=clamp(dolly+.55*weight,-.265,.22)
+    const head=smooth(this.body?.head,[dx(nose.x,b.x),1.68+dy(nose.y,b.y),
+      z+clamp((sz-w[0].z-b.neck)*metric,-.13,.125)],k)
+    const chest=smooth(this.body?.chest,[dx(mid.x,b.sx),1.47+dy(mid.y,b.sy),z-.052],k)
+    const hip=smooth(this.body?.hip,[hips&&b.hx?dx(hips.x,b.hx):chest[0]*.68,
+      1+(hips&&b.hip?dy(hips.y,b.hip):chest[1]-1.47),dolly-.09],k)
+    this.body={head,chest,hip,yaw:lerp(this.body?.yaw??yaw,yaw,k)}
     for(let i=0;i<2;i++){
-      const s=11+i,e=13+i,r=15+i,sign=i?1:-1
+      const s=11+i,e=13+i,r=15+i
       if(!visible(e)||!visible(r)||p[r].x<0||p[r].x>1||p[r].y<0||p[r].y>1){
-        this.arms[i]=null;this.lock[i]=true;continue
+        this.arms[i]=null;continue
       }
-      const x=(p[r].x-mid.x)*aspect/b.span,y=(mid.y-p[r].y)/b.span
-      const z=clamp(w[s].z-w[r].z,-.25,.85)
       const arm=length(w[s],w[e])+length(w[r],w[e])
-      if(arm<.25||arm>1.03){this.arms[i]=null;this.lock[i]=true;continue}
-      const ext=clamp(length(w[s],w[r])/arm)
-      const travel=.74*z+.26*ext*.6
-      const a=this.arms[i]??{x,y,z,travel}
-      for(const [key,v] of Object.entries({x,y,z,travel}))a[key]=lerp(a[key],v,k)
-      a.reach=clamp((a.travel-.20)/.36)
-      this.arms[i]=a
-      frame.gloves[i]={...a}
-      const near=Math.abs((p[r].x-nose.x)*aspect/b.span)
-      if(near<.61&&y>.045&&y<.83&&a.travel<.39)cover++
-      if(y>.82)overhead++
-      if(a.travel<.29&&Math.abs(x)<.8)this.lock[i]=false
-      if(this.lock[i]||t-this.lastAction<155)continue
-      // La ventana de velocidad está en segundos de captura y requiere
-      // extensión o rotación. Una mano alta inmóvil no es un golpe.
-      for(const old of this.history){
-        const o=old.gloves[i],seconds=(t-old.t)*.001
-        if(!o||seconds<.048)continue
-        const push=a.travel-o.travel,sweep=(o.x-a.x)*sign,rise=a.y-o.y
-        const straight=push*scale>.112&&push/seconds*scale>.77&&a.travel>.34&&ext>.65
-        const hook=sweep*scale>.43&&sweep/seconds>2.5&&push>.047&&ext<.94&&a.travel>.235
-        const upper=rise*scale>.44&&rise/seconds>2.6&&o.y<-.13&&push>.046&&a.travel>.242
-        if(!(straight||hook||upper)||Math.abs(a.x)>.9||a.x*sign<-.54||a.y>.82||a.y<-.91)continue
-        const energy=(push+.16*Math.max(sweep,rise,0))/seconds
-        if(!best||energy>best.energy)best={i,energy,key:1<<(i+(a.y<-.065&&!upper?2:0)),tech:upper?'Uppercut':hook?'Gancho':'Recto'}
+      if(arm<.245||arm>1.04){this.arms[i]=null;continue}
+      const point=knuckles(p,i,tracking,t,aspect,b.span)
+      const convert=(uv,j,tip)=>{
+        const depth=(sz-w[j].z)*metric
+        const perspective=unit*clamp(1-.32*depth-.4*dolly,.69,1.17)
+        const x=(uv.x-mid.x)*aspect*perspective
+        const y=(mid.y-uv.y)*perspective
+        // Normalize anatomical reach, without turning elbow extension into
+        // forward movement when a player punches sideways.
+        const extension=clamp(.615/arm,.88,1.3)
+        const forward=(sz-w[s].z)*metric+(w[s].z-w[j].z)*extension
+        return [chest[0]+clamp(x,-.82,.82),chest[1]+clamp(y,-.84,.68),
+          chest[2]+clamp(forward+(tip?.082:0),-.23,tip?.853:.49)]
       }
+      const fist=convert(point,r,true),elbow=convert(p[e],e,false),a=this.arms[i]
+      const speed=a?delta(fist,a.fist)/dt:0
+      const alpha=1-Math.exp(-dt*(19+clamp(speed*16,0,52)))
+      this.arms[i]={fist:smooth(a?.fist,fist,alpha),elbow:smooth(a?.elbow,elbow,k)}
     }
-    this.history.push(frame)
-    this.guard=cover===2?128:0
-    if(overhead===2&&this.armed&&this.history.length>=2){this.pulse=256;this.until=t+108;this.armed=false;this.technique='★';this.lastAction=t}
-    else if(best){
-      this.lock[best.i]=true;this.pulse=best.key;this.until=t+100;this.lastAction=t
-      this.technique=best.tech
-      this.strong=best.energy>1.62
-    }
-    if(!overhead)this.armed=true
+    this.frame=packPose({...this.body,arms:this.arms},gap>220?0:Math.max(8,gap))
   }
   draw(ctx,zoom,now,english){
     if(!this.enabled)return
@@ -121,13 +122,14 @@ export class Boxing {
         ctx.strokeStyle='#72eaffaa';ctx.beginPath();ctx.moveTo(...map(a));ctx.lineTo(...map(b));ctx.stroke()
       }
       for(const i of [0,15,16])if(valid(this.points[i])){
-        ctx.strokeStyle=this.guard?'#6affa9':'#ffce3f';ctx.beginPath();ctx.arc(...map(i),i?15:8,0,Math.PI*2);ctx.stroke()
+        ctx.strokeStyle=i&&this.arms[i-15]?'#6affa9':'#ffce3f';ctx.beginPath();ctx.arc(...map(i),i?15:8,0,Math.PI*2);ctx.stroke()
       }
     }
     ctx.fillStyle='#0a1021dd';ctx.fillRect(8,8,205,32)
     ctx.fillStyle='#fff';ctx.font='bold 16px Arial';ctx.textAlign='left';ctx.textBaseline='middle'
-    const label=this.technique==='Recto'&&english?'Straight':this.technique==='Gancho'&&english?'Hook':this.technique
-    ctx.fillText(this.fresh(now)?'3D   /   '+(now-this.lastAction<500?label:english?'Boxing':'Boxeo'):english?'Face the camera':'Volvé al centro',18,24)
+    const missing=this.arms.filter(a=>!a).length
+    const label=missing?(english?'Show both gloves':'Mostrá los dos puños'):(english?'Boxing':'Boxeo')
+    ctx.fillText(this.fresh(now)?'3D   /   '+label:english?'Face the camera':'Volvé al centro',18,24)
     ctx.restore()
   }
 }

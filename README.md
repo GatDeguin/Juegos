@@ -8,7 +8,7 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/combate-3d/Juegos-Arcade-Combate-3D-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-ring/Juegos-Arcade-Pulso-Ring-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -218,11 +218,14 @@ Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá 
 
 ### Boxeo 3D en Pulso
 
-Elegí **Webcam**, activá la cámara y calibrá en guardia. Ubicate de frente con la cabeza, los hombros y las dos manos visibles. Si podés, incluí la cadera. La vista 3D muestra tus guantes y el movimiento de cabeza. Probá primero en práctica.
+Entrá en **Webcam**, elegí **Boxeo 3D** y calibrá en guardia con cabeza, hombros, codos y puños visibles. Incluí la cadera si tenés espacio. Empezá en **Sparring**. Usá movimientos cortos y controlados, dejá espacio alrededor y mantené distancia de la pantalla.
 
-- Extendé un puño hacia la cámara para un recto y recogelo antes de repetir. Para un gancho, hacé un arco corto hacia adentro con el codo flexionado. Para un uppercut, subí desde abajo del pecho hacia adelante. La altura de la mano distingue cara y cuerpo.
-- Acercá las dos manos a las mejillas para cubrirte. Corré la cabeza hacia un costado o bajá flexionando las rodillas justo antes del golpe. Volvé al centro. Para el especial, con una estrella disponible, levantá brevemente ambos puños.
-- Mantené los movimientos cortos y controlados, con espacio libre. Podés alternar entre **Boxeo 3D** y **Círculos** en el menú de webcam. En los menús se conservan los círculos para confirmar. El juego sigue admitiendo teclado y mando.
+- **Ataque.** Tirá el recto por un hueco, hacé un arco hacia adentro para el gancho o subí el puño desde abajo para el uppercut. Recogé el brazo entre golpes. Importan el alcance, la velocidad, el ángulo y el movimiento de los hombros. Un guante quieto no vuelve a puntuar. Si tenés una estrella, la gastás al conectar un uppercut.
+- **Defensa.** Poné un guante entre el golpe y la cara. Cerrá el codo para proteger las costillas. También podés desviar un golpe cruzando el antebrazo a tiempo. Si dejás el centro abierto, levantar los dos puños a los costados no te cubre.
+- **Esquiva.** Cuando el rival lance el golpe, salí de la trayectoria. Mové la cabeza para el recto, flexioná las rodillas para pasar por debajo del gancho y desplazá el torso ante un golpe al cuerpo. Si te movés demasiado pronto, el rival todavía puede apuntarte. Después contraatacá por donde dejó un hueco.
+- **Recuperación.** Si caés, enderezate y sostené ambos puños en guardia. Si se pierde el seguimiento de la cabeza o los hombros, el combate se detiene hasta que vuelvas al encuadre.
+
+La webcam estima la profundidad y puede perder precisión si un brazo tapa al otro. Se procesa localmente. La repetición del último combate guarda posiciones normalizadas de los boxeadores en el navegador, sin fotos ni video. En los menús siguen los círculos. Para usar controles clásicos, elegí **Círculos** o desconectá la webcam.
 
 **Pulso Boxing** tiene una escena por rival y un epílogo en el club. Las primeras tres peleas te dan más tiempo para responder. Cuando veas el arco dorado, aprovechá la apertura. Cada dos contragolpes sin recibir daño recuperás hasta 20 de energía. Cuando Inés levanta la toalla amarilla, soltá los controles para recuperar el aliento. En primera persona, la cámara acompaña la esquiva y los guantes de cuero reaccionan a tu guardia.
 

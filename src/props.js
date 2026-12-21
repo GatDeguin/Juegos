@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glove,articulate} from './vision/glove.ts'
+import {ringWorld} from './vision/ring.mjs'
 
 // A small repeating grain, with occasional long creases breaking up the specular
 // reflection. The mesh and leather share a physical scale across both wrists.
@@ -75,6 +76,33 @@ function ring(parent,r,y,h,color){
   m.position.y=y;m.scale.z=.85;parent.add(m)
   return m
 }
+// Both arm segments meet at the *measured* elbow. The cuff follows the
+// forearm axis, including hooks that cross the camera's centre line.
+function boxingArm(root){
+  const skin=new T.MeshStandardMaterial({color:0xab5b40,roughness:.56})
+  const segment=(profile,material=skin)=>{
+    const geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),22)
+    const mesh=new T.Mesh(geometry,material)
+    root.add(mesh)
+    return mesh
+  }
+  const fore=segment([[.001,-.18],[.064,-.1],[.076,.02],[.087,.23],[.085,.41],[.074,.57],[.065,.72],[.058,.9],[.048,1],[.001,1.04]])
+  const upper=segment([[.001,-.22],[.073,-.13],[.106,0],[.115,.17],[.108,.29],[.097,.46],[.091,.64],[.074,.83],[.069,1],[.001,1.14]])
+  const edge=segment([[.111,.31],[.109,.34],[.108,.36],[.104,.38]],
+    new T.MeshStandardMaterial({color:0x15213b,roughness:.68}))
+  const axis=new T.Vector3(0,1,0)
+  function fit(mesh,start,end){
+    const dir=end.clone().sub(start)
+    mesh.position.copy(start)
+    mesh.scale.y=dir.length()
+    mesh.quaternion.setFromUnitVectors(axis,dir.normalize())
+  }
+  return (fist,elbow,shoulder)=>{
+    fore.visible=upper.visible=edge.visible=!!fist
+    if(!fist)return
+    fit(fore,elbow,fist);fit(upper,shoulder,elbow);fit(edge,shoulder,elbow)
+  }
+}
 export function gauntlets(camera,id){
   const wild=id==='vu',boxing=id==='pu'
   const materials=[.67,.34,.42].map((r,i)=>new T.MeshStandardMaterial({vertexColors:true,metalness:i===1&&!wild?.54:.09,roughness:r}))
@@ -104,13 +132,13 @@ export function gauntlets(camera,id){
       }
     }
     const arm=ring(root,.069,-.30,.44,wild?0x23554c:boxing?0x964f35:0x172c48)
-    return {root,hand,side,bones,thumb,dial,arm}
+    return {root,hand,side,bones,thumb,dial,arm,limb:boxing?boxingArm(root):null}
   })
 }
 
 export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=null){
   const wild=id==='vu'
-  gloves?.forEach(({root,hand,side,bones,thumb,dial,arm},i)=>{
+  gloves?.forEach(({root,hand,side,bones,thumb,dial,arm,limb},i)=>{
     const h=hands?.[i]
     const a=h?.active?h:{x:side*.53,y:0,tilt:0,roll:0,depth:0,curl:[.8,.86,.9,.92,.96]}
     root.visible=!!show&&(pov||!!h?.active)
@@ -135,23 +163,34 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     const advance=state?.cool?state.cool*.25:0
     root.position.set(x,y,-.62-a.depth*.106-.61*punch+advance)
     const glove=arms?.[i]
+    if(arms&&!glove){root.visible=false;return}
+    arm.visible=!glove
     if(glove){
-      const reach=glove.reach
-      const reachX=T.MathUtils.clamp(glove.x*.47,-.36,.36)*span
-      const reachY=T.MathUtils.clamp(-.178+glove.y*.47,-.39,.24)+breath
-      const target=hand.userData.glove??=new T.Vector3(reachX,reachY,-.65-.56*reach)
-      target.x=T.MathUtils.damp(target.x,reachX,38,dt)
-      target.y=T.MathUtils.damp(target.y,reachY,38,dt)
-      target.z=T.MathUtils.damp(target.z,-.65-.56*reach,42,dt)
-      root.position.copy(target)
-      punch=reach
-    }else hand.userData.glove=null
+      const inv=c.quaternion.clone().invert()
+      root.position.set(...ringWorld(glove.fist)).sub(c.position).applyQuaternion(inv)
+      const local=xyz=>{
+        const v=new T.Vector3(...ringWorld(xyz)).sub(c.position).applyQuaternion(inv).sub(root.position)
+        v.x*=side
+        return v.divideScalar(scale)
+      }
+      const {chest,yaw}=state.ring.player
+      const joint=local(glove.elbow)
+      const shoulder=local([chest[0]+side*.215,chest[1]-.05,chest[2]+side*yaw*.18])
+      limb(new T.Vector3(),joint,shoulder)
+      const dir=joint.clone().normalize()
+      punch=T.MathUtils.clamp(dir.z,0,1)
+      hand.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir)
+      hand.rotateY(-.19+.19*(a.roll||0))
+      hand.rotateZ(.06*side)
+    }else limb?.()
     root.scale.set(side*scale,scale,scale)
     const elbow=a.elbow&&a.wrist?T.MathUtils.clamp((a.wrist.x-a.elbow.x)*side,-.56,.56):0
-    arm.rotation.z=.31-.32*elbow
-    arm.rotation.x=-.76-.33*punch
-    arm.position.set(.065+elbow*.04,-.24,.153)
-    hand.rotation.set(-.23-.68*punch-.11*flex,-.26+.41*(a.roll||0)*side,.3+.48*a.tilt*side-.26*lift)
+    if(!glove){
+      arm.rotation.z=.31-.32*elbow
+      arm.rotation.x=-.76-.33*punch
+      arm.position.set(.065+elbow*.04,-.24,.153)
+    }
+    if(!glove)hand.rotation.set(-.23-.68*punch-.11*flex,-.26+.41*(a.roll||0)*side,.3+.48*a.tilt*side-.26*lift)
     if(thumb){
       thumb.rotation.z=.164*(flex-.7);thumb.position.x=.019*(flex-.7)
       hand.scale.set(1+punch*.073,1-punch*.07,1)

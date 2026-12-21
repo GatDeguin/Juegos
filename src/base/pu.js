@@ -118,32 +118,38 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
     charge() {
       this.stars < 3 && (this.stars++, this.emit("star", "player", this.stars));
     }
-    incoming() {
+    incoming(contact=null) {
       let { player: e, enemy: t, move: n, foe: s } = this;
       bt(t, "hit", 5), this.emit("swing", "enemy", n.id), t.stamina = Math.max(0, t.stamina - 18);
       let r = e.action === "dodge" ? e.side === 0 ? Ge.Duck : e.side < 0 ? Ge.Left : Ge.Right : e.action === "guard" ? Ge.Guard : 0, a = r === n.dodge && e.t >= 2 && e.t < 29, o = r === Ge.Guard && e.stamina >= 24;
-      if (this.history.push({ frame: this.frame, round: this.round, move: n.id, key: r, ok: a || o }), a) {
-        this.open = n.recover + 5 + (this.opts.rhythm&&this.opts.rival<3?10:0), this.stats.dodges++, this.emit("dodge", "player", n.id), e.t <= 10 && this.charge(), e.points++;
+      if(contact){
+        r=0;a=!!contact.miss;o=!!contact.blocked
+        this.ring.notice={...contact,incoming:true,frame:this.frame}
+      }
+      if (this.history.push({ frame: this.frame, round: this.round, move: n.id, key: r, ok: a || o,zone:contact?.zone }), a) {
+        this.open = n.recover + 5 + (this.opts.rhythm&&this.opts.rival<3?10:0), this.stats.dodges++, this.emit("dodge", "player", n.id), (contact || e.t <= 10) && this.charge(), e.points++;
         return;
       }
       if (o) {
-        e.stamina -= 24, this.stats.blocks++, this.emit("block", "player", n.id), this.open = Math.ceil(n.recover / 2), e.t <= 5 && this.charge();
+        e.stamina = Math.max(0,e.stamina-(contact?(contact.deflect?5:contact.zone==="arm"?10:14):24)), this.stats.blocks++, this.emit("block", "player", n.id), this.open = Math.ceil(n.recover / 2), (contact ? contact.deflect : e.t <= 5) && this.charge();
         return;
       }
       this.streak=0
       let c = Math.min(e.hp, n.power + s.force + [-4, 0, 3][this.opts.difficulty]);
-      e.hp -= c, e.side = n.side, e.high = n.high, e.special = false, this.stats.received++, t.points += c, bt(e, "stun", 17), this.emit("hurt", "player", c), e.hp || this.fall("player");
+      if(contact)c=Math.min(e.hp,Math.max(1,Math.round(c*contact.power*(contact.zone==='body'?.86:1))))
+      e.hp -= c, e.side = n.side, e.high = contact?contact.zone==='head':n.high, e.special = false, this.stats.received++, t.points += c, bt(e, "stun", 17), this.emit("hurt", "player", c), e.hp || this.fall("player");
     }
-    strike() {
+    strike(contact=null) {
       let { player: e, enemy: t } = this;
       bt(e, "hit", 4), this.emit("swing", "player");
       let n = this.open > 0;
-      if (!e.special && !n && t.action !== "stun" && (t.action !== "idle" || t.high === e.high && t.stamina >= 12)) {
+      if (contact ? contact.blocked : !e.special && !n && t.action !== "stun" && (t.action !== "idle" || t.high === e.high && t.stamina >= 12)) {
         t.stamina = Math.max(0, t.stamina - 12), this.emit("parry", "enemy");
         return;
       }
       const bonus=e.special?0:(e.technique===1024?3:e.technique===512?2:0)+(e.strong?2:0);
       let s = Math.min(t.hp, (e.special ? 30 : n ? 19 : e.high ? 9 : 8)+bonus);
+      if(contact)s=Math.min(t.hp,Math.max(1,Math.round(s*contact.power)))
       if(n&&this.opts.rhythm){
         this.streak=(this.streak||0)+1
         if(this.streak%2===0){
@@ -156,6 +162,33 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         return;
       }
       e.special || n || t.stamina < 12 ? (e.special && (this.queue = []), bt(t, "stun", e.special ? 39 : 30)) : t.action !== "stun" && bt(t, "stun", 13);
+    }
+    spatialTick(sample) {
+      const p=this.player,ring=this.ring??=new JuegosTV.Ring()
+      if(p.action!=="stun"&&p.action!=="hit"&&p.action!=="idle")bt(p,"idle")
+      if(++p.t>=p.duration&&p.duration)bt(p,"idle")
+      this.breathing=p.stamina<32||this.breathing&&p.stamina<66
+      if(p.action==="idle")p.stamina=Math.min(100,p.stamina+(this.breathing?.72:.34))
+      const {attacks,reply}=ring.update(this,sample)
+      // Only contacts and actual misses reach the scoring logic.
+      for(const hit of attacks){
+        if(this.state!=="fight"||p.action==="stun"||p.stamina<6)break
+        if(reply&&!reply.miss&&!reply.blocked&&reply.t<hit.t)break
+        this.stats.thrown++
+        ring.notice={...hit,incoming:false,frame:this.frame}
+        p.side=hit.side
+        if(hit.miss){
+          p.stamina=Math.max(0,p.stamina-6)
+          this.emit("swing","player")
+          continue
+        }
+        p.technique=hit.technique;p.high=hit.high;p.strong=hit.power>1.06
+        p.special=!!(this.stars&&!hit.blocked&&hit.technique===1024)
+        if(p.special){this.stars--;this.stats.specials++;this.emit("special","player")}
+        p.stamina=Math.max(0,p.stamina-(p.special?13:p.strong?11:8))
+        this.strike(hit)
+      }
+      return reply
     }
     playerTick(e, t) {
       let { player: n } = this;
@@ -213,7 +246,8 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
           break;
       }
     }
-    step(e) {
+    step(e,sample=null) {
+      if(!sample||this.state!=="fight")this.ring=null
       if (this.events.length = 0, this.state === "end") return;
       this.frame++, this.timer++;
       let t = e & ~this.previous;
@@ -229,12 +263,20 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
           }
           break;
         case "count":
+          if(sample&&sample[3]>1480&&sample[1]===3&&sample[15]>1290&&sample[21]>1290)
+            this.rise=Math.min(1,this.rise+1/80)
           this.counting(e, t);
           break;
         case "fight":
-          this.left--, this.open && this.open--, this.playerTick(e, t);
+          this.left--, this.open && this.open--;
+          const reply=sample?this.spatialTick(sample):null
+          if(!sample)this.playerTick(e,t)
           let n = this.events.some((s) => s.kind === "down" || this.enemy.t === 0 && (s.kind === "counter" || s.kind === "land"));
-          this.state === "fight" && !n && this.enemyTick(), this.state === "fight" && !this.left && this.finishRound();
+          if(this.state==="fight"&&!n){
+            if(reply)this.incoming(reply)
+            else this.enemyTick()
+          }
+          if(this.state==="fight"&&!this.left)this.finishRound();
       }
     }
   };
@@ -13059,6 +13101,24 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       p = l("dodge") * _, T = l("guard"), v = l("stun"), S = l("win") * Vn(o * 4), C = l("down") * Vn(o * 4), R = l("hurt") * (1 - Vn(o)), w = Ji(r * 0.7 + v) * (1 - 0.73 * S - 0.69 * d), E = c * (0.45 * p + 0.23 * R - 0.11 * u), x = c * (0.57 * u - 0.57 * d), M = s ? 1 : 0, P = 0.018 * g;
       this.pelvis.rotation.x = -C * 1.54, this.pelvis.position.set(0, 0.248 * C, 0), this.trunk.position.set(0.04 * f, 0.9 + P - 0.16 * m - 0.053 * w, 0), this.trunk.rotation.set(0.085 + 0.62 * m + 0.17 * w - 0.37 * R + 0.16 * d + 0.15 * M * u, x + 0.055 * f, -E + 0.08 * v * je(t * 7), "ZXY"), this.bindWaist(), this.skull.rotation.set(-0.047 + 0.039 * g - 0.51 * R + 0.13 * w, -x * 0.61 + 0.06 * f +
       0.42 * R * c, E * 0.45 + 0.024 * f - 0.17 * v);
+      const body=e.spatial
+      if(body){
+        const [hx,hy,hz]=JuegosTV.ringWorld(body.hip),[cx,cy,cz]=JuegosTV.ringWorld(body.chest)
+        const face=new Cn(...JuegosTV.ringWorld(body.head))
+        const flip=this.id===-1?-1:1
+        this.root.position.set(hx,0,hz)
+        this.pelvis.scale.y=dl(hy/.9,.5,1.18)
+        this.trunk.scale.y=1/this.pelvis.scale.y
+        this.trunk.rotation.set(dl((cz-hz)*flip,-.52,.52),-body.yaw*flip,dl((hx-cx)*flip,-.55,.55),"ZXY")
+        const shoulder=new Cn(cx,cy,cz)
+        this.trunk.position.copy(this.pelvis.worldToLocal(shoulder)).sub(new Cn(0,.689,0).applyQuaternion(this.trunk.quaternion))
+        this.skull.position.copy(this.trunk.worldToLocal(face))
+        this.skull.rotation.y=body.yaw*flip*.71
+        this.bindWaist()
+      }else{
+        this.pelvis.scale.y=1;this.trunk.scale.y=1
+        this.skull.position.set(0,.939,.035)
+      }
       let N = Ei(Zi(0, dt(1.68 * t + this.id + 1.5)), 420);
       this.face.pant.visible = w > 0.45 || R > 0.23 || v > 0 || C > 0.35, this.face.pant.scale.y = 0.92 + 0.125 * g + 0.26 * R, this.face.mouth.visible = !this.face.pant.visible, this.face.eyes.scale.y = Zi(0.08, 1 - 0.94 * N - 0.89 * R - 0.75 * w - C), this.face.drips.visible = r > 0.35 || v > 0, this.face.drips.position.y = -4e-3 * (1 + je(t * 2.5)), this.mat.roughness = 0.64 - 0.175 * Ji(r), this.
       leather.emissive.setScalar(a ? 0.14 * (u + d) : 0), this.lowLeather.emissive.copy(this.leather.emissive), this.face.mouth.scale.y = 0.79 + 0.31 * w + 0.12 * g + 0.46 * u + 0.48 * R, this.face.mouth.scale.x = Zi(0.52, 1 - 0.28 * w - 0.29 * u - 0.16 * R), this.face.mouth.position.y = 0.015 - 9e-3 * R - 6e-3 * w, this.face.mouth.rotation.z = 0.1 * c * R;
@@ -13067,6 +13127,15 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
         Ne ? (Ne.sub(this.root.position).applyQuaternion(this.root.quaternion.clone().invert()).divide(this.root.scale), Ne.divide(this.pelvis.scale).sub(this.trunk.position).applyQuaternion(this.trunk.quaternion.clone().invert()).divide(this.trunk.scale), ge.lerp(Ne, H)) : ge.lerp(new Cn(O * 0.126, s ? 0.55 : 1.068, a ? 1.18 : 1.1).applyQuaternion(this.trunk.quaternion.clone().invert()), H);
         let Ke = new Cn(O * (0.461 + 0.241 * se + (this.id===-1?.056*(1-H):0)), 0.293 + 0.314 * se - 0.217 * M * se + 0.13 * T + 0.555 * S, 0.147 - 0.32 * se - 0.2 * C);
         Ke.lerp(ue.clone().lerp(ge, 0.413).add(new Cn(O * 0.044, -0.071, 0)), H);
+        if(body){
+          const arm=body.arms[(this.id===-1?-O:O)<0?0:1]
+          if(arm){
+            ge.copy(this.trunk.worldToLocal(new Cn(...JuegosTV.ringWorld(arm.fist))))
+            Ke.copy(this.trunk.worldToLocal(new Cn(...JuegosTV.ringWorld(arm.elbow))))
+          }else{
+            ge.set(O*.42,-.024,.18);Ke.set(O*.46,.31,.09)
+          }
+        }
         let ot = ge.clone().lerp(Ke, 0.28);
         nd(V, ue, Ke, 0.395), nd(X, Ke, ot, 0.39), G.position.copy(ge), G.quaternion.copy(X.quaternion), G.rotateY(O * 0.12), G.rotateX(-0.105 + 0.075 * H);
       }
@@ -13121,7 +13190,14 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       l.root.visible = !!t, t) {
         c.clearViewOffset();
         let u = Math.max(0, 1.24 - a), d = t.state === "count" ? Math.min(1, t.timer / 42) : 0, f = this.reduced ? 0 : d * d * (3 - 2 * d);
-        c.fov = 32 + u * 29, c.position.set(0.04 + f * 0.95, 2.29 + f * 0.9, 4.12 + f * 1.5), c.lookAt(0, 1.64 - 0.68 * f, 0), h.root.rotation.y = -0.12, h.root.position.set(0.05, 0, 0), l.root.scale.setScalar(0.785), l.root.position.set(-0.39, -0.018, 1.26), h.pose(this.pose(t.enemy, false, n, t.winner === "enemy")), l.pose(this.pose(t.player, true, n, t.winner === "player"));
+        c.fov = 32 + u * 29, c.position.set(0.04 + f * 0.95, 2.29 + f * 0.9, 4.12 + f * 1.5), c.lookAt(0, 1.64 - 0.68 * f, 0), h.root.rotation.y = -0.12, h.root.position.set(0.05, 0, 0), l.root.scale.setScalar(0.785), l.root.position.set(-0.39, -0.018, 1.26), h.root.scale.setScalar(1);
+        const ring=t.state==="fight"?t.ring:null
+        if(ring){
+          l.root.scale.setScalar(1);h.root.rotation.y=0
+          c.position.set(-2.33,2.33,3.45);c.lookAt(0,1.46,.88);c.fov=41+u*27
+        }
+        h.pose({...this.pose(t.enemy, false, n, t.winner === "enemy"),spatial:ring?.foe})
+        l.pose({...this.pose(t.player, true, n, t.winner === "player"),spatial:ring?.player})
       } else {
         let u = a < 0.92;
         c.fov = 34, c.position.set(0, 1.87, 2.96 + (u ? 0.42 : 0)), c.lookAt(0, u ? 1.64 : 1.786, 0), c.setViewOffset(s, r, -s * (u ? 0.14 : 0.235), 0, s, r), h.root.position.set(0, 0, 0), h.root.rotation.y = -0.4 + (this.reduced ? 0 : 0.07 * Math.sin(this.time * 0.75)), h.pose({ time: this.time, action: "idle", side: 1, low: false, t: 0, fatigue: 0, special: false });
@@ -13272,7 +13348,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       this.confirm = false;
       const box=story.cam.box;
       if(s&&box.enabled&&!story.cam.failed){
-        this.mask=box.input(t);this.unstable=false;this.confirmProgress=0;this.wasFight=true;
+        this.mask=0;this.unstable=false;this.confirmProgress=0;this.wasFight=true;
         return;
       }
       let r = this.bg, a = this.red, o = this.green, c = this.blue;
@@ -13468,6 +13544,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     }
     event(e, t) {
       let { p: n, t: s } = this;
+      const screen=impactPoint(t)
       if (t.opts.mode === "tutorial") {
         let a = ["block", "dodge", "counter", "special"][this.lesson];
         e.kind === a && this.lesson++;
@@ -13480,7 +13557,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         let o = e.kind === "hurt" || e.kind === "block";
         if (n.flashes && !n.reduced && a.animate([{ boxShadow: "inset 0 0 12vh " + (o ? "#ff32405c" : "#ffc52d44") }, { boxShadow: "inset 0 0 0 transparent" }], { duration: 210 }), !n.reduced) for (let c = 0; c < (n.quality === 0 ? 4 : 11); c++) {
           let l = c * 2.4 + t.frame, h = document.createElement("i");
-          h.style.left = o ? "41%" : t.player.side < 0 ? "46%" : "54%", h.style.top = (o ? 56 : t.player.high ? 37 : 58) + "%", h.style.color = o ? "#ff8c6e" : c % 2 ? "#ffce27" : "white", a.append(h), h.animate([{ transform: `rotate(${l}rad) translateX(1vh) scale(.2)` }, { transform: `rotate(${l}rad) translateX(${9 + c % 6}vh) scale(1)`, offset: 0.45 }, { transform: `rotate(${l}rad) translateX(${13 +
+          h.style.left = screen ? screen.x*100+"%" : o ? "41%" : t.player.side < 0 ? "46%" : "54%", h.style.top = (screen?screen.y*100:o ? 56 : t.player.high ? 37 : 58) + "%", h.style.color = o ? "#ff8c6e" : c % 2 ? "#ffce27" : "white", a.append(h), h.animate([{ transform: `rotate(${l}rad) translateX(1vh) scale(.2)` }, { transform: `rotate(${l}rad) translateX(${9 + c % 6}vh) scale(1)`, offset: 0.45 }, { transform: `rotate(${l}rad) translateX(${13 +
           c % 7}vh) scale(.3)`, opacity: 0 }], { duration: 330, easing: "ease-out" }).onfinish = () => h.remove();
         }
       }
@@ -13496,7 +13573,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         if (a.action === "wind") {
           let T = a.duration - a.t, v = T <= 29 && T >= 3, S = s.hints || c;
           h.className = v ? "timed" : "";
-          let C = Bs(o.dodge);
+          let C = e.ring?(o.id===2||o.id===5?"↷":o.side<0?"↘":"↙"):Bs(o.dodge);
           g = `<span>${o.name[s.lang]}</span><b>${S ? C : "!"}</b><em>${S ? r(v ? "now" : "watch") : o.high ? r("high") : r("low")}</em><div><i style="width:${a.t * 100 / a.duration}%"></i></div>`;
         } else a.action === "feint" ? (g = "<em>· · ·</em><span>" + r("fake") + "</span>", h.className = "") : e.open > 0 ? (g = "<em>" + r("attack") + "</em>", h.className = "timed") : a.action === "idle" && s.hints && (p = r("opCover") + " · " + (a.high ? r("high") : r("low")));
         if (e.breathing && s.hints) p = s.lang ? "Rest to recover" : "Soltá la guardia y respirá";
@@ -13506,9 +13583,24 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         }
       } else e.state === "intro" || e.state === "break" ? _ = `<b>${e.state === "break" ? r("rest") : r("round") + " " + e.round}</b><span>${e.state === "break" ? e.player.points + " · " + a.points : "Vega  ×  " + qt[e.opts.rival].name}</span>` : e.state === "count" && (_ = `<b>${e.count || "KO"}</b><span>${e.down === "player" ? n ? Ki[s.lang].rise : e.opts.holdRise ? r("stand") : r("repeat") : qt[e.
       opts.rival].name}</span><div><i style="width:${100 * e.rise}%"></i></div>`);
-      tt("hotkeys") && (tt("hotkeys").hidden = e.state !== "fight" || c), tt("skip").hidden = e.opts.mode==="campaign" || t || !["intro", "break"].includes(e.state), h.innerHTML !== g && (h.innerHTML = g), u.innerHTML !== _ && (u.innerHTML = _), d.innerHTML !== m && (d.innerHTML = m), Jo("caption", p);
+      if(e.ring){
+        const hit=e.ring.notice
+        if(hit&&e.frame-hit.frame<36){
+          const label=hit.incoming?(hit.deflect?(s.lang?"Parry":"Desvío"):hit.blocked?(s.lang?"Blocked":"Bloqueo"):hit.miss?(s.lang?"Slip":"Esquiva"):(s.lang?"Hit":"Recibido")):
+            hit.miss?(s.lang?"Short":"Fallaste"):hit.technique===1024?"Uppercut":hit.technique===512?(s.lang?"Hook":"Gancho"):(s.lang?"Straight":"Recto")
+          p=label+"  ·  "+zoneName(hit.zone,s.lang)
+        }
+        if(c)m=[["Interponé el guante entre tu cara y el recto.","Put your glove in the path of the straight."],["Salí de la línea del golpe con la cabeza.","Move your head off the punch line."],["Esquivá y conectá por el hueco.","Slip and hit through the gap."],["Con una estrella, conectá un uppercut.","Land an uppercut with a star."]][this.lesson]?.[s.lang]||""
+      }
+      if(e.state==="count"&&e.down==="player"&&n&&story.cam.box.enabled&&!story.cam.failed)
+        _='<b>'+e.count+'</b><span>'+(s.lang?'Stand tall with gloves up':'Enderezate y levantá la guardia')+'</span><div><i style="width:'+100*e.rise+'%"></i></div>'
+      if(e.lost){g="";p="";_="<span>"+(s.lang?"Show head and shoulders to resume":"Mostrá la cabeza y los hombros para seguir")+"</span>"}
+      tt("hotkeys") && (tt("hotkeys").hidden = e.state !== "fight" || c || !!e.ring), tt("skip").hidden = e.opts.mode==="campaign" || t || !["intro", "break"].includes(e.state), h.innerHTML !== g && (h.innerHTML = g), u.innerHTML !== _ && (u.innerHTML = _), d.innerHTML !== m && (d.innerHTML = m), Jo("caption", p);
     }
   };
+  function zoneName(z,lang){
+    return {head:["Cara","Head"],body:["Cuerpo","Body"],glove:["Guante","Glove"],arm:["Antebrazo","Forearm"],air:["Al aire","Miss"]}[z][lang]
+  }
   var cd = "pulso.boxing.v1", Wc = ["KeyJ", "KeyK", "KeyN", "KeyM", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"], p_ = () => ({ version: 1, lang: 0, cleared: 0, wins: 0, losses: 0, draws: 0, last: 0, training: false, board: [], replay: null, difficulty: 1, seconds: 60, rounds: 3, speed: 1, assist: true, hints: true, easy: false, contrast: false, big: false, reduced: matchMedia("(pre\
 fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1, meter: false, haptics: true, sensitivity: 1, deadzone: 0.45, volume: 0.75, music: 0.5, effects: 0.85, keys: [...Wc], toggle: false, mirror: true, touch: matchMedia("(pointer:coarse)").matches }), zr = false, Xc = false;
   function Wn(i) {
@@ -13552,14 +13644,23 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
     tape;
     previous = 0;
     cursor = 0;
-    tick(e) {
+    poseIndex=0;
+    lastPose=null;
+    tick(e,sample=null) {
       let { f: t, tape: n } = this;
       if (this.playback) {
         for (; this.cursor < n.keys.length && n.keys[this.cursor][0] <= t.frame; ) this.previous = n.keys[this.cursor++][1];
         e = this.previous;
       } else t.opts.mode !== "practice" && t.opts.mode !== "tutorial" && this.previous !== e && (n.keys.push([t.frame, e]), this.previous = e);
+      if(this.playback){
+        while(this.poseIndex<n.motion?.length&&n.motion[this.poseIndex][0]<=t.frame)
+          this.lastPose=n.motion[this.poseIndex++][1]
+        sample=this.lastPose
+      }else if(!t.training&&sample!==this.lastPose){
+        (n.motion??=[]).push([t.frame,sample]);this.lastPose=sample
+      }
       let s = t.round;
-      t.step(e), t.round !== s && !this.playback && t.opts.mode !== "practice" && t.opts.mode !== "tutorial" && n.rounds.push(t.frame);
+      t.step(e,sample), t.round !== s && !this.playback && t.opts.mode !== "practice" && t.opts.mode !== "tutorial" && n.rounds.push(t.frame);
     }
     get done() {
       return this.f.state === "end" || !!this.playback && this.segment >= 0 && this.f.frame >= (this.tape.rounds[this.segment + 1] ?? this.tape.end);
@@ -13578,6 +13679,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
   };
   function dd(i) {
     try {
+      if (i.motion&&!JuegosTV.validMotion(i))return false;
       if (i.rounds.length < 1 || i.rounds[0] !== 0 || !i.rounds.every((t, n, s) => !n || t > s[n - 1]) || !i.keys.every((t, n, s) => !n || t[0] > s[n - 1][0])) return false;
       let e = new zs(i.opts, i);
       for (let t = 0; t < i.end; t++) {
@@ -13919,9 +14021,9 @@ rial" ? $("trialInfo") + " " : ""}${ih(Y.difficulty)} · ${ci === "trial" ? 1 : 
     let i = Ki[Y.lang], e = Je.status, t = e === "off" || e === "error", n = t ? Je.error || $("privacy") : e === "request" ? $("request") : i[e], s = t ? Le("link", $("link"), "cam", "primary") : e === "request" ? "" : (e === "ready" ? Le("cameraGo", $(sl === "pause" ? "resume" : "playCam"), "play", "primary") : "") + (e === "calibrating" ? "" : Le("calibrate", $("calibrate"), "cam", e === "ready" ?
     "" : "primary")) + St("zoom", "cameraZoom", Je.zoom + "×") + St("sensitivity", "sens", Ai(Y.sensitivity)) + St("mirror", "mirror", nh(Y.mirror));
     const boxing=story.cam.box;
-    if(boxing.enabled&&e==='ready'&&!story.cam.failed)n=Y.lang?'Keep your chin centered. Move your head sideways to slip, bend your knees to duck and cover both cheeks to guard.':'Centrate en guardia. Esquivá con la cabeza, flexioná las rodillas para bajar y cubrite las mejillas con los dos puños.';
+    if(boxing.enabled&&e==='ready'&&!story.cam.failed)n=Y.lang?'Keep head, elbows and hands in view. Block with either glove or forearm, or move your head and torso out of the path.':'Mostrá cabeza, codos y manos. Interponé un guante o el antebrazo, o sacá la cabeza y el torso de la trayectoria.';
     if(e!=='request')s+=Le('boxing3d',boxing.enabled?(Y.lang?'3D boxing ✓':'Boxeo 3D ✓'):(Y.lang?'Circles':'Círculos'),'cam');
-    const guide=boxing.enabled?(Y.lang?'Punch high or low and pull back. Try a straight, hook or uppercut. Both hands above the head trigger a special.':'Tirá un recto, gancho o uppercut y recogé el brazo. Apuntá al rostro o al cuerpo. Subí los dos puños para el especial.'):i.guide;
+    const guide=boxing.enabled?(Y.lang?'Aim at an opening and pull back. Short punches can miss. Land a rising uppercut to use a star.':'Apuntá al hueco y recogé el brazo. Si te quedás corto, fallás. Para usar una estrella, conectá un uppercut de abajo hacia arriba.'):i.guide;
     Ln($("cam"), "camBack", `<div class="websetup"><div><div id="preview"></div><strong id="camkey"></strong><p>${guide}</p></div><div><p>${n}</p>${s}${t ? "" : Le("stopCam", $("stopCam"), "exit")}${Le("full", $("full"), "full")}</div></div>`, true, "TV　/　WEBCAM"), t || e === "request" ? tt("preview").innerHTML = oi("cam") : tt("preview").append(Je.preview);
   }
   function E_() {
@@ -13946,7 +14048,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
     $(t.mode) + "　/　" + kc[Math.floor(t.rival / 6)]);
   }
   function C_() {
-    let e = qe.f.history.slice(-100).reverse().map((t) => `<div class="entry"><span>R${t.round}　#${t.frame}　${ui[t.move].name[Y.lang]} ${Bs(ui[t.move].dodge)}</span><b>${t.key ? Bs(t.key) : "–"}　${t.ok ? "✓" : "×"}</b></div>`);
+    let e = qe.f.history.slice(-100).reverse().map((t) => `<div class="entry"><span>R${t.round}　#${t.frame}　${ui[t.move].name[Y.lang]} ${t.zone?"":Bs(ui[t.move].dodge)}</span><b>${t.zone?zoneName(t.zone,Y.lang):t.key ? Bs(t.key) : "–"}　${t.ok ? "✓" : "×"}</b></div>`);
     Ln($("history"), eh, e.join("") || "<p>" + $("none") + "</p>");
   }
   function at(i, e = false, t = "") {
@@ -14272,16 +14374,30 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     ol = false, tt("fatal").textContent = "", Qt.lastSize = "";
   });
   var Td = location.hash === "#qa", Jc = [], Kc = false, nl = false, $c = -1;
+  function impactPoint(f){
+    const hit=f.ring?.notice
+    if(hit?.frame!==f.frame||!hit.point)return null
+    const point=JuegosTV.ringWorld(hit.point)
+    const projected=new Cn(...point).project(Qt.camera)
+    return {x:dl(.5+.5*projected.x,.02,.98),y:dl(.5-.5*projected.y,.02,.98),point}
+  }
   function Ed() {
     if(story.active)return false
     let i = qe, e = i.f, t = i.playback ? 0 : Bt.tick();
-    Xs && t && (nl = true), i.tick(!i.playback && e.opts.mode==="campaign" && ["intro","break"].includes(e.state)?t&~Ge.Special:t);
+    const spatial=!i.playback&&Je.status==="ready"&&story.cam.box.enabled&&!story.cam.failed
+    const sample=spatial?story.cam.box.snapshot(performance.now()):null
+    e.lost=spatial&&!sample&&["count","fight"].includes(e.state)
+    if(e.lost)return false
+    if(spatial)t=0
+    Xs && t && (nl = true), i.tick(!i.playback && e.opts.mode==="campaign" && ["intro","break"].includes(e.state)?t&~Ge.Special:t,sample);
     for (let n of e.events) Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side), ["hurt", "land", "counter", "block", "parry"].includes(n.kind) && (Kc = true, i.playback || Bt.rumble(n.kind === "hurt" ? 0.83 : 0.39)), hi.event(n, e);
     if(!i.playback)for(const ev of e.events){
       story.event(ev.kind)
-      story.foley.play(ev.kind,.5+.27*e[ev.who].side)
-      story.stage.fx?.signal(ev.kind,.5+.068*e.player.side,e.player.high?.42:.62,ev.value,e.player.side)
-      if(['counter','land','parry','block'].includes(ev.kind))story.stage.hit(.5+e.player.side*.045,e.player.high?.41:.61,ev.kind!=='block',story.options.pov===2||story.cam.tracker?1.28:3.64)
+      const screen=impactPoint(e)
+      story.foley.play(ev.kind,screen?.x??(.5+.27*e[ev.who].side))
+      story.stage.fx?.signal(ev.kind,screen?.x??(.5+.068*e.player.side),screen?.y??(e.player.high?.42:.62),ev.value,e.player.side)
+      if(['counter','land','parry','block'].includes(ev.kind))
+        story.stage.hit(.5+e.player.side*.045,e.player.high?.41:.61,ev.kind!=='block',story.options.pov===2||story.cam.tracker?1.28:3.64,screen?.point)
     }
     if(e.breathing&&!i.playback)story.cue('breath')
     return i.done || e.opts.mode === "tutorial" && hi.lesson === 4 ? (i.playback || (e.opts.mode === "tutorial" && (Y.training = true, Wn(Y)), i.commit(Y), e.winner !== "draw" && Un.play(e.winner === "enemy" ? "lose" : "win")), Gs = performance.now(), false) : true;
@@ -14292,7 +14408,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     let e = performance.now(), t = Math.max(0, i - Zc);
     Zc = i, Bt.poll(ke === "fight");
     let n = ke === "fight" && !qe?.playback, s = Je.poll(n);
-    if(n&&story.cam.box.fresh(i))s=story.cam.box.action(s);
+    if(n&&story.cam.box.enabled&&!story.cam.failed)s=0;
     Je.status !== _d && (_d = Je.status, ke === "webcam" ? at(ke, true) : Je.status === "error" && (n ? Ws(Je.error) : Qi(Je.error))), Je.status === "ready" && (ke === "webcam" && tt("camkey") && (tt("camkey").textContent = Gc[Y.lang][Je.lastKey] || $("ready")), Je.confirm && !n && ke !== "fight" && ["home", "results", "pause", "webcam", "training", "select"].includes(ke) && cl("ok")), n && (Bt.pending |=
     s & ~Bt.cam, Bt.cam = s);
     let r = qe?.f, a = ke === "fight" && !!r;

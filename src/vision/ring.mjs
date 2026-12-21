@@ -1,0 +1,231 @@
+// Ring coordinates in metres. +X is screen right, +Y up, +Z towards the rival.
+// The simulation, taped poses and both cameras share this convention.
+const clip=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+const norm=a=>Math.sqrt(dot(a,a))
+const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+const plus=(a,x,y,z)=>[a[0]+x,a[1]+y,a[2]+z]
+const glove=.093
+
+export function ringWorld([x,y,z]){return [1.58*x,1.86+(y-1.68)*1.48,1.46-1.58*z]}
+
+// One frame contains only normalized fighter geometry. Millimetres keep
+// replay deterministic without saving landmarks, a camera image or wall time.
+export function packPose({head,chest,hip,arms,yaw},dt){
+  const points=[head,chest,hip]
+  let mask=0
+  arms.forEach((a,i)=>{
+    if(a)mask|=1<<i
+    points.push(a?.elbow||[0,0,0],a?.fist||[0,0,0])
+  })
+  return [Math.round(dt),mask,...points.flat().map(v=>Math.round(v*1000)),Math.round(yaw*1000)]
+}
+export function validMotion(tape){
+  const rows=tape.motion
+  return rows===undefined||Array.isArray(rows)&&rows.length<=tape.end&&rows.every((row,i)=>{
+    if(!Array.isArray(row)||row.length!==2)return false
+    const [t,f]=row
+    return Number.isInteger(t)&&t>=0&&t<tape.end&&(!i||t>rows[i-1][0])&&
+      (f===null||Array.isArray(f)&&f.length===24&&f[0]>=0&&f[0]<=230&&f[1]>=0&&f[1]<=3&&
+       f.every(x=>Number.isInteger(x)&&Math.abs(x)<=3000))
+  })
+}
+export function unpackPose(s){
+  const xyz=k=>[s[k]/1000,s[k+1]/1000,s[k+2]/1000]
+  return {head:xyz(2),chest:xyz(5),hip:xyz(8),yaw:s[23]/1000,
+    arms:[0,1].map(i=>s[1]&(1<<i)?{elbow:xyz(11+6*i),fist:xyz(14+6*i)}:null)}
+}
+
+// A moving sphere against a moving, rotating capsule. The fastest relative
+// endpoint bounds the rate of closure, so each advance is safe even when
+// neither of the sampled endpoints overlaps the target.
+export function sweep(from,to,a,b,c,d,radius){
+  const delta=sub(to,from),va=sub(delta,sub(c,a)),vb=sub(delta,sub(d,b))
+  const bound=Math.max(norm(va),norm(vb))
+  let t=0
+  for(let j=0;j<20&&t<=1;j++){
+    const p=mix(from,to,t),x=mix(a,c,t),y=mix(b,d,t),axis=sub(y,x)
+    const u=clip(dot(sub(p,x),axis)/Math.max(1e-9,dot(axis,axis)))
+    const normal=sub(p,mix(x,y,u)),len=norm(normal),gap=len-radius
+    if(gap<=.00035){
+      const unit=normal.map(v=>v/Math.max(.0001,len))
+      return {t,normal:unit,center:p,point:unit.map((v,i)=>p[i]-glove*v),
+        approach:-dot(mix(va,vb,u),unit),penetration:-gap}
+    }
+    if(bound<1e-7||gap>bound*(1-t))return null
+    t+=gap/bound
+  }
+  return null
+}
+function zones(p){
+  const {head,chest,hip,arms}=p,base=mix(hip,chest,.28)
+  const list=[
+    [plus(head,0,-.049,0),plus(head,0,.038,0),.112,'head'],
+    [base,plus(chest,0,-.067,0),.161,'body'],
+    [plus(chest,-.112,-.066,-.11*p.yaw),plus(chest,.112,-.066,.11*p.yaw),.10,'body']
+  ]
+  for(const a of arms)list.push(a&&[a.fist,a.fist,glove,'glove'],
+    a&&[a.elbow,mix(a.fist,a.elbow,.15),.061,'arm'])
+  return list
+}
+export function contact(from,to,before,after){
+  const old=zones(before),next=zones(after)
+  let first=null
+  for(let i=0;i<next.length;i++){
+    const a=old[i],b=next[i]
+    if(!b||!a)continue
+    const hit=sweep(from,to,a[0],a[1],b[0],b[1],glove+b[2])
+    if(!hit||first&&first.t<=hit.t)continue
+    first={...hit,zone:b[3],blocked:i>=3,side:i>=3?Math.floor((i-3)/2):null}
+  }
+  return first
+}
+
+function rival(f,prev){
+  const {enemy:e,frame}=f,t=frame/60
+  const winding=e.action==='wind',open=f.open>0||e.action==='stun'||e.stamina<12
+  const turn=winding?e.side*clip((e.duration-e.t)/12)*.28:0
+  const recoil=e.action==='stun'?Math.exp(-e.t*.14):0
+  const shift=.056*Math.sin(2.25*t+.33*f.opts.rival)
+  const chest=[shift,1.47+.013*Math.sin(4.36*t),.844+recoil*.048]
+  const head=plus(chest,turn*.16-.07*e.side*recoil,.202-.025*recoil,-.052+.065*recoil)
+  const arms=[-1,1].map((side,i)=>{
+    const active=side===e.side&&(winding||e.action==='feint')
+    const load=active?clip(e.t/8):0
+    const high=e.high||winding&&!active
+    const goal=plus(chest,side*((open?.292:.145)+load*.15),
+      (high?.14:-.129)-(open?.26:0)+.018*Math.cos(5*t+side)+load*.054,-.253+load*.111)
+    const fist=prev?mix(prev.arms[i].fist,goal,.28):goal
+    const elbow=plus(chest,side*(.235+.084*load),clip(fist[1]-chest[1]-.285,-.32,-.065),-.085)
+    return {elbow,fist}
+  })
+  return {head,chest,hip:[shift*.6,1,.87],arms,yaw:turn}
+}
+
+// Each punch commits to a target before extension. No retargeting during
+// flight. A hook sweeps through the line, an overhand descends onto it.
+function launch(f,pose,foe){
+  const m=f.move,i=m.side<0?0:1,hook=m.id===2||m.id===5
+  const aim=m.high?pose.head:mix(pose.hip,pose.chest,.68)
+  const target=[clip(aim[0],-.24,.24)-m.side*(hook?.225:.014),
+    clip(aim[1],1.06,1.79)-(m.id===4?.065:.012),clip(aim[2]-.065,-.057,.16)]
+  return {i,hook,target,start:foe.arms[i].fist,dir:m.side,hammer:m.id===4}
+}
+function flight(shot,t){
+  const {start,target,dir,hook,hammer}=shot
+  const u=t*t*(3-2*t),arc=Math.sin(Math.PI*u)
+  const p=mix(start,target,u)
+  return plus(p,dir*arc*(hook?.265:.028),arc*(hammer?.19:hook?.025:.009),hook?-.166*arc:0)
+}
+
+export class Ring{
+  hands=[{},{}]
+  lastMotion=null
+  shot=null
+  notice=null
+  update(f,sample){
+    const fresh=this.lastMotion!==sample
+    const old=this.foe,previous=this.raw
+    const raw=this.raw=fresh?unpackPose(sample):previous
+    // Keep the captured path for velocity and retraction. Constrain only the
+    // physical glove to the contact plane while pressure is maintained.
+    const pose={...raw,arms:raw.arms.slice()}
+    const before=fresh&&!sample[0]?pose:this.player
+    this.player=pose
+    const foe=this.foe=rival(f,old)
+    const e=f.enemy,wind=e.action==='wind',left=e.duration-e.t
+    const length=f.move.id===2||f.move.id===5?17:13
+    if(!wind&&e.action!=='hit')this.shot=null
+    if(wind&&(!this.shot||this.shot.done)&&left<=length)this.shot=launch(f,pose,foe)
+    let reply=null
+    const shot=this.shot
+    if(shot){
+      const arm=foe.arms[shot.i]
+      arm.fist=shot.stop||flight(shot,clip(1-(left-1)/length))
+      if(wind&&old&&before&&!shot.done){
+        const start=old.arms[shot.i].fist
+        const hit=contact(start,arm.fist,before,pose)
+        if(hit){
+          shot.stop=arm.fist=hit.center
+          const moving=hit.blocked&&pose.arms[hit.side]&&before.arms[hit.side]
+          const push=moving&&sub(pose.arms[hit.side].fist,moving.fist)
+          const deflect=!!push&&sample[0]>0&&Math.hypot(push[0],push[1])>.00085*sample[0]
+          if(deflect)shot.deflection=push.map(v=>clip(v*1.45,-.12,.12))
+          reply={...hit,deflect,power:clip(.48+hit.approach*7,.43,1.21)}
+        }else if(left<=1)reply={miss:true,zone:'air'}
+        if(reply){shot.done=true;shot.stop=arm.fist}
+      }
+      if(shot.deflection&&!wind)arm.fist=mix(arm.fist,arm.fist.map((x,j)=>x+shot.deflection[j]),clip(e.t/4))
+      arm.elbow=mix(plus(foe.chest,.21*shot.dir,0,0),arm.fist,.47)
+      arm.elbow[1]-=.08
+    }
+    const attacks=[]
+    if(fresh){
+      this.lastMotion=sample
+      for(let i=0;i<2;i++){
+        const a=pose.arms[i],b=previous?.arms[i]
+        if(!a||!b||!sample[0]||!old){this.hands[i]={};continue}
+        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,old,foe,previous)
+        if(hit){
+          attacks.push(hit)
+          if(!hit.miss)this.hands[i].touch=hit
+        }
+      }
+    }
+    for(let i=0;i<2;i++){
+      const hand=this.hands[i],touch=hand.touch,arm=raw.arms[i]
+      if(!touch||!arm||!hand.lock)continue
+      const offset=sub(arm.fist,touch.center),depth=-dot(offset,touch.normal)
+      const lateral=Math.sqrt(Math.max(0,dot(offset,offset)-depth*depth))
+      if(depth<-.012||lateral>.205){hand.touch=null;continue}
+      if(depth>0){
+        const correction=touch.normal.map(x=>x*depth)
+        pose.arms[i]={fist:arm.fist.map((v,j)=>v+correction[j]),elbow:arm.elbow.map((v,j)=>v+.32*correction[j])}
+      }
+    }
+    if(wind&&left<=1&&!reply)reply={miss:true,zone:'air'}
+    return {attacks:attacks.sort((a,b)=>a.t-b.t),reply}
+  }
+  punch(i,from,to,dt,old,foe,before){
+    const hand=this.hands[i],d=sub(to,from),speed=norm(d)/dt
+    const reach=to[2]-this.player.chest[2]
+    if(speed>13){this.hands[i]={};return null}
+    if(hand.wide&&d[2]<-.32*dt&&!hand.lock){
+      hand.wide=false;hand.lock=true
+      return {miss:true,t:1,side:i?1:-1,zone:'air'}
+    }
+    if(!hand.origin||reach<.28&&d[2]<=0||hand.lock&&reach<hand.peak-.16){
+      hand.origin=from;hand.peak=reach;hand.lock=false;hand.age=0;hand.touch=null;hand.wide=false
+    }
+    hand.age+=dt
+    hand.peak=Math.max(hand.peak,reach)
+    if(hand.lock)return null
+    if(speed<.36||hand.age>.29||d[2]<-.04){
+      hand.origin=from;hand.age=dt
+      if(speed<.36||d[2]<-.04)return null
+    }
+    const path=sub(to,hand.origin),travel=norm(path)
+    const inward=path[0]*(i?-1:1)
+    const upper=path[1]>.115&&path[1]>Math.max(inward,path[2]*.64)
+    const hook=!upper&&inward>.117&&inward>path[2]*.64
+    if(speed<.72||travel<.094||reach<.318||d[2]<-.018||
+       (!hook&&!upper&&(path[2]<.068||d[2]<.003)))return null
+    const hit=contact(from,to,old,foe)
+    const miss=!hit&&reach>.45&&path[2]>.16
+    if(!miss&&(!hit||hit.approach<.002))return null
+    if(miss){
+      // A wide fist can still arc back in later in the same hook.
+      hand.wide=true
+      return null
+    }
+    hand.lock=true;hand.wide=false
+    const thrust=(this.player.chest[2]-before.chest[2])/dt
+    const rotation=(this.player.yaw-before.yaw)*(i?1:-1)/dt
+    const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
+    const normal=clip(hit.approach/dt,.1,5)
+    const power=clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
+    return {...hit,power,speed,technique:upper?1024:hook?512:0,side:i?1:-1,
+      high:hit.blocked?hit.point[1]>1.49:hit.zone==='head'}
+  }
+}
