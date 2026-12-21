@@ -8,7 +8,7 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-gimnasio/Juegos-Arcade-Pulso-Gimnasio-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-impacto/Juegos-Arcade-Pulso-Impacto-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -219,6 +219,8 @@ Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá 
 ### Bolsa pesada en Pulso
 
 Entrá en **Entrenamiento → Bolsa pesada** para practicar en el gimnasio del Club Pulso. Podés activar la webcam ahí mismo. El reloj de la pared acompaña la sesión y el ring queda reservado para los combates.
+
+El saco simula 40 kg y responde al punto de contacto, la velocidad relativa y la rotación del torso. Probá un toque corto y luego un recto al centro. Para hacerlo girar, cruzá el puño por el costado. Cuando vuelva, podés frenarlo dejando el guante en su camino con la webcam. El apoyo no suma puntos.
 
 - **Bolsa libre** te deja practicar sin límite. Alterná golpes y tanteá el alcance cuando la bolsa se aleja. Para ver el resumen, pausá y elegí terminar la práctica.
 - **Precisión** te da 60 segundos a partir del primer golpe. Seguí la indicación de mano y pegale al aro encendido. El celeste está arriba y el dorado, abajo. Cada acierto cambia la consigna. Un error o una espera de más de 2,5 segundos corta la racha. El récord de la prueba completa se guarda en este navegador aparte de las peleas.

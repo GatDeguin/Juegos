@@ -144,7 +144,7 @@ export class Air {
     this.shafts(time,enabled&&!w.inGym,cut,chapter)
     const scene=w.scene,id=this.id
     scene.environment=enabled?this.environment:null
-    scene.environmentIntensity=id==='pu'?.52:id==='ve'?.58:.37
+    scene.environmentIntensity=id==='pu'?(w.inGym?.28:.52):id==='ve'?.58:.37
     if(!enabled)scene.environmentIntensity=0
     const objects=id==='pu'?[w.hero.root,w.foe.root]:id==='vu'?[w.dog.root,...w.birds.map(b=>b.root)]:w.units.map(a=>a.root)
     const r=w.renderer||w.gl

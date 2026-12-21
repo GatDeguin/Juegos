@@ -57,8 +57,8 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
     rand() {
       return this.rng = Math.imul(1664525, this.rng) + 1013904223 >>> 0, this.rng / 4294967296;
     }
-    emit(e, t, n = 0) {
-      this.events.push({ kind: e, who: t, value: n, frame: this.frame });
+    emit(e, t, n = 0, impact) {
+      this.events.push({ kind: e, who: t, value: n, frame: this.frame, impact });
     }
     ready(e) {
       bt(this.enemy, "idle", e), this.enemy.high = this.rand() < 0.58, this.open = 0;
@@ -14485,8 +14485,25 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if(e.lost)return false
     if(spatial)t=0
     Xs && t && (nl = true), i.tick(!i.playback && e.opts.mode==="campaign" && ["intro","break"].includes(e.state)?t&~Ge.Special:t,sample);
-    for (let n of e.events) Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side), ["hurt", "land", "counter", "block", "parry"].includes(n.kind) && (Kc = true, i.playback || Bt.rumble(n.kind === "hurt" ? 0.83 : 0.39)), hi.event(n, e);
+    for (let n of e.events) {
+      if(n.impact){
+        if(!i.playback)Bt.rumble(Math.min(.78,.48*n.impact.power))
+        continue
+      }
+      Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side)
+      if(["hurt", "land", "counter", "block", "parry"].includes(n.kind)){
+        Kc=true
+        if(!i.playback)Bt.rumble(n.kind==="hurt"?.83:.39)
+      }
+      hi.event(n,e)
+    }
     if(!i.playback)for(const ev of e.events){
+      if(ev.impact){
+        const hit=ev.impact
+        story.foley.play("leather",.5+.64*hit.point[0],ev.value,hit)
+        story.stage.dust=hit
+        continue
+      }
       story.event(ev.kind)
       const screen=impactPoint(e)
       story.foley.play(e.bag&&ev.kind==="land"?"leather":ev.kind,screen?.x??(.5+.27*e[ev.who].side),ev.value)

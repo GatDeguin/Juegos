@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {gauntlets,poseHands} from './props.js'
+import {gauntlets,poseHands,prop} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
 import {createBag} from './bag-view.js'
@@ -111,6 +111,17 @@ class Debris {
     this.active=[]
     this.dummy=new T.Object3D()
   }
+  powder(hit){
+    const pos=new T.Vector3(...ringWorld(hit.point))
+    const k=hit.power/1.55
+    for(let i=0;i<Math.floor(19*k);i++){
+      const a=Math.random()*2*Math.PI,s=.14+Math.random()*.73*k
+      this.active.push({p:pos.clone(),v:new T.Vector3(cos(a)*s,sin(a)*s+.31,.13+Math.random()*.46),
+        g:.72,life:.14+Math.random()*.34,bounce:0,color:new T.Color(0xdfc8a8),
+        r:.0018+Math.random()*.0026,a})
+    }
+    if(this.active.length>64)this.active.splice(0,this.active.length-64)
+  }
   burst(pos,success,quality){
     const domestic=this.game==='pu', feather=this.game==='vu'
     const scale=domestic?.24:1
@@ -199,7 +210,7 @@ export class Stage {
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
       w.inGym=!!bag
       if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag)
-      this.trainingRoom?.(bag)
+      this.trainingRoom?.(bag,reduced)
       w.contactShadows[0].visible=!bag||!pov&&!!this.state
       w.contactShadows[1].visible=!bag
       if(this.previewBag&&!reduced)this.demoBag.twist=.21*Math.sin(time*1.85)
@@ -208,6 +219,22 @@ export class Stage {
       this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1))
       this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
       const actor=w.hero
+      for(const arm of actor.arms){
+        if(bag&&!arm.training){
+          arm.training=prop()
+          arm.training.rotation.y=Math.PI-arm.s*.27
+          arm.training.position.y=-.026
+          arm.fist.add(arm.training)
+        }
+        if(arm.training){
+          for(const part of arm.fist.children)part.visible=part===arm.training?!!bag:!bag
+          if(bag){
+            const h=bag.dents.findLast(d=>d.side===-arm.s)
+            const k=h?h.power*Math.exp(-(bag.frame-h.frame)*.42):0
+            arm.training.scale.set(-arm.s*(1.51+k*.08),1.33-k*.13,1.58)
+          }
+        }
+      }
       actor.leather.roughness=.31;w.foe.leather.roughness=.32
       if(cut){
         c.clearViewOffset()
@@ -285,6 +312,12 @@ export class Stage {
           if(bag){
             c.position.z+=.14
             c.lookAt(c.position.x*.22,1.43+(c.position.y-1.91)*.24,.09)
+            if(bag.impact&&motion){
+              const age=bag.frame-bag.impact.frame
+              const kick=bag.impact.power*Math.exp(-age*.33)*sin(age*.72)
+              c.position.z+=.015*kick
+              c.rotateX(.008*kick);c.rotateZ(.004*kick*bag.impact.side)
+            }
           }
           c.fov=(bag?72:tracked?66:61)+Math.max(0,1.18-c.aspect)*18
           c.updateProjectionMatrix()
@@ -397,6 +430,8 @@ export class Stage {
       this.lamp.color.set(b.success?0xffcb43:0x69dbff)
       this.impact=this.flash?(first?1.3:7):0
     }
+    if(this.dust&&!reduced&&gameplay&&w.inGym&&quality!==0)this.spark.powder(this.dust)
+    this.dust=null
     this.bursts.length=0
     this.impact=(this.impact||0)*Math.exp(-dt*13)
     this.lamp.intensity=this.impact

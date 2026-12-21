@@ -32,7 +32,7 @@ export class Foley {
       this.gain=value
     }
   }
-  play(kind,x=.5,amount=0){
+  play(kind,x=.5,amount=0,hit=null){
     const a=this.ctx
     if(!a||a.state!=='running'||document.hidden||!this.volume())return
     const pan=a.createStereoPanner()
@@ -55,16 +55,32 @@ export class Foley {
       env.gain.exponentialRampToValueAtTime(.00001,t+dur)
       env.connect(pan);voices++
       s.onended=()=>{s.disconnect();env.disconnect();if(!--voices)pan.disconnect()}
-      s.start(t);s.stop(t+dur+.015)
+      if(type==='noise')s.start(t,Math.random()*.45)
+      else s.start(t)
+      s.stop(t+dur+.015)
     }
     const buffer=this.noise
     if(kind==='leather'){
-      const k=.32+.68*Math.min(1,amount/100)
-      note(139,44,.235,.20*k)
-      note(640,93,.142,.34*k,'noise')
-      note(2640,645,.066,.15*k,'noise')
-      note(1183,1020,.11,.015*k,'sine',.063)
-      note(3740,2320,.13,.045*k,'noise',.095)
+      const energy=Math.min(1,amount/100),k=.08+.92*energy**.73
+      const brush=Math.min(1,(hit?.slip||0)/4)
+      const high=hit?.height||0
+      const tight=1+high*.45-energy*.16
+      // Fast snap of the cover followed by a lower, longer thump in
+      // the filling. A glancing touch carries less bass and more rub.
+      note(2370*tight,720,.058,.21*k,'noise',0,.0015)
+      note(550*tight,124,.15,.41*k,'noise',.003,.003)
+      note(151*tight,48,.29,.26*k,'sine',.005,.006)
+      note(265,61,.245,.27*k,'noise',.012,.009)
+      note(86*tight,41,.39,.11*energy,'sine',.017,.015)
+      if(brush>.07)note(1570,405,.17+.13*brush,.16*brush*k,'noise',.013,.027)
+      // Tension reaches the swivel after the filling has taken the load.
+      for(let i=0;i<3;i++){
+        const lag=.053+.064*i+Math.random()*.019-high*.043
+        const g=energy**1.42*(1-i*.28)
+        note(5200,1960,.115,.069*g,'noise',lag,.0014)
+        const hz=1490+Math.random()*830
+        note(hz,hz*.994,.121,.017*g,'sine',lag+.002,.001)
+      }
     }else if(kind==='film'){
       note(125,39,1.8,.066,'sine',0,.3)
       note(370,2450,1.51,.083,'noise',0,.42)

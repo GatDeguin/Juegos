@@ -176,16 +176,24 @@ export class Ring{
     }
     for(let i=0;i<2;i++){
       const hand=this.hands[i],touch=hand.touch,arm=raw.arms[i]
+      if(arm&&f.bag?.camera){
+        pose.arms[i]=f.bag.support(arm,glove,touch,touch?f.frame-touch.frame:Infinity)
+        continue
+      }
       if(!touch||!arm||!hand.lock)continue
       if(foe.bag&&old&&touch.frame!==f.frame){
-        touch.center=touch.center.map((v,j)=>v+foe.center[j]-old.center[j])
+        const u=clip((touch.point[1]-old.bottom[1])/(old.top[1]-old.bottom[1]))
+        const motion=sub(mix(foe.bottom,foe.top,u),mix(old.bottom,old.top,u))
+        touch.center=touch.center.map((v,j)=>v+motion[j])
+        touch.point=touch.point.map((v,j)=>v+motion[j])
         touch.frame=f.frame
       }
       const offset=sub(arm.fist,touch.center),depth=-dot(offset,touch.normal)
       const lateral=Math.sqrt(Math.max(0,dot(offset,offset)-depth*depth))
       if(depth<-.012||lateral>.205){hand.touch=null;continue}
       if(depth>0){
-        const correction=touch.normal.map(x=>x*depth)
+        const give=foe.bag?Math.min(depth,.024*touch.power):0
+        const correction=touch.normal.map(x=>x*(depth-give))
         pose.arms[i]={fist:arm.fist.map((v,j)=>v+correction[j]),elbow:arm.elbow.map((v,j)=>v+.32*correction[j])}
       }
     }
@@ -230,7 +238,7 @@ export class Ring{
     const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
     const normal=clip(hit.approach/dt,.1,5)
     const power=clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
-    return {...hit,power,speed,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
+    return {...hit,power,speed,transfer,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
       high:hit.blocked?hit.point[1]>1.49:hit.zone==='head'}
   }
 }

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glove,articulate} from './vision/glove.ts'
+import {hide} from './hide.js'
+import {boxingArm} from './boxing-arm.js'
 import {ringWorld} from './vision/ring.mjs'
 
 // A small repeating grain, with occasional long creases breaking up the specular
@@ -61,7 +63,7 @@ export function prop(){
     const geom=mergeGeometries(pieces)
     const mat=node.name==='Cristal'?new T.MeshBasicMaterial({vertexColors:true}):
       new T.MeshStandardMaterial({vertexColors:true,metalness:node.name==='Vagon'?.4:.083,roughness:leatherPart?.36:.62})
-    if(leatherPart){geom.scale(.001,.001,.001);mat.bumpMap=leather();mat.bumpScale=.00052}
+    if(leatherPart){geom.scale(.001,.001,.001);mat.metalness=.016;mat.roughness=.48;mat.bumpMap=mat.roughnessMap=hide();mat.bumpScale=.00064}
     if(node.name==='Aspas')geom.translate(0,-1.96,-.65)
     const section=new T.Mesh(geom,mat)
     if(node.name==='Aspas')section.position.set(0,1.96,.65)
@@ -75,33 +77,6 @@ function ring(parent,r,y,h,color){
   const m=new T.Mesh(new T.CylinderGeometry(r,r*1.018,h,28),new T.MeshStandardMaterial({color,roughness:.48}))
   m.position.y=y;m.scale.z=.85;parent.add(m)
   return m
-}
-// Both arm segments meet at the *measured* elbow. The cuff follows the
-// forearm axis, including hooks that cross the camera's centre line.
-function boxingArm(root){
-  const skin=new T.MeshStandardMaterial({color:0xab5b40,roughness:.56})
-  const segment=(profile,material=skin)=>{
-    const geometry=new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),22)
-    const mesh=new T.Mesh(geometry,material)
-    root.add(mesh)
-    return mesh
-  }
-  const fore=segment([[.001,-.18],[.064,-.1],[.076,.02],[.087,.23],[.085,.41],[.074,.57],[.065,.72],[.058,.9],[.048,1],[.001,1.04]])
-  const upper=segment([[.001,-.22],[.073,-.13],[.106,0],[.115,.17],[.108,.29],[.097,.46],[.091,.64],[.074,.83],[.069,1],[.001,1.14]])
-  const edge=segment([[.111,.31],[.109,.34],[.108,.36],[.104,.38]],
-    new T.MeshStandardMaterial({color:0x15213b,roughness:.68}))
-  const axis=new T.Vector3(0,1,0)
-  function fit(mesh,start,end){
-    const dir=end.clone().sub(start)
-    mesh.position.copy(start)
-    mesh.scale.y=dir.length()
-    mesh.quaternion.setFromUnitVectors(axis,dir.normalize())
-  }
-  return (fist,elbow,shoulder)=>{
-    fore.visible=upper.visible=edge.visible=!!fist
-    if(!fist)return
-    fit(fore,elbow,fist);fit(upper,shoulder,elbow);fit(edge,shoulder,elbow)
-  }
 }
 export function gauntlets(camera,id){
   const wild=id==='vu',boxing=id==='pu'
@@ -164,6 +139,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     root.position.set(x,y,-.62-a.depth*.106-.61*punch+advance)
     const glove=arms?.[i]
     if(arms&&!glove){root.visible=false;return}
+    let joint
     arm.visible=!glove
     if(glove){
       const inv=c.quaternion.clone().invert()
@@ -174,13 +150,13 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
         return v.divideScalar(scale)
       }
       const {chest,yaw}=state.ring.player
-      const joint=local(glove.elbow)
-      const shoulder=local([chest[0]+side*.215,chest[1]-(state.bag?.125:.05),chest[2]+side*yaw*.18])
+      joint=local(glove.elbow)
+      const shoulder=local([chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:.05),chest[2]+side*yaw*.18-(state.bag?.072:0)])
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().normalize()
       punch=T.MathUtils.clamp(dir.z,0,1)
       hand.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),dir)
-      hand.rotateY(-.19+.19*(a.roll||0))
+      hand.rotateY(-.31-.72*punch+.24*(a.roll||0))
       hand.rotateZ(.06*side)
     }else limb?.()
     root.scale.set(side*scale,scale,scale)
@@ -193,7 +169,12 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     if(!glove)hand.rotation.set(-.23-.68*punch-.11*flex,-.26+.41*(a.roll||0)*side,.3+.48*a.tilt*side-.26*lift)
     if(thumb){
       thumb.rotation.z=.164*(flex-.7);thumb.position.x=.019*(flex-.7)
-      hand.scale.set(1+punch*.073,1-punch*.07,1)
+      const bag=state?.bag,hit=bag?.dents.findLast(d=>d.side===side)
+      const age=hit?bag.frame-hit.frame:99
+      const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):0
+      hand.scale.set(1+squeeze*.069,1-squeeze*.143,1+squeeze*.052)
+      if(glove)hand.position.copy(joint).normalize().multiplyScalar(.028+.011*squeeze)
+      else hand.position.set(0,0,0)
     }else{
       const pinch=articulate(bones,a,0,.066,breath*2)
       if(!wild){
