@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {botanical,dormers,gable,scattered,vine,wrought} from './district.js'
+import {surfaces} from './surfaces.js'
 import {center,half,heading,elevation,stairs,roof,bank,ramps,blocks,gates,lip,catchAt,split,clamp,mix} from './race.mjs'
 import skyImage from './sky.webp'
 import stucco from './facade.webp'
@@ -125,13 +127,11 @@ function materials(){
     result[key]=['arrow','finish','leaf','dial'].includes(key)?new T.MeshBasicMaterial({...opts,alphaTest:.45}):new T.MeshLambertMaterial(opts)
   }
   result.sky=new T.MeshBasicMaterial({map:image(skyImage),fog:false,side:T.DoubleSide,depthWrite:false})
-  for(const key of ['wood','road','water','tiles','stone']){
-    const map=result[key].map
-    result[key]=new T.MeshPhongMaterial({map,bumpMap:map,bumpScale:key==='water'?.12:key==='stone'?.025:.052,side:T.DoubleSide,
-      vertexColors:true,shininess:key==='water'?42:12,specular:key==='water'?0xf3ce9d:0x6c6259})
-  }
+  surfaces(result)
+  result.blooms=new T.MeshLambertMaterial({map:paint(768,320,botanical),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
   result.fans=new T.MeshBasicMaterial({map:image(crowd),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
   result.lantern=new T.MeshBasicMaterial({vertexColors:true})
+  result.lantern.color.multiplyScalar(2.5)
   result.event=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:paint(1024,128,(c,w,h)=>{
     c.fillStyle='#0e151b';c.fillRect(0,0,w,h)
     c.fillStyle='#d5ff21';c.fillRect(0,0,w,7)
@@ -190,6 +190,8 @@ function house(g,x,z,y,w,h,d,side){
   g.quad('wall',[x,y,z],[x,y,Z],[x,top,Z],[x,top,z],tint,uv)
   g.quad('wall',[X,y,Z],[X,y,z],[X,top,z],[X,top,Z],tint,uv)
   const mid=(x+X)/2
+  if(w<=11&&z<-425&&z>-885||z<=-730&&z>=-775)dormers(g,x,z,top,w,d,side)
+  if(w<=11||z<=-720&&z>=-785)gable(g,x,z,top,w,side)
   for(const e of [x,X]){
     g.quad('tiles',[e,top,z],[e,top,Z],[mid,top+3,Z],[mid,top+3,z],0xffffff,[0,0,d/3,2])
   }
@@ -198,7 +200,7 @@ function house(g,x,z,y,w,h,d,side){
   g.box(mid+side*1.5,top+2.5,z-d*.7,.86,3,.78,0xb88163)
   g.box(mid+side*1.5,top+4,z-d*.7,1,.23,.9,0x8a5a44)
   for(let i=1;i<3;i++)g.box(x,y+h*i/3,z-d/2,.25,.16,d,ivory)
-  if(z<-565&&z>-825){
+  if(w===11||z<-565&&z>-825){
     // Street-facing relief. All offsets go towards the street, clear of the deck.
     const out=dist=>x-side*dist
     g.box(out(.16),top-.25,z-d/2,.38,.18,d+.17,0xb38a66)
@@ -214,13 +216,12 @@ function house(g,x,z,y,w,h,d,side){
       const shelf=top-4.15
       g.box(out(.28),shelf,zz,.61,.14,1.93,ivory)
       g.box(out(.31),shelf+.18,zz,.46,.31,1.63,0x803f24)
-      for(let i=-6;i<=6;i++){
-        const yp=shelf+.32+.11*Math.sin(i*8+z)
-        g.box(out(.54),yp,zz+i*.118,.29,.33,.16,i%3?0x486015:0x24370d)
-        g.box(out(.64),yp+.15,zz+i*.118,.17,.135,.156,i%3?0xc92726:0xff977b)
+      for(const [p,tint] of [[.37,0x729444],[.56,0xffffff]]){
+        const pos=(j,h)=>[out(p+h*.18),shelf+h,zz+j]
+        g.quad('blooms',pos(-.94,.12),pos(.94,.12),pos(.94,.88),pos(-.94,.88),tint)
       }
     }
-    if(z<-720&&z>-790){
+    if(z<-720&&z>-790||w===11&&z%24===0){
       const light=top-2.9,zz=z-d*.5
       g.box(out(.42),light+.68,zz,.92,.067,.074,ink)
       g.box(out(.83),light+.49,zz,.07,.36,.07,ink)
@@ -234,9 +235,17 @@ function house(g,x,z,y,w,h,d,side){
   }
 }
 function canopy(g,x,y,z,size){
-  const r=size/2
-  g.quad('leaf',[x-r,y,z],[x+r,y,z],[x+r,y+size,z],[x-r,y+size,z])
-  g.quad('leaf',[x,y,z-r],[x,y,z+r],[x,y+size,z+r],[x,y+size,z-r])
+  const r=size*.5,sway=Math.sin(z*4.67+x*3.21)
+  const tint=sway<-.4?0xb49869:sway>.4?0xb1b996:0xe2d594
+  const angle=.62*sway,shade=sway<0?[1,0,0,1]:[0,0,1,1]
+  for(const a of [angle,angle+Math.PI*.49]){
+    const dx=r*Math.cos(a),dz=r*Math.sin(a),drift=sway*r*.09
+    g.quad('leaf',[x-dx,y,z-dz],[x+dx,y,z+dz],[x+dx+drift,y+size,z+dz],[x-dx+drift,y+size,z-dz],tint,shade)
+  }
+  for(const a of [-1,1]){
+    const h=y+.41*size+.096*sway*a*size,k=x+a*.46*r
+    g.quad('leaf',[k-.62*r,h,z],[k+.62*r,h,z],[k+.64*r,h+.48*size,z+.16*r],[k-.64*r,h+.48*size,z+.16*r],0xe6cf8d,[.08,.26,.92,.98])
+  }
 }
 function tower(g,x,y,z,h){
   const top=y+h
@@ -249,6 +258,19 @@ function tower(g,x,y,z,h){
     for(let j=1;j<stack.length;j++)g.quad('plain',p(i,...stack[j-1]),p(i+1,...stack[j-1]),p(i+1,...stack[j]),p(i,...stack[j]),0x4b9082)
   }
   g.box(x,top+16,z,.15,4,.15,0xe2b16a)
+  for(const a of [-1,1]){
+    for(const b of [-1,1]){
+      const X=x+a*2.8,Z=z+2.8*b
+      for(const h of [-7.4,-1.1,.36,2.7])g.box(X,top+h,Z,.72,.23,.75,0xcbb597)
+      g.box(X,top-3.5,Z,.54,6.9,.54,0xba9973)
+      g.box(X,top+1.46,Z,.48,3.06,.46,0xd8be94)
+      g.box(X,top+3,Z,.85,.29,.87,0x934d26)
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    g.box(x+i,top+1.49,z+2.94,.71,2.08,.19,0x242631)
+    for(let j=0;j<8;j++)g.box(x+i,top+.64+j*.24,z+3.05,.68,.095,.16,0x66594a)
+  }
   g.quad('dial',[x-2.45,top-5.95,z+3.03],[x+2.45,top-5.95,z+3.03],[x+2.45,top-1.05,z+3.03],[x-2.45,top-1.05,z+3.03])
 }
 function arch(g,s){
@@ -303,13 +325,13 @@ function segment(g,s){
       const t=i/cnt,f=(i+1)/cnt
       const pt=(p,xx,xx2,level=p)=>[mix(L,R,p)+mix(xx,xx2,p),mix(y,Y,level)+mix(start,stop,level)+lift(s+p)+bank(s+p,mix(xx,xx2,p)),-s-p]
       const l=pt(t,x,u),r=pt(t,X,U),q=pt(f,X,U,st?t:f),k=pt(f,x,u,st?t:f)
-      const shade=landing?0xb9a69d:st&&i===0?0xfdf1e1:0xffffff
+      const shade=landing?0xb9a69d:st&&i===0?0xfdf1e1:mat==='wood'&&s>=1050?0xb1a49b:0xffffff
       const uv=mat==='wood'?[x/4.7,(s+t)/3.2,X/4.7,(s+f)/3.2]:[l[0]/4,(s+t)/4,r[0]/4,(s+f)/4]
       g.quad(mat,l,r,q,k,shade,uv)
       if(st){
         g.quad('plain',k,q,pt(f,X,U),pt(f,x,u),0x8b765e)
         const nose=(p,x,u)=>{const v=pt(p,x,u,t);v[1]+=.008;return v}
-        g.quad('plain',nose(f-.046,x,u),nose(f-.046,X,U),nose(f,X,U),nose(f,x,u),0xcfb79e)
+        g.quad('stone',nose(f-.038,x,u),nose(f-.038,X,U),nose(f,X,U),nose(f,x,u),0xf1e1cb,[0,(s+t)*.2,(X-x)/3,(s+t)*.2+.025])
       }
     }
   }
@@ -375,13 +397,29 @@ function segment(g,s){
       const d=sign*.38
       g.quad('stone',[x+d,A-.6,-s],[X+d,B-.6,-n],[X+d,B+6,-n],[x+d,A+6,-s],0xffffff,[s/6,0,n/6,1])
       rail(g,x+d,X+d,A+6,B+6,-s,-n,.35,ivory)
+      if(s%7===0&&((s>=390&&s<481)||(s>=901&&s<1025)||(s>=1055&&s<1155)))vine(g,-s,sign,4.1)
+      if(s%12===0){
+        const u=x+d-sign*.39
+        g.box(u,A+3.27,-s,.83,.073,.083,ink)
+        g.box(u-sign*.33,A+3.02,-s,.074,.43,.08,ink)
+        g.box(u-sign*.33,A+2.66,-s,.27,.42,.27,0xffcc73,'lantern')
+        for(const a of [-1,1]){
+          g.box(u-sign*.33,A+2.66+a*.24,-s,.37,.071,.37,ink)
+          g.box(u-sign*.33+.125*a,A+2.66,-s+.136,.043,.46,.039,ink)
+        }
+      }
     }else if(!roof(s)&&s>=14||s<14||open&&sign<0){
-      for(const h of [.31,1.02])rail(g,x,X,A+h,B+h,-s,-n,.074,iron)
+      for(const h of [.31,1.02])rail(g,x,X,A+h,B+h,-s,-n,.063,iron)
+      rail(g,x,X,A+1.078,B+1.078,-s,-n,.038,0x977150)
+      wrought(g,s,x,X,A,B,sign)
       for(let j=0;j<3;j++)g.box(mix(x,X,j/3),mix(A,B,j/3)+.55,-s-j/3,j?.035:.085,1.13,j?.035:.085,iron)
     }
+    if(!wood&&s<1240&&s%5!==0)scattered(g,s,x,X,A,B,sign,stairs(m))
     if(s%28===10&&!wall&&!wood&&s<1255){
       const k=x+sign*.47
-      g.box(k,A+2.2,-s,.12,4.6,.12,ink);g.box(k,A+4.6,-s,.42,.72,.42,0xffedbb)
+      g.box(k,A+2.2,-s,.12,4.6,.12,ink);g.box(k,A+4.6,-s,.42,.72,.42,0xffedbb,'lantern')
+      for(const d of [-.2,.2])for(const e of [-.2,.2])g.box(k+d,A+4.6,-s+e,.038,.76,.038,ink)
+      for(const h of [.4,1.1,3.98])g.box(k,A+h,-s,.18,.12,.18,0x8f6c3e)
       for(const h of [4.25,5])g.box(k,A+h,-s,.58,.13,.58,ink)
       g.box(k,A+5.17,-s,.17,.27,.17,ink)
     }
@@ -416,7 +454,8 @@ function neighborhood(g,s){
       if(park||s<60||s>490&&s<558||s>1010&&s<1210){
         const k=bound+side*4
         if(!park||s%24===0)canopy(g,k,elevation(mid)-1,-mid,8+rand()*3)
-        g.quad('stone',[k-side*5,y-1,-s],[k+side*13,y-1,-s],[k+side*13,elevation(s+12)-1,-s-12],[k-side*5,elevation(s+12)-1,-s-12],0x879248,[0,0,3,2])
+        if(s<1250)for(let i=0;i<3;i++)canopy(g,k+side*(4+Math.sin(i+s)*1.66),elevation(s+i*4)-1.61,-s-i*4,4.8+Math.cos(i*49+s)*1.9)
+        g.quad('stone',[k-side*5,y-1,-s],[k+side*13,y-1,-s],[k+side*13,elevation(s+12)-1,-s-12],[k-side*5,elevation(s+12)-1,-s-12],0x677235,[0,0,5,4])
       }else if(!high||rand()<.78){
         const base=(high?y-15-rand()*4:y-4)-12*clamp((s-777)/14)*clamp((866-s)/22)
         house(g,bound+side*(s>1200?4:high?1.8:1.2),-s,base,11,high?14:12+rand()*6,12,side)
@@ -510,7 +549,14 @@ function details(g,s){
   }
   if(s>1210&&s<1290&&s%7===0)for(const side of [-1,1]){
     const x=center(s)+side*(half(s)+1.1),y=elevation(s)
-    g.quad('fans',[x+side*1.4,y,-s],[x,y-.22,-s-6],[x,y+2,-s-6],[x+side*1.4,y+2.22,-s],0xffffff,s%2?[1,0,0,1]:[0,0,1,1])
+    for(let row=0;row<2;row++){
+      const flip=Math.sin(s*7+side*1.5+row)>0
+      const tint=[0xf7eadb,0xffe3bd,0xdfddd9,0xd3c4b7][(s+side+row)%4]
+      const start=s+row*2.9+(side>0?.84:0)
+      const a=x+side*(row*1.65+1.28),b=x+side*row*1.65
+      const Y=y+row*.26,h=2.09+.17*Math.cos(s*2+row*6.6+side)
+      g.quad('fans',[a,Y,-start],[b,Y-.22,-start-6],[b,Y+h-.22,-start-6],[a,Y+h,-start],tint,flip?[1,0,0,1]:[0,0,1,1])
+    }
   }
 }
 const crossing=756.42
@@ -572,7 +618,7 @@ function makeTram(mats){
   }
   return g.mesh({...mats,
     enamel:new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0xffd8bd,shininess:23,emissive:0x460800}),
-    glass:new T.MeshPhongMaterial({color:0x392d29,transparent:true,opacity:.55,side:T.DoubleSide,specular:0xeddccb,shininess:24})})
+    glass:new T.MeshStandardMaterial({color:0x516775,transparent:true,opacity:.67,side:T.DoubleSide,metalness:.73,roughness:.16,envMapIntensity:.95})})
 }
 export function city(scene){
   seed=123
@@ -593,12 +639,13 @@ export function city(scene){
   const bg=new T.Mesh(new T.CylinderGeometry(230,230,339,140,1,true,0,Math.PI*2),mats.sky)
   bg.renderOrder=-10;scene.add(bg)
   scene.background=new T.Color(0xaad2f1)
-  scene.fog=new T.FogExp2(0xfce8ce,.0084)
-  const hemi=new T.HemisphereLight(0xe9f0ff,0xcdb8a3,1.21)
-  const sun=new T.DirectionalLight(0xffdfab,3.72)
+  scene.fog=new T.FogExp2(0xe1c4aa,.0068)
+  const hemi=new T.HemisphereLight(0xddeaff,0xe9b687,1.32)
+  const sun=new T.DirectionalLight(0xffdda8,4.16)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-23,right:23,top:22,bottom:-22,near:1,far:112})
-  sun.shadow.mapSize.set(1536,1536)
+  sun.shadow.mapSize.set(2048,2048)
+  sun.shadow.radius=1.7
   sun.shadow.normalBias=.023;sun.shadow.bias=-.0003
   scene.add(hemi,sun,sun.target)
   return (r,camera,low)=>{

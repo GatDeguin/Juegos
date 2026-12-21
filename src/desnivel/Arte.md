@@ -4,6 +4,12 @@ La [propuesta original](../../propuestas/desnivel/Prompt.md) conserva la direcci
 
 La bicicleta, el ciclista, el circuito, las casas, los puentes y el tranvía son geometría 3D construida en `city.js` y `bike.js`. La madera, las tejas, los indicadores y el reloj se dibujan en Canvas. La interfaz y las cifras de la carrera se generan con HTML y CSS. Three.js renderiza la partida y la repetición.
 
+## Luz y materiales de Praga
+
+La luz de entorno usa [Belfast Sunset Pure Sky](https://polyhaven.com/a/belfast_sunset_puresky) de Poly Haven, bajo CC0. El empaquetador de Desnivel incluye la copia de `docs/tenis/belfast_sunset_puresky_1k.hdr` dentro de los dos HTML. El horizonte visible sigue siendo `sky.webp`. No hay consultas remotas durante la carrera.
+
+`optics.js` resuelve la imagen de alta calidad en luz lineal. `surfaces.js` varía desgaste y rugosidad. `district.js` genera detalles arquitectónicos y vegetación. `kit.js` construye las prendas y el casco sobre la animación de la bici. Las tomas del comparador se hicieron con la misma simulación en ambas versiones. El juego no las utiliza para dibujar la carrera.
+
 ## Texturas generadas para el circuito
 
 Se usó ImageGen integrado. El árbol y el público tienen fondo transparente. Las siguientes instrucciones se conservan en su idioma original.

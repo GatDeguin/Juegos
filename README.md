@@ -6,7 +6,7 @@
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tenis-red/Juegos-Arcade-Tenis-Red-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-luz/Juegos-Arcade-Desnivel-Praga-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -76,6 +76,10 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 - Al llegar podés compartir el resumen o revisar tu bajada desde cuatro ángulos, avanzar cuadro a cuadro con la barra, cambiar la velocidad y guardar una foto. La repetición reconstruye la trayectoria en memoria. La webcam se procesa en el dispositivo y el video queda fuera de la repetición. El navegador recuerda tus ajustes y tu mejor tiempo por ruta.
 
 ## Desnivel
+
+[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=8be46124) · [Compará las dos versiones](https://gatdeguin.github.io/Juegos/desnivel/praga.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-luz/Desnivel-Offline.html)
+
+Para ver el nuevo atardecer, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Capturas y mediciones de Praga](informes/desnivel/20261221-1720/imagen.md).
 
 Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam**, aceptá el permiso de video, parate de frente con los pies visibles y sostené un manubrio imaginario un segundo. Levantá ambas manos por encima de los hombros para pasar a la práctica. Bajalas y repetí el gesto para largar. Durante la carrera, el mismo gesto alterna entre POV y tercera persona.
 

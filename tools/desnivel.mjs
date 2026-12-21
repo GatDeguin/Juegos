@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(p,'utf8')
 export function buildDesnivel({esbuild,modules,pack}){
   const base='src/desnivel/'
   const opts={bundle:true,write:false,minify:true,charset:'utf8',legalComments:'inline',nodePaths:[path.resolve(modules)],target:'es2022'}
-  const js=esbuild.buildSync({...opts,entryPoints:[base+'main.js'],loader:{'.webp':'dataurl'}}).outputFiles[0].text
+  const js=esbuild.buildSync({...opts,entryPoints:[base+'main.js'],loader:{'.webp':'dataurl','.hdr':'dataurl'}}).outputFiles[0].text
   const css=esbuild.buildSync({...opts,entryPoints:[base+'game.css'],loader:{'.woff2':'dataurl'}}).outputFiles[0].text
   const tracker=read('docs/vision/tasks.js')+'\n'+read(base+'worker.js')
   function write(file,assets,home){

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {outfit} from './kit.js'
 import {V,paint} from './city.js'
 import {center,heading,grade,stairs,ramps,clamp,surface,gap} from './race.mjs'
 
@@ -8,7 +9,12 @@ const black=0x161820,red=0xf63d12,glove=0x20212a,carbon=0x272b31,chrome=0x8b929d
 const palette=new Map()
 function material(c){
   if(c.isMaterial)return c
-  if(!palette.has(c))palette.set(c,new T.MeshStandardMaterial({color:c,roughness:c===chrome||c===gold?.26:.68,metalness:c===chrome||c===gold?.46:.03}))
+  if(!palette.has(c)){
+    const alloy=c===chrome||c===gold
+    const m=new T.MeshStandardMaterial({color:c,roughness:alloy?.27:c===carbon?.44:.84,metalness:alloy?.77:c===carbon?.23:.015})
+    if(alloy)m.envMapIntensity=2.3
+    palette.set(c,m)
+  }
   return palette.get(c)
 }
 function group(parent){const g=new T.Group();parent.add(g);return g}
@@ -70,7 +76,19 @@ function wheel(g,z){
 }
 function handle(g){
   const h=group(g);h.position.set(0,1.02,-.435)
-  tube(h,black,.023,[-.44,0,0],[.44,0,0],.023,24)
+  const twill=paint(512,128,(c,w,h)=>{
+    c.fillStyle='#363638';c.fillRect(0,0,w,h)
+    for(let i=-h;i<w;i+=5){
+      c.strokeStyle='#191b1f';c.lineWidth=2
+      c.beginPath();c.moveTo(i,0);c.lineTo(i+h,h);c.stroke()
+    }
+    c.font='italic 900 46px Race,Impact';c.fillStyle='#b0afa4';c.textAlign='center';c.fillText('DN  /  17',256,80,223)
+    for(const y of [5,121]){c.fillStyle='#d1c3a1';c.fillRect(0,y,w,2)}
+  })
+  const strap=new T.MeshStandardMaterial({map:twill,roughness:.71,metalness:.05})
+  const composite=new T.MeshStandardMaterial({map:twill,metalness:.39,roughness:.32})
+
+  tube(h,composite,.023,[-.44,0,0],[.44,0,0],.023,24)
   tube(h,carbon,.043,[0,0,.08],[0,0,-.041],.036)
   tube(h,carbon,.037,[0,-.05,.04],[0,.038,.04])
   tube(h,chrome,.015,[0,.038,.04],[0,.042,.04])
@@ -107,9 +125,26 @@ function handle(g){
       for(const mark of [.003,.011])cube(h,j===0?red:0x949187,x,y+.014+mark*.23,mark,.014,.002,.002)
     }
     blob(h,black,a*.337,-.017,.028,.029,.03,.047)
-    tube(h,0x111319,.058,[a*.391,.02,.05],[a*.408,.031,.12],.061,18)
+    tube(h,strap,.058,[a*.391,.02,.05],[a*.408,.031,.12],.061,28)
     for(let i=0;i<3;i++)cube(h,0xd3c4ac,a*(.386+i*.013),.084,.077,.006,.006,.024)
-    for(let i=0;i<5;i++)tube(h,0x2b2b2e,.062,[a*.403,.03,.086+i*.008],[a*.403,.03,.09+i*.008],.062,20)
+    for(let i=0;i<3;i++)tube(h,0x2b2b2e,.061,[a*.404,.03,.096+i*.008],[a*.404,.03,.099+i*.008],.061,24)
+  }
+  // Estriado antideslizante, tornillería y la serigrafía de la potencia.
+  for(const a of [-1,1]){
+    for(let i=0;i<7;i++){
+      const x=(.179+.009*i)*a
+      tube(h,0x41434a,.0236,[x,0,0],[x+a*.001,0,0],.0236,20)
+    }
+    for(const z of [-.015,.014]){
+      tube(h,chrome,.0051,[a*.026,.027,z],[a*.026,.035,z],.0051,12)
+      tube(h,black,.0028,[a*.026,.035,z],[a*.026,.036,z],.0028,6)
+    }
+    tube(h,chrome,.0018,[a*.057,0,-.023],[a*.057,.023,0])
+    tube(h,0x888888,.0028,[a*.009,.045,.033],[0,.045,.046])
+    for(let i=0;i<4;i++){
+      const x=a*(.415+i*.006)
+      cube(h,i===0?red:0xbdb6aa,x,.08-.001*i,.065,.003,.003,.016).rotation.x=.16
+    }
   }
   batch(h);return h
 }
@@ -133,10 +168,15 @@ export function makeBike(scene){
     m.map=weave;m.bumpMap=weave;m.bumpScale=.009
     if(color===red)m.color.set(0xff481a).multiplyScalar(1.57)
   }
+  const kit=outfit(paint)
+  const pants=new T.MeshStandardMaterial({color:0x252428,map:weave,roughness:.94,bumpMap:weave,bumpScale:.004,envMapIntensity:.35})
+  const trim=new T.MeshStandardMaterial({color:0x3d3834,map:weave,roughness:.86})
+  material(glove).envMapIntensity=.55
+  material(red).color.set(0xf53c0f)
   const root=group(scene),frame=group(root),back=wheel(root,.61),front=wheel(root,-.65),bar=handle(frame)
   for(const [a,b,r,c] of [
     [[0,.37,.61],[0,.34,.1],.025,carbon],[[0,.34,.1],[0,.84,-.395],.052,black],
-    [[0,.85,-.395],[0,.69,.19],.035,carbon],[[0,.34,.1],[0,.84,.25],.031,black],
+    [[0,.85,-.395],[0,.69,.19],.035,carbon],[[0,.34,.1],[0,.813,.221],.031,black],
     [[0,.64,.19],[0,.44,-.048],.04,gold],[[0,.77,-.42],[0,1,-.39],.049,carbon],
     [[-.103,.945,-.42],[.103,.945,-.42],.032,black],
     [[-.103,.78,-.476],[.103,.78,-.476],.032,black],
@@ -152,44 +192,56 @@ export function makeBike(scene){
     tube(frame,chrome,.013,[ax,.991,-.402],[ax,.994,-.401],.013,24)
     tube(frame,black,.007,[ax,.994,-.401],[ax,.996,-.40],.007,6)
   }
-  blob(frame,black,0,.839,.257,.087,.025,.153)
+  blob(frame,black,0,.815,.21,.087,.025,.138)
   cable(frame,[[.086,.37,.61],[.111,.437,.1],[.12,.29,.103],[.086,.37,.61]],.007)
   batch(frame)
   const body=group(root),torso=group(body),helmet=group(torso)
-  blob(torso,red,0,.259,0,.231,.357,.147)
-  blob(torso,red,0,.456,0,.267,.119,.152)
+  obj(torso,kit.jersey,kit.bib)
   tube(torso,black,.094,[0,.512,0],[0,.62,0])
-  const bib=paint(256,256,c=>{
-    c.fillStyle='#17191c';c.font='italic 900 185px Race,Impact';c.textAlign='center';c.fillText('17',128,190)
-  })
-  const patch=obj(torso,new T.PlaneGeometry(.365,.36),new T.MeshLambertMaterial({map:bib,alphaTest:.4}),0,.327,.156)
-  patch.rotation.x=-.13
+  tube(torso,black,.112,[0,.51,0],[0,.54,0],.109)
   helmet.position.set(0,.663,-.067)
   helmet.scale.setScalar(1.06)
-  blob(helmet,0xfff3d9,0,.031,0,.161,.166,.191)
+  obj(helmet,kit.shell,kit.helmetMat)
   blob(helmet,black,0,.011,-.108,.166,.099,.126)
   blob(helmet,0xfff6df,0,-.061,-.089,.142,.066,.161)
-  cube(helmet,0xf0e9dd,0,.106,-.164,.293,.019,.22).rotation.x=.1
+  blob(helmet,black,0,.024,-.188,.133,.058,.064)
   for(const a of [-1,1]){
-    for(let i=0;i<3;i++)blob(helmet,carbon,a*(.027+.032*i),.113-i*.014,.14,.011,.016,.023)
-    blob(helmet,carbon,a*.07,-.017,.152,.056,.012,.024)
-    blob(helmet,0xe34916,a*.069,-.041,.145,.04,.006,.022)
-    blob(helmet,black,.067*a,.143,.081,.022,.025,.072)
-    blob(helmet,black,.088*a,.049,.143,.037,.021,.03)
-    blob(helmet,0x272929,.151*a,.021,0,.013,.032,.107)
+    cube(helmet,0x231f1a,a*.07,.093,-.164,.15,.016,.206).rotation.z=-.11*a
+    cube(helmet,0xffead2,a*.07,.102,-.175,.15,.012,.208).rotation.z=-.11*a
+    blob(helmet,carbon,.158*a,.002,-.043,.013,.049,.058)
+    tube(helmet,chrome,.011,[a*.158,.018,-.062],[a*.172,.018,-.062])
   }
   batch(helmet)
   const limbs=[]
   for(const a of [-1,1]){
     function limb(parent,c,r,end){return tube(parent,c,r,[0,0,0],[0,1,0],end,18)}
-    limbs.push({a,upper:limb(body,red,.093,.074),lower:limb(root,red,.079,.062),
+    limbs.push({a,upper:obj(body,kit.sleeve(.092,.074),kit.fabric),lower:obj(root,kit.sleeve(.08,.062),kit.fabric),
       cuff:limb(root,black,.071,.065),band:limb(root,0xffeedb,.072,.071),
-      elbow:blob(root,red,0,0,0,.079,.082,.08),thigh:limb(body,black,.122,.086),
+      elbow:blob(root,red,0,0,0,.079,.082,.08),thigh:obj(body,kit.shorts,pants),
       shin:limb(body,carbon,.082,.048),knee:blob(body,black,0,0,0,.096,.102,.102),
-      shoe:blob(body,black,0,0,0,.065,.068,.144),sole:cube(body,0x635448,0,0,0,.139,.034,.264),
+      shoe:group(body),sole:cube(body,0x635448,0,0,0,.139,.034,.264),
       pedal:cube(body,black,0,0,0,.14,.03,.11),crank:limb(body,carbon,.019,.019)})
   }
-  const hips=blob(body,black,0,0,0,.203,.139,.155)
+  const hips=blob(body,pants,0,0,0,.204,.146,.173)
+  for(const limb of limbs){
+    const a=limb.a
+    // Placas ancladas al hueso, sin escalar el calzado con la longitud de la pierna.
+    const guard=group(body),boot=group(body)
+    limb.guard=guard;limb.boot=boot
+    blob(guard,black,0,0,-.026,.104,.137,.099)
+    blob(guard,trim,.042*a,.016,-.058,.072,.095,.075)
+    for(const k of [-1,1]){
+      cube(guard,carbon,.048*a,k*.054,-.11,.095,.019,.032).rotation.z=-.18*a
+      cube(guard,0xb3a697,.092*a,k*.038,-.057,.015,.013,.069)
+    }
+    blob(boot,pants,0,0,-.01,.072,.069,.15)
+    blob(boot,carbon,0,-.015,-.1,.071,.047,.068)
+    for(let j=0;j<4;j++)tube(boot,trim,.005,[-.04,.054,-.02-j*.016],[.04,.054,-.02-j*.016])
+    for(let j=0;j<7;j++)cube(boot,0x231e17,0,-.077,.113-j*.038,.13,.019,.021)
+    for(let j=0;j<3;j++)cube(boot,0xc2ab8b,a*.067,.002,-.052+j*.02,.004,.032,.009).rotation.x=-.29
+    cube(boot,red,0,.015,.133,.065,.017,.006)
+    batch(boot);batch(guard)
+  }
   const blobShadow=paint(128,128,c=>{
     const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#110e0bcc');g.addColorStop(1,'#110e0b00');c.fillStyle=g;c.fillRect(0,0,128,128)
   })
@@ -252,7 +304,7 @@ export function makeBike(scene){
     torso.rotation.x=-.79-tuck*.29+brake*.32+.26*pose
     helmet.rotation.x=-torso.rotation.x-.19
     helmet.rotation.y=-.11*whip-.14*r.steer
-    for(const {a,elbow,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank} of limbs){
+    for(const {a,elbow,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank,guard,boot} of limbs){
       const shoulder=V(.216*a,.44,0).applyQuaternion(torso.quaternion).add(hip)
       const hand=V(.41*a,.03,.103).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
       elbow.position.copy(shoulder).lerp(hand,.5).add(V((.119+.09*r.shock)*a,-.092,.115))
@@ -267,6 +319,8 @@ export function makeBike(scene){
       const socket=hip.clone().add(V(a*.117,0,0))
       knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048-.069*whip,.036,-.256-flex*.41))
       setBone(thigh,socket,knee.position);setBone(shin,knee.position,shoe.position)
+      guard.position.copy(knee.position);guard.rotation.x=-.15+tuck*.1
+      boot.position.copy(shoe.position);boot.rotation.x=sole.rotation.x=.095*a*Math.cos(angle)
     }
   }
 }

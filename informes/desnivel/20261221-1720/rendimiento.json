@@ -1,0 +1,314 @@
+{
+  "antes": [
+    [
+      {
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1193,
+        "duration": 20001,
+        "fps": 59.65,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 99.89999999999782,
+        "long": 2
+      },
+      {
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20000.9,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1197,
+        "duration": 20000.9,
+        "fps": 59.85,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.5,
+        "long": 1
+      }
+    ],
+    [
+      {
+        "pauses": [
+          [
+            9,
+            165,
+            50,
+            "chase"
+          ],
+          [
+            13.2,
+            240,
+            117,
+            "chase"
+          ]
+        ],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1192,
+        "duration": 20001,
+        "fps": 59.6,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 116.5,
+        "long": 2
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20001,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "pauses": [
+          [
+            6.3,
+            1014,
+            67,
+            "pov"
+          ]
+        ],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1197,
+        "duration": 20000.9,
+        "fps": 59.85,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 66.59999999999854,
+        "long": 1
+      }
+    ],
+    [
+      {
+        "pauses": [
+          [
+            9,
+            165,
+            50,
+            "chase"
+          ],
+          [
+            13.2,
+            240,
+            100,
+            "chase"
+          ]
+        ],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1193,
+        "duration": 20000.9,
+        "fps": 59.65,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 100,
+        "long": 2
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20000.9,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "pauses": [
+          [
+            6.3,
+            1014,
+            50,
+            "pov"
+          ]
+        ],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1198,
+        "duration": 20000.9,
+        "fps": 59.9,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 49.799999999995634,
+        "long": 1
+      }
+    ]
+  ],
+  "final": [
+    [
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20001,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20000.9,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1199,
+        "duration": 20000.899999999994,
+        "fps": 59.95,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.299999999995634,
+        "long": 0
+      }
+    ],
+    [
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20000.800000000003,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.899999999999636,
+        "long": 0
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1199,
+        "duration": 20000.9,
+        "fps": 59.95,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 33.200000000004366,
+        "long": 0
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1199,
+        "duration": 20001,
+        "fps": 59.95,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 33.39999999999418,
+        "long": 0
+      }
+    ],
+    [
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 360.7542055190282,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20001,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.899999999999636,
+        "long": 0
+      },
+      {
+        "pauses": [],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 923.8220946376948,
+        "falls": 0,
+        "frames": 1200,
+        "duration": 20001,
+        "fps": 60,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 16.900000000001455,
+        "long": 0
+      },
+      {
+        "pauses": [
+          [
+            6.3,
+            1014,
+            50,
+            "pov"
+          ]
+        ],
+        "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "s": 1257.7326801663723,
+        "falls": 0,
+        "frames": 1198,
+        "duration": 20001.000000000007,
+        "fps": 59.9,
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "max": 50,
+        "long": 1
+      }
+    ]
+  ]
+}
