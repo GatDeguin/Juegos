@@ -18,6 +18,7 @@ function gesture(time){
    +smooth(12.98,13.51,time)-smooth(14.45,14.94,time)
    +smooth(15.21,15.62,time)-smooth(16.21,16.86,time)
  const arm=smooth(8.49,9.28,time)-smooth(10.7,11.42,time)
+   +(extended?smooth(14.79,15.09,time)-smooth(15.55,15.88,time):0)
  const p=[],x=.5+.115*right+.041*arm,y=.255+.181*crouch
  function point(i,x,y){p[i]={x:1-x,y}}
  point(0,x,y-.093)
@@ -43,7 +44,7 @@ for(let i=-132;i<300+seconds*60;i++){
 }
 assert.ok(s.graze>1&&s.best>3)
 assert.equal(samples.length,seconds*30)
-if(extended)assert.equal(s.landed,1)
+if(extended){assert.equal(s.landed,1);assert.equal(s.grabs,1)}
 const browser=await chromium.launch({channel:'chrome'})
 try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},offline:true})
@@ -56,7 +57,7 @@ try{
   const output=document.createElement('canvas');output.width=1920;output.height=1080
   const c=output.getContext('2d'),game=document.querySelector('#world')
   window.renderSample=({s,p,pov})=>{
-    brava.draw(s,pov)
+    brava.draw(s,pov,true)
     c.drawImage(game,0,0)
     c.save()
     const shade=c.createLinearGradient(0,0,0,227)

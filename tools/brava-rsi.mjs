@@ -21,9 +21,11 @@ try{
  const frames=run(),histories={normal:frames,dificil:run('dificil'),reserva:run('reserva')}
  const neutral=create()
  for(let i=0;i<540;i++)step(neutral,{turn:i>=240&&i<316?-1:0})
- async function render(s,pov,name,check=false){
-   const result=await p.evaluate(([s,p,check])=>{
-     brava.draw(s,p)
+ const grab=run('grab')
+ assert.equal(grab.at(-1).grabs,3)
+ async function render(s,pov,name,check=false,cinema=false){
+   const result=await p.evaluate(([s,p,check,cinema])=>{
+     brava.draw(s,p,cinema)
      const c=document.querySelector('canvas')
      let sunset=0
      if(check){
@@ -34,7 +36,7 @@ try{
        for(let i=0;i<pixels.length;i+=4)if(pixels[i]>207&&pixels[i+1]>73&&pixels[i+1]<220&&pixels[i+2]<108)sunset++
      }
      return {data:c.toDataURL('image/jpeg',.945).split(',')[1],sunset}
-   },[s,pov,check])
+   },[s,pov,check,cinema])
    writeFileSync(dir+'/'+name+'.jpg',Buffer.from(result.data,'base64'))
    if(check)assert.ok(result.sunset>1000,'La salida queda tapada en '+name)
    return result.sunset
@@ -57,15 +59,18 @@ try{
      await render(s,pov,id+(pov?'-pov':'-3'))
    }
  }
+ for(const [i,label] of [[902,'despegue'],[923,'grab'],[960,'recepcion']]){
+   for(const pov of [false,true])await render(grab[i],pov,label+(pov?'-pov':'-cine'),false,!pov)
+ }
  // Optional capture of the library previews straight from the live renderer.
  if(process.argv.includes('--portadas')){
    await p.setViewportSize({width:912,height:756})
    await p.waitForFunction(()=>document.querySelector('canvas').width===912)
    for(const pov of [true,false]){
      const image=await p.evaluate(([s,pov])=>{
-       brava.draw(s,pov)
+       brava.draw(s,pov,!pov)
        return document.querySelector('canvas').toDataURL('image/webp',.88).split(',')[1]
-     },[frames[540],pov])
+     },[pov?frames[540]:grab[923],pov])
      writeFileSync('docs/brava-'+(pov?'pov':'tubo')+'.webp',Buffer.from(image,'base64'))
    }
    await p.setViewportSize({width:1280,height:720})

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {swell,lipPoint,boardMotion} from './break.mjs'
+import {swell,lipPoint,boardMotion,wakeAt} from './break.mjs'
 import skyUrl from './horizonte.webp'
 import foamUrl from './espuma.webp'
 import {shape,section,floor,toe,contact} from './surf.mjs'
@@ -9,6 +9,10 @@ uniform sampler2D sky;
 vec3 skyline(vec3 d){
  float az=atan(d.x,-d.z);
  vec2 uv=vec2(.538+.61*az,.121+1.525*asin(clamp(d.y,-.999,.999)));
+ // Turn the far edges of the matte back into cloud detail on a wide lens.
+ float over=max(.0,uv.x-1.);
+ uv.x-=over*1.58;
+ uv.y+=over*(.065+.12*sin(az*4.));
  return texture2D(sky,clamp(uv,.002,.998)).rgb;
 }`
 const vertexShader=`
@@ -16,9 +20,12 @@ varying vec3 wp;
 varying vec2 u;
 varying float fold;
 varying vec3 faceNormal;
+varying vec4 trail;
 attribute float curvature;
+uniform vec4 history[50];
 void main(){
  faceNormal=normal;
+ trail=history[clamp(int(round((6.-position.z)/.124)),0,49)];
  wp=position;u=uv;fold=curvature;
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
@@ -27,6 +34,7 @@ varying vec3 wp;
 varying vec2 u;
 varying float fold;
 varying vec3 faceNormal;
+varying vec4 trail;
 uniform sampler2D foam;
 uniform sampler2D field;
 uniform float time;
@@ -112,16 +120,17 @@ void main(){
  float tail=smoothstep(-.33,1.05,wp.z)*(1.-smoothstep(2.,6.,wp.z));
  float yaw=mix(sin(rail.x),-board.y*.138,smoothstep(.4,1.4,wp.z));
  float delta=wp.x-board.x-wp.z*yaw;
- float span=.22+max(.0,wp.z)*.28;
- float edgeDistance=abs(abs(delta)-span+noise.g*.16);
+ float offset=mix(delta,wp.x-trail.x,smoothstep(.4,1.5,wp.z));
+ float span=.22+max(.0,wp.z)*(.26+.054*abs(trail.y)+.19*trail.w);
+ float edgeDistance=abs(abs(offset)-span+noise.g*.16);
  float wake=(1.-smoothstep(.016,.21+.07*max(.0,wp.z),edgeDistance));
- wake+=.47*(1.-smoothstep(.05,span+.02,abs(delta)));
- wake*=tail*(1.-rise)*board.z;
+ wake+=.47*(1.-smoothstep(.05,span+.02,abs(offset)));
+ wake*=tail*(1.-rise)*trail.z*(1.-.32*sign(offset)*trail.y);
  float shadow=(1.-smoothstep(.09,.55,abs(delta)))*(1.-smoothstep(.48,1.36,abs(wp.z)))*(1.-rise);
  float railFoam=(1.-smoothstep(.03,.20,abs(abs(delta)-.246+noise.g*.08)))
    *smoothstep(-.92,-.1,wp.z)*(1.-smoothstep(.53,1.65,wp.z))*board.z;
  froth+=railFoam*(.18+.66*bubble+.42*abs(rail.y));
- froth+=wake*(.52+lace+.62*b.x+.33*board.w);
+ froth+=wake*(.52+lace+.62*b.x+.33*trail.w);
  float age=wp.z-trace.z;
  float off=abs(wp.y-trace.y-.055*age+noise.x*.066);
  float trail=trace.w*smoothstep(-.01,.055,age)*(1.-smoothstep(.12,1.17,age));
@@ -166,10 +175,27 @@ export function ocean(scene){
  const loader=new T.TextureLoader(),sky=loader.load(skyUrl),foam=loader.load(foamUrl)
  foam.wrapS=foam.wrapT=T.RepeatWrapping;foam.anisotropy=2
  const uniforms={sky:{value:sky},foam:{value:foam},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
+ uniforms.history={value:Array.from({length:50},()=>new T.Vector4())}
  const dome=new T.Mesh(new T.SphereGeometry(260,36,20),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,
    vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:skyFn+'varying vec3 ray;void main(){gl_FragColor=vec4(skyline(normalize(ray)),1.);}'
+   fragmentShader:skyFn+`varying vec3 ray;
+   uniform sampler2D field;
+   uniform float time;
+   void main(){
+     vec3 dir=normalize(ray);
+     vec3 color=skyline(dir);
+     if(dir.y<0.){
+       float depth=-dir.y;
+       vec2 p=dir.xz*(cameraPosition.y+.52)/max(depth,.007);
+       float rip=texture2D(field,p*vec2(.12,.34)-time*.082).x;
+       float wind=texture2D(field,p*.027+time*.014).g;
+       vec3 farWater=mix(vec3(.025,.16,.22),vec3(.23,.47,.50),.45*rip+.34*wind);
+       farWater+=vec3(.48,.30,.18)*smoothstep(.58,.88,.72*rip+.28*wind);
+       color=mix(color,farWater,smoothstep(.009,.07,depth));
+     }
+     gl_FragColor=vec4(color,1.);
+   }`
  }))
  dome.renderOrder=-2;scene.add(dome)
  const geo=new T.BufferGeometry(),nx=202,nz=167,len=nx*nz
@@ -180,6 +206,7 @@ export function ocean(scene){
  for(const attr of [normal,pos,uv,curve])attr.setUsage(T.DynamicDrawUsage)
  const ix=[]
  for(let k=0;k<nz-1;k++)for(let i=0;i<nx-1;i++){
+   if(i===155)continue // Keep the returning face separate from the open sea behind it.
    const j=k*nx+i;ix.push(j,j+1,j+nx,j+nx,j+1,j+nx+1)
  }
  geo.setIndex(ix)
@@ -193,24 +220,22 @@ export function ocean(scene){
    const t=s.t
    for(let k=0;k<nz;k++){
      const z=6-.124*k-.000189*Math.max(k-85,0)**3
+     if(k<50)uniforms.history.value[k].fromArray(wakeAt(s,Math.max(0,z)))
      const w=shape(t,z),travel=s.d-z
      const lip=lipPoint(w,travel,t),[cx,cy]=section(w,2)
      for(let i=0;i<nx;i++){
        const j=k*nx+i,u=(i-75)/40
-       if(i>155&&w.kick===0){
-         pos.copyAt(j,pos,k*nx+155);uv.copyAt(j,uv,k*nx+155);curve.setX(j,w.curl);continue
+       if(i>155){
+         // The far ocean continues past the ramp without a seam at the end of the kicker.
+         const q=i-156,x=toe+.13*q+.00119*q**3
+         pos.setXYZ(j,x,swell(x,travel,t)-.09,z)
+         uv.setXY(j,travel,toe-x);curve.setX(j,0);continue
        }
        let x,y,v
        if(u<=0){
          x=toe+u*3.9-.00058*Math.max(0,54-i)**3;y=floor(x);v=x
        }else{
          ;[x,y]=section(w,Math.min(u,2));v=toe+u*2.53
-         if(u>2){
-           const f=(i-155)*Math.min(1,w.kick*4)
-           x+=.118*f+.00118*f**3
-           y*=Math.exp(-.13*f)
-           v=6.16-.38*f-.00118*f**3
-         }
        }
        const rough=Math.min(1,Math.max(0,(Math.abs(z-hand.z)-.13)*3+Math.max(0,Math.abs(u-1)-.32)*8))
        const swellSize=1+Math.min(3.65,Math.max(0,-x-1.6)*.41+Math.abs(z)*.088)
@@ -234,7 +259,7 @@ export function ocean(scene){
      const offset=row*stride
      for(let i=0;i<nx;i++){
        const id=offset+i*3
-       const l=i?id-3:id,r=i===nx-1?id:id+3
+       const l=i&&i!==156?id-3:id,r=i===nx-1||i===155?id:id+3
        const above=row?id-stride:id,below=row===nz-1?id:id+stride
        const tx=points[r]-points[l],ty=points[r+1]-points[l+1]
        const dx=points[below]-points[above],dy=points[below+1]-points[above+1],dz=points[below+2]-points[above+2]

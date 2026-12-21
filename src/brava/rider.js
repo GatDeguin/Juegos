@@ -192,16 +192,18 @@ export function rider(scene){
  }
  return (s,pov,portrait)=>{
    const {deck:base,bank,pitch,yaw,spin,flying}=boardMotion(s)
-   const {x,reach,lean,shift,compress:low,load,swing}=s
+   const {x,reach,lean,shift,compress:low,load,swing,grip}=s
    board.position.set(x,base,0);board.rotation.set(pitch,yaw,bank,'YXZ')
    board.updateMatrixWorld()
    const drive=lean-shift,rhythm=Math.sin(s.d*.63+s.t*1.7)
    const hip=board.localToWorld(V(-.026,.0,.033+.055*low-.086*spin))
    hip.x+=.125*shift-.051*low-.084*swing
    hip.y+=.805-.276*low-.108*load-.096*spin-.071*Math.abs(lean)+rhythm*.015
-   const heading=.48+.29*shift-.55*swing-.70*spin+.095*rhythm
-   const tilt=-.40*lean-.18*swing+.15*spin
+   hip.x+=.071*grip;hip.y-=.048*grip
+   const heading=.48+.55*grip+.29*shift-.55*swing-.70*spin+.095*rhythm
+   const tilt=-.57*grip-.40*lean-.18*swing+.15*spin
    const top=hip.clone().add(V(.102+.12*lean+.11*drive-.032*swing,.518-.19*low-.095*spin,-.136-.236*low+.02*swing+.03*drive))
+   top.y-=.121*grip;top.z+=.111*grip
    const face=top.clone().add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
    trunk(hip,top,1.03-yaw*.86,heading,tilt,low)
    pelvis.position.copy(hip);pelvis.position.y-=.018;pelvis.rotation.y=yaw
@@ -257,16 +259,31 @@ export function rider(scene){
          hand.rotation.set(-.17+.069*rhythm+.15*lean,-.263-.16*lean,-.42+.15*lean)
        }
      }
+     if(grip>0){
+       if(i){
+         // The palm locks to the rail in board space, including pitch, roll and yaw.
+         palm.lerp(board.localToWorld(V(.242,.058,-.084)),grip)
+         const pinch=board.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(-.43,-1.08,-.13,'ZYX')))
+         hand.quaternion.slerp(pinch,grip)
+         arm.hand.flex(.25+grip,.15)
+       }else if(!pov){
+         palm.y+=.42*grip;palm.x-=.06*grip
+       }
+     }
      const wrist=palm.clone().add(V(0,0,.051).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V(.09*sign,-.44,.99+.44*swing),.315,.29)
+     if(pov&&i&&grip>0)elbow.lerp(V(x+.53,base+.32,-.047+.10*portrait),grip)
      if(!pov&&i){
        // When water pressure pulls on the hand, lift the elbow away from the rail.
        elbow.lerp(mix(shoulder,wrist,.54).add(V(.035,-.068,.064)),stretch*.84)
      }
-     arm.group.visible=!pov||!i||reach>.022
+     arm.group.visible=!pov||!i||reach>.022||grip>0
      arm.shoulder.position.copy(shoulder);arm.elbow.position.copy(elbow)
-     arm.upper(shoulder,elbow).visible=arm.elbow.visible=arm.shoulder.visible=!pov
+     const showElbow=pov&&i===1&&grip>0
+     const socketView=showElbow?V(x+.56,base+.51,.42+.24*portrait):shoulder
+     arm.shoulder.visible=!pov
+     arm.upper(socketView,elbow).visible=arm.elbow.visible=!pov||showElbow
      arm.lower(elbow,wrist)
      arm.sleeve(mix(elbow,wrist,.791),mix(elbow,wrist,1.016))
      arm.trim(mix(elbow,wrist,.815),mix(elbow,wrist,.849))

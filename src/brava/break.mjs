@@ -1,4 +1,18 @@
-import {floor,section,smooth} from './surf.mjs'
+import {floor,section,smooth,mix} from './surf.mjs'
+
+// Interpolate in distance travelled, so foam remains on the water during a jump.
+export function wakeAt(s,z){
+  const d=s.d-z
+  let a=[s.d,s.x,s.lean,Math.max(0,1-s.air*5),s.splash]
+  for(const b of s.wake){
+    if(b[0]<=d){
+      const f=(a[0]-d)/Math.max(.0001,a[0]-b[0])
+      return [mix(a[1],b[1],f),mix(a[2],b[2],f),mix(a[3],b[3],f),mix(a[4],b[4],f)]
+    }
+    a=b
+  }
+  return a.slice(1)
+}
 
 // All samplers work in metres along the same path. The long waves lift the board,
 // the shorter ones break up the reflection without shaking the camera.

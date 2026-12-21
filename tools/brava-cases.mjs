@@ -7,7 +7,7 @@ export function drive(s,mode='normal'){
  const air=t>13&&phase<3.8
  let low=phase>=6.68&&phase<11.58||air&&(phase<1.84||phase>2.55&&phase<3.35)
  if(mode==='depie')low=false
- return {turn,low:+low,reach:+(phase>7.58&&phase<10.95&&mode!=='reserva')}
+ return {turn,low:+low,reach:+(phase>7.58&&phase<10.95&&mode!=='reserva'||mode==='grab'&&s.air>0&&s.t-s.released<.79)}
 }
 export function run(mode='normal',limit=2700){
  const s=create(), frames=[{...s}]

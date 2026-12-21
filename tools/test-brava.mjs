@@ -113,7 +113,7 @@ const url='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({channel:'chrome'})
 try{
  for(const offline of [true,false]){
-   const p=await browser.newPage({viewport:{width:1280,height:720},offline})
+   const p=await browser.newPage({viewport:{width:1280,height:720},offline,reducedMotion:'no-preference'})
    const name=offline?'local':'web'
    const snap=id=>p.screenshot({path:out+name+'-'+id+'.jpg',quality:92})
    const screen=id=>p.waitForSelector('main[data-page="'+id+'"]',{timeout:12000})
@@ -161,7 +161,7 @@ try{
      const control=eval('('+fn+')')
      while(brava.mode==='ride'){
        if([320,454,540,703,722].includes(brava.state.tick))document.querySelector('#swap').click()
-       brava.advance(control(brava.state))
+       brava.advance(control(brava.state,'grab'))
      }
    },String(drive))
    await screen('result');await snap('final')
@@ -171,20 +171,56 @@ try{
    const expected=await p.evaluate(fn=>{
      const control=eval('('+fn+')')
      document.querySelector('#restart').click()
-     while(brava.mode==='ride')brava.advance(control(brava.state))
+     while(brava.mode==='ride')brava.advance(control(brava.state,'grab'))
      return brava.history
    },String(drive))
    assert.equal(actual.length,expected.length)
    for(let i=0;i<actual.length;i++)assert.deepEqual(actual[i],expected[i],'Cámara cambió el estado en el paso '+i)
    await p.click('#best');await screen('replay')
    assert.equal(await p.locator('#seek').evaluate(el=>el.max-el.min),480)
+   assert.equal(actual.at(-1).grabs,3)
+   await p.click('#play')
+   assert.equal(await p.getAttribute('#director','aria-pressed'),'true')
+   const before=await p.evaluate(()=>brava.pov)
+   const seek=async jump=>p.evaluate(jump=>{
+     const el=document.querySelector('#seek')
+     const span=brava.history.slice(+el.min,+el.max)
+     const state=jump?span.find(s=>s.air&&s.held):span.find(s=>s.streak>=120)
+     el.value=state.tick;el.dispatchEvent(new Event('input',{bubbles:true}))
+   },jump)
+   await seek(false)
+   assert.match(await p.innerText('#swap'),/POV/)
+   await seek(true)
+   assert.match(await p.innerText('#swap'),/persona/i)
    await snap('ocho-segundos')
-   if(offline&&await p.locator('#clip').count()){
+   await p.click('#rate')
+   assert.equal(await p.innerText('#rate'),'0,5×')
+   await p.keyboard.press('c')
+   assert.equal(await p.getAttribute('#director','aria-pressed'),'false')
+   assert.match(await p.innerText('#swap'),/POV/)
+   assert.equal(await p.evaluate(()=>brava.pov),before)
+   await p.click('#director')
+   for(const [width,height] of [[320,640],[390,844],[844,390]]){
+     await p.setViewportSize({width,height})
+     await p.waitForFunction(()=>document.querySelector('canvas').width===innerWidth)
+     const hidden=await p.locator('.replaybar button').evaluateAll(list=>list.filter(btn=>{
+       const b=btn.getBoundingClientRect()
+       return !b.width||b.left<0||b.right>innerWidth||b.top<0||b.bottom>innerHeight||
+         !btn.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))
+     }).map(btn=>btn.id))
+     assert.deepEqual(hidden,[])
+     assert.ok(await p.evaluate(()=>document.querySelector('#world').toDataURL('image/jpeg',.9).length>38000),'Escena borrada al rotar')
+     if(width===390)await snap('movil-cine')
+   }
+   await p.setViewportSize({width:1280,height:720})
+   await p.waitForFunction(()=>document.querySelector('canvas').width===1280)
+   if(await p.locator('#clip').count()){
      await p.click('#clip')
      await p.waitForSelector('.saving')
-     await p.click('#swap')
+     assert.equal(await p.textContent('#rate'),'1×')
+     if(offline)await p.click('#swap')
      const [clip]=await Promise.all([p.waitForEvent('download',{timeout:22000}),p.waitForSelector('.saving',{state:'detached'})])
-     const dest=out+clip.suggestedFilename()
+     const dest=out+name+'-'+clip.suggestedFilename()
      await clip.saveAs(dest)
      assert.ok(readFileSync(dest).length>100000)
      assert.equal(await p.evaluate(()=>streams.length),0)
@@ -201,7 +237,15 @@ try{
    assert.ok(bytes.length>250000)
    await p.click('#clean')
    await snap('sin-hud');await p.keyboard.press('h');await p.click('#exit')
-   await p.click('#home');await p.click('#cam')
+   await p.click('#home');await p.click('#keyboard');await p.click('#reduce')
+   await p.evaluate(fn=>{
+     const control=eval('('+fn+')')
+     document.querySelector('#start').click()
+     while(brava.mode==='ride')brava.advance(control(brava.state))
+   },String(drive))
+   await p.click('#best')
+   assert.equal(await p.getAttribute('#director','aria-pressed'),'false')
+   await p.click('#exit');await p.click('#home');await p.click('#cam');await p.click('#reduce')
    await p.waitForFunction(()=>brava.mode==='error'||brava.pose?.base,null,{timeout:26000})
    await snap('calibracion')
    for(const [i,key,sign] of [[1,'turn',-1],[3,'turn',1],[5,'low',1],[5,'reach',1]]){

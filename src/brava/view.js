@@ -2,6 +2,7 @@ import * as T from 'three'
 import {ocean} from './sea.js'
 import {spray} from './spray.js'
 import {rider} from './rider.js'
+import {shotAt} from './director.mjs'
 import {boardMotion} from './break.mjs'
 import {floor,tube,clamp,smooth} from './surf.mjs'
 
@@ -22,10 +23,10 @@ export function view(canvas){
    renderer.setSize(w,h,false)
  }
  resize()
- addEventListener('resize',resize)
  return {
+  resize,
   quality(k){if(scale!==k){scale=k;resize()}},
-  draw(s,pov,reduced=false){
+  draw(s,pov,reduced=false,cinema=false){
    const c=tube(s.t)
    water(s);mist(s,pov,canvas)
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54))
@@ -48,6 +49,20 @@ export function view(canvas){
      camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.3+.48*s.air-.20*c+.10*s.load,z)
      camera.fov=wide?68:47+1.8*c
      camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.733+.64*s.air-.147*c,-1.44)
+   }
+   if(pov&&s.grip>0){
+     // Lower the sightline to the rail, keeping the horizon in the top of the frame.
+     camera.rotateX(-.36*s.grip)
+     camera.rotateY(-.134*s.grip)
+   }
+   if(cinema&&!reduced&&!pov){
+     const {arc,speed}=shotAt(s,[])
+     const tracking=.8+.2*Math.cos(s.t*1.58)
+     camera.position.x-=(.53*tracking+.23*speed+.17*arc)*(1-.71*c)*(1-.53*portrait)
+     camera.position.y-=.37*tracking-.26*c+.18*arc
+     camera.position.z+=.04*tracking-.33*arc
+     camera.lookAt(s.x-.48+.21*portrait+.16*arc,height+.755+.63*s.air-.17*c,-1.06+.82*arc)
+     camera.fov+=.81*tracking+1.37*arc
    }
    if(!reduced)camera.rotateZ(-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    camera.updateProjectionMatrix()

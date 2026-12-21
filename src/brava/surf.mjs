@@ -52,6 +52,7 @@ export function create(){
   return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
+    grip:0,grabTicks:0,held:false,grabs:0,wake:[],
     heading:0,compress:0,lean:0,shift:0,swing:0,load:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
 }
@@ -67,6 +68,8 @@ function award(s,label,points){
 }
 export function step(s,input={}){
   if(s.done||s.failed)return
+  // Share immutable samples across replay frames. Six metres of foam outlive the turn.
+  if(s.tick%4===0)s.wake=[[s.d,s.x,s.lean,Math.max(0,1-s.air*5),s.splash],...s.wake.slice(0,15)]
   s.t=++s.tick*dt
   const t=s.t,c=tube(t)
   // Each of three sections rewards a complete line. Reset once after the landing window.
@@ -77,24 +80,34 @@ export function step(s,input={}){
   s.low=mix(s.low,clamp(input.low||0),.2)
   // A full key press or reacquired wrist cannot teleport the hand into the wall.
   const reachTarget=clamp(input.reach||0)
-  s.reach+=clamp((reachTarget-s.reach)*.28,-.054,.047)
+  const wallReach=s.air>0||s.up>0?0:reachTarget
+  s.reach+=clamp((wallReach-s.reach)*.28,-.054,.047)
   s.handY=mix(s.handY,clamp(input.handY||0,-1,1),.2)
   if(s.low>.72&&s.air===0&&t-s.released>.48)s.charged=true
   if(s.charged&&s.low<.32){
     s.charged=false;s.released=t
     if(ramp(t)>.45&&s.x>-.22){
-      s.up=5.4;s.jumps++;s.peak=0
+      s.up=5.4;s.jumps++;s.peak=0;s.held=false;s.grabTicks=0
     }else{s.speed+=1.5;s.pumps++}
   }
   if(s.up||s.air){
     s.up-=10*dt;s.air+=s.up*dt;s.peak=Math.max(s.peak,s.air)
+    // Bring the hand back before impact, even when the key or pose is still held.
+    const targetGrip=reachTarget>.50&&s.air>.09&&s.up>-2.55?1:0
+    s.grip+=clamp(targetGrip-s.grip,-.077,.073)
+    s.grabTicks=s.grip>.999?s.grabTicks+1:0
+    if(s.grabTicks>=9)s.held=true
     if(s.air<=0){
-      s.up=s.air=0
+      s.up=s.air=s.grip=0
       if(s.low<.36||Math.abs(s.turn)>.75)s.failed='Recepción dura'
       else {
         s.landed++;s.splash=1;s.goals|=4
         if(s.goals===7){s.lines++;award(s,'Línea perfecta',1000)}
         else award(s,'Recepción limpia',500)
+        if(s.held){
+          s.score+=350*s.chain;s.grabs++
+          s.label=s.goals===7?'Grab · Línea perfecta':'Grab · Recepción limpia'
+        }
       }
     }
   }
