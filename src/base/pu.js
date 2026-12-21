@@ -142,7 +142,8 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         t.stamina = Math.max(0, t.stamina - 12), this.emit("parry", "enemy");
         return;
       }
-      let s = Math.min(t.hp, e.special ? 30 : n ? 19 : e.high ? 9 : 8);
+      const bonus=e.special?0:(e.technique===1024?3:e.technique===512?2:0)+(e.strong?2:0);
+      let s = Math.min(t.hp, (e.special ? 30 : n ? 19 : e.high ? 9 : 8)+bonus);
       if(n&&this.opts.rhythm){
         this.streak=(this.streak||0)+1
         if(this.streak%2===0){
@@ -182,7 +183,9 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       }
       let s = !!(t & Ge.Special) && this.stars > 0;
       if ((s || t & 15) && n.stamina >= (s ? 12 : 9)) {
-        s && (this.stars--, this.stats.specials++, this.emit("special", "player")), this.stats.thrown++, n.special = s, n.side = t & (Ge.LH | Ge.LB) ? -1 : 1, n.high = s || !!(t & (Ge.LH | Ge.RH)), n.stamina -= s ? 12 : 9, bt(n, "wind", s ? 10 : 6);
+        n.technique=s?0:e&1536;
+        n.strong=!s&&!!(e&2048);
+        s && (this.stars--, this.stats.specials++, this.emit("special", "player")), this.stats.thrown++, n.special = s, n.side = t & (Ge.LH | Ge.LB) ? -1 : 1, n.high = s || !!(t & (Ge.LH | Ge.RH)), n.stamina -= s ? 12 : 9+(n.technique?2:0)+(n.strong?1:0), n.stamina=Math.max(0,n.stamina), bt(n, "wind", s ? 10 : n.technique===1024 ? 8 : n.technique===512 ? 7 : 6);
         return;
       }
       n.action !== "dodge" && (e & Ge.Guard && n.action !== "guard" && bt(n, "guard"), n.stamina = Math.min(100, n.stamina + (n.action === "guard" ? 0.1 : 0.36)));
@@ -13267,6 +13270,11 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     }
     read(e, t, n = 1, s = true) {
       this.confirm = false;
+      const box=story.cam.box;
+      if(s&&box.enabled&&!story.cam.failed){
+        this.mask=box.input(t);this.unstable=false;this.confirmProgress=0;this.wasFight=true;
+        return;
+      }
       let r = this.bg, a = this.red, o = this.green, c = this.blue;
       a.fill(0), o.fill(0), c.fill(0);
       let l = 0;
@@ -13408,7 +13416,9 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       let t = this.ctx, n = Ki[this.lang], s = this.status === "ready";
       t.save(), s || (t.fillStyle = "rgba(6,11,28,.32)", t.fillRect(0, 0, hn * Pn, Gn * Pn), t.strokeStyle = "rgba(255,255,255,.9)", t.lineWidth = 3, t.setLineDash([7, 7]), t.beginPath(), t.ellipse(320, 137, 43, 56, 0, 0, Math.PI * 2), t.moveTo(292, 186), t.bezierCurveTo(276, 213, 211, 183, 215, 337), t.moveTo(348, 186), t.bezierCurveTo(364, 213, 429, 183, 425, 337), t.stroke(), t.setLineDash([])),
       t.textAlign = "center", t.textBaseline = "middle";
-      for (let a of this.sensors.zones) {
+      const boxing=story.cam.box;
+      if(s&&boxing.enabled&&!story.cam.failed)boxing.draw(t,this.zoom,e,this.lang);
+      if(!(s&&boxing.enabled&&!story.cam.failed&&this.wasFight))for (let a of this.sensors.zones) {
         let o = a.cx * Pn, c = a.cy * Pn, l = a.label[this.lang], h = s && a.hot && !this.sensors.unstable, u = a.group === 0 ? "#6ff9ff" : a.group === 1 ? "#ffe171" : "#fff";
         t.beginPath(), t.arc(o, c, 36, 0, Math.PI * 2), t.fillStyle = h ? "#f8ca31" : "rgba(7,15,33,.66)", t.fill(), t.lineWidth = h ? 5 : 2.5, t.strokeStyle = h ? "#fff" : u, t.stroke(), !a.hot && a.power > 0.05 && (t.beginPath(), t.arc(o, c, 34, -Math.PI / 2, Math.PI * (2 * Math.min(1, a.power) - 0.5)), t.lineWidth = 5, t.strokeStyle = "#fff", t.stroke()), t.fillStyle = h ? "#151528" : u, t.font =
         "900 " + (l.length === 1 ? 38 : l.length > 5 ? 15 : 21) + "px Arial,sans-serif", t.fillText(l, o, c + 2, 65);
@@ -13524,7 +13534,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       /^[0-2]-[1-3]-(30|45|60|90|120)$/.test(String(a.rule))).slice(0, 250));
       let s = t.replay, r = s?.opts;
       s && r && Number.isInteger(r.rival) && r.rival >= 0 && r.rival < 18 && Number.isInteger(r.seed) && [0, 1, 2].includes(r.difficulty) && [1, 2, 3].includes(r.rounds) && [30, 45, 60, 90, 120].includes(r.seconds) && ["campaign", "trial", "arcade"].includes(r.mode) && Number.isSafeInteger(s.end) && s.end > 0 && s.end < 5e4 && Array.isArray(s.rounds) && s.rounds.length <= 3 && s.rounds.every((a) => Number.
-      isInteger(a) && a >= 0 && a < s.end) && Array.isArray(s.keys) && s.keys.length <= s.end && s.keys.every((a) => Array.isArray(a) && a.length === 2 && a.every(Number.isSafeInteger) && a[0] >= 0 && a[0] < s.end && a[1] >= 0 && a[1] < 512) && typeof s.digest == "string" && (i.replay = s);
+      isInteger(a) && a >= 0 && a < s.end) && Array.isArray(s.keys) && s.keys.length <= s.end && s.keys.every((a) => Array.isArray(a) && a.length === 2 && a.every(Number.isSafeInteger) && a[0] >= 0 && a[0] < s.end && a[1] >= 0 && a[1] < 4096) && typeof s.digest == "string" && (i.replay = s);
     } catch {
       Xc = true, Wn(i);
     }
@@ -13871,7 +13881,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
     duck:on=>Un.mix(Y.volume,Y.music*(on?.23:1),Y.effects*(on?.4:1)),
     film:(t,dt)=>Qt.draw(dt,qe.f,0)
   })
-  if(location.hash==='#qa')window.storyTest={story,world:Qt,start:n=>ji('campaign',n),cam:Je}
+  if(location.hash==='#qa')window.storyTest={story,world:Qt,start:n=>ji('campaign',n),practice:()=>ji('practice',0),get fight(){return qe?.f},cam:Je}
  
   function Qi(i, e = 2600) {
     clearTimeout(vd), tt("toast").textContent = i, vd = window.setTimeout(() => tt("toast").textContent = "", e);
@@ -13908,7 +13918,11 @@ rial" ? $("trialInfo") + " " : ""}${ih(Y.difficulty)} · ${ci === "trial" ? 1 : 
   function T_() {
     let i = Ki[Y.lang], e = Je.status, t = e === "off" || e === "error", n = t ? Je.error || $("privacy") : e === "request" ? $("request") : i[e], s = t ? Le("link", $("link"), "cam", "primary") : e === "request" ? "" : (e === "ready" ? Le("cameraGo", $(sl === "pause" ? "resume" : "playCam"), "play", "primary") : "") + (e === "calibrating" ? "" : Le("calibrate", $("calibrate"), "cam", e === "ready" ?
     "" : "primary")) + St("zoom", "cameraZoom", Je.zoom + "×") + St("sensitivity", "sens", Ai(Y.sensitivity)) + St("mirror", "mirror", nh(Y.mirror));
-    Ln($("cam"), "camBack", `<div class="websetup"><div><div id="preview"></div><strong id="camkey"></strong><p>${i.guide}</p></div><div><p>${n}</p>${s}${t ? "" : Le("stopCam", $("stopCam"), "exit")}${Le("full", $("full"), "full")}</div></div>`, true, "TV　/　WEBCAM"), t || e === "request" ? tt("preview").innerHTML = oi("cam") : tt("preview").append(Je.preview);
+    const boxing=story.cam.box;
+    if(boxing.enabled&&e==='ready'&&!story.cam.failed)n=Y.lang?'Keep your chin centered. Move your head sideways to slip, bend your knees to duck and cover both cheeks to guard.':'Centrate en guardia. Esquivá con la cabeza, flexioná las rodillas para bajar y cubrite las mejillas con los dos puños.';
+    if(e!=='request')s+=Le('boxing3d',boxing.enabled?(Y.lang?'3D boxing ✓':'Boxeo 3D ✓'):(Y.lang?'Circles':'Círculos'),'cam');
+    const guide=boxing.enabled?(Y.lang?'Punch high or low and pull back. Try a straight, hook or uppercut. Both hands above the head trigger a special.':'Tirá un recto, gancho o uppercut y recogé el brazo. Apuntá al rostro o al cuerpo. Subí los dos puños para el especial.'):i.guide;
+    Ln($("cam"), "camBack", `<div class="websetup"><div><div id="preview"></div><strong id="camkey"></strong><p>${guide}</p></div><div><p>${n}</p>${s}${t ? "" : Le("stopCam", $("stopCam"), "exit")}${Le("full", $("full"), "full")}</div></div>`, true, "TV　/　WEBCAM"), t || e === "request" ? tt("preview").innerHTML = oi("cam") : tt("preview").append(Je.preview);
   }
   function E_() {
     let i = (t, n) => St(t, n, nh(!!Y[t])), e = "";
@@ -14118,6 +14132,10 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         case "stopCam":
           Je.stop(), at("webcam", true);
           break;
+        case "boxing3d":
+          story.cam.box.enabled=!story.cam.box.enabled;
+          story.cam.box.reset();Je.sensors.reset();at("webcam",true);
+          break;
         case "calibrate":
           Je.calibrate(), at("webcam", true);
           break;
@@ -14274,6 +14292,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     let e = performance.now(), t = Math.max(0, i - Zc);
     Zc = i, Bt.poll(ke === "fight");
     let n = ke === "fight" && !qe?.playback, s = Je.poll(n);
+    if(n&&story.cam.box.fresh(i))s=story.cam.box.action(s);
     Je.status !== _d && (_d = Je.status, ke === "webcam" ? at(ke, true) : Je.status === "error" && (n ? Ws(Je.error) : Qi(Je.error))), Je.status === "ready" && (ke === "webcam" && tt("camkey") && (tt("camkey").textContent = Gc[Y.lang][Je.lastKey] || $("ready")), Je.confirm && !n && ke !== "fight" && ["home", "results", "pause", "webcam", "training", "select"].includes(ke) && cl("ok")), n && (Bt.pending |=
     s & ~Bt.cam, Bt.cam = s);
     let r = qe?.f, a = ke === "fight" && !!r;

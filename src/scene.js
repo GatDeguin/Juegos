@@ -253,12 +253,13 @@ export class Stage {
           actor.root.visible=false
           const player=this.player
           const phase=Math.min(1,player.t/Math.max(1,player.duration))
-          const slip=motion*(player.action==='dodge'?sin(phase*Math.PI):0)
+          const tracked=this.cam.box?.fresh(this.last)?this.cam.box.head:null
+          const slip=motion*(!tracked&&player.action==='dodge'?sin(phase*Math.PI):0)
           const hit=motion*(player.action==='stun'?sin(phase*Math.PI)**2:0)
-          const duck=player.side===0?slip:0
-          const lean=player.side*(slip*.37+hit*.092)
+          const duck=tracked?motion*T.MathUtils.clamp(tracked.y*1.56,-.24,1):player.side===0?slip:0
+          const lean=player.side*(slip*.37+hit*.092)+motion*(tracked?.x||0)*.61
           const down=player.action==='down'?T.MathUtils.smoothstep(player.t,1,40)*motion:0
-          c.position.set(-.02+lean,1.81+.013*beat-.43*duck-1.29*down,1.68+.21*hit+.48*down)
+          c.position.set(-.02+lean,1.81+.013*beat-.43*duck-1.29*down,1.68+.21*hit+.48*down-motion*(tracked?.z||0)*.73)
           c.lookAt(.18*lean,1.69-.16*duck-.28*down,0)
           c.rotateZ(-.18*lean+.32*down)
           c.fov=61+Math.max(0,1.18-c.aspect)*18
@@ -336,8 +337,9 @@ export class Stage {
       }
     }
     // Off-axis perspective. At the reticle plane projected targets remain fixed.
-    const ox=(v.x+.024*v.gx)*depth*(first?.36:.55),oy=(v.y+.018*v.gy)*depth*.32
-    const oz=v.z*depth*(first?.35:.56)
+    const axis=pov&&this.cam.box?.fresh(this.last)?0:depth
+    const ox=(v.x+.024*v.gx)*axis*(first?.36:.55),oy=(v.y+.018*v.gy)*axis*.32
+    const oz=v.z*axis*(first?.35:.56)
     c.position.x+=ox;c.position.y+=oy;c.position.z-=oz
     if(!first||cut||gameplay){
       c.updateProjectionMatrix()
@@ -356,7 +358,7 @@ export class Stage {
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
-    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt)
+    poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov&&this.cam.box?.fresh(this.last)?this.cam.box.arms:null)
     this.fill.color.set(first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat

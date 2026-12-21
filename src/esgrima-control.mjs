@@ -2,7 +2,7 @@
 // XYZ de la guarda en metros respecto del hombro. La rotación en el espacio
 // del tirador se aplica a los dos ejes de la empuñadura, sin ángulos de Euler.
 export function foilControls(V,Q,Matrix,settings,estimateDepth){
-  const clamp=(x,lo,hi)=>Math.min(hi,Math.max(lo,x))
+  const clamp=(x,lo=0,hi=1)=>Math.min(hi,Math.max(lo,x))
   const gain=(dt,tau)=>1-Math.exp(-dt/tau)
   const finite=p=>p&&[p.x,p.y,p.z].every(Number.isFinite)
   const fromCamera=p=>new V(-p.x,-p.y,p.z)
@@ -10,7 +10,7 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
   const rest=lefty=>new V(.03*side(lefty),-.04,-.42)
   const downBlade=new V(0,0,-1)
   const upward=new V(0,1,0)
-  const neutral=lefty=>new Q().setFromUnitVectors(downBlade,new V(-.14*side(lefty),.085,-1).normalize())
+  const neutral=lefty=>new Q().setFromUnitVectors(downBlade,new V(-.225*side(lefty),-.025,-1).normalize())
   const control=()=>({hand:rest(false),dir:downBlade.clone(),up:upward.clone(),rot:new Q(),
     handFound:false,move:0,lunge:false,extend:0,tracked:false,confidence:0})
 
@@ -110,6 +110,7 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
   class Pose {
     constructor(){
       this.c=control()
+      this.c.camera=true
       this.calib=null
       this.latest=null
       this.lastVT=-1
@@ -147,6 +148,12 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
     calibrate(sample=this.measure()){
       if(!sample)return false
       this.calib=sample
+      this.drive=[]
+      this.armed=false
+      this.lastOff=null
+      this.c.tracked=this.c.handFound=this.c.lunge=false
+      this.c.move=0
+      this.c.holdReach=0
       this.lastSample=null
       this.c.hand.copy(rest(this.lefty))
       this.c.rot.copy(neutral(this.lefty))
@@ -164,9 +171,9 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
     // Contar imágenes nuevas y tiempo de captura, sin depender de los FPS de dibujo.
     readyTime(){
       const m=this.measure(),base=this.guard
-      if(!m){this.guard=null;return 0}
-      if(!base||m.time-base.latest>.32||base.off.distanceTo(m.off)>.065||
-        base.forearm.angleTo(m.forearm)>.27||(m.palm&&base.palm&&base.palm.angleTo(m.palm)>.36)){
+      if(!m||performance.now()-(this.received??performance.now())>370){this.guard=null;return 0}
+      if(!base||m.time-base.latest>.32||base.off.distanceTo(m.off)>.083||
+        base.forearm.angleTo(m.forearm)>.41){
         this.guard={...m,latest:m.time,count:1}
         return 0
       }
@@ -175,7 +182,9 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         base.count++
         base.off.lerp(m.off,.18)
         base.forearm.lerp(m.forearm,.18).normalize()
-        if(m.palm)base.palm=base.palm?base.palm.slerp(m.palm,.18):m.palm
+        if(!m.palm)base.palm=null
+        else if(!base.palm||base.palm.angleTo(m.palm)>.66)base.palm=m.palm
+        else base.palm.slerp(m.palm,.21)
         if(m.depth!=null)base.depth=base.depth==null?m.depth:base.depth*.82+m.depth*.18
       }
       return Math.min(m.time-base.time,base.count*.15)
@@ -187,13 +196,45 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
       const reacquired=gap>.24
       this.lastSample=m.time
       this.age=0
+      if(reacquired){
+        this.drive=[]
+        this.armed=false
+        this.pending=null
+        this.velocity=0
+        this.lastOff=null
+      }
       const delta=m.off.clone().sub(b.off)
+      // El desplazamiento de la muñeca se mide respecto del hombro.
+      // La z absoluta de una sola cámara varía mucho con la postura.
+      const advance=-delta.z
+      const speed=this.lastOff?(this.lastOff.z-m.off.z)/dt:0
+      this.lastOff=m.off.clone()
+      this.drive=this.drive.filter(row=>m.time-row.time<.27)
+      this.drive.push({time:m.time,advance})
+      const recent=this.drive[0]
+      if(advance<.062&&this.drive.length>=2)this.armed=true
+      const extension=advance-recent.advance
+      const elapsed=m.time-recent.time
+      // Exigir dos avances medidos. Un salto aislado en z por una oclusión
+      // debe mover la guarda pero no disparar un fondo involuntario.
+      const continuous=this.drive.some(row=>row.advance>recent.advance+.027&&row.advance<advance-.022)
+      const attack=continuous&&this.armed&&this.cool<=0&&this.drive.length>=3&&elapsed>.055&&
+        extension>.115&&extension/elapsed>.49&&advance>.119&&m.forearm.z<-.37&&
+        Math.hypot(delta.x,delta.y)<.34&&speed>-.28
+      if(attack){
+        c.lunge=true
+        this.armed=false
+        this.cool=.96
+      }
+      // Sensibilidad mayor en la zona de extensión. Conservar la retracción.
+      if(advance>0)delta.z=-advance*(1.19+.16*clamp(speed,0,1.45))
+      delta.x*=1.10;delta.y*=1.07
       const goal=rest(this.lefty).add(delta)
       goal.x=clamp(goal.x,-.46,.46)
       goal.y=clamp(goal.y,-.47,.43)
       goal.z=clamp(goal.z,-.72,-.15)
       const distance=goal.distanceTo(this.target)
-      this.target.lerp(goal,gain(dt,distance<.024?.065:.017))
+      this.target.lerp(goal,gain(dt,distance<.016?.058:.012))
       // Aplicar el giro medido una sola vez. Si falla la mano, conservar
       // brevemente su giro relativo sin impedir el movimiento del antebrazo.
       const arm=new Q().setFromUnitVectors(b.forearm,m.forearm)
@@ -205,21 +246,33 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         // Dos lecturas consecutivas coherentes confirman un giro rápido,
         // aunque a 60 Hz la muñeca filtrada siga lejos del objetivo.
         const confirmed=this.pending&&m.time-this.pending.time<.16&&this.pending.q.angleTo(relative)<.32
-        if(confirmed||change<Math.min(2.35,.52+dt*17)||!Number.isFinite(this.lastPalm)){
+        if(confirmed||change<Math.min(1.55,.46+dt*13)){
           this.wrist.slerp(relative,Math.min(gain(dt,change<.09?.056:.017),dt*13/Math.max(.001,change)))
           this.lastPalm=m.time
         }
         this.pending={q:relative,time:m.time}
       }else this.pending=null
-      if(m.time-this.lastPalm>.2)this.wrist.slerp(new Q(),gain(dt,.23))
+      if(m.time-this.lastPalm>.105)this.wrist.slerp(new Q(),gain(dt,.103))
       c.handFound=m.time===this.lastPalm
-      this.rotation.copy(arm).multiply(this.wrist).multiply(neutral(this.lefty))
+      const targetRot=arm.multiply(this.wrist).multiply(neutral(this.lefty))
+      // Al enderezar el codo, la inclinación relativa del antebrazo
+      // deja de representar la dirección real de la hoja. Con los nudillos
+      // ocultos, recuperar el eje hombro–puño de la extensión.
+      if(!c.handFound&&advance>.045&&m.off.z<-.28){
+        const direction=new V(delta.x*.91-.16*side(this.lefty),delta.y*.93-.062,-1).normalize()
+        const axis=downBlade.clone().applyQuaternion(targetRot)
+        const weight=.78*clamp((advance-.045)/.125)*clamp((-m.forearm.z-.46)/.38)
+        const swing=new Q().setFromUnitVectors(axis,direction)
+        targetRot.premultiply(new Q().slerp(swing,weight))
+      }
+      const angle=this.rotation.angleTo(targetRot)
+      this.rotation.slerp(targetRot,gain(dt,angle<.073?.057:.012)).normalize()
       // Limitar el arco hacia atrás sin anular la pronación de la muñeca.
       const dir=downBlade.clone().applyQuaternion(this.rotation)
-      if(dir.z>-.21){
+      if(dir.z>-.38){
         const limit=new V(dir.x,dir.y,0)
         if(limit.lengthSq()<1e-5)limit.copy(upward)
-        limit.setLength(Math.sqrt(1-.21*.21)).z=-.21
+        limit.setLength(Math.sqrt(1-.38*.38)).z=-.38
         this.rotation.premultiply(new Q().setFromUnitVectors(dir,limit))
       }
       this.move=0
@@ -232,12 +285,17 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         this.velocity+=(change/dt-this.velocity)*gain(dt,.08)
         if(b.depth==null)b.depth=this.depth
         const step=b.depth-this.depth
-        this.move=Math.sign(step)*clamp((Math.abs(step)-.13)*4,0,1)
-        if(this.cool<=0&&this.velocity< -1.05&&step>.14&&goal.z<-.54){
+        this.move=Math.sign(step)*clamp((Math.abs(step)-.068)*6.6,0,1)
+        if(this.armed&&this.cool<=0&&this.velocity<-.70&&step>.105&&goal.z<-.505){
           c.lunge=true
+          this.armed=false
           this.cool=1
         }
-      }else this.velocity=0
+      }else{
+        this.velocity=0
+        this.depth=m.depth
+        b.depth=m.depth
+      }
     }
     update(dt){
       const c=this.c
@@ -248,15 +306,16 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         const m=this.measure()
         if(m)this.sample(m)
       }
-      c.tracked=!!this.calib&&this.age<.24
+      c.tracked=!!this.calib&&this.lastSample!==null&&this.age<.24&&(this.received==null||performance.now()-this.received<280)
       c.confidence=c.tracked?(c.handFound?1:.6):0
       c.move=c.tracked?this.move:0
+      c.holdReach=c.tracked&&this.target.z<-.568&&!c.lunge?c.holdReach+dt:0
       if(!c.tracked){
         c.handFound=false
         c.lunge=false
         return follow(c,rest(this.lefty),neutral(this.lefty),dt,.17)
       }
-      return follow(c,this.target,this.rotation,dt)
+      return follow(c,this.target,this.rotation,dt,1.38)
     }
   }
   return {Pointer,Pose}

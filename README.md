@@ -2,11 +2,13 @@
 
 [Elegí un juego](https://gatdeguin.github.io/Juegos/) en Chrome o Edge con aceleración gráfica. Podés empezar sin cámara. Si preferís jugar de pie frente al televisor, activá **Webcam** desde el menú de cada juego, aceptá el permiso y seguí la calibración. Usá la pantalla completa o duplicá la pantalla en el televisor.
 
+Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.github.io/Juegos/) en Safari y elegí **Compartir** y **Agregar a inicio**. El ícono utiliza la letra A de la biblioteca. Si tenías un acceso anterior, podés volver a agregarlo para que tome el nuevo dibujo.
+
 ## Tu primer minuto
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-luz/Juegos-Arcade-Desnivel-Praga-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/combate-3d/Juegos-Arcade-Combate-3D-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
 
 ## Novedades de los doce juegos
 
@@ -22,7 +24,7 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 
 | Juego | Qué podés jugar | Controles |
 | --- | --- | --- |
-| [Pulso Boxing](https://gatdeguin.github.io/Juegos/Pulso.html) | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. Con webcam, alcanzá los círculos y volvé al centro entre gestos. |
+| [Pulso Boxing](https://gatdeguin.github.io/Juegos/Pulso.html) | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. En Boxeo 3D, tirá golpes cortos al cuerpo o al rostro, cubrite las mejillas y esquivá con la cabeza. |
 | [Vector Zero](https://gatdeguin.github.io/Juegos/VectorZero-Webcam.html) | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
 | [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
 | [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Cuatro sedes y vestuario 3D. Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
@@ -110,7 +112,7 @@ Elegí **Principiante**, **Club** o **Élite**, la cantidad de tocados y la cali
 - Con **mouse y teclado**, apuntá moviendo el mouse. Mantené el clic para extender el brazo y usá Espacio o el clic derecho para hacer el fondo. Avanzá o retrocedé con W y S o ↑ y ↓.
 - Para **mover la guarda sin cambiar la dirección de la punta**, mantené Shift y mové el mouse. Con Shift y la rueda regulás la extensión. Con la rueda sola o Q y E girás el florete sobre su eje. Pulsá R para volver a la guardia inicial.
 - Con **webcam**, parate de frente a dos o tres metros y quedate en guardia, con la mano vacía y el brazo visible. Mové el brazo para desplazar la guarda. Incliná la muñeca para dirigir la punta y girá el puño para rotar la hoja. La cámara estima tres desplazamientos y tres rotaciones. Si deja de distinguir los nudillos, el antebrazo sigue guiando la hoja, con menos precisión para los giros. Para recalibrar, volvé a la guardia y pulsá R.
-- Avanzá o retrocedé con un paso y extendé el brazo al hacer el fondo. C muestra u oculta la vista previa de la cámara. Esc vuelve al menú y apaga la cámara.
+- Calibrá con el codo flexionado. Una extensión rápida hacia el peto inicia el fondo. Recogé el brazo entre estocadas. Si quedaste lejos, sostené la extensión para acortar distancia. También podés acercarte o alejarte un poco de la cámara. La asistencia al extender se limita a pequeños desvíos cerca del peto. La punta todavía tiene que hacer contacto. C muestra u oculta la vista previa de la cámara. Esc vuelve al menú y apaga la cámara.
 
 ## Golf Serrano
 
@@ -214,6 +216,14 @@ Para jugar con cámara, elegí **Activar cámara**, aceptá el permiso y pulsá 
 
 ## Novedades de la versión 2.0
 
+### Boxeo 3D en Pulso
+
+Elegí **Webcam**, activá la cámara y calibrá en guardia. Ubicate de frente con la cabeza, los hombros y las dos manos visibles. Si podés, incluí la cadera. La vista 3D muestra tus guantes y el movimiento de cabeza. Probá primero en práctica.
+
+- Extendé un puño hacia la cámara para un recto y recogelo antes de repetir. Para un gancho, hacé un arco corto hacia adentro con el codo flexionado. Para un uppercut, subí desde abajo del pecho hacia adelante. La altura de la mano distingue cara y cuerpo.
+- Acercá las dos manos a las mejillas para cubrirte. Corré la cabeza hacia un costado o bajá flexionando las rodillas justo antes del golpe. Volvé al centro. Para el especial, con una estrella disponible, levantá brevemente ambos puños.
+- Mantené los movimientos cortos y controlados, con espacio libre. Podés alternar entre **Boxeo 3D** y **Círculos** en el menú de webcam. En los menús se conservan los círculos para confirmar. El juego sigue admitiendo teclado y mando.
+
 **Pulso Boxing** tiene una escena por rival y un epílogo en el club. Las primeras tres peleas te dan más tiempo para responder. Cuando veas el arco dorado, aprovechá la apertura. Cada dos contragolpes sin recibir daño recuperás hasta 20 de energía. Cuando Inés levanta la toalla amarilla, soltá los controles para recuperar el aliento. En primera persona, la cámara acompaña la esquiva y los guantes de cuero reaccionan a tu guardia.
 
 **Vector Zero** incluye el tren de evacuación, módulos de drones que se desprenden al caer, proyectiles luminosos y dos cristales turquesa por sector de la historia. Rompé uno o cubrite en los últimos 440 milisegundos de un ataque para cargar el enlace. Al acertar a un dron, el enlace retrasa 2,25 segundos la amenaza más urgente y le quita un punto de resistencia si tiene más de uno. El prisma dorado suma tres segundos y retrasa a los drones activos.
@@ -236,7 +246,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. También podés abrir **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. Desnivel se compila localmente. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. También podés abrir **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La descarga actual incluye los doce juegos. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 

@@ -243,11 +243,15 @@ async function u3(n){`)
 
 export function buildArcade({modules,pack}){
   const fair=fs.readFileSync('Feria_Nocturna.html','utf8')
-  const foil=fs.readFileSync('src/base/esgrima.html','utf8')
   write('docs/Feria_Nocturna.html',feria(fair,modules,null))
+  if(pack)write('Feria-Nocturna-Offline.html',feria(fair,modules,pack))
+  buildEsgrima(!!pack)
+}
+
+export function buildEsgrima(portable=true){
+  const foil=fs.readFileSync('src/base/esgrima.html','utf8')
   write('docs/esgrima.html',esgrima(foil,false))
-  if(pack){
-    write('Feria-Nocturna-Offline.html',feria(fair,modules,pack))
+  if(portable){
     const standalone=esgrima(foil,true)
     write('esgrima.html',standalone)
     write('Esgrima-Offline.html',standalone)

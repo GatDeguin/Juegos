@@ -108,7 +108,7 @@ export function gauntlets(camera,id){
   })
 }
 
-export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt){
+export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=null){
   const wild=id==='vu'
   gloves?.forEach(({root,hand,side,bones,thumb,dial,arm},i)=>{
     const h=hands?.[i]
@@ -134,6 +134,18 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt){
     }
     const advance=state?.cool?state.cool*.25:0
     root.position.set(x,y,-.62-a.depth*.106-.61*punch+advance)
+    const glove=arms?.[i]
+    if(glove){
+      const reach=glove.reach
+      const reachX=T.MathUtils.clamp(glove.x*.47,-.36,.36)*span
+      const reachY=T.MathUtils.clamp(-.178+glove.y*.47,-.39,.24)+breath
+      const target=hand.userData.glove??=new T.Vector3(reachX,reachY,-.65-.56*reach)
+      target.x=T.MathUtils.damp(target.x,reachX,38,dt)
+      target.y=T.MathUtils.damp(target.y,reachY,38,dt)
+      target.z=T.MathUtils.damp(target.z,-.65-.56*reach,42,dt)
+      root.position.copy(target)
+      punch=reach
+    }else hand.userData.glove=null
     root.scale.set(side*scale,scale,scale)
     const elbow=a.elbow&&a.wrist?T.MathUtils.clamp((a.wrist.x-a.elbow.x)*side,-.56,.56):0
     arm.rotation.z=.31-.32*elbow

@@ -54,6 +54,7 @@ export function checkMotion(){
     window.__S.lefty=lefty
     window.__resetFoil()
     for(const fps of [12,24,30,60]){
+      window.__resetFoil()
       const source=new window.__PoseInput()
       Object.assign(source,{VW:1280,VH:720,fpx:1000,lefty})
       let time=0
@@ -93,7 +94,7 @@ export function checkMotion(){
       assert(thrust.z<base.z-.17,'Traslación en profundidad')
       const yaw=move({rot:axis(0,1,0,-.42)})
       minYaw=Math.min(minYaw,yaw.x-base.x)
-      assert(yaw.x-base.x>.32&&pos.distanceTo(player.guardWorld)<.02,'Desvío de punta con mano quieta')
+      assert(yaw.x-base.x>.32&&pos.distanceTo(player.guardWorld)<.02,'Desvío de punta con mano quieta '+[fps,lefty,yaw.x-base.x,pos.distanceTo(player.guardWorld),window.__G.pl.lungeT,player.root.z])
       const pitch=move({rot:axis(1,0,0,.36)})
       minPitch=Math.min(minPitch,pitch.y-base.y)
       assert(pitch.y-base.y>.25,'Elevación')
@@ -110,6 +111,19 @@ export function checkMotion(){
       assert(source.c.tracked&&recovered.distanceTo(base)<.04,'Recuperación')
       step(source,42)
       assert(!source.c.tracked,'Cuadro congelado')
+      // La pérdida de nudillos durante una extensión rápida debe conservar
+      // una punta finita y activar un único fondo después de armar el brazo.
+      window.__resetFoil()
+      move({noHand:true},.45)
+      const frames=Math.max(2,Math.round(fps*.145))
+      for(let j=1;j<=frames;j++){
+        source.latest=frame({z:-.20*j/frames,noHand:true})
+        const tip=step(source,120/fps)
+        assert(tip.toArray().every(Number.isFinite),'Extensión sin mano')
+      }
+      assert(window.__G.pl.lungeT>=0,'No salió el fondo a '+fps+' Hz')
+      move({z:-.20,noHand:true},1.18)
+      assert(window.__G.pl.lungeT<0,'Se repitió el fondo sin recoger el brazo')
       cases++
     }
   }

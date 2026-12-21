@@ -1,3 +1,4 @@
+import {Boxing} from './boxing.mjs'
 import {Tracking} from './tracking.ts'
 
 // One inference in flight per worker. The extra view worker never delays a gesture.
@@ -18,11 +19,13 @@ function spawn(role) {
 export class Camera {
   constructor(game,options) {
     this.game=game
+    if(game==='pu')this.box=new Boxing()
     this.options=options
     this.neutral={x:0,y:0,z:0,gx:0,gy:0,lean:0}
     this.disconnect()
   }
   disconnect(){
+    this.box?.reset()
     this.worker?.terminate()
     this.second?.terminate()
     this.worker=this.second=this.tracker=this.owner=null
@@ -31,14 +34,14 @@ export class Camera {
     this.frame=-1
     this.preferred=1
   }
-  resetCenter(){this.centered=false;this.lastCenter=0}
+  resetCenter(){this.box?.reset();this.centered=false;this.lastCenter=0}
   get view(){return this.tracker?.view||this.neutral}
   connect(owner){
     this.disconnect()
     const tracking=this.tracker=new Tracking(owner.video)
     this.owner=owner
     const dual=navigator.hardwareConcurrency>=4
-    const worker=this.worker=spawn(dual?'hands':'all')
+    const worker=this.worker=spawn(dual?'hands':this.box?'boxing':'all')
     const port={
       terminate:()=>{if(this.tracker===tracking)this.disconnect()},
       postMessage:({bitmap,frame,t,stamp})=>{
@@ -59,6 +62,7 @@ export class Camera {
       if(data.ready){this.ready=true;port.onmessage?.({data});return}
       this.busy=false
       const now=performance.now()
+      if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity)
       tracking.ingest(data,now)
       const before=this.preferred
       if(this.options.dominant)this.preferred=this.options.dominant-1
@@ -73,14 +77,17 @@ export class Camera {
       port.onmessage?.({data:{points,list:points,aspect:tracking.ratio,stamp:data.time,t:data.time,elapsed:now-data.time}})
     }
     if(dual){
-      const view=this.second=spawn('view')
-      const stopView=()=>{view.terminate();if(this.second===view)this.second=null}
+      const view=this.second=spawn(this.box?'ring':'view')
+      const stopView=()=>{view.terminate();if(this.second===view){this.second=null;this.box?.reset();if(this.box)this.failed=true}}
       view.onerror=stopView
       view.onmessage=({data})=>{
         if(data.error)return stopView()
         if(this.tracker!==tracking)return
         if(data.ready)this.started=true
-        else tracking.spatial(data,performance.now())
+        else {
+          tracking.spatial(data,performance.now())
+          if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity)
+        }
         this.viewBusy=false
       }
     }
@@ -97,6 +104,7 @@ export class Camera {
   tick(cam,playing,pause){
     if(!cam.stream){
       if(this.owner)this.disconnect()
+      this.failed=false
       return
     }
     if(this.game==='pu'&&this.owner!==cam&&!this.failed){
@@ -115,7 +123,7 @@ export class Camera {
         this.frame=frame
         this.capture(this.worker,'busy',now)
       }
-      if(this.second&&this.started&&!this.viewBusy&&this.viewFrame!==frame&&now-this.lastView>84){
+      if(this.second&&this.started&&!this.viewBusy&&this.viewFrame!==frame&&now-this.lastView>(this.box?20:84)){
         this.lastView=now
         this.viewFrame=frame
         this.capture(this.second,'viewBusy',now)
@@ -132,7 +140,7 @@ export class Camera {
       if(playing&&!this.locked&&(this.gesture+=dt)>1.45){this.locked=true;pause()}
     }else{this.gesture=0;this.locked=false}
   }
-  // For Pulso feed the existing lane debouncing, special and guard logic.
+  // Mantener los círculos en los menús y en el modo clásico.
   zones(sensor){
     const t=this.tracker
     if(!t||!this.ready||t.detected<0||performance.now()-t.detected>800)return false

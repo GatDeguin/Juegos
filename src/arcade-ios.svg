@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+ <title>Arcade · Neón</title>
+ <defs>
+  <radialGradient id="night"><stop stop-color="#5922ae"/><stop offset=".66" stop-color="#250b61"/><stop offset="1" stop-color="#0b0528"/></radialGradient>
+  <linearGradient id="chrome" x2="0" y2="1">
+   <stop stop-color="white"/><stop offset=".14" stop-color="#ebffff"/><stop offset=".435" stop-color="#67ecff"/><stop offset=".49" stop-color="#3b9cff"/>
+   <stop offset=".50" stop-color="#541986"/><stop offset=".57" stop-color="#fa3fb8"/><stop offset=".86" stop-color="#ffa9eb"/><stop offset="1" stop-color="white"/>
+  </linearGradient>
+  <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#33e6ff"/><stop offset=".54" stop-color="#933bff"/><stop offset="1" stop-color="#fe2ce0"/></linearGradient>
+  <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="10"/></filter>
+  <path id="glyph" fill-rule="evenodd" d="M0 83 16 0H59L68 83H45L44 68H27L24 83ZM30 50H43L41 17H36Z"/>
+  <g id="wing"><path fill="#72ffff" d="M36 185H212L202 211H58Z"/><path fill="#ab75ff" d="M57 231H203L194 256H78Z"/><path fill="#ff47be" d="M82 277H182L176 303H104Z"/></g>
+  <g id="pair"><use href="#wing"/><use href="#wing" transform="translate(512) scale(-1 1)"/></g>
+ </defs>
+ <path fill="url(#night)" d="M0 0H512V512H0Z"/>
+ <g stroke="#b752fa" stroke-width="2" opacity=".31">
+  <path d="M0 345H512M0 360H512M0 385H512M0 425H512M0 486H512M256 327 0 506M256 327 94 512M256 327 202 512M256 327 310 512M256 327 418 512M256 327 512 506"/>
+ </g>
+ <use href="#pair" filter="url(#glow)"/><use href="#pair"/>
+ <g transform="translate(145 88) scale(3.8) skewX(-11)" stroke-linejoin="round">
+  <use href="#glyph" fill="#ee28fc" stroke="#dd2bff" stroke-width="6" filter="url(#glow)" opacity=".68"/>
+  <use href="#glyph" y="5" fill="#52117a" stroke="url(#rim)" stroke-width="4"/>
+  <use href="#glyph" stroke="#150737" stroke-width="6"/>
+  <use href="#glyph" fill="url(#chrome)" stroke="white" stroke-width="1.8"/>
+ </g>
+ <path fill="white" d="M357 41 363 79 398 88 363 94 354 131 348 94 312 86 349 79Z"/>
+</svg>

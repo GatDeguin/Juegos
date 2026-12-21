@@ -68,6 +68,7 @@ class l2 extends foil.Pose {
   // cámara y su proyección en la imagen se acorta.
   change('this.lastVT=t;let i=this.pl.detectForVideo(this.video,e);',`
     this.lastVT=t
+    this.received=performance.now()
     this.VW=this.video.videoWidth
     this.VH=this.video.videoHeight
     this.fpx=this.VW/2/Math.tan(Wt.degToRad(31))
@@ -80,13 +81,15 @@ class l2 extends foil.Pose {
     }
     this.stats.pose++;let o=this.VW`)
   section('x=Math.max(v*1.7,a*.16);this.roi&&this.roi.hand','let y=g-x/2,_=p-x/2,C=this.cctx;',`
-    x=Math.max(v*1.8,a*.25)
+    x=Math.max(v*1.56,a*.28,Math.hypot((s[11].x-s[12].x)*o,(s[11].y-s[12].y)*a)*1.06)
     if(this.roi?.hand&&Math.hypot(g-this.roi.cx,p-this.roi.cy)<x*.5){
       g=g*.72+this.roi.cx*.28
       p=p*.72+this.roi.cy*.28
       x=Math.max(x*.65+this.roi.size*.35,a*.23)
     }
-    x=Math.min(x,a*.65)
+    x=Math.min(x,a*.73)
+    g=Math.max(x*.39,Math.min(o-x*.39,g))
+    p=Math.max(x*.39,Math.min(a-x*.39,p))
     `)
   change('P>=0&&b<v*1.2+x*.15','P>=0&&b<x*.345&&w.worldLandmarks?.[P]')
   change('this.latest={lm:s,w:r,hand:T,t:e}', 'this.latest={lm:s,w:r,hand:T,t:t*1000}')
@@ -120,6 +123,46 @@ class l2 extends foil.Pose {
   change('x&&w("pl",x),y&&w("op",y)', 'x&&t?.tracked&&w("pl",x),y&&w("op",y)')
   change('(i.lunge>.05||i.ext>.7&&q.pTipVel.z<-.6)', 't?.tracked&&(i.lunge>.05||i.ext>.7&&q.pTipVel.z<-.6)')
 
+  // La cámara arranca a una distancia de fondo. La CPU conserva libertad
+  // para retroceder. No se cambia la colisión ni se teletransporta la punta.
+  change('He.root.set(0,0,2),ue.root.set(0,0,-2)', 'He.root.set(0,0,Gr?.c?.camera?1.14:2),ue.root.set(0,0,Gr?.c?.camera?-1.14:-2)')
+  change('e.dist=2.5+Math.random()*1.1','e.dist=Gr?.c?.camera?2.03+Math.random()*.48:2.5+Math.random()*1.1')
+  change('i.lunge>0&&(r.z-=i.lunge*.1)',`
+    if(t.camera&&t.tracked&&c){
+      // En la extensión se amortigua la desviación pequeña del eje de
+      // ataque. Fuera del cono se mantiene el desvío intencional.
+      const chest=ue.colliders.torso
+      const reach=Wt.smoothstep(i.ext,.35,.94)
+      if(chest&&He.world?.shR&&reach>0){
+        const target=D0().lerpVectors(chest.a,chest.b,.58).sub(He.world.shR).sub(r).normalize()
+        const arc=target.angleTo(o)
+        const assist=reach*(1-Wt.smoothstep(arc,.11,.38))*(t.handFound?.36:.65)
+        o.lerp(target,assist).normalize()
+      }
+      if(t.holdReach>.56&&t.move>=0&&i.lunge<.04&&He.root.z-ue.root.z>2.08)
+        a=Math.max(a,.72*reach)
+    }
+    i.lunge>0&&(r.z-=i.lunge*.1)`)
+  // Al cambiar de guardia o hacer un fondo rápido, la relajación iterativa
+  // puede dejar varios milímetros de compresión por tramo. Corregir la
+  // longitud conservando tangentes, flexión y velocidad del paso anterior.
+  change('collideBody(e,t){let i=null,s=this.tip()',`
+    projectLength(){
+      let length=0
+      for(let i=1;i<this.n;i++)length+=this.p[i].distanceTo(this.p[i-1])
+      if(Math.abs(length-this.len)<.004)return
+      const offset=Gu.b.set(0,0,0)
+      for(let i=2;i<this.n;i++){
+        const axis=Gu.c.subVectors(this.p[i],this.p[i-1]).add(offset)
+        const size=axis.length()
+        if(size>1e-6)offset.addScaledVector(axis,this.seg/size-1)
+        else offset.addScaledVector(this.dir,this.seg)
+        this.p[i].add(offset)
+        this.q[i].add(offset)
+      }
+    }
+    collideBody(e,t){let i=null,s=this.tip()`)
+  change('nn.constrain(1),Ai.constrain(1)}i.prevBase', 'nn.constrain(1),Ai.constrain(1);if(w===u){nn.projectLength();Ai.projectLength()}}i.prevBase')
   // Rotar también el perfil de acero alrededor de su eje. La tapa exterior
   // del botón coincide con el último punto de la cadena de colisión.
   change('nn.setBase(D0().lerpVectors(i.prevBase,f,P),D0().lerpVectors(i.prevDir,v,P).normalize(),D0(0,1,0))',
@@ -139,7 +182,7 @@ class l2 extends foil.Pose {
     }
     window.__resetFoil=()=>ju()
     se("menu")`)
-  section('<b>Con webcam</b>', '<li>Solo el peto metálico', `<b>Con webcam</b> — Parate a 2–3 m de frente y con la mano vacía. Mové el brazo para ubicar la guarda, incliná la muñeca para apuntar y girá el puño para rotar la hoja. Da un paso para avanzar o retroceder. Para el fondo, avanzá rápido y extendé el brazo.
+  section('<b>Con webcam</b>', '<li>Solo el peto metálico', `<b>Con webcam</b> — Parate a 2–3 m de frente y con la mano vacía. Mové el brazo para ubicar la guarda, incliná la muñeca para apuntar y girá el puño para rotar la hoja. Acercate o alejate para moverte. Extendé rápido el brazo hacia el peto para hacer un fondo y recogelo para volver a guardia. Si estás lejos, sostené la extensión para acortar distancia.
       <ul><li><b>Mouse</b> — Mové para apuntar y mantené el clic para extender el brazo. Clic derecho o <kbd>Espacio</kbd> para el fondo. <kbd>W</kbd>/<kbd>S</kbd> o flechas para desplazarte.</li>
       <li><kbd>Shift</kbd> + mouse mueve solo la guarda. La rueda o <kbd>Q</kbd>/<kbd>E</kbd> giran la hoja. <kbd>Shift</kbd> + rueda ajusta la extensión. <kbd>R</kbd> centra la guardia.</li>
       `)

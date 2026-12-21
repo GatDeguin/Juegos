@@ -53,7 +53,7 @@ if(portable){
     .replace("importScripts(asset('vision/tasks.js'))",'')
     .replace('async function setup(role){',`async function setup(role,pack){
       for(const [key,value] of Object.entries(JSON.parse(pack))){
-        if(role==='view'&&key.includes('hand.task')||role==='hands'&&/face|pose/.test(key))continue
+        if((role==='view'||role==='ring')&&key.includes('hand.task')||role==='hands'&&/face|pose/.test(key))continue
         const body=new Blob([Uint8Array.from(atob(value),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
         const type=key.endsWith('.js')?'text/javascript':key.endsWith('.wasm')?'application/wasm':'application/octet-stream'
         urls[key]=URL.createObjectURL(new Blob([await new Response(body).arrayBuffer()],{type}))
@@ -62,6 +62,8 @@ if(portable){
     .replace('image,time,role','image,time,role,pack').replace('setup(role).catch','setup(role,pack).catch')
   offline='<script id="offline-worker" type="text/plain">'+worker.replaceAll('</script','<\\/script')+'</script><script id="offline-models" type="application/json">'+JSON.stringify(pack)+'</script>'
 }
+const pulsoOnly=process.argv.includes('--pulso')
+if(!pulsoOnly){
 buildTennis({modules,esbuild,pack})
 buildFreeKick({modules,esbuild,pack})
 buildGolf(portable,esbuild)
@@ -70,7 +72,9 @@ buildFilo({esbuild,modules,pack})
 buildBrava({esbuild,modules,pack})
 buildRasante({esbuild,modules,pack})
 buildDesnivel({modules,esbuild,pack})
+}
 for(const [k,name] of Object.entries(games)){
+  if(pulsoOnly&&k!=='pu')continue
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
   const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
