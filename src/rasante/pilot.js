@@ -138,9 +138,11 @@ export function makePilot(scene,cam,env){
   batch(foot);batch(leg)
   const side=group(body,j*.145,0,-.445);side.scale.x=j
   arms.push(arm(side,j<0));wings.push(wing(body,j))
-  trails.push(wake(body,j))
-  const pivot=group(cam);pivot.scale.x=j
-  pov.push(arm(pivot,j>0))
+  if(cam){
+   trails.push(wake(body,j))
+   const pivot=group(cam);pivot.scale.x=j
+   pov.push(arm(pivot,j>0))
+  }
  }
  const tail=new T.PlaneGeometry(1,1,42,20),p=tail.attributes.position
  for(let i=0;i<p.count;i++){
@@ -158,6 +160,7 @@ export function makePilot(scene,cam,env){
    const j=k*2-1
    arms[k].rotation.y=-.248-.78*f.tuck
    wings[k](f.tuck,f.t)
+   if(!cam)continue
    if(root.visible){
     hand.set(.806,0,.096).applyQuaternion(arms[k].quaternion)
     hand.x=j*(.145+hand.x);hand.z-=.445

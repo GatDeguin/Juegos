@@ -143,3 +143,39 @@ kbd{font:inherit;border:1px solid #fff8;padding:0 .2em;border-radius:.15em}
  .result .plain,.download{padding:.55em 0}
  .result .primary,.result .secondary{margin-top:.36em}
 }
+
+/* The delta is separate from the proximity counter and the flight instructions. */
+#split{display:flex;align-items:center;justify-content:space-between;gap:.78em;background:#041629d9;padding:.55em .74em;margin-top:.8em;border-left:3px solid #5edfff}
+#split span,.outcome,.duel{font-size:.75em;letter-spacing:.09em;font-weight:800;color:#84ebff}
+#split b{font-variant-numeric:tabular-nums;font-size:1.12em}
+#split[data-sign=ahead] b{color:#80ffc3}#split[data-sign=behind] b{color:#ffbd92}
+.duel{background:#051b2aeb;padding:.68em .88em;margin:.9em 0 0 auto;border:1px solid #63d9f880;border-radius:4px}
+.outcome{letter-spacing:.02em;margin:1em 0 .4em;font-size:.96em}
+.outcome+p{margin:.4em 0 1.35em}
+.timeline{display:flex;align-items:center;gap:1em}
+.timeline .step{font-size:26px;line-height:1;width:1.4em;height:1.4em;flex-shrink:0;background:#132c46;border:1px solid #ffffff45;border-radius:4px;padding:0 0 .12em}
+#orbitHint{position:absolute;top:5vh;right:3vw;font-size:.9em;font-weight:680;padding:.67em .95em;color:white;background:#061423cd;border-left:3px solid var(--y)}
+.buttons [aria-pressed=true]{color:var(--y)}
+[data-state=replay] #world{cursor:grab}
+[data-state=replay] #world:active{cursor:grabbing}
+@media(max-aspect-ratio:1/1){
+ #split{font-size:11px;padding:.5em;justify-content:flex-start}
+ #orbitHint{top:11vh;right:auto;left:3vw;font-size:.8em}
+ .playbar{padding:8vh 4vw 3vh}
+ .buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:1.2em .35em}
+ .buttons button:last-child{margin:auto}
+ .buttons button{font-size:.96em;min-height:2em}
+ .pb .duel{font-size:11px}
+}
+@media(max-height:500px){
+ .outcome,.outcome+p{margin:.44em 0}
+ .playbar{padding:6vh 4vw 3vh}
+ .timeline{gap:.5em}
+ .buttons{gap:.75em}
+ .playbar strong{font-size:1.6em}
+ #split{padding:.31em .55em}
+}
+
+.meter .duel{pointer-events:auto;margin:.9em auto 0 0}
+@media(max-aspect-ratio:1/1){#orbitHint{top:16vh}}
+@media(max-height:500px) and (orientation:landscape){.result{top:50%}.pb{bottom:2.5vh}.pb b{font-size:23px}}

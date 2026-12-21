@@ -2,8 +2,16 @@
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
-import {run} from './rasante-flight.mjs'
+import {run,controls} from './rasante-flight.mjs'
+import {ghosts,atTime} from '../src/rasante/ghost.mjs'
 const frames=run().frames.filter((_,i)=>i%8===0)
+const duel=process.argv.includes('--ghost')
+if(duel){
+ const {f,frames:track}=run('ice',false,(s,o)=>({...controls(s,o),dive:+(s>1375&&s<1495)}))
+ const book=ghosts(null)
+ if(!book.save(f,track))throw Error('El vuelo rival no fue limpio')
+ for(const a of frames)a.ghost=atTime(book.get('ice'),a.t)
+}
 const channel=process.env.CHANNEL||'chrome'
 const b=await chromium.launch({channel})
 try{
@@ -53,7 +61,7 @@ try{
     prev=now
     const f=route[j<0?3*(j+75):j]
     const sample=pose.time
-    view.render(f,f.s>1656&&f.s<1815?'pov':'chase',true)
+    view.render(f,f.s>1656&&f.s<1815?'pov':'chase',true,0,{ghost:f.ghost})
     if(j>=0)list.push({s:Math.round(f.s),lat:stamp!==sample&&Number.isFinite(sample)?performance.now()-sample:null})
     stamp=sample
    }
@@ -68,7 +76,7 @@ try{
   for(const [a,b] of [[1600,1720],[1800,2010],[2010,2141]])console.log(a,b,stats(list.filter(f=>f.s>=a&&f.s<b)))
  }
  fs.mkdirSync('qa/rasante',{recursive:true})
- fs.writeFileSync('qa/rasante/'+channel+'.json',JSON.stringify({info,rows}))
+ fs.writeFileSync('qa/rasante/'+channel+(duel?'-ghost':'')+'.json',JSON.stringify({info,rows,duel}))
 }finally{await b.close()}
 function stats(list){
  const vals=list.map(a=>a.delta).sort((a,b)=>a-b)

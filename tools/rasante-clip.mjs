@@ -2,8 +2,10 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import {seed,dt,start} from '../src/rasante/flight.mjs'
-const replay=process.argv.includes('--replay')
-const folder=replay?'qa/rasante/rsi2/':'qa/rasante/'
+import {atTime} from '../src/rasante/ghost.mjs'
+const duel=process.argv.includes('--duel')
+const replay=duel||process.argv.includes('--replay')
+const folder=duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
 const name=folder+'Rasante.mp4'
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
@@ -15,7 +17,8 @@ try{
  await p.waitForSelector('.ready')
  await p.waitForTimeout(500)
  if(replay){
-  const capture=JSON.parse(fs.readFileSync('informes/rasante/teclas.json'))
+  const capture=JSON.parse(fs.readFileSync(duel?folder+'duelo.json':'informes/rasante/teclas.json'))
+  if(duel)await p.evaluate(track=>window.rival=track,capture.inputs.map((_,i)=>atTime(capture.opponent,i*dt)))
   await p.evaluate(capture=>{
    const g=__flight,{history,f,inputs}=g.current
    for(const [turn,dive] of capture.inputs){
@@ -71,7 +74,8 @@ try{
   const world=document.querySelector('#world')
   view.resize('high')
   const stillAt=async(n,m,name)=>{
-   view.render(h.find(a=>a.s>=n),m,false)
+   const j=h.findIndex(a=>a.s>=n)
+   view.render(h[j],m,false,0,{ghost:window.rival?.[j]})
    await still(name,world.toDataURL('image/jpeg',.96))
   }
   await stillAt(1612,'chase','giro')
@@ -84,7 +88,8 @@ try{
   for(let i=0;i<360;i++){
    const f=h[k+4*i]
    const mode=f.s<1643?'chase':f.s<1815?'pov':f.s<1906?'chase':f.s<1975?'front':f.s<2024?'chase':'pov'
-   view.render(f,mode,true)
+   const shot=window.rival?__flight.highlight(f.s,i/30,true):{mode}
+   view.render(f,shot.mode,true,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
    const frame=new VideoFrame(world,{timestamp:Math.round(i*1e6/30),duration:33333})
    enc.encode(frame,{keyFrame:i%60===0||mode!==prev})
    frame.close()
