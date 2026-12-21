@@ -309,6 +309,25 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
 html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}
 html.still nav a{transform:none}
 html.still .glint{opacity:0}
+nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);background-size:cover;background-position:50% 30%}
+@media(min-aspect-ratio:6/5) and (orientation:landscape){
+ [data-style=orbit] nav a[data-snow] .art{height:118%;background-position:50% 25%}
+}
+@media(min-aspect-ratio:6/5) and (orientation:landscape){
+ html:not([data-style=orbit]) nav{grid-template-columns:repeat(10,minmax(0,1fr))}
+ html:not([data-style=orbit]) nav a{grid-column:span 2;aspect-ratio:1.14}
+ html:not([data-style=orbit]) nav a:nth-child(6):nth-last-child(4){grid-column:2 / span 2}
+ html:not([data-style=orbit]) nav h2{font-size:min(2.02vw,3.4svh,46px)}
+ html:not([data-style=orbit]) nav a:nth-child(7) h2{font-size:min(1.76vw,2.94svh,40px)}
+ html:not([data-style=orbit]) nav .copy p{font-size:min(.9vw,1.51svh,20px)}
+ [data-style=orbit] nav{grid-template-rows:repeat(5,1fr)}
+ [data-style=orbit] nav a{aspect-ratio:3.55}
+ [data-style=orbit] nav a:nth-child(odd):last-child{grid-column:1/-1;aspect-ratio:auto}
+}
+@media(max-height:600px) and (orientation:landscape){
+ html:not([data-style=orbit]) nav a{aspect-ratio:1.32}
+ [data-style=orbit] nav a{aspect-ratio:4.15}
+}
 @media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
 
 </style>
@@ -427,6 +446,12 @@ html.still .glint{opacity:0}
    <div class="copy"><h2>Esgrima</h2><p>Florete <span>•</span> 3 dificultades</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="FILO.html" data-snow style="--tone:#6ef1ff;--i:8" data-story="Tallá tu línea en la nieve, cruzá el glaciar y llegá bajo la aurora austral.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">09</span>
+   <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -525,6 +550,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
+ spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
  $('#meta').textContent=card.querySelector('p').textContent
  spot.querySelector('p').textContent=card.dataset.story
@@ -549,7 +575,7 @@ function select(i,focus=false,quiet=false){
  card.classList.add('active');card.setAttribute('aria-current','true')
  if(prev!==index||quiet)updateSpot()
  if(prev!==index&&!quiet){
-  ping([[330,392,440,494,523,587,659,784][index]],.034)
+  ping([[330,392,440,494,523,587,659,784,880][index]],.034)
   if(!timer){burst(card,9);signature()}
  }
  if(focus){
@@ -563,8 +589,8 @@ function stopRoll(){
 function shuffle(){
  if(timer||launching)return
  arm()
- const jumps=1+Math.floor(Math.random()*7)
- let left=effects?jumps+8:1
+ const jumps=1+Math.floor(Math.random()*(cards.length-1))
+ let left=effects?jumps+cards.length:1
  html.classList.add('rolling')
  function roll(){
   if(--left<=0){
@@ -624,7 +650,7 @@ spot.onpointerup=e=>{
 }
 spot.onpointercancel=()=>swipe=null
 function move(key){
- const cols=getComputedStyle($('nav')).gridTemplateColumns.split(' ').length
+ const cols=cards.filter(card=>card.offsetTop===cards[0].offsetTop).length
  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[key]
  stopRoll();select(index+delta,true)
 }
@@ -645,7 +671,7 @@ addEventListener('keydown',e=>{
  else if(e.key==='Enter'&&!e.target.closest('button')){
    e.preventDefault();if(!e.repeat&&!timer)launch(index)
  }else if(!e.repeat&&e.key.toLowerCase()==='r')shuffle()
- else if(/^[1-8]$/.test(e.key)){stopRoll();select(+e.key-1,true)}
+ else if(/^[0-9]$/.test(e.key)&&(+e.key||10)<=cards.length){stopRoll();select((+e.key||10)-1,true)}
 })
 
 // Una animación breve por juego, dibujada sobre la portada seleccionada.
@@ -697,6 +723,12 @@ function signature(){
     line(x+dx*lead,y+dy*lead,x+dx*(lead+.48),y+dy*(lead+.48),thickness<2?'#fff':b.shadowColor,thickness)
    }
    sparks(x,y,t,w*.16,b.shadowColor,10)
+  }else if(cards[index].hasAttribute('data-snow')){
+   for(let i=0;i<64;i++){
+    const u=(i*13%63)/63,f=.3+.7*(Math.sin(i*3.71)*.5+.5)
+    const x=w*(.72-.79*u*Math.sqrt(t)),y=h*(.65-.62*f*t*(2.5-1.95*t)+.06*Math.cos(i))
+    dot(x,y,1+2.6*(1-t)*f,i%3?'#fff':accent)
+   }
   }else if(game===2){
    for(let i=0;i<24;i++){
     const side=i%2?1:-1,f=(i*13%23)/23

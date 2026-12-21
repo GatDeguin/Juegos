@@ -7,6 +7,7 @@ import vm from 'node:vm'
 import {buildTennis} from './tenis.mjs'
 import {buildFreeKick} from './tiro-libre.mjs'
 import {buildGolf} from './golf.mjs'
+import {buildFilo} from './filo.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
@@ -41,6 +42,7 @@ let offline=''
 const pack=portable?{}:null
 if(portable){
   const menu=read('docs/index.html')
+    .replace('href="FILO.html"','href="FILO-Offline.html"')
     .replace('href="Tenis.html"','href="Tenis-Offline.html"')
     .replace('href="Golf.html"','href="Golf-Offline.html"')
     .replace('href="Feria_Nocturna.html"','href="Feria-Nocturna-Offline.html"')
@@ -72,6 +74,7 @@ buildTennis({modules,esbuild,pack})
 buildFreeKick({modules,esbuild,pack})
 buildGolf(portable,esbuild)
 buildArcade({modules,pack})
+buildFilo({esbuild,modules,pack})
 for(const [k,name] of Object.entries(games)){
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code

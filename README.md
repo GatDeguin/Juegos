@@ -4,9 +4,9 @@
 
 ## Elegí el estilo de la biblioteca
 
-Tocá la paleta de arriba a la izquierda. **Neón** muestra las ocho portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo, el sonido y las animaciones. El sonido empieza apagado.
+Tocá la paleta de arriba a la izquierda. **Neón** muestra todas las portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo, el sonido y las animaciones. El sonido empieza apagado.
 
-Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o las teclas del 1 al 8 y arrancá con Enter. **Al azar** o la tecla R sortean un juego y te dejan decidir si abrirlo. Con un mando estándar, usá la cruceta o la palanca izquierda, A para abrir y X para sortear. Los controles dentro de cada juego son los de la tabla.
+Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o las teclas numéricas y arrancá con Enter. **Al azar** o la tecla R sortean un juego y te dejan decidir si abrirlo. Con un mando estándar, usá la cruceta o la palanca izquierda, A para abrir y X para sortear. Los controles dentro de cada juego son los de la tabla.
 
 | Juego | Qué podés jugar | Controles |
 | --- | --- | --- |
@@ -18,6 +18,16 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Golf Serrano](https://gatdeguin.github.io/Juegos/Golf.html) | Golf para 1 a 4 personas por turnos, en cuatro canchas de tres hoyos. Cada jugador viste a su avatar. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
 | [Feria Nocturna](https://gatdeguin.github.io/Juegos/Feria_Nocturna.html) | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
 | [Esgrima](https://gatdeguin.github.io/Juegos/esgrima.html) | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
+| [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
+
+## FILO
+
+Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa** para bajar 4,8 km con 920 m de desnivel. También podés entrar directamente al bosque, al parque, al glaciar o a la bajada nocturna. En **Equipo** cambiá la campera, la tabla, el pie delantero y la cámara inicial.
+
+- Con **webcam**, elegí jugar de pie o sentado. Centrate y después inclinate a cada lado cuando lo pida la pantalla. Incliná el torso para girar, levantá ambas manos para frenar y flexioná para acelerar o pasar bajo el tronco. Enderezate para saltar sin despegar los pies del piso. En el aire, girá el torso o acercá una mano a la rodilla para hacer un Indy. Si perdés el encuadre, el juego frena y se pone en pausa.
+- Con **teclado**, girá con ← y →, acelerá con ↑, frená con ↓ y derrapá con Mayús izquierda. Mantené Espacio y soltá para saltar. En el aire usá G para agarrar la tabla y A o D para rotar. V alterna las cámaras y Esc pausa. R rebobina hasta un apoyo seguro y suma tres segundos.
+- Con **mando**, usá la palanca izquierda para doblar, A para cargar y soltar el salto, B para frenar, X para cambiar la cámara, Y para el Indy y la palanca derecha para girar en el aire. En celular usá los botones en pantalla.
+- Al llegar podés compartir el resumen o revisar tu bajada desde cuatro ángulos, avanzar cuadro a cuadro con la barra, cambiar la velocidad y guardar una foto. La repetición reconstruye la trayectoria en memoria. La webcam se procesa en el dispositivo y el video queda fuera de la repetición. El navegador recuerda tus ajustes y tu mejor tiempo por ruta.
 
 ## Feria Nocturna
 
@@ -146,7 +156,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Descargá el [ZIP de los ocho juegos](https://github.com/GatDeguin/Juegos/releases/download/v4.0.0/Juegos-4.0.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Descargá el [ZIP de los nueve juegos](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip), extraelo y abrí **Jugar.html**. También podés abrir directamente **FILO-Offline.html**, **Feria-Nocturna-Offline.html**, **Esgrima-Offline.html**, **Golf-Offline.html**, **Tiro-Libre-Offline.html**, **Tenis-Offline.html** o el HTML de otro juego. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -154,7 +164,7 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 ## Compilar y verificar
 
-Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los nueve HTML autónomos (menú y ocho juegos) quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los HTML autónomos del menú y los juegos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
 `Feria_Nocturna.html` y `src/base/esgrima.html` conservan las entregas originales. `tools/feria-esgrima.mjs` genera las versiones para el sitio y los HTML autónomos. Feria incorpora Archivo y Rye y usa el detector local de manos. `tools/esgrima.mjs` integra los controles de `src/esgrima-control.mjs` con el brazo, la guarda y la hoja flexible. La versión web de Esgrima comparte los modelos de mano y postura con los demás juegos y conserva su propia versión de WebAssembly. `esgrima.html` en la raíz y `Esgrima-Offline.html` son idénticos.
 
@@ -193,6 +203,8 @@ Los tres modelos nuevos se hicieron en Blender 5.3.0. Las escenas editables y su
 Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y las recompensas, recorre las escenas posteriores a la introducción de forma acelerada, prueba el álbum y registra capturas y una muestra breve de rendimiento. Las pruebas de introducción y de cámara están en `npm test`.
 
 `node tools/test-hands.mjs` genera un recorrido sintético con temblor y desplazamiento rápido. Verifica la estabilidad, la distancia de la pinza y el reinicio del filtro cuando se recupera la señal.
+
+Para compilar solo FILO usá `node tools/filo.mjs`. Ejecutá `node tools/test-filo.mjs` para recorrer las pistas y probar la interfaz en Chrome. Con `OFFLINE=1` se prueba el HTML autónomo. Con `CAM_FIXTURE` podés indicar una imagen de cuerpo entero para simular el video de calibración.
 
 ## Créditos
 

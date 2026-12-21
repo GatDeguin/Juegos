@@ -31,7 +31,7 @@ const theme=async(p,s)=>{
 const active=p=>p.locator('nav .active h2').textContent()
 async function verify(p,file){
   const names=await p.locator('nav a').evaluateAll(links=>links.map(a=>a.getAttribute('href')))
-  assert.equal(new Set(names).size,8)
+  assert.equal(new Set(names).size,9)
   for(const name of names)assert.ok(existsSync(new URL(name,pathToFileURL(file))),name)
   const loaded=await p.evaluate(async()=>{
     const img=new Image(),css=getComputedStyle(document.querySelector('nav .art')).backgroundImage
@@ -40,10 +40,10 @@ async function verify(p,file){
   })
   assert.ok(loaded)
   await p.keyboard.press('ArrowLeft')
-  assert.equal(await active(p),'Esgrima')
+  assert.equal(await active(p),'FILO')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowDown')
-  assert.equal(await active(p),'Tiro Libre')
+  assert.equal(await active(p),'Golf Serrano')
   await p.keyboard.press('Home')
   await p.keyboard.press('1')
   await p.evaluate(()=>pad(15))
@@ -94,6 +94,11 @@ async function verify(p,file){
   assert.equal(await p.getAttribute('#motion','aria-checked'),'false')
   assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
   assert.ok(await p.evaluate(()=>document.getAnimations().length===0))
+  await p.keyboard.press('9')
+  assert.equal(await active(p),'FILO')
+  await p.keyboard.press('Enter')
+  await p.waitForURL(file==='Jugar.html'?'**/FILO-Offline.html':'**/FILO.html')
+  await p.waitForSelector('#begin')
   await p.close()
   console.log(file,'OK')
 }
@@ -111,5 +116,5 @@ try{
   await mobile.waitForURL('**/Pulso.html')
   await mobile.close()
   assert.deepEqual(failures,[])
-  console.log('Biblioteca, ocho enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
+  console.log('Biblioteca, nueve enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
 }finally{await browser.close()}

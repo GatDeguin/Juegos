@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-AR">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>FILO · Snowboard en la Patagonia</title><link rel="icon" href="data:,">
+<style>/*CSS*/</style></head>
+<body data-page="intro">
+<div id="backdrop"></div>
+<canvas id="world" hidden></canvas>
+<div id="top">
+<button id="sound" class="tool">Sonido</button><button id="full" class="tool" aria-label="Pantalla completa">⛶</button>
+</div>
+<section id="intro" class="page">
+ <button class="red" id="begin">Empezar <b>→</b></button>
+</section>
+<section id="map" class="page panel" hidden>
+ <svg viewBox="0 0 1000 563" id="itinerary" preserveAspectRatio="none"><path id="line"/><circle id="origin" r="6"/><circle id="dest" r="6"/></svg>
+ <div class="inner"><small>Elegí tu ruta</small><div id="routes"></div><p id="routeDetails"></p>
+ <div class="row"><button class="red" id="next">Elegir <b>→</b></button><button id="mapHome">Inicio</button></div></div>
+</section>
+<section id="shop" class="page panel" hidden>
+ <div class="inner"><h1>Equipo<i>//</i></h1>
+ <h3>Campera</h3><div class="choices" id="coats"></div>
+ <h3>Tabla</h3><div class="choices" id="boards"></div>
+ <button id="stance"></button><button id="camSelect"></button>
+ <div class="row"><button class="red" id="ready">Listo <b>→</b></button><button id="back">Rutas</button></div>
+ </div>
+ <button id="rotate" class="tool">↻ Girar</button>
+</section>
+<section id="controls" class="page panel" hidden>
+ <div class="inner"><small id="picked"></small><h1>Control<i>//</i></h1>
+ <button class="red" id="webcam">Jugar con webcam</button>
+ <button id="manual">Teclado, mando o táctil →</button>
+ <button id="seated"></button>
+ <button id="config">Ajustes</button>
+ <button id="kit">← Equipo</button>
+ <p id="instructions">Girás con el cuerpo. Flexioná y volvé a erguirte para saltar con los pies en el piso.</p></div>
+</section>
+<section id="cal" class="page panel" hidden>
+ <canvas id="bones" width="960" height="540" aria-label="Postura detectada"></canvas>
+ <div class="inner"><small>Webcam · Cámara local</small><h2 id="ask"></h2>
+ <progress id="calProgress" max="3"></progress>
+ <p id="guidance"></p><button id="cancelCam">← Cambiar control</button></div>
+</section>
+<section id="hud" class="page" hidden>
+ <div id="progress"><div></div></div><div id="timing"></div>
+ <div id="actions"><button id="angle" class="tool">POV</button><button id="pause" class="tool" aria-label="Pausa">Ⅱ</button></div>
+ <div id="speed"><span></span> <em>km/h</em></div>
+ <div id="cue"></div><div id="hint"></div><div id="points"></div>
+ <div id="count"></div>
+ <div id="touch"><div><button data-key="ArrowLeft">‹</button><button data-key="ArrowRight">›</button></div>
+ <div><button data-key="ArrowDown">Freno</button><button data-key="KeyG">Indy</button><button data-key="Space">Salto</button></div></div>
+</section>
+<section id="pausePage" hidden class="page panel shade">
+ <div class="inner"><h1 id="pauseTitle">Pausa</h1>
+ <button class="red" id="resume">Seguir →</button>
+ <button id="rewind">Rebobinar 3 s</button><button id="restart">Reiniciar</button>
+ <button id="pauseConfig">Ajustes</button><button id="swap">Cambiar control</button>
+ <button id="quit">Elegir ruta</button><p id="guide"></p></div>
+</section>
+<section id="settings" hidden class="page panel shade"><div class="inner"><h1>Ajustes<i>//</i></h1>
+ <button id="quality"></button><button id="stable"></button><button id="assist"></button>
+ <label>Sensibilidad <input id="sens" type="range" min="50" max="175" step="5"></label>
+ <button id="done" class="red">Listo →</button></div>
+</section>
+<section id="end" hidden class="page panel">
+ <div class="inner"><small id="finishName"></small><h2>Tu bajada<i>//</i></h2>
+ <h1 id="total"></h1><h3 id="result"></h3><p id="record"></p>
+ <button id="watch" class="red">Repetición →</button>
+ <div class="row"><button id="share">Compartir ↗</button><button id="again">Otra vez ↻</button></div>
+ <button id="menu">← Rutas</button></div>
+</section>
+<section id="replay" class="page" hidden>
+ <div class="replaytop"><h3>🔴 Repetición</h3><button id="return" class="tool">Salir</button></div>
+ <div id="playbar"><button id="stop">Ⅱ</button><input aria-label="Tiempo" type="range" id="seek" min="0" step="1">
+ <button id="rate">1×</button><button id="orbit">Cenital</button><button id="photo">Foto ↓</button></div>
+</section>
+<div id="notice" role="status" hidden></div>
+<script id="assets" type="application/json">ASSETS</script>
+<script id="pack" type="application/json">PACK</script>
+<script id="poseworker" type="text/plain">WORKER</script>
+<script>/*MAIN*/</script>
+</body></html>
