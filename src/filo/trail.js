@@ -38,6 +38,9 @@ export function makeLandscape(scene,m,tex){
  const stands=grandstand(scene)
  const coal=paint(0x192030),gold=paint(0xffbe61,true),orange=paint(0xff490e,true),white=paint(0xe9f5ff),black=paint(0x101621)
  const blue=paint(0x0784be),red=paint(0xd82c0c),finish=label('META'),bright=paint(0xf3faff,true)
+ const timber=paint(0x663727),glass=paint(0x48342d,true),lantern=paint(0xff9450,true),hearth=paint(0xffdc96,true)
+ const marker=paint(0x9dfaff,true)
+ const brushed=new T.MeshStandardMaterial({color:0x8995a2,roughness:.36,metalness:.43})
  const fabric=paint(0xff5306),wave={value:0}
  fabric.emissive.setHex(0xc63803);fabric.emissiveIntensity=.62
  const fabricGeo=new T.PlaneGeometry(1,1,12,4)
@@ -63,6 +66,23 @@ export function makeLandscape(scene,m,tex){
     transformed.y+=uv.x*uv.x*(.012*sin(phase)+.005*sin(2.8*phase+uv.x*4.));
     transformed.z+=uv.x*.015*cos(phase);`)
  }
+ // Shafts live in the world so that trunks, the tunnel wall and the rider occlude them.
+ const shafts=new T.ShaderMaterial({
+  uniforms:{clock:wave},transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  vertexShader:`varying vec2 st;varying float depth,phase;
+   void main(){st=uv;phase=instanceMatrix[3].z;
+    vec4 q=modelViewMatrix*instanceMatrix*vec4(position,1.);depth=-q.z;gl_Position=projectionMatrix*q;}`,
+  fragmentShader:`uniform float clock;varying vec2 st;varying float depth,phase;
+   void main(){
+    float u=st.x-.5-(st.y-.5)*.54;
+    float s=u*59.+phase+.12*sin(clock*.57+phase);
+    float ray=clamp(.46+.23*cos(s*.61)+.22*sin(s*.25)+.11*sin(s*1.73)+.07*cos(s*3.14),0.,1.);
+    float fade=smoothstep(1.6,7.,depth)*(1.-smoothstep(19.,50.,depth));
+    float a=exp(-u*u*(22.+76.*st.y))*sin(st.y*3.14159)*fade*ray;
+    gl_FragColor=vec4(1.,.83,.57,a*.72);
+    #include <colorspace_fragment>
+   }`
+ })
  const bole=new T.CylinderGeometry(.74,1,1,11,5)
  const bverts=bole.attributes.position
  for(let i=0;i<bverts.count;i++){
@@ -71,7 +91,7 @@ export function makeLandscape(scene,m,tex){
   bverts.setXYZ(i,v.x*r+.125*Math.cos(v.y*4),v.y,v.z*r)
  }
  bole.computeVertexNormals()
- const cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,1)
+ const signal=new T.CylinderGeometry(1,1,1,24),cube=new T.BoxGeometry(),pole=new T.CylinderGeometry(.78,1,1,8),plane=new T.PlaneGeometry(),stone=new T.DodecahedronGeometry(1,1)
  // Fractured facets avoid regular, repeated outlines on the ridgeline.
  const verts=stone.attributes.position
  for(let i=0;i<verts.count;i++){
@@ -156,6 +176,10 @@ export function makeLandscape(scene,m,tex){
   for(let d=start;d<end;d+=4){
    yield
    const z=c.zone(d),w=c.half(d),far=d<0||d>c.length-44
+   if(!far&&((z===1&&d%20===4)||(z===3&&c.tunnel(d)>.8&&d%32===4))){
+    const j=rnd(d+47),a=at(d,1.3+j,4.22)
+    put(plane,shafts,a.x,a.y,a.z,12+j*5,10+j*2,1,0,-Math.atan(c.tangent(d))+.11,(j-.5)*.24)
+   }
    if(d%16===0&&d>=0&&d<c.length-28){
     if(z===5||z===4){
      for(const k of [-1,1]){
@@ -183,11 +207,33 @@ export function makeLandscape(scene,m,tex){
      rod(a.clone().add(V(3,.57,-1)),a.clone().add(V(3,1.52,-.32)),.06,black)
     }
     if(z===2&&k>0&&d%40===0){
-     const a=at(d,12,0)
-     put(pole,coal,a.x,a.y+4,a.z,.18,8,.18)
-     rod(a.clone().add(V(0,8,0)),at(d+40,12,8),.03,black)
-     put(cube,black,a.x-1,a.y+6,a.z,2,.21,.62)
-     rod(a.clone().add(V(-1,6,0)),a.clone().add(V(0,8,0)),.049,coal)
+     const a=at(d,13,0),b=at(d+40,13,8)
+     put(pole,coal,a.x,a.y+3.84,a.z,.21,8.64,.21)
+     put(cube,red,a.x,a.y+.84,a.z,.62,2.25,.62)
+     const top=a.clone().add(V(0,8,0))
+     put(cube,black,top.x,top.y,top.z,4.1,.23,.42)
+     for(const dir of [-1,1]){
+      const offset=V(dir*1.69,.14,0)
+      const end=b.clone().add(offset),src=top.clone().add(offset)
+      rod(top.clone().add(V(0,-1.66,0)),src,.084,coal)
+      put(cube,brushed,src.x,src.y,src.z,.53,.24,1.44)
+      let prev=src
+      for(let j=1;j<=8;j++){
+       const p=src.clone().lerp(end,j/8)
+       p.y-=.72*Math.sin(j*PI/8)
+       rod(prev,p,.034,black);prev=p
+       if(j%4!==2)continue
+       const foot=p.clone().add(V(-dir*.22,-2.19,0))
+       rod(p,foot,.045,coal)
+       put(cube,coal,foot.x,foot.y,foot.z,2.51,.13,.56)
+       put(cube,red,foot.x,foot.y+.31,foot.z+dir*.22,2.45,.49,.084)
+       for(const side of [-1,1]){
+        const strut=foot.clone().add(V(side*1.19,0,0))
+        rod(strut,p.clone().add(V(0,-.63,0)),.044,black)
+        rod(strut,strut.clone().add(V(0,-.55,-dir*.44)),.038,black)
+       }
+      }
+     }
     }
     if((z===4||z===0||z===3||z===5)&&!far){
      const cliff=z===4||(z===0&&k<0&&!c.school&&Math.sin(d*.046)>.02)
@@ -205,8 +251,8 @@ export function makeLandscape(scene,m,tex){
    if(kind==='gate'){
     for(const k of [-1,1])flag(d,x+k*w)
     if(c.school)for(let i=0;i<20;i++){
-     const a=at(d-i*1.6,x*Math.cos(i/20*PI),.04)
-     put(cube,blue,a.x,a.y,a.z,.23,.042,.46,-.16)
+     const a=at(d-i*2.04,x*Math.cos(i/20*PI),.048)
+     put(stone,marker,a.x,a.y,a.z,.097,.041,.144,-.16,-Math.atan(c.tangent(d-i*2.04)))
     }
    }else if(kind==='tree')trunk(d,x,.63,8,Math.sign(x))
    else if(kind==='log'){
@@ -229,9 +275,23 @@ export function makeLandscape(scene,m,tex){
    else if(kind==='rail'){
     for(let i=0;i<13;i++){
      const a=at(d+i,x,.41),b=at(d+i+1,x,.41)
-     const angle=Math.atan(b.y-a.y)
-     for(const mtl of [red,black]){
-      put(cube,mtl,(a.x+b.x)*.5,(a.y+b.y)*.5-(mtl===red?.29:.028),-d-i-.5,2.44,mtl===red?.54:.06,1.15,angle,-Math.atan(c.tangent(d+i)))
+     const yaw=-Math.atan(b.x-a.x),len=1/Math.cos(yaw),angle=Math.atan((b.y-a.y)/len)
+     const center=a.clone().lerp(b,.5),rot=new T.Euler(angle,yaw,0,'YXZ')
+     const deck=(mat,x,y,z,w,h,l)=>{
+      const q=V(x,y,z).applyEuler(rot).add(center)
+      put(cube,mat,q.x,q.y,q.z,w,h,l,angle,yaw)
+     }
+     const length=len/Math.cos(angle)+.15
+     deck(red,0,-.323,0,2.39,.566,length)
+     deck(black,0,-.039,0,2.44,.083,length)
+     for(const k of [-1,1]){
+      deck(brushed,1.205*k,-.033,0,.062,.09,length)
+      deck(white,.898*k,.004,0,.014,.009,length)
+      for(const y of [-.112,-.389])deck(coal,1.202*k,y,.297,.022,.032,.035)
+      if(i%4===2)for(const f of [-1,1]){
+       const stripe=V(k*1.207,-.255,f*.111).applyEuler(rot).add(center)
+       put(cube,white,stripe.x,stripe.y,stripe.z,.022,.395,.094,angle+.48,yaw)
+      }
      }
     }
    }else if(kind==='jump'){
@@ -242,29 +302,96 @@ export function makeLandscape(scene,m,tex){
     }
    }
   }
+  // Alpine lodges. The facade, balcony and roof occupy different depths in orbit and follow views.
+  function cabin(dist,side,seed){
+   const yaw=-Math.atan(c.tangent(dist)) - side*(1.29+.11*rnd(seed))
+   const a=at(dist,side*(Math.max(10,c.half(dist))+10.8))
+   a.y=c.y(dist,side*(c.half(dist)-.36))-.17
+   const cos=Math.cos(yaw),sin=Math.sin(yaw),width=10+rnd(seed+2)*3.5,half=width*.5
+   function block(mat,x,y,z,w,h,d,roll=0){
+    put(cube,mat,a.x+x*cos+z*sin,a.y+y,a.z-x*sin+z*cos,w,h,d,0,yaw,roll)
+   }
+   const floors=seed%2?2:3,top=2.69*floors
+   block(m.rock,0,-3.11,0,width+.25,7.33,7.2)
+   block(timber,0,top/2+.22,0,width,top,7)
+   for(let story=0;story<floors;story++){
+    const y=story*2.69+.27
+    block(black,0,y,3.92,width+.47,.24,1.45)
+    block(white,0,y+.135,4.54,width+.56,.12,.35)
+    const bays=5,step=width/bays
+    for(let col=0;col<bays;col++){
+     const x=(col-2)*step
+     const lumen=rnd(seed*83+story*5+col)
+     block(coal,x,y+1.32,3.506,step*.89,2.18,.079)
+     block(lumen<.21?glass:lumen<.66?lantern:hearth,x,y+1.31,3.56,step*.77,1.91,.04)
+     block(timber,x,y+1.32,3.61,.083,2.03,.096)
+     block(black,x,y+1.73,3.62,step*.81,.069,.093)
+     for(const k of [-1,1])block(timber,x+k*.46*step,y+1.31,4.48,.11,2.72,.11)
+    }
+    for(let i=-11;i<=11;i++)block(timber,i*width/22,y+.57,4.56,.061,.94,.079)
+    block(black,0,y+1.01,4.57,width+.2,.096,.142)
+    for(const k of [-1,1])for(let j=-1;j<2;j++){
+     const z=j*2.19
+     block(k===side?gold:lantern,k*(half+.02),y+1.38,z,.066,1.48,1.39)
+     block(coal,k*(half+.067),y+1.38,z,.076,1.51,.079)
+    }
+   }
+   for(let row=0;row<12;row++)block(timber,0,top+.25+row*.27,0,width*(1-row/12),.294,6.99)
+   const slope=Math.atan(3.3/half),span=(half+.94)/Math.cos(slope)
+   for(const k of [-1,1]){
+    const x=k*(half+.76)*.5
+    block(coal,x,top+1.54,0,span,.35,10.15,-k*slope)
+    block(white,x,top+1.84,0,span+.14,.37,10.24,-k*slope)
+    block(timber,x,top+1.47,5.14,span,.28,.28,-k*slope)
+    for(let n=0;n<14;n++){
+     const u=(half+.69)*(n+.5)/14
+     block(hearth,k*u,top+3.24-u*Math.tan(slope),5.23,.081,.083,.06)
+    }
+   }
+   block(m.rock,half*.43,top+2.56,-1.64,.86,3.03,1.1)
+   block(white,half*.43,top+4.1,-1.64,.95,.12,1.18)
+  }
   if(start===0||start<=c.length&&end>c.length){
-   const finishLine=start!==0,d=finishLine?c.length:0,w=finishLine?10:3.7
+   const finishLine=start!==0,d=finishLine?c.length:2.4,w=finishLine?10:2.49
    const p=at(d)
    for(const k of [-1,1]){
-    put(cube,coal,p.x+w*k,p.y+1.81,p.z,.22,6,.22)
-    for(let i=0;i<3;i++)put(cube,red,p.x+w*k,p.y+.4+i*.4,p.z,.265,.28,.265)
-    if(!finishLine)flag(d,w*k-.28)
-    else {
+    if(!finishLine){
+     const yaw=-Math.atan(c.tangent(d)*.72)
+     const pos=V(k*w,0,0).applyAxisAngle(V(0,1,0),yaw).add(p)
+     const {x,z}=pos,y=c.y(-z,x-c.center(-z))
+     put(bole,m.bark,x,y+.83,z,.162,3.51,.162)
+     put(stone,white,x,y+2.56,z,.19,.086,.172)
+     put(stone,white,x,y+.043,z,.66,.36,.53)
+     for(const h of [.64,.71,.78,1.45,2.27]){
+      put(pole,h>2?red:brushed,x,y+h,z,.184,.091,.184,.086,yaw,k*.159)
+     }
+     for(let j=0;j<2;j++){
+      const u=V(-k*.635,1.42+j*.91,0).applyAxisAngle(V(0,1,0),yaw).add(pos)
+      put(fabricGeo,fabric,u.x,y+1.42+j*.91,u.z,-k*1.21,.205+j*.13,1,0,yaw,-k*.055)
+     }
+     if(k<0){
+      const facing=Math.atan2(-x,-z),dx=Math.sin(facing),dz=Math.cos(facing)
+      put(cube,black,x+.165*dx,y+1.946,z+.165*dz,.414,.454,.259,0,facing)
+      put(signal,brushed,x+.311*dx,y+1.946,z+.311*dz,.162,.066,.162,Math.PI/2,facing)
+      put(signal,paintGreen,x+.35*dx,y+1.946,z+.35*dz,.129,.018,.129,Math.PI/2,facing)
+     }
+    }else {
+     put(cube,coal,p.x+w*k,p.y+1.81,p.z,.22,6,.22)
+     for(let i=0;i<3;i++)put(cube,red,p.x+w*k,p.y+.4+i*.4,p.z,.265,.28,.265)
      put(cube,coal,p.x+k*w,p.y+5.48,p.z,.13,1.36,.13)
      put(cube,black,p.x+k*w,p.y+6.1,p.z,1.77,.82,.32,-.22)
      for(let col=-2;col<=2;col++)for(const row of [-1,1]){
       put(cube,bright,p.x+k*w+.334*col,p.y+6.14+.193*row,p.z+.165-.043*row,.286,.318,.084,-.22)
      }
      for(const j of [-1,1]){
-      const dist=d+j*9.7,lodgex=k*(j<0?16.9:18.2)
-      const center=at(dist,lodgex)
-      center.y=c.y(dist,k*(c.half(dist)-.36))+3.35
-      const dz=c.tangent(dist)
-      const angle=-Math.atan(dz)-k*1.43
-      put(cube,m.rock,center.x,center.y-5.27,center.z,19.86,4.6,5.4,0,angle,k*.164)
-      put(cube,white,center.x,center.y-2.98,center.z,19.94,.25,5.6,0,angle,k*.164)
-      put(plane,lodge,center.x,center.y,center.z,19.8,9.85,1,0,angle,k*.164)
+      yield
+      cabin(d+j*9.8,k,5+(k+1)*2+(j+1)/2)
      }
+     for(const u of [-1,1])put(pole,coal,p.x+k*w+u*.28,p.y+2.4,p.z,.088,5.32,.088)
+     for(let n=0;n<9;n++)put(cube,brushed,p.x+k*w,p.y+.36+n*.5,p.z,.77,.057,.079,0,0,n%2?.79:-.79)
+     const panorama=at(d+28,k*21,2.67)
+     panorama.y=c.y(d+28,k*(c.half(d)-.36))+2.21
+     put(plane,lodge,panorama.x,panorama.y,panorama.z,26,13,1,0,-k*.52)
     }
    }
    if(finishLine){
@@ -273,29 +400,36 @@ export function makeLandscape(scene,m,tex){
      const a=at(d,j*.5,.03)
      put(cube,j%2?red:white,a.x,a.y,a.z,.5,.065,.61,-.19)
     }
-   }else put(cube,paintGreen,p.x-w,p.y+2.6,p.z,.31,.31,.36)
+   }
   }
   // Snow banks, padded boards and spectator terraces follow the spline outside the riding lane.
   for(let d=Math.max(start,c.length-19);d<Math.min(end,c.length+14);d++){
+   if(d%6===0)yield
    for(const k of [-1,1]){
     const x=Math.max(c.half(d),10),y=c.y(d,k*(c.half(d)-.36)),dy=c.y(d+1,k*(c.half(d+1)-.36))-y
     const p=V((c.center(d)+c.center(d+1))*.5+k*(x+.31),y+dy*.5,-d-.5)
     const pitch=Math.atan(dy),yaw=-Math.atan(c.tangent(d)),length=1.11/Math.cos(yaw)
     put(cube,coal,p.x+k*1.4,p.y-1.34,p.z,3.35,2.85,length,0,0)
     put(cube,black,p.x+k*2.19,p.y+.23,p.z,1.54,.74,length,0,0)
-    put(cube,red,p.x,p.y+.54,p.z,.082,1.04,length,pitch,yaw)
-    put(cube,white,p.x,p.y+1.064,p.z,.14,.066,length,pitch,yaw)
+    put(cube,red,p.x,p.y+.18,p.z,.09,.36,length,pitch,yaw)
+    put(cube,orange,p.x,p.y+1.064,p.z,.074,.047,length,pitch,yaw)
+    for(let i=0;i<6;i++){
+     const u=(i-2.5)/6
+     put(cube,red,p.x,p.y+.365+i*.116,p.z,.018,.018,length,pitch,yaw)
+     put(cube,red,p.x-u*c.tangent(d),p.y+.694-u*dy,p.z+u,.019,.76,.019)
+    }
     if(d%3===0){
      put(pole,black,p.x,p.y+.55,p.z,.048,1.26,.048)
      put(pole,gold,p.x,p.y+1.19,p.z,.055,.075,.055)
-    }else for(let n=0;n<2;n++)put(cube,white,p.x-.065*k,p.y+.6,p.z+n*.19-.09,.04,.42,.102,.38,yaw)
+    }else for(let n=0;n<2;n++)put(cube,white,p.x-.065*k,p.y+.196,p.z+n*.19-.09,.04,.21,.072,.38,yaw)
    }
   }
   for(const [mat,byShape] of bins)for(const [geo,matrices] of byShape){
    const mesh=new T.InstancedMesh(geo,mat,matrices.length)
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i])
-   mesh.castShadow=mat!==trees&&mat!==lodge&&mat!==leaves
-   mesh.receiveShadow=true;mesh.computeBoundingSphere()
+   mesh.castShadow=mat!==shafts&&mat!==trees&&mat!==lodge&&mat!==leaves
+   mesh.receiveShadow=mat!==shafts;mesh.computeBoundingSphere()
+   if(mat===shafts)group.userData.shafts=mesh
    group.add(mesh)
   }
   scene.add(group)
@@ -334,12 +468,15 @@ export function makeLandscape(scene,m,tex){
   for(let start=pos+visible+step;start<=Math.min(pos+visible+80,c.length+40);start+=step){
    while(!parts.has(start)&&performance.now()<deadline)prepare(start,false)
   }
-  for(const [key,g] of parts)g.visible=key>=pos-40&&key<=pos+visible
+  for(const [key,g] of parts){
+   g.visible=key>=pos-40&&key<=pos+visible
+   if(g.userData.shafts)g.userData.shafts.visible=!low&&key-pos<=80
+  }
  }
  // The distant course uses shader variants which may not appear at the starting gate.
  // Compile matching instanced meshes without adding placeholders to the scene.
  const programs=new T.Group()
- for(const [shape,mat] of [[plane,finish],[plane,lodge],[twig,leaves],[pole,m.bark],[cube,m.rock],[cube,bright],[pole,gold]]){
+ for(const [shape,mat] of [[plane,finish],[plane,lodge],[twig,leaves],[pole,m.bark],[cube,m.rock],[cube,bright],[pole,gold],[plane,shafts]]){
   programs.add(new T.InstancedMesh(shape,mat,1))
  }
  return {update,clear,spectators:stands.crowd,finishMap:finish.map,programs}

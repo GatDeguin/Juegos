@@ -4,7 +4,7 @@ import {resolve} from 'node:path'
 import {pathToFileURL} from 'node:url'
 const src=process.argv[2]||'src/filo'
 const mod=f=>import(pathToFileURL(resolve(src,f+'.js')).href)
-const {course,slideAmount,initial,simulate,dt,frameStep,rnd,routeLine:moduleRouteLine}=await mod('mountain')
+const {course,slideAmount,initial,simulate,dt,frameStep,bestTurn,rnd,routeLine:moduleRouteLine}=await mod('mountain')
 const {powder}=await mod('powder')
 const {Coach}=await mod('pose')
 const idle={turn:0,tuck:0,brake:0,grab:false,jump:false,spin:0,assist:true,skid:0}
@@ -172,4 +172,28 @@ test('Reanudación tras una pausa del navegador',()=>{
  for(const delay of [60,120,300,950,2500])assert.equal(frameStep(delay),6*dt)
  assert.equal(frameStep(-1),0)
  return {limiteMs:frameStep(950)*1000}
+})
+
+test('Mejor curva selecciona un apoyo real en ambas posturas',()=>{
+ const track=course(1)
+ for(const direction of [-1,1]){
+  const frames=Array.from({length:122},(_,i)=>{
+   const f=initial()
+   f.d=30+i*.61;f.v=18
+   f.lean=direction*(i<33?-.89:i<47?.51:i<59?.94:0)
+   f.edge=Math.abs(f.lean);f.ang=f.lean*.32
+   if(i>76){
+    f.lean=-direction;f.edge=1
+    if(i<91)f.airTime=.34
+    else f.rail=103
+   }
+   return Object.freeze(f)
+  })
+  Object.freeze(frames)
+  const i=bestTurn(track,frames)
+  assert.ok(i>=47&&i<59,'Se esperaba un giro con apoyo, se eligió '+i)
+  assert.equal(bestTurn(track,frames),i)
+  assert.equal(bestTurn(track,frames.slice(0,1)),0)
+ }
+ return 'Sin mutar la repetición ni elegir una maniobra en el aire o sobre metal'
 })

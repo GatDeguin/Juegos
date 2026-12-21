@@ -1,4 +1,4 @@
-import {course,routeLine,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
+import {course,routeLine,bestTurn,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
 import {createView} from './view.js'
 import {Coach,tracker,skeleton} from './pose.js'
 import {sound} from './audio.js'
@@ -177,7 +177,12 @@ function rewind(){
 ui('rewind',rewind)
 function event(msg,type){
  if(type==='fall'){fall=msg;audio.ping(type);return}
- if(msg){$('cue').textContent=msg;toast=s.t+1.04}
+ if(msg){
+  const [action,points]=msg.split(/\s+(?=\+)/)
+  $('cue').textContent=action
+  $('cue').dataset.value=points||''
+  toast=s.t+1.04
+ }
  audio.ping(type)
 }
 function manualInput(){
@@ -237,10 +242,16 @@ $('world').onwebglcontextrestored=()=>{view.resize(o);notify('Gráficos recupera
 function status(now){
  const distance=c.length-s.d
  $('speed').firstElementChild.textContent=Math.round((delay&&s.t===0?0:s.v)*3.6)
- $('timing').textContent=zoneNames[c.zone(s.d)]+'   ·   '+clock(s.t+penalty)
+ const finish=distance<30
+ $('hud').classList.toggle('arrival',finish)
+ $('hud').classList.toggle('gantry',distance<13.6)
+ $('hud').classList.toggle('start',delay>0)
+ $('hud').classList.toggle('tuition',c.school)
+ $('timing').textContent=finish?clock(s.t+penalty):zoneNames[c.zone(s.d)]+'   ·   '+clock(s.t+penalty)
  $('points').textContent=s.score?s.score+' pts':''
  $('progress').firstElementChild.style.transform='scaleX('+s.d/c.length+')'
  $('cue').hidden=s.t>toast||delay>0||toast===0
+ if(s.grip>.62&&s.airTime){$('cue').textContent='Indy';$('cue').dataset.value='';$('cue').hidden=false}
  let n=c.features[s.next]
  const after=c.features[s.next+1]
  if(n?.kind==='gate'&&after&&after.kind!=='gate'&&after.d-s.d<Math.max(31,s.v*2.25))n=after
@@ -254,7 +265,7 @@ function status(now){
  }else{
   $('count').textContent=''
   if(distance<42)tip='Meta  ·  '+Math.ceil(distance)+' m'
-  else if(s.airTime)tip=s.grip>.5?'Indy':cam?'Mano a la rodilla':'Indy  ·  G'
+  else if(s.airTime)tip=s.grip>.5?'':cam?'Mano a la rodilla':'Indy  ·  G'
   else if(far<Math.max(31,s.v*2.25)){
     if(n.kind==='log')tip=cam?'Agachate':matchMedia('(pointer:coarse)').matches?'Mantené Salto':'Mantené ↑ para agacharte'
     else if(n.kind==='tree'||n.kind==='rock')tip=n.x>0?'← Pasá por la izquierda':'Pasá por la derecha →'
@@ -264,6 +275,8 @@ function status(now){
   }
  }
  if(cam&&now-coach.last>320)tip='Buscando tu postura…'
+ if(!delay&&c.school&&s.d<40&&!tip)tip=cam?'Incliná el cuerpo':'← →   Iniciá tu primera curva'
+ if(s.rail&&tip.includes('Cajón'))tip=''
  $('hint').textContent=tip
 }
 function update(now,h){
@@ -291,7 +304,7 @@ function results(){
  if(!old||time<old)save(key,time)
  $('finishName').textContent=c.name+(penalty?'  ·  +'+penalty+' s':'')
  $('total').textContent=clock(time)
- $('result').textContent=(c.length/1000).toLocaleString('es-AR')+' km   /   '+Math.round(s.top*3.6)+' km/h   /   '+s.score+' pts'
+ $('result').textContent=(c.length/1000).toLocaleString('es-AR')+' km     |     '+Math.round(s.top*3.6)+' km/h     |     '+s.score+' pts'
  $('record').textContent=(c.gates.length?s.won+' de '+c.gates.length+' puertas   ·   ':'')+(old&&old<time?'Récord '+clock(old):'Mejor tiempo')
  mapLine(record)
 }
@@ -301,6 +314,11 @@ ui('watch',()=>{
  at=0;rate=1;stopped=false;orbit=0;replayMode=2
  $('orbit').textContent=labelsReplay[replayMode];$('seek').max=record.length-1;$('rate').textContent='1×';$('stop').textContent='Ⅱ'
  change('replay')
+})
+ui('bestTurn',()=>{
+ at=bestTurn(c,record);replayMode=2;rate=.25;stopped=true
+ $('seek').value=at;$('rate').textContent='0,25×';$('stop').textContent='▶'
+ $('orbit').textContent=labelsReplay[replayMode]
 })
 ui('stop',()=>{
  if(at>=record.length-1)at=0

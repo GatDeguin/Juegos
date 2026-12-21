@@ -122,6 +122,13 @@ export function skeleton(cv,points){
  const g=cv.getContext('2d'),w=cv.width,h=cv.height
  g.clearRect(0,0,w,h)
  if(!points)return
+ const valid=[0,11,12,13,14,15,16,23,24,25,26,27,28].map(i=>points[i]).filter(visible)
+ if(valid.length<3)return
+ const xs=valid.map(p=>p.x*w),ys=valid.map(p=>p.y*h)
+ const l=Math.min(...xs),r=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys)
+ const scale=clamp(Math.min((w*.76)/(r-l+60),(h*.89)/(bottom-top+67)),.54,1.52)
+ g.save()
+ g.translate(w*.5,h*.513);g.scale(scale,scale);g.translate(-(l+r)*.5,-(top+bottom)*.5+6)
  const bones=[[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]]
  function line(a,b,width,color){
   if(!visible(a)||!visible(b))return
@@ -135,12 +142,20 @@ export function skeleton(cv,points){
   g.fill()
  }
  if(visible(points[0])){
-  g.beginPath();g.arc(points[0].x*w,points[0].y*h,clamp(dist(points[11],points[12])*w*.28,22,68),0,Math.PI*2);g.fill()
+  const radius=clamp(dist(points[11],points[12])*w*.28,22,52)
+  if(visible(points[11])&&visible(points[12]))line(points[0],{x:(points[11].x+points[12].x)/2,y:(points[11].y+points[12].y)/2,v:1},radius*.95,'#08182b')
+  g.beginPath();g.ellipse(points[0].x*w,points[0].y*h,radius,radius*1.29,0,0,Math.PI*2);g.fill()
  }
- for(const [i,j] of bones)line(points[i],points[j],36,'#08182b')
+ for(const [i,j] of bones)line(points[i],points[j],i===13||i===14?24:i>=23&&i<25?42:32,'#08182b')
+ g.lineCap='square';g.lineWidth=4;g.strokeStyle='#ff4c17'
+ for(const x of [-1,1])for(const y of [-1,1]){
+  const px=x<0?l-28:r+28,py=y<0?top-28:bottom+28
+  g.beginPath();g.moveTo(px-17*x,py);g.lineTo(px,py);g.lineTo(px,py-17*y);g.stroke()
+ }
  g.shadowBlur=16;g.shadowColor='#5eefff'
  for(const [i,j] of bones)line(points[i],points[j],3,'#9ceaff')
  for(const i of new Set(bones.flat()))if(visible(points[i])){
-  g.beginPath();g.fillStyle='#fff';g.arc(points[i].x*w,points[i].y*h,7,0,2*Math.PI);g.fill()
+  g.beginPath();g.fillStyle='#fff';g.arc(points[i].x*w,points[i].y*h,5,0,2*Math.PI);g.fill()
  }
+ g.restore()
 }

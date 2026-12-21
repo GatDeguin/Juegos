@@ -107,7 +107,7 @@ export function rider(scene,env,fabric,folds=fabric){
   mat.side=T.DoubleSide;mesh(deck,g,mat)
   boards.push([g,pos])
  }
- layer(steel,1.016,0);layer(dark,1.009,.006);layer(boardMat,1,.014)
+ layer(boardMat,.972,-.0014);layer(steel,1.016,0);layer(dark,1.009,.006);layer(boardMat,1,.014)
  const mounts=group(deck);mounts.visible=false
  for(let sign of [-1,1]){
   const b=group(mounts)
@@ -121,7 +121,9 @@ export function rider(scene,env,fabric,folds=fabric){
    box(b,steel,.077,.075,.064*j,.025,.038,.044)
   }
   batch(b)
-  const m=box(deck,stripe,0,.026,sign*.536,.277,.004,.064,.001);m.rotation.y=-.23
+  for(const y of [.026,.005]){
+   const m=box(deck,stripe,0,y,sign*.536,.276,.003,.068,.001);m.rotation.y=-.32
+  }
  }
  sew(body,jacket,[[-.128,.135,.16],[-.105,.269,.194],[-.044,.268,.19],[.01,.247,.182],[.056,.236,.172],[.079,.219,.146],[.16,.226,.16],[.19,.211,.156],[.25,.228,.16],[.32,.242,.181],[.41,.249,.17],[.49,.23,.142],[.55,.125,.12],[.56,.04]],.098)
  ball(body,pants,0,-.017,0,.183,.142,.131)
@@ -254,7 +256,7 @@ export function rider(scene,env,fabric,folds=fabric){
  function pose(s,side,shop=false,angle=0){
   tension.value.set(clamp(.34*s.tuck+.69*s.grip+.52*s.land+.46*Math.abs(s.lean)),s.lean*2,Math.min(1,(s.v||0)/23),s.t*12)
   const slide=s.slide||0,settle=shop?Math.sin(s.t*.93):0
-  const q=clamp(.32+.101*slide+s.tuck*.51+s.land*.33+s.grip*.47+Math.abs(s.lean)*.27),lean=s.lean
+  const q=clamp(.32+.32*slide+s.tuck*.51+s.land*.33+s.grip*.47+Math.abs(s.lean)*.375),lean=s.lean
   const swing=Math.sin(s.t*4.35)*.011+Math.sin(s.t*2.15)*.014
   const bend=shop?0:q
   mounts.visible=shop
@@ -273,10 +275,10 @@ export function rider(scene,env,fabric,folds=fabric){
    }
    previousFlex=flex
   }
-  body.position.set(shop?.022*settle:lean*.212-side*bend*.144,1.004-.447*bend+Math.sin(s.t*2.3)*.006,shop?-.018:.075*bend-.032*s.land)
+  body.position.set(shop?.041+.014*settle:lean*.295-side*bend*.127,1.004-.447*bend+Math.sin(s.t*2.3)*.006,shop?-.018:.075*bend-.032*s.land)
   body.rotation.order='YXZ'
-  body.rotation.set(-.046-.82*bend-.24*s.grip,shop?Math.PI+angle+settle*.042:-side*(.63+s.brake*.35+.61*slide)+s.ang*.75+swing,-lean*.43-.28*side*s.grip)
-  head.rotation.set(.58*bend+.032*Math.sin(s.t*1.83),shop?Math.sin(s.t*.71)*.115:-body.rotation.y*.86-lean*.27,.11*lean)
+  body.rotation.set(-.046-.82*bend-.24*s.grip,shop?Math.PI+angle+.13+settle*.042:-side*(.63+s.brake*.35+.61*slide)+s.ang*.75+swing,shop?.086+settle*.019:-lean*.61-.28*side*s.grip)
+  head.rotation.set(.58*bend+.032*Math.sin(s.t*1.83),shop?-.24+Math.sin(s.t*.71)*.14:-body.rotation.y*.86-lean*.27,.11*lean)
   const edgePoint=V(side*.13,.036,0).applyMatrix4(base.matrix)
   if(s.grip>0){
    // Fold at the hips so the rear shoulder stays one relaxed arm's reach from the edge.
@@ -286,7 +288,7 @@ export function rider(scene,env,fabric,folds=fabric){
   }
   body.updateMatrix()
   for(const {k,boot,upper,lower} of legs){
-   boot.position.set(shop?k*.139:0,0,shop?k*.036:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55+k*side*.26
+   boot.position.set(shop?k*.176:0,0,shop?k*.082:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55+k*side*.26
    boot.visible=true
    const hip=V(k*(shop?-.111:.111),-.008,0).applyMatrix4(body.matrix)
    const ankle=V().copy(boot.position).add(V(0,.137,0)).applyMatrix4(base.matrix)
@@ -295,7 +297,12 @@ export function rider(scene,env,fabric,folds=fabric){
   }
   for(const {k,arm,fore,hand} of arms){
    const shoulder=V(k*(shop?-.208:.208),.438,0).applyMatrix4(body.matrix)
-   const target=V(k*(shop?.319:.724)+.068*s.ang,shop?.85+.027*k*settle:1.035-q*.63-k*lean*.61+swing+slide*(.138+k*.072)+.23*s.land,k*side*(shop?0:.31)-(shop?-.081-.029*k:.14)+k*swing)
+   const target=V(k*(shop?.319:.724)+.068*s.ang,shop?.85+.027*k*settle:1.035-q*.63-k*lean*.74+swing+slide*(.138+k*.072)+.23*s.land,k*side*(shop?0:.31)-(shop?-.081-.029*k:.14)+k*swing)
+   if(shop){
+    // The display board and the rider turn about the same axis.
+    if(k<0)target.set(-.586,1.706,.114)
+    else target.set(.313,.982+.008*settle,.106)
+   }
    const grabbing=k*side>0&&s.grip>.01
    if(grabbing)target.lerp(edgePoint.clone().addScaledVector(shoulder.clone().sub(edgePoint).normalize(),.145),s.grip)
    else if(s.grip>0)target.y+=.31*s.grip
@@ -304,6 +311,7 @@ export function rider(scene,env,fabric,folds=fabric){
    const elbow=legJoint(shoulder,end,V(k*.19,-.76,.54),.325)
    orient(arm,shoulder,elbow);orient(fore,elbow,end)
    hand.position.copy(end);hand.quaternion.copy(fore.quaternion);hand.rotateX(.22)
+   if(shop&&k<0)hand.rotation.set(1.86,0,-.06)
    if(grabbing)hand.quaternion.slerp(new T.Quaternion().setFromUnitVectors(up,edgePoint.clone().sub(end).normalize()),s.grip)
   }
  }

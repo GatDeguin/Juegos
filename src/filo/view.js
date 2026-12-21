@@ -8,8 +8,8 @@ export function createView(canvas,assets){
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
  r.shadowMap.type=T.PCFSoftShadowMap
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,16/9,.035,355)
- const sun=new T.DirectionalLight(0xffe1bc,2.6),ambient=new T.HemisphereLight(0xd8edff,0xc2d5ff,1.6)
- const rim=new T.DirectionalLight(0xffdfbc,1.5)
+ const sun=new T.DirectionalLight(0xffdfb6,2.6),ambient=new T.HemisphereLight(0xd8edff,0xc2d5ff,1.6)
+ const rim=new T.DirectionalLight(0x98c7ff,1.5)
  rim.position.set(-4,3,-5)
  scene.add(sun,sun.target,ambient,rim,camera)
  sun.castShadow=true;sun.shadow.mapSize.set(1536,1536)
@@ -59,8 +59,8 @@ export function createView(canvas,assets){
  const nose=a.deck.clone();kit.add(nose)
  const mitts=a.arms.map(({hand,fore})=>{
   const g=new T.Group(),glove=hand.clone(),sleeve=fore.clone()
-  sleeve.scale.y=.54
-  glove.position.y=.546;glove.scale.setScalar(1.17)
+  sleeve.scale.set(1.25,.648,1.25)
+  glove.position.y=.644;glove.scale.setScalar(1.32)
   glove.rotation.x=.13
   g.add(glove,sleeve);kit.add(g);return g
  })
@@ -80,12 +80,13 @@ export function createView(canvas,assets){
   a.root.visible=true;a.root.position.set(0,0,0);a.root.rotation.set(0,turn,0)
   a.deck.position.set(-.57,.83,.15);a.deck.rotation.set(Math.PI/2,0,.05)
   a.dress(o);a.pose({t,tuck:0,lean:0,brake:0,grip:0,ang:0,land:0},1,true)
-  camera.position.set(0,1.05,3.66);camera.lookAt(0,.88,0);lens(camera.aspect<1?48:34)
-  camera.setViewOffset(innerWidth,innerHeight,-innerWidth*(camera.aspect<1?.204:.185),0,innerWidth,innerHeight)
-  sun.position.set(4,4,2);sun.target.position.set(0,0,0);sun.intensity=2.05;rim.intensity=2.5
-  ambient.intensity=1.82;ambient.color.set(0xf6fcff)
+  camera.position.set(0,1.05,3.66);camera.lookAt(0,.88,0);lens(camera.aspect<1?58:34)
+  camera.setViewOffset(innerWidth,innerHeight,-innerWidth*(camera.aspect<1?.232:.216),0,innerWidth,innerHeight)
+  sun.position.set(-4,3,1.55);sun.target.position.set(0,0,0);sun.intensity=2.84;rim.position.set(3,3,-1.42);rim.intensity=3.53
+  ambient.intensity=1.48;ambient.color.set(0xfff3eb)
   fog.density=0;r.render(scene,camera)
  }
+ const sight=new T.Vector3()
  const iceLight=new T.Color(0x68c3ff),iceFog=new T.Color(0x4192bc)
  let programShadows
  function draw(c,s,o,mode,history,at,orbit=0){
@@ -99,6 +100,7 @@ export function createView(canvas,assets){
   const slope=Math.atan((c.y(d+.4,x)-c.y(d-.4,x))/.8)
   const turn=Math.atan(c.tangent(d))
   const eyes=mode===1,top=mode===2
+  m.ice.visible=!top
   a.root.visible=!eyes;m.sky.visible=fx.snow.visible=fx.trail.visible=true
   a.root.position.set(pos,y+air,z)
   a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin,air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
@@ -121,56 +123,69 @@ export function createView(canvas,assets){
   let heading=turn*.69+s.ang*.29,roll=0
   kit.visible=eyes
   if(eyes){
-   lens((camera.aspect<1?93:76)+Math.min(5,s.v*.23))
+   lens((camera.aspect<1?88:70)+Math.min(5,s.v*.23))
    const crouch=clamp(s.tuck+.4*Math.abs(lean)+.35*s.land)
-   camera.position.set(pos+lean*.36,y+air+1.56-.57*crouch+shake,z-.14)
-   roll=o.stable?0:-lean*.117
-   camera.rotation.set(-.265+.28*slope-.016*s.rise,-heading,roll,'YXZ')
-   nose.position.set(.037*side-lean*.15,-.657+.085*crouch-.023*s.land,-.242)
+   camera.position.set(pos+lean*.36,y+air+1.51-.68*crouch+shake,z-.14)
+   roll=o.stable?0:-lean*.158
+   camera.rotation.set(-.24+.32*slope-.022*s.rise,-heading,roll,'YXZ')
+   nose.position.set(.029*side-lean*.122+side*.16*clamp(air),-.557+.085*crouch-.023*s.land+.137*clamp(air),-.18)
    nose.rotation.set(-.14+.156*clamp(air)+.127*s.grip,s.ang*.245-side*.036-.32*s.brake*side,-lean*.39+.26*s.grip*side)
    for(let i=0;i<2;i++){
     const k=i*2-1,g=mitts[i]
-    const f=clamp(.23+lean*k*.84+(k===side?s.grip*.62:.15)+.26*s.tuck+.09*s.land)
+    const f=clamp(.23+lean*k*.84+(k===side?s.grip*.62:.15)+.32*s.tuck+.09*s.land)
     const factor=Math.min(1,camera.aspect)
     const wave=o.stable?0:.022*Math.sin(t*4.65+k)+.015*s.land
-    g.position.set(k*(1.16-.24*f)*factor,-.55-.086*(1-f)+wave,-.354-.115*f)
-    g.rotation.set(-1.61+.125*f,k*(.52-.12*f)*factor,k*.29,'YXZ')
+    const lift=clamp(air*.87)
+    const reach=clamp(f+.22*(side===k?1:0)+.51*lift)
+    g.position.set(k*(1.11-.23*reach)*factor,-.774+.193*reach+wave+(.34-.19*k*side)*lift,-.42-.085*reach)
+    g.rotation.set(-1.39+.16*reach+.31*lift,k*(.54-.075*reach)*factor,k*.21,'YXZ')
     g.rotateY(k*(-.46+.13*f))
    }
   }else if(top){
-   camera.position.set(pos,y+27,z+5);camera.lookAt(pos,y,z+4.86)
-   lens(48)
+   // Film straight down. The part of the run just completed goes into the upper frame.
+   const across=clamp(Math.min(1,camera.aspect)*1.39-.9*Math.sin(turn),-.66,2.2)
+   camera.position.set(pos+across,y+air+(camera.aspect<1?16.2:12.8),z+2.33)
+   camera.rotation.set(-Math.PI/2,0,Math.PI+.25*turn,'XYZ')
+   lens(49)
   }else if(mode===3){
    const az=orbit+1.1
    camera.position.set(pos+Math.sin(az)*3.14,y+air+1.19,z+Math.cos(az)*3.14)
    camera.lookAt(pos,y+air+.77,z);lens(51)
   }else{
-   lens((camera.aspect<1?68:53)+s.v*.18)
-   const swing=o.stable?0:side*clamp(s.airTime*1.8)*s.grip*clamp(s.air*.49)
-   const focus=Math.abs(swing)
-   const back=(camera.aspect<1?4.65:3.27)+s.v*.014+air*.16-(1.19+air*.15)*focus
-   const cx=pos-back*Math.sin(heading-.97*swing)+.47*side
-   const cz=z+back*Math.cos(heading-.97*swing)
-   const cy=Math.max(y+air*.82+2.37+shake-2.38*focus,c.y(-cz,cx-c.center(-cz))+1.28)
+   const narrow=camera.aspect<1
+   const carve=clamp(Math.abs(lean)*1.2),slide=slideAmount(c,s)
+   const grab=clamp(s.airTime*1.8)*s.grip*clamp(air*.61)
+   const action=o.stable?0:Math.max(grab,slide*.74)
+   const bend=o.stable?0:lean
+   const az=heading-.32*bend-side*(o.stable?0:1.54*grab+.94*slide)
+   const back=(narrow?4.12:3.04)+s.v*.009+air*.105-(.53+.13*air)*action-.27*carve
+   const cx=pos-back*Math.sin(az)+.28*side*(1-action)
+   const cz=z+back*Math.cos(az)
+   const cy=Math.max(y+air*.91+1.86+shake-.39*carve-2.48*action,c.y(-cz,cx-c.center(-cz))+.77)
    camera.position.set(cx,cy,cz)
-   const alt=clamp((slope+.19)*.13,-.074,.115)
-   camera.rotation.set(-.35+alt+.245*Math.abs(swing),-heading+.043*side+.98*swing,o.stable?0:-.044*lean,'YXZ')
-   if(focus){
+   lens((narrow?66:50)+s.v*.126-4.8*action)
+   const aim=heading-.25*bend-.041*side
+   const alt=clamp((slope+.19)*.15,-.083,.098)
+   camera.rotation.set(-.32+alt+.075*carve,-aim,-.09*bend,'YXZ')
+   if(action){
     const rest=camera.quaternion.clone()
-    camera.lookAt(pos,y+air+.48,z)
-    camera.quaternion.slerp(rest,1-focus)
+    camera.lookAt(pos,y+air+.51,z)
+    camera.quaternion.slerp(rest,1-Math.min(1,action*1.37))
    }
   }
   const blend=w.ice+.54*w.storm
-  sun.position.set(pos+21,y+21,z-24);sun.target.position.set(pos,y,z)
-  sun.intensity=(2.47-1.56*blend)*(1-w.night*.85);rim.intensity=1.55-w.night
-  ambient.intensity=1.68-.54*w.night-.31*blend
+  rim.position.set(-4,3,-5)
+  sun.position.set(pos+31,y+13.5,z-21);sun.target.position.set(pos,y,z)
+  sun.intensity=(3.69-2.59*blend)*(1-w.night*.84);rim.intensity=1.16-.83*w.night
+  ambient.intensity=1.34-.44*w.night-.19*blend
   ambient.color.set(0xddeaff).lerp(iceLight,w.ice)
   fog.density=(low?.014:.008)+w.storm*.027+.015*w.forest+.012*w.ice
   fog.color.copy(light).lerp(dark,w.night).lerp(iceFog,w.ice*.62)
   u.clock.value=t;u.climate.value.set(w.night,w.storm,w.ice,w.forest)
   u.focus.value.set(pos,d,c.school?1:w.park,1-clamp(air))
-  u.view.value.set(Math.min(2.03,camera.aspect),heading*.215+(mode===3?-.17*Math.sin(orbit):0),roll,-.132+.073*w.night)
+  const pitch=camera.getWorldDirection(sight).y
+  u.view.value.set(Math.min(2.03,camera.aspect),heading*.127+(mode===3?-.17*Math.sin(orbit):0),roll,
+   -.194+.082*w.night+.38*clamp(pitch+.316,-.22,.75))
   fx.update(c,s,history,at,w,innerHeight*ratio,low)
   r.render(scene,camera)
  }

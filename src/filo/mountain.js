@@ -191,3 +191,21 @@ export function simulate(c,s,u,h,emit){
  }
  s.ang=approach(s.ang,Math.atan2(s.vx,s.v),9,h)
 }
+
+// Pick a grounded turn from the saved 30 Hz history, giving linked edges priority.
+// A straight run still has a reproducible fallback at its fastest supported point.
+export function bestTurn(c,history){
+ let best=-Infinity,index=0
+ for(let i=0;i<history.length;i++){
+  const f=history[i]
+  if(f.airTime||f.rail||f.d>=c.length-5)continue
+  const last=history[Math.max(0,i-11)],early=history[Math.max(0,i-26)]
+  const linked=Math.max(0,-early.lean*f.lean)
+  const angle=Math.atan(c.tangent(f.d))+f.ang
+  const prev=Math.atan(c.tangent(early.d))+early.ang
+  const score=1.65*Math.abs(f.lean)+f.edge+.95*linked+.54*Math.abs(angle-prev)
+   +.006*f.v-.68*f.bump-.63*f.land-(last.airTime||last.rail?1:0)
+  if(score>best){best=score;index=i}
+ }
+ return index
+}
