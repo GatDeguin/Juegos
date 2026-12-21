@@ -13179,9 +13179,10 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       let r = s.getContext("2d"), a = r.createRadialGradient(64, 64, 0, 64, 64, 64);
       a.addColorStop(0, "#010411ed"), a.addColorStop(0.46, "#01041199"), a.addColorStop(1, "#01041100"), r.fillStyle = a, r.fillRect(0, 0, 128, 128);
       let o = new ki(s);
+      this.contactShadows=[]
       for (let [c, l] of [[-0.24, 1.22], [0, 0]]) {
         let h = new yt(new Ft(2, 1.2), new ni({ map: o, transparent: true, depthWrite: false }));
-        h.rotation.x = -Math.PI / 2, h.position.set(c, 0.012, l), this.scene.add(h);
+        h.rotation.x = -Math.PI / 2, h.position.set(c, 0.012, l), this.scene.add(h);this.contactShadows.push(h)
       }
     }
     select(e, t = Math.floor(e / 6)) {
@@ -13194,7 +13195,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
     }
     draw(e, t, n = 0) {
       let s = innerWidth, r = innerHeight, a = s / r, o = s + "/" + r + "/" + this.quality + "/" + devicePixelRatio, c = this.camera, l = this.hero, h = this.foe;
-      if (l.setLow(this.quality === 0), h.setLow(this.quality === 0), o !== this.lastSize && (this.lastSize = o, c.aspect = a, this.renderer.setPixelRatio(Math.min([0.75, 1, 1.5][this.quality], devicePixelRatio, [480, 1080, 1440][this.quality] / r)), this.renderer.setSize(s, r, false)), this.time += Math.min(0.075, e) * (this.reduced ? 0.35 : 1), this.arena.update(this.time, this.quality, this.reduced),
+      if (l.setLow(this.quality === 0), h.setLow(this.quality === 0), o !== this.lastSize && (this.lastSize = o, c.aspect = a, this.renderer.setPixelRatio(Math.min([0.75, 1, 1.5][this.quality], devicePixelRatio, [480, 1080, 1440][this.quality] / r)), this.renderer.setSize(s, r, false)), this.time += Math.min(0.075, e) * (this.reduced ? 0.35 : 1), !this.inGym&&this.arena.update(this.time, this.quality, this.reduced),
       l.root.visible = !!t, t) {
         c.clearViewOffset();
         let u = Math.max(0, 1.24 - a), d = t.state === "count" ? Math.min(1, t.timer / 42) : 0, f = this.reduced ? 0 : d * d * (3 - 2 * d);
@@ -13210,7 +13211,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
         let u = a < 0.92;
         c.fov = 34, c.position.set(0, 1.87, 2.96 + (u ? 0.42 : 0)), c.lookAt(0, u ? 1.64 : 1.786, 0), c.setViewOffset(s, r, -s * (u ? 0.14 : 0.235), 0, s, r), h.root.position.set(0, 0, 0), h.root.rotation.y = -0.4 + (this.reduced ? 0 : 0.07 * Math.sin(this.time * 0.75)), h.pose({ time: this.time, action: "idle", side: 1, low: false, t: 0, fatigue: 0, special: false });
       }
-      story.stage.previewBag=ke==="bagMenu"&&!t
+      story.stage.previewBag=previewTrainingRoom()&&!t
       if(story.stage.previewBag){
         c.fov=47;c.position.set(.12,1.82,3.26);c.lookAt(0,1.54,0)
       }
@@ -13888,7 +13889,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
     scene(e, t) {
       if (this.power = t, e === this.mode) return;
       let n = this.mode === "pause";
-      this.mode = e, e !== "pause" && (!n && (e === "fight" || e === "menu") && (this.beat = 0), this.next = this.ctx.currentTime + 0.04), this.level(this.score, e === "pause" ? 0 : e === "fight" ? 0.66 : e === "end" ? 0.36 : 0.92, 0.05), this.level(this.bed, e === "fight" ? 0.16 : e === "end" ? 0.11 : e === "menu" ? 0.044 : 0, 0.12);
+      this.mode = e, e !== "pause" && (!n && (e === "fight" || e === "menu") && (this.beat = 0), this.next = this.ctx.currentTime + 0.04), this.level(this.score, e === "pause" ? 0 : e === "gym" ? 0.47 : e === "fight" ? 0.66 : e === "end" ? 0.36 : 0.92, 0.05), this.level(this.bed, e === "fight" ? 0.16 : e === "end" ? 0.11 : e === "menu" ? 0.044 : 0, 0.12);
     }
     stop() {
       clearInterval(this.pollId), this.ctx.close().catch(() => {
@@ -13955,7 +13956,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       for (let s of [this.duck, this.air]) this.level(s, n, 8e-3), s.gain.setTargetAtTime(1, e + t, 0.115);
     }
     cheer(e, t) {
-      if (e < this.lastShout + 0.19) return;
+      if (this.mode==="gym"||e < this.lastShout + 0.19) return;
       this.lastShout = e;
       let n = this.ctx.createBufferSource();
       n.buffer = this.samples.room, n.playbackRate.value = 0.88 + 0.25 * this.random(), this.envelope(n, n, this.air, e, 1.66, t, 0, 0.146, 0.67), this.noise(e + 0.13, 1320, 540, 1.02, 0.09 * t, -0.26, this.air, 0.18, 3), t > 0.6 && this.tone(e + 0.32, 1370, 1880, 0.39, 0.011, 0.52, this.air);
@@ -14497,6 +14498,9 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     return i.done || e.opts.mode === "tutorial" && hi.lesson === 4 ? (i.playback || (e.opts.mode === "tutorial" && (Y.training = true, Wn(Y)), i.commit(Y), e.winner !== "draw" && Un.play(e.winner === "enemy" ? "lose" : "win")), Gs = performance.now(), false) : true;
   }
   var Xn = [], xd = 0;
+  function previewTrainingRoom(){
+    return ke==="bagMenu"||ke==="webcam"&&sl==="bagMenu"
+  }
   function Ad(i) {
     if(story.frame()){Zc=i;requestAnimationFrame(Ad);return}
     let e = performance.now(), t = Math.max(0, i - Zc);
@@ -14513,7 +14517,9 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         tt("meter").textContent = o.toFixed(1) + " FPS   ·   p95 " + Xn[Math.ceil(0.95 * Xn.length) - 1].toFixed(1) + " ms", Xn.length = 0, xd = i;
       }
     } else (Xn.length || tt("meter").textContent) && (Xn.length = 0, tt("meter").textContent = "");
-    if (Un.scene(ke === "exit" || ke === "pause" || !a && r && ke !== "results" ? "pause" : a ? "fight" : ke === "results" ? "end" : "menu", r ? Math.min(1, 1 - Math.min(r.enemy.hp / r.enemy.maxHp, r.player.hp / 100) + (r.enemy.action === "wind" ? 0.35 : 0.1)) : 0), a && r) if (Gs) i - Gs > (Y.reduced ? 100 : 720) && (qe.playback ? (qe.segment < 0 && !qe.valid() && Qi($("replayFail")), qe = rl, Qt.
+    const quiet=ke==="exit"||ke==="pause"||!a&&r&&ke!=="results"
+    const soundscape=quiet?"pause":r?.bag||previewTrainingRoom()?"gym":a?"fight":ke==="results"?"end":"menu"
+    if (Un.scene(soundscape, r ? Math.min(1, 1 - Math.min(r.enemy.hp / r.enemy.maxHp, r.player.hp / 100) + (r.enemy.action === "wind" ? 0.35 : 0.1)) : 0), a && r) if (Gs) i - Gs > (Y.reduced ? 100 : 720) && (qe.playback ? (qe.segment < 0 && !qe.valid() && Qi($("replayFail")), qe = rl, Qt.
     select(qe?.f.opts.rival ?? 0), at("replay")) : r.opts.mode==="campaign"&&r.opts.rival===17&&r.winner==="player"?story.end(()=>at("results")):at("results"));
     else {
       let o = qe.playback ? Wr : r.bag?1:Y.speed * (r.opts.mode === "practice" && il ? 0.5 : r.opts.mode === "tutorial" ? 0.72 : 1);

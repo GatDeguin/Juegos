@@ -59,8 +59,8 @@ export function gym(scene){
   return (w,cut,t,bell,active)=>{
     const end=!!cut?.end
     set.visible=end
-    w.arena.root.visible=!end
-    banner.visible=active&&[3,4,5].includes(w.index)
+    w.arena.root.visible=!end&&!w.inGym
+    banner.visible=!w.inGym&&active&&[3,4,5].includes(w.index)
     bench.visible=leg.visible=bell
     if(!end)return
     const p=cut.index===1?T.MathUtils.smoothstep(cut.progress,.06,.54):0

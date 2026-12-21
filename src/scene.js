@@ -3,6 +3,7 @@ import {gauntlets,poseHands} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
 import {createBag} from './bag-view.js'
+import {createTrainingRoom} from './training-room.js'
 import {HeavyBag} from './vision/heavy-bag.mjs'
 
 const sin=Math.sin,cos=Math.cos
@@ -196,6 +197,11 @@ export class Stage {
     const pov=first&&!cut&&gameplay&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
     if(first){
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
+      w.inGym=!!bag
+      if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag)
+      this.trainingRoom?.(bag)
+      w.contactShadows[0].visible=!bag||!pov&&!!this.state
+      w.contactShadows[1].visible=!bag
       if(this.previewBag&&!reduced)this.demoBag.twist=.21*Math.sin(time*1.85)
       if(bag&&!this.bagView)this.bagView=createBag(w.scene)
       this.bagView?.(bag,reduced)
@@ -377,7 +383,7 @@ export class Stage {
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
     if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
     poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov&&ring?ring.player.arms:null)
-    this.fill.color.set(first?0xffb674:wild?0xffdb86:0x48cdff)
+    this.fill.color.set(w.inGym?0xffdfb5:first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat
     if(!reduced&&gameplay&&!cut)for(const b of this.bursts){

@@ -141,7 +141,7 @@ export class Air {
   }
   update(w,time,cut,chapter,enabled,reduced,quality){
     this.dust(time,enabled&&!reduced)
-    this.shafts(time,enabled,cut,chapter)
+    this.shafts(time,enabled&&!w.inGym,cut,chapter)
     const scene=w.scene,id=this.id
     scene.environment=enabled?this.environment:null
     scene.environmentIntensity=id==='pu'?.52:id==='ve'?.58:.37

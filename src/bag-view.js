@@ -119,7 +119,7 @@ export function createBag(scene){
       m.rotation.y=j%2?Math.PI/2:0;m.scale.y=1.37
     }
   }
-  add(group,new T.CylinderGeometry(.037,.037,1.12,12),metal,0,2.31,0)
+  mesh.castShadow=true;mesh.receiveShadow=true
   const shadowTex=texture(ctx=>{
     const g=ctx.createRadialGradient(512,512,0,512,512,510)
     g.addColorStop(0,'#07091df0');g.addColorStop(1,'#07091d00')

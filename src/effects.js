@@ -434,7 +434,7 @@ export class Effects {
     bell.rotation.y=.15*t
     this.gym(w,cut,t,bell.visible,active||!!cut)
     this.flashesCrowd.forEach((s,i)=>{
-      s.visible=fx&&this.stage.flash
+      s.visible=!w.inGym&&fx&&this.stage.flash
       const flash=Math.pow(Math.max(0,cos(t*(2.3+i*.1)+i*12.3)),90)
       s.material.opacity=flash*(.25+.74*this.pulse)
     })
