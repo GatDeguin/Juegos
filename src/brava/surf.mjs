@@ -52,7 +52,7 @@ export function create(){
   return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
-    grip:0,grabTicks:0,held:false,grabs:0,wake:[],
+    grip:0,grabTicks:0,held:false,grabs:0,wake:[],distances:[],
     heading:0,compress:0,lean:0,shift:0,swing:0,load:0,heave:0,bounce:0,vertical:0,lensWet:0,runoff:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
 }
@@ -70,6 +70,8 @@ export function step(s,input={}){
   if(s.done||s.failed)return
   // Share immutable samples across replay frames. Six metres of foam outlive the turn.
   if(s.tick%4===0)s.wake=[[s.d,s.x,s.lean,Math.max(0,1-s.air*5),s.splash],...s.wake.slice(0,15)]
+  // Exact launch positions of airborne droplets, including during a replay seek.
+  s.distances=[s.d,...s.distances.slice(0,27)]
   s.t=++s.tick*dt
   const t=s.t,c=tube(t)
   // Each of three sections rewards a complete line. Reset once after the landing window.

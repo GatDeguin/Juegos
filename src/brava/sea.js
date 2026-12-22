@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {lipPoint,boardMotion,wakeAt} from './break.mjs'
+import {crest,boardMotion,wakeAt} from './break.mjs'
 import skyUrl from './horizonte.webp'
 import foamUrl from './espuma.webp'
 import {shape,section,floor,toe,contact,smooth} from './surf.mjs'
@@ -17,11 +17,12 @@ vec3 skyline(vec3 d){
 }`
 // Store the cross section once. The GPU evaluates the short waves and their
 // centred differences. All collision and lip coordinates still come from JS.
-const nx=202,nz=167
+const nx=226,nz=167
 const vertexShader=`
 varying vec3 wp;
 varying vec2 u;
 varying float fold;
+varying float energy;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform vec4 history[50];
@@ -40,9 +41,19 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
  float lift=.041*sin(travel*.94+x*1.48-time*1.94)
      +.023*sin(travel*1.71-x*2.03+time*1.2)
      +.009*sin(travel*3.55+x*.71-time*3.3);
- if(i>155){
+ if(i>=180){
    st=vec2(travel,1.1-x);
    return vec3(x,lift*(1.+.96*smoothstep(1.,5.,x))-.09,z);
+ }
+ if(i>155){
+   float n=float(i-155);
+   float back=smoothstep(8.,25.,n);
+   float wet=1.-smoothstep(1.,8.,n);
+   st=vec2(travel,mix(6.16-.071*n,-8.7,back));
+   float p=travel*3.45+6.16*3.8+time;
+   float chop=sin(5.6*travel+38.25-time*3.3);
+   float bump=lift*(.16+1.79*back)+wet*(.011*sin(p)+.003*chop);
+   return vec3(x+wet*.052*sin(travel*1.52+time*1.9+6.16),y+bump,z);
  }
  float t=(float(i)-75.)/40.;
  float v=t<=0.?x:1.1+t*2.53;
@@ -63,8 +74,9 @@ void main(){
  vec2 unused;
  float c;
  wp=surface(i,k,u,fold);
- vec3 l=surface(i==156?156:max(0,i-1),k,unused,c);
- vec3 r=surface(i==155?155:min(nx-1,i+1),k,unused,c);
+ energy=texelFetch(profile,ivec2(156,k),0).w;
+ vec3 l=surface(max(0,i-1),k,unused,c);
+ vec3 r=surface(min(nx-1,i+1),k,unused,c);
  vec3 a=surface(i,max(0,k-1),unused,c);
  vec3 b=surface(i,min(nz-1,k+1),unused,c);
  faceNormal=normalize(cross(r-l,b-a));
@@ -75,6 +87,7 @@ const fragmentShader=skyFn+`
 varying vec3 wp;
 varying vec2 u;
 varying float fold;
+varying float energy;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform sampler2D foam;
@@ -150,7 +163,12 @@ void main(){
  float lace=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043).r;
  float lace2=texture2D(foam,vec2(.66*u.x+.025*time,u.y*.77-time*.93)+noise.xz*.083).r;
  float lather=.58*lace+.42*lace2;
- float rim=smoothstep(5.32,6.11,u.y+.51*b.x+.4*fine.g);
+ // The pitching sheet traps bubbles in narrow strands. Adjacent packets
+ // can have a clear glass edge or a foaming lip at the same height.
+ float jet=texture2D(foam,vec2(u.x*1.63+.032*time+.13*warp.x,
+    .32*(u.y-flow)+.053*fine.y+.014*micro.x)).r;
+ float aeration=sat(.11+energy*.85+.52*b.x+.21*fine.g);
+ float rim=smoothstep(5.58,6.15,u.y+.36*noise.x+.25*fine.g+.37*(jet-.48)+.32*(aeration-.5));
  float laceBand=smoothstep(.54,.81,lather+.24*noise.g);
  float fiber=texture2D(foam,ribbon*vec2(2.08,1.69)+warp*.072).r;
  float bubble=texture2D(foam,d*1.17+vec2(.013*time,.018*time)+rill.xy*.041).r;
@@ -162,13 +180,19 @@ void main(){
  // Narrow, broken reflections from the bright opening on the moving wall.
  float arcLight=pow(sat(dot(reflected,normalize(vec3(-.28,.38,-1.)))),36.);
  water+=vec3(.58,.78,.75)*arcLight*rise*(.18+fres)*(.4+fiber);
- froth+=smoothstep(.30,.93,rim+.58*lather-.1+.3*a.x)*(.75+.25*fiber);
+ froth+=smoothstep(.29,.97,rim+.50*lather-.08+.34*a.x)*(.37+.27*fiber+.40*aeration);
  // Lenguas finas de espuma en la cresta, sin dientes de recorte en la lejanía.
- float sprayBand=smoothstep(5.27,6.14,u.y+.18*micro.z+.26*noise.g);
- froth+=sprayBand*(.28+.44*lace2+.22*bubble);
+ float sprayBand=smoothstep(5.02,6.11,u.y+.22*micro.z+.38*noise.g+.29*jet);
+ froth+=sprayBand*(.17+.62*jet+.32*bubble)*aeration;
+ froth+=smoothstep(5.14,6.12,u.y+.37*jet+.23*noise.x)*smoothstep(.37,.85,jet+.3*lace2+.24*fine.g);
+ water*=1.-lip*(.37-.24*jet);
+ water+=vec3(.27,.24,.12)*sprayBand*scatter*(.25+jet);
+ froth+=smoothstep(5.98,6.17,u.y+.13*noise.x)*(.26+.31*aeration);
  if(u.y>5.64&&dist<14.){
-   float holes=.38*noise.z+.157*fine.x+.14*micro.y+.216*(.53-lace2);
-   if(u.y+holes*(1.-smoothstep(8.,14.,dist))>6.19)discard;
+   float holes=.38*noise.z+.157*fine.x+.14*micro.y+.216*(.53-lace2)+.18*(.44-jet);
+   float tears=smoothstep(6.06,6.28,u.y+holes*(1.-smoothstep(8.,14.,dist)));
+   froth=mix(froth,.58+.38*jet,tears);
+   water+=vec3(.34,.27,.22)*tears*(.24+scatter);
  }
  // Dropping lip feeds a strip of aerated white water at the foot of the barrel.
  float impact=fold*(1.-rise)*smoothstep(.85,2.25,-wp.x+.79*noise.b);
@@ -206,13 +230,13 @@ void main(){
  }
  water*=1.-shadow*.72*board.z;
  vec3 white=mix(vec3(.47,.75,.81),vec3(1.,.984,.886),sat(.09+.72*lather+.68*noise.y+.15*lip+.2*scatter+.28*bubble));
- vec3 backLight=mix(vec3(.49,.69,.69),vec3(1.,.91,.76),sat(lather+.24+noise.r*.72));
+ vec3 backLight=mix(vec3(.28,.52,.55),vec3(1.,.94,.82),sat(.26+.56*lather+.32*jet+.35*scatter+.18*energy+noise.r*.64));
  white=mix(white,backLight,smoothstep(4.89,6.,u.y));
  water=mix(water,white,sat(froth));
  float spume=smoothstep(.67,.99,fold)*smoothstep(1.14,2.7,-wp.x+.33*noise.b)*(1.-rise);
  water=mix(water,vec3(.83,.89,.88),spume*(.18+.41*lace+.28*bubble));
  float glow=pow(sat(dot(-eye,sunDir)),35.)*arch;
- water+=vec3(.31,.195,.07)*glow*(.36+lip*.49);
+ water+=vec3(.25,.15,.06)*glow*(.28+lip*.35);
  float haze=smoothstep(4.,50.,dist);
  water=mix(water,vec3(.53,.60,.66),haze*.49);
  gl_FragColor=vec4(water,1.);
@@ -278,26 +302,24 @@ export function ocean(scene,mirror){
  for(let k=0;k<nz;k++){
    const z=6-.124*k-.000454*Math.max(k-105,0)**3
    for(let i=0;i<nx;i++){
-     const j=(k*nx+i)*4,q=i-156
+     const j=(k*nx+i)*4,q=i-180
      cells[j+2]=z
      if(i<=75){
        const x=toe+(i-75)*.0975-.00058*Math.max(0,54-i)**3
        cells[j]=x;cells[j+1]=floor(x)
-     }else if(q>=0)cells[j]=toe+.13*q+.00119*q**3
+     }else if(q>=0)cells[j]=9.8+.13*q+.00119*q**3
    }
  }
  const ix=[]
  for(let k=0;k<nz-1;k++)for(let i=0;i<nx-1;i++){
-   if(i===155)continue // Keep the returning face separate from the open sea behind it.
    const j=k*nx+i;ix.push(j,j+1,j+nx,j+nx,j+1,j+nx+1)
  }
  geo.setIndex(ix)
  const sea=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
  sea.frustumCulled=false;scene.add(sea)
- function draw(s){
+ function draw(s,hand=contact(s)){
    uniforms.time.value=s.t;uniforms.board.value.set(s.x,s.heading,Math.max(0,1-s.air*4),s.splash)
    uniforms.rail.value.set(boardMotion(s).yaw,s.lean)
-   const hand=contact(s)
    uniforms.trace.value.set(hand.x,hand.y,hand.z,+s.touch)
    const t=s.t
    for(let k=0;k<nz;k++){
@@ -311,15 +333,42 @@ export function ocean(scene,mirror){
      w.base+=(1.23-w.base)*far
      // Filter wavelets when the distance between rows exceeds the wavelength.
      const detail=1-smooth(.18,.64,.124+.001362*Math.max(0,k-105)**2)
-     const lip=lipPoint(w,travel,t,detail),[cx,cy]=section(w,2)
+     const lip=crest(w,travel,t,detail)
+     cells[(k*nx+156)*4+3]=lip.energy
      for(let i=0;i<=155;i++){
        const j=(k*nx+i)*4
        cells[j+3]=w.curl
        if(i<=75)continue
        const u=(i-75)/40,[x,y]=section(w,u)
-       const m=smooth(1.82,2,u)
-       cells[j]=x+m*(lip[0]-cx)
-       cells[j+1]=y+m*(lip[1]-cy)
+       // The shoulder swells before the sheet leaves it. The drop grows quadratically.
+       const m=smooth(1.43,2.05,u),fall=Math.max(0,(u-1.76)/.24)
+       const arc=4*m*(1-m)*lip.roll
+       cells[j]=x+lip.reach*(.76*m+.24*fall)+arc*.61
+       cells[j+1]=y+arc+lip.sag*(.16*m+.84*fall*fall)
+     }
+     // Roll a finite sheet over the lip, then taper the back of the wave
+     // into open water. The aerial and the barrel see opposite sides of it.
+     const j=(k*nx+155)*4,edge=cells[j],height=cells[j+1]
+     const thickness=.033+.129*lip.energy
+     const roll=thickness*(1-w.kick)
+     const apexX=Math.max(edge+.52,2.46-1.58*w.curl+.21*lip.roll)
+     const apexY=Math.max(height+1.17*thickness, cells[j-48+1]+.13-.74*w.kick,cells[j-76+1]+.23-.82*w.kick)+roll*.6
+     for(let i=1;i<=24;i++){
+       const h=j+4*i
+       if(i<=4){
+         const a=i*Math.PI/4
+         cells[h]=edge-roll*.54*Math.sin(a)
+         cells[h+1]=height+thickness*.52*(1-Math.cos(a))
+       }else if(i<=14){
+         const v=(i-4)/10
+         cells[h]=edge+(apexX-edge)*v*(1-.66*w.curl*(1-v))
+         const up=1-(1-v)**2.8
+         cells[h+1]=height+1.04*thickness+(apexY-height-1.04*thickness)*up
+       }else{
+         const v=(i-14)/11
+         cells[h]=apexX+(9.8-apexX)*v
+         cells[h+1]=apexY-(apexY+.09)*smooth(0,1,v)
+       }
      }
    }
    uniforms.distanceAlong.value=s.d

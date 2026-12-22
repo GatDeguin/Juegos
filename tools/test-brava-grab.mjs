@@ -66,6 +66,12 @@ for(const pov of [false,true]){
        return p
      })
      for(let i=1;i<tips.length;i++)assert(tips[i].distanceTo(tips[i-1])>.018)
+     // The thumb should reach the underside of the same rail.
+     const thumb=palm.getObjectByName('thumb-ip').getObjectByName('pad')
+     const p=deck.worldToLocal(thumb.getWorldPosition(new T.Vector3()))
+     const u=(1-p.z)/2.18,r=.292*Math.sin((.13+.87*u)*Math.PI)**.64
+     const bottom=-.043*Math.sqrt(1-(p.x/r)**2)+.148*u**6+.044*(1-u)**4
+     assert.ok(bottom-p.y>.008&&bottom-p.y<.016,'Pulgar fuera del canto')
      locked++
    }
  }

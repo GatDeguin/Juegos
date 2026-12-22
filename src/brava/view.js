@@ -6,7 +6,7 @@ import {spray} from './spray.js'
 import {rider} from './rider.js'
 import {shotAt} from './director.mjs'
 import {boardMotion} from './break.mjs'
-import {floor,tube,clamp,smooth} from './surf.mjs'
+import {floor,tube,clamp,smooth,contact} from './surf.mjs'
 
 export function view(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:location.hash==='#qa'})
@@ -43,8 +43,9 @@ export function view(canvas){
   quality(k){if(scale!==k){scale=k;resize()}},
   draw(s,pov,reduced=false,cinema=false){
    const c=tube(s.t)
-   water(s);mist(s,pov,canvas)
-   const face=surfer(s,pov,clamp((1-camera.aspect)/.54))
+   const trace=contact(s)
+   const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace)
+   water(s,trace);mist(s,pov,canvas,trace)
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)
    const {spin,water:surface}=boardMotion(s)
@@ -53,11 +54,11 @@ export function view(canvas){
    const z=wide?3.87:2.94-.018*c+.17*spin+.06*s.load
    if(pov){
      camera.position.copy(face)
-     camera.position.x=s.x-.074+.24*portrait*s.reach+.08*s.lean*motion
+     camera.position.x=s.x-.074+(.121+.138*portrait)*s.reach+.08*s.lean*motion
      camera.position.y+=.058-.023*s.load*motion
-     camera.position.z=.245+.17*portrait
+     camera.position.z=.245+.17*portrait-.115*s.reach*(1-portrait)*motion
      camera.fov=wide?107:81+motion*(1.3*s.compress+2*spin)
-     camera.lookAt(s.x-.055+.28*s.heading+.82*portrait*s.reach+.18*spin,camera.position.y-(.576+.67*(1-s.compress)+.45*spin), -2.85)
+     camera.lookAt(s.x-.055+.28*s.heading+(.335+.51*portrait)*s.reach+.18*spin,camera.position.y-(.576+.67*(1-s.compress)+.45*spin), -2.85)
    }else{
      const escape=smooth(-.32,-1.75,s.x)*c
      const side=1.27-.28*c-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape

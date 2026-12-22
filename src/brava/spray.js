@@ -1,6 +1,6 @@
 import * as T from 'three'
-import {shape,contact,clamp,smooth} from './surf.mjs'
-import {lipPoint,boardMotion} from './break.mjs'
+import {shape,contact,clamp,smooth,dt} from './surf.mjs'
+import {crest,boardMotion} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
 export function spray(scene,foam){
@@ -40,15 +40,28 @@ export function spray(scene,foam){
    }`
  })
  const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;scene.add(cloud)
- const strip=Array.from({length:260},()=>[0,0,0])
- return (s,pov,canvas)=>{
-   mat.uniforms.resolution.value=canvas.height/(pov?1030:730)
-   const hit=contact(s),m=boardMotion(s)
-   for(let i=0;i<strip.length;i++){
-     const z=4-i*.106,w=shape(s.t,z)
-     const [x,y]=lipPoint(w,s.d-z,s.t)
-     strip[i][0]=x;strip[i][1]=y;strip[i][2]=w.curl
+ // A circular buffer of launch profiles. Key both tick and distance so that a
+ // different ride (or an out-of-order seek) cannot borrow another plume.
+ const rows=Array.from({length:29},()=>({points:[]}))
+ const launch=[]
+ function emissions(s){
+   for(let age=0;age<rows.length;age++){
+     const tick=s.tick-age,t=tick*dt
+     const distance=age===0?s.d:(s.distances[age-1]??tick*8.4*dt)
+     const row=rows[(tick+rows.length)%rows.length]
+     launch[age]=row
+     if(row.tick===tick&&row.distance===distance)continue
+     row.tick=tick;row.distance=distance
+     for(let i=0;i<290;i++){
+       const z=4-i*.108
+       row.points[i]=crest(shape(t,z),distance-z,t)
+     }
    }
+ }
+ return (s,pov,canvas,hit=contact(s))=>{
+   mat.uniforms.resolution.value=canvas.height/(pov?1030:730)
+   const m=boardMotion(s)
+   emissions(s)
    let count=0
    for(let j=0;j<n;j++){
      const k=j*5,a=rnd[k],b=rnd[k+1],c=rnd[k+2],d=rnd[k+3],e=rnd[k+4]
@@ -71,28 +84,37 @@ export function spray(scene,foam){
        if(!s.touch)continue
        const age=(s.t*(5.4+d)+a)%1
        z=hit.z+age*1.17
-       x=hit.x-.036-age*(.072+.52*c)
+       x=hit.x-.011-age*(.058+.45*c)
        y=hit.y-.01+age*(.53*b-.35*age)
-       r=e<.81?1.08+d*3.7:8+d*15
+       r=e<.81?.91+d*3:6+d*12
        opacity=(1-age)*(e<.81?.94:.45);warm=.46
      }else{
        // Concentrate the finest spray in the nearest six metres of the breaking lip.
        const length=j<13700?7.5:25
        const travel=(b+s.d/length)%1
        z=(length>8?4:2.1)+length*(travel-1)
-       const coord=(4-z)/.106,i=Math.floor(coord),f=coord-i
-       const q=strip[i],next=strip[i+1]
-       const curl=q[2],age=(a+s.t*(1.6+d))%1
-       const foot=clamp(1.22-q[1]) * curl
-       const falling=smooth(.02,.63,curl)
-       const tumble=.48+1.04*foot
-       x=q[0]+(next[0]-q[0])*f+(.05+age*tumble)*(c*2-1.48+1.3*falling)+age*age*(1-falling)*.8
-       y=q[1]+(next[1]-q[1])*f+(age+.025)*((e+.05)*(2.17+foot*2.2)-age*(2.33+.79*foot)-1.09*falling)
-       opacity=(1-age)*(.95+.23*foot)*smooth(0,.09,travel)*smooth(1,.81,travel)
-       opacity*=1-.905*(1-curl)*smooth(1.83,.72,q[1])
-       r=d<.61?1.13+4.1*c:36+90*e
-       if(d>=.61)opacity*=.7+.25*foot
-       warm=.27+.49*e+.22*falling
+       // Move back along the rider's path to the actual emission point.
+       // Water leaves the lip once. Gravity acts even if the wave rises again.
+       const life=16+Math.floor(13*d)
+       const ticks=(s.tick+Math.floor(a*life))%life,age=ticks*dt
+       const row=launch[ticks],coord=(4-z+(s.d-row.distance))/.108
+       const i=Math.floor(coord),f=coord-i
+       const q=row.points[i],next=row.points[i+1]
+       const x0=q.x+(next.x-q.x)*f,y0=q.y+(next.y-q.y)*f
+       const fall=smooth(.06,.72,q.curl)
+       const impact=(1-smooth(.05,.79,y0))*fall
+       const vx=(c-.72)*(2.25+1.21*q.energy)+.67*fall+impact*(.88+2.21*c)
+       const vy=(.36+3.35*e)*(.59+.67*q.energy)-fall*(1.73+q.wind)+impact*(2.85+1.6*e)
+       const wind=(1.19+2.61*q.wind)*(1-.79*fall)
+       x=x0+.095*(c-.5)+vx*age+wind*age*age
+       y=Math.max(.016,y0)+.05*(e-.45)+vy*age-4.905*age*age
+       const phase=ticks/life
+       opacity=smooth(0,.13,phase)*(1-smooth(.38,1,phase))*smooth(-.03,.078,y)
+       opacity*=smooth(0,.09,travel)*smooth(1,.81,travel)*(.34+.96*q.energy+.34*impact)
+       opacity*=smooth(0,.085,q.energy)
+       r=d<.64?1.1+3.7*c:31+e*78+phase*52
+       if(d>=.64)opacity*=.87+.26*impact
+       warm=.16+.36*e+.16*fall+.17*q.wind
      }
      if(j<6500&&opacity<.006)continue
      p.setXYZ(count,x,y,z);info.setXYZW(count,r,opacity,warm,d);count++

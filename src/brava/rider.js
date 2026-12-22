@@ -1,5 +1,6 @@
 import {boardMotion,swell} from './break.mjs'
 import {hair as wetHair} from './hair.js'
+import {hand} from './hands.js'
 import {suit} from './suit.js'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
@@ -209,41 +210,6 @@ function trouser(parent){
  }
 }
 
-function hand(parent,sign){
- const group=new T.Group();parent.add(group)
- ball(group,skin,0,.001,.012,.046,.022,.066)
- ball(group,skin,-.019*sign,-.009,.012,.025,.016,.048)
- const thumb=ball(group,skin,-.046*sign,-.015,-.016,.014,.013,.049)
- thumb.rotation.y=.61*sign;thumb.rotation.x=-.24
- const fingers=[]
- for(let i=0;i<4;i++){
-   const knuckle=new T.Group();group.add(knuckle)
-   knuckle.position.set((i-1.5)*.022*sign,0,-.042+.006*Math.abs(1-i))
-   const l=[.092,.101,.093,.078][i]
-   ball(knuckle,skin,0,0,-l*.218,.011,.0104,l*.294)
-   ball(knuckle,skin,0,.002,-.004,.0107,.011,.014)
-   const middle=new T.Group(),tip=new T.Group()
-   knuckle.add(middle);middle.add(tip)
-   middle.position.z=-l*.455;tip.position.z=-l*.296
-   ball(middle,skin,0,0,-l*.134,.009,.009,l*.208)
-   ball(tip,skin,0,0,-l*.105,.008,.0082,l*.164)
-   fingers.push({knuckle,middle,tip})
- }
- return {group,flex(curl,fan,catchRail=0){
-   // La mano derecha rodea el canto con el pulgar por debajo.
-   thumb.position.set(-.046*sign,-.015-.039*catchRail,-.016+.011*catchRail)
-   thumb.rotation.y=(.74-.38*clamp(curl,0,1.2))*sign*(1-catchRail)
-   thumb.rotation.x=-.24-.41*clamp(curl,0,1.2)-.71*catchRail
-   for(let i=0;i<4;i++){
-     const {knuckle,middle,tip}=fingers[i]
-     const bend=clamp(curl,0,1.2)
-     knuckle.rotation.x=-.052-bend*(.26+.064*i)
-     knuckle.rotation.y=(1.5-i)*(.14+.163*fan)*sign*(1-.63*bend)
-     middle.rotation.x=-.10-bend*(.65+.054*i)
-     tip.rotation.x=-.06-.48*bend
-   }
- }}
-}
 // Solve a two-segment chain in the plane defined by the pole vector.
 function hinge(start,end,pole,a,b){
  const axis=end.clone().sub(start),len=Math.max(.001,axis.length())
@@ -269,11 +235,11 @@ export function rider(scene){
  const leash=new T.Line(lineGeo,new T.LineBasicMaterial({color:0x121717}));leash.frustumCulled=false;body.add(leash)
  for(const sign of [-1,1]){
    const arm=new T.Group();scene.add(arm);arm.name=sign>0?'right':'left'
-   const fingers=hand(arm,sign);fingers.group.name=sign>0?'touch':'lead'
+   const fingers=hand(arm,sign,mat);fingers.group.name=sign>0?'touch':'lead'
    arms.push({group:arm,hand:fingers,
     shoulder:ball(arm,hot,0,0,0,.101,.10,.096),
     upper:bone(arm,hot,[[-.05,.088],[.17,.091],[.31,.084],[.55,.073],[.68,.071],[.86,.058],[1,.054]]),
-    sleeve:bone(arm,carbon,[[0,.044],[.64,.039],[1,.034],[1.03,.032]]),
+    sleeve:bone(arm,carbon,[[0,.044],[.64,.039],[.94,.034],[1,.032],[1.03,.029],[1.038,.021]]),
     trim:bone(arm,wax,[[0,.045],[1,.044]]),
     elbow:ball(arm,hot,0,0,0,.058,.058,.058),
     lower:bone(arm,hot,[[0,.055],[.11,.06],[.26,.062],[.48,.054],[.75,.041],[.99,.033],[1.014,.029]])})
@@ -288,7 +254,7 @@ export function rider(scene){
     suit:trouser(body),
     band:bone(body,sign>0?carbon:rubber,[[0,.05],[1,.051]])})
  }
- return (s,pov,portrait)=>{
+ return (s,pov,portrait,trace)=>{
    const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
    const {x,reach,lean,shift,compress:low,load,swing,grip}=s
    deckContact.value.set(grip*grip,pov?0:1)
@@ -348,8 +314,8 @@ export function rider(scene){
      const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
      // Tip stays at contact. Aim into the local normal so the palm and cuff
      // stay clear of the concave part of the barrel even near the apex.
-     const aim=V(.578+.08*(1-reach)-1.14*slope,-1.05+.13*s.handY,-1.21).normalize()
-     const across=V(slope,1,0)
+     const aim=V(.38+.075*(1-reach)+.19*slope,.543+.12*s.handY+.096*rhythm,-1).normalize()
+     const across=V(slope+.45,1,-.065+.048*rhythm)
      across.addScaledVector(aim,-aim.dot(across)).normalize()
      const back=aim.clone().negate(),normal=back.clone().cross(across)
      const extend=clamp(reach/.48)
@@ -360,14 +326,14 @@ export function rider(scene){
      const rot=new T.Quaternion().setFromEuler(new T.Euler(-.33+.14*lean,i?-1.83+low*.71:.64-.35*lean,i?-.36:.32))
      if(i)rot.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,normal,back)),stretch)
      hand.quaternion.copy(rot)
-     arm.hand.flex(.61-.58*stretch+.12*rhythm,stretch+.26*spin)
+     arm.hand.flex((i?.523:.695)-.36*stretch+.081*rhythm,stretch+.26*spin,0,s.t*4.8+sign)
      if(pov){
        // The head camera is set back to show the nose. Keep both forearms below the sight line.
        const loose=V(x+.43+.09*portrait,base+.14+.031*lean,.15)
        if(i)palm=mix(loose,guide,stretch)
        else {
-         palm.set(x-.869+.14*lean-.084*low,face.y-.539+.103*lean+.036*rhythm-.171*spin,-.43+.079*shift)
-         hand.rotation.set(-.17+.069*rhythm+.15*lean,-.263-.16*lean,-.42+.15*lean)
+         palm.set(x-.775+.09*lean-.089*low,face.y-.484+.093*lean+.035*rhythm-.15*spin,-.363+.079*shift)
+         hand.rotation.set(-.006+.091*rhythm+.142*lean,-.514-.126*lean,-.755+.14*lean)
        }
      }
      if(grip>0){
@@ -381,25 +347,27 @@ export function rider(scene){
          palm.y+=.42*grip;palm.x-=.06*grip
        }
      }
-     const wrist=palm.clone().add(V(0,0,.051).applyQuaternion(hand.quaternion))
+     const wrist=palm.clone().add(V(0,0,.048).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V(.09*sign,-.44,.99+.44*swing),.315,.29)
-     if(pov&&i&&stretch>0)elbow.lerp(V(x+.642-.145*portrait,base+.732,.088+.235*portrait),stretch)
-     if(pov&&i&&grip>0)elbow.lerp(V(x+.54,base+.385,-.035+.10*portrait),grip)
+     if(pov&&i&&stretch>0)elbow.lerp(V(Math.min(1.447,x+.66-.09*portrait),base+.529,.244+.22*portrait),stretch)
+     if(pov&&i&&grip>0)elbow.lerp(V(x+.547,base+.364,-.049+.10*portrait),grip)
      if(!pov&&i){
        // When water pressure pulls on the hand, lift the elbow away from the rail.
        elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
      }
      arm.group.visible=!pov||!i||reach>.022||grip>0
      arm.shoulder.position.copy(shoulder);arm.elbow.position.copy(elbow)
-     const showElbow=pov&&i===1&&grip>0
-     const socketView=showElbow?V(x+.59,base+.565,.395+.24*portrait):shoulder
+     const showElbow=pov&&i===1
+     // Continue the sleeve out of frame even at the widest head-camera angle.
+     const socketView=showElbow?mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.59,base+.565,.395+.24*portrait),grip):shoulder
      arm.shoulder.visible=!pov
      arm.upper(socketView,elbow).visible=arm.elbow.visible=!pov||showElbow
      arm.lower(elbow,wrist)
-     arm.sleeve(mix(elbow,wrist,.791),mix(elbow,wrist,1.016))
-     arm.trim(mix(elbow,wrist,.815),mix(elbow,wrist,.849))
+     arm.sleeve(mix(elbow,wrist,.835),mix(elbow,wrist,pov&&i?1.004:1.023))
+     arm.trim(mix(elbow,wrist,.85),mix(elbow,wrist,.88))
      hand.position.copy(palm)
+     if(i&&s.touch)arm.hand.graze(s,trace)
    }
    return face
  }

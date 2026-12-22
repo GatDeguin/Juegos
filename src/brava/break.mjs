@@ -24,17 +24,31 @@ export function swell(x,d,t){
 export function rideHeight(s,z=0){
   return floor(s.x)+swell(s.x,s.d-z,s.t)
 }
-export function lipPoint(w,d,t,detail=1){
+// Water rolls forward in packets. The front of each packet pitches first,
+// then thins and falls. The mesh and the spray share the launch profile.
+export function crest(w,d,t,detail=1){
   const [x,y]=section(w,2)
-  const curl=w.curl
-  // Long creases travel down the face. Wind breaks up their tips near the opening.
-  const drift=d*.91-t*.83
-  const gust=Math.sin(1.72*drift+.5*Math.sin(.92*d))
-  const fingers=.059*Math.sin(5.3*d-3.6*t)+.019*Math.sin(11.7*d+1.85*t)
-  const ripple=detail*(1-.74*w.kick)
-  return [x+ripple*(.108*gust+fingers+.017*Math.cos(16.3*d-t)),
-    y+ripple*(.105*Math.sin(2.46*d-2.8*t)+.045*gust+.86*fingers+.023*Math.cos(17.9*d+2.1*t))
-     -.18*curl*(1-curl)*4]
+  const c=w.curl
+  const drift=d-1.24*t
+  const phase=1.13*drift+.81*Math.sin(.47*d-.61*t)+.37*Math.sin(2.13*drift+.5*t)
+  const peak=Math.sin(phase),front=Math.cos(phase)
+  const pulse=smooth(-.62,1,peak+.22*Math.sin(2.58*d-3.5*t))
+  const wind=.5+.5*Math.sin(.71*d-1.31*t+.68*front)
+  const active=(1-w.kick)*(1-w.kick)
+  const energy=active*(.29+.51*pulse+.20*wind)
+  const throwTime=.09+.14*pulse+.041*front+.077*c
+  const fall=4.905*throwTime*throwTime
+  const ripple=detail*active
+  const fingers=.057*Math.sin(5.3*d-3.6*t)+.023*Math.sin(11.7*d+1.85*t)
+  const roll=active*(.112*peak+.062*front)
+  const reach=active*(.18-1.42*throwTime)+ripple*(fingers+.018*Math.cos(16.3*d-t))
+  const sag=active*(.076+roll-fall-.52*c*(1-c))+
+    ripple*(.084*Math.sin(2.46*d-2.8*t)+.87*fingers+.023*Math.cos(17.9*d+2.1*t))
+  return {x:x+reach,y:y+sag,reach,sag,roll,energy,wind,curl:c}
+}
+export function lipPoint(w,d,t,detail=1){
+  const q=crest(w,d,t,detail)
+  return [q.x,q.y]
 }
 export function boardMotion(s){
   const water=rideHeight(s),flying=smooth(0,1.17,s.air)

@@ -1,0 +1,181 @@
+{
+  "name": "BRAVA",
+  "version": 3,
+  "units": "m",
+  "root": "Brava",
+  "axis": "Z",
+  "origin_height": 0.16,
+  "tolerance": 0.0007,
+  "conventions": "Right hand, in metres, game coordinates +Y dorsal, fingers point down -Z, thumb toward negative X. Posed in game by existing skeleton. One section, skin of palm only, joining existing digit geometry.",
+  "bounds": {
+    "min": [
+      -0.055,
+      -0.032,
+      -0.059
+    ],
+    "max": [
+      0.05,
+      0.027,
+      0.065
+    ]
+  },
+  "stations": {
+    "wrist": 0.048,
+    "mcp": -0.039
+  },
+  "views": {
+    "dorsal": {
+      "dir": [
+        0,
+        1,
+        0
+      ]
+    },
+    "volar": {
+      "dir": [
+        0,
+        -1,
+        0
+      ]
+    }
+  },
+  "parts": {
+    "10_palm": {
+      "what": "Organic palm with 4 raised metacarpals, thenar and hypothenar pads and 3 short tapered interdigital webs, natural progression from narrowed wrist. Soft curvature and continuous skin.",
+      "envelope": {
+        "min": [
+          -0.055,
+          -0.032,
+          -0.059
+        ],
+        "max": [
+          0.05,
+          0.027,
+          0.065
+        ]
+      },
+      "attaches_to": [],
+      "items": [
+        {
+          "id": "palm",
+          "rows_xradius_ydepth_z": [
+            [
+              0.012,
+              0.011,
+              0.061
+            ],
+            [
+              0.027,
+              0.019,
+              0.054
+            ],
+            [
+              0.032,
+              0.021,
+              0.042
+            ],
+            [
+              0.04,
+              0.022,
+              0.023
+            ],
+            [
+              0.044,
+              0.021,
+              0.006
+            ],
+            [
+              0.046,
+              0.018,
+              -0.009
+            ],
+            [
+              0.046,
+              0.014,
+              -0.024
+            ],
+            [
+              0.044,
+              0.011,
+              -0.035
+            ],
+            [
+              0.042,
+              0.006,
+              -0.041
+            ],
+            [
+              0.04,
+              0.0015,
+              -0.043
+            ]
+          ],
+          "outer_z_shift": 0.007,
+          "dorsal_tendon_relief": 0.00115,
+          "arch": 0.003,
+          "thenar_center": [
+            -0.024,
+            -0.016,
+            0.009
+          ],
+          "thenar_radii": [
+            0.022,
+            0.013,
+            0.033
+          ],
+          "hypothenar_center": [
+            0.027,
+            -0.013,
+            0.006
+          ],
+          "hypothenar_radii": [
+            0.014,
+            0.011,
+            0.03
+          ]
+        },
+        {
+          "id": "webs",
+          "x": [
+            -0.022,
+            0,
+            0.022
+          ],
+          "start_z": -0.028,
+          "end_z": [
+            -0.051,
+            -0.052,
+            -0.045
+          ],
+          "radius_x": 0.0095,
+          "depth_y": 0.0064,
+          "skin_weights": "wrist at start, up to 92% shared adjacent mcp at end, interpolation by x."
+        },
+        {
+          "id": "knuckles",
+          "mcp_x": [
+            -0.033,
+            -0.011,
+            0.011,
+            0.033
+          ],
+          "mcp_z": [
+            -0.036,
+            -0.042,
+            -0.036,
+            -0.03
+          ],
+          "dorsal_center_y": 0.006,
+          "relief_radius_y": 0.006,
+          "radius_x": 0.0093,
+          "radius_z": 0.012
+        }
+      ]
+    }
+  },
+  "interfaces": {
+    "asset": "out/palm.json. Single object triangulated <=3800 vertices smooth skin. Vertex rows [x,y,z,tone,warm,wrist,mcp0,mcp1,mcp2,mcp3,thumb] in metres, weights sum to 1. JSON {vertices: rows,faces: [[i,j,k],...]}, outward winding, round positions 6 decimals.",
+    "existing": "The four finger roots lie at mcp_x,0,mcp_z. Finger radii 0.0107, 0.011, 0.010, 0.0092 m. Finger lengths 0.092, 0.101, 0.093, 0.078 m. Thumb root at [-0.027,-0.004,0.028] with radius 0.014 m. Cuff at z=0.048 m. See src/brava/hands.js for the full articulation.",
+    "cap": "The existing game rig will cap each of the five proximal 16-vertex rings (14 triangles), to avoid an exposed root during full thumb opposition."
+  }
+}
