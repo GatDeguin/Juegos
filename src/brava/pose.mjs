@@ -1,21 +1,27 @@
 import {clamp,mix} from './surf.mjs'
-export function measure(p){
+export function measure(p,{seated=false,southpaw=false}={}){
   const ok=k=>p?.[k]&&(p[k].visibility??1)>.46&&p[k].x>0&&p[k].x<1&&p[k].y>0&&p[k].y<1
-  if(![11,12,23,24,25,26].every(ok))return null
+  if(![11,12,23,24].every(ok)||!seated&&(!ok(25)||!ok(26)))return null
   const mid=(i,key='y')=>(p[i][key]+p[i+1][key])*.5
   const hip=mid(23),shoulder=mid(11),size=hip-shoulder
   const width=Math.abs(p[11].x-p[12].x)
   if(size<.06||width<.045)return null
-  const wrist=ok(16)?p[16]:null
-  const left=ok(15)?(p[11].y-p[15].y)/size:null
-  return {left,hip,shoulder,width,size,legs:mid(25)-hip,tilt:(p[12].y-p[11].y)/width,
+  const active=southpaw?15:16,other=31-active
+  const wrist=ok(active)?p[active]:null
+  const left=ok(other)?(p[other-4].y-p[other].y)/size:null
+  return {left,hip,shoulder,width,size,legs:seated?0:mid(25)-hip,tilt:(p[12].y-p[11].y)/width,
     center:1-mid(11,'x'),elevation:wrist?clamp((shoulder-wrist.y)/size+.26,-1,1):0,
-    arm:wrist?(p[12].x-wrist.x)/width:0}
+    arm:wrist?(p[active-4].x-wrist.x)*(southpaw?-1:1)/width:0}
 }
 export class Pose{
-  constructor(){this.at=-Infinity;this.base=null;this.progress=0;this.out={low:0,turn:0,reach:0,handY:0}}
+  constructor(){this.reset()}
+  reset(){
+    this.at=-Infinity;this.base=null;this.progress=0;this.sum=null
+    this.hold=null;this.latched=false;this.recovering=false
+    this.out={low:0,turn:0,reach:0,handY:0}
+  }
   feed(m,now){
-    if(!m)return
+    if(!m){this.hold=null;return}
     const gap=now-this.at
     this.at=now
     if(!this.base){
@@ -31,10 +37,12 @@ export class Pose{
       }
       return
     }
+    // One late result after a stall is not yet a live video stream.
+    this.recovering=gap>180
     const b=this.base, k=1-Math.exp(-clamp(gap,10,130)/64)
     const sway=(m.center-b.center)/b.width
     // Crouching to trail a hand naturally tips one shoulder. Trust lateral shift more.
-    const drop=(.6*(m.hip-b.hip)+.24*(m.shoulder-b.shoulder)+.16*(b.legs-m.legs))/b.size
+    const drop=this.seated?1.54*(m.shoulder-b.shoulder)/b.size:(.6*(m.hip-b.hip)+.24*(m.shoulder-b.shoulder)+.16*(b.legs-m.legs))/b.size
     const gain=this.short?1.65:1
     const compression=clamp((drop-.065)*3.1*gain)
     const raw=1.34*sway+mix(1.8,.36,compression)*(m.tilt-b.tilt)
@@ -52,6 +60,6 @@ export class Pose{
   }
   read(now){
     const age=now-this.at, k=clamp((400-age)/220)
-    return {turn:k*this.out.turn,low:k*this.out.low,reach:k*this.out.reach,handY:k*this.out.handY,stale:age>180,lost:age>1000}
+    return {turn:k*this.out.turn,low:k*this.out.low,reach:k*this.out.reach,handY:k*this.out.handY,stale:this.recovering||age>180,lost:age>1000}
   }
 }

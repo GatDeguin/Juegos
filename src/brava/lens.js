@@ -22,9 +22,9 @@ export function lens(renderer){
      vec3 r=fract(vec3(id.xyx)*vec3(.1031,.1899,.1378));
      r+=dot(r,r.yzx+33.33);
      r=fract((r.xxy+r.yzz)*r.zyx);
-     vec2 q=fract(p)-.24-.52*r.xy;
+     vec2 q=fract(p)-.23-.54*r.xy;
      q.y+=t*.11*r.x;
-     q.y*=.86-.2*r.y;
+     q.y*=.97-.37*r.y;
      q.x+=.064*sin(q.y*15.+r.x*38.)*q.y;
      q/=max(.018,.168*pow(r.z,4.));
      float k=(1.-smoothstep(.32,1.,dot(q,q)))*smoothstep(.43,.89,r.z);
@@ -54,7 +54,7 @@ export function lens(renderer){
      if(drops.z>.0){
        vec3 blur=texture2D(photo,uv+o).rgb+texture2D(photo,uv-o).rgb;
        c=mix(c,blur*.5,.68*drops.z);
-       c+=.17*drops.z+.21*drops.y;
+       c+=.056*drops.z+.18*drops.y-.081*drops.x;
      }
      vec2 ray=(p-sun)*aspect;
      c+=vec3(.132,.059,.018)*exp(-dot(ray,ray)*26.);
@@ -81,7 +81,7 @@ export function lens(renderer){
      uniforms.photo.value=copy
      uniforms.texel.value.set(1/width,1/height)
    }
-   const spray=clamp(.75*smooth(.3,.92,Math.abs(s.lean))+s.splash)
+   const spray=clamp(.38*smooth(.3,.92,Math.abs(s.lean))+.73*s.splash)
    const touch=pov?s.lensWet:0
    uniforms.water.value.set(reduced?0:spray,reduced?0:touch,1.65*(1.-Math.exp(-.56*s.runoff)))
    light.set(-.28,.022,-1).multiplyScalar(160).add(view.position).project(view)

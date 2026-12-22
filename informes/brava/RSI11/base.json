@@ -1,0 +1,64 @@
+{
+  "system": {
+    "loadMs": 657.8000000715256,
+    "firstDraw": 3523.5999999046326,
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+    "gpu": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Ti (0x00002489) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "resolution": [
+      1280,
+      720
+    ],
+    "profile": "auto"
+  },
+  "passes": [
+    {
+      "durationMs": 20000.9,
+      "frames": 1199,
+      "fps": 59.95,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "onePercentLow": 54.3,
+      "maxMs": 33.3,
+      "over25": 1,
+      "missed60HzSlots": 1,
+      "submission95": 11.6,
+      "taskBusyPct": 55.75,
+      "heapMiB": 53.2,
+      "machineGpuPct": 27
+    },
+    {
+      "durationMs": 20001,
+      "frames": 1194,
+      "fps": 59.7,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "onePercentLow": 39.62,
+      "maxMs": 83.3,
+      "over25": 3,
+      "missed60HzSlots": 6,
+      "submission95": 11.3,
+      "taskBusyPct": 52.09,
+      "heapMiB": 42.8,
+      "machineGpuPct": 33
+    },
+    {
+      "durationMs": 20000.9,
+      "frames": 1194,
+      "fps": 59.7,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.9,
+      "onePercentLow": 39.63,
+      "maxMs": 33.4,
+      "over25": 6,
+      "missed60HzSlots": 6,
+      "submission95": 12,
+      "taskBusyPct": 53.06,
+      "heapMiB": 35.1,
+      "machineGpuPct": 29
+    }
+  ],
+  "issues": []
+}

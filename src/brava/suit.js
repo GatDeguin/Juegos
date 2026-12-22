@@ -98,8 +98,8 @@ export function suit(parent,mat){
      float crease=sin(21.*seam-42.*h+4.*sin(16.*seam+8.*h));
      float tension=exp(-51.*(h-.64)*(h-.64))+.7*flex;
      float wet=sin(seam*108.+h*32.)*cos(h*26.+2.*crease);
-     normal=normalize(normal+vec3(.071,.11,.063)*fold+vec3(.023,-.058,.02)*stitch
-       +vec3(.75,-1.,.41)*(.053*crease*tension+.019*wet+.038*tuck-.021*tape));
+     normal=normalize(normal+vec3(.108,.15,.088)*fold+vec3(.023,-.058,.02)*stitch
+       +vec3(.75,-1.,.41)*(.092*crease*tension+.029*wet+.038*tuck-.021*tape));
      #include <normal_fragment_maps>
    `).replace('#include <opaque_fragment>',`
      // Broad, broken reflections on stretched rubber, a duller knee patch.
@@ -169,8 +169,8 @@ export function suit(parent,mat){
          // Reversing the ring traversal compensates for mirroring the leg.
          const column=(sign>0?j+28:52-j)%32
          const [x,z]=profile[32*k+column]
-         point.copy(centre).addScaledVector(side,sign*x*(1+.089*tuck+.093*bridge))
-         point.addScaledVector(back,z*(1+(z>0?-.23:.12)*tuck+.072*bridge))
+         point.copy(centre).addScaledVector(side,sign*x*(1+.089*tuck+.157*bridge))
+         point.addScaledVector(back,z*(1+(z>0?-.23:.12)*tuck+.12*bridge))
          if(blend>0){
            edge.fromBufferAttribute(pos,joinRing[j]).addScaledVector(down,t*.32)
            point.lerp(edge,blend*.47)
@@ -234,12 +234,12 @@ export function sleeve(parent,material){
      else p.lerpVectors(elbow,wrist,t-1)
      const flex=Math.exp(-51*(t-1)**2)*bend
      if(t>.74&&t<1.26){
-       const soften=.015*(1-Math.abs(t-1)/.26)**2
+       const soften=.022*(1-Math.abs(t-1)/.26)**2
        p.addScaledVector(upper,-soften).addScaledVector(lower,soften)
      }
      for(let j=0;j<count;j++){
        const [x,z]=circle[j]
-       const R=r*(1+.038*x+.032*z*x+.031*flex*(x*x-.5))
+       const R=r*(1+.038*x+.032*z*x+.041*flex*(x*x-.5)+.027*flex*Math.sin(64*t+2*x))
        const at=k*count+j
        pos.setXYZ(at,p.x+R*(x*out.x+z*point.x),p.y+R*(x*out.y+z*point.y),p.z+R*(x*out.z+z*point.z))
      }

@@ -8,6 +8,7 @@ import {shape,floor,toe,contact,smooth} from './surf.mjs'
 
 const skyFn=`
 uniform sampler2D sky;
+uniform float storm;
 vec3 skyline(vec3 d){
  float az=atan(d.x,-d.z);
  vec2 uv=vec2(.538+.61*az,.121+1.525*asin(clamp(d.y,-.999,.999)));
@@ -15,7 +16,10 @@ vec3 skyline(vec3 d){
  float over=max(.0,uv.x-1.);
  uv.x-=over*1.58;
  uv.y+=over*(.065+.12*sin(az*4.));
- return texture2D(sky,clamp(uv,.002,.998)).rgb;
+ vec3 c=texture2D(sky,clamp(uv,.002,.998)).rgb;
+ float y=dot(c,vec3(.23,.59,.18));
+ vec3 cloud=mix(vec3(.026,.084,.17),vec3(.75,.89,.96),pow(y,1.37));
+ return mix(c,cloud*(.97-.26*smoothstep(.05,.36,d.y)),storm);
 }`
 // Store the cross section once. The GPU evaluates the short waves and their
 // centred differences. All collision and lip coordinates still come from JS.
@@ -95,10 +99,15 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
    float across=abs(q.x)-hull.x;
    float mask=(1.-smoothstep(.012,.24,across))*(1.-smoothstep(.99,1.23,abs(q.z)));
    float bottom=hull.y-.023+.028*smoothstep(-.16,.016,across);
-   float cushion=(.023+.033*board.w)*exp(-85.*(across-.077)*(across-.077));
+   // Backwash crosses the loaded rail in pulses and runs over the tail.
+   float surge=.5+.5*sin(7.*travel-2.8*time+6.*x+sin(13.*x));
+   float runup=smoothstep(.23,.94,q.z)*(.013+.046*surge+.019*board.w);
+   bottom+=runup*smoothstep(-.112,-.013,across);
+   float chopRail=.016*sin(18.*z+4.1*travel)*sin(12.*x-4.*time);
+   float cushion=(.028+.047*board.w+chopRail)*exp(-85.*(across-.077)*(across-.077));
    float lift=bottom+cushion-q.y;
-   float wet=1.-smoothstep(.015,.081,lift);
-   y+=mask*wet*board.z*clamp(lift,-.235,.034)/max(.72,boardSpace[1].y);
+   float wet=1.-smoothstep(.015,.081,lift-runup);
+   y+=mask*wet*board.z*clamp(lift,-.235,.047+runup)/max(.72,boardSpace[1].y);
  }
  return vec3(x,y,z);
 }
@@ -161,7 +170,7 @@ float sat(float f){return clamp(f,0.,1.);}
 void main(){
  vec3 eye=normalize(cameraPosition-wp);
  float dist=length(cameraPosition-wp);
- float rise=smoothstep(.82,4.1,u.y)*smoothstep(.09,.84,deep);
+ float rise=smoothstep(.37,4.25,u.y)*smoothstep(.09,.84,deep);
  float arch=fold*(1.-smoothstep(.5,5.,-wp.z));
  float lip=smoothstep(4.93,6.14,u.y)*smoothstep(.12,.88,deep);
  float outside=1.-smoothstep(-12.,-.45,u.y);
@@ -179,11 +188,12 @@ void main(){
  vec3 fine=texture2D(field,ribbon*vec2(1.75,1.03)).rgb-.5;
  vec3 micro=texture2D(field,ribbon*3.65+fine.xy*.09+vec2(.0,.45)*time).rgb-.5;
  vec3 noise=a*.45+b*.6+fine*.4+micro*.18;
+ rise=smoothstep(.37,4.25,u.y+.74*warp.x+.52*noise.y)*smoothstep(.09,.84,deep);
  // Use a continuous surface normal. The small ripples stretch out on the steep face.
  vec3 N=normalize(faceNormal);
  if(dot(N,eye)<0.)N=-N;
  vec3 tangent=normalize(cross(vec3(.001,.0,1.),N));
- float chop=.226+.071*outside+.215*lip;
+ float chop=.226+.071*outside+.215*lip+.12*storm;
  vec2 d=vec2(u.x*.82+.022*time,u.y*1.22-.20*time);
  vec3 rill=texture2D(field,d+warp*.052).rgb-.5;
  vec3 swelllets=texture2D(field,d*vec2(2.37,1.66)+noise.xy*.05).rgb-.5;
@@ -282,7 +292,7 @@ void main(){
  env=mix(under,env,smoothstep(-.17,.01,reflected.y));
  env=mix(env,under,cover*.77+arch*.13);
  water=mix(water,env,(.115+fres*.74)*(.99-.29*arch));
- water+=vec3(1.,.787,.49)*spec*sunlight;
+ water+=mix(vec3(1.,.787,.49),vec3(.57,.69,.78),storm)*spec*sunlight;
  // Thin, aerated walls transmit skylight through two refracting faces.
  // The outer interface carries a different slope from the inner one.
  vec3 wetRay=refract(-eye,N,1./1.333);
@@ -376,19 +386,21 @@ void main(){
    float edge=abs(local.x)-hull.x;
    float gap=hull.y-local.y;
    float wet=board.z*(1.-smoothstep(.028,.107,gap));
-   float width=.16+.069*abs(rail.y)+.15*board.w;
+   float load=sat(.37+sign(local.x)*rail.y+.46*board.w);
+   float width=.049+.074*load+.104*board.w+.19*abs(noise.b)+.063*max(.0,local.z);
    float railFoam=1.-smoothstep(.01,width,abs(edge+noise.g*.093));
    railFoam*=smoothstep(-1.,-.26,local.z)*(1.-smoothstep(.89,1.28,local.z));
-   froth+=wet*railFoam*(.27+.99*bubble+.36*abs(rail.y)+.55*board.w);
+   froth+=wet*railFoam*(.15+1.12*bubble+.48*load+.45*board.w);
+   froth+=wet*smoothstep(.49,.94,local.z)*(1.-smoothstep(.03,.17,abs(edge)))*(.4+.76*bubble+.8*board.w);
    shadow=(1.-smoothstep(-.08,.21,edge))*(1.-smoothstep(.92,1.16,abs(local.z)));
    shadow*=1.-smoothstep(.023,.36,abs(gap));
  }
  froth+=wake*(.52+lace+.62*b.x+.33*trail.w);
  float age=wp.z-trace.z;
  float off=abs(wp.y-trace.y-.055*age+noise.x*.066);
- float trail=trace.w*smoothstep(-.01,.055,age)*(1.-smoothstep(.12,1.17,age));
- trail*=1.-smoothstep(.006,.022+.075*max(0.,age),off);
- froth+=trail*(.39+lace*.8)*(1.-smoothstep(.15,.46,abs(wp.x-trace.x)));
+ float trail=trace.w*smoothstep(-.01,.055,age)*(1.-smoothstep(.12,1.4,age));
+ trail*=1.-smoothstep(.006,.041+.083*max(0.,age),off);
+ froth+=trail*(.74+lace*.97)*(1.-smoothstep(.15,.46,abs(wp.x-trace.x)));
  // Intersect the moving reflection with the disturbed local water surface.
  if(abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
    vec4 p=reflectionMatrix*vec4(wp,1.);
@@ -447,6 +459,7 @@ void main(){
  float mist=rise*(.083+.179*lip+.12*curtain)*smoothstep(2.,11.,dist);
  water=mix(water,vec3(.71,.80,.79),mist*(.82+vein.y));
  water=mix(water,vec3(.595,.627,.61),haze*.63);
+ water=mix(water,mix(water,vec3(.76,.86,1.)*dot(water,vec3(.23,.64,.13)),.38),storm);
  // Soft shoulder before the 8-bit display buffer. Retain colour in the thin
  // backlit sheet instead of clipping all the green and blue detail to white.
  vec3 peak=max(water-.72,vec3(0.));
@@ -479,7 +492,7 @@ function makeField(){
 export function ocean(scene,mirror,key){
  const loader=new T.TextureLoader(),sky=loader.load(skyUrl),foam=loader.load(foamUrl)
  foam.wrapS=foam.wrapT=T.RepeatWrapping;foam.anisotropy=2
- const uniforms={sky:{value:sky},foam:{value:foam},windField:{value:windSlopes()},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
+ const uniforms={storm:{value:0},sky:{value:sky},foam:{value:foam},windField:{value:windSlopes()},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
  uniforms.boardSpace={value:new T.Matrix4()}
  uniforms.sunDepth={value:null}
  uniforms.lightSpace={value:key.shadow.matrix}
@@ -538,6 +551,7 @@ export function ocean(scene,mirror,key){
    poseMatrix(s,uniforms.boardSpace.value).invert()
    uniforms.time.value=s.t;uniforms.board.value.set(s.x,s.heading,1-smooth(.012,.165,s.air),s.splash)
    uniforms.rail.value.set(boardMotion(s).yaw,s.lean)
+   uniforms.storm.value=+!!s.wind
    uniforms.trace.value.set(hand.x,hand.y,hand.z,+s.touch)
    const t=s.t
    for(let k=0;k<nz;k++){
@@ -568,7 +582,7 @@ export function ocean(scene,mirror,key){
      // into open water. The aerial and the barrel see opposite sides of it.
      const j=(k*nx+155)*4,edge=cells[j],height=cells[j+1]
      const thickness=(.043+.195*lip.energy)*(.32+.68*w.reef.height)*(1-.74*w.curl)
-     const roll=thickness*(1-w.kick)
+     const roll=thickness*(1-.44*w.kick)
      const apexX=Math.max(edge+.52,2.46-1.58*w.curl+.21*lip.roll)
      const apexY=Math.max(height+1.17*thickness,cells[j-48+1]+.13*w.reef.height-.74*w.kick,cells[j-76+1]+.23*w.reef.height-.82*w.kick)+roll*.6
      for(let i=1;i<=24;i++){

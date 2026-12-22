@@ -2,17 +2,17 @@ import {spindrift} from './spindrift.js'
 import {curtain} from './curtain.js'
 import * as T from 'three'
 import {shape,contact,clamp,smooth,dt} from './surf.mjs'
-import {railSpray} from './planing.mjs'
-import {crest,reef} from './break.mjs'
+import {railSpray,poseMatrix} from './planing.mjs'
+import {crest,reef,rideHeight} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
 export function spray(scene,foam,field){
- const n=18200
- const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array(n*3),3),info=new T.BufferAttribute(new Float32Array(n*4),4)
+ const n=18200,burst=2600
+ const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array((n+burst)*3),3),info=new T.BufferAttribute(new Float32Array((n+burst)*4),4)
  geo.setAttribute('position',p);geo.setAttribute('info',info)
  let seed=18371
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
- const rnd=Float32Array.from({length:n*5},random)
+ const rnd=Float32Array.from({length:(n+burst)*5},random)
  const mat=new T.ShaderMaterial({
    transparent:true,depthWrite:false,uniforms:{resolution:{value:1},foam:{value:foam}},
    vertexShader:`attribute vec4 info; varying vec4 drop;
@@ -47,6 +47,7 @@ export function spray(scene,foam,field){
  // A circular buffer of launch profiles. Key both tick and distance so that a
  // different ride (or an out-of-order seek) cannot borrow another plume.
  const rows=Array.from({length:29},()=>({points:[]}))
+ const dropOrigin=new T.Vector3(),tail=new T.Matrix4()
  const launch=[],rails=railSpray(),particle={},interpolated=[]
  function emissions(s){
    for(let age=0;age<rows.length;age++){
@@ -75,23 +76,60 @@ export function spray(scene,foam,field){
    }
    sheet(s,s.subTick?interpolated:launch[0].points)
    let count=0
+   // A fast wet tail carries a sheet of water off the ramp. Droplets inherit
+   // board speed, slow under drag and fall back through the outgoing lip.
+   const base=s.launch,age=s.t-s.released
+   if(base&&age>=0&&age<1.02){
+     // Drainage is emitted by each historical tail transform, not by the
+     // camera. The heaviest beads keep more horizontal momentum than mist.
+     for(const rail of s.rails){
+       const release=rail.t-s.released
+       if(release<0||release>.57)continue
+       let idx=(n+43*(Math.round(rail.t*60)%22))*5
+       poseMatrix(rail,tail)
+       const t=s.t-rail.t
+       for(let j=0;j<43;j++){
+         const a=rnd[idx++],b=rnd[idx++],c=rnd[idx++],h=rnd[idx++],e=rnd[idx++]
+         dropOrigin.set((a-.5)*.36,-.01,.58+.397*b).applyMatrix4(tail)
+         const z=dropOrigin.z+s.d-rail.d-t*base.speed*(.45+.46*c)
+         const x=dropOrigin.x+t*(rail.dx+.79*(a-.81))
+         const y=dropOrigin.y+t*(rail.up*.74-.34-2.21*h-4.905*t)
+         const k=(1-smooth(.04,.33,t))*(1-smooth(.02,.57,release))*smooth(.01,.047,t)
+         p.setXYZ(count,x,y,z)
+         info.setXYZW(count,1.35+4.3*e,k*1.17,.38+.34*h,e);count++
+       }
+     }
+     const y0=rideHeight({...s,x:base.x,t:s.released,d:base.d})
+     for(let j=(n+960)*5;j<rnd.length;j+=5){
+       const a=rnd[j],b=rnd[j+1],c=rnd[j+2],h=rnd[j+3],e=rnd[j+4]
+       const speed=.34+.64*a,retained=speed*age/(1+.42*age)
+       const spread=(b-.52)*(1.2+.81*c)
+       const x=base.x+.33*(b-.5)+age*(spread+.74*base.dx+(s.wind?-.92:.12))
+       const z=s.d-base.d+.31+.68*c-base.speed*retained
+       const y=y0+.046+.075*h+age*(1.69+3.29*a+.81*(e-.5)-4.905*age)
+       const k=smooth(0,.074,age)*(1-smooth(.23,.93,age))*smooth(.01,.31,y)
+       if(k<.005||z>4.4)continue
+       const foam=h>.78
+       p.setXYZ(count,x,y,z);info.setXYZW(count,foam?25+74*c:1.14+3.85*h,k*(foam?.46:.94),.14+.51*b,e);count++
+     }
+   }
    for(let j=0;j<n;j++){
      const k=j*5,a=rnd[k],b=rnd[k+1],c=rnd[k+2],d=rnd[k+3],e=rnd[k+4]
      let x,y,z,r,opacity,warm
      if(j<5800){
        if(!rails.sample(s,j%2,a,b,c,d,particle))continue
        x=particle.x;y=particle.y;z=particle.z
-       r=e<.77?1.1+3.45*d:27+69*d
-       opacity=(e<.77?.98:.67)*particle.strength
+       r=e<.77?1.1+2.82*d:24+71*d
+       opacity=(e<.77?.81:.58)*particle.strength
        warm=j%2?.15:.58
      }else if(j<6500){
        if(!s.touch)continue
        const age=(s.t*(5.4+d)+a)%1
        z=hit.z+age*1.17
-       x=hit.x-.011-age*(.058+.45*c)
-       y=hit.y-.01+age*(.53*b-.35*age)
-       r=e<.81?.91+d*3:6+d*12
-       opacity=(1-age)*(e<.81?.94:.45);warm=.46
+       x=hit.x-.009-age*(.037+.33*c)
+       y=hit.y-.012+age*(.98*b-.58*age)+.032*(c-.5)
+       r=e<.68?.71+d*2.06:8+d*19
+       opacity=(1-age)*(e<.68?.82:.38);warm=.46
      }else{
        // Concentrate the finest spray in the nearest six metres of the breaking lip.
        const length=j<13700?7.5:25
@@ -110,7 +148,7 @@ export function spray(scene,foam,field){
        const impact=start.power+(end.power-start.power)*f
        const vx=(c-.72)*(2.25+1.21*q.energy)+.16*fall+impact*(1.58+2.74*c)
        const vy=(.36+3.35*e)*(.59+.67*q.energy)-fall*(2.83+q.wind)+impact*(4.67+1.59*e)
-       const wind=(1.19+2.61*q.wind)*(1-.79*fall)
+       const wind=(1.19+2.61*q.wind)*(1-.79*fall)-(s.wind?4.8:0)
        x=x0+(.095+.23*impact)*(c-.5)+vx*age+wind*age*age
        // Spray in the folding section carries some of the lip’s forward speed.
        z-=age*fall*(4.3+1.34*d)*(1-.78*impact)
@@ -126,6 +164,10 @@ export function spray(scene,foam,field){
      if(j<6500&&opacity<.006)continue
      p.setXYZ(count,x,y,z);info.setXYZW(count,r,opacity,warm,d);count++
    }
-   geo.setDrawRange(0,count);p.needsUpdate=info.needsUpdate=true
+   geo.setDrawRange(0,count)
+   // Avoid uploading unused storage on frames without airborne spray.
+   p.clearUpdateRanges();info.clearUpdateRanges()
+   p.addUpdateRange(0,count*3);info.addUpdateRange(0,count*4)
+   p.needsUpdate=info.needsUpdate=true
  }
 }

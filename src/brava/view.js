@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {shutter} from './exposure.js'
+import {gulls} from './gulls.js'
 import {lens} from './lens.js'
 import {reflection} from './reflection.js'
 import {ocean} from './sea.js'
@@ -30,7 +31,7 @@ export function view(canvas){
  key.shadow.bias=-.00038
  key.shadow.normalBias=.007
  scene.add(key.target)
- const finish=lens(renderer)
+ const finish=lens(renderer),flight=gulls(scene)
  const sun=new T.Vector3(-3,2.47,-6)
  let scale=1,expose
  function resize(){
@@ -52,7 +53,7 @@ export function view(canvas){
    const final=smooth(28,33,s.t)*c
    const trace=contact(s)
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace)
-   water(s,trace);mist(s,pov,canvas,trace)
+   flight(s);water(s,trace);mist(s,pov,canvas,trace)
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)
    const {spin,water:surface}=boardMotion(s)
@@ -70,9 +71,9 @@ export function view(canvas){
    }else{
      const escape=smooth(-.32,-1.75,s.x)*c
      const side=1.27-.28*c+.32*second-.26*final-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape+.135*drift+.065*follow
-     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+.56*s.air-.193*c+.135*second-.117*final+.16*s.load+.048*follow,z)
+     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+(.56-.437*motion)*s.air-.193*c+.135*second-.117*final+.16*s.load+.048*follow,z)
      camera.fov=wide?68:47+1.8*c+2.65*second-1.91*final
-     camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.69*s.air-.12*c,-1.44)
+     camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.674*s.air-.12*c,-1.44)
    }
    if(pov&&s.grip>0){
      // Lower the sightline to the rail, keeping the horizon in the top of the frame.
@@ -91,7 +92,9 @@ export function view(canvas){
    }
    if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    camera.updateProjectionMatrix()
-   light.intensity=1.44-.49*c;key.intensity=4.35-2.61*c
+   light.color.setHex(s.wind?0xabcce4:0xffeee0)
+   key.color.setHex(s.wind?0xd2ecff:0xffc88d)
+   light.intensity=1.44-.49*c;key.intensity=(4.35-2.61*c)*(s.wind?.66:1)
    edge.intensity=1.16-.35*c
    key.target.position.set(s.x,surface+s.air+.61,0)
    key.position.copy(key.target.position).add(sun)

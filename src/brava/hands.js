@@ -141,7 +141,7 @@ export function hand(parent,sign,material){
      float dorsal=smoothstep(.0,8.,mm.y)*(1.-smoothstep(27.,49.,abs(mm.z)));
      float tendril=abs(mm.x+5.+2.3*sin(mm.z*.127)+.078*mm.z);
      float joint=1.-smoothstep(1.,6.,abs(mm.z+35.+4.*cos(.265*mm.x)));
-     outgoingLight*=1.+.036*dorsal*tendons-.043*joint;
+     outgoingLight*=1.+.065*dorsal*tendons-.092*joint;
      outgoingLight*=mix(vec3(1.),vec3(.83,.99,.96),dorsal*(1.-smoothstep(.0,1.29,tendril)));
      outgoingLight+=vec3(.036,.009,.004)*joint;
      vec3 cell=localSurface*359.;
@@ -194,13 +194,13 @@ export function hand(parent,sign,material){
      const wave=(1-grip)*Math.sin(phase+i*1.49)
      const k=clamp(bend+.101*wave+.097*(i-1)*(1-grip),0,1.2)
      root.rotation.x=-.052-k*(.26+.064*i)
-     const spread=mix(.133+.017*fan,.109,grip)
+     const spread=mix(.133+.017*fan,.095+.015*Math.abs(1-i),grip)
      root.rotation.y=((1.5-i)*spread*(1-.63*k)+.022*wave)*sign
      mid.rotation.x=-.1-k*(.65+.054*i)
      tip.rotation.x=-.06-.48*k
      // Lift the knuckle and wrap the outer joints over the rail. Counter-
      // rotate the MCP so the fingertip stays on the same surface.
-     const hook=grip*(.436+.031*i)
+     const hook=grip*(.424+.041*i)
      root.rotation.x+=.588*hook
      mid.rotation.x-=hook
      tip.rotation.x-=.84*hook

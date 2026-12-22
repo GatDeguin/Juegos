@@ -6,6 +6,7 @@ import {rocker,radius} from './planing.mjs'
 import {traction} from './traction.js'
 import {plant} from './stance.js'
 import {suit,sleeve} from './suit.js'
+import {boards} from './session.mjs'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
 const V=(...v)=>new T.Vector3(...v)
@@ -62,9 +63,9 @@ hot.onBeforeCompile=program=>{
    vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
    float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt);
    float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
-   diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.046*pleat;
+   diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.081*pleat;
    float wrinkle=sin(around*11.+line*7.+1.3*pleat)*cos(around*3.-line*16.);
-   normal=normalize(normal+vec3(.6,1.,.32)*(.056*pleat*(.3+2.*flex)+.04*seam+.026*wrinkle)+bead*vec3(drop*2.3,.08));
+   normal=normalize(normal+vec3(.6,1.,.32)*(.084*pleat*(.37+2.45*flex)+.04*seam+.026*wrinkle)+bead*vec3(drop*2.3,.08));
    #include <normal_fragment_maps>
  `).replace('#include <opaque_fragment>', `
    outgoingLight+=vec3(.71,.91,1.)*bead*(.03+.27*smoothstep(.032,.13,drop.y));
@@ -179,8 +180,22 @@ function deck(parent){
  fin.moveTo(-.086,0);fin.quadraticCurveTo(-.057,-.113,.098,-.138)
  fin.bezierCurveTo(.046,-.078,.031,-.016,.077,0);fin.lineTo(-.086,0)
  const foil=new T.ExtrudeGeometry(fin,{depth:.006,bevelEnabled:true,bevelThickness:.002,bevelSize:.002,bevelSegments:2})
+ // Pigmented glass fins, darker at the base with a thin translucent tip.
+ const resin=mat(0x7c9c98,71)
+ const shade=resin.onBeforeCompile
+ resin.customProgramCacheKey=()=>'glass-fin'
+ resin.onBeforeCompile=shader=>{
+   shade(shader)
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+     float taper=smoothstep(.01,.124,-localSurface.y);
+     float fibres=sin(localSurface.x*495.+localSurface.y*385.);
+     outgoingLight*=.27+.64*taper+.055*fibres;
+     outgoingLight+=vec3(.33,.218,.13)*taper*taper;
+     #include <opaque_fragment>
+   `)
+ }
  for(const x of [-1,0,1]){
-   const skeg=add(obj,foil,wax)
+   const skeg=add(obj,foil,resin)
    skeg.position.set(.13*x,-.012,.846-.251*Math.abs(x))
    skeg.rotation.set(0,-Math.PI*.5,.14*x)
  }
@@ -224,6 +239,7 @@ export function rider(scene){
  return (s,pov,portrait,trace)=>{
    const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
    const {x,reach,lean,shift,compress:low,load,swing,grip}=s
+   boardMat.color.setHex(boards[s.board]??boards[0])
    deckContact.value.set(grip*grip,pov?0:1)
    board.position.set(x,base,0);board.rotation.set(pitch,yaw,bank,'YXZ')
    board.updateMatrixWorld()
@@ -277,8 +293,8 @@ export function rider(scene){
      const socket=hip.clone().add(V(.107*Math.cos(pelvis)*sign,-.017,.126*Math.sin(pelvis)*sign))
      // The leading knee tracks the toes. The trailing knee drops inwards
      // to load the back rail. Both directions follow the board's yaw.
-     const pole=V(i?1:.71+.13*shift,i?.229+.08*pump:.119,
-       i?-.106-.219*low-.08*transfer:-.81-.14*shift-.13*drive).applyQuaternion(board.quaternion)
+     const pole=V(i?1:.92+.13*shift,i?.229+.08*pump:.119,
+       i?-.106-.219*low-.08*transfer:-.66-.14*shift-.13*drive).applyQuaternion(board.quaternion)
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
      leg.band(mix(ankle,knee,-.044),mix(ankle,knee,.14))
@@ -330,7 +346,7 @@ export function rider(scene){
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V((.09+.47*grip)*sign,-.44+.24*grip,.99+.44*swing),.315,.29)
      if(pov&&i&&stretch>0)elbow.lerp(V(Math.min(1.447,x+.66-.09*portrait),base+.529,.244+.22*portrait),stretch)
-     if(pov&&i&&grip>0)elbow.lerp(V(x+.547,base+.364,-.049+.10*portrait),grip)
+     if(pov&&i&&grip>0)elbow.lerp(V(x+.601-.064*portrait,base+.236+.024*spin,.099+.18*portrait),grip)
      if(!pov&&i){
        // When water pressure pulls on the hand, lift the elbow away from the rail.
        elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
@@ -338,7 +354,7 @@ export function rider(scene){
      arm.group.visible=!pov||!i||reach>.022||grip>0
      // In the head camera both upper arms leave the field of view.
      const socketView=pov?(i?
-       mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.59,base+.565,.395+.24*portrait),grip):
+       mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.662,base+.504,.416+.24*portrait),grip):
        mix(wrist,elbow,1.57)):shoulder
      arm.pose(socketView,elbow,wrist)
      hand.position.copy(palm)

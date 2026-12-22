@@ -22,6 +22,7 @@ export function openCamera(video,notify,failed){
    try{
      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640}},audio:false})
      if(closed){close();return}
+     stream.getVideoTracks()[0]?.addEventListener("ended",()=>{if(!closed)failed()},{once:true})
      video.srcObject=stream;video.hidden=false;await video.play()
      if(closed)return
      const blob=URL.createObjectURL(new Blob([document.querySelector('#tracker').textContent],{type:'text/javascript'}))
@@ -32,8 +33,9 @@ export function openCamera(video,notify,failed){
        if(data.error){failed(data.error);return}
        if(data.ready){pump();return}
        busy=false
-       const m=measure(data.points)
-       const flip=pose.feed(m,performance.now());notify(pose,m,flip)
+       const m=measure(data.points,pose)
+       // Worker turnaround can exceed the tracking budget. Age from capture.
+       const flip=pose.feed(m,data.time);notify(pose,m,flip)
      }
      worker.postMessage({base:location.href,pack:JSON.parse(document.getElementById('assets').textContent)})
    }catch(e){if(!closed)failed(e)}

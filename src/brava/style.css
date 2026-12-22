@@ -6,7 +6,7 @@ body{margin:0;color:var(--paper);font:550 clamp(16px,1.3vw,24px)/1.43 Archivo,Ar
 canvas,main{position:fixed;inset:0;width:100%;height:100%}
 main{isolation:isolate;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 main:not([data-page=ride],[data-page=replay]){display:flex;align-items:center;padding:5vh 6vw;background:linear-gradient(90deg,#02171cf7,#02171cbe 43%,#02171c22);backdrop-filter:blur(7px)}
-main[data-page=home],main[data-page=cal],main[data-page=guide],main[data-page=error]{background:linear-gradient(90deg,#03111862,transparent 65%),url(./orilla.webp) 72% center /cover no-repeat}
+main[data-page=setup],main[data-page=handoff],main[data-page=ranking],main[data-page=home],main[data-page=cal],main[data-page=guide],main[data-page=error]{background:linear-gradient(90deg,#03111862,transparent 65%),url(./orilla.webp) 72% center /cover no-repeat}
 main:not([data-page=home],[data-page=ride],[data-page=replay])::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,#02171cc9,transparent);backdrop-filter:blur(8px)}
 a,button{color:inherit;appearance:none;cursor:pointer;font:inherit;font-weight:750;display:inline-flex;align-items:center;justify-content:center;gap:.65em;min-height:42px;border:none;background:none;text-decoration:none;padding:.45em .64em;touch-action:manipulation}
 button:hover,a:hover{color:var(--mint)}
@@ -130,3 +130,19 @@ main[data-page=ride] .view{position:absolute;bottom:3.7vh;right:2.4vw}
 @media(max-height:460px){
  #goals:not([hidden]){margin-top:.4em;font-size:10px}
 }
+@media(min-aspect-ratio:1/1){
+ main:not([data-page=home]) .back{left:auto;right:3vw}
+ main[data-page=setup] section{padding-block:2vh}
+}
+.custom{padding:.22em .6em;color:var(--mint);font-size:.94em;text-shadow:0 2px 5px #001}
+.settings,.lineup>div{display:grid;grid-template-columns:1.18fr 1fr .94fr;gap:10px;margin-top:.75em}
+.settings label{font-size:.81em;font-weight:750;min-width:0}
+.settings select,.lineup :is(input,select){width:100%;min-width:0;padding:.58em .45em;border:1px solid #bfdad466;border-radius:.38em;background:#03232ded;color:var(--paper);font:inherit}
+.settings select{display:block;margin-top:.4em;font-size:1.15em}
+.lineup>div{border-left:.38em solid;padding-left:.36em}
+.lineup{margin-top:1.3em}
+:is([data-page=ranking],[data-page=handoff]) h2{overflow-wrap:anywhere}
+#places{padding-inline-start:1.5em}
+#places li:first-child{color:var(--mint)}
+@media(max-width:600px){.lineup>div,.settings{gap:4px;font-size:14px}.custom{font-size:14px}}
+@media(orientation:landscape) and (max-height:620px){.hero{padding-top:3vh}.stack{margin-top:2vh;gap:.08em}.custom{font-size:13px;min-height:30px}h1{font-size:24vh}}

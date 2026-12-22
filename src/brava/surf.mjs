@@ -22,16 +22,17 @@ export function shape(t,z=0){
 // Keep the analytic path for arbitrary positions (contact and bisection).
 function basis(u){
   const q=u-1,a=q*2.74
-  return {q,lip:smooth(.43,1,q),cx:Math.cos(a)-1,sy:Math.sin(a),lift:2.72*q-.64*q**4,fall:q**5}
+  const lip=smooth(.43,1,q)
+  return {q,lip,arc:.54*lip,cx:Math.cos(a)-1,sy:Math.sin(a),lift:2.72*q-.64*q**4,fall:q**5}
 }
 const stations=Array.from({length:81},(_,i)=>basis(i/40))
 export function section(w,u,station=-1){
   const {curl:c,radius:r,h,base,kick}=w
   if(u<=1)return [toe+r*(1+kick*.35)*(1-(1-u)**2),mix(h,base,u)-kick*.25*u]
-  const {q,lip,cx,sy,lift,fall}=stations[station]??basis(u)
+  const {q,lip,arc,cx,sy,lift,fall}=stations[station]??basis(u)
   // A steepening shoulder, a forward-pitching lip, then a falling sheet of water.
   const shoulder=.77*q*q-(1-kick)*((1.25+.36*w.rise)*lip*lip-.87*q*q*(1-lip))
-  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*cx,c)-.54*Math.sin(Math.PI*c)*lip
+  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*cx,c)-arc*(w.cross??Math.sin(Math.PI*c))
   const open=mix(lift*w.rise,-.64*q,kick)
   const crest=1.32*w.rise*sy-(1.61+.18*w.rise)*fall
   const y=base-.25*kick+mix(open,crest,c)+4.47*c*(1-c)*q*q
@@ -60,6 +61,7 @@ export function create(){
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,trim:0,pressure:0,rollLag:0,graze:0,handY:0,near:0,
     grip:0,grabTicks:0,held:false,grabs:0,wake:[],distances:[],rails:[],
     heading:0,compress:0,lean:0,shift:0,swing:0,load:0,heave:0,bounce:0,vertical:0,lensWet:0,runoff:0,
+    cuts:0,cutStart:-1,cutX:0,cutLock:0,cutPower:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
 }
 export function contact(s){
@@ -95,8 +97,9 @@ export function step(s,input={}){
   s.handY=mix(s.handY,clamp(input.handY||0,-1,1),.2)
   if(s.low>.72&&s.air===0&&t-s.released>.48)s.charged=true
   if(s.charged&&s.low<.32){
-    s.charged=false;s.released=t
+    s.charged=false;s.released=t;s.launch=null
     if(ramp(t)>.45&&s.x>-.22){
+      s.launch={d:s.d,x:s.x,dx:s.dx,speed:s.speed}
       s.up=5.4;s.jumps++;s.peak=0;s.held=false;s.grabTicks=0
     }else{s.speed+=1.5;s.pumps++}
   }
@@ -128,7 +131,8 @@ export function step(s,input={}){
   s.bounce=.645*(s.bounce-vertical+s.vertical)-.153*s.heave
   s.heave=clamp(s.heave+s.bounce,-.112,.112)
   s.vertical=vertical
-  const target=s.turn*1.7-.155*s.x
+  const squall=s.wind?.01+.19*(.5+.5*Math.sin(2.2*t+.31*Math.cos(.46*t))):0
+  const target=s.turn*1.7-.155*s.x-squall
   s.dx=mix(s.dx,target,s.air?.014:.087)
   s.x+=s.dx*dt
   if(s.x>1.05){s.x=1.05;s.dx=Math.min(0,s.dx)}
@@ -142,6 +146,20 @@ export function step(s,input={}){
     s.carve+=Math.abs(s.dx)*dt
     if(s.carve>=.79){s.carve=-10;award(s,'Giro',180)}
   }
+  // A cutback requires actual rail travel, a change of edge and recovery.
+  // One award per open face. No farming by wiggling at the boundary.
+  s.cutPower=Math.max(0,s.cutPower-1.8*dt)
+  if(s.cutStart>=0){
+    if(s.air||c>.18||t-s.cutStart>1.52||s.failed)s.cutStart=-1
+    else if(s.turn>.58&&s.dx>.4&&s.cutX-s.x>.42){
+      s.cuts++;s.cutStart=-1;s.cutLock=s.set;s.cutPower=1
+      s.speed+=.84
+      award(s,'Cutback',260)
+    }
+  }else if(s.turn<-.78&&s.dx<-.65&&!s.air&&s.x>-.94&&c<.08&&s.set>s.cutLock){
+    s.cutStart=t;s.cutX=s.x
+  }
+  if(s.cutPower)s.bank-=.078*s.cutPower
   // Follow-through at a fixed rate independent of camera or render FPS.
   const flight=smooth(.04,1.12,s.air)
   s.compress=mix(s.compress,Math.max(s.low,flight*.91),.15)

@@ -41,6 +41,7 @@ export function reef(t,z,d,w){
   const push=onset*(.71*wide-.52*late+.31*group+.14*bore)
   const pocket=w.curl
   w.curl=pocket+pocket*(1-pocket)*push*.64
+  w.cross=Math.sin(Math.PI*w.curl)
   const pitch=w.curl*(1-w.kick)
   const surgeFront=smooth(-.78,-5.8,z)*(1-smooth(-6,-15,z))
   const feather=surgeFront*(1-w.kick)*(1-w.curl)
@@ -101,7 +102,8 @@ export function crest(w,d,t,detail=1){
   const peak=Math.sin(phase),front=Math.cos(phase)
   const pulse=smooth(-.62,1,peak+.22*Math.sin(2.58*d-3.5*t))
   const wind=.5+.5*Math.sin(.71*d-1.31*t+.68*front)
-  const active=(1-w.kick)*(1-w.kick)
+  // As the shoulder flattens, part of the comb keeps peeling past the lip.
+  const active=(1-w.kick)**2+w.kick*(.22+.25*pulse)
   const exposure=1-.89*(w.reef?.open||0)
   const energy=active*(.24+.45*pulse+.16*wind+.38*(w.reef?.spill||0))*exposure*(1-(w.reef?.distant||0))
   const throwTime=.09+.14*pulse+.041*front+.077*c
@@ -114,7 +116,8 @@ export function crest(w,d,t,detail=1){
   const roll=active*(.073*peak+.038*front)*detail
   const spilling=w.reef?.spill||0
   const reach=-.36*spilling+active*(.18-1.42*throwTime)-ripple*jet+peel+ripple*(fingers+.018*Math.cos(16.3*d-t))-(w.reef?.pull||0)
-  const sag=-.59*spilling+active*(.076+roll-fall-.52*c*(1-c))+.48*peel-.86*ripple*jet-(w.reef?.fan||0)+
+  const ridge=w.kick*exposure*(.19+.18*pulse+.11*wind+.092*fallLine)
+  const sag=ridge-.59*spilling+active*(.076+roll-fall-.52*c*(1-c))+.48*peel-.86*ripple*jet-(w.reef?.fan||0)+
     ripple*(.084*Math.sin(2.46*d-2.8*t)+.87*fingers+.023*Math.cos(17.9*d+2.1*t))
   const tip=runout(w,[x+reach,y+sag-(w.reef?.away||0)*.96],2)
   const lip={x:tip[0],y:tip[1],reach,sag,roll,energy,wind,curl:c}

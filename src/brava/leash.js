@@ -52,12 +52,18 @@ export function leash(parent,board){
    side.addScaledVector(kneeDir,-side.dot(kneeDir)).normalize()
    start.addScaledVector(kneeDir,.029).addScaledVector(side,.047)
    end.set(.07,.087,.94)
-   const pull=clamp(s.speed/11)*(1-.8*flying)
+   const pull=clamp(s.speed/11)*(1-.3*flying)
+   // Resolve drag in the water frame even when the board yaws across the lip.
+   const drag=axis.set(.49-.23*Math.sin(3.5*s.t),-.49+.115*s.up,1.45).transformDirection(inverse)
    for(let i=0;i<=segments;i++){
      const t=i/segments
      const shake=.12*Math.sin(.36*s.d+7*t)+.065*Math.cos(t*12-s.t*3)
-     offsets[i].set(.06+.29*s.lean-.43*Math.cos(t*3.9)+shake*pull,
-       -.19-.75*flying+.27*Math.cos(4*t)+.06*shake,.69+.47*pull+.12*Math.cos(5*t)+shake*pull)
+     offsets[i].set(.06+.29*s.lean-.43*Math.cos(t*3.9)+shake*pull-.52*flying*Math.sin(3.86*t+.53*s.t),
+       -.19-.42*flying+.27*Math.cos(4*t)+.06*shake,.69+.47*pull+.12*Math.cos(5*t)+shake*pull)
+     const lift=flying*waves[i]
+     offsets[i].lerp(drag,.67*lift)
+     offsets[i].x-=.24*lift*Math.sin(6.28*t)
+     offsets[i].y+=.24*lift*Math.sin(6.28*t)
    }
    let low=0,high=1.6
    for(let iteration=0;iteration<15;iteration++){
