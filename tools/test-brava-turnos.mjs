@@ -33,6 +33,8 @@ try{
  await click('keyboard');await snap('guia')
  await click('start')
  await p.evaluate(()=>{while(brava.mode==='ride')brava.advance({})})
+ assert.equal(await p.evaluate(()=>brava.mode),'spill')
+ await p.waitForSelector('#next')
  assert.equal(await p.evaluate(()=>brava.mode),'fall')
  assert.equal(await p.locator('#retry').count(),0)
  await click('next')

@@ -6,6 +6,8 @@ import {lens} from './lens.js'
 import {reflection} from './reflection.js'
 import {ocean} from './sea.js'
 import {spray} from './spray.js'
+import {immersion} from './immersion.js'
+import {followFall} from './tumble.js'
 import {rider} from './rider.js'
 import {shotAt} from './director.mjs'
 import {boardMotion} from './break.mjs'
@@ -15,14 +17,16 @@ export function view(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:location.hash==='#qa'})
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(56,1,.024,310)
  const rig=new T.Group();scene.add(rig)
- const surfer=rider(rig)
+ const surfer=rider(rig),pose={}
  const light=new T.HemisphereLight(0xffeee0,0x74e6ee,1.65)
  const key=new T.DirectionalLight(0xffc88d,3.4);key.position.set(-5,2,-5)
  const edge=new T.DirectionalLight(0xe1faff,1.25);edge.position.set(3,6,3)
  scene.add(light,key,edge)
  const mirror=reflection(renderer,scene,rig,[light,key,edge])
  const lighting=illumination()
- const water=ocean(scene,mirror,key,lighting),mist=spray(scene,water.foam,water.field,lighting)
+ const surfaceScene=new T.Group();scene.add(surfaceScene)
+ const water=ocean(surfaceScene,mirror,key,lighting),mist=spray(surfaceScene,water.foam,water.field,lighting)
+ const plunge=immersion(scene,water,lighting)
  const coast={storm:lighting.storm,enclosure:lighting.enclosure,horizonMap:{value:water.sky},
    caustics:{value:water.slopes},driftUV:{value:new T.Vector2()}}
  rig.traverse(obj=>{
@@ -39,8 +43,8 @@ export function view(canvas){
  key.shadow.bias=-.00038
  key.shadow.normalBias=.007
  scene.add(key.target)
- const finish=lens(renderer,lighting),flight=gulls(scene)
- const sun=new T.Vector3(-2.4,1.43,-7.4)
+ const finish=lens(renderer,lighting),flight=gulls(surfaceScene)
+ const sun=new T.Vector3(-2.4,1.43,-7.4),subSun=new T.Vector3(-2,5,-2)
  let scale=1,expose
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
@@ -63,8 +67,8 @@ export function view(canvas){
    coast.driftUV.value.set(.14*s.t,-s.d+.65*s.t)
    lighting.storm.value=+!!s.wind
    const trace=contact(s)
-   const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace)
-   flight(s);water(s,trace);mist(s,pov,canvas,trace)
+   const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace,pose)
+   const {fall}=pose
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)
    const {spin,water:surface}=boardMotion(s)
@@ -102,7 +106,11 @@ export function view(canvas){
      camera.fov+=.81*tracking+1.37*arc
    }
    if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
+   if(fall)followFall(camera,s,fall,pov,reduced,portrait)
    camera.updateProjectionMatrix()
+   const under=plunge(s,camera,canvas.height)
+   surfaceScene.visible=!under
+   if(!under){flight(s);water(s,trace);mist(s,pov,canvas,trace)}
    light.color.setHex(s.wind?0xabcce4:0xffeee0)
    key.color.setHex(s.wind?0xd2ecff:0xffc88d)
    light.intensity=1.26-.53*c
@@ -112,6 +120,14 @@ export function view(canvas){
    edge.intensity=1.67+.21*c
    key.target.position.set(s.x,surface+s.air+.61,0)
    key.position.copy(key.target.position).add(sun)
+   if(under){
+     lighting.enclosure.value=1
+     light.color.setHex(0x61c6df);light.intensity=1.42
+     key.color.setHex(0xaaf4ff);key.intensity=s.wind?2.2:3.64
+     key.target.position.copy(fall.centre)
+     key.position.copy(fall.centre).add(subSun)
+     edge.color.setHex(0x51bfcf)
+   }
    // Reuse the same shadow pass for the mirrored and direct views.
    renderer.shadowMap.autoUpdate=false
    renderer.shadowMap.needsUpdate=true

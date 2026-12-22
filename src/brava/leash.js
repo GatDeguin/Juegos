@@ -31,7 +31,7 @@ export function leash(parent,board){
      const a=i/segments
      const p=points[i].lerpVectors(start,end,a).addScaledVector(offsets[i],waves[i]*length)
      // The cuff and plug are rigid attachments. Only the free span can lift.
-     if(i>0&&i<segments){
+     if(i>0&&i<segments&&!s.origin){
        const edge=Math.max(Math.abs(p.x)-radius(station(p.z)),p.z-1)
        const lift=deckTop(p.x,Math.min(1,p.z))+.009-p.y
        p.y+=Math.max(0,lift)*(1-smooth(.01,.16,edge))

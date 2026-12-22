@@ -1,8 +1,9 @@
+import {tumble,kick,brace} from './tumble.js'
 import {leash} from './leash.js'
 import {boardMotion} from './break.mjs'
 import {hair as wetHair} from './hair.js'
 import {hand} from './hands.js'
-import {rocker,radius} from './planing.mjs'
+import {rocker,radius,poseMatrix} from './planing.mjs'
 import {traction} from './traction.js'
 import {plant} from './stance.js'
 import {suit,sleeve} from './suit.js'
@@ -244,7 +245,8 @@ function hinge(start,end,pole,a,b){
  return start.clone().addScaledVector(axis,along).addScaledVector(pole,bend)
 }
 export function rider(scene){
- const body=new T.Group();scene.add(body)
+ const swimmer=new T.Group();scene.add(swimmer)
+ const body=new T.Group();swimmer.add(body)
  const board=deck(scene);board.name='deck'
  const trunk=suit(body,mat)
  const neck=bone(body,skin,[[0,.076],[1,.07]])
@@ -255,19 +257,23 @@ export function rider(scene){
  ball(head,hair,0,.046,.013,.119,.131,.127)
  const locks=wetHair(head)
  const arms=[],legs=[]
- const cord=leash(body,board)
+ const tether=new T.Group();scene.add(tether)
+ const cord=leash(tether,board)
  body.name='athlete'
  body.userData.stance=legs
  for(const sign of [-1,1]){
-   const arm=new T.Group();scene.add(arm);arm.name=sign>0?'right':'left'
+   const arm=new T.Group();swimmer.add(arm);arm.name=sign>0?'right':'left'
    const fingers=hand(arm,sign,mat);fingers.group.name=sign>0?'touch':'lead'
    arms.push({group:arm,hand:fingers,pose:sleeve(arm,hot)})
    const foot=plant(board,sign,mat)
-   legs.push({foot,
+   legs.push({foot,plant:foot.quaternion.clone(),anchor:foot.position.clone(),
     socket:V(),knee:V(),ankle:V(),
     band:bone(body,sign>0?carbon:rubber,[[0,.033],[.08,.04],[.18,.047],[.28,.048],[.37,.046],[.86,.048],[.94,.05],[1,.04]])})
  }
- return (s,pov,portrait,trace)=>{
+ return (state,pov,portrait,trace,pose)=>{
+   const s=state.origin||state
+   swimmer.position.set(0,0,0);swimmer.quaternion.identity()
+   swimmer.updateMatrixWorld(true)
    const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
    const {x,reach,lean,shift,compress:low,load,swing,grip}=s
    boardMat.color.setHex(boards[s.board]??boards[0])
@@ -319,13 +325,20 @@ export function rider(scene){
    locks.morphTargetInfluences[1]=.71*catchUp-.56*lean+.13*rhythm
    locks.rotation.set(.06*s.heave+.032*spin+.026*load,.027*drive,.031*lean)
    neck(top,face)
-   body.visible=!pov
+   body.visible=tether.visible=!pov
+   const fall=state.origin?tumble(state,swimmer,hip,face):null
+   if(fall){
+     fall.toDeck=poseMatrix(state).invert().multiply(swimmer.matrixWorld)
+     deckContact.value.y*=1-fall.release
+     head.rotation.x-=.32*fall.brace-.55*fall.drag
+   }
    const hit=contact(s)
    for(let i=0;i<2;i++){
      const sign=i*2-1,leg=legs[i],arm=arms[i]
      leg.foot.visible=!pov
-     const ankle=leg.foot.localToWorld(V(0,.067,.049))
+     leg.foot.position.copy(leg.anchor);leg.foot.quaternion.copy(leg.plant)
      const socket=hip.clone().add(V(.107*Math.cos(pelvis)*sign,-.017,.126*Math.sin(pelvis)*sign))
+     const ankle=fall?kick(fall,leg,i,socket,board):leg.foot.localToWorld(V(0,.067,.049))
      // The leading knee tracks the toes. The trailing knee drops inwards
      // to load the back rail. Both directions follow the board's yaw.
      const pole=V(i?1:.92+.13*shift,i?.229+.08*pump:.119,
@@ -333,7 +346,6 @@ export function rider(scene){
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
      leg.band(mix(ankle,knee,-.044),mix(ankle,knee,.14))
-     if(i&&!pov)cord(s,ankle,knee,flying)
      const shoulder=top.clone().add(V(.174*Math.cos(heading)*sign,-.06+.156*tilt*sign,.174*Math.sin(heading)*sign))
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
      const sweep=Math.sin(.74*s.d+.8)*.028
@@ -382,6 +394,7 @@ export function rider(scene){
          palm.y+=.47*grip;palm.x-=.037*grip
        }
      }
+     if(fall)brace(fall,pov,i,portrait,shoulder,palm,arm.hand)
      const wrist=palm.clone().add(V(0,0,.048).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V((.09+.47*grip)*sign,-.44+.24*grip,.99+.44*swing),.315,.29)
@@ -403,16 +416,48 @@ export function rider(scene){
        hand.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(direction,target))
        wrist.set(0,0,.048).applyQuaternion(hand.quaternion).add(palm)
      }
-     arm.group.visible=!pov||!i||reach>.022||grip>0
+     arm.group.visible=!pov||!i||reach>.022||grip>0||fall?.brace>.05
      // In the head camera both upper arms leave the field of view.
      const socketView=pov?(i?
        mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.662,base+.504,.416+.24*portrait),grip):
        mix(wrist,elbow,1.57)):shoulder
+     if(fall&&pov){
+       const sign=i?1:-1
+       const target=fall.head.clone().add(V(.59*sign,-.51,.22))
+       socketView.lerp(swimmer.worldToLocal(target),fall.brace)
+       elbow.lerp(mix(socketView,wrist,.58).add(V(.064*sign,-.073,0)),fall.brace)
+     }
      arm.pose(socketView,elbow,wrist)
      hand.position.copy(palm)
      if(i&&s.touch)arm.hand.graze(s,trace)
    }
    if(!pov)trunk(hip,top,pelvis,heading,tilt,low,legs)
+   if(fall){
+     // Keep the soles with the ankles as the unweighted board springs free.
+     const world=swimmer.matrixWorld.clone().multiply(board.matrixWorld)
+     const next=boardMotion(state)
+     board.position.set(state.x,next.deck,0)
+     board.rotation.set(next.pitch,next.yaw,next.bank,'YXZ')
+     board.updateMatrixWorld()
+     // The leash catches at full extension. Pull the swimmer toward the
+     // plug before solving the loose cord, allowing space for the swivel.
+     const ankle=swimmer.localToWorld(legs[1].ankle.clone())
+     const tension=board.localToWorld(V(.07,.087,.94)).sub(ankle)
+     const pull=tension.length()-1.62
+     if(pull>0){
+       tension.setLength(pull)
+       swimmer.position.add(tension);fall.head.add(tension);fall.centre.add(tension)
+       swimmer.updateMatrixWorld(true)
+       world.premultiply(new T.Matrix4().makeTranslation(tension))
+     }
+     const correction=board.matrixWorld.clone().invert().multiply(world)
+     for(const {foot} of legs)foot.applyMatrix4(correction)
+   }
+   if(!pov){
+     const {ankle,knee}=legs[1]
+     cord(state,swimmer.localToWorld(ankle.clone()),swimmer.localToWorld(knee.clone()),fall?fall.release:flying)
+   }
+   if(pose)pose.fall=fall
    return face
  }
 }

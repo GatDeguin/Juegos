@@ -1,4 +1,4 @@
-import {clamp,tube} from './surf.mjs'
+import {clamp,tube,smooth} from './surf.mjs'
 
 // The live sound and the offline camera reel share this mix. Each emitter has
 // its own noise, position, bandwidth and time constant. No microphone input.
@@ -7,7 +7,9 @@ export function oceanMix(ctx){
  limiter.threshold.value=-10;limiter.knee.value=7;limiter.ratio.value=5
  limiter.attack.value=.005;limiter.release.value=.18
  master.gain.value=0
- master.connect(limiter).connect(ctx.destination)
+ const submerged=ctx.createBiquadFilter()
+ submerged.type='lowpass';submerged.frequency.value=21000
+ master.connect(submerged).connect(limiter).connect(ctx.destination)
  let seed=83441
  function emitter(type,hz,q,pan){
    const waves=ctx.createBuffer(1,24000*7,24000),samples=waves.getChannelData(0)
@@ -65,14 +67,19 @@ export function oceanMix(ctx){
        if(s.splash>prev.splash+.36||s.failed==='Recepción dura'&&prev.air){
          slap(time,.78,.85,-.12);slap(time+.038,1.37,.36,.42)
        }
+       if(s.origin&&s.age>=s.impact&&(prev.age||0)<s.impact){
+         slap(time,.56,1.14,-.16);slap(time+.062,1.74,.47,.23)
+       }
        if(s.cuts>prev.cuts)slap(time,1.73,.26,-.63)
      }
-     prev={tick:s.tick,air:s.air,touch:s.touch,held:s.held,splash:s.splash,cuts:s.cuts}
+     prev={tick:s.tick,age:s.age,air:s.air,touch:s.touch,held:s.held,splash:s.splash,cuts:s.cuts}
      const tubeDepth=tube(s.t),hit=s.splash*s.splash
      const air=clamp(s.air*3.5),speed=clamp(s.speed*.096,.54,1.16)
      const gust=.56+.21*Math.sin(s.d*.39-s.t)+.18*Math.sin(.94*s.d+s.x*1.48-s.t*1.94)
      const level=pov?1.12:1
      const set=(param,v,lag=.062)=>param.setTargetAtTime(v,time,lag)
+     const wet=s.origin?smooth(-.035,.15,s.age-s.impact-(pov?.01:.44)):0
+     set(submerged.frequency,21000-20440*wet,.029)
      if(!playing){set(master.gain,.66,.026);playing=true}
      const takeoff=s.air?Math.exp(-8*Math.max(0,s.t-s.released)):0
      set(spray.gain,.36*takeoff+.49*hit+.18*(s.cutPower||0),.018)
@@ -80,7 +87,7 @@ export function oceanMix(ctx){
      set(spray.pan,.63-.92*hit-.61*air)
      set(body.gain,(1.32+.56*gust+.61*tubeDepth+1.74*hit)*(1-.54*air),.074)
      set(body.filter.frequency,219-66*tubeDepth+190*hit)
-     set(pocket.gain,.21+tubeDepth*(1.04+.68*gust)+.41*hit,.15)
+     set(pocket.gain,.21+tubeDepth*(1.04+.68*gust)+.41*hit+1.16*wet,.15)
      set(pocket.filter.frequency,113+15*gust-21*tubeDepth,.11)
      set(lip.pan,.62-.99*tubeDepth+.08*s.lean,.19)
      set(lip.filter.frequency,936-491*tubeDepth+226*gust,.092)

@@ -205,5 +205,9 @@ export function boardMotion(s){
   const grade=.134*Math.max(0,s.x+1.75)
   const pitch=.057+(chop-grade*Math.sin(yaw))*(1-flying)+s.up*.061*flying*launch+.033*s.load
   const bank=s.bank*.86-.49*spin+.025*Math.sin(s.d*2.1)
-  return {water,flying,spin,pitch,bank,yaw,deck:water+.033+s.air-.029*s.load}
+  const deck=water+.033+s.air-.029*s.load
+  if(!s.origin)return {water,flying,spin,pitch,bank,yaw,deck}
+  const release=smooth(0,.39,s.age),bob=smooth(0,.22,s.age)*Math.sin(s.age*10.4)*Math.exp(-2.63*s.age)
+  return {water,flying,spin,bank,yaw:yaw-.66*release,
+    pitch:pitch+.34*bob,deck:deck+.15*bob+.029*release}
 }

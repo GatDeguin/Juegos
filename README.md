@@ -52,6 +52,8 @@ Al seleccionar la portada con las animaciones activadas, vas a ver un aéreo en 
 
 Probá el primer tubo en **Atardecer** y pulsá **C** para alternar entre POV y tercera persona. Fijate cómo cambia la luz sobre el neopreno al entrar y cómo se abre el agua junto al canto de la tabla al girar. La calidad alta usa iluminación HDR interna en equipos compatibles. Si necesitás más fluidez, elegí **Eco**.
 
+Si perdés el equilibrio, la cámara sigue al surfista al caer al agua. Pulsá **C** para cambiar de vista durante la caída o elegí **Omitir**. Después usá **Ver caída** para revisar el impacto desde ambas cámaras, en pausa o a media velocidad. [Capturas y pruebas de las caídas](informes/brava/CAIDAS.md).
+
 En **Personalizar** elegí de uno a cuatro surfistas, control, tabla y calidad gráfica. **Sudestada** cambia la luz y suma ráfagas que te alejan de la pared. En los turnos, una caída vale cero. Si dos personas igualan en puntos, gana quien haya completado más líneas. La cámara se calibra al comenzar cada turno.
 
 Para lograr una **línea perfecta**, permanecé tres segundos en el tubo, rozá la pared con la mano durante un segundo seguido y aterrizá el aéreo. Podés conseguir tres en una ola.
