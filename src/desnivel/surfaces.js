@@ -54,18 +54,43 @@ const variants={
     roughnessFactor=.89-.19*n.g;
   `,
   wood:`
-    float groove=abs(fract(vMapUv.y*16.)-.5);
-    float board=fract(sin(floor(cityPos.z*5.)*17.27)*313.71);
-    float grain=texture2D(grit,cityPos.xz*vec2(.18,2.71)).b;
-    diffuseColor.rgb*=vec3(.83,.78,.73)*(.47+.46*n.g+.24*grain+.27*board)*(1.-.52*smoothstep(.36,.50,groove));
-    roughnessFactor=.69+.16*n.r+.12*grain;
+    vec2 deck=vMapUv*vec2(4.7,16.);
+    vec2 footprint=max(fwidth(deck),vec2(.0001));
+    float stagger=mod(floor(deck.y+.0001),3.);
+    float u=deck.x+.975*stagger;
+    float board=fract(sin(floor(deck.y)*17.27+floor(u/2.925)*6.649)*313.71);
+    float grain=texture2D(grit,cityPos.xz*vec2(.088,1.37)).g;
+    float row=abs(fract(deck.y)-.5);
+    float end=abs(mod(u+1.4625,2.925)-1.4625);
+    float cut=1.-smoothstep(.0,.014+footprint.x,end);
+    float wear=exp2(-1.03*deck.x*deck.x)*(.26+.74*n.r);
+    float spike=length(vec2(abs(end-.067),.2*row));
+    float resolve=1.-smoothstep(.012,.061,max(footprint.x,.2*footprint.y));
+    float iron=1.-smoothstep(.009,.022,spike);
+    float woodTone=(.36+.36*n.g+.24*grain+.59*board);
+    woodTone=mix(woodTone,.99, smoothstep(.36,.82,footprint.y));
+    diffuseColor.rgb*=vec3(.89,.84,.77)*woodTone*(1.-.38*wear);
+    diffuseColor.rgb*=1.-.64*cut*(1.-smoothstep(.015,.055,footprint.x));
+    diffuseColor.rgb*=1.-.45*smoothstep(.40,.5,row)*(1.-smoothstep(.05,.37,footprint.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.028,.021),iron*resolve);
+    diffuseColor.rgb+=vec3(.074,.062,.058)*resolve*(1.-smoothstep(.004,.009,spike));
+    roughnessFactor=.78+.13*n.r-.29*wear-.39*iron*resolve;
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   tiles:`
-    diffuseColor.rgb*=mix(vec3(.43,.45,.46),vec3(1.15,.95,.89),n.r*.7+n.g*.3);
-    roughnessFactor=.62+.25*n.b;
+    float oxide=.56*n.r+.26*n.g+.18*detail;
+    float runoff=texture2D(grit,vMapUv*vec2(1.7,.12)).g;
+    float patina=smoothstep(.56,.94,oxide*.7+runoff*.3);
+    diffuseColor.rgb*=mix(vec3(.84,.79,.76),vec3(1.33,1.17,1.06),oxide);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(grey),.093);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.114,.078,.038),patina*.51);
+    diffuseColor.rgb*=.78+.22*smoothstep(.0,.072,vMapUv.y);
+    roughnessFactor=.64+.21*n.b+.1*patina;
   `,
   plain:`
+    float paintLine=step(.45,diffuseColor.g)*step(.51,diffuseColor.r)*(1.-step(.145,diffuseColor.b));
+    float scrape=texture2D(grit,cityPos.xz*vec2(1.74,.29)).b;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.093,.076,.054),paintLine*(.07+.62*smoothstep(.59,.78,n.g*.54+scrape*.46)));
     float metal=1.-smoothstep(.04,.18,grey);
     diffuseColor.rgb*=.70+.37*n.r+.24*n.b;
     diffuseColor.rgb+=metal*vec3(.018,.011,.006)*smoothstep(.68,.94,n.b*.63+n.a*.37);
@@ -73,27 +98,66 @@ const variants={
     roughnessFactor=mix(.84,.39,metal)+.17*(n.g-.5);
   `,
   wall:`
-    diffuseColor.rgb*=.82+.26*n.r+.09*n.g;
-    float glass=(1.-smoothstep(.04,.105,grey))*smoothstep(-.012,.038,diffuseColor.b-diffuseColor.r);
-    roughnessFactor=mix(.89,.25,glass);
-    metalnessFactor=glass*.43;
+    vec2 zone=fract(vMapUv*2.);
+    float grime=texture2D(grit,vec2(cityPos.x+cityPos.z,cityPos.y*.16)*.41).g;
+    float coving=smoothstep(.67,.985,zone.y);
+    diffuseColor.rgb*=(.74+.32*n.r+.13*n.g+.10*grime)*(1.-.29*coving*grime);
+    float glass=(1.-smoothstep(.057,.177,grey))*smoothstep(-.016,.027,diffuseColor.b-diffuseColor.r);
+    vec3 reflected=reflect(normalize(cityPos-cameraPosition),inverseTransformDirection(normal,viewMatrix));
+    vec2 pane=floor(zone*vec2(3.,3.));
+    float angle=.5+.15*reflected.x+.04*reflected.z;
+    vec2 at=vec2(angle+.003*pane.x,.44+.41*reflected.y+.004*pane.y);
+    vec3 beyond=texture2D(valley,at).rgb;
+    float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    float sheer=.5+.5*sin(77.*pane.x+11.*pane.y+2.*floor(vMapUv.x*2.));
+    vec3 interior=mix(vec3(.009,.011,.018),vec3(.069,.045,.021),pow(sheer,5.));
+    diffuseColor.rgb=mix(diffuseColor.rgb,interior+.26*diffuseColor.rgb,glass*.84);
+    roughnessFactor=mix(.89,.17,glass);
+    metalnessFactor=glass*.2;
   `
 }
 
-export function surfaces(mats){
+// Oclusión de la rueda sobre la geometría que recibe el contacto. Se aplica
+// a cada huella real, sin un cuadrilátero que pueda cortar las escaleras.
+const shade=`
+  uniform vec3 axleA,axleB;
+  uniform float grounding;
+  float groundShade(vec3 pos){
+    vec3 axis=axleB-axleA;
+    vec3 p=pos-axleA;
+    float t=dot(axis,p)/max(.001,dot(axis,axis));
+    vec3 lane=p-axis*clamp(t,0.,1.);
+    float d=dot(lane,lane);
+    float patchD=min(dot(p,p),dot(p-axis,p-axis));
+    float rubber=exp2(-96.*d-27.*patchD);
+    float frame=exp2(-10.*d-2.3*(t-.5)*(t-.5));
+    return 1.-grounding*(.62*rubber+.32*frame);
+  }
+`
+export function surfaces(mats,footprint){
   const dirt=weathering()
   for(const [key,shader] of Object.entries(variants)){
     const old=mats[key],map=old.map
     if(map)map.anisotropy=8
     const m=new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,
       envMapIntensity:key==='road'?.44:key==='plain'?.48:.21})
-    if(key!=='plain'&&key!=='wall'){
+    if(key!=='plain'&&key!=='wall'&&key!=='tiles'){
       m.bumpMap=map
-      m.bumpScale={road:.025,wood:.009,tiles:.026,stone:.032}[key]
+      m.bumpScale={road:.025,wood:.009,stone:.032}[key]
     }
     m.customProgramCacheKey=()=>'praga-'+key
     m.onBeforeCompile=s=>{
       s.uniforms.grit={value:dirt}
+      if(key==='wall'){
+        s.uniforms.valley={value:mats.sky.map}
+        s.fragmentShader='uniform sampler2D valley;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
+          'outgoingLight+=beyond*glass*(.22+.43*fresnel)*vec3(.68,.9,1.);\n#include <opaque_fragment>')
+      }
+      if(key==='road'||key==='wood'){
+        Object.assign(s.uniforms,{axleA:footprint.back,axleB:footprint.front,grounding:footprint.strength})
+        s.fragmentShader=shade+s.fragmentShader.replace('#include <opaque_fragment>',
+          'outgoingLight*=groundShade(cityPos);\n#include <opaque_fragment>')
+      }
       s.vertexShader='varying vec3 cityPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\ncityPos=position;')
       s.fragmentShader='varying vec3 cityPos;uniform sampler2D grit;\n'+s.fragmentShader.replace(

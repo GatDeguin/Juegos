@@ -1,0 +1,269 @@
+{
+  "name": "Desnivel 17 · Casco integral",
+  "version": "1.1 · dimensions of lens body exclude temples, added terminal shared with side band",
+  "source": "Original in-game #17 helmet. Upgrade open vent geometry, retain warm ivory and orange livery with dark goggles. Local gameplay views, not a commercial helmet.",
+  "root": "D17",
+  "axis": "Z",
+  "units": "metres",
+  "origin_height": 0,
+  "tolerance": 0.0015,
+  "conventions": {
+    "root_space": "Origin roughly ear level. X lateral, Y forward toward nose, Z up. Three.js maps (x,y,z) to (x,z,-y). Right and left use symmetric X signs. Model on a static head, follows rigid bone.",
+    "material": "Mesh data only. Assign material.diffuse_color in linear RGB, roughness, metallic. No decals via textures: mesh inlays. Ivory #F7F1DE, red #EE431B, graphite #25262A, rubber #12151B, iridium copper #CF703A."
+  },
+  "bounds": {
+    "min": [
+      -0.17,
+      -0.2,
+      -0.133
+    ],
+    "max": [
+      0.17,
+      0.305,
+      0.198
+    ]
+  },
+  "stations": {
+    "pivotZ": 0.077,
+    "chin": -0.119,
+    "crown": 0.181,
+    "eyes": 0.018
+  },
+  "parts": {
+    "10_shell": {
+      "what": "Vented shell, padding, neck roll, rear racing livery and two visor attachment pads",
+      "envelope": {
+        "min": [
+          -0.16,
+          -0.195,
+          -0.119
+        ],
+        "max": [
+          0.16,
+          0.176,
+          0.192
+        ]
+      },
+      "budget": 7600,
+      "attaches_to": [
+        "20_guard"
+      ],
+      "items": [
+        {
+          "id": "shell",
+          "profile": "[z,xRadius,yRadius,yCenter] oval sections. Front face opens below brow above chin by cutting forward wall at polar angles ±62 degrees from +Y under z .067, dark foam liner backs it. Front rim may be shaped. Real polar angle about the center of each section.",
+          "rings": [
+            [
+              -0.097,
+              0.106,
+              0.124,
+              -0.033
+            ],
+            [
+              -0.054,
+              0.135,
+              0.154,
+              -0.024
+            ],
+            [
+              0.012,
+              0.149,
+              0.172,
+              -0.012
+            ],
+            [
+              0.067,
+              0.148,
+              0.172,
+              -0.009
+            ],
+            [
+              0.106,
+              0.139,
+              0.157,
+              -0.011
+            ],
+            [
+              0.146,
+              0.106,
+              0.125,
+              -0.014
+            ],
+            [
+              0.173,
+              0.058,
+              0.068,
+              -0.015
+            ],
+            [
+              0.181,
+              0.002,
+              0.003,
+              -0.015
+            ]
+          ]
+        },
+        {
+          "id": "vents",
+          "count": 8,
+          "minDepth": 0.004,
+          "width": [
+            0.013,
+            0.027
+          ],
+          "length": [
+            0.025,
+            0.058
+          ],
+          "note": "At least 8 real recessed ports across rear/top, emphasize faceted crown ridges and edge highlights. No flat drawn holes."
+        },
+        {
+          "id": "graphic",
+          "note": "Black rear goggle band wrapping rear and sides at z=0.005 to .042. Slim red/ivory accent edges, centered bold 17 graphic rear ~48 mm width. Lower graphite nape gasket. 2mm band to edge of face opening meets temple at |X| .137 Y .058 Z .017."
+        },
+        {
+          "id": "pivots",
+          "centers": [
+            [
+              0.144,
+              0.018,
+              0.077
+            ],
+            [
+              -0.144,
+              0.018,
+              0.077
+            ]
+          ],
+          "radius": 0.016,
+          "outerX": 0.153,
+          "innerX": 0.136,
+          "note": "Two round graphite sockets with axis X. Join shell."
+        }
+      ]
+    },
+    "20_guard": {
+      "what": "Swept brow peak, twin bolts, face cushion, iridium goggles, white vented chin guard and cheek struts",
+      "envelope": {
+        "min": [
+          -0.164,
+          -0.055,
+          -0.13
+        ],
+        "max": [
+          0.164,
+          0.303,
+          0.157
+        ]
+      },
+      "budget": 5200,
+      "attaches_to": [
+        "10_shell"
+      ],
+      "items": [
+        {
+          "id": "peak",
+          "pivotX": [
+            0.152,
+            0.159
+          ],
+          "pivotY": 0.018,
+          "pivotZ": 0.077,
+          "pivotRadius": 0.013,
+          "maxX": 0.163,
+          "note": "Both side arms on outer socket faces, arc over brow at y=.149 z=.115, sweep to y=.287 z=.103. Blade width .246, 4 to 7 mm thick, small channels and taper, dark underside. Extend arms around shell without cutting into crown."
+        },
+        {
+          "id": "goggles",
+          "center": [
+            0,
+            0.149,
+            0.013
+          ],
+          "width": 0.241,
+          "height": 0.083,
+          "depth": 0.073,
+          "notes": "Curved amber to smoky visor backed by graphite gasket. Bend around cheek via x=±.128 y=.066 z=.017. Black liner seals open area to chin. Body dimensions exclude lateral temples. Per side, temple from (±.118,.114,.017) via (±.128,.066,.017) to (±.137,.058,.017). Terminal overlaps band at |X| .1355-.1385, Y .056-.060 and Z .009-.025."
+        },
+        {
+          "id": "chin",
+          "sides": [
+            [
+              0.116,
+              -0.034,
+              -0.071
+            ],
+            [
+              0.132,
+              0.064,
+              -0.049
+            ],
+            [
+              0.111,
+              0.158,
+              -0.081
+            ],
+            [
+              0.063,
+              0.211,
+              -0.091
+            ],
+            [
+              0,
+              0.232,
+              -0.087
+            ]
+          ],
+          "sectionWidth": 0.026,
+          "sectionHeight": 0.059,
+          "note": "Paired side struts mirror in X, start in side of skull, meet in white angular vented guard at nose. Keep bottom above -.13. Vent ribs, narrow orange trims and cheek intakes."
+        }
+      ]
+    }
+  },
+  "interfaces": {
+    "pivot": "10 owns pads, 20 owns arm incl contact spanning |X|=.152-.159 (1 mm overlap), screws contained within .163. Z=.077 Y=.018 both sides.",
+    "chin": "20 anchors rear of cheek struts at |x|=.116 y=-.034 z=-.071 in shell. Dark liner/goggles go inside 10 mouth and meet black side band, small overlaps for assembled fit. No other parts or straps."
+  },
+  "views": {
+    "back17": {
+      "dir": [
+        0.34,
+        -2,
+        0.59
+      ],
+      "zoom": 1.15,
+      "focus": [
+        0,
+        0.04,
+        0.028
+      ]
+    },
+    "turn": {
+      "dir": [
+        1.35,
+        2,
+        0.49
+      ],
+      "zoom": 1.05,
+      "focus": [
+        0,
+        0.05,
+        0.026
+      ]
+    },
+    "visor": {
+      "dir": [
+        2,
+        0.2,
+        0.32
+      ],
+      "zoom": 1.04,
+      "focus": [
+        0,
+        0.05,
+        0.026
+      ]
+    }
+  }
+}

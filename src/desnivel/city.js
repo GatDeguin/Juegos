@@ -1,8 +1,10 @@
 import * as T from 'three'
 import {botanical,dormers,gable,scattered,vine,wrought} from './district.js'
 import {surfaces} from './surfaces.js'
-import {linden,leaves,bark,hedge,ivy} from './park.js'
+import {kiln,facade,flashing} from './terracotta.mjs'
+import {linden,leaves,bark,hedge,ivy,breeze,streetTrees} from './park.js'
 import {skyline} from './skyline.js'
+import {ambience} from './ambiente.js'
 import {balconyMesh} from './jardinera.js'
 import {arcade,bridges,viaduct} from './quay.js'
 import {center,half,heading,elevation,stairs,roof,bank,ramps,blocks,gates,lip,catchAt,split,clamp,mix} from './race.mjs'
@@ -26,7 +28,7 @@ export function paint(w,h,draw){
 }
 let seed=37
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-function materials(){
+function materials(footprint){
   const loader=new T.TextureLoader()
   function image(src,repeat=false){
     const t=loader.load(src)
@@ -81,18 +83,36 @@ function materials(){
     }
     c.putImageData(data,0,0)
   })
-  const tiles=paint(256,256,(c,w)=>{
-    for(let j=0;j<10;j++)for(let i=0;i<12;i++){
-      const x=i*w/12,y=j*w/10,g=c.createLinearGradient(x,0,x+22,0)
-      g.addColorStop(0,'#5a271c');g.addColorStop(.36,rand()<.5?'#dd7849':'#f09a67');g.addColorStop(1,'#a53b20')
-      c.fillStyle=g;c.fillRect(x,y,23,26);c.fillStyle='#622517';c.fillRect(x,y,23,2)
-    }
-  })
-  const arrow=paint(256,140,c=>{
-    c.fillStyle='#161920';c.fillRect(0,0,256,140)
-    c.fillStyle='#d5ff21'
-    for(const x of [48,117]){
+  // Conservar las posiciones históricas de los edificios al cambiar el tejado.
+  for(let i=0;i<120;i++)rand()
+  const {albedo,normals,w}=kiln()
+  function clay(data,colorSpace){
+    const tex=new T.DataTexture(data,w,w)
+    tex.colorSpace=colorSpace
+    tex.wrapS=tex.wrapT=T.RepeatWrapping
+    tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
+    tex.anisotropy=8;tex.generateMipmaps=true;tex.needsUpdate=true
+    return tex
+  }
+  const tiles=clay(albedo,T.SRGBColorSpace)
+  const arrow=paint(512,280,c=>{
+    c.scale(2,2)
+    const tint=c.createLinearGradient(0,0,0,140)
+    for(const [t,ink] of [[0,'#736d58'],[.056,'#292e2d'],[.57,'#202428'],[.91,'#423d34'],[1,'#171b1a']])tint.addColorStop(t,ink)
+    c.fillStyle=tint;c.fillRect(0,0,256,140)
+    c.strokeStyle='#bba986';c.lineWidth=1.7;c.strokeRect(5,5,246,130)
+    c.fillStyle='#e5df56'
+    for(const x of [42,116]){
       c.beginPath();c.moveTo(x,16);c.lineTo(x+36,16);c.lineTo(x+82,70);c.lineTo(x+36,124);c.lineTo(x,124);c.lineTo(x+45,70);c.closePath();c.fill()
+    }
+    for(const x of [13,243])for(const y of [14,126]){
+      c.fillStyle='#141718';c.beginPath();c.arc(x,y,4,0,7);c.fill()
+      c.fillStyle='#b8b4aa';c.fillRect(x-2,y-3,4,4)
+    }
+    for(let j=0;j<1800;j++){
+      const x=128+128*Math.cos(j*2.39),y=70+70*Math.sin(j*1.47)
+      c.fillStyle=j%4?'#45291139':'#dec7ad38'
+      c.fillRect(x,y,1+j%5,.5+j%3*.4)
     }
   })
   const dial=paint(256,256,c=>{
@@ -130,6 +150,7 @@ function materials(){
     const opts={map,vertexColors:true,side:T.DoubleSide}
     result[key]=['arrow','finish','leaf','dial'].includes(key)?new T.MeshBasicMaterial({...opts,alphaTest:.45}):new T.MeshLambertMaterial(opts)
   }
+  result.arrow=new T.MeshStandardMaterial({map:arrow,emissiveMap:arrow,emissive:0x777369,roughness:.69,side:T.DoubleSide})
   result.sky=new T.MeshBasicMaterial({map:image(skyImage),fog:false,side:T.DoubleSide,depthWrite:false})
   result.sky.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
@@ -145,18 +166,24 @@ function materials(){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.49,.58),(.03+.15*farHill)*(1.-.8*cloud));
     `)
   }
-  surfaces(result)
+  surfaces(result,footprint)
+  result.tiles.normalMap=clay(normals,T.NoColorSpace)
+  result.tiles.normalScale.set(.74,.74)
   result.blooms=new T.MeshLambertMaterial({map:paint(768,320,botanical),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
   result.ivy=new T.MeshLambertMaterial({map:paint(768,768,ivy),side:T.DoubleSide,alphaTest:.43,vertexColors:true})
-  result.crown=new T.MeshLambertMaterial({map:paint(512,512,leaves),side:T.DoubleSide,alphaTest:.46,vertexColors:true})
+  result.crown=new T.MeshLambertMaterial({map:paint(512,512,leaves),side:T.DoubleSide,alphaTest:.41,vertexColors:true})
+  for(const m of [result.crown,result.ivy,result.blooms])m.alphaToCoverage=true
   result.crown.onBeforeCompile=shader=>{
     // Luz transmitida por el reverso de la hoja. Evita siluetas negras al mirar hacia el sol.
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
       float scatter=pow(max(0.,dot(normalize(vViewPosition),mat3(viewMatrix)*normalize(vec3(-.9,-.55,1.)))),3.);
-      outgoingLight+=diffuseColor.rgb*(vec3(.18,.22,.13)+scatter*vec3(1.14,.79,.16));
+      float edgeLight=smoothstep(.13,.44,length(vMapUv-.5));
+      outgoingLight*=.84+.27*edgeLight;
+      outgoingLight+=diffuseColor.rgb*(vec3(.2,.255,.151)+scatter*vec3(1.09,.82,.24)*(.68+.56*edgeLight));
       #include <opaque_fragment>
     `)
   }
+  breeze(result.crown)
   const barkMap=paint(384,768,bark)
   result.bark=new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.063,
     roughness:.92,envMapIntensity:.19,side:T.DoubleSide,vertexColors:true})
@@ -201,13 +228,14 @@ class Batch{
       for(const [name,a,n] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])g.setAttribute(name,new T.Float32BufferAttribute(a,n))
       g.setIndex(ix);g.computeVertexNormals()
       const mesh=new T.Mesh(g,mats[k])
+      if(k==='crown')mesh.customDepthMaterial=mats[k].userData.foliage.depth
       mesh.receiveShadow=true;mesh.castShadow=k!=='water'&&k!=='road'
       group.add(mesh)
     }
     return group
   }
 }
-const ink=0x19222a,lime=0xd9ff23,ivory=0xf4dec1,iron=0x325358
+const ink=0x19222a,lime=0xe1d24f,ivory=0xf4dec1,iron=0x325358
 function rail(g,a,b,y,h,z,Z,w,color){
   const l=a-w/2,r=a+w/2,L=b-w/2,R=b+w/2
   g.quad('plain',[l,y,z],[L,h,Z],[L,h+w,Z],[l,y+w,z],color)
@@ -223,20 +251,29 @@ function house(g,x,z,y,w,h,d,side){
     const a=side<0?0:.5,b=side<0?.5:0
     uv.splice(0,4,a+.008,b+.008,a+.492,b+.492)
   }
-  g.quad('wall',[x,y,z],[X,y,z],[X,top,z],[x,top,z],tint,uv)
-  g.quad('wall',[x,y,z],[x,y,Z],[x,top,Z],[x,top,z],tint,uv)
+  const near=w<=11||z<=-730&&z>=-785&&Math.abs(x)<16
+  if(near){
+    facade(g,x,y,z,X-x,0,h,0,1,tint,uv)
+    facade(g,x,y,z,0,Z-z,h,-side,0,tint,uv)
+  }else{
+    g.quad('wall',[x,y,z],[X,y,z],[X,top,z],[x,top,z],tint,uv)
+    g.quad('wall',[x,y,z],[x,y,Z],[x,top,Z],[x,top,z],tint,uv)
+  }
   g.quad('wall',[X,y,Z],[X,y,z],[X,top,z],[X,top,Z],tint,uv)
   const mid=(x+X)/2
   if(w<=11&&z<-425&&z>-885||z<=-730&&z>=-775)dormers(g,x,z,top,w,d,side)
   if(w<=11||z<=-720&&z>=-785)gable(g,x,z,top,w,side)
+  const pitch=Math.hypot(w/2,3),lot=Math.abs(Math.floor(197*x+13*z))
+  const tileTint=[0xffede1,0xd9c0ad,0xe8dfdb,0xf8e1c4,0xfff6eb,0xdbccc8][lot%6]
   for(const e of [x,X]){
-    g.quad('tiles',[e,top,z],[e,top,Z],[mid,top+3,Z],[mid,top+3,z],0xffffff,[0,0,d/3,2])
+    g.quad('tiles',[e,top,z],[e,top,Z],[mid,top+3,Z],[mid,top+3,z],tileTint,[lot%12/16,0,lot%12/16+d/4,pitch/4])
   }
+  if(near)flashing(g,mid+side*1.5,top,z-d*.7,side,w)
   g.quad('plain',[x,top,z],[X,top,z],[mid,top+3,z],[mid,top+3,z],0xd3ae90)
   g.box(mid,top,z-d/2,w+.45,.32,d+.6,ivory)
   g.box(mid+side*1.5,top+2.5,z-d*.7,.86,3,.78,0xb88163)
   g.box(mid+side*1.5,top+4,z-d*.7,1,.23,.9,0x8a5a44)
-  for(let i=1;i<3;i++)g.box(x,y+h*i/3,z-d/2,.25,.16,d,ivory)
+  for(const f of [.37,.733])g.box(x,y+h*f,z-d/2,.25,.13,d,ivory)
   if(w===11||z<-565&&z>-825){
     // Street-facing relief. All offsets go towards the street, clear of the deck.
     const out=dist=>x-side*dist
@@ -683,7 +720,7 @@ function details(g,s){
         const s=765+i*5
         canopy(g,a*(10.65+i%3),elevation(s)-5,-s,7.5+i%4)
       }
-      for(let i=0;i<3;i++)canopy(g,a*(9.6+i*4.6),38.25,-760,5+(i%3)*1.8)
+      streetTrees(g,a)
     }
   }
   if(s>1210&&s<1290&&s%7===0)for(const side of [-1,1]){
@@ -765,9 +802,10 @@ function makeTram(mats){
     enamel:new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0xffd8bd,shininess:23,emissive:0x850703}),
     glass:new T.MeshStandardMaterial({color:0x896645,transparent:true,opacity:.46,depthWrite:false,side:T.DoubleSide,metalness:.49,roughness:.16,envMapIntensity:.88})})
 }
-export function city(scene){
+export function city(scene,footprint){
   seed=123
-  const mats=materials(),chunks=[],planters=balconyMesh()
+  const mats=materials(footprint),chunks=[],planters=balconyMesh()
+  const moveAir=ambience(scene,mats.fans)
   for(let start=-48;start<1344;start+=48){
     const g=new Batch()
     for(let s=start;s<start+48;s++){
@@ -800,16 +838,28 @@ export function city(scene){
   Object.assign(sun.shadow.camera,{left:-23,right:23,top:22,bottom:-22,near:1,far:112})
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.radius=1.7
-  sun.shadow.normalBias=.023;sun.shadow.bias=-.0003
+  sun.shadow.normalBias=.016;sun.shadow.bias=-.00018
+  const sunDir=V(29,20,-36),across=V(0,1,0).cross(sunDir).normalize()
+  const vertical=sunDir.clone().cross(across).normalize()
+  // Fijar la rejilla de sombra en el mundo. La cámara avanza sin que las
+  // sombras de las hojas vuelvan a muestrearse entre téxeles en cada cuadro.
+  const snap=(p,axis,width)=>{
+    const texel=width/sun.shadow.mapSize.x
+    const d=p.dot(axis)
+    p.addScaledVector(axis,Math.round(d/texel)*texel-d)
+  }
   scene.add(hemi,sun,sun.target)
   return (r,camera,low)=>{
+    moveAir(r,low)
     for(const {mesh,start,flowers} of chunks){
       mesh.visible=start<r.s+(low?114:186)&&start+48>r.s-26
       if(flowers)flowers.visible=start<r.s+(low?29:56)&&start+48>r.s-8
     }
     const s=r.s+13
     sun.target.position.set(center(s),elevation(s),-s)
-    sun.position.copy(sun.target.position).add(V(32,30.5,-32))
+    snap(sun.target.position,across,46)
+    snap(sun.target.position,vertical,44)
+    sun.position.copy(sun.target.position).add(sunDir)
     bg.position.copy(camera.position)
     // Orientar el eje del valle hacia los puentes. El horizonte sigue la
     // altura del terreno, independiente del balanceo y la cámara del casco.
@@ -820,5 +870,6 @@ export function city(scene){
     mats.sky.map.offset.y=-.572+.07*bankView+.087*hill
     tram.position.set(clamp(3.06+(r.s-750)*.195,-16,16),39.12,-crossing)
     mats.water.map.offset.x=r.t*.009
+    mats.crown.userData.foliage.clock.value=low?0:r.t
   }
 }

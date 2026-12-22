@@ -27,8 +27,8 @@ export class Webcam{
         if(data.ready){this.active=true;return}
         this.busy=false
         const points=this.last-data.time<440?data.points:null
-        const sample=measures(points,data.world)
-        this.missing=sample?null:framing(points,data.world)
+        const sample=measures(points,data.world,this.pose.seated)
+        this.missing=sample?null:framing(points,data.world,this.pose.seated)
         this.pose.feed(sample,this.last)
         if(this.canvas.isConnected&&!this.canvas.closest('.lens')?.hidden)this.draw(points)
       }
@@ -81,7 +81,7 @@ export class Webcam{
       c.lineWidth=4;c.shadowColor='#161616';c.shadowBlur=5
       const xy=i=>[x+p[i].x*W,p[i].y*h]
       c.beginPath();c.moveTo(...xy(15));c.lineTo(...xy(16));c.setLineDash([10,9]);c.stroke();c.setLineDash([])
-      for(const i of [15,16,27,28]){
+      for(const i of this.pose.seated?[15,16]:[15,16,27,28]){
         c.beginPath();c.arc(...xy(i),i<17?19:9,0,Math.PI*2);c.stroke()
       }
     }

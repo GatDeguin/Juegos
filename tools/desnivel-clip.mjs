@@ -8,19 +8,34 @@ const drive=(r,obstacles)=>{
   return {turn:Math.max(-1,Math.min(1,(goal-r.x)*.66)),go:1,brake:0,jump:r.s>733&&r.s<740&&!r.hold}
 }
 const r=createRace(),frames=[]
+// Versión sin interfaz. Usar 360 fotogramas del juego y 90 de la cámara
+// lateral en la repetición, sin escalado ni captura de la cámara física.
+const clean=process.argv.includes('--limpio')
+const fullHD=process.argv.includes('--1080')
+const width=fullHD?1920:1280,height=fullHD?1080:720
+const edit=[[46,54,'pov'],[137,54,'pov'],[287,60,'chase'],[590,60,'chase'],
+  [706,60,'pov'],[745,72,'chase']]
+let segment=0,used=0
 for(let i=0;i<24000&&!r.done;i++){
   step(r,drive(r,blocks),1/120)
   const s=r.s
-  if(s>=726&&s<826&&i%4===0)frames.push([r.s-.00001,s<746?'pov':'chase'])
+  if(i%4)continue
+  if(clean){
+    if(segment<edit.length&&s>=edit[segment][0]){
+      frames.push([r.s-.00001,edit[segment][2]])
+      if(++used===edit[segment][1]){segment++;used=0}
+    }
+  }else if(s>=726&&s<826)frames.push([r.s-.00001,s<746?'pov':'chase'])
 }
-for(let i=0;i<160;i++)frames.push([i/60,'replay'])
+if(!r.done||r.falls||clean&&frames.length!==360)throw Error('Descenso incompleto')
+for(let i=0;i<(clean?90:160);i++)frames.push([(clean?.91:0)+i/60,'replay'])
 console.log(frames.length,'imágenes')
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const output=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
 fs.mkdirSync(output,{recursive:true})
-const name=output+'Desnivel-Praga-RSI.mp4'
+const name=output+(process.argv.includes('--praga')?'Desnivel-Praga':clean?'Desnivel-Relieve':'Desnivel-Praga-RSI')+(fullHD?'-1080p':'')+'.mp4'
 try{
- const p=await browser.newPage({viewport:{width:1280,height:720}})
+ const p=await browser.newPage({viewport:{width,height}})
  p.on('pageerror',console.log)
  await p.goto(pathToFileURL('Desnivel-Offline.html').href+'#qa')
  await p.click('#keyboard');await p.click('#pov');await p.click('#start')
@@ -58,7 +73,16 @@ try{
    if(key)sync.push(data.length)
    if(desc)avc=Buffer.from(desc,'base64')
  })
- await p.evaluate(()=>{
+ await p.evaluate(({width,height,full})=>{
+  window.recordFrame=(f,i,keyFrame)=>{
+    go(f)
+    const c=document.querySelector('#world')
+    if(c.width!==width||c.height!==height)throw Error('Cambió la resolución')
+    if(__dh.r.falls||f[1]!=='replay'&&Math.abs(__dh.r.s-f[0])>.001)throw Error('Toma desfasada')
+    const v=new VideoFrame(c,{timestamp:Math.round(i*1e6/30)})
+    enc.encode(v,{keyFrame});v.close()
+    if(enc.encodeQueueSize>5)return enc.flush()
+  }
   const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
   window.writes=[]
   const enc=window.enc=new VideoEncoder({output(chunk,meta){
@@ -66,19 +90,25 @@ try{
      const desc=meta.decoderConfig?.description
      writes.push(save({chunk:b64(out),key:chunk.type==='key',desc:desc?b64(new Uint8Array(desc)):null}))
   },error:e=>{throw e}})
-  enc.configure({codec:'avc1.4d401f',width:1280,height:720,bitrate:9000000,framerate:30,latencyMode:'realtime',avc:{format:'avc'},hardwareAcceleration:'prefer-software'})
+  enc.configure({codec:full?'avc1.4d4029':'avc1.4d401f',width,height,bitrate:full?24000000:9000000,framerate:30,latencyMode:'realtime',avc:{format:'avc'},hardwareAcceleration:'prefer-software'})
   window.add=async([img,i,keyFrame])=>{
     const pic=new Image();pic.src=img;await pic.decode()
     const v=new VideoFrame(pic,{timestamp:Math.round(i*1e6/30)});enc.encode(v,{keyFrame});v.close()
   }
- })
+ },{width,height,full:fullHD})
  for(let i=0;i<frames.length;i++){
    const f=frames[i]
+   const key=i%60===0||Math.abs(f[0]-frames[i-1][0])>5||f[1]!==frames[i-1][1]
+   if(clean){
+     await p.evaluate(args=>recordFrame(...args),[f,i,key])
+     if(key)console.log(i,Math.round(f[0]),f[1])
+     continue
+   }
    await p.evaluate(f=>go(f),f)
    const shot=await p.screenshot({type:'jpeg',quality:94})
    if(i%60===0)console.log(i,Math.round(f[0]))
    if([9,31,38,94,199,240,274,308].includes(i))fs.writeFileSync(output+'clip-'+i+'.jpg',shot)
-   await p.evaluate(args=>add(args),['data:image/jpeg;base64,'+shot.toString('base64'),i,i%60===0||Math.abs(f[0]-frames[i-1][0])>5||f[1]!==frames[i-1][1]])
+   await p.evaluate(args=>add(args),['data:image/jpeg;base64,'+shot.toString('base64'),i,key])
  }
  await p.evaluate(async()=>{await enc.flush();await Promise.all(writes);enc.close()})
  if(!avc||data.length!==frames.length)throw Error('codificación')
@@ -92,11 +122,11 @@ try{
  const n=data.length
  const ftyp=box('ftyp','isom',u32(512),'isomiso2avc1mp41')
  const mvhd=full('mvhd',z(8),u32(30),u32(n),u32(65536),u16(256),z(10),M,z(24),u32(2))
- const tkhd=box('tkhd',u32(7),z(8),u32(1),z(4),u32(n),z(16),M,u32(1280*65536),u32(720*65536))
+ const tkhd=box('tkhd',u32(7),z(8),u32(1),z(4),u32(n),z(16),M,u32(width*65536),u32(height*65536))
  const mdhd=full('mdhd',z(8),u32(30000),u32(n*1000),u16(0x55c4),z(2))
  const hdlr=full('hdlr',z(4),'vide',z(12),'Desnivel',z(1))
  const vmhd=box('vmhd',u32(1),z(8)),dinf=box('dinf',full('dref',u32(1),box('url ',u32(1))))
- const desc=box('avc1',z(6),u16(1),z(16),u16(1280),u16(720),u32(4718592),u32(4718592),z(4),u16(1),z(32),u16(24),u16(65535),box('avcC',avc))
+ const desc=box('avc1',z(6),u16(1),z(16),u16(width),u16(height),u32(4718592),u32(4718592),z(4),u16(1),z(32),u16(24),u16(65535),box('avcC',avc))
  function movie(offset){
    const table=box('stbl',full('stsd',u32(1),desc),full('stts',u32(1),u32(n),u32(1000)),
      full('stss',u32(sync.length),...sync.map(u32)),full('stsc',u32(1),u32(1),u32(n),u32(1)),

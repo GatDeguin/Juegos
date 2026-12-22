@@ -3,11 +3,38 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import {blocks} from '../src/desnivel/race.mjs'
 import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+const online=process.argv.includes('--publicado')
+const site='https://gatdeguin.github.io/Juegos/'
+const sha=data=>createHash('sha256').update(data).digest('hex')
+const dest=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
+fs.mkdirSync(dest,{recursive:true})
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 try{
  const p=await b.newPage({viewport:{width:1280,height:720}})
  p.on('pageerror',console.error)
- await p.goto(pathToFileURL('docs/Desnivel.html').href+'#qa')
+ let deployment
+ if(online){
+   const menu=await p.goto(site+'?check='+Date.now(),{timeout:60000})
+   assert.ok(menu.ok())
+   const links=await p.locator('nav a').evaluateAll(list=>list.map(a=>a.href))
+   assert.equal(new Set(links).size,13)
+   for(const url of links){
+     assert.ok(url.startsWith(site))
+     const response=await p.request.head(url)
+     assert.ok(response.ok(),url+' '+response.status())
+   }
+   const url=await p.locator('nav a[data-bike]').evaluate(a=>a.href)
+   assert.equal(url,site+'Desnivel.html')
+   const local=sha(fs.readFileSync('docs/Desnivel.html'))
+   const res=await p.goto(url+'?v='+local.slice(0,12)+'#qa',{timeout:90000})
+   assert.ok(res.ok())
+   const served=sha(await res.body())
+   assert.equal(served,local,'La versión pública difiere de la probada')
+   deployment={url,sha256:served,links:links.length}
+   console.log(deployment)
+ }else await p.goto(pathToFileURL('docs/Desnivel.html').href+'#qa')
  await p.click('#keyboard');await p.click('#start')
  await p.waitForFunction(()=>__dh.count===0)
  const report=await p.evaluate(blocks=>new Promise(resolve=>{
@@ -36,8 +63,13 @@ try{
   }
   requestAnimationFrame(tick)
  }),blocks)
- fs.mkdirSync('qa/desnivel/rsi',{recursive:true})
- fs.writeFileSync((process.env.DESNIVEL_QA||'qa/desnivel/rsi/')+'realtime.json',JSON.stringify(report))
+ if(online){
+   await p.waitForSelector('#replay');await p.screenshot({path:dest+'publicada.jpg'})
+   await p.click('#replay');await p.click('#exit')
+   await p.click('#restart');await p.waitForSelector('#world:visible')
+   report.deployment=deployment
+ }
+ fs.writeFileSync(dest+(online?'publicada':'realtime')+'.json',JSON.stringify(report))
  console.log({...report,trace:report.trace.length})
  if(!report.done)process.exitCode=1
 }finally{await b.close()}

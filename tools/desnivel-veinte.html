@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desnivel · Diario de descenso</title>
+<style>
+@font-face{font-family:Race;src:url(data:font/woff2;base64,/*RACE*/)}
+*{box-sizing:border-box}body{background:#0c1012;color:#f6f4ed;margin:0;font:16px/1.45 system-ui,sans-serif}header,section,footer,nav{margin:0 3vw;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:23px 0;border-bottom:1px solid #465055;letter-spacing:.09em;font-size:.8em;text-transform:uppercase;font-weight:bold}
+strong{font:30px/1 Race}em,#number,a{color:#d2fa38}a{margin-left:auto;text-decoration:none}a:hover{text-decoration:underline}
+h1{font:clamp(36px,4.6vw,84px)/1 Race;text-transform:uppercase;flex:1 0 45%;margin:24px 0}
+button{cursor:pointer;color:inherit;border:1px solid #465055;font-weight:700;font-size:.87rem;background:#181d22;padding:9px 12px}
+button:hover{border-color:#eaf8ed}button[aria-pressed=true]{color:#10171b;background:#d2fa38;border-color:#d2fa38}
+nav{gap:4px}nav button{flex:auto;padding:7px 4px}
+main{display:flex;gap:5px;padding:0 1vw;margin:28px 0 14px;justify-content:center}
+main button{flex:1;min-width:0;max-width:1480px;background:#07090a;text-align:left;padding:0;border:0}
+main span{display:block;padding:9px 13px;font-size:.77em;letter-spacing:.14em;text-transform:uppercase}
+main button:last-child span{color:#d2fa38}img{width:100%;aspect-ratio:16/9;object-fit:contain;display:block;max-height:74vh}
+footer{padding:15px 0;color:#b5bdc2;justify-content:space-between;font-size:14px}
+footer p{margin:0;max-width:775px}small{font-weight:600}
+@media(max-width:850px){main{display:block}main button{width:100%}h1{flex-basis:100%;margin-bottom:8px}nav{margin-top:15px}nav button{min-width:8.5%}section{gap:5px}button{padding:9px 7px}header{font-size:11px}}
+</style>
+<header><strong>DESNIVEL <em>/</em> PRAGA</strong> Estudio de cámara <a href="final/secuencias/index.html">8 escenas en movimiento ↗</a></header>
+<section><h1><span id="number"></span> <span id="title"></span></h1>
+<div id="modes"><button>Tríptico</button> <button>Concepto</button> <button>Antes</button> <button>Ahora</button></div>
+<button id="prev" aria-label="Anterior">←</button><button id="next" aria-label="Siguiente">→</button></section>
+<nav aria-label="Escena"></nav>
+<main><button><span>01 &nbsp; Concepto original</span><img></button><button><span>02 &nbsp; Antes · Relieve</span><img></button><button><span>03 &nbsp; Ahora · Descenso</span><img></button></main>
+<footer><p id="note"></p><small>← → Escena &nbsp; / &nbsp; 1 2 3 Ampliar &nbsp; / &nbsp; 0 Todas</small></footer>
+<script>
+const images=/*DATA*/[]
+const titles=['Portada','La bajada','Calibración','Cuatro gestos','Al borde','Aceleración','La escalera','Curva del jardín','Frenada','El pasadizo','A la luz','Por los techos','Salto en POV','Vista desde atrás','Recepción','Las bóvedas','El peralte','Meta junto al río','Repetición','Resultados']
+const notes=[
+ 'Arte de portada. Las dos opciones de control llevan al mismo recorrido.',
+ 'Vista del trazado. Probá la cámara estable o prepará una copa por turnos.',
+ 'Video de prueba generado con la figura de la guía. La nueva calibración también admite jugar sentado.',
+ 'La guía cambia según la postura elegida. La lámina muestra la posición de pie.',
+ 'Cuenta regresiva en POV. La cámara de prueba no representa una sesión humana.',
+ '61 m · Tercera persona. Compará el acabado de las flechas en el borde del recorrido.',
+ '144 m · POV. Seguí las muñecas y las tapas de la suspensión al bajar los escalones.',
+ '310 m · Tercera persona. Mirá el contorno de las mangas, la copa de los árboles y el polvo.',
+ '374 m · POV. Se aplicó el freno en los últimos trece metros. Mirá el índice y la maneta.',
+ '445 m · Tercera persona. Segundo tramo de escalones, entre medianeras.',
+ '505 m · POV. Contrastá el suelo a la salida del arco con la luz en la plaza.',
+ '607 m · Tercera persona. Observá las aristas del tejado y la torre en el horizonte.',
+ '750 m · POV. El punto de vista sigue al casco durante el vuelo.',
+ '750 m · Tercera persona. Es el mismo instante que la escena anterior.',
+ '774 m · Tercera persona. Seguí la compresión, la tela y el polvo tras el contacto.',
+ '950 m · POV. Revisá la graduación entre sombra y luz de la ribera.',
+ '1.098 m · Tercera persona. Compará la inclinación del ciclista con la línea del río.',
+ '1.274 m · POV. Observá el público y el confeti a seis metros de la llegada.',
+ '751 m · Repetición lateral del salto. Compará la silueta de la bici y del casco contra el cielo.',
+ 'Clasificación individual. El tiempo pertenece a una pasada de prueba con entradas programadas.'
+]
+const $=q=>document.querySelector(q),all=q=>[...document.querySelectorAll(q)]
+let scene=0,mode=0
+const num=n=>String(n+1).padStart(2,'0')
+function show(i){
+ scene=(i+20)%20
+ $('#number').textContent=num(scene);$('#title').textContent=titles[scene];$('#note').textContent=notes[scene]
+ all('nav button').forEach((el,j)=>el.setAttribute('aria-pressed',j===scene))
+ all('img').forEach((el,j)=>{el.alt=titles[scene]+' · '+el.previousElementSibling.textContent;el.src=images[scene][j]})
+}
+function view(i){
+ mode=i
+ all('#modes button').forEach((el,j)=>el.setAttribute('aria-pressed',j===mode))
+ all('main button').forEach((el,j)=>el.hidden=!!mode&&mode!==j+1)
+}
+titles.forEach((title,i)=>{const el=document.createElement('button');el.title=title;el.textContent=num(i);el.onclick=()=>show(i);$('nav').append(el)})
+all('#modes button').forEach((el,j)=>el.onclick=()=>view(j))
+all('main button').forEach((el,j)=>el.onclick=()=>view(mode?0:j+1))
+$('#prev').onclick=()=>show(scene-1);$('#next').onclick=()=>show(scene+1)
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')show(scene+1);if(e.key==='ArrowLeft')show(scene-1);if(/^[0-3]$/.test(e.key))view(+e.key);if(e.key==='Escape')view(0)})
+show(0);view(0)
+</script></html>

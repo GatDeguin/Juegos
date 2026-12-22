@@ -13,6 +13,8 @@ svg{display:block}
 .brand{display:flex;align-items:center;gap:14px;font:var(--race);font-size:43px;letter-spacing:-1.5px;position:absolute;left:92px;top:62px}
 .brand svg{width:57px;color:var(--acid)}
 .top{position:absolute;right:90px;top:70px}
+[data-page=cal] .top{right:455px}
+@media(max-aspect-ratio:1/1){[data-page=cal] .top{display:none}}
 .base{position:absolute;bottom:68px;left:98px;display:flex;align-items:center;gap:22px}
 .cta,.subcta{display:flex;align-items:center;justify-content:space-between;gap:34px;padding:0 38px 0 35px;background:var(--acid);color:var(--ink);font:var(--race);font-size:42px;letter-spacing:-.3px;height:88px;transform:skewX(-10deg)}
 .cta svg,.subcta svg{transform:skewX(10deg)}
@@ -109,6 +111,32 @@ h1{font:var(--race);font-size:145px;letter-spacing:-3.5px;text-transform:upperca
 .timeline .line:after{content:"";position:absolute;background:var(--acid);width:22px;height:22px;border-radius:50%;top:50%;left:56%;transform:translate(-50%,-50%)}
 .timeline small{color:#c8cdcf;font-size:29px}
 .result{position:absolute;left:96px;top:248px}
+.league{position:absolute;top:207px;left:98px;width:820px}
+.league h1{font-size:118px;line-height:1;margin:16px 0;overflow-wrap:anywhere}
+.league #who{font-size:92px}
+.league p{font-size:28px;color:#fff}
+#racers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:36px}
+#racers label:not([hidden]){display:flex;background:#12161bea;align-items:center;border-left:5px solid var(--acid);padding:16px 24px;gap:20px}
+#racers b,#ranking h2{color:var(--acid);font:var(--race);font-size:42px}
+#racers input{min-width:0;width:100%;background:transparent;color:#fff;font:600 29px Archivo;border:0;border-bottom:2px solid #aaa;padding:10px}
+#racers input::placeholder{color:#ddd}
+#ranking{position:absolute;right:75px;top:330px;width:598px;padding:27px 38px;background:#0c1115f2;border-top:7px solid var(--acid);box-shadow:0 22px 62px #0007}
+#ranking h2{margin:0 0 14px;text-transform:uppercase}
+#ranking div{display:grid;grid-template-columns:52px 1fr 168px;align-items:center;font:700 28px Archivo;border-top:1px solid #fff3;padding:13px 0}
+#ranking span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ranking span:last-child{font:var(--race);font-size:39px;text-align:right}
+#ranking .winner{color:var(--acid)}
+@media(max-aspect-ratio:1/1){
+ .league{top:355px;left:60px;width:838px}
+ #ranking{top:143px;left:48px;width:835px;padding:16px 30px}
+ #ranking div{padding:7px 0}
+ [data-page=map] .base button,[data-page=result] .base button{font-size:32px;padding:20px}
+}
+#technique{position:absolute;left:95px;top:162px;background:#121719e8;color:var(--acid);padding:15px 20px;line-height:1.3;max-width:830px}
+@media(max-aspect-ratio:1/1){
+  #technique{left:48px;top:562px}
+  [data-page=map] .corner{top:132px;right:44px}
+}
 .result h1{font-size:156px;margin:15px 0 10px -6px}
 .result .finish{display:flex;align-items:baseline;gap:27px}
 .result .finish b{font:var(--race);font-size:124px;letter-spacing:-2px}
@@ -200,7 +228,7 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
  .corner{right:39px}.homeButtons{left:63px;bottom:162px}
  .homeButtons .cta{font-size:53px;height:118px}
  .soft,.corner button{font-size:36px;padding:22px}
- .route{transform:translate(-930px,85px) scale(.65);transform-origin:1500px 0}
+ .route{transform:translate(-896px,156px) scale(.60);transform-origin:1500px 0}
  .selection{top:706px;left:62px}
  .keyGuide{left:52px;right:52px;bottom:190px;flex-wrap:wrap}
  .base{left:54px;gap:24px;flex-wrap:wrap}

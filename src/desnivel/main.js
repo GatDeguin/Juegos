@@ -15,6 +15,43 @@ let mode=get('view','pov'),web=false,visible=true,view,camera,page='home',r=crea
 let countdown=0,last=0,accum=0,jump=false,failed=false,resuming=false,lostAt=0
 let log=[],replay,old,isRecord,readout,learning,practice=false
 let capture=null
+let seated=get('seated',false)===true
+let stable=get('stable',false)===true,technique='',clean=0
+let cup=null,players=2
+function choose(n){
+  players=n
+  document.querySelectorAll('#racers label').forEach((el,i)=>el.hidden=i>=n)
+  for(const count of [2,3,4])$('#party'+count).setAttribute('aria-pressed',String(count===n))
+}
+function showTurn(){
+  web=cup.web
+  resuming=false;practice=false
+  draw('turn')
+  setText('#who',cup.names[cup.index])
+  setText('#turnLabel','Copa local   /   Turno '+(cup.index+1)+' de '+cup.names.length)
+  setText('#turnHint',web?'Calibrá de nuevo con tus propios gestos.':'Elegí tu vista y preparate para largar.')
+  setText('#raceTurn',web?'CALIBRAR WEBCAM':'CORRER')
+}
+function showStandings(){
+  const box=$('#ranking'),over=cup.index+1===cup.names.length
+  box.hidden=false
+  const ranking=cup.times.map((t,i)=>({t,i})).sort((a,b)=>a.t-b.t)
+  const title=document.createElement('h2')
+  title.textContent=over?'Clasificación final':'Copa local'
+  box.append(title)
+  let pos=0
+  for(const [j,{t,i}] of ranking.entries()){
+    if(!j||ranking[j-1].t!==t)pos=j+1
+    const row=document.createElement('div')
+    for(const item of [pos,cup.names[i],timecode(t)]){
+      const cell=document.createElement('span');cell.textContent=item;row.append(cell)
+    }
+    row.classList.toggle('winner',pos===1)
+    box.append(row)
+  }
+  setText('#restart',over?'REVANCHA':'SIGUIENTE')
+  setText('.result .eyebrow','Turno '+(cup.index+1)+' / '+cup.names[cup.index])
+}
 const dt=1/120
 const copyState=()=>({...r,splits:undefined})
 const setText=(s,t)=>{const el=$(s);if(el&&el.textContent!==t)el.textContent=t}
@@ -33,6 +70,15 @@ function resize(){
   }
 }
 function labels(){
+  setText('#stable',stable?'Cámara · Estable':'Cámara · Deportiva')
+  if(page==='result')setText('#technique',technique)
+  setText('#positionMode',seated?'Postura · Sentado':'Postura · De pie')
+  if(seated&&web){
+    setText('.intro p','Mostrá los puños, hombros y cadera. Mantené los puños frente al pecho un segundo.')
+    setText('.gestures section:first-child p','Incliná el torso hacia adelante.')
+    setText('.gestures section:last-child p','Bajá ambos puños y volvé al centro rápido.')
+    setText('.tip','Torso adelante para acelerar y atrás para frenar. Bajá los puños y volvé al centro para saltar.')
+  }
   setText('#sound','Sonido · '+(volume?'Sí':'No'))
   setText('#quality','Calidad · '+(quality==='low'?'Ligera':'Alta'))
   setText('#swap',page==='replay'?({side:'Lateral',chase:'3.ª persona',pov:'POV'})[replay.mode]:'C · '+(mode==='pov'?'POV':'3.ª persona'))
@@ -50,6 +96,7 @@ function draw(name,message=''){
   main.classList.remove('fallen')
   main.dataset.page=page
   main.innerHTML=screens[page]({web,r,record,isRecord,old,message})
+  if(name==='result'&&cup)showStandings()
   canvas.hidden=!['ride','pause','replay'].includes(page)
   if($('#mirror')){
     preview.width=page==='cal'?800:270;preview.height=page==='cal'?600:480
@@ -66,6 +113,7 @@ function stopCam(){
   camera?.close();camera=null;lostAt=0
 }
 function home(){
+  cup=null
   stopCam();resuming=false;web=false;practice=false;log=[];draw('home')
 }
 function activate(){
@@ -74,6 +122,7 @@ function activate(){
     if(['ride','pause'].includes(page))resuming=true
     stopCam();draw('error',msg)
   })
+  camera.pose.seated=seated
   camera.start()
 }
 function manual(){
@@ -82,12 +131,14 @@ function manual(){
 function begin(resume){
   if(web&&!camera?.pose.neutral){activate();return}
   if(!resume){
-    r=createRace(practice);log=[];old=practice?null:record;isRecord=false;log.push(copyState())
+    clean=0;technique=''
+    r=createRace(practice);log=[];old=practice||cup?null:record;isRecord=false;log.push(copyState())
   }
   resuming=false;countdown=resume?1.5:3;lostAt=0;accum=0
   draw('ride')
   try{
     if(!view)view=makeView(canvas)
+    view.stabilize(stable)
     resize();view.render(r,mode)
   }catch(e){
     console.error(e);stopCam();web=false
@@ -103,8 +154,11 @@ function pause(message='La bajada está en pausa.'){
   resuming=true;draw('pause',message)
 }
 function finish(){
+  technique=r.practice?(r.falls?'Buscá el centro de la rampa antes del salto':r.best<10?'Puente completo · Probá el salto por la derecha':technique||'Salto completo'):
+    (r.falls?'Próximo objetivo · Bajada sin caídas':'Bajada limpia')+'  /  '+clean+' recepciones en línea'
   stopCam();log.push(copyState())
-  isRecord=!r.practice&&(!old||r.t<old.time)
+  if(cup)cup.times[cup.index]=r.t
+  isRecord=!cup&&!r.practice&&(!old||r.t<old.time)
   if(isRecord){
     record={time:r.t,splits:[...r.splits]};save('praga',record)
   }
@@ -211,7 +265,7 @@ function setupPose(now){
     $('#continue').disabled=!active
     $('#learn').hidden=!p.neutral
     const hint={hands:'Separá los puños frente al pecho',feet:'Retrocedé hasta que se vean los dos pies',distance:'Acercate un poco a la cámara',depth:'Ponete de frente y separá los puños'}
-    setText('#detect',!camera.active?'Cargando detector local…':!found?hint[camera.missing]||'Puños al frente y pies a la vista':active?'✓ Listo. Subí las dos manos para continuar.':'Mantené la posición…')
+    setText('#detect',!camera.active?'Cargando detector local…':!found?hint[camera.missing]||(seated?'Mostrá los puños y la cadera':'Puños al frente y pies a la vista'):active?'✓ Listo. Subí las dos manos para continuar.':'Mantené la posición…')
     setText('#signal',!active?'POSTURA NEUTRA':gesture(now))
     $('.vline').style.width=(p.neutral?100:found?clamp((now-p.started)/1050)*100:0)+'%'
   }else{
@@ -222,12 +276,36 @@ function setupPose(now){
   }
 }
 const actions={
+ local(){draw('league');choose(players)},
+ party2:()=>choose(2),party3:()=>choose(3),party4:()=>choose(4),
+ map(){cup=null;draw('map')},
+ launch(){
+   const names=[...document.querySelectorAll('#racers input')].slice(0,players).map((el,i)=>el.value.trim()||'Piloto '+(i+1))
+   cup={names,times:[],index:0,web}
+   showTurn()
+ },
+ raceTurn(){web?activate():begin(false)},
+ stable(){
+   stable=!stable;save('stable',stable);view?.stabilize(stable)
+   if(page==='pause')view.render(r,mode)
+   labels()
+ },
+ positionMode(){
+   seated=!seated;save('seated',seated)
+   camera.pose.seated=seated;camera.pose.reset();draw('cal')
+ },
  cam(){web=true;draw('map')},keyboard(){web=false;draw('map')},home,
  pov:()=>changeMode('pov'),chase:()=>changeMode('chase'),swap:()=>changeMode(),
  start(){practice=false;web?activate():begin(false)},activate,manual,
  practice(){practice=true;web?activate():begin(false)},
  continue(){draw('test')},go(){begin(resuming)},
- pause:()=>pause(),resume:()=>begin(true),restart:()=>begin(false),
+ pause:()=>pause(),resume:()=>begin(true),
+ restart(){
+   if(page==='result'&&cup){
+     if(++cup.index===cup.names.length){cup.index=0;cup.times=[]}
+     showTurn()
+   }else begin(false)
+ },
  recal(){if(!camera)return activate();camera.pose.reset();draw('cal')},
  method(){const p=camera.pose;p.mode=({auto:'tilt',tilt:'depth',depth:'auto'})[p.mode];labels()},
  preview(){visible=!visible;labels()},
@@ -265,6 +343,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])main.addEve
 const normalize=k=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'})[k]||k.toLowerCase()
 addEventListener('keyup',e=>keys.delete(normalize(e.key)))
 addEventListener('keydown',e=>{
+  if(e.target?.tagName==='INPUT'&&page==='league'&&e.key!=='Escape')return
   if(e.ctrlKey||e.metaKey||e.altKey)return
   const k=normalize(e.key)
   if(capture){
@@ -322,7 +401,7 @@ function hud(now=performance.now()){
   count.hidden=countdown<=0
   if(countdown>0)count.textContent=Math.ceil(countdown)
   prompt.hidden=false
-  const txt=lostAt?'VOLVÉ AL ENCUADRE':countdown>0?(web?'AGACHATE UN POCO PARA ACELERAR':'↑ ACELERAR   ·   ← → GIRAR   ·   ↓ FRENAR   ·   ESPACIO SALTAR'):guidance(r)
+  const txt=lostAt?'VOLVÉ AL ENCUADRE':countdown>0?(web?(seated?'TORSO ADELANTE PARA ACELERAR':'AGACHATE UN POCO PARA ACELERAR'):'↑ ACELERAR   ·   ← → GIRAR   ·   ↓ FRENAR   ·   ESPACIO SALTAR'):guidance(r)
   prompt.hidden=!txt
   if(txt)setText('#prompt',txt)
   main.classList.toggle('fallen',r.reset>0)
@@ -338,8 +417,14 @@ function update(u,elapsed){
   while(accum>=dt&&!r.done){
     const prev=r.s
     const event=step(r,{...u,jump},dt)
+    if(event==='land'&&r.flight>5){
+      const drift=Math.abs(r.vx)/Math.max(1,r.v)
+      const aligned=drift<.11&&Math.abs(r.lean)<.24
+      if(aligned)clean++
+      technique=aligned?'Recepción en línea':'Enderezá el manubrio antes de tocar el piso'
+    }
     jump=false;accum-=dt
-    if(volume&&event)sound.cue(event)
+    if(volume&&event)sound.cue(event,r)
     if(volume&&prev<730&&r.s>=730)sound.cue('tram')
     if(log.length/30<=r.t+.000001)log.push(copyState())
     if(r.done){finish();return}

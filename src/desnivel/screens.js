@@ -51,16 +51,27 @@ export const screens={
  <div class="selection"><div class="eyebrow">Contrarreloj</div><h1>PRAGA</h1><div class="metrics"><div><div class="label">Distancia</div><h3>1,28 KM</h3></div><div><div class="label">Desnivel</div><h3>−162 M</h3></div></div>
  <div class="label">Vista inicial</div><div class="choice">${btn('pov','POV')}${btn('chase','3.ª PERSONA')}${btn('practice','PRACTICAR SALTO')}</div>
  <p class="personal">${record?'Tu récord &nbsp; '+timecode(record.time):'Primer intento'}</p></div>
- <div class="base">${cta('start',web?'CALIBRAR WEBCAM':'IR A LA LARGADA')}${back}</div>
- <div class="keyGuide">${web?'La cámara se procesa en tu equipo.':keys}</div>${corner(btn('quality','Calidad'))}`,
+ <div class="base">${cta('start',web?'CALIBRAR WEBCAM':'IR A LA LARGADA')}${btn('local','COPA LOCAL')}${back}</div>
+ <div class="keyGuide">${web?'La cámara se procesa en tu equipo.':keys}</div>${corner(btn('stable','Cámara')+btn('quality','Calidad'))}`,
  cal:()=>`<img class="art" src="${home}" style="opacity:.14"><div class="wash dark"></div>${header('WEBCAM &nbsp; / &nbsp; 01 — 02')}
  <div class="intro"><div class="eyebrow">Calibración</div><h1>TOMÁ EL <br>MANUBRIO</h1><p>Parate de frente, con los pies a la vista. Separá los puños y mantenelos quietos un segundo.</p><div id="detect" class="ok lime" role="status">Iniciando la cámara…</div>
  <div id="learn" hidden><p>Para ajustar la sensibilidad, elegí un gesto y mantenelo tres segundos.</p><div class="options">${btn('left','1 · Izquierda')}${btn('right','2 · Derecha')}${btn('back','3 · Freno')}</div><small id="learned"></small></div></div>
  <div class="viewFinder"><div class="viewhead">${status('WEBCAM')}<div class="label" id="signal">POSTURA NEUTRA</div></div><div id="mirror"></div><div class="vline"></div></div>
+ ${corner(btn('positionMode','Postura'))}
  <div class="base">${cta('continue','CONTINUAR')}${manual}${back}</div>`,
  test:()=>`${header('WEBCAM &nbsp; / &nbsp; 02 — 02')}<div class="moves"><h1>PROBÁ LOS GESTOS</h1><div class="gestures">${gestures.map((s,i)=>'<section><div class="cam" style="--i:'+i+'"><img src="'+poses+'"></div><h3><b>'+icons[i]+'</b>'+controls[i]+'</h3><p>'+s+'</p></section>').join('')}</div>
  <div id="feedback" class="lime"></div></div>
  <div class="base">${cta('go','IR A LA LARGADA')}${btn('method','Giro')}${btn('recal','Recalibrar')}${back}</div>`,
+ league:()=>`<img class="art" src="${finish}"><div class="wash dark"></div>${brand}
+ <div class="league"><div class="eyebrow">Praga · Por turnos</div><h1>COPA LOCAL</h1>
+ <p>Una bajada por persona. Gana el menor tiempo.</p>
+ <div class="choice">${[2,3,4].map(n=>btn('party'+n,n+' pilotos')).join('')}</div>
+ <div id="racers">${[1,2,3,4].map(n=>'<label><b>0'+n+'</b><input maxlength="16" aria-label="Piloto '+n+'" placeholder="Piloto '+n+'" autocomplete="off"></label>').join('')}</div></div>
+ <div class="base">${cta('launch','PREPARAR COPA')}${btn('map','← Volver')}</div>`,
+ turn:()=>`<img class="art" src="${home}"><div class="wash"></div>${brand}
+ <div class="league"><div class="eyebrow" id="turnLabel"></div><h1 id="who"></h1>
+ <p id="turnHint"></p><div class="choice">${btn('pov','POV')}${btn('chase','3.ª persona')}</div></div>
+ <div class="base">${cta('raceTurn','CORRER')}${back}</div>`,
  ride:({web})=>`<div class="wash trackshade"></div><div class="cluster"><div class="stage"><b id="zone"></b><span id="sector"></span></div>
  <div class="time"><span id="clock"></span><small id="ms"></small></div><div class="progress"><span id="progress"></span></div><div id="delta" class="split" hidden></div></div>
  <div class="speed"><div id="air" class="air" hidden></div><div class="digits"><span id="speed"></span><small>KM/H</small></div>
@@ -71,13 +82,15 @@ export const screens={
  <div id="touch">${[['a','←'],['d','→'],['s','Freno'],['w','Gas'],[' ','Saltar']].map(([k,l])=>'<button data-key="'+k+'">'+l+'</button>').join('')}</div>`,
  pause:({web,message})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>PAUSA</h1><p role="status" id="pauseText">${message}</p>
  <div class="options">${cta('resume','SEGUIR')}${btn('restart','Reiniciar')}${back}</div>
- <div class="options">${viewButton}${btn('sound','Sonido')}${btn('quality','Calidad')}${btn('full','Pantalla completa')}</div>
+ <div class="options">${viewButton}${btn('stable','Cámara')}${btn('sound','Sonido')}${btn('quality','Calidad')}${btn('full','Pantalla completa')}</div>
  <div class="options">${web?btn('recal','Recalibrar')+btn('method','Giro')+manual:btn('activate','Activar webcam')}</div>
  <p class="tip">${web?'Agachate para acelerar. Echá el torso atrás para frenar. Girá con los puños y saltá para despegar.':'Para pasar el tranvía, acelerá y saltá al ver el aviso. El puente de la izquierda evita el salto.'}</p><div class="options keyList">${keys}</div></div>`,
  error:({message,web})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>${web?'WEBCAM':'GRÁFICOS'}</h1><p role="alert">${message}</p><div class="options">${web?cta('activate','REINTENTAR')+manual:''}${back}</div></div>`,
  result:({r,old,isRecord})=>`<img class="art" src="${finish}"><div class="wash"></div>${brand}
  <div class="result"><div class="eyebrow">${r.practice?'Práctica · Tranvía':'Praga &nbsp; / &nbsp; Contrarreloj'}</div><h1 class="lime">${r.practice?'TRAMO COMPLETO':isRecord?'NUEVO RÉCORD':'META'}</h1><div class="finish"><b>${timecode(r.t)}</b><em>${old?((r.t>old.time?'+':'')+(r.t-old.time).toFixed(3)+' s'):''}</em></div>
  <div class="metrics"><div><div class="label">Vel. máxima</div><h3>${Math.round(r.max*3.6)} KM/H</h3></div><div><div class="label">Mejor salto</div><h3>${r.best.toFixed(1).replace('.',',')} M</h3></div><div><div class="label">Caídas</div><h3>${r.falls}</h3></div></div>${sectors(r,old)}</div>
+ <div id="technique" class="badge"></div>
+ <section id="ranking" hidden aria-label="Clasificación"></section>
  <div class="base">${cta('restart',r.practice?'REPETIR':'OTRA BAJADA')}${btn('replay','VER REPETICIÓN','subcta',play)}${back}</div>`,
  replay:()=>`<div class="wash replay"></div><div class="replayHead"><span>${play}</span>REPETICIÓN</div>${corner(viewButton+btn('exit','Resultados'))}
  <div class="export">${btn('photo','Guardar foto')}${btn('clip','Crear clip · 8 s')}<span role="status" id="saving"></span></div>

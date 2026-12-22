@@ -9,7 +9,7 @@ const reverse=process.argv.includes('--reverse')
 const file=path+(reverse?'rendimiento-BA':'rendimiento')+'.json'
 const metrics=retry?JSON.parse(fs.readFileSync(file,'utf8')):[]
 try{
- for(const web of [false,true])for(let pass=1;pass<=3;pass++)for(const version of (reverse?['B','A']:['A','B'])){
+ for(const web of (process.argv.includes('--camara')?[true]:[false,true]))for(let pass=1;pass<=3;pass++)for(const version of (reverse?['B','A']:['A','B'])){
   if(retry&&metrics.some(m=>m.web===web&&m.pass===pass&&m.version===version&&m.s>=791&&!m.falls&&m.frames.n))continue
   const p=await b.newPage({viewport:{width:1280,height:720}})
   await p.context().setOffline(true)
@@ -31,7 +31,12 @@ try{
    await p.click('#cam');await p.click('#start');await p.click('#continue');await p.click('#go')
   }else{await p.click('#keyboard');await p.click('#start')}
   await p.waitForTimeout(1300)
+  await p.waitForFunction(()=>['ride','pause','error'].includes(__dh.page))
   if(await p.isVisible('#resume'))await p.click('#resume')
+  if(await p.isVisible('#activate')){
+    const report=await p.evaluate(()=>[__dh.page,document.querySelector('[role=alert]')?.textContent])
+    if(report[0]==='error')throw Error('No se completó la preparación '+report.join(' '))
+  }
   await p.waitForFunction(()=>__dh.page==='ride')
   await p.keyboard.down('w')
   const stats=await p.evaluate(async blocks=>{
@@ -74,7 +79,7 @@ try{
       return {n:a.length,p50:q(.5),p95:q(.95)}
     }
     return {gpu,canvas:[canvas.width,canvas.height],s:__dh.r.s,falls:__dh.r.falls,
-      frames:measure(frames),slow:frames.filter(v=>v>33.3).length,arrivalToInput:measure(consume),videoToWorkerResult:measure(inference)}
+      frames:measure(frames),durationMs:frames.reduce((a,b)=>a+b,0),slow:frames.filter(v=>v>33.3).length,arrivalToInput:measure(consume),videoToWorkerResult:measure(inference)}
   },blocks)
   metrics.push({version,pass,web,retry,browser:b.version(),...stats})
   fs.writeFileSync(file,JSON.stringify(metrics,null,2))

@@ -2,17 +2,19 @@ import * as T from 'three'
 import {V,city} from './city.js'
 import {lightProbe,optics} from './optics.js'
 import {makeBike} from './bike.js'
-import {center,heading,grade,clamp,stairs,half} from './race.mjs'
+import {center,heading,grade,clamp,stairs,half,surface} from './race.mjs'
+import shutter from './obturador.json'
 
-export function makeView(canvas){
+export function makeView(canvas,profile=shutter){
   const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
   engine.shadowMap.enabled=true
   engine.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.035,460)
-  const drawCity=city(scene),bike=makeBike(scene)
-  const lens=optics(engine,cam)
+  const footprint={back:{value:V()},front:{value:V()},strength:{value:0}}
+  const drawCity=city(scene,footprint),bike=makeBike(scene,footprint)
+  const lens=optics(engine,cam,profile)
   lightProbe(scene)
-  let low=false,primed=false
+  let low=false,primed=false,stable=false
   function resize(mode){
     low=mode==='low'
     const w=canvas.clientWidth,h=canvas.clientHeight
@@ -24,9 +26,8 @@ export function makeView(canvas){
   }
   const look=V()
   const ease=x=>{const t=clamp(x);return t*t*(3-2*t)}
-  function render(r,mode){
+  function frameCamera(cam,r,mode){
     const pov=mode==='pov',s=r.s,dir=heading(s),pitch=grade(s)
-    bike(r,pov)
     const pos=V(center(s)+r.x,r.y,-s)
     const zoom=clamp(r.v/19.8)
     const F=(pov?68:58)+zoom*5
@@ -40,31 +41,54 @@ export function makeView(canvas){
       cam.lookAt(pos.x+.48*arc,pos.y+.76-1.02*arc,pos.z-.5)
       cam.fov=cam.aspect<1?86:49+19*arc
     }else if(pov){
-      const bounce=stairs(s)&&!r.air?.012*Math.sin(s*12.566):0
+      const bounce=!stable&&stairs(s)&&!r.air?.012*Math.sin(s*12.566):0
       const flight=ease((s-735)/14)*ease((767-s)/12)*ease((r.x+2.5)/1.4)
-      cam.position.copy(pos).add(V(.8*Math.sin(r.lean),1.416+.041*flight-.74*(1-Math.cos(r.lean))-r.tuck*.08-r.shock*.13+bounce,.166-.11*flight+r.brake*.07)
+      cam.position.copy(pos).add(V(.8*Math.sin(r.lean),1.416+.041*flight-.74*(1-Math.cos(r.lean))-r.tuck*.08-r.shock*(stable?.06:.13)+bounce,.166-.11*flight+r.brake*.07)
         .applyEuler(new T.Euler(pitch,-dir,0,'YXZ')))
       const drop=.238*flight
       cam.fov+=2+flight*9
-      cam.rotation.set(pitch*.78-.352+.044*ease((s-117)/19)*ease((228-s)/18)-drop+r.nod,
-        -dir-r.steer*.098-.066*flight,-r.lean*.28,'YXZ')
+      cam.rotation.set(pitch*.78-.352+.044*ease((s-117)/19)*ease((228-s)/18)-drop+r.nod*(stable?.22:1),
+        -dir-r.steer*(stable?.048:.098)-.066*flight,-r.lean*(stable?.055:.28),'YXZ')
     }else{
       const jump=ease((s-732)/16)*ease((772-s)/18)*ease((r.x+2.5)/1.4)
       const catchup=ease((s-756)/15)*ease((798-s)/17)
       const street=(1-jump)*(1-catchup)
       const trail=2.02+zoom*.16+.02*jump-.18*catchup-.16*street
       cam.fov-=1.65*street
-      cam.fov+=5*jump
+      cam.fov+=7*jump
       const dx=center(s-trail)-center(s)
       const rail=center(s-trail)-half(s-trail)+.45
       cam.position.copy(pos).add(V(Math.max(rail-pos.x,dx+.66-.82*jump+.12*catchup),1.59-trail*Math.sin(pitch)*.74+r.tuck*.08-.78*jump-.24*catchup-.16*street,trail))
-      look.set(center(s+4)+r.x*.84-.69+1.47*jump,r.y+.54+Math.sin(pitch)*3.3-jump*1.67-.34*catchup-.38*street,-s-4)
+      look.set(center(s+4)+r.x*.84-.69+1.47*jump,r.y+.54+Math.sin(pitch)*3.3-jump*1.36-.34*catchup-.38*street,-s-4)
       cam.position.x=Math.min(cam.position.x,center(s-trail)+half(s-trail)-.45)
-      cam.lookAt(look);cam.rotateZ(-r.lean*.12)
+      cam.lookAt(look);if(!stable)cam.rotateZ(-r.lean*.12)
     }
     cam.updateProjectionMatrix()
-    drawCity(r,cam,low)
     cam.updateMatrixWorld()
+  }
+  // Dos transformaciones geométricas, una sola pasada de la ciudad. Derivar
+  // el obturador del estado actual mantiene la repetición libre de historial.
+  const probe=cam.clone(),at={}
+  function project(r,mode,dt,matrix){
+    const ds=r.v*dt*Math.cos(heading(r.s))*Math.cos(grade(r.s))
+    Object.assign(at,r)
+    at.s+=ds
+    at.x+=dt*r.vx
+    const rise=surface(at.s,at.x)-surface(r.s,r.x)
+    at.y+=r.air?r.vy*dt:clamp(rise,-Math.abs(ds)*.9,Math.abs(ds)*.9)
+    probe.aspect=cam.aspect
+    frameCamera(probe,at,mode)
+    matrix.multiplyMatrices(probe.matrixWorldInverse,cam.matrixWorld)
+    matrix.premultiply(probe.projectionMatrix)
+  }
+  function render(r,mode){
+    bike(r,mode==='pov')
+    frameCamera(cam,r,mode)
+    if(!low&&r.v>.05&&profile.ms>0){
+      project(r,mode,-.0005*profile.ms,lens.open)
+      project(r,mode,.0005*profile.ms,lens.close)
+    }
+    drawCity(r,cam,low)
     if(!primed){
       // La primera llamada real de dibujo también prepara el programa del
       // controlador para el destino HDR. compile() solo no evita ese costo.
@@ -90,5 +114,5 @@ export function makeView(canvas){
     }
     lens.render(scene,r.v,r.s)
   }
-  return {render,resize,engine}
+  return {render,resize,engine,stabilize(on){stable=on}}
 }

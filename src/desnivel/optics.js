@@ -38,7 +38,10 @@ const fragmentShader=`
 varying vec2 v;
 uniform sampler2D beauty,depth;
 uniform vec2 px,frustum,lightUV;
+uniform vec2 sensor;
 uniform float speed,ev;
+uniform mat4 firstRay,lastRay;
+uniform vec3 shutter;
 uniform float nearClip,farClip;
 vec3 eye(vec2 uv){
   float d=texture2D(depth,uv).x;
@@ -70,22 +73,48 @@ vec3 scatter(vec2 d){
   vec3 c=texture2D(beauty,v+px*d).rgb;
   return c*smoothstep(.50,1.45,luma(c));
 }
+// Movimiento espacial en el plano del sensor. Los dos extremos incluyen
+// traslación, rotación y cambios de focal. No mezclar encima de la bici.
+vec3 integrate(vec3 p,vec3 lit,vec4 source){
+  if(speed<=0.||source.a<.01||p.z< -155.)return lit;
+  vec4 a=firstRay*vec4(p,1.),b=lastRay*vec4(p,1.);
+  vec2 span=.5*(b.xy/max(.01,b.w)-a.xy/max(.01,a.w));
+  float pixels=length(span/px);
+  if(pixels<.38)return lit;
+  span*=min(1.,shutter.x/(px.y*720.*pixels));
+  vec3 sum=source.rgb;
+  float mass=1.;
+  for(int i=-4;i<=4;i++){
+    if(i==0)continue;
+    vec2 at=v+span*(float(i)/9.);
+    vec4 q=texture2D(beauty,at);
+    float dz=abs(eye(at).z-p.z)/max(.05,-p.z);
+    float w=q.a*(1.-smoothstep(shutter.z,2.*shutter.z,dz));
+    sum+=w*q.rgb;
+    mass+=w;
+  }
+  float k=shutter.y*source.a*smoothstep(.38,1.75,pixels);
+  vec3 ratio=clamp((lit+.018)/(source.rgb+.018),vec3(.53),vec3(1.18));
+  return mix(lit,sum/mass*ratio,k);
+}
 void main(){
   vec3 p=eye(v);
-  vec3 c=texture2D(beauty,v).rgb;
-  vec3 blur=(texture2D(beauty,v+vec2(px.x,0.)).rgb+texture2D(beauty,v-vec2(px.x,0.)).rgb+
-     texture2D(beauty,v+vec2(0.,px.y)).rgb+texture2D(beauty,v-vec2(0.,px.y)).rgb)*.25;
-  c=max(c+clamp((c-blur)*.34,vec3(-.017),vec3(.048)),0.)*contact(p);
+  vec4 source=texture2D(beauty,v);
+  vec3 c=source.rgb;
+  // Usar la segunda derivada en cada eje. Una baranda fina tiene una
+  // curvatura grande en un eje, un destello aislado la tiene en ambos.
+  vec3 horiz=(texture2D(beauty,v+vec2(px.x,0.)).rgb+texture2D(beauty,v-vec2(px.x,0.)).rgb)*.5;
+  vec3 vert=(texture2D(beauty,v+vec2(0.,px.y)).rgb+texture2D(beauty,v-vec2(0.,px.y)).rgb)*.5;
+  vec3 blur=.5*(horiz+vert);
+  float ax=abs(luma(c-horiz)),ay=abs(luma(c-vert));
+  float spike=smoothstep(.045,.31,min(ax,ay)/(.046+luma(blur)));
+  vec3 along=mix(horiz,vert,(ax+.01)/(ax+ay+.02));
+  vec3 edge=c+clamp((c-blur)*sensor.x,vec3(-.017),vec3(.048));
+  c=max(mix(edge,along,sensor.y*spike),0.)*contact(p);
+  c=integrate(p,c,source);
   vec3 glow=scatter(vec2(-4.,3.))+scatter(vec2(3.,4.))+scatter(vec2(-3.,-4.))+scatter(vec2(4.,-3.));
   glow+=.55*(scatter(vec2(9.,4.))+scatter(vec2(-4.,9.))+scatter(vec2(-9.,-4.))+scatter(vec2(4.,-9.)));
   c+=.011*glow;
-  // Barrido corto en la periferia. Proteger la bici, el centro y el horizonte.
-  vec2 ray=v-vec2(.50,.60);
-  float peripheral=smoothstep(.28,.72,length(ray))*speed*smoothstep(1.,3.,-p.z)*(1.-smoothstep(10.,40.,-p.z));
-  vec2 delta=ray*peripheral*.011;
-  vec3 flow=texture2D(beauty,v+delta).rgb+texture2D(beauty,v-delta).rgb+
-    texture2D(beauty,v+delta*.44).rgb+texture2D(beauty,v-delta*.44).rgb;
-  c=mix(c,.25*flow,.65*peripheral);
 
   // Cada muestra de la columna de luz requiere una abertura real al cielo.
   vec2 uvSun=lightUV-v;
@@ -120,11 +149,12 @@ void main(){
 }
 `
 
-export function optics(engine,cam){
+export function optics(engine,cam,profile){
   const hdr=engine.extensions.has('EXT_color_buffer_float')
   const pass=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const solar=new T.Vector3(.81,.245,-1)
   const u={ev:{value:1},lightUV:{value:new T.Vector2()},speed:{value:0},beauty:{value:null},depth:{value:null},px:{value:new T.Vector2()},frustum:{value:new T.Vector2()},
+    firstRay:{value:new T.Matrix4()},lastRay:{value:new T.Matrix4()},shutter:{value:new T.Vector3()},sensor:{value:new T.Vector2()},
     nearClip:{value:cam.near},farClip:{value:cam.far}}
   const m=new T.ShaderMaterial({vertexShader,fragmentShader:'#include <common>\n#include <dithering_pars_fragment>\n'+fragmentShader,
     uniforms:u,depthWrite:false,depthTest:false,dithering:true})
@@ -132,6 +162,7 @@ export function optics(engine,cam){
   quad.frustumCulled=false;pass.add(quad)
   let target
   return {
+    open:u.firstRay.value,close:u.lastRay.value,
     resize(w,h,low){
       if(low||!hdr){
         target?.dispose();target=null
@@ -150,7 +181,9 @@ export function optics(engine,cam){
       u.frustum.value.set(f*cam.aspect,f)
       solar.set(.81,.245,-1).add(cam.position).project(cam)
       u.lightUV.value.set(.5+.5*solar.x,.5+.5*solar.y)
-      u.speed.value=Math.min(1,speed/20)
+      u.speed.value=profile.ms>0&&speed>.05?Math.min(1,speed/20):0
+      u.shutter.value.set(profile.limit,profile.mix,profile.edge)
+      u.sensor.value.set(profile.sharp,profile.aa)
       u.ev.value=exposure(s)
       engine.setRenderTarget(target)
       engine.render(scene,cam)

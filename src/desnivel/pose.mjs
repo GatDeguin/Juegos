@@ -2,28 +2,29 @@ import {clamp,mix} from './race.mjs'
 
 // Front-facing camera. MediaPipe 16 = player's right wrist, +Z points away
 // from the lens. Measure against hips and shoulders, never the screen centre.
-export function framing(p,w){
+export function framing(p,w,seated=false){
   if(!p)return 'body'
   const visible=i=>{
     const k=p[i]
     return k&&(k.visibility??1)>.42&&k.x>.005&&k.x<.995&&k.y>0&&k.y<1
   }
   if(![11,12,23,24].every(visible))return 'body'
-  if(!visible(27)||!visible(28))return 'feet'
+  if(!seated&&(!visible(27)||!visible(28)))return 'feet'
   if(!visible(15)||!visible(16)||Math.abs(p[16].x-p[15].x)<.05)return 'hands'
-  if((p[27].y+p[28].y-p[11].y-p[12].y)*.5<.24)return 'distance'
+  if(seated?(p[23].y+p[24].y-p[11].y-p[12].y)*.5<.13:
+    (p[27].y+p[28].y-p[11].y-p[12].y)*.5<.24)return 'distance'
   const a=w?.length?w:p
   if(![11,12,15,16,23,24].every(i=>Number.isFinite(a[i]?.z))||
     !Number.isFinite(a[11].x-a[12].x))return 'depth'
   return null
 }
-export function measures(p,w){
-  if(framing(p,w))return null
+export function measures(p,w,seated=false){
+  if(framing(p,w,seated))return null
   const m=(i,k='y',a=p)=>(a[i][k]+a[i+1][k])/2
-  const shoulder=m(11),hip=m(23),size=m(27)-shoulder
+  const shoulder=m(11),hip=m(23),size=seated?(hip-shoulder)*2.2:m(27)-shoulder
   const a=w?.length?w:p
   const width=Math.max(.12,Math.abs(a[11].x-a[12].x))
-  return {size,hip,shoulder,l:p[27].y,r:p[28].y,
+  return {size,hip,shoulder,l:seated?0:p[27].y,r:seated?0:p[28].y,
     depth:(a[16].z-a[15].z)/width,tilt:(p[16].y-p[15].y)/size,
     lean:(m(11,'z',a)-m(23,'z',a))/width,
     hands:(shoulder-Math.max(p[15].y,p[16].y))/size,
@@ -32,14 +33,16 @@ export function measures(p,w){
 const blank=()=>({go:0,brake:0,turn:0,jump:false})
 const dead=(x,d,range)=>Math.sign(x)*clamp((Math.abs(x)-d)/range)
 export class RiderPose{
-  constructor({confirmJump=false}={}){this.confirmJump=confirmJump;this.reset()}
+  constructor({confirmJump=false,seated=false}={}){this.confirmJump=confirmJump;this.seated=seated;this.reset()}
   reset(){
+    this.pump=0
     this.neutral=null;this.observed=null;this.frames=0;this.started=0
     this.out=blank();this.at=-Infinity;this.locked=true;this.ready=0;this.impulse=-Infinity
     this.raisedAt=0;this.raised=false;this.restAt=0;this.pending=0
     this.cal={right:1,left:1,back:.32};this.mode='auto';this.recent=[];this.range=[]
   }
   lose(){
+    this.pump=0
     this.out=blank();this.locked=true;this.ready=0;this.observed=null;this.raisedAt=0;this.impulse=-Infinity
     this.restAt=0;this.pending=0;this.recent.length=0;this.range.length=0
     if(!this.neutral)this.frames=0
@@ -90,7 +93,7 @@ export class RiderPose{
       return
     }
     const b=this.neutral
-    if(m.rest>.068||m.hands>.09){this.pending=0;this.range.length=0}
+    if(m.rest>.068||m.hands>.09){this.pending=0;this.pump=0;this.range.length=0}
     if(m.rest>.068){
       this.raisedAt=0;this.raised=false
       if(!this.restAt)this.restAt=now
@@ -131,7 +134,23 @@ export class RiderPose{
     const rate=turn===0?24:15+14*clamp(Math.abs(turn-this.out.turn)*1.7)
     this.out.turn=mix(this.out.turn,turn,1-Math.exp(-dt*rate))
     this.out.brake=mix(this.out.brake,braking,1-Math.exp(-dt*19))
-    this.out.go=mix(this.out.go,braking>.15?0:crouch,alpha)
+    const drive=this.seated?clamp((-lean-.068)/.24):crouch
+    this.out.go=mix(this.out.go,braking>.15?0:drive,alpha)
+    if(this.seated){
+      // Comprimir ambos puños, confirmar y soltar. Un giro de una sola mano,
+      // el ruido de un cuadro o un gesto sostenido de pausa no lanzan la bici.
+      const low=m.hands-b.hands,high=m.hands+Math.abs(m.tilt)-b.hands-Math.abs(b.tilt)
+      if(!prev||dt>.16||braking>.3||low>.065)this.pump=0
+      else if(low<-.084&&high<-.067){
+        if(!this.pump)this.pump=now
+      }else if(low>-.038){
+        if(this.pump&&now-this.pump>=90&&now-this.pump<=600&&now-this.impulse>550){
+          this.impulse=now;this.out.jump=true
+        }
+        this.pump=0
+      }
+      return
+    }
     const rise=prev?(prev.hip-m.hip)/(b.size*dt):0
     this.recent.push({hip:m.hip,at:now})
     while(now-this.recent[0].at>230)this.recent.shift()

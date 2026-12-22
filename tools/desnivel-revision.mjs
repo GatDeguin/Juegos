@@ -63,6 +63,7 @@ try{
   await sheet([0,1,2],[8,7,13],'referencia-movil',1156)
   await sheet([1,2],[8,7,10],'antes-despues',1690)
   await sheet([1,2],[3,2,8,9],'paisaje',1160)
+  await sheet([1,2],[1,6,7],'materiales',1504)
   await sheet([0,1,2],[0,2,6,9,10,11,12],'recorrido',1640)
   console.log('Comparación, teclado, 14 pares y reinicio verificados. Entradas automáticas excluidas de la evaluación humana.')
 }finally{await browser.close()}

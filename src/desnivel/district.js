@@ -68,11 +68,14 @@ export function dormers(g,x,z,top,w,d,side){
       const a=c+.87*j,b=c+.68*j
       g.quad('plain',[front,top+.91,a],[back,top+2.05,a],[back,top+2.28,a],[front,top+2.28,a],0xc2a581)
       g.quad('tiles',[front-.2*side,top+2.27,a],[back+.48*side,top+2.27,a],
-        [back+.48*side,top+2.81,c],[front-.2*side,top+2.81,c],0x9f958a,[0,0,.95,.54])
+        [back+.48*side,top+2.81,c],[front-.2*side,top+2.81,c],0xbca797,[0,0,.72,.256])
+      g.box(x0+side*w*.09,top+2.245,a,.19*w+.66,.099,.105,0x594e42)
       g.box(front,top+1.57,b,.16,1.41,.16,0xe9cba1)
     }
     g.quad('plain',[front,top+2.23,c-.89],[front,top+2.23,c+.89],[front,top+2.8,c],[front,top+2.8,c],0xc6a080)
     g.box(x0,top+1.58,c,.089,1.38,1.36,0x24353c)
+    g.box(front-side*.043,top+.93,c,.31,.12,1.73,0x937863)
+    g.box(front-side*.05,top+2.25,c,.21,.086,1.97,0x715240)
     g.box(front,top+1.58,c,.1,1.38,.057,0xa28d76)
     for(const h of [.98,1.71,2.22])g.box(front,top+h,c,.17,.07,1.51,0xe3c9aa)
   }

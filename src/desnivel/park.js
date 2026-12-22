@@ -1,5 +1,30 @@
 import {center,half,elevation} from './race.mjs'
-import {Vector3} from 'three'
+import {Vector3,MeshDepthMaterial,DoubleSide,RGBADepthPacking} from 'three'
+
+// La copa y la proyección de sus sombras comparten la misma deformación.
+// La fase depende del lugar y del instante en la repetición, nunca de los fps.
+export function breeze(material){
+  const clock={value:0}
+  const depth=new MeshDepthMaterial({map:material.map,alphaTest:material.alphaTest,
+    side:DoubleSide,depthPacking:RGBADepthPacking})
+  for(const m of [depth,material]){
+    const base=m.onBeforeCompile.bind(m)
+    m.customProgramCacheKey=()=>'praga-rama-'+m.type
+    m.onBeforeCompile=shader=>{
+      base(shader)
+      shader.uniforms.windTime=clock
+      shader.vertexShader='uniform float windTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float wave=sin(windTime*1.85+dot(position.xz,vec2(.32,.24)));
+        float flutter=sin(5.7*windTime+position.y*2.3+position.z*1.73);
+        transformed.x+=.049*wave+.016*flutter;
+        transformed.z+=.011*wave;
+        transformed.y+=.012*flutter+.008*wave;
+      `)
+    }
+  }
+  material.userData.foliage={depth,clock}
+}
 
 // Local seeds keep the order of the existing buildings and race assets stable.
 function random(seed){
@@ -10,14 +35,23 @@ export function leaves(c,w,h){
   for(let i=0;i<138;i++){
     const a=i*2.39996,r=Math.sqrt(rand())*(.347+.067*Math.cos(5*a)+.035*Math.sin(9*a))
     const x=w*(.5+r*Math.sin(a)),y=h*(.5+r*Math.cos(a))
-    const hue=53+rand()*27,sun=14*Math.cos(i*2)
+    const hue=58+rand()*29,sun=10*Math.cos(i*2)
     for(let j=0;j<35;j++){
       const b=j*2.4,dist=rand()*.09
       const xx=x+w*dist*Math.cos(b),yy=y+h*dist*Math.sin(b)
       const tone=9+rand()*21+(1-yy/h)*21+sun
-      c.fillStyle='hsl('+(hue+rand()*8)+' 52% '+tone+'%)'
-      c.beginPath();c.ellipse(xx,yy,2+rand()*3,5+rand()*6,a+b,0,7);c.fill()
-      if(j%5===1){c.fillStyle='#ffefa867';c.fillRect(xx,yy-4,1,6)}
+      const tint=hue+rand()*8
+      c.save()
+      c.translate(xx,yy);c.rotate(a+b);c.scale(2+rand()*3,5+rand()*6)
+      c.fillStyle='hsl('+tint+' 43% '+tone+'%)'
+      c.beginPath();c.moveTo(0,-1)
+      c.bezierCurveTo(-.2,-.68,-1.05,-.23,-.94,.36)
+      c.bezierCurveTo(-.85,.82,-.24,1,0,.76)
+      c.bezierCurveTo(1.28,1.25,1.36,-.36,0,-1)
+      c.fill()
+      c.fillStyle=j%3===0?'#ffe38930':'#1435113d'
+      c.beginPath();c.moveTo(0,-1);c.bezierCurveTo(1.36,-.36,1.28,1.25,0,.76);c.fill()
+      c.restore()
     }
   }
 }
@@ -143,6 +177,19 @@ export function linden(g,s,side){
         g.quad('crown',p(-1,-1),p(1,-1),p(1,1),p(-1,1),j===3?0xafbf90:tone)
       }
     }
+  }
+}
+
+// La franja entre vía y fachada admite árboles de copa podada, de 1,58 m
+// de fondo. Escalar cada punta y cada rama con la misma transformación.
+export function streetTrees(g,side){
+  for(let i=0;i<3;i++){
+    const s=758+i,from=center(s)+side*(half(s)+1.84)
+    const x=side*(8.72+5.6*i),k=.53+.053*i
+    const place=([u,v,w])=>[x+(u-from)*.46,39+(v-elevation(s))*k,-758.78+.79*Math.tanh((w+s)*.31)]
+    linden({quad(m,a,b,c,d,...values){g.quad(m,place(a),place(b),place(c),place(d),...values)}},s,side)
+    g.box(x,39.076,-758.78,1.7,.17,1.25,0x7c705f,'stone')
+    g.box(x,39.16,-758.78,1.41,.038,1.04,0x433328)
   }
 }
 

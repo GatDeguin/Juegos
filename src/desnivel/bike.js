@@ -2,7 +2,13 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {outfit} from './kit.js'
 import {V,paint} from './city.js'
-import {center,heading,grade,stairs,ramps,clamp,surface,gap} from './race.mjs'
+import {center,heading,grade,stairs,clamp,surface,gap} from './race.mjs'
+import {fitBike} from './contact.mjs'
+import {riderPose,wheelAngle} from './rider.mjs'
+import posture from './postura.json'
+import {sleeve as jerseyArm} from './sleeve.js'
+import {makeHelmet} from './helmet.js'
+import shutter from './obturador.json'
 
 const up=V(0,1,0),pi=Math.PI
 const black=0x161820,red=0xf63d12,glove=0x20212a,carbon=0x272b31,chrome=0x8b929d,gold=0xe49b31
@@ -51,7 +57,7 @@ function batch(g){
   }
   for(const [m,geos] of byColor)obj(g,mergeGeometries(geos),m)
 }
-function wheel(g,z){
+function wheel(g,z,spin){
   const w=group(g);w.position.set(0,.37,z)
   for(const [r,t,c] of [[.329,.038,0x121419],[.291,.015,carbon],[.307,.003,0x886d59],[.084,.006,chrome]])
     obj(w,new T.TorusGeometry(r,t,12,64),c,r<.1?.051:0).rotation.y=pi/2
@@ -68,14 +74,42 @@ function wheel(g,z){
       const r=j===0?.368:.355,b=a+(j?.035:0)
       cube(w,0x1e2024,j*.024,r*Math.cos(b),r*Math.sin(b),.018,.011,.024).rotation.x=b
     }
-    if(i%2===0)tube(w,chrome,.0017,[i%4?.032:-.032,0,0],[0,.291*Math.cos(a),.291*Math.sin(a)],.0017,4)
     if(i%9===0)tube(w,chrome,.006,[.051,0,0],[.051,.08*Math.cos(a),.08*Math.sin(a)])
   }
   tube(w,carbon,.035,[-.086,0,0],[.086,0,0])
-  batch(w);return w
+  batch(w)
+  // La exposición angular cubre casi un radio completo entre dos rayos a
+  // máxima velocidad. Integrar cada alambre evita el giro aparente inverso.
+  const spokes=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:{spin},
+    vertexShader:`varying vec2 disk;
+    void main(){
+      disk=position.xy;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+    fragmentShader:`varying vec2 disk;
+    uniform float spin;
+    float integral(float x,float width){return floor(x)*width+min(fract(x),width);}
+    void main(){
+      float rad=max(length(disk),.025);
+      float phase=atan(disk.y,disk.x)*4.29718346;
+      float wire=.0034*4.29718346/rad;
+      float footprint=max(length(dFdx(disk)),length(dFdy(disk)))*4.29718346/rad;
+      float extent=max(.001,sqrt(spin*spin+footprint*footprint));
+      float a=integral(phase+extent*.5,wire)-integral(phase-extent*.5,wire);
+      float spec=smoothstep(.79,1.,abs(dot(normalize(disk),vec2(.6,.8))));
+      gl_FragColor=vec4(mix(vec3(.039,.043,.048),vec3(.31,.27,.21),spec),min(1.,a/extent));
+      #include <colorspace_fragment>
+    }`
+  })
+  const fan=obj(w,new T.RingGeometry(.028,.291,64),spokes)
+  fan.castShadow=fan.receiveShadow=false
+  fan.rotation.y=pi/2
+  return w
 }
 function handle(g){
   const h=group(g);h.position.set(0,1.02,-.435)
+  const brakes=[]
   const twill=paint(512,128,(c,w,h)=>{
     c.fillStyle='#363638';c.fillRect(0,0,w,h)
     for(let i=-h;i<w;i+=5){
@@ -86,13 +120,35 @@ function handle(g){
     for(const y of [5,121]){c.fillStyle='#d1c3a1';c.fillRect(0,y,w,2)}
   })
   const strap=new T.MeshStandardMaterial({map:twill,roughness:.71,metalness:.05})
-  const composite=new T.MeshStandardMaterial({map:twill,metalness:.39,roughness:.32})
+  const carbonMap=paint(512,128,(c,w,h)=>{
+    c.fillStyle='#25252b';c.fillRect(0,0,w,h)
+    for(let i=0;i<w;i+=4)for(let j=0;j<h;j+=4){
+      c.fillStyle=((i+j)%16)<8?'#48494b':'#2f3034'
+      c.fillRect(i,j,3,4)
+    }
+    for(const x of [98,410]){
+      c.fillStyle='#c2b79e';c.fillRect(x,0,2,h)
+      for(let j=0;j<h;j+=8)c.fillRect(x+3,j,j%32?4:9,1)
+    }
+  })
+  const composite=new T.MeshStandardMaterial({map:carbonMap,bumpMap:carbonMap,bumpScale:.0003,metalness:.26,roughness:.38})
 
   tube(h,composite,.023,[-.44,0,0],[.44,0,0],.023,24)
-  tube(h,carbon,.043,[0,0,.08],[0,0,-.041],.036)
+  tube(h,carbon,.043,[0,0,.08],[0,0,-.041],.036,32)
+  tube(h,black,.036,[0,0,.08],[0,0,.083],.035,32)
+  for(const side of [-1,1]){
+    tube(h,chrome,.004,[.021*side,0,.082],[.021*side,0,.085],.004,6)
+    tube(h,black,.002,[.021*side,0,.085],[.021*side,0,.086],.002,6)
+    tube(h,0xc3b6a0,.0016,[0,-.006,.084],[.01*side,.006,.084])
+  }
   tube(h,carbon,.037,[0,-.05,.04],[0,.038,.04])
   tube(h,chrome,.015,[0,.038,.04],[0,.042,.04])
   tube(h,black,.009,[0,.042,.04],[0,.043,.04])
+  for(const [r,y,c] of [[.036,.038,0x525150],[.031,.04,0x1d2125],[.018,.041,0xa5a299]]){
+    obj(h,new T.TorusGeometry(r,.0017,6,48),c,0,y,.04).rotation.x=pi/2
+  }
+  tube(h,chrome,.007,[0,.043,.04],[0,.047,.04],.007,6)
+  tube(h,black,.004,[0,.047,.04],[0,.048,.04],.004,6)
   for(const side of [-1,1]){
     const a=side
     for(const x of [.03,.15,.255,.295,.32,.446]){
@@ -101,7 +157,15 @@ function handle(g){
     }
     cube(h,carbon,a*.268,-.004,-.032,.05,.046,.098)
     tube(h,chrome,.009,[a*.268,.016,-.055],[a*.268,.022,-.055])
-    cable(h,[[a*.268,0,-.058],[a*.3,-.02,-.095],[a*.37,-.024,-.09],[a*.423,-.033,-.103]],.009)
+    const blade=group(h),finger=group(h)
+    blade.position.set(a*.268,.004,-.055)
+    finger.position.set(a*.34,.043,-.013)
+    brakes.push({a,blade,finger})
+    tube(blade,chrome,.008,[0,0,0],[a*.036,-.018,-.03],.006)
+    tube(blade,0x505155,.008,[a*.036,-.018,-.03],[a*.115,-.026,-.029],.006)
+    tube(blade,black,.007,[a*.115,-.026,-.029],[a*.13,-.027,-.04])
+    blob(blade,chrome,a*.13,-.027,-.04,.008,.007,.007)
+    batch(blade)
     cable(h,[[a*.257,0,-.063],[a*.14,.024,-.121],[-a*.06,.013,-.103],[-a*.11,-.158,-.09],[a*.06,-.39,-.12]],.0039)
     tube(h,black,.028,[a*.32,0,0],[a*.444,0,0])
     for(let j=0;j<6;j++)tube(h,0x464955,.024,[a*(.089+j*.01),0,0],[a*(.092+j*.01),0,0])
@@ -109,7 +173,14 @@ function handle(g){
     tube(h,chrome,.007,[bolt,.035,.036],[bolt,.046,.036],.007,6)
     tube(h,black,.0035,[bolt,.046,.036],[bolt,.047,.036],.0035,6)
     blob(h,glove,a*.386,.016,.024,.061,.041,.052)
-    for(let j=0;j<4;j++){
+    tube(finger,glove,.015,[0,.007,.037],[0,-.007,-.06],.013)
+    blob(finger,0x44444b,0,-.006,-.058,.014,.015,.016)
+    tube(finger,black,.013,[0,-.007,-.06],[0,-.053,-.08],.012)
+    tube(finger,glove,.012,[0,-.053,-.08],[0,-.078,-.064],.011)
+    blob(finger,0x424448,0,.013,.008,.014,.008,.028)
+    for(const z of [.003,.011])cube(finger,red,0,.021,z,.018,.002,.003)
+    batch(finger)
+    for(let j=1;j<4;j++){
       const x=a*(.34+j*.029),y=.052-[.003,0,.002,.008][j]
       const reach=[.068,.041,.038,.033][j]
       // El índice se extiende al freno. Los otros dedos cierran sobre la goma.
@@ -146,9 +217,15 @@ function handle(g){
       cube(h,i===0?red:0xbdb6aa,x,.08-.001*i,.065,.003,.003,.016).rotation.x=.16
     }
   }
+  h.userData.pull=pressure=>{
+    for(const {a,blade,finger} of brakes){
+      blade.rotation.y=-a*.245*pressure
+      finger.rotation.x=-.237*pressure
+    }
+  }
   batch(h);return h
 }
-export function makeBike(scene){
+export function makeBike(scene,footprint){
   const weave=paint(256,256,(c,w)=>{
     c.fillStyle='#dadada';c.fillRect(0,0,w,w)
     for(let j=0;j<256;j++){
@@ -173,56 +250,71 @@ export function makeBike(scene){
   const trim=new T.MeshStandardMaterial({color:0x3d3834,map:weave,roughness:.86})
   material(glove).envMapIntensity=.55
   material(red).color.set(0xf53c0f)
-  const root=group(scene),frame=group(root),back=wheel(root,.61),front=wheel(root,-.65),bar=handle(frame)
+  const root=group(scene),frame=group(root),wheels=group(scene)
+  const spin={value:0}
+  const back=wheel(wheels,.61,spin),front=wheel(wheels,-.65,spin),bar=handle(frame)
   for(const [a,b,r,c] of [
-    [[0,.37,.61],[0,.34,.1],.025,carbon],[[0,.34,.1],[0,.84,-.395],.052,black],
+    [[0,.34,.1],[0,.84,-.395],.052,black],
     [[0,.85,-.395],[0,.69,.19],.035,carbon],[[0,.34,.1],[0,.813,.221],.031,black],
     [[0,.64,.19],[0,.44,-.048],.04,gold],[[0,.77,-.42],[0,1,-.39],.049,carbon],
     [[-.103,.945,-.42],[.103,.945,-.42],.032,black],
     [[-.103,.78,-.476],[.103,.78,-.476],.032,black],
     [[-.15,.35,.1],[.15,.35,.1],.025,black]
   ])tube(frame,c,r,a,b)
+  const links=[]
+  const link=(color,r)=>tube(root,color,r,[0,0,0],[0,1,0],r,12)
   for(const a of [-1,1]){
-    tube(frame,black,.023,[a*.075,.37,.61],[a*.039,.61,.19])
-    tube(frame,carbon,.021,[a*.075,.37,.61],[a*.036,.34,.1])
+    links.push({a,seat:link(black,.023),stay:link(carbon,.021),stanchion:link(gold,.028),
+      slider:link(carbon,.036),seal:link(black,.041),chain:link(0x817569,.0045)})
     const ax=a*.086
-    tube(frame,gold,.03,[ax,.59,-.56],[ax,.975,-.407],.03,28)
-    tube(frame,carbon,.037,[ax,.37,-.65],[ax,.65,-.54])
     tube(frame,0x126998,.022,[ax,.972,-.407],[ax,.991,-.402],.022,28)
     tube(frame,chrome,.013,[ax,.991,-.402],[ax,.994,-.401],.013,24)
     tube(frame,black,.007,[ax,.994,-.401],[ax,.996,-.40],.007,6)
   }
   blob(frame,black,0,.815,.21,.087,.025,.138)
-  cable(frame,[[.086,.37,.61],[.111,.437,.1],[.12,.29,.103],[.086,.37,.61]],.007)
+  for(const [x,y,z,r,t] of [[.09,.35,.1,.079,.006],[.09,.35,.1,.057,.006],[.09,.35,.1,.081,.003]]){
+    obj(frame,new T.TorusGeometry(r,t,6,32),t===.003?chrome:carbon,x,y,z).rotation.y=pi/2
+  }
+  for(let i=0;i<5;i++){
+    const a=2*pi*i/5
+    tube(frame,carbon,.01,[.089,.35,.1],[.089,.35+.078*Math.cos(a),.1+.078*Math.sin(a)])
+  }
   batch(frame)
   const body=group(root),torso=group(body),helmet=group(torso)
   obj(torso,kit.jersey,kit.bib)
   tube(torso,black,.094,[0,.512,0],[0,.62,0])
   tube(torso,black,.112,[0,.51,0],[0,.54,0],.109)
   helmet.position.set(0,.663,-.067)
-  helmet.scale.setScalar(1.06)
-  obj(helmet,kit.shell,kit.helmetMat)
-  blob(helmet,black,0,.011,-.108,.166,.099,.126)
-  blob(helmet,0xfff6df,0,-.061,-.089,.142,.066,.161)
-  blob(helmet,black,0,.024,-.188,.133,.058,.064)
-  for(const a of [-1,1]){
-    cube(helmet,0x231f1a,a*.07,.093,-.164,.15,.016,.206).rotation.z=-.11*a
-    cube(helmet,0xffead2,a*.07,.102,-.175,.15,.012,.208).rotation.z=-.11*a
-    blob(helmet,carbon,.158*a,.002,-.043,.013,.049,.058)
-    tube(helmet,chrome,.011,[a*.158,.018,-.062],[a*.172,.018,-.062])
-  }
-  batch(helmet)
+  helmet.scale.setScalar(1.07)
+  helmet.add(makeHelmet())
+  const cuffMap=paint(512,128,(c,w,h)=>{
+    c.fillStyle='#3a3738';c.fillRect(0,0,w,h)
+    for(let j=0;j<w;j+=4){
+      c.fillStyle='#100f12b3';c.fillRect(j,0,2,h)
+      c.fillStyle='#88878b66';c.fillRect(j+2,0,1,h)
+    }
+    for(const y of [11,19,101,109]){
+      c.fillStyle='#151419';c.fillRect(0,y,w,5)
+      c.fillStyle='#b8aa98';for(let x=0;x<w;x+=11)c.fillRect(x,y,7,2)
+    }
+    for(let x=0;x<w;x+=128){
+      c.fillStyle='#17161b';c.fillRect(x+13,34,89,52)
+      c.fillStyle='#e0dace';c.font='italic 900 36px Race,Impact'
+      c.fillText('DN',x+29,74,48);c.fillStyle='#f5481a';c.fillRect(x+79,47,7,26)
+    }
+  })
+  const knit=new T.MeshStandardMaterial({map:cuffMap,bumpMap:cuffMap,bumpScale:.002,roughness:.87})
   const limbs=[]
   for(const a of [-1,1]){
     function limb(parent,c,r,end){return tube(parent,c,r,[0,0,0],[0,1,0],end,18)}
-    limbs.push({a,upper:obj(body,kit.sleeve(.092,.074),kit.fabric),lower:obj(root,kit.sleeve(.08,.062),kit.fabric),
-      cuff:limb(root,black,.071,.065),band:limb(root,0xffeedb,.072,.071),
-      elbow:blob(root,red,0,0,0,.079,.082,.08),thigh:obj(body,kit.shorts,pants),
-      shin:limb(body,carbon,.082,.048),knee:blob(body,black,0,0,0,.096,.102,.102),
+    limbs.push({a,upper:obj(body,jerseyArm(),kit.fabric),lower:obj(root,kit.sleeve(.08,.062),kit.fabric),
+      cuff:obj(root,kit.sleeve(.069,.064),knit),band:limb(root,0xffeedb,.072,.071),
+      thigh:obj(body,kit.shorts,pants),
+      shin:obj(body,kit.calf,kit.guards),knee:blob(body,black,0,0,0,.096,.102,.102),
       shoe:group(body),sole:cube(body,0x635448,0,0,0,.139,.034,.264),
       pedal:cube(body,black,0,0,0,.14,.03,.11),crank:limb(body,carbon,.019,.019)})
   }
-  const hips=blob(body,pants,0,0,0,.204,.146,.173)
+  const hips=blob(body,pants,0,0,0,.196,.129,.15)
   for(const limb of limbs){
     const a=limb.a
     // Placas ancladas al hueso, sin escalar el calzado con la longitud de la pierna.
@@ -242,17 +334,20 @@ export function makeBike(scene){
     cube(boot,red,0,.015,.133,.065,.017,.006)
     batch(boot);batch(guard)
   }
-  const blobShadow=paint(128,128,c=>{
-    const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#110e0bcc');g.addColorStop(1,'#110e0b00');c.fillStyle=g;c.fillRect(0,0,128,128)
-    for(const offset of [.61,-.65]){
-      c.save();c.translate(64,64+offset*128/2.6);c.scale(.49,.29)
-      const patch=c.createRadialGradient(0,0,0,0,0,55)
-      patch.addColorStop(0,'#070505f5');patch.addColorStop(1,'#09060400')
-      c.fillStyle=patch;c.fillRect(-56,-56,112,112);c.restore()
+  // El alfa de la pasada HDR separa al ciclista del fondo durante la exposición.
+  // Son materiales opacos y propios del ciclista. MSAA conserva bordes parciales.
+  const riderMaterials=new Set()
+  root.traverse(o=>{if(o.isMesh)riderMaterials.add(o.material)})
+  wheels.traverse(o=>{if(o.isMesh)riderMaterials.add(o.material)})
+  for(const m of riderMaterials){
+    if(m.transparent)continue
+    const prepare=m.onBeforeCompile.bind(m)
+    m.onBeforeCompile=(shader,renderer)=>{
+      prepare(shader,renderer)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+        '#include <opaque_fragment>\ngl_FragColor.a=0.;')
     }
-  })
-  const shadow=obj(scene,new T.PlaneGeometry(1.18,2.6),new T.MeshBasicMaterial({map:blobShadow,transparent:true,depthWrite:false}))
-  shadow.castShadow=false;shadow.receiveShadow=false
+  }
   // Analytic dust trajectories from the tyre. Rewinding derives the same
   // positions from the impact envelope without storing particles in the log.
   const grains=72,xyz=new Float32Array(grains*3)
@@ -269,69 +364,98 @@ export function makeBike(scene){
   scene.add(flecks)
   return (r,pov)=>{
     body.visible=!pov
-    const pitch=grade(r.s),kicker=ramps.find(d=>r.s>d-5&&r.s<d)||r.s>=736&&r.s<744&&r.x>=-1.45
+    if(!pov)kit.ripple(r)
+    const pitch=grade(r.s)
     const bump=!r.air&&stairs(r.s)?.036*Math.sin(r.s*12.566):0
     const clearance=gap(r.s,r.x)?1:clamp((r.y-surface(r.s,r.x))/.55)
     const flight=r.air?clamp(r.vy*.055,-.32,.26)*clearance:0
-    root.position.set(center(r.s)+r.x,r.y+bump,-r.s)
+    const fit=r.air?null:fitBike(r)
+    root.position.set(center(r.s)+r.x,fit?.y??r.y,-r.s)
     // Counter-rotate the hips as the rear wheel kicks out, then square up
     // before touchdown, including short jumps taken without full speed.
     const whip=r.tram&&!pov?Math.sin(clamp(r.flight/22)*pi)*clearance:0
-    root.rotation.set(pitch+(flight+(kicker&&!r.air?.167:0))*(pov?.5:1),
+    root.rotation.set(fit?.pitch??pitch+flight*(pov?.5:1),
       -heading(r.s)-r.steer*.12-1.11*whip,-r.lean+.27*whip,'YXZ')
-    shadow.visible=!r.air
-    shadow.position.copy(root.position);shadow.position.y+=.058
-    shadow.rotation.set(pitch-pi/2,-heading(r.s),0,'YXZ')
-    const landing=r.impact>.038&&r.flight>5&&r.s>=758&&r.s<795
+    wheels.position.copy(root.position)
+    wheels.rotation.copy(root.rotation)
+    footprint.strength.value=fit?1:0
+    if(fit){
+      footprint.back.value.copy(fit.rear)
+      footprint.front.value.copy(fit.front)
+    }
+    const landing=r.impact>.038&&r.flight>5
     const skid=clamp((Math.abs(r.lean)+r.brake*.71-.22)*2.7)*clamp((r.v-7)/9)
     flecks.visible=!pov&&!r.air&&(landing||skid>.025)
     if(flecks.visible){
       const age=landing?-Math.log(r.impact)/9:0
-      flecks.position.copy(root.position);flecks.rotation.copy(shadow.rotation)
-      flecks.rotation.x=pitch
+      flecks.position.copy(root.position);flecks.rotation.set(root.rotation.x,root.rotation.y,0,'YXZ')
       flecks.material.opacity=landing?clamp(1-age*2.8)*.94:.52*skid
-      flecks.material.size=landing?.042:.017
+      flecks.material.size=landing?.028+.018*r.shock:.016+.012*skid
       for(let i=0;i<grains;i++){
         const t=landing?Math.max(0,age-.14*(i%11)/11):.122*((r.t*8.2+i*.618)%1),v=1.6+1.9*Math.sin(i*19.7)**2
-        xyz[3*i]=(i%2?1:-1)*(.07+t*(1.2+3.3*Math.cos(i*7.2)**2))
+        xyz[3*i]=(i%2?1:-1)*(.04+t*(1.2+3.3*Math.cos(i*7.2)**2))-r.vx*t*.48
         xyz[3*i+1]=Math.max(0,t*(v-6.4*t))
-        xyz[3*i+2]=.59+t*(3+i%9)
+        xyz[3*i+2]=.59+t*(r.v*(.18+(i%9)*.055))
       }
       debris.attributes.position.needsUpdate=true
     }
     // In helmet view, compress into the fork on takeoff and let the tyre lead.
     const manual=pov&&r.tram?Math.sin(pi*clamp(r.flight/19)):0
-    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-(pov?.081+.089*manual:0)
+    // La precarga asienta ambas suspensiones. El frenado efectivo comprime
+    // la horquilla, la rueda libre en el aire la deja extenderse.
+    const dive=r.air?0:r.brake*clamp(r.v/11)
+    const release=clamp(r.shock-1.75*r.impact)*.052
+    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-.034*dive+release-(pov?.081+.089*manual:0)
+    // La horquilla filtra el golpe de los escalones antes de llegar a los puños.
+    if(fit&&stairs(r.s)){
+      root.position.y+=(r.y+.074-fit.y)*.78
+      root.rotation.x+=(pitch-fit.pitch)*.81
+    }
     frame.position.z=pov?.108+.044*manual:0
     bar.scale.set(1,pov?.84:1,pov?.86:1)
-    front.rotation.x=back.rotation.x=-r.s/.37
+    front.rotation.x=back.rotation.x=wheelAngle(r.s)
+    spin.value=r.v*.001*shutter.ms/.37*27/(2*pi)
+    const inverse=root.quaternion.clone().invert()
+    const relative=inverse.clone().multiply(wheels.quaternion)
+    const delta=wheels.position.clone().sub(root.position).applyQuaternion(inverse)
+    const hub=(x,w)=>V(x,.37,w.position.z).applyQuaternion(relative).add(delta)
+    const node=(x,y,z)=>V(x,y,z).add(frame.position)
+    for(const {a,seat,stay,stanchion,slider,seal,chain} of links){
+      const rear=hub(a*.075,back),lower=hub(a*.086,front),top=node(a*.086,.975,-.407)
+      setBone(seat,rear,node(a*.039,.61,.19))
+      setBone(stay,rear,node(a*.036,.34,.1))
+      setBone(stanchion,lower,top)
+      const cap=lower.clone().lerp(top,Math.min(.84,.294/lower.distanceTo(top)))
+      setBone(slider,lower,cap)
+      setBone(seal,cap,cap.clone().lerp(top,.055))
+      const cog=hub(.084,back)
+      cog.y+=a*.075
+      setBone(chain,cog,node(.09,.35+a*.08,.1))
+    }
     bar.rotation.set(0,-r.steer*(pov?.16:.27),-r.steer*.08,'YXZ')
-    const tuck=r.tuck,brake=r.brake
-    const flex=r.shock*.21+tuck*.12+r.load*.106
-    const pose=r.air?clamp(r.flight/5)*clamp((r.vy+12)/5):0
-    const hip=V(.14*whip,.953-flex+.084*pose,.159+brake*.19+.117*pose+r.shock*.09)
+    bar.userData.pull(r.brake)
+    const {hip,spine,limbs:joints}=riderPose(r,whip,frame.position,posture)
     torso.position.copy(hip);hips.position.copy(hip)
-    torso.rotation.y=.48*whip
-    torso.rotation.z=-.31*whip+.16*r.lean
-    torso.rotation.x=-.79-tuck*.29+brake*.32+.26*pose
+    torso.rotation.copy(spine)
+    hips.rotation.set(spine.x*.38,spine.y,spine.z)
     helmet.rotation.x=-torso.rotation.x-.19
     helmet.rotation.y=.11*whip-.14*r.steer
-    for(const {a,elbow,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank,guard,boot} of limbs){
-      const shoulder=V(.216*a,.44,0).applyQuaternion(torso.quaternion).add(hip)
-      const hand=V(.41*a,.03,.103).multiply(bar.scale).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
-      elbow.position.copy(shoulder).lerp(hand,.5).add(V((.119+.09*r.shock-.048*pose)*a,-.092+.043*pose,.115-.063*pose))
-      if(pov)elbow.position.set((.92+.09*r.shock)*a,.845-.07*r.shock,.29)
-      setBone(upper,shoulder,elbow.position);setBone(lower,elbow.position,hand)
-      const sleeve=t=>hand.clone().lerp(elbow.position,t)
-      setBone(cuff,sleeve(.102),hand);setBone(band,sleeve(.154),sleeve(.137))
+    for(const {a,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank,guard,boot} of limbs){
+      const joint=joints[a<0?0:1]
+      const hand=pov?V(.41*a,.03,.103).multiply(bar.scale).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position):joint.hand
+      const elbow=pov?V((.92+.09*r.shock)*a,.845-.07*r.shock,.29):joint.elbow
+      lower.visible=pov
+      if(pov)setBone(lower,elbow,hand)
+      if(!pov||!upper.geometry.attributes.normal)upper.geometry.bend(joint.shoulder,joint.elbow,joint.hand,a)
+      const sleeve=t=>hand.clone().lerp(elbow,t)
+      setBone(cuff,sleeve(.116),hand);setBone(band,sleeve(.154),sleeve(.137))
       const angle=r.crank
-      pedal.position.set(a*.169,.35+.15*a*Math.sin(angle),.1+.15*a*Math.cos(angle))
-      setBone(crank,V(a*.123,.35,.1),pedal.position)
-      shoe.position.copy(pedal.position).add(V(0,.088,0));sole.position.copy(pedal.position).add(V(0,.03,0))
-      const socket=hip.clone().add(V(a*.117,0,0))
-      knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048+.069*whip,.036,-.256-flex*.41))
-      setBone(thigh,socket,knee.position);setBone(shin,knee.position,shoe.position)
-      guard.position.copy(knee.position);guard.rotation.x=-.15+tuck*.1
+      pedal.position.copy(joint.pedal)
+      setBone(crank,node(a*.123,.35,.1),pedal.position)
+      shoe.position.copy(joint.ankle);sole.position.copy(shoe.position).add(V(0,-.058,0))
+      knee.position.copy(joint.knee)
+      setBone(thigh,joint.socket,knee.position);setBone(shin,knee.position,shoe.position)
+      guard.position.copy(knee.position);guard.rotation.x=-.15+r.tuck*.1
       boot.position.copy(shoe.position);boot.rotation.x=sole.rotation.x=.095*a*Math.cos(angle)
     }
   }

@@ -60,10 +60,36 @@ export function outfit(paint){
       c.fillStyle=i%4?'#46241655':'#ffe4b85a';c.fillRect(x,y,1+i%3,1+i%4)
     }
   })
-  const bib=new T.MeshStandardMaterial({map:oxford,roughness:.88,side:T.DoubleSide})
+  const bib=new T.MeshStandardMaterial({map:oxford,bumpMap:oxford,bumpScale:.0008,roughness:.88,side:T.DoubleSide})
   const jersey=panels([[-.03,.148,.122],[-.014,.193,.149],[.012,.211,.166],[.036,.21,.168],[.13,.185,.144],[.32,.22,.154],[.438,.259,.163],[.48,.243,.14],[.54,.132,.106],[.56,.091,.083]],68,.059)
   const sleeve=(r,end)=>panels([[0,r*.91,r*.91],[.13,r*1.02,r*1.02],[.45,r,r],[.94,end,end],[1,end*.98,end*.98]],48,.065,true)
-  const shorts=panels([[0,.12,.133],[.15,.13,.128],[.55,.121,.12],[.78,.112,.104],[.8,.095,.086],[1,.088,.09]],42,.052,true)
+  const shorts=panels([[0,.109,.116],[.15,.124,.126],[.55,.11,.109],[.78,.102,.092],[.8,.089,.083],[1,.085,.085]],42,.043,true)
+  const calf=panels([[0,.082,.085],[.16,.076,.075],[.32,.081,.082],[.49,.076,.078],
+    [.6,.065,.071],[.69,.06,.061],[.91,.047,.055],[1,.05,.055]],36,.03,true)
+  const kevlar=paint(512,512,(c,w,h)=>{
+    c.fillStyle='#26272a';c.fillRect(0,0,w,h)
+    for(const x of [0,256]){
+      c.beginPath();c.moveTo(x+41,0);c.lineTo(x+172,0);c.lineTo(x+212,192)
+      c.lineTo(x+127,471);c.lineTo(x+44,379);c.closePath()
+      c.fillStyle='#3b3a3a';c.fill()
+      c.setLineDash([5,4]);c.lineWidth=2;c.strokeStyle='#777470';c.stroke()
+      for(let k=0;k<6;k++){
+        c.fillStyle=k===0?'#ee561f':'#18191c'
+        c.fillRect(x+61,116+k*15,114-k*4,8)
+      }
+      c.font='italic 900 68px Race,Impact';c.fillStyle='#dad4ca';c.fillText('17',x+98,308)
+    }
+    for(let i=0;i<h;i+=3){
+      c.fillStyle='#15161a50';c.fillRect(0,i,w,1)
+      c.fillStyle='#e9e3cf14';c.fillRect(i,0,1,h)
+    }
+    for(const y of [25,354,447]){
+      c.fillStyle='#19191d';c.fillRect(0,y,w,28)
+      c.fillStyle='#454445';c.fillRect(0,y+3,w,3)
+      c.fillRect(0,y+22,w,1)
+    }
+  })
+  const guards=new T.MeshStandardMaterial({map:kevlar,bumpMap:kevlar,bumpScale:.0017,roughness:.74})
   const jerseySleeve=paint(512,512,(c,w,h)=>{
     const shade=c.createLinearGradient(0,0,0,h)
     for(const [p,col] of [[0,'#bc2a09'],[.11,'#ea4313'],[.46,'#fa4d10'],[.7,'#e4380c'],[1,'#ab290c']])shade.addColorStop(p,col)
@@ -85,23 +111,28 @@ export function outfit(paint){
     }
     for(let j=0;j<h;j+=4){c.fillStyle='#30150925';c.fillRect(0,j,w,1)}
   })
-  const fabric=new T.MeshStandardMaterial({map:jerseySleeve,roughness:.85,envMapIntensity:.47})
-  const shell=panels([[-.105,.127,.157],[-.065,.153,.180],[.015,.165,.193],[.085,.151,.181],[.145,.12,.134],[.178,.072,.08],[.19,.001,.001]],24,0)
-  const coat=paint(1024,512,(c,w,h)=>{
-    c.fillStyle='#fff2d7';c.fillRect(0,0,w,h)
-    for(const [y,l,col] of [[258,86,'#201f22'],[336,10,'#f74d21'],[429,19,'#ff4819'],[448,64,'#14161a']]){
-      c.fillStyle=col;c.fillRect(0,y,w,l)
+  const fabric=new T.MeshStandardMaterial({map:jerseySleeve,roughness:.85,envMapIntensity:.47,bumpMap:jerseySleeve,bumpScale:.0007})
+  // La cadera y el cuello anclan la malla. Desplazar también los vértices
+  // de la sombra y reconstruir las normales, sin memoria de cuadros previos.
+  const pos=jersey.attributes.position,rest=pos.array.slice(),folds=[]
+  pos.setUsage(T.DynamicDrawUsage)
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const weight=Math.max(0,Math.sin(Math.PI*(y+.03)/.59))**.74
+    const side=Math.atan2(x,z)
+    if(weight>.015)folds.push({j:i*3,dx:weight*Math.sin(side),dz:weight*Math.cos(side),
+      a:51*y+2.7*Math.sin(3*side+y*7),b:85*y+5*side,loose:1-.79*y})
+  }
+  function ripple(r){
+    const wind=Math.min(1,r.v/20),phase=r.t*16+r.s*.48
+    for(const {j,dx,dz,a,b,loose} of folds){
+      const fold=(.002+.009*wind*wind)*loose*(Math.sin(a-phase)+.45*Math.sin(b-phase*1.42))
+        +.012*r.shock*Math.cos(a)+.0025*Math.sin(r.t*4.3)
+      pos.array[j]=rest[j]+dx*fold
+      pos.array[j+2]=rest[j+2]+dz*(fold+.007*wind*loose)
     }
-    c.font='italic 900 54px Race,Impact';c.textAlign='center';c.fillStyle='#ffefd0';c.fillText('17',512,315)
-    for(const x of [226,798])c.fillText('D E S N I V E L',x,315)
-    for(let i=-2;i<=2;i++){
-      for(const y of [88,178,394]){
-        c.fillStyle='#141516';c.beginPath();c.roundRect(497+i*47,y-8*Math.abs(i),29,y>360?28:58,12);c.fill()
-        c.fillStyle='#746957';c.fillRect(503+i*47,y+5-8*Math.abs(i),16,3)
-      }
-    }
-    c.fillStyle='#ed4219';c.fillRect(448,0,128,45)
-  })
-  const helmetMat=new T.MeshStandardMaterial({map:coat,roughness:.34,metalness:.08})
-  return {jersey,bib,sleeve,shorts,shell,helmetMat,fabric}
+    pos.needsUpdate=true
+    jersey.computeVertexNormals()
+  }
+  return {jersey,bib,sleeve,shorts,fabric,calf,guards,ripple}
 }
