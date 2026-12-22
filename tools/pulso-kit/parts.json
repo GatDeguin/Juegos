@@ -1,0 +1,315 @@
+{
+  "root": "Esquina",
+  "conventions": "Coordinates of local game joint in millimeters, y up, z towards rival, +X outside left leg. Model one left leg and one left boot. Game mirrors both. Envelope values in mm. Stations [Y,cX,cZ,rX,rZ]. Each object bakes to a single indexed mesh with vertex tint in game. Origins must stay fixed.",
+  "parts": {
+    "10_Cintura": {
+      "envelope": {
+        "min": [
+          -298,
+          -238,
+          -249
+        ],
+        "max": [
+          298,
+          160,
+          310
+        ]
+      },
+      "attaches_to": [
+        "20_Satin"
+      ],
+      "items": {
+        "belt": [
+          [
+            0,
+            0,
+            27,
+            273,
+            260
+          ],
+          [
+            15,
+            0,
+            27,
+            274,
+            259
+          ],
+          [
+            115,
+            0,
+            27,
+            264,
+            250
+          ],
+          [
+            141,
+            0,
+            27,
+            258,
+            246
+          ],
+          [
+            147,
+            0,
+            25,
+            240,
+            228
+          ],
+          [
+            132,
+            0,
+            25,
+            134,
+            117
+          ]
+        ],
+        "seat": [
+          [
+            -225,
+            0,
+            31,
+            104,
+            105
+          ],
+          [
+            -142,
+            0,
+            34,
+            253,
+            226
+          ],
+          [
+            -85,
+            0,
+            32,
+            274,
+            247
+          ],
+          [
+            12,
+            0,
+            27,
+            270,
+            250
+          ]
+        ],
+        "ribs": 6,
+        "pleats": 52,
+        "trimY": [
+          12,
+          124
+        ],
+        "badge_front": [
+          0,
+          74,
+          282,
+          149,
+          79
+        ],
+        "badge_back": [
+          0,
+          76,
+          -227,
+          118,
+          58
+        ],
+        "triangles_max": 5500
+      }
+    },
+    "20_Satin": {
+      "envelope": {
+        "min": [
+          -179,
+          -480,
+          -202
+        ],
+        "max": [
+          203,
+          67,
+          218
+        ]
+      },
+      "attaches_to": [
+        "10_Cintura"
+      ],
+      "items": {
+        "panel": [
+          [
+            -455,
+            9,
+            1,
+            164,
+            175
+          ],
+          [
+            -434,
+            8,
+            4,
+            164,
+            173
+          ],
+          [
+            -360,
+            7,
+            8,
+            163,
+            168
+          ],
+          [
+            -239,
+            5,
+            14,
+            170,
+            178
+          ],
+          [
+            -150,
+            4,
+            17,
+            160,
+            181
+          ],
+          [
+            -66,
+            -4,
+            15,
+            151,
+            180
+          ],
+          [
+            3,
+            -12,
+            12,
+            137,
+            163
+          ],
+          [
+            57,
+            -18,
+            12,
+            118,
+            145
+          ]
+        ],
+        "folds": 13,
+        "flute_mm": 10,
+        "hem": 21,
+        "outer_band_mm": 51,
+        "triangles_max": 4200
+      }
+    },
+    "30_Bota": {
+      "envelope": {
+        "min": [
+          -117,
+          -121,
+          -158
+        ],
+        "max": [
+          117,
+          237,
+          310
+        ]
+      },
+      "attaches_to": [],
+      "items": {
+        "sole": [
+          [
+            -121,
+            0,
+            76,
+            95,
+            193
+          ],
+          [
+            -107,
+            0,
+            76,
+            102,
+            205
+          ],
+          [
+            -86,
+            0,
+            76,
+            102,
+            203
+          ]
+        ],
+        "upper": [
+          [
+            -94,
+            0,
+            77,
+            99,
+            201
+          ],
+          [
+            -58,
+            0,
+            67,
+            95,
+            198
+          ],
+          [
+            -24,
+            0,
+            46,
+            88,
+            176
+          ],
+          [
+            10,
+            0,
+            12,
+            86,
+            126
+          ],
+          [
+            56,
+            0,
+            -4,
+            80,
+            97
+          ],
+          [
+            114,
+            0,
+            -4,
+            84,
+            87
+          ],
+          [
+            193,
+            0,
+            -4,
+            90,
+            91
+          ],
+          [
+            213,
+            0,
+            -4,
+            88,
+            85
+          ],
+          [
+            223,
+            0,
+            -4,
+            72,
+            75
+          ]
+        ],
+        "laces": 7,
+        "sole_y": -121,
+        "triangles_max": 3600
+      }
+    }
+  },
+  "interfaces": {
+    "Cintura": "Hip pivot [0,0,0], seat covers gap behind upper legs. Collar top returns into body, front and rear badge follow curve. Belt size reflects game coordinates, not life size. Limit relative deviation on seat/belt connection to 1.5mm. Close seat below.",
+    "Satin": "In bind pose translated +143,-48,0. Near hip, keep inner seam above -157 X. Game anchors first 110 mm below hip. Rest follows thigh bend up to 58 degrees, scale 0.65-1.18. Both pant legs overlap at crotch. Avoid visible z-fighting. Clamp X to >= -156 for y>=-110 at rest.",
+    "Bota": "Attached to ankle 121 mm above ground. Calf enters collar with radius ~64. Independent of shorts. Keep sole exactly level. Tongue and laces on +Z. Collar target opening 67mm radius centered at z=0."
+  }
+}

@@ -61,9 +61,21 @@ export class Foley {
     }
     const buffer=this.noise
     if(kind==='boxing'){
-      const {blocked,high,force}=hit
-      const k=.16+.71*Math.min(1.2,force)
-      const hz=blocked?234:high?159:116
+      const {blocked,high,force,square=.9,impulse=force*14}=hit
+      const grazing=1-Math.min(1,Math.max(0,square))
+      const energy=Math.min(1,impulse/17)
+      const k=(.13+.73*Math.min(1.2,force))*(1-.32*grazing)
+      const hz=(blocked?234:high?159:116)*(1.11-.18*energy)
+      // A tangential strike drags leather. Normal impulse excites the ring.
+      if(grazing>.085)note(3800,520,.116+.14*grazing,.23*grazing*k,'noise',.004,.018)
+      note(680,123,.24,.146*k,'noise',.034+.012*grazing,.012)
+      if(!blocked&&energy>.45){
+        note(high?155:103,57,.39,k*.096,'sine',.008,.009)
+        note(high?1140:670,328,.44,.13*k,'noise',.086,.059)
+        const roar=.13*energy*(amount==='counter'?1.25:.84)
+        note(510,880,1.22,roar,'noise',.125,.204)
+        note(1280,616,1.41,roar*.52,'noise',.197,.277)
+      }
       note(hz,hz*.36,blocked?.154:.266,k*(blocked?.155:.26),'sine',0,.004)
       note(blocked?1280:high?820:397,136,.18,.40*k,'noise',.003,.004)
       note(blocked?3410:2180,710,.085,k*(high?.26:.15),'noise',0,.001)
@@ -71,7 +83,7 @@ export class Foley {
         note(high?108:84,46,.26,.119*k,'sine',.019)
         note(480,266,.32,.25*k,'noise',.052,.038)
         note(1090,540,.31,.084*k,'noise',.046,.031)
-        if(amount==='counter')note(646,1550,1.23,.15,'noise',.087,.23)
+        if(amount==='counter')note(646,1550,1.23,.088,'noise',.087,.23)
       }else note(1440,560,.153,.133*k,'noise',.018,.007)
     }else if(kind==='leather'){
       const energy=Math.min(1,amount/100),k=.08+.92*energy**.73

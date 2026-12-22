@@ -128,10 +128,15 @@ export class Boxing {
     const observed=hands.map((h,i)=>measure(p,w,i,h,aspect,b0?.span||span))
     this.last=t;this.points=p
     if(!this.base){
-      if(observed.some(a=>!a?.elbow)){this.samples=[];return}
-      const first=this.samples[0]
-      if(first&&(Math.hypot((mid.x-first.sx)*aspect,mid.y-first.sy)>span*.185||
-          Math.abs(span/first.span-1)>.22))this.samples=[]
+      // Preserve a rolling window of good observations. A single missing
+      // wrist must not erase calibration, and gaps cannot count as samples.
+      if(observed.some(a=>!a?.elbow))return
+      while(this.samples.length){
+        const first=this.samples[0]
+        if(t-first.t<=620&&Math.hypot((mid.x-first.sx)*aspect,mid.y-first.sy)<=span*.185&&
+          Math.abs(span/first.span-1)<=.22)break
+        this.samples.shift()
+      }
       const sample={span,x:nose.x,y:nose.y,sx:mid.x,sy:mid.y,hip:hips?.y,hx:hips?.x,
         neck:sz-w[0].z,depth:sz,width:length(w[11],w[12])}
       for(let i=0;i<2;i++){

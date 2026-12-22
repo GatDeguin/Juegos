@@ -1,12 +1,12 @@
 import * as T from 'three'
-import {prop,leather} from './props.js'
+import {uniform,dressLeg} from './ring-kit.js'
+import {prop} from './props.js'
 import {boxingArm,skinMaterial,gloveFrame} from './boxing-arm.js'
 import {ringWorld} from './vision/ring.mjs'
 const vec=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 const up=vec(0,1,0),one=vec(1,1,1),unit=.159
 const clamp=T.MathUtils.clamp
 const qRot=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'))
-const material=(color,roughness=.54)=>new T.MeshStandardMaterial({color,roughness})
 const plus=(v,x,y,z)=>v.clone().add(vec(x,y,z))
 const joint=(from,to,distance,bend)=>{
   const a=to.clone().sub(from),length=a.length()
@@ -57,9 +57,6 @@ function mesh(root,g,m){
   root.add(obj);obj.castShadow=true;obj.receiveShadow=true
   return obj
 }
-function barrel(root,profile,m,sides=32){
-  return mesh(root,new T.LatheGeometry(profile.map(([y,r])=>new T.Vector2(r,y)),sides),m)
-}
 const kit=[0x751c16,0x115563,0x9b3b1a,0x254b65,0x832329,0x271935,0x11605b,0x59171c]
 const skin=[0xffd7bc,0x75443a,0xdca783,0xf7cfb4,0xdca88c,0xbb806e,0xe2b09c,0x8e5541,0xffdbbe,0x905037,0xc98562,0xf6c797,0xc0896c,0xf1b588,0xc37d5b,0xf1cead,0xfad9c7,0xcda584]
 let red
@@ -69,7 +66,25 @@ function guardLight(mat){
   const centers=[vec(),vec(),vec(),vec()]
   mat.onBeforeCompile=shader=>{
     shader.uniforms.mitts={value:centers}
-    shader.fragmentShader='uniform vec3 mitts[4];\n'+shader.fragmentShader.replace(
+    // Bind-space grain follows the skin through head rotations and the blink.
+    shader.vertexShader='attribute vec3 atlasPoint; varying vec3 vBody;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvBody=atlasPoint;')
+    shader.fragmentShader='uniform vec3 mitts[4]; varying vec3 vBody;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        vec3 h=vBody/.159;
+        vec2 l=vec2(abs(h.x),h.y);
+        vec2 seed=(h.xy+h.z*vec2(.617,.764))*vec2(.29,.26);
+        vec2 grain=texture2D(roughnessMap,seed).rg;
+        float cheek=1.-smoothstep(.09,.39,length(l-vec2(.42,7.99)));
+        float jaw=(1.-smoothstep(7.12,7.57,h.y-.39*l.x))*smoothstep(6.78,7.08,h.y)*smoothstep(.44,1.14,h.z);
+        float litFace=smoothstep(.58,1.09,h.z);
+        float brow=(1.-smoothstep(.1,.49,length(l-vec2(.26,8.57))))*litFace;
+        float sweat=clamp(.27*cheek*litFace+.38*brow+.15*smoothstep(4.4,5.55,h.y)*(1.-smoothstep(6.,6.9,h.y)),0.,1.);
+        roughnessFactor=clamp(roughnessFactor+.115-sweat+.23*(grain.r-.50),.31,.96);
+        diffuseColor.rgb*=.95+.091*grain.r;
+        diffuseColor.rgb*=1.-jaw*vec3(.36,.26,.19)*smoothstep(.43,.62,grain.g);
+        diffuseColor.rgb*=vec3(1.,1.-.067*cheek,1.-.04*cheek);
+      `).replace(
       '#include <opaque_fragment>',`
       float lightAccess=1.0;
       for(int i=0;i<4;i++){
@@ -79,6 +94,8 @@ function guardLight(mat){
         lightAccess*=1.-facing*min(.54,.011/dist2);
       }
       outgoingLight*=mix(vec3(.11,.055,.039),vec3(1.),lightAccess);
+      float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
+      outgoingLight+=diffuseColor.rgb*vec3(.28,.082,.052)*rim;
       #include <opaque_fragment>`)
   }
   return (own,opposing)=>{
@@ -114,73 +131,36 @@ function mitt(opponent){
   return red.clone()
 }
 function shorts(root,club,skinTone,feet){
-  const black=material(0x07101b),gold=material(0xd3a859),cloth=material(club,.42)
-  cloth.bumpMap=leather();cloth.bumpScale=.00041
-  const waist=barrel(root,[[-.238,.105],[-.195,.196],[-.13,.238],[0,.236],[.132,.224]],cloth)
-  waist.scale.set(1.115,1,1.29);waist.position.z=.041
-  // Continuous belt with inset seams and gold piping. No coplanar layers.
-  const belt=barrel(root,[[.002,.246],[.011,.246],[.018,.245],[.032,.243],
-    [.035,.243],[.118,.236],[.125,.236],[.136,.235],[.146,.207],[.128,.181],[.099,.131]],black)
-  belt.scale.set(1.14,1,1.29);belt.position.z=.041
-  const indices=belt.geometry.index.array,leatherBand=[],trim=[]
-  for(let j=0;j<indices.length;j+=6){
-    const row=j/6%10
-    const dest=row===1||row===3||row===6?trim:leatherBand
-    dest.push(...indices.subarray(j,j+6))
-  }
-  belt.geometry.setIndex(trim.concat(leatherBand))
-  belt.geometry.addGroup(0,trim.length,1)
-  belt.geometry.addGroup(trim.length,leatherBand.length,0)
-  belt.material=[black,gold]
-  gold.side=T.DoubleSide
+  const outfit=uniform(club)
+  outfit.attach(root,'Cintura')
   const legs=[-1,1].map(side=>{
-    const leg=new T.Group();root.add(leg)
-    cloth.side=T.DoubleSide
-    const trunks=barrel(leg,[[-.457,.17],[-.435,.17],[-.39,.166],[-.235,.17],[-.16,.164],[-.039,.148],[.007,.107]],cloth,64)
-    const pos=trunks.geometry.attributes.position
-    for(let j=0;j<pos.count;j++){
-      const x=pos.getX(j),z=pos.getZ(j)
-      const g=1+.047*Math.sin(11*Math.atan2(x,z)+6*pos.getY(j))
-      pos.setXYZ(j,x*g,pos.getY(j),z*g)
-    }
-    trunks.geometry.computeVertexNormals()
-    // The piping shares the pleated edge, including in deep knee bends.
-    const geo=trunks.geometry
-    const idx=geo.index.array,order=[],edge=[]
-    for(let j=0;j<idx.length;j+=6){
-      const dest=j%36?order:edge
-      dest.push(...idx.subarray(j,j+6))
-    }
-    order.unshift(...edge)
-    geo.setIndex(order);geo.clearGroups()
-    geo.addGroup(0,edge.length,1);geo.addGroup(edge.length,order.length-edge.length,0)
-    trunks.material=[cloth,gold]
+    const leg=outfit.attach(root,'Satin',side)
     const shin=boxingArm(root,skinTone)
-    const boot=barrel(root,[[-.073,.096],[.044,.101],[.16,.089],[.17,.095],[.188,.095],[.19,.026]],black)
-    const foot=mesh(root,new T.SphereGeometry(1,28,16),black)
-    foot.scale.set(.105,.083,.202)
+    const boot=outfit.attach(root,'Bota',side)
+    const foot=new T.Object3D()
+    boot.add(foot);foot.position.set(0,-.04,.081)
     feet.push(foot)
-    return {leg,shin,boot,side,foot}
+    return {leg,shin,boot,side}
   })
-  return (hip,turn,stance,steps,down)=>{
+  const update=(hip,turn,stance,steps,down,frame)=>{
     root.position.copy(hip);root.rotation.y=turn*.37
-    for(const {leg,shin,boot,side,foot} of legs){
+    for(const {leg,shin,boot,side} of legs){
       const step=steps?.[side<0?0:1]
       const ankle=step?vec(step.x*1.58-hip.x,.121+step.lift-hip.y,1.46-step.z*1.58-hip.z).applyAxisAngle(up,-root.rotation.y):
         vec(side*.247,.121-hip.y,side*stance*.228)
       if(down)ankle.lerp(vec(side*.315,side<0?-.821:-.70,-.092).applyAxisAngle(up,-root.rotation.y),down)
       leg.position.set(side*.143,-.048,0)
-      const knee=joint(leg.position,ankle,.424,vec(side*.31,0,1))
-      shin(ankle,knee,leg.position)
+      const knee=joint(leg.position,ankle,.426,vec(side*.45,0,1))
       const delta=knee.clone().sub(leg.position)
-      leg.scale.y=delta.length()/.604;leg.quaternion.setFromUnitVectors(up,delta.normalize().negate())
-      delta.subVectors(ankle,knee).normalize()
-      foot.position.copy(ankle);foot.position.z+=.081;foot.position.y-=.039
+      const lower=ankle.clone().sub(knee).normalize()
       boot.position.copy(ankle)
-      boot.quaternion.setFromUnitVectors(up,delta.negate())
-      foot.rotation.y=side*(.14+.27*down)
+      boot.rotation.y=side*(.14+.27*down)
+      dressLeg(leg,boot,delta,lower,side,frame,step?.lift||0)
+      shin(ankle,knee,leg.position,leg.userData.cuff)
     }
   }
+  update.recolor=outfit.recolor
+  return update
 }
 export function boxer(scene,hero){
   const {g,map,rest}=data()
@@ -194,12 +174,14 @@ export function boxer(scene,hero){
   const geo=g.body.clone(),pos=geo.attributes.position,resting=pos.array.slice()
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   geo.setAttribute('color',rgb)
-  const lid=[],lips=[],cheeks=[],ribcage=[]
+  geo.setAttribute('atlasPoint',new T.BufferAttribute(resting,3))
+  const lid=[],lips=[],cheeks=[],ribcage=[],jawMotion=[]
   const bell=(x,r)=>Math.exp(-((x/r)**2))
   for(let j=0;j<pos.count;j++){
     const x=Math.abs(pos.getX(j)/unit),y=pos.getY(j)/unit,z=pos.getZ(j)/unit
-    if(z>1.315&&Math.abs(x-.304)<.212&&Math.abs(y-8.19)<.162)
-      lid.push([j,bell(y-8.19,.109)*bell(x-.304,.25)])
+    if(z>1.28&&Math.abs(x-.304)<.212&&Math.abs(y-8.19)<.175)
+      lid.push([j,bell(y-8.19,.14)*bell(x-.304,.25)])
+    if(y>6.81&&y<7.44&&z>.71)jawMotion.push([j,bell(y-7.22,.24)*bell(x,.52)])
     if(z>.92&&y>7.6&&y<8.15&&x>.17)cheeks.push([j,Math.sign(pos.getX(j)),bell(y-7.936,.19)*bell(x-.46,.19)])
     if(z>.9&&y>3&&y<5.76&&x<1.38)ribcage.push([j,bell(y-4.57,1.12)])
     if(z>1.08&&Math.abs(y-7.41)<.188&&x<.32)lips.push([j,bell(y-7.41,.084)*bell(x,.24)])
@@ -213,9 +195,15 @@ export function boxer(scene,hero){
       const mass=hero?1.04:1+.095*Math.sin(id*1.17)+([5,7,11,17].includes(id)?.13:0)
       const nose=hero?0:.018*Math.sin(2.37*id)
       const face=z>.51&&y>6.83
-      const shape=y>6.83?1+(jaw-1)*bell(y-7.32,.39):1+(mass-1)*bell(y-4.89,1.33)
+      const shape=y>6.83?1+.56*(jaw-1)*bell(y-7.32,.39):1+(mass-1)*bell(y-4.89,1.33)
+      const spine=z<0?bell(x,.137)*bell(y-4.82,1.56):0
+      const blade=z<0?bell(x-.89,.49)*bell(y-5.16,.64):0
+      const collar=z>.47?bell(y-5.69+.08*x,.084)*bell(x-.77,.62):0
+      const neckShade=bell(y-6.55,.29)*bell(x,.71)
+      const temple=face?bell(y-8.27,.125)*bell(x-.31,.22):0
+      const smile=face?bell(x-.184-.55*(7.72-y),.045)*bell(y-7.58,.142):0
       pos.setX(j,resting[j*3]*shape)
-      if(face)pos.setZ(j,resting[j*3+2]+nose*bell(x,.125)*bell(y-7.81,.15))
+      pos.setZ(j,resting[j*3+2]+.011*spine-.011*blade+.006*collar+(face?nose*bell(x,.125)*bell(y-7.81,.15):0))
       const stubble=face?clamp((7.23+x*.9-y)*6,0,1)*clamp((z-.51)*3,0,1):0
       const lip=face?bell(y-7.617,.055)*bell(x,.268):0
       const shade=1-.28*bell(y-6.85,.32)*bell(x,.58)-.18*bell(y-4.36-.045*x,.126)*bell(x-.68,.71)
@@ -225,7 +213,8 @@ export function boxer(scene,hero){
       const temples=face?bell(x-.68,.17)*bell(y-8.25,.39):0
       const jawline=face?bell(y-7.2,.25)*bell(x-.37,.39):0
       const shadow=fleck*shade*(1-beard*(stubble+lip*.88)*(.89+.12*Math.sin(j*145.23)))*
-        (1-.42*socket-.18*temples-.23*jawline)
+        (1-.37*socket-.22*temples-.24*jawline-.15*temple-.17*smile)*
+        (1-.31*spine-.28*neckShade+.12*blade+.19*collar)
       const cheek=face?bell(y-7.92,.18)*bell(x-.395,.18):0
       const flush=face?.11*bell(y-7.73,.152)*bell(x,.098)+.092*bell(x-.746,.13)*bell(y-7.933,.24):0
       rgb.setXYZ(j,shadow,shadow*(1-.26*cheek-flush),shadow*(1-.21*cheek-flush*.84))
@@ -308,22 +297,27 @@ export function boxer(scene,hero){
       skinTone.color.set(hero?0xdeb598:skin[id]).multiply(new T.Color(.82,1.1,1.21))
       const style=hero?2:[1,4,2,1,2,0,4,0,1,4,2,1,4,1,2,4,1,0][id]
       for(const n of [1,2,4])strands['crop'+n].visible=style===n
-      trunks.children[0].material.color.set(hero?0x0e3062:kit[id%kit.length])
+      hips.recolor(hero?0x0e3062:kit[id%kit.length])
     }
     const hit=hero?f.duel.homeHit:f.duel.last
     const age=hit?f.frame-hit.frame:1000
     const close=hit?.high&&!hit.blocked&&age<9
     const h=p.face||[0,0,0]
     const gaze=hero?0:clamp(((f.ring?.player.head[0]||0)-p.head[0])*.014,-.005,.005)
-    strands.eyes.position.x=gaze-.003*h[1]
-    strands.eyes.position.y=-.0011+.001*Math.sin(f.frame*.089)
+    const rising=p.arms.some(a=>a&&a.fist[1]>p.head[1]-.08)
+    const focus=clamp((f.ring?.player.head[1]??1.68)-p.head[1],-.35,.35)
+    const dart=.00083*Math.tanh(6*Math.sin(.057*f.frame+id))
+    strands.eyes.position.x=gaze-.0026*h[1]+dart
+    strands.eyes.position.y=-.0012+.009*focus+.00042*Math.sin(f.frame*.089)
     const blink=close?Math.sin(Math.PI*age/9):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
-    for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+(8.183*unit-resting[i*3+1])*k*blink*1.56)
+    const flinch=Math.max(blink,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
+    for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+(8.183*unit-resting[i*3+1])*k*(flinch*1.29+(rising?.38:.21)))
     const tired=1-who.stamina/100
     strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)
     const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038:0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
-    const pulse=Math.sin(.073*f.frame+id)*(.0034+tired*.0051)
+    const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
+    for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
     for(const [j,k] of ribcage)pos.setZ(j,resting[j*3+2]+pulse*k)
     const shock=hit?.high&&!hit.blocked?hit.force*Math.exp(-age*.058):0
     for(const [j,side,k] of cheeks){
@@ -337,12 +331,16 @@ export function boxer(scene,hero){
       rgb.addUpdateRange(start*3,(end-start)*3)
     }
     rgb.needsUpdate=true;pos.needsUpdate=true
-    bodyMat.roughness=.984-.168*tired-.057*(1-who.hp/who.maxHp)
+    bodyMat.roughness=.941-.146*tired-.064*(1-who.hp/who.maxHp)
     const hip=world(p.hip),chest=world(p.chest),face=world(p.head)
+    // The ring projection exaggerates vertical offsets around the eyes.
+    // Restore the femur's share of standing height without shifting contact.
+    hip.y+=clamp((chest.y-hip.y-.5)*.54,.035,.109)
     const yaw=hero?(f.ring?Math.asin(clamp(p.yaw,-.85,.85)):p.yaw):-p.yaw
     const lean=clamp((hip.x-chest.x)*1.3,-.48,.48)
     const turn=qRot(.056+(p.fold||0),yaw,lean)
-    const orient=qRot(.085+h[0]+(close?.046:0),h[1]+yaw*.22-.45*face.x,h[2]+lean*.32)
+    const focusTurn=hero?0:clamp((f.ring?.player.head[0]||0)*.58,-.145,.145)
+    const orient=qRot(.132+h[0]+(close?.061:0)-.092*focus+.014*Math.sin(.081*f.frame),h[1]+yaw*.22-.45*face.x+focusTurn,h[2]+lean*.32+.023*Math.sin(.061*f.frame+id))
     const headScale=vec(hero?1.02:1.045+.023*(id%5),1.034,1.044)
     const pivot=rest.pelvis
     transform(0,pivot,hip,qRot(0,yaw*.37,0))
@@ -359,7 +357,7 @@ export function boxer(scene,hero){
     // Land around the pelvis instead of rotating around the scene origin.
     const rise=f.state==='count'?T.MathUtils.smoothstep(f.rise,.65,1):0
     const down=fall*(1-rise)
-    hips(hip,yaw,hero?1:f.duel.lead,hero?null:p.steps,down)
+    hips(hip,yaw,hero?1:f.duel.lead,hero?null:p.steps,down,f.frame)
     root.rotation.x=-down*1.492
     root.rotation.z=down*.066*(hit?.side||1)
     const pivotWorld=hip.clone().applyQuaternion(root.quaternion)

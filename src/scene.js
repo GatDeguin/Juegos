@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {ringside} from './ringside.js'
 import {gauntlets,poseHands,prop} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
@@ -432,7 +433,7 @@ export class Stage {
     }
     const bout=first&&!cut&&this.state?.duel?this.state:null
     if(bout&&!this.boutLights){
-      const design=[[-3.1,4.2,2.4,0xffecdc,2.35],[2.9,3.6,-2.65,0xb2dfff,3.4],[.9,1.1,3,0xe1eeff,.21]]
+      const design=[[-3.6,4.9,2.5,0xffeedf,2.78],[2.25,2.46,-3.3,0xb6dfff,3.25],[3.5,2.3,1.8,0xc7dbff,.26]]
       this.boutLights=w.scene.children.filter(l=>l.isDirectionalLight).map((l,i)=>{
         const original=[l,l.position.clone(),l.color.clone(),l.intensity]
         if(design[i]){
@@ -442,7 +443,11 @@ export class Stage {
         return original
       })
     }
-    if(bout&&!this.fighters)this.fighters=fighters(w.scene)
+    if(bout&&!this.fighters){
+      this.fighters=fighters(w.scene)
+      this.lowerStand=ringside(w.scene)
+    }
+    this.lowerStand?.(w,bout,reduced)
     const stance=this.fighters?.(w,bout,pov)
     if(bout&&pov){
       c.position.z+=ring?(bout.opts.arm3d?-.089:.02):.207
@@ -457,12 +462,14 @@ export class Stage {
     }
     if(bout&&!pov){
       c.clearViewOffset()
-      c.position.set(-2.11,2.14,3.4)
+      const line=bout.duel.pose?.chest?.[0]||0
+      const sway=bout.state==='fight'&&motion?Math.sin(bout.frame/150)*.055:0
+      c.position.set(-2.47+sway,1.965,3.47)
       const falling=bout.player.action==="down"?bout.player:bout.enemy
       const follow=bout.state==="count"?T.MathUtils.smoothstep(falling.t,10,36)*
         (1-T.MathUtils.smoothstep(bout.rise,.65,1)):0
-      c.lookAt(0,1.48-.76*follow,.71)
-      c.fov=35+Math.max(0,1.2-c.aspect)*31
+      c.lookAt(.15*line,1.235-.58*follow,.71)
+      c.fov=40+Math.max(0,1.30-c.aspect)*37
       c.updateProjectionMatrix()
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))

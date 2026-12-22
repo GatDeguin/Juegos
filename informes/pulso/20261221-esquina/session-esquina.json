@@ -1,0 +1,26 @@
+{
+  "label": "esquina",
+  "reference": "inicio",
+  "time": "2026-12-22T01:26:13.021Z",
+  "checks": [
+    "build",
+    "regression",
+    "legacy",
+    "calibration",
+    "ring",
+    "gym",
+    "video-bag",
+    "video-ring",
+    "video-open",
+    "offline"
+  ],
+  "status": "candidate",
+  "stage": "review",
+  "build": "eaed330a32354f258d66bf1ea0299faee0bf8c6090306e755fe685e5d9a044fa",
+  "metrics": [
+    44,
+    32,
+    41,
+    0
+  ]
+}

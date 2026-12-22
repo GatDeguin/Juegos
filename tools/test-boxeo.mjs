@@ -137,6 +137,15 @@ for(const fps of [12,20,30,60,120]){
  }
  function run(n,task={}){let mask=0;for(let i=0;i<Math.ceil(n*fps);i++)mask=sample(task);return mask}
 
+ if(fps===30){
+   for(let n=0;n<4;n++)sample()
+   run(.8,{missing:true})
+   sample()
+   assert.equal(b.base,null,'Las muestras vencidas no completan la calibración')
+   assert.equal(b.samples.length,1)
+   for(let n=1;n<=11;n++)sample({missing:n===4||n===8})
+   assert.ok(b.base,'Una muñeca intermitente no reinicia la guardia')
+ }
  const atRest=unpackPose(run(.8))
  assert.equal(atRest.arms.length,2)
  assert.ok(unpackPose(run(.3,{lean:.53})).head[0]>.20)

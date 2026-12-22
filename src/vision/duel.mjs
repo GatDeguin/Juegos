@@ -13,6 +13,9 @@ function spring(s,goal,k,damping){
 const channels=['headX','headY','headZ','yaw','pitch','roll','ribs','fold','root','back','left','right']
 export class Duel{
   constructor(f){
+    // Saved matches predate this observer. Preserve their original decisions.
+    this.corners=f.opts.esquina===1
+    this.style=(f.opts.rival*7+1)%3
     this.id=f.opts.rival
     this.level=clamp(.1+this.id*.032+.16*f.opts.difficulty)
     this.lead=this.id===6?1:-1
@@ -23,6 +26,8 @@ export class Duel{
   }
   reset(f){
     this.next=f.frame+22;this.targetX=this.targetZ=this.evade=0
+    this.vision=[];this.read=null;this.lastRead=-1;this.committedUntil=0
+    this.sequence=0;this.prefer=0;this.rememberUntil=0;this.patternSide=0
     this.guardUntil=this.escapeUntil=0
     this.stepX=state();this.stepZ=state();this.slip=state()
     this.last=null;this.homeHit=null;this.observed.length=0;this.bias=0;this.pattern=0;this.pressure=0
@@ -68,6 +73,17 @@ export class Duel{
       const m=moves[chain[0]],zone=m.high?1:-1
       let w=1+.85*zone*this.exposure
       if(m.id===this.previousMove)w*=.45
+      if(this.corners&&this.read){
+        // A long jab can close distance. Inside, favor the uncovered side.
+        const inside=this.read.forward>.043
+        const hook=m.id===2||m.id===5
+        if(inside&&hook)w*=1.48
+        if(!inside&&!hook&&chain.length===1)w*=1.29
+        if(this.prefer===m.side&&this.rememberUntil>f.frame)w*=1.73
+        if(m.side===this.read.exposed&&this.read.exposed)w*=1.38
+        if(this.style===2&&chain.length>1)w*=1.36
+        if(this.style===0&&this.pressure>.48&&chain.length===1)w*=1.48
+      }
       if(chain.length>1)w*=f.enemy.stamina<36?.09:1+.25*this.level
       if(m.id===0||m.id===3)w*=1+this.pressure*.34+(this.stepZ.x>0?.36:0)
       if(m.id===2||m.id===5)w*=1+Math.abs(this.pattern)*.47
@@ -83,13 +99,35 @@ export class Duel{
     const budget=1+Math.floor(Math.max(0,f.enemy.stamina-22)/17)
     return result.slice(0,budget)
   }
+  observe(f){
+    // Copy only visible positions, sampled every four simulation ticks.
+    if(f.frame>=this.lastRead+4){
+      const seen=f.ring?.player
+      const [a,b]=seen?.arms||[]
+      const front=seen?.head
+      const level=arm=>arm?clamp((arm.fist[1]-seen.chest[1])*5,-1,1):0
+      const l=level(a),r=level(b)
+      this.vision.push({at:f.frame+this.delay,lane:front?.[0]||0,
+        forward:front?.[2]||0,shield:a&&b?(l+r)*.5:f.player.action==='guard'?.86:0,
+        exposed:a&&b&&Math.abs(l-r)>.6?(l>r?1:-1):0})
+      this.lastRead=f.frame
+    }
+    while(this.vision.length&&this.vision[0].at<=f.frame)this.read=this.vision.shift()
+  }
   tick(f){
     this.readsEnabled=f.opts.mode!=='tutorial'&&!(f.training&&f.opts.fixedMove>=0)
+    if(this.corners&&this.adaptive)this.observe(f)
     const e=f.enemy,free=e.action==='idle'||e.action==='recover'&&e.t>9
     this.bias*=.9984;this.pattern*=.998;this.pressure*=.986
     while(this.observed.length&&this.observed[0].at<=f.frame){
       const read=this.observed.shift()
       if(read.level)this.bias=.61*this.bias+.39*read.level
+      if(this.corners){
+        const continuing=read.side===this.patternSide&&f.frame<this.rememberUntil
+        this.sequence=continuing?Math.min(4,this.sequence+1):1
+        this.patternSide=read.side;this.rememberUntil=f.frame+95
+        this.prefer=read.blocked||!read.level?-read.side:0
+      }
       this.pattern=.56*this.pattern+.44*read.side
       this.pressure=clamp(this.pressure+.36*read.force,0,1.6)
       this.next=Math.min(f.frame,this.next)
@@ -98,11 +136,11 @@ export class Duel{
     if(!this.adaptive)this.evade=this.targetX=this.targetZ=0
     else if(f.frame>=this.next&&free&&!f.open){
       const seen=f.ring?.player
-      const gloves=seen?.arms.filter(Boolean)
+      const gloves=this.corners?null:seen?.arms.filter(Boolean)
       const shield=gloves?.length?gloves.reduce((n,a)=>n+clamp((a.fist[1]-seen.chest[1])*5,-1,1),0)/gloves.length:
         f.player.action==='guard'?.86:0
-      this.exposure=.44*this.exposure-.56*shield
-      const lane=seen?.head[0]||0
+      this.exposure=.44*this.exposure-.56*(this.corners?(this.read?.shield??0):shield)
+      const lane=this.corners?(this.read?.lane||0):seen?.head[0]||0
       const corner=this.pattern>.26?-1:this.pattern<-.26?1:f.rand()<.5?-1:1
       const read=Math.abs(this.bias)+Math.abs(this.pattern)*.42
       const escape=this.pressure>.53&&f.rand()<.21+this.level*.37+read*.21
@@ -114,6 +152,21 @@ export class Duel{
         e.high=this.bias>0;this.guardUntil=f.frame+26
       }
       this.next=f.frame+26+Math.round(f.rand()*24)
+      if(this.corners&&this.read&&f.frame>=this.committedUntil){
+        const repetition=this.sequence>=2&&f.frame<this.rememberUntil
+        const retreat=e.stamina<28||this.pressure>.89||this.read.forward>.128
+        if(retreat||repetition){
+          // The current step must finish before another change of lane.
+          const way=repetition?-this.patternSide:corner
+          this.targetX=clamp(this.stepX.x*.44+.12*way+.35*lane,-.215,.215)
+          this.targetZ=retreat?.09:.015
+          this.escapeUntil=f.frame+17
+          this.evade=way*(this.style===0?.104:.071)
+          this.committedUntil=f.frame+19
+        }else if(this.style===2&&e.stamina>55){
+          this.targetZ=clamp(this.read.forward*.44-.043,-.068,.027)
+        }
+      }
     }
     if(f.frame>=this.escapeUntil)this.evade=0
     const closing=e.action==='wind'||e.action==='hit'

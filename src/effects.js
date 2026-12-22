@@ -439,7 +439,7 @@ export class Effects {
       s.material.opacity=flash*(.25+.74*this.pulse)
     })
     const game=this.stage.state
-    if(active&&game?.open>0&&game.state!=='count'){
+    if(active&&game?.open>0&&game.state!=='count'&&!game.duel){
       const m=this.marker
       m.visible=true
       m.position.set(.05,1.67,.04)

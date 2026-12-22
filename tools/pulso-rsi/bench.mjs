@@ -1,4 +1,4 @@
-// Local Chrome. Requires the original Pulso gym commit in the checkout.
+// Local Chrome. Pass the reference commit, a fresh label and optionally --profile.
 import {execFileSync} from 'node:child_process'
 import {createServer} from 'node:http'
 import {appendFileSync,readFileSync,existsSync} from 'node:fs'
@@ -43,11 +43,19 @@ try{
    storyTest.story.options.pov=0
  })
   const rows=JSON.parse(readFileSync(resolve(folder,'8477582.json')))
-  const result=await p.evaluate(async rows=>{
+  const result=await p.evaluate(async ({rows,profile})=>{
    const c=pulso.view.renderer?.getContext?.()||pulso.view.gl?.getContext?.()||document.querySelector('canvas')?.getContext('webgl2')
    const ext=c?.getExtension('WEBGL_debug_renderer_info')
    const info=ext?c.getParameter(ext.UNMASKED_RENDERER_WEBGL):''
    const f=pulso.fight,step=f.step.bind(f);let i=0
+   const stage=storyTest.story.stage,orig=stage.fighters
+   const cpu=[]
+   if(profile)stage.fighters=function(...args){
+     const before=performance.now()
+     const r=orig.apply(this,args)
+     cpu.push(performance.now()-before)
+     return r
+   }
    const b=storyTest.story.cam.box
    b.reset()
    let sample
@@ -62,7 +70,7 @@ try{
      i++
    }
    await new Promise(r=>setTimeout(r,3600))
-   const start=performance.now(),times=[]
+   cpu.length=0; const start=performance.now(),times=[]
    let last=start
    await new Promise(r=>{
      function draw(){
@@ -75,8 +83,11 @@ try{
      requestAnimationFrame(draw)
    })
    const sorted=times.slice().sort((a,b)=>a-b),p=x=>sorted[Math.floor(x*times.length)]
-   return {info,ms:last-start,hits:f.stats.landed,fps:times.length*1000/times.reduce((a,b)=>a+b),p50:p(.5),p95:p(.95),p99:p(.99),max:p(.99999),low:1000/p(.99)}
- },rows)
+   cpu.sort((a,b)=>a-b)
+   const ctime=x=>cpu[Math.floor(x*cpu.length)]
+   const timing=profile?{fightersCpuMs:[ctime(.5),ctime(.95),ctime(.99)],steps:i,missed:times.filter(t=>t>25).length}:{}
+   return {info,...timing,ms:last-start,hits:f.stats.landed,fps:times.length*1000/times.reduce((a,b)=>a+b),p50:p(.5),p95:p(.95),p99:p(.99),max:p(.99999),low:1000/p(.99)}
+ },{rows,profile:process.argv.includes('--profile')})
  assert.ok(Number.isFinite(result.hits))
  appendFileSync(resultFile,JSON.stringify({variant,...result})+'\n')
  console.log(JSON.stringify({variant,...result}))

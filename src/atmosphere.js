@@ -101,7 +101,9 @@ function beams(w,id){
   const wild=id==='vu',pu=id==='pu'
   const uniforms={t:{value:0},hue:{value:new T.Color()},strength:{value:.16},origin:{value:new T.Vector2()},second:{value:pu?1:0}}
   const layer=plane(w.scene,new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    // A screen-space shaft cannot intersect the boxer's shoulder at a
+    // constant clip-space depth when the ringside lens moves in.
+    uniforms,transparent:true,depthWrite:false,depthTest:!pu,blending:T.AdditiveBlending,
     vertexShader:`varying vec2 v;
     void main(){v=uv;gl_Position=vec4(position.xy*2.,.97,1.);}`,
     fragmentShader:`varying vec2 v;
@@ -127,7 +129,7 @@ function beams(w,id){
     uniforms.origin.value.set(pu?.883:night?.73:wild?.985:.856,pu?1.06:night?.76:1.017)
     uniforms.t.value=time*.43
     uniforms.hue.value.set(pu?chapter>=6&&chapter<12?0xff5cb6:0x89beff:wild?night?0x7892ff:0xffe995:chapter===2?0xff9244:0x58dfff)
-    uniforms.strength.value=(cut?.41:.28)*(pu?1:wild?.85:.73)
+    uniforms.strength.value=(cut?.41:.28)*(pu?(cut||w.inGym?1:.36):wild?.85:.73)
   }
 }
 

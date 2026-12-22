@@ -4,8 +4,8 @@ import * as physics from '../src/vision/ring.mjs'
 
 const source=readFileSync(new URL('../src/base/pu.js',import.meta.url),'utf8')
 const Fight=new Function('JuegosTV',source.slice(source.indexOf('var Ge ='),source.indexOf('var Uh ='))+'return Yr')(physics)
-function fight(rival=0,seed=1){
-  const f=new Fight({mode:'arcade',rival,seed,duel:1})
+function fight(rival=0,seed=1,esquina=0){
+  const f=new Fight({mode:'arcade',rival,seed,duel:1,esquina})
   f.resume()
   return f
 }
@@ -62,8 +62,8 @@ console.log('Preferencias del rival',high,low,tired)
 assert.ok(high.high>low.high+160)
 assert.ok(high.chains>tired.chains)
 let steps=0,blocked=0,miss=0
-for(let id=0;id<18;id++){
-  const f=fight(id,799+id)
+for(const esquina of [0,1])for(let id=0;id<18;id++){
+  const f=fight(id,799+id,esquina)
   let k=0
   while(f.state!=='end'&&k<2400){
     const code=k%41===0?[1,2,4,8][Math.floor(k/41)%4]:k%84>45?128:0
@@ -88,3 +88,25 @@ step(finish,160)
 assert.equal(finish.state,'fight')
 assert.ok(finish.enemy.hp>0)
 console.log('Caída, cuenta y recuperación OK')
+
+const eyes=fight(8,19,1).duel
+const observed={frame:10,ring:{player:{head:[.24,1.7,.1],chest:[0,1.33,.2],
+  arms:[{fist:[.1,1.7,0]},{fist:[-.1,1.18,0]}]}}}
+eyes.observe(observed)
+observed.ring.player.head[0]=-.32
+observed.frame+=eyes.delay-1
+eyes.observe(observed)
+assert.equal(eyes.read,null)
+observed.frame++
+eyes.observe(observed)
+assert.equal(eyes.read.lane,.24)
+assert.equal(eyes.read.exposed,1)
+eyes.reset(observed)
+assert.equal(eyes.read,null)
+assert.equal(eyes.vision.length,0)
+const pair=[fight(11,175,1),fight(11,175,1)]
+for(let t=0;t<600;t++){
+  pair.forEach(f=>f.step(t%37===0?1:0))
+  assert.deepEqual(pair[0].duel.pose,pair[1].duel.pose)
+}
+console.log('Percepción diferida, reinicio y repetición determinista OK')

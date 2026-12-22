@@ -6,11 +6,19 @@ import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
 const folder=process.env.VIDEO_QA||'qa/pulso-rsi'
 mkdirSync(folder,{recursive:true})
+// Optional local A/B test with the same captureStream, browser and tracker.
+const version=process.env.QA_BUILD
+if(version){
+  assert.match(version,/^[a-z0-9_-]+$/i)
+  assert.ok(!process.env.PUB&&!process.env.OFFLINE)
+  assert.ok(existsSync(resolve(folder,'game-'+version+'.html')))
+}
 const server=createServer((req,res)=>{
   const name=resolve('docs','.'+new URL(req.url,'http://localhost').pathname)
   if(!name.startsWith(resolve('docs')+sep)||!existsSync(name)){res.writeHead(404);res.end();return}
   res.setHeader('Content-Type',name.endsWith('.wasm')?'application/wasm':name.endsWith('.js')?'text/javascript':name.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream')
-  res.end(readFileSync(name))
+  const archived=version&&name===resolve('docs','Pulso.html')
+  res.end(readFileSync(archived?resolve(folder,'game-'+version+'.html'):name))
 })
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const base='http://127.0.0.1:'+server.address().port+'/'

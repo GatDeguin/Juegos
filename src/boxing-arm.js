@@ -61,7 +61,7 @@ export function skinMaterial(){
 // One skin from deltoid to wrist. Round the measured elbow and orient
 // the paired muscle bellies relative to the plane of flexion.
 export function boxingArm(root,legSkin=null){
-  const n=legSkin?24:36,m=legSkin?24:52
+  const n=legSkin?24:36,m=legSkin?32:52
   const g=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array((n+1)*(m+1)*3),3)
   const idx=[],uv=[],rgb=[],profile=[]
   const bell=(x,width)=>Math.exp(-((x/width)**2))
@@ -74,8 +74,8 @@ export function boxingArm(root,legSkin=null){
         // One continuous surface through the bent knee, including the patella and calf.
         const x=Math.cos(a),z=Math.sin(a),k=t-1
         const patella=bell(k,.105)*bell(z-1,.39)
-        const calf=bell(k-.34,.208),quad=bell(k+.34,.25)
-        const r=.093+.036*quad+.021*calf+.012*patella-.037*bell(k-.9,.33)
+        const calf=bell(k-.29,.31),quad=bell(k+.34,.29)
+        const r=.079+.037*quad+.014*calf+.009*patella-.023*bell(k-.94,.40)
         profile.push([x*r,z*r-.012*calf+.008*patella])
         const ao=(1-.35*bell(k+.4,.186)-.2*bell(k-.665,.118))*(1-.22*bell(k,.1)*Math.max(0,-z))
         rgb.push(ao,ao*(1-.145*patella),ao*(1-.12*patella))
@@ -100,9 +100,44 @@ export function boxingArm(root,legSkin=null){
   root.add(tube)
   const upper=new T.Vector3(),fore=new T.Vector3(),across=new T.Vector3(),inside=new T.Vector3()
   const center=new T.Vector3(),along=new T.Vector3()
-  return (fist,elbow,shoulder)=>{
+  return (fist,elbow,shoulder,cloth=null)=>{
     tube.visible=!!fist
     if(!fist)return
+    if(legSkin&&cloth){
+      // A shin bends through the knee, but its rim has to stay in the
+      // horizontal opening of the laced boot. Construct sorted sections
+      // between that rim and the hem, including in a low evasive stance.
+      const {dy,dx,dz,hip}=cloth
+      const d=Math.max(.001,elbow.distanceTo(fist))
+      const bx=(elbow.x-fist.x)*1.04/d,bz=(elbow.z-fist.z)*1.04/d
+      const by=Math.max(.58,(elbow.y-fist.y)/d)
+      const mouth=fist.y+.0115+.2115*by
+      const hem=hip.y-.133-.31*dy
+      const high=hip.y-.132,low=Math.min(mouth-.036*by,high-.044)
+      const mid=T.MathUtils.clamp(elbow.y,low+.019,high-.019)
+      for(let j=0,k=0;j<=m;j++){
+        const u=2*j/m-1
+        const y=mid-u*(u>0?mid-low:high-mid)
+        const rise=Math.max(0,(y-fist.y-.0115)/by)
+        const fall=Math.max(0,(hip.y-.133-y)/dy)
+        const above=T.MathUtils.smoothstep(y,mouth+.002,mouth+.112)
+        const below=1-T.MathUtils.smoothstep(y,hem-.082,hem-.006)
+        const open=above*below
+        const upperMix=above*(1-below)
+        const bend=(1-Math.min(1,Math.abs(u)))**2
+        const tx=hip.x+dx*fall,tz=hip.z+dz*fall
+        const ix=fist.x+bx*rise,iz=fist.z+bz*rise
+        const x=ix+(tx-ix)*upperMix+open*((u<0?tx:ix)-ix)*(1-bend)+open*bend*(elbow.x-ix)
+        const z=iz+(tz-iz)*upperMix+open*((u<0?tz:iz)-iz)*(1-bend)+open*bend*(elbow.z-iz)
+        for(let i=0;i<=n;i++,k++){
+          const [a,b]=profile[k]
+          const scale=Math.min(1,(.053+.057*above)/Math.sqrt(a*a+b*b))
+          pos.setXYZ(k,x+a*scale,y,z+b*scale)
+        }
+      }
+      pos.needsUpdate=true;g.computeVertexNormals()
+      return
+    }
     upper.subVectors(elbow,shoulder);fore.subVectors(fist,elbow)
     const reach=fore.length()
     across.crossVectors(upper,fore)
@@ -110,20 +145,21 @@ export function boxingArm(root,legSkin=null){
     across.normalize()
     for(let j=0,k=0;j<=m;j++){
       const u=2*j/m-1,s=T.MathUtils.clamp((u+.175)/.35,0,1)
-      center.copy(elbow).addScaledVector(upper,Math.min(u,-.175*s*s+.35*s-.175)-(legSkin?0:.45)*Math.max(0,-u)**3)
+      center.copy(elbow).addScaledVector(upper,Math.min(u,-.175*s*s+.35*s-.175)-.45*Math.max(0,-u)**3)
         .addScaledVector(fore,Math.max(u,.175*s*s))
       along.lerpVectors(upper,fore,s).normalize()
       inside.crossVectors(along,across).normalize()
       // Fit the forearm under the 42 mm inside radius of the wrist wrap.
       // Its position follows the fist, even when tracking shortens the lever.
       const distance=(1-u)*reach
-      const taper=legSkin?1:T.MathUtils.smoothstep(distance,.178,.316)
+      const taper=T.MathUtils.smoothstep(distance,.178,.316)
+      const radiusLimit=.039
       for(let i=0;i<=n;i++,k++){
         let [x,y]=profile[k]
         if(taper<1){
           const radius=Math.sqrt(x*x+y*y)
-          if(radius>.039){
-            const scale=taper+(1-taper)*.039/radius
+          if(radius>radiusLimit){
+            const scale=taper+(1-taper)*radiusLimit/radius
             x*=scale;y*=scale
           }
         }

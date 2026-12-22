@@ -13738,6 +13738,14 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         note=last.miss?(en?"Out of reach":"Al aire"):last.correct?(b.drill?"✓  ":"")+name+" · "+(last.high?highName:lowName):
           last.wrongHand?(en?"Other hand":"Cambiá de mano"):(en?"Aim at the lit ring":"Apuntá al aro encendido")
       }
+      if(cam&&!f.lost&&!note){
+        const box=story.cam.box
+        if(box.arms.some(a=>!a))note=en?"Keep both gloves in frame":"Mostrá ambos puños"
+        else if(!b.drill&&last&&b.frame-last.frame<102){
+          if(last.miss)note=en?"Aim for the center":"Apuntá al centro del saco"
+          else if(f.stats.landed<5)note=last.side===1?(en?"Now try the left":"Ahora probá con la izquierda"):(en?"Now try the right":"Ahora probá con la derecha")
+        }
+      }
       Jo("bagFeedback",note)
       if(f.lost)tt("call").innerHTML="<span>"+(en?"Show head and shoulders":"Mostrá la cabeza y los hombros")+"</span>"
       else if(tt("call").innerHTML)tt("call").innerHTML=""
@@ -13775,6 +13783,10 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
           const label=hit.incoming?(hit.deflect?(s.lang?"Parry":"Desvío"):hit.blocked?(s.lang?"Blocked":"Bloqueo"):hit.miss?(s.lang?"Slip":"Esquiva"):(s.lang?"Hit":"Recibido")):
             hit.miss?(s.lang?"Short":"Fallaste"):hit.technique===1024?"Uppercut":hit.technique===512?(s.lang?"Hook":"Gancho"):(s.lang?"Straight":"Recto")
           p=label+"  ·  "+zoneName(hit.zone,s.lang)
+          if(s.hints&&!hit.incoming&&e.training){
+            if(hit.zone==='glove'&&hit.point?.[1]>1.49)p+=s.lang?' · Try the body':' · Probá al cuerpo'
+            if(hit.zone==='arm'&&hit.point?.[1]<1.49)p+=s.lang?' · Aim higher':' · Apuntá más alto'
+          }
         }
         if(c)m=[["Interponé el guante entre tu cara y el recto.","Put your glove in the path of the straight."],["Salí de la línea del golpe con la cabeza.","Move your head off the punch line."],["Esquivá y conectá por el hueco.","Slip and hit through the gap."],["Con una estrella, conectá un uppercut.","Land an uppercut with a star."]][this.lesson]?.[s.lang]||""
       }
@@ -14320,6 +14332,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if(i!=="bag"&&i!=="bagDrill")s.duel=1
     s.arm3d=1
     s.impulse=1
+    s.esquina=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }

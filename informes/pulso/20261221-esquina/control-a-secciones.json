@@ -1,0 +1,1484 @@
+{
+  "fecha": "2026-12-22T01:27:36.332Z",
+  "versiones": {
+    "src/props/esquina.bin": "8d0cad6b8f6e54b4364054bbb3095a2041aa1f7fe0f45172b85f8e784a812eb3",
+    "src/props/esquina.blend": "30d0efb443a8e59a80f767d4fac022480b1decd13a9eade132de9348b3701c10",
+    "src/boxer.js": "94f6e4edba01c04525cbf45cf3a784a4af9887955cb2acd0fb83ea40144ee7a7",
+    "src/boxing-arm.js": "d666a8c5bef19d4cc2304896536145c445c53abcfb683f48cb93254926ba660e",
+    "src/ring-kit.js": "9105231dbdd73bae88c9f7d3a4c65242f5fe598dcfae908f7080d39f9d6a361c",
+    "tools/pulso-kit/parts.json": "577b77949bbe793000e2ea157f49dff088b4845b19e742d4b5ef8aae64463a7b"
+  },
+  "binario": {
+    "bytes": 173900,
+    "Cintura": {
+      "caja": [
+        [
+          -279.875,
+          277.125
+        ],
+        [
+          -225,
+          147
+        ],
+        [
+          -235.375,
+          291
+        ]
+      ],
+      "vertices": 2858,
+      "verticesConTintes": 4030,
+      "triangulos": 5456,
+      "presupuesto": 5500,
+      "areas": [
+        3.625,
+        19852.76171875
+      ],
+      "normales": [
+        0.99415491,
+        1.0052562
+      ],
+      "normalesOpuestas": 0,
+      "aristas": 8184,
+      "aristasIncoherentes": 0,
+      "componentes": 65,
+      "volumenNegativo": 0,
+      "crucesPropios": 0
+    },
+    "Satin": {
+      "caja": [
+        [
+          -164.25,
+          176.4375
+        ],
+        [
+          -460,
+          60
+        ],
+        [
+          -182.1875,
+          204.375
+        ]
+      ],
+      "vertices": 2082,
+      "verticesConTintes": 2755,
+      "triangulos": 4160,
+      "presupuesto": 4200,
+      "areas": [
+        11.03775222,
+        752.49336129
+      ],
+      "normales": [
+        0.99468486,
+        1.00565701
+      ],
+      "normalesOpuestas": 0,
+      "aristas": 6240,
+      "aristasIncoherentes": 0,
+      "componentes": 1,
+      "volumenNegativo": 0,
+      "crucesPropios": 0
+    },
+    "Bota": {
+      "caja": [
+        [
+          -102,
+          102
+        ],
+        [
+          -121,
+          233
+        ],
+        [
+          -131,
+          281
+        ]
+      ],
+      "vertices": 1938,
+      "verticesConTintes": 2651,
+      "triangulos": 3596,
+      "presupuesto": 3600,
+      "areas": [
+        2.93816482,
+        2652.66992188
+      ],
+      "normales": [
+        0.99424845,
+        1.00618091
+      ],
+      "normalesOpuestas": 0,
+      "aristas": 5394,
+      "aristasIncoherentes": 0,
+      "componentes": 70,
+      "volumenNegativo": 0,
+      "crucesPropios": 0
+    },
+    "unionCintura": [
+      1.15244306,
+      1.22793017
+    ],
+    "costuraXmin": -155.5,
+    "aberturaBota": [
+      66.97130916,
+      67
+    ]
+  },
+  "webLocal": {
+    "Cintura": {
+      "caja": [
+        [
+          -279.87501025,
+          277.06250548
+        ],
+        [
+          -224.99999404,
+          146.99999988
+        ],
+        [
+          -223.49603474,
+          283.56873989
+        ]
+      ],
+      "fuera": 0,
+      "minArea": 2.98672198,
+      "nulos": 0,
+      "normales": [
+        0.99415493,
+        1.00525618
+      ],
+      "opuestas": 0,
+      "ejemplos": [],
+      "crucesPropios": 0
+    },
+    "Satin": {
+      "caja": [
+        [
+          -164.25000131,
+          176.43749714
+        ],
+        [
+          -471.11725807,
+          59.99999866
+        ],
+        [
+          -182.18749762,
+          204.37499881
+        ]
+      ],
+      "fuera": 0,
+      "minArea": 10.23434361,
+      "nulos": 0,
+      "normales": [
+        0.99468486,
+        1.00565702
+      ],
+      "opuestas": 0,
+      "ejemplos": [],
+      "crucesPropios": 0
+    },
+    "Bota": {
+      "caja": [
+        [
+          -101.99999809,
+          101.99999809
+        ],
+        [
+          -120.99999934,
+          232.99999535
+        ],
+        [
+          -130.99999726,
+          280.99998832
+        ]
+      ],
+      "fuera": 0,
+      "minArea": 2.9381713,
+      "nulos": 0,
+      "normales": [
+        0.99424847,
+        1.00618092
+      ],
+      "opuestas": 0,
+      "ejemplos": [],
+      "crucesPropios": 0
+    }
+  },
+  "poses": [
+    {
+      "pose": "guardia",
+      "side": -1,
+      "gradosMuslo": 24.898918,
+      "escala": 0.70529801,
+      "gradosTibia": 48.29860721,
+      "piel": {
+        "minArea": 67.08057828,
+        "nulos": 0,
+        "normales": [
+          0.99999996,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.99998954,
+          53.00001233
+        ],
+        "radioMaximo": 110.00001784,
+        "excesoRadio": 0.00004408,
+        "separacionAnillos": [
+          9.69651341,
+          15.90028405
+        ],
+        "y": [
+          -589.54888582,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 50,
+        "dentroSatin": 50,
+        "noConfirmados": 0,
+        "caras": 18,
+        "carasPiel": 31,
+        "secciones": {
+          "tapaInferior": {
+            "pares": 14,
+            "superior": 14,
+            "inferior": 0,
+            "caras": 7,
+            "ejemplos": [
+              [
+                5,
+                100
+              ],
+              [
+                8,
+                141
+              ],
+              [
+                28,
+                100
+              ]
+            ]
+          },
+          "asiento": {
+            "pares": 36,
+            "superior": 36,
+            "inferior": 0,
+            "caras": 11,
+            "ejemplos": [
+              [
+                116,
+                86
+              ],
+              [
+                116,
+                87
+              ],
+              [
+                116,
+                88
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "otraPierna": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 5.08234432,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 164,
+          "exterior": 0,
+          "caras": 112,
+          "carasPiel": 52,
+          "secciones": {
+            "forroInterior": {
+              "pares": 68,
+              "superior": 68,
+              "inferior": 0,
+              "caras": 49,
+              "ejemplos": [
+                [
+                  55,
+                  392
+                ],
+                [
+                  56,
+                  392
+                ],
+                [
+                  57,
+                  391
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 96,
+              "superior": 96,
+              "inferior": 0,
+              "caras": 63,
+              "ejemplos": [
+                [
+                  4000,
+                  359
+                ],
+                [
+                  4002,
+                  359
+                ],
+                [
+                  4004,
+                  359
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 1.98270926,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "guardia",
+      "side": 1,
+      "gradosMuslo": 53.43881384,
+      "escala": 0.70529801,
+      "gradosTibia": 12.41405227,
+      "piel": {
+        "minArea": 78.68504913,
+        "nulos": 0,
+        "normales": [
+          0.99999996,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.99998606,
+          53.00001994
+        ],
+        "radioMaximo": 110.00002797,
+        "excesoRadio": 0.00002797,
+        "separacionAnillos": [
+          7.60999322,
+          14.5714879
+        ],
+        "y": [
+          -534.90328789,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 72,
+        "dentroSatin": 72,
+        "noConfirmados": 0,
+        "caras": 28,
+        "carasPiel": 43,
+        "secciones": {
+          "tapaInferior": {
+            "pares": 15,
+            "superior": 15,
+            "inferior": 0,
+            "caras": 9,
+            "ejemplos": [
+              [
+                19,
+                269
+              ],
+              [
+                21,
+                263
+              ],
+              [
+                35,
+                269
+              ]
+            ]
+          },
+          "asiento": {
+            "pares": 57,
+            "superior": 57,
+            "inferior": 0,
+            "caras": 19,
+            "ejemplos": [
+              [
+                66,
+                260
+              ],
+              [
+                66,
+                261
+              ],
+              [
+                66,
+                262
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 3.1108309,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 21,
+        "ejemplos": [
+          720,
+          732,
+          736,
+          738,
+          739,
+          740,
+          741
+        ],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 173,
+          "exterior": 0,
+          "caras": 119,
+          "carasPiel": 54,
+          "secciones": {
+            "forroInterior": {
+              "pares": 88,
+              "superior": 88,
+              "inferior": 0,
+              "caras": 63,
+              "ejemplos": [
+                [
+                  47,
+                  493
+                ],
+                [
+                  48,
+                  493
+                ],
+                [
+                  49,
+                  493
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 85,
+              "superior": 85,
+              "inferior": 0,
+              "caras": 56,
+              "ejemplos": [
+                [
+                  4000,
+                  480
+                ],
+                [
+                  4002,
+                  480
+                ],
+                [
+                  4004,
+                  480
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 2.87362039,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "esquiva",
+      "side": -1,
+      "gradosMuslo": 38.17183858,
+      "escala": 0.70529801,
+      "gradosTibia": 69.3026978,
+      "piel": {
+        "minArea": 15.66872002,
+        "nulos": 0,
+        "normales": [
+          0.99999996,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.99998902,
+          53.00000798
+        ],
+        "radioMaximo": 109.36665077,
+        "excesoRadio": 0.00003568,
+        "separacionAnillos": [
+          2.32946873,
+          12.68154383
+        ],
+        "y": [
+          -420.1759994,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 58,
+        "dentroSatin": 58,
+        "noConfirmados": 0,
+        "caras": 21,
+        "carasPiel": 33,
+        "secciones": {
+          "tapaInferior": {
+            "pares": 5,
+            "superior": 5,
+            "inferior": 0,
+            "caras": 2,
+            "ejemplos": [
+              [
+                6,
+                145
+              ],
+              [
+                6,
+                191
+              ],
+              [
+                29,
+                144
+              ]
+            ]
+          },
+          "asiento": {
+            "pares": 53,
+            "superior": 53,
+            "inferior": 0,
+            "caras": 19,
+            "ejemplos": [
+              [
+                118,
+                87
+              ],
+              [
+                118,
+                88
+              ],
+              [
+                118,
+                89
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "otraPierna": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 3.91228692,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 169,
+          "exterior": 0,
+          "caras": 113,
+          "carasPiel": 55,
+          "secciones": {
+            "forroInterior": {
+              "pares": 73,
+              "superior": 73,
+              "inferior": 0,
+              "caras": 51,
+              "ejemplos": [
+                [
+                  47,
+                  394
+                ],
+                [
+                  48,
+                  394
+                ],
+                [
+                  49,
+                  394
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 96,
+              "superior": 96,
+              "inferior": 0,
+              "caras": 62,
+              "ejemplos": [
+                [
+                  4000,
+                  406
+                ],
+                [
+                  4000,
+                  407
+                ],
+                [
+                  4002,
+                  406
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 1.71776744,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 4,
+        "ejemplos": [
+          1984,
+          2072,
+          2537,
+          3206
+        ],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "esquiva",
+      "side": 1,
+      "gradosMuslo": 77.41876563,
+      "escala": 0.70529801,
+      "gradosTibia": 22.81407127,
+      "piel": {
+        "minArea": 12.27722109,
+        "nulos": 0,
+        "normales": [
+          0.99999997,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.99998581,
+          53.00001355
+        ],
+        "radioMaximo": 110.00001939,
+        "excesoRadio": 0.00006,
+        "separacionAnillos": [
+          1.18748844,
+          10.07474959
+        ],
+        "y": [
+          -360.19572616,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 130,
+        "dentroSatin": 130,
+        "noConfirmados": 0,
+        "caras": 27,
+        "carasPiel": 93,
+        "secciones": {
+          "asiento": {
+            "pares": 130,
+            "superior": 86,
+            "inferior": 44,
+            "caras": 27,
+            "ejemplos": [
+              [
+                64,
+                834
+              ],
+              [
+                64,
+                784
+              ],
+              [
+                64,
+                785
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 2.87242888,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 15,
+        "ejemplos": [
+          276,
+          717,
+          720,
+          732,
+          742,
+          750,
+          752
+        ],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 162,
+          "exterior": 0,
+          "caras": 108,
+          "carasPiel": 54,
+          "secciones": {
+            "forroInterior": {
+              "pares": 69,
+              "superior": 0,
+              "inferior": 69,
+              "caras": 47,
+              "ejemplos": [
+                [
+                  7,
+                  1055
+                ],
+                [
+                  8,
+                  1055
+                ],
+                [
+                  9,
+                  1055
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 93,
+              "superior": 0,
+              "inferior": 93,
+              "caras": 61,
+              "ejemplos": [
+                [
+                  4000,
+                  1052
+                ],
+                [
+                  4000,
+                  1053
+                ],
+                [
+                  4002,
+                  1053
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 2.72228677,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "caida",
+      "side": -1,
+      "gradosMuslo": 24.0781504,
+      "escala": 0.70529801,
+      "gradosTibia": 25.63556258,
+      "piel": {
+        "minArea": 92.60111274,
+        "nulos": 0,
+        "normales": [
+          0.99999996,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.99997939,
+          53.00001502
+        ],
+        "radioMaximo": 110.00001888,
+        "excesoRadio": 0.00001888,
+        "separacionAnillos": [
+          13.39632273,
+          16.05837047
+        ],
+        "y": [
+          -651.27551556,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 50,
+        "dentroSatin": 50,
+        "noConfirmados": 0,
+        "caras": 18,
+        "carasPiel": 31,
+        "secciones": {
+          "tapaInferior": {
+            "pares": 15,
+            "superior": 15,
+            "inferior": 0,
+            "caras": 7,
+            "ejemplos": [
+              [
+                5,
+                101
+              ],
+              [
+                8,
+                141
+              ],
+              [
+                28,
+                100
+              ]
+            ]
+          },
+          "asiento": {
+            "pares": 35,
+            "superior": 35,
+            "inferior": 0,
+            "caras": 11,
+            "ejemplos": [
+              [
+                116,
+                86
+              ],
+              [
+                116,
+                87
+              ],
+              [
+                116,
+                88
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "otraPierna": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 5.17066594,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 163,
+          "exterior": 0,
+          "caras": 111,
+          "carasPiel": 52,
+          "secciones": {
+            "forroInterior": {
+              "pares": 66,
+              "superior": 66,
+              "inferior": 0,
+              "caras": 47,
+              "ejemplos": [
+                [
+                  55,
+                  392
+                ],
+                [
+                  56,
+                  392
+                ],
+                [
+                  57,
+                  391
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 97,
+              "superior": 97,
+              "inferior": 0,
+              "caras": 64,
+              "ejemplos": [
+                [
+                  4000,
+                  359
+                ],
+                [
+                  4002,
+                  359
+                ],
+                [
+                  4004,
+                  359
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 2.64920857,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "caida",
+      "side": 1,
+      "gradosMuslo": 39.055436,
+      "escala": 0.70529801,
+      "gradosTibia": 41.06369973,
+      "piel": {
+        "minArea": 76.67027896,
+        "nulos": 0,
+        "normales": [
+          0.99999996,
+          1.00000004
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "triangulos": 1536,
+        "triangulosActivos": 1536,
+        "radioExtremoSuperior": [
+          79.20832659,
+          79.20833631
+        ],
+        "radioExtremoInferior": [
+          52.9999789,
+          53.000019
+        ],
+        "radioMaximo": 110.00002344,
+        "excesoRadio": 0.00004313,
+        "separacionAnillos": [
+          11.08568907,
+          12.42530346
+        ],
+        "y": [
+          -556.17654324,
+          -180.00000715
+        ]
+      },
+      "Cintura": {
+        "pares": 58,
+        "dentroSatin": 58,
+        "noConfirmados": 0,
+        "caras": 23,
+        "carasPiel": 33,
+        "secciones": {
+          "tapaInferior": {
+            "pares": 13,
+            "superior": 13,
+            "inferior": 0,
+            "caras": 9,
+            "ejemplos": [
+              [
+                18,
+                170
+              ],
+              [
+                20,
+                166
+              ],
+              [
+                35,
+                169
+              ]
+            ]
+          },
+          "asiento": {
+            "pares": 45,
+            "superior": 45,
+            "inferior": 0,
+            "caras": 14,
+            "ejemplos": [
+              [
+                70,
+                162
+              ],
+              [
+                70,
+                163
+              ],
+              [
+                70,
+                164
+              ]
+            ]
+          }
+        }
+      },
+      "SatinOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "BotaOpuesta": {
+        "pares": 0,
+        "exterior": 0,
+        "caras": 0,
+        "carasPiel": 0,
+        "secciones": {}
+      },
+      "Satin": {
+        "minArea": 3.87729592,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875,
+        "piel": {
+          "pares": 168,
+          "exterior": 0,
+          "caras": 112,
+          "carasPiel": 55,
+          "secciones": {
+            "forroInterior": {
+              "pares": 81,
+              "superior": 81,
+              "inferior": 0,
+              "caras": 55,
+              "ejemplos": [
+                [
+                  55,
+                  399
+                ],
+                [
+                  56,
+                  399
+                ],
+                [
+                  57,
+                  446
+                ]
+              ]
+            },
+            "tapaInteriorInferior": {
+              "pares": 87,
+              "superior": 87,
+              "inferior": 0,
+              "caras": 57,
+              "ejemplos": [
+                [
+                  4000,
+                  384
+                ],
+                [
+                  4002,
+                  384
+                ],
+                [
+                  4004,
+                  384
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "Bota": {
+        "minArea": 2.24254775,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7,
+        "piel": {
+          "pares": 0,
+          "exterior": 0,
+          "caras": 0,
+          "carasPiel": 0,
+          "secciones": {}
+        }
+      }
+    },
+    {
+      "pose": "limite",
+      "side": 1,
+      "gradosMuslo": 58,
+      "escala": 0.65,
+      "gradosTibia": 12.41405227,
+      "Satin": {
+        "minArea": 4.40502395,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 15,
+        "ejemplos": [
+          742,
+          748,
+          750,
+          754,
+          758,
+          760,
+          768
+        ],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875
+      },
+      "Bota": {
+        "minArea": 2.87362039,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7
+      }
+    },
+    {
+      "pose": "limite",
+      "side": 1,
+      "gradosMuslo": 58,
+      "escala": 1.18,
+      "gradosTibia": 12.41405227,
+      "Satin": {
+        "minArea": 4.73606955,
+        "nulos": 0,
+        "normales": [
+          0.99468486,
+          1.00476265
+        ],
+        "opuestas": 11,
+        "ejemplos": [
+          250,
+          258,
+          260,
+          270,
+          272,
+          278,
+          280
+        ],
+        "crucesPropios": 0,
+        "movAnclaje": 0.00000875
+      },
+      "Bota": {
+        "minArea": 2.87362039,
+        "nulos": 0,
+        "normales": [
+          0.99443548,
+          1.00531788
+        ],
+        "opuestas": 0,
+        "ejemplos": [],
+        "crucesPropios": 0,
+        "errorSuela": 6.6e-7
+      }
+    }
+  ],
+  "blender": {
+    "cabecera": "BLENDER17-01v0503",
+    "Bota": {
+      "vertices": 1938,
+      "poligonos": 1792,
+      "triangulos": 3596,
+      "caja": [
+        [
+          -102,
+          102
+        ],
+        [
+          -121,
+          233
+        ],
+        [
+          -131,
+          281
+        ]
+      ],
+      "areaMinimaTriangulo": 2.99999355,
+      "deltaMaxEje": 0.03123856,
+      "carasYMaterialesCoinciden": true
+    },
+    "Cintura": {
+      "vertices": 2858,
+      "poligonos": 3416,
+      "triangulos": 5456,
+      "caja": [
+        [
+          -279.84625244,
+          277.14498901
+        ],
+        [
+          -225,
+          147
+        ],
+        [
+          -235.36871338,
+          290.99865723
+        ]
+      ],
+      "areaMinimaTriangulo": 3.59599304,
+      "deltaMaxEje": 0.03125,
+      "carasYMaterialesCoinciden": true
+    },
+    "Satin": {
+      "vertices": 2082,
+      "poligonos": 2160,
+      "triangulos": 4160,
+      "caja": [
+        [
+          -164.27571106,
+          176.41648865
+        ],
+        [
+          -459.99072266,
+          60
+        ],
+        [
+          -182.18307495,
+          204.34663391
+        ]
+      ],
+      "areaMinimaTriangulo": 11.05493308,
+      "deltaMaxEje": 0.03125,
+      "carasYMaterialesCoinciden": true
+    }
+  },
+  "metodo": {
+    "unidades": "Longitudes en mm, areas en mm2, angulos en grados. Numeracion de caras desde cero.",
+    "archivos": "Lectura directa de los bloques Zstandard y datos de malla del .blend. Correspondencia de posiciones, poligonos y materiales con esquina.bin. Las normales son las exportadas. Las cajas se aplican a geometria local antes de posar.",
+    "ejecucion": "Node v24.20.0 con Three r180, funcion shorts de src/boxer.js y modulos de tela y piel reales. Posicion de guardia y caida con hip Y 0.99, esquiva con 0.86545, frame 0, turno 0, postura 1, sin paso. Los dos casos de 58 grados fuerzan solo la pernera, sin medir la piel.",
+    "cruces": "Pares con interseccion estricta arista-triangulo, sin contactos coplanares. Cruces propios solo dentro de la componente principal de cada malla, sin vertices compartidos y soldando la costura de piel. No mide visibilidad, separacion ni contactos entre prendas distintas.",
+    "limites": "Piel completa de 32 tramos y 24 caras por anillo antes de triangular. Las filas 0-15 se cuentan como superiores y 16-31 como inferiores. Radio respecto del centro propio de cada fila, limite 53 a 110 mm segun altura relativa a la boca de la bota. La separacion positiva indica que los anillos mantienen el orden vertical.",
+    "exterior": "Se prueban todos los triangulos de las cinco prendas contra cada pierna. Satin distingue forro y vuelta 0-319, dobladillo y panel exterior 320-3999, dos tapas alternadas 4000-4159. Bota incluye las 3596 caras. Se prueba tambien la piel de una pierna frente a la otra.",
+    "cintura": "En cada cruce con Cintura, dentroSatin requiere los dos extremos del segmento de interseccion, cero salidas por la malla cerrada de la pernera y paridad impar al lanzar un rayo desde el punto medio hacia fuera. Caras 0-49 de Cintura para tapa y 50-465 para asiento.",
+    "normales": "Opuestas cuenta triangulos con producto escalar negativo entre la normal geometrica y la suma de las tres normales exportadas o deformadas. Es una alerta de sombreado separada del test de caras nulas.",
+    "umbral": "Area de cara <= 0.000001 mm2, tolerancia de caja para Float32 de 0.0001 mm."
+  },
+  "resumen": {
+    "casosJuego": 6,
+    "casosSinteticos": 2,
+    "paresPielPropia": 0,
+    "paresEntrePiernas": 0,
+    "paresLadoOpuesto": 0,
+    "paresBotaCompleta": 0,
+    "paresSatinExterior": 0,
+    "paresForro": 445,
+    "paresTapaInteriorSatin": 554,
+    "paresSatinTotal": 999,
+    "paresCintura": 418,
+    "paresCinturaDentroSatin": 418,
+    "separacionMinima": 1.18748844,
+    "radioMaximo": 110.00002797,
+    "excesoMaximo": 0.00006
+  }
+}
