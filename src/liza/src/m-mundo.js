@@ -26,7 +26,7 @@ const Mundo = {
     this.sky = new THREE.Mesh(dg, this.skyMat); this.sky.renderOrder = -5; scene.add(this.sky);
     this.envS = new THREE.Scene(); this.envS.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), this.skyMat)); this.pm = new THREE.PMREMGenerator(renderer);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x5a4a3c, .3); scene.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; Object.assign(this.sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 1, far: 60 }); this.sun.shadow.bias = -.00014; this.sun.shadow.normalBias = .007; this.sun.shadow.radius = 3; scene.add(this.sun);
+    this.sun = new THREE.DirectionalLight(0xffffff, 3); this.sun.castShadow = true; Object.assign(this.sun.shadow.camera, { left: -9.5, right: 9.5, top: 9.5, bottom: -9.5, near: 1, far: 60 }); this.sun.shadow.bias = -.00014; this.sun.shadow.normalBias = .004; this.sun.shadow.radius = 3; scene.add(this.sun);
     this.huellas(); this.suelo(); this.valla(); this.utileria(); this.tribuna(); this.carpas(); this.castillo(); this.fuegos(); this.publico(); this.clima(); this.cuervos(); scene.add(this.props); this.fundir();
   },
   /* une todo lo que no se mueve por material: de cientos de dibujos a unas decenas */
@@ -171,6 +171,54 @@ const Mundo = {
     const mk = (x, z, y, s, li) => { const f = new THREE.Group(); f.position.set(x, y, z); for (let i = 0; i < 2; i++) { const q = g.clone(); q.setAttribute('s', new THREE.Float32BufferAttribute(new Float32Array(4).fill(rand(5)), 1)); const m = new THREE.Mesh(q, fm); m.scale.set(s * .8, s * 1.35, 1); m.position.y = -.05 * s; m.frustumCulled = false; m.renderOrder = 6; f.add(m); m.geometry.scale(s * .8, s * 1.35, 1); m.scale.set(1, 1, 1); if (i) break; } let l = null; if (li) { l = new THREE.PointLight(0xffb06e, 6, 19, 1.5); l.position.y = .35; f.add(l); } scene.add(f); this.fires.push({ f, l, s: rand(9), b: li || 0 }); };
     [2, 6, 10, 14].forEach((i, k) => { const [x, z, a] = this.posts[i], r = 1.03, X = x * r, Z = z * r; scene.add(mesh(new THREE.CylinderGeometry(.028, .036, 2.5, 8), this.wood, X, 1.25, Z)); const c = mesh(new THREE.CylinderGeometry(.13, .07, .20, 10, 1, true), iron, X, 2.5, Z); iron.side = THREE.DoubleSide; scene.add(c); for (let j = 0; j < 6; j++) { const an = j / 6 * 6.283, b = mesh(new THREE.CylinderGeometry(.008, .008, .3, 5), iron, X + Math.cos(an) * .125, 2.58, Z + Math.sin(an) * .125); scene.add(b); } mk(X, Z, 2.52, .52, 1); });
     for (const [x, z] of [[-6.7, -3.4], [6.9, 2.6]]) { const b = new THREE.Group(); b.add(lathe([[.0, .55], [.22, .57], [.36, .72], [.40, .86], [.37, .86], [.33, .74], [.2, .62], [0, .6]], iron, 20)); for (let j = 0; j < 3; j++) { const l = mesh(new THREE.CylinderGeometry(.018, .022, 1.0, 6), iron, Math.cos(j * 2.09) * .26, .42, Math.sin(j * 2.09) * .26); l.rotation.set(Math.sin(j * 2.09) * .28, 0, -Math.cos(j * 2.09) * -.28); b.add(l); } for (let j = 0; j < 7; j++) { const lg = mesh(new THREE.CylinderGeometry(.035, .045, .5, 7), M.black, rand(-.1, .1), .84 + j * .015, rand(-.1, .1)); lg.rotation.set(Math.PI / 2 + rand(-.3, .3), 0, rand(6)); b.add(lg); } b.position.set(x, 0, z); scene.add(b); mk(x, z, .86, .92, 1.5); }
+    // Una sola tanda para las seis columnas de humo. El viento desvía el
+    // eje en el mundo, para que no cambie de dirección al girar la cabeza.
+    const humo=new THREE.BufferGeometry(),centros=[],param=[],uv=[],indices=[]
+    for(const {f,s,b} of this.fires){
+      const v=centros.length/3
+      for(const [u,h] of [[0,0],[1,0],[0,1],[1,1]]){
+        centros.push(...f.position.toArray())
+        param.push(s,b);uv.push(u,h)
+      }
+      indices.push(v,v+1,v+2,v+1,v+3,v+2)
+    }
+    humo.setAttribute('position',new THREE.Float32BufferAttribute(centros,3))
+    humo.setAttribute('aFuego',new THREE.Float32BufferAttribute(param,2))
+    humo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2))
+    humo.setIndex(indices)
+    const velo=new THREE.ShaderMaterial({uniforms:fm.uniforms,transparent:true,depthWrite:false,
+      vertexShader:`attribute vec2 aFuego;
+        uniform float uT;
+        varying vec2 v;
+        varying float sem;
+        void main(){
+          v=uv;sem=aFuego.x;
+          float tam=aFuego.y;
+          vec3 w=position+vec3(.56+.15*sin(uT*.84),2.23,-.24)*uv.y*tam;
+          w.y+=.16*tam;
+          vec4 c=modelViewMatrix*vec4(w,1.);
+          c.x+=(uv.x-.5)*1.28*tam;
+          gl_Position=projectionMatrix*c;
+        }`,
+      fragmentShader:`uniform float uT,k;
+        varying vec2 v;
+        varying float sem;
+        ${NOISE}
+        void main(){
+          float y=v.y, t=uT*.64+sem*2.7;
+          float x=v.x-.5+.064*sin(y*7.-t*2.)*y;
+          float a=n3(vec3(x*5.,y*4.-t,sem+t*.16));
+          x+=(a-.5)*(.093+y*.34);
+          float w=.072+.31*y;
+          float dens=1.-smoothstep(w*.16,w,abs(x));
+          float n=fb(vec3(x*8.,y*6.-t*1.5,sem+a*.8));
+          float mask=smoothstep(.0,.13,y)*(1.-smoothstep(.28,1.,y));
+          float d=mask*dens*smoothstep(.16,.68,n)*.36;
+          vec3 col=vec3(.095,.105,.125)+vec3(2.9,.76,.12)*exp(-y*8.)*k;
+          gl_FragColor=vec4(col,d);
+        }`})
+    const penachos=new THREE.Mesh(humo,velo)
+    penachos.frustumCulled=false;penachos.renderOrder=5;scene.add(penachos)
   },
   publico() {
     const P = Pack.bin.publico, L = P.h.gente, g = new THREE.Group(), all = [], pal = [0x7d6a4f, 0x74483c, 0x4c5a6a, 0x626a50, 0x87764f, 0x574c40, 0x9a8d76, 0x6a5b5e, 0x4a5650, 0x80604c, 0xa39a86, 0x4a3a30, 0x6e6250, 0x8a7a66], nT = 170; this.uP = { hA: { value: 0 }, hB: { value: 0 }, foc: { value: V() }, ten: { value: 0 } };
@@ -202,8 +250,11 @@ const Mundo = {
       mat3 rA(vec3 a,float t){float c=cos(t),s=sin(t),o=1.-c;return mat3(c+a.x*a.x*o,a.y*a.x*o+a.z*s,a.z*a.x*o-a.y*s,a.x*a.y*o-a.z*s,c+a.y*a.y*o,a.z*a.y*o+a.x*s,a.x*a.z*o+a.y*s,a.y*a.z*o-a.x*s,c+a.z*a.z*o);}
       void vive(inout vec3 p,inout vec3 n){float sd=is.x,ph=is.y,bd=is.z;float hy=clamp(bd>.5?hA:hB,0.,1.);hy=smoothstep(.25+sd*.52,.55+sd*.44,hy);float ab=clamp((bd>.5?hB:hA)-.35-sd*.5,0.,1.);float w=abs(aw.x),sg=sign(aw.x+1e-5),f=abs(aw.y);vec3 S=vec3(sh.x*sg,sh.yz),E=vec3(el.x*sg,el.yz);
        float cl=step(.55,fract(sd*7.7)),sp=uT*(4.+sd*5.)+ph;float up=hy*(1.-cl)*smoothstep(.1,.9,hy),pal=hy*cl;
-       vec3 ax=normalize(vec3(-.74*sg,-.67,0.));float fl=mix(.55+.5*fract(sd*13.),.35,up)+pal*(1.35)+ab*1.5+ten*.5*step(.6,fract(sd*3.3));mat3 Rf=rA(ax,-fl*-1.*f);p=mix(p,E+Rf*(p-E),step(.02,f));n=mix(n,Rf*n,step(.02,f));
-       float rz=mix(-.71+.09*sin(uT*.7+ph)+.15*(sd-.5),1.75+.24*sin(sp+sg),up);rz=mix(rz,-.52,pal);rz=mix(rz,.35,ab);mat3 Rz=rA(vec3(0.,0.,1.),rz*sg*w);p=mix(p,S+Rz*(p-S),step(.02,w));n=mix(n,Rz*n,step(.02,w));
+       vec3 ax=normalize(vec3(-.74*sg,-.67,0.));// Brazos en reposo asimétricos. Algunos espectadores levantan una mano al tensarse el duelo.
+       float mano=fract(sd*13.+sg*.29);
+       float espera=.32+.92*mano+.68*smoothstep(.78,.94,mano)*(.6+.4*sin(ph+uT*.91));
+       float fl=mix(espera,.35,up)+pal*(1.35)+ab*1.5+ten*.5*step(.6,fract(sd*3.3));mat3 Rf=rA(ax,-fl*-1.*f);p=mix(p,E+Rf*(p-E),step(.02,f));n=mix(n,Rf*n,step(.02,f));
+       float rz=mix(-.73+.085*sin(uT*.7+ph+sg)+.28*(mano-.5),1.75+.24*sin(sp+sg),up);rz=mix(rz,-.52,pal);rz=mix(rz,.35,ab);mat3 Rz=rA(vec3(0.,0.,1.),rz*sg*w);p=mix(p,S+Rz*(p-S),step(.02,w));n=mix(n,Rz*n,step(.02,w));
        if(pal>0.){float c=.22+.16*abs(sin(sp*1.3));mat3 Rx=rA(vec3(1.,0.,0.),-.75*pal*w);p=mix(p,S+Rx*(p-S),step(.02,w));p.x-=sg*w*f*(.13-c*.3)*pal;}
        // Cabeceos breves con una fase distinta para cada espectador.
        float ritmo=uT*(1.15+sd*.85)+ph;
@@ -214,12 +265,12 @@ const Mundo = {
        p.x+=peso*(.063*sin(ritmo*.43)+.035*(bd-.5));
        p.y-=peso*(.018*curio+.006*(1.+sin(ritmo*1.34)));
        p.z+=sin(p.x*32.+ph+ritmo)*.007*(1.-smoothstep(.45,1.,p.y))*peso;
-       float gesto=sin(ritmo)*.048+(.046+.09*hy)*sin(ritmo*3.)*pow(max(0.,sin(ritmo*.57)),4.);
+       float gesto=.12*(sd-.5)+sin(ritmo)*.053+(.046+.09*hy)*sin(ritmo*3.)*pow(max(0.,sin(ritmo*.57)),4.);
        vec3 cuello=vec3(0.,sh.y+.08,sh.z);
        mat3 inclina=rA(vec3(1.,0.,0.),gesto*aw.z);
        p=cuello+inclina*(p-cuello);n=inclina*n;
        float yaw=is.w*aw.z*.9;mat3 Ry=rA(vec3(0.,1.,0.),yaw+sin(uT*.31+ph)*.12*aw.z);p=mix(p,Ry*p,step(.01,aw.z));n=mix(n,Ry*n,step(.01,aw.z));p.z+=aw.z*(.02+ten*.05);
-       float sw=sin(uT*(.5+sd*.6)+ph)*.022*p.y;p.x+=sw;p.z+=cos(uT*.43+ph*2.)*.014*p.y+ten*.05*p.y;p.y+=max(0.,sin(sp))*.075*up;}`)
+       float sw=(sin(uT*(.5+sd*.6)+ph)*.022+(fract(sd*3.7)-.5)*.061)*p.y;p.x+=sw;p.z+=cos(uT*.43+ph*2.)*.014*p.y+ten*.05*p.y;p.y+=max(0.,sin(sp))*.075*up;}`)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 pv=position;vive(pv,objectNormal);vTa=ia;vTb=ib;').replace('#include <begin_vertex>', 'vec3 transformed=pv;vR=position;vRn=normal;vU=uv;').replace('#include <begin_vertex>\nvR=position;vRn=normal;vU=uv;', 'vec3 transformed=pv;vR=position;vRn=normal;vU=uv;');
     const dv = v => vert(v); this.crowd = { g, sets: [], all, n: nT };
     L.forEach((s, k) => { const me = all.filter(q => q.sp === k), bg = new THREE.BufferGeometry(), p = Pack.arr(P, s.p), f = new Float32Array(p.length); for (let j = 0; j < p.length; j++) f[j] = p[j] / 32767 * 2.4; bg.setAttribute('position', new THREE.BufferAttribute(f, 3)); const n4 = Pack.arr(P, s.nr), n3_ = new Float32Array(n4.length / 4 * 3); for (let j = 0; j < n4.length / 4; j++) for (let q = 0; q < 3; q++) n3_[j * 3 + q] = n4[j * 4 + q] / 127; bg.setAttribute('normal', new THREE.BufferAttribute(n3_, 3)); bg.setAttribute('color', new THREE.BufferAttribute(Pack.arr(P, s.c).slice(), 4, true)); const w = Pack.arr(P, s.w), aw = new Float32Array(w.length / 4 * 3); for (let j = 0; j < w.length / 4; j++) { aw[j * 3] = (w[j * 4] - 127.5) / 127.5; aw[j * 3 + 1] = (w[j * 4 + 1] - 127.5) / 127.5; aw[j * 3 + 2] = Math.max(0, (w[j * 4 + 2] - 127.5) / 127.5); for (let q = 0; q < 2; q++) if (Math.abs(aw[j * 3 + q]) < .03) aw[j * 3 + q] = 0; } bg.setAttribute('aw', new THREE.BufferAttribute(aw, 3)); bg.setIndex(new THREE.BufferAttribute(Pack.arr(P, s.i).slice(), 1));
@@ -246,15 +297,15 @@ const Mundo = {
   ambiente(n) {
     const a = this.am = AMBIENTES[n]; this.nom = n; const H = Pack.bin.objetos.h.cielo[a.cielo]; const t = Pack.tx['cielo_' + a.cielo] || (() => { const x = new THREE.Texture(Pack.im['cielo_' + a.cielo]); x.wrapS = THREE.RepeatWrapping; x.generateMipmaps = false; x.minFilter = x.magFilter = THREE.LinearFilter; x.colorSpace = THREE.NoColorSpace; x.flipY = false; x.needsUpdate = true; return Pack.tx['cielo_' + a.cielo] = x; })();
     const u = this.uS; u.t.value = t; u.g.value = a.giro; u.k.value = a.k; u.ton.value.set(...(a.tono || [1, 1, 1])); u.est.value = a.estrellas ? 1 : 0; const f = V(...a.niebla); u.fog.value.setRGB(f.x, f.y, f.z); u.fd.value = a.dens; scene.fog.color.setRGB(f.x, f.y, f.z); scene.fog.density = a.dens;
-    const s = H.sol, c = Math.cos(a.giro), q = Math.sin(a.giro); const d = V(c * s[0] - q * s[2], 0, q * s[0] + c * s[2]).normalize().multiplyScalar(Math.cos(a.el)); d.y = Math.sin(a.el); this.sd = d; u.sd.value.copy(d); this.sun.position.copy(d).multiplyScalar(26); this.sun.color.setRGB(...a.sol); this.sun.intensity = a.solK; this.hemi.intensity = a.hemi; this.hemi.color.setRGB(f.x * 1.3, f.y * 1.3, f.z * 1.3);
-    if (this.envT) this.envT.dispose(); this.envT = this.pm.fromScene(this.envS, 0, .1, 100); scene.environment = this.envT.texture; scene.environmentIntensity = a.env; this.probePending=true;
+    const s = H.sol, c = Math.cos(a.giro), q = Math.sin(a.giro); const d = V(c * s[0] - q * s[2], 0, q * s[0] + c * s[2]).normalize().multiplyScalar(Math.cos(a.el)); d.y = Math.sin(a.el); this.sd = d; u.sd.value.copy(d); this.sun.position.copy(d).multiplyScalar(26); this.sun.color.setRGB(...a.sol); this.sun.intensity = a.solK*(a.lluvia?1.14:1.085); this.hemi.intensity = a.hemi*.86; this.hemi.color.setRGB(f.x * 1.3, f.y * 1.3, f.z * 1.3);
+    if (this.envT) this.envT.dispose(); this.envT = this.pm.fromScene(this.envS, 0, .1, 100); scene.environment = this.envT.texture; scene.environmentIntensity = a.env*(a.lluvia?.91:.84); this.probePending=true;
     this.uMoja.value = a.moja; this.uLluvia.value = a.lluvia || 0; this.uG.uNie.value = a.nieve || 0; this.uG.uCh.value = .36 + a.moja * .20; this.uG.bt.value.set(...a.barro); this.rain.visible = !!a.lluvia; this.flakes.visible = !a.lluvia; this.uF.m.value = a.nieve ? 0 : 1; this.uF.col.value.set(...(a.nieve ? [.85, .9, 1] : n === 'noche' ? [1.6, .7, .2] : [f.x * 1.2, f.y * 1.1, f.z])); FX.pm.material.uniforms.c0.value.set(f.x, f.y, f.z).multiplyScalar(n === 'noche' ? 5 : 1.15); this.fm.uniforms.k.value = clamp(a.fuego * .5, .55, 1.25); this.crows.visible = n !== 'noche' && n !== 'lluvia'; this.pasto.visible = this.pasto2.visible = true; const pt = a.nieve ? 0xb8b8b4 : 0xd8d2a0; this.pasto.material.color.set(pt); this.pasto2.material.color.set(pt);
     Post.look = a.look; Post.exp = a.exp || 1; Post.sunDir.copy(d); Post.sunK = a.rayo; Post.mOut.uniforms.rc.value.set(...a.sol); Post.warm = 1; this.limpiar(); if (Snd.ambiente) Snd.ambiente(n);
   },
   update(t, dt, foco) {
     this.t = t; this.uT.value = t % 3000; const k = Math.exp(-dt * .55); this.hypeA *= k; this.hypeB *= k; const P = this.uP; P.hA.value = damp(P.hA.value, this.hypeA, 7, dt); P.hB.value = damp(P.hB.value, this.hypeB, 7, dt); P.ten.value = damp(P.ten.value, this.tension || 0, 3, dt); if (foco) this.foco.lerp(foco, Math.min(1, dt * 3));
     if ((this.fc = (this.fc || 0) + 1) % 3 === 0) for (const s of this.crowd.sets) { s.me.forEach((q, i) => { let y = Math.atan2(this.foco.x - q.x, this.foco.z - q.z) - q.a; y = Math.atan2(Math.sin(y), Math.cos(y)); s.is[i * 4 + 3] = clamp(y, -1, 1); }); s.im.geometry.attributes.is.needsUpdate = true; }
-    const F = this.am.fuego; for (const f of this.fires) if (f.l) { const j = .82 + .18 * Math.sin(t * 13 + f.s) * Math.sin(t * 7.3 + f.s * 2) + .1 * Math.sin(t * 29 + f.s * 3); f.l.intensity = F * (this.nom==='noche'?3.85:3.05) * f.b * j; f.l.position.x = Math.sin(t * 9 + f.s) * .03; }
+    const F = this.am.fuego; for (const f of this.fires) if (f.l) { const j = .82 + .18 * Math.sin(t * 13 + f.s) * Math.sin(t * 7.3 + f.s * 2) + .1 * Math.sin(t * 29 + f.s * 3); f.l.intensity = F * (this.nom==='noche'?2.94:2.45) * f.b * j; f.l.position.x = Math.sin(t * 9 + f.s) * .03; }
     const vi = this.am.lluvia ? 1.7 : 1, gust=1+.27*Math.sin(t*1.3); for (const f of this.flags) { const p = f.f.geometry.attributes.position, b = f.b; for (let i = 0; i < p.count; i++) { const x = b[i * 3], y = b[i * 3 + 1]; if (f.val) p.setZ(i, b[i * 3 + 2] + Math.sin(x * 3 - t * 3) * f.k * (.3 - y)); else { p.setZ(i, (Math.sin(x * 4.2 - t * 6 * vi + f.s) + .5 * Math.sin(x * 9 - t * 9 + y * 3)) * f.k * gust * Math.min(1, x * 1.6)); p.setY(i, y - x * x * .10 / vi + Math.sin(x * 3 - t * 4 + f.s) * .02 * x); } } p.needsUpdate = true; if ((this.fc + (f.s * 9 | 0)) % 2 === 0) f.f.geometry.computeVertexNormals(); if (!f.val) f.f.rotation.y = -.5 + Math.sin(t * .3 + f.s) * .18; }
     this.rain.material.uniforms.c.value.copy(camera.position); this.uF.c.value.copy(camera.position); this.uF.px.value = Post.h || 700;
   }

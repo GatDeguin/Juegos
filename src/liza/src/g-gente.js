@@ -10,7 +10,13 @@ class Cuerpo {
     const P = Pack.bin.gente, d = this.d = P.h.var[nombre], S = this.S = escala; this.J = {}; for (const k in d.j) { const v = V(...d.j[k]); if (!/^g[an]/.test(k)) v.multiplyScalar(S); this.J[k] = v; }
     const J = this.J; this.rest = this.particulas(); this.B = SK.mats(); this.R = SK.mats(); this.vivo = { fwd: V(0, 0, 1), head: V(0, 0, 1), dR: J.gaR.clone(), dL: J.gaL.clone(), sR: J.gR.clone().sub(J.wR), sL: J.gL.clone().sub(J.wL), foL: V(0, 0, 1), foR: V(0, 0, 1), plano: 1, reposo: 1 };
     this.wl = { L: null, R: null }; this.huesos(this.rest, this.R); for (const s of 'LR') this.wl[s] = J['w' + s].clone().applyMatrix4(this.R[HI['ha' + s]].clone().invert()); this.huesos(this.rest, this.R); this.eye = ['eyL', 'eyR'].map(k => J[k].clone().applyMatrix4(this.R[HI.head].clone().invert()));
-    this.g = new THREE.Group(); this.bones = HU.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }); const inv = this.R.map(m => m.clone().invert().multiply(new THREE.Matrix4().makeScale(S, S, S))); this.sk = new THREE.Skeleton(this.bones, inv); this.un = { uH: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uHd: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uBarro: { value: 0 } }; this.nh = 0; this.up = {
+    this.g = new THREE.Group(); this.bones = HU.map(() => { const b = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrixWorldAutoUpdate = false; return b; }); const inv = this.R.map(m => m.clone().invert().multiply(new THREE.Matrix4().makeScale(S, S, S))); this.sk = new THREE.Skeleton(this.bones, inv); this.un = { uH: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uHd: { value: Array.from({ length: 14 }, () => new THREE.Vector4(0, 0, 0, 0)) }, uBarro: { value: 0 } };
+    for(const s of 'LR'){
+      this.un['uMano'+s]={value:V(...d.j['g'+s])}
+      this.un['uEje'+s]={value:V(...d.j['ga'+s]).normalize()}
+      this.un['uMune'+s]={value:V(...d.j['w'+s])}
+    }
+    this.nh = 0; this.up = {
       uRetrato:{value:new THREE.Vector4(realceRostro.orbita,realceRostro.ceja,realceRostro.ala,realceRostro.tinte)},
       uRasgos:{value:new THREE.Vector4(d.j.eyL[1]<1.53?1.08:1,
         d.partes.some(part=>part.n==='barba')?1:0,
@@ -64,13 +70,13 @@ class Cuerpo {
       .replace('#include <color_fragment>',`
         vec3 d=normalize(vR);
         float a=acos(clamp(d.z,-1.,1.)),an=atan(d.y,d.x);
-        float ir=1.-smoothstep(.428,.476,a),pu=1.-smoothstep(.154,.177,a);
+        float ir=1.-smoothstep(.386,.433,a),pu=1.-smoothstep(.147,.169,a);
         float giro=.7*sin(an*7.)+.3*sin(an*19.);
         vec2 rad=vec2(cos(an),sin(an));
         float st=.39+.98*n3(vec3(rad*15.,a*11.))+.32*n3(vec3(rad*49.,a*4.));
         float vena=smoothstep(.76,.85,n3(vec3(rad*17.,a*5.+giro)))*smoothstep(.56,1.02,a);
         vec3 sc=mix(vec3(.54,.48,.42),vec3(.29,.12,.094),min(1.,smoothstep(.45,1.,a)+.4*vena));
-        vec3 iris=mix(ic*ic,vec3(dot(ic*ic,vec3(.21,.72,.07))),.29)*st*.71;
+        vec3 iris=mix(ic*ic,vec3(dot(ic*ic,vec3(.21,.72,.07))),.29)*st*.94;
         iris*=1.-.87*smoothstep(.33,.45,a);
         iris*=.87+.2*sin(an*46.+a*9.+giro)*smoothstep(.22,.31,a);
         iris+=vec3(.034,.015,.002)*exp(-abs(a-.22)*29.);
@@ -87,8 +93,8 @@ class Cuerpo {
         vec3 cielo=mat3(viewMatrix)*normalize(vec3(-.28,.58,.76));
         // El reflejo migra con la cámara sobre la cúpula de la córnea.
         vec2 ventana=normal.xy-normalize(vViewPosition).xy-vec2(-.084,.075);
-        float reflejo=.56*smoothstep(.987,.998,dot(refleja,cielo))+
-            1.45*exp(-dot(ventana,ventana)*575.);
+        float reflejo=.33*smoothstep(.987,.998,dot(refleja,cielo))+
+            .68*exp(-dot(ventana,ventana)*825.);
         outgoingLight*=1.-.65*uRetrato.x*sombra;
         reflejo*=1.-smoothstep(.38,.76,a);
         outgoingLight+=vec3(.78,.90,1.)*reflejo*(1.-smoothstep(.19,.42,d.y));
@@ -111,17 +117,35 @@ class Cuerpo {
       e.matrix.makeBasis(_x,_y,d).setPosition(o)
     })
   }
-  cara() { const m = this.mo; for (const k of ['piel', 'dientes', 'barba', 'cejas', 'pelo']) { const q = this.parts[k]; if (q && q.morphTargetInfluences) { const i = q.morphTargetInfluences; i[0] = .115 + .885 * m.ojos; i[1] = m.boca; i[2] = m.furia; i[3] = m.dolor; } } }
+  cara() { const m = this.mo; for (const k of ['piel', 'dientes', 'barba', 'cejas', 'pelo']) { const q = this.parts[k]; if (q && q.morphTargetInfluences) { const i = q.morphTargetInfluences; i[0] = .155 + .845 * m.ojos; i[1] = m.boca; i[2] = m.furia; i[3] = m.dolor; } } }
   /* herida: del punto del mundo a la pose de reposo, para que quede pegada a la ropa */
   herida(b, pt, dir, r) { const i = this.nh++ % 14, inv = this.B[b].clone().invert(), q = pt.clone().applyMatrix4(inv).applyMatrix4(this.R[b]).multiplyScalar(1 / this.S), d = dir.clone().transformDirection(inv).transformDirection(this.R[b]); this.un.uH.value[i].set(q.x, q.y, q.z, r); this.un.uHd.value[i].set(d.x, d.y, d.z, .02); return i; }
   sangrar(dt, k) { for (const d of this.un.uHd.value) if (d.w > 0) d.w = Math.min(.34, d.w + dt * k * (.36 - d.w)); }
   punos(lino){
-    const mat=pbr({tipo:'cuero',t:'cuero',esc:7,tono:lino?0x996b45:0x6b4732,rug:.72})
+    const mat=pbr({tipo:'cuero',t:'cuero',esc:5,tono:lino?0x875938:0x6b4732,rug:.72,key:'bocamanga',
+      frag:f=>f.replace('float moj=',`
+        // Hilo encerado dentro de dos ranuras. Se desvanece por debajo de un píxel.
+        float dy=abs(abs(vR.y+.0325)-.016);
+        float cy=atan(vR.x,vR.z)*6.366198;
+        float dx=(fract(cy+.5)-.5)*.007;
+        float fw=max(.00014,fwidth(vR.y));
+        float surco=(1.-smoothstep(.001,.0018+fw,dy))*(1.-smoothstep(.001,.004,fw));
+        float hilo=(1.-smoothstep(.00044,.00082+fw,length(vec2(dx*.27,dy))))*surco;
+        float filo=smoothstep(.020,.025,abs(vR.y+.0325));
+        diffuseColor.rgb*=1.-surco*.67+filo*.4;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.22,.10),hilo*.88);
+        gRug*=1.-filo*.26;
+        float moj=`)})
     for(const k of 'LR'){
       const b=HI['tw'+k], q=lino?.92:.985
       const pieza=lathe([[.029,-.063],[.049*q,-.064],[.052*q,-.061],[.052*q,-.056],
         [.049*q,-.054],[.044*q,-.011],[.046*q,-.009],[.046*q,-.005],[.043*q,-.003],
-        [.036*q,.006],[.026,.006],[.026,-.063]],mat,24)
+        [.036*q,.006],[.026,.006],[.026,-.063]],mat,40)
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4, r=.0462*q
+        const clavo=mesh(new THREE.SphereGeometry(.0037,10,6),M.brass,Math.sin(a)*r,-.0325,Math.cos(a)*r)
+        clavo.rotation.y=a; clavo.scale.z=.55; pieza.add(clavo)
+      }
       pieza.scale.set(this.S,.88*this.S,.94*this.S)
       pieza.frustumCulled=false
       this.rigido(b,pieza)

@@ -79,10 +79,37 @@ function buildWeapon(id) {
     // El bisel captura una franja de cielo bajo iluminación difusa.
     float borde=smoothstep(.12,.54,abs(vRn.x));
     float fr=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
-    outgoingLight+=vec3(.66,.79,1.)*(.02+.105*uMoja)*borde*(.3+fr);
+    // El filo pulido toma una luz fría y el plano opuesto refleja la tierra.
+    float canto=smoothstep(.09,.54,abs(vRn.x));
+    float lado=smoothstep(-.21,.21,vRn.x);
+    outgoingLight*=1.-.26*canto*(1.-lado);
+    outgoingLight+=vec3(.66,.79,1.)*(.062+.112*uMoja)*borde*(.49+fr)*(.34+.95*lado);
     #include <opaque_fragment>`) }); g.userData.flex=flex; g.userData.sangre = uS; g.userData.metal = metal;
   const grip = (l, y = 0) => { const q = mesh(new THREE.CylinderGeometry(.0135, .0155, l, 10), M.leather, 0, y, 0); q.scale.z = .8; g.add(q); };
-  if (id === 'garrote') { g.add(lathe([[0, -.12], [.02, -.115], [.016, .1], [.022, .35], [.036, L * .8], [.04, L * .95], [.028, L], [0, L]], M.wood, 9)); for (let i = 0; i < 7; i++) { const a = i * 2.4, n = mesh(new THREE.ConeGeometry(.007, .03, 5), M.dark, Math.cos(a) * .044, L * .72 + i * .025, Math.sin(a) * .044); n.rotation.set(Math.sin(a) * 1.57, 0, -Math.cos(a) * 1.57); g.add(n); } }
+  if (id === 'garrote') {
+    g.add(lathe([[0,-.12],[.02,-.115],[.016,.1],[.022,.35],[.036,L*.8],[.04,L*.95],[.028,L],[0,L]],M.wood,18))
+    // Los dos aros siguen el ensanchamiento del roble. Todas las puntas nacen en un aro.
+    const hierro=[],tachas=[],vueltas=[]
+    for (const [y,r] of [[L*.746,.034],[L*.921,.040]]) {
+      hierro.push(lathe([[r-.004,y-.017],[r+.002,y-.016],[r+.004,y-.013],
+        [r+.005,y+.013],[r+.003,y+.016],[r-.002,y+.017]],M.dark,32).geometry)
+      for(let i=0;i<12;i++){
+        const a=i*Math.PI/6+y*4, punta=i%3===0
+        const pieza=punta?new THREE.ConeGeometry(.008,.023,8):new THREE.SphereGeometry(.0036,8,6)
+        pieza.rotateX(Math.PI/2).translate(0,y,r+(punta?.015:.004)).rotateY(a)
+        if(punta)hierro.push(pieza)
+        else tachas.push(pieza)
+      }
+    }
+    for(let i=0;i<22;i++){
+      const r=.0177-i*.00014
+      vueltas.push(new THREE.CylinderGeometry(r,r+.0004,.0098,18,1,true).rotateX(.075).translate(0,-.103+.0104*i,0))
+    }
+    for(const [piezas,mat] of [[hierro,M.dark],[tachas,M.steel],[vueltas,M.leather]]){
+      g.add(mesh(THREE.mergeGeometries(piezas),mat))
+      for(const pieza of piezas) pieza.dispose()
+    }
+  }
   else if (id === 'maza') { const q = Mundo.modelo('maza').children[0]; const b = q.geometry.clone(); b.computeBoundingBox(); const bb = b.boundingBox, s = V().subVectors(bb.max, bb.min), ax = s.y >= s.x && s.y >= s.z ? 1 : s.x > s.z ? 0 : 2, m = new THREE.Matrix4(); if (ax === 0) m.makeRotationZ(Math.PI / 2); if (ax === 2) m.makeRotationX(-Math.PI / 2); b.applyMatrix4(m); b.computeBoundingBox(); const c = b.boundingBox, k = (L + .17) / (c.max.y - c.min.y), cx = (c.max.x + c.min.x) / 2, cz = (c.max.z + c.min.z) / 2; b.translate(-cx, -c.min.y, -cz); b.scale(k, k, k); const wide = y => { const p = b.attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < .06) w = Math.max(w, Math.hypot(p.getX(i), p.getZ(i))); return w; }; if (wide(.08) > wide(L + .08)) b.rotateX(Math.PI).translate(0, L + .17, 0); b.translate(0, -.17, 0); q.material.envMapIntensity=1.55
     g.add(mesh(b, q.material)); }
   else {

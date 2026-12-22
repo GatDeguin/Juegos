@@ -4,7 +4,10 @@ import fs from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const root='https://gatdeguin.github.io/Juegos/'
-const dir='informes/liza/acero/'
+const ciclo=process.env.LIZA_CICLO||'acero'
+assert.match(ciclo,/^[\w-]+$/)
+const dir='informes/liza/'+ciclo+'/'
+fs.mkdirSync(dir,{recursive:true})
 const sha=x=>createHash('sha256').update(x).digest('hex')
 const data={url:root,local:sha(fs.readFileSync('docs/Liza.html')),links:{},errors:[]}
 const b=await chromium.launch({channel:'chrome'})

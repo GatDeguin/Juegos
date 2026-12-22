@@ -6,7 +6,7 @@ class Enemy {
     this.spec = spec; this.H = spec.scale; this.body = new Body(spec.gear); this.skill = spec.skill; this.ge = GENIO[RIVALS.indexOf(spec)] || GENIO[2]; this.air = 100; this.mem = { alto: .5, izq: .5, der: .5, bajo: .5 };
     this.cu = new Cuerpo(spec.cuerpo, spec.scale, { sucio: spec.sucio || .3 }); const J = this.cu.J; this.J = J; this.H = this.cu.d.alto * spec.scale / 1.75;
     this.p = []; this.v = []; this.tg = []; this.tp = []; this.weak = new Float32Array(17); this.tone = 1; this.toneT = 1; for (let i = 0; i < 17; i++) { this.p.push(V()); this.v.push(V()); this.tg.push(V()); this.tp.push(V()); }
-    this.x = 0; this.zz = -3.0; this.vx = 0; this.vz = 0; this.yaw = 0; this.tw = 0; this.crouch = 0; this.leanF = 0; this.side = 1; this.t = rand(9); this.hand = V(.2, 1.1, .36); this.bdir = V(-.1, .75, .6).normalize(); this.hand0 = V(); this.dir0 = V(); this.off = V(-.2, 1.15, .28); this.feet = { L: { p: V(), a: V(), b: V(), t: 1, y: 0 }, R: { p: V(), a: V(), b: V(), t: 1, y: 0 } };
+    this.x = 0; this.zz = -3.0; this.vx = 0; this.vz = 0; this.yaw = 0; this.tw = 0; this.crouch = 0; this.leanF = 0; this.side = 1; this.t = rand(9); this.hand = WEAPONS[spec.weapon].two ? V(.035,1.19,.445) : V(.2, 1.1, .36); this.bdir = V(WEAPONS[spec.weapon].two ? .19 : -.1, .75, .6).normalize(); this.hand0 = V(); this.dir0 = V(); this.off = V(-.2, 1.15, .28); this.feet = { L: { p: V(), a: V(), b: V(), t: 1, y: 0 }, R: { p: V(), a: V(), b: V(), t: 1, y: 0 } };
     this.st = 'guardia'; this.stT = 0; this.next = 1.6; this.armed = true; this.rolled = false; this.hitT = new Float32Array(BONES.length).fill(-9); this.pass = new Float32Array(BONES.length).fill(-9); this.touch = new Uint8Array(BONES.length); this.blink = 2; this.dolor = 0; this.boca = 0;
     this.blade = new Blade(spec.weapon, { h: this.p[9], t: this.p[16], vh: this.v[9], vt: this.v[16], mh: 3 }); this.group = this.cu.g; this.build(); this.group.add(this.blade.model); scene.add(this.group);
     const r = this.cu.rest, d = (a, b) => r[a].distanceTo(r[b]); this.rest = LINKS.map(([a, b]) => d(a, b)); this.l = { a1: d(4, 5), a2: d(5, 6), g1: d(10, 11), g2: d(11, 12) }; this.colocar();
@@ -63,7 +63,7 @@ class Enemy {
   }
   set(s) { if (this.st !== s) { this.st = s; this.stT = 0; this.apertura=0; } }
   mix(h0, h1, d0, d1, e) { this.hand.set(lerp(h0.x, h1[0], e), lerp(h0.y, h1[1], e), lerp(h0.z, h1[2], e)); _a.set(...d1).normalize(); this.bdir.copy(d0).lerp(_a, e).normalize(); }
-  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.1, 1.05 + q - f * .10, .33] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [-.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
   threat(pl) { const b = pl.blade, sp = b.vt.length(); if (sp < 3.4) { this.rolled = false; return null; } if (sp < 4.6) return null; const d = _a.copy(this.p[1]).sub(b.t), l = d.length(); if (l > 1.35 || d.dot(b.vt) < 0) return null; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), rx = b.t.x - this.x, rz = b.t.z - this.zz, x = -c * rx + s * rz, y = b.t.y; return { x, y, k: (y > 1.62 * this.H && Math.abs(x) < .4) || (y > 1.38 * this.H && Math.abs(x) < .85 && b.vt.y < -.32 * sp) ? 'alto' : y < 1 ? 'bajo' : x > 0 ? 'der' : 'izq' }; }
   parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
   attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
@@ -88,7 +88,10 @@ class Enemy {
     this.loc(T[9], this.hand.x, this.hand.y * H - cr * .8, this.hand.z + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
     const bd = this.ldir(_f, this.bdir.x, this.bdir.y, this.bdir.z).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
     if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; o.lerp(_a.set(...tgt), Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
-    elbow(T[4], T[6], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, -.6), T[5]);
+    // Separar el codo del peto y dejar al antebrazo alcanzar el pomo por delante.
+    pole.set(0,-.8,0).addScaledVector(rt,-.6)
+    if(this.dosManos())pole.set(0,-.30,0).addScaledVector(rt,-1).addScaledVector(F,.63)
+    elbow(T[4], T[6], this.l.a1, this.l.a2, pole, T[5]);
   }
   dosManos() { return this.blade.w.two && this.armed && this.body.z.brazoI > 0 && this.st !== 'rendido'; }
   /* ---- física ---- */
@@ -115,12 +118,13 @@ class Enemy {
   build() {
     const S = this.spec, g = S.gear, C = this.cu, w = C.d.partes.map(q => q.n), G = C.un, tono = S.tint; C.piel({ sinManos: w.includes('guantes') }); C.ojos(C.d.ojo); const di = pbr({ tono: 0xc9b892, rug: .45, key: 'd' }); C.add('dientes', di, { sombra: false }); if (w.includes('barba') && g.head !== 'yelmo') C.pelo('barba', C.d.pelo); if (!w.includes('cofia') && !w.includes('almofar')) C.pelo('pelo', C.d.pelo);
     const col = new THREE.Color(tono), dk = col.clone().multiplyScalar(.8), falda = { vert: v => v.replace('varying vec3 vR;', 'varying vec3 vR;attribute vec3 rp;').replace('vR=position;vRn=normal;', 'vR=rp;vRn=normal;') };
-    const mat = { camisa: { doble: true, t: 'lino', esc: 6, tono: 0xd8c8a4, tipo: 'tela', pliegue: 1 }, gambeson: { doble:true, t: 'lino', esc: 7, tono: tono, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, almofar: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, cofia: { doble:true, t: 'lino', esc: 8, tono: 0xb9b2a2, tipo: 'tela', pliegue: 1 }, sobreveste: { t: 'lana', esc: 9, tono: tono, tipo: 'tela', pliegue: 1 }, calzas: { t: 'lana', esc: 9, tono: S.hose, tipo: 'tela', pliegue: 1 }, botas: { t: 'cuero', esc: 5, tono: 0x9a7a5e, tipo: 'cuero' }, guantes: { t: 'cuero', esc: 6, tono: 0xa98a68, tipo: 'cuero', pliegue: 1 }, coraza: { tipo: 'acero', metal: 1, tono: 0xc6cacd, env: 1.25 } };
+    const mat = { camisa: { doble: true, t: 'lino', esc: 6, tono: 0xd8c8a4, tipo: 'tela', pliegue: 1 }, gambeson: { doble:true, t: 'lino', esc: 7, tono: tono, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, almofar: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, cofia: { doble:true, t: 'lino', esc: 5, tono: 0xae9b80, tipo: 'tela', pliegue:1, pliegue: 1 }, sobreveste: { t: 'lana', esc: 9, tono: tono, tipo: 'tela', pliegue: 1 }, calzas: { t: 'lana', esc: 9, tono: S.hose, tipo: 'tela', pliegue: 1 }, botas: { t: 'cuero', esc: 5, tono: 0x9a7a5e, tipo: 'cuero' }, guantes: { t: 'cuero', esc: 6, tono: 0xa98a68, tipo: 'cuero', pliegue: 1 }, coraza: { tipo: 'acero', metal: 1, tono: 0xc6cacd, env: 1.25 } };
     if (g.body === 'coraza') mat.gambeson.tono = tono; else if (g.body === 'malla') mat.gambeson.tono = 0x7d6f58;
     if (S.name === 'La Condestable') { mat.coraza.tono = 0x8b9098; mat.almofar.tono = 0x8b9098; }
     const cruz = f => f.replace('#ifdef T_TELA', `{float fr=step(0.,vRn.z);float y=vR.y/${(C.d.alto / 1.75).toFixed(3)};float e=(n3(vR*90.)-.5)*.0012;float c=max(step(abs(vR.x+e),.021)*step(abs(y-1.23+e),.125),step(abs(y-1.265+e),.021)*step(abs(vR.x+e),.088));c=max(c,step(abs(abs(vR.x)-.088+e),.012)*step(abs(y-1.265),.034));diffuseColor.rgb=mix(diffuseColor.rgb,cT.rgb*gan*vec3(.80,.66,.40),c*fr);}\n#ifdef T_TELA`);
     for (const n of w) if (mat[n] && n !== 'coraza') C.add(n, pbr({ ...mat[n], g: G, key: n === 'sobreveste' ? 'cruz' : '', frag: n === 'sobreveste' ? cruz : undefined }));
     if(C.parts.camisa)dobladillo(C)
+    if(['camisa','gambeson'].includes(g.body))coserFrente(C,g.body)
     if(g.body==='gambeson')dobladillo(C,'gambeson')
     if(g.arms!=='guanteletes')C.punos(g.body==='camisa')
     // faldas simuladas
@@ -130,14 +134,14 @@ class Enemy {
     // cinto
     const cn = ['sobreveste', 'malla', 'gambeson', 'camisa'].find(n => C.parts[n] && !(n === 'gambeson' && g.body === 'malla')), cg = C.parts[cn].geometry.attributes.position, cy0 = C.J.pel.y / S.scale + .055; let bx = 0, zf = 0, zb = 0; for (let i = 0; i < cg.count; i++) { const x = cg.getX(i), y = cg.getY(i), z = cg.getZ(i); if (Math.abs(y - cy0) > .022 || Math.abs(x) > .24) continue; bx = Math.max(bx, Math.abs(x)); zf = Math.max(zf, z); zb = Math.min(zb, z); }
     const cx = (bx + .003) * S.scale, cz = ((zf - zb) / 2 + .003) * S.scale, c0 = ((zf + zb) / 2) * S.scale - C.J.pel.z, sc = new THREE.Group(), hb = .034, cinta = [[1, -hb / 2], [1.022, -hb / 2 + .003], [1.022, hb / 2 - .003], [1, hb / 2]]; const belt = lathe(cinta, M.leather, 64); belt.scale.set(cx, S.scale, cz); belt.position.set(0, .055 * S.scale, c0); const bz = c0 + cz * 1.02; sc.add(belt); if (g.body !== 'coraza') { sc.add(box(.040, .044, .007, M.brass, .03, .055 * S.scale, bz + .002), box(.024, .026, .009, M.leather, .03, .055 * S.scale, bz + .003)); const tail = box(.026, .13, .004, M.leather, -.045, -.018, bz + .010); tail.rotation.set(-.10, 0, .07); sc.add(tail); const bag = ball(.046, M.leather, cx * .93, -.028, c0 + cz * .42, .75, 1.1, .7); sc.add(bag); } R('pelvis', sc);
-    if (g.body === 'coraza') { const pm = pbr({ tipo: 'acero', metal: 1, tono: S.name === 'La Condestable' ? 0x9aa0a8 : 0xc2c6c9, env: 1.25, doble: true, oxido: .22, key: 'ac', g: null }); const [a, b] = this.peto(pm, S.scale, C); R('chest', a); R('pelvis', b); }
+    if (g.body === 'coraza') { const pm = pbr({ tipo: 'acero', metal: 1, tono: S.name === 'La Condestable' ? 0x858d98 : 0xaeb2b7, env: 1.25, doble: true, oxido: .22, key: 'ac', g: null }); const [a, b] = this.peto(pm, S.scale, C); R('chest', a); R('pelvis', b); }
     if(g.head==='cofia'){
       if(C.parts.cofia)dobladillo(C,'cofia')
-      const q=new THREE.Group(), m=pbr({t:'lino',esc:8,tono:0xb7a486,tipo:'tela'})
+      const q=new THREE.Group(), m=pbr({t:'lino',esc:8,tono:0x927f66,tipo:'tela'})
       // Una sola pieza a los lados y bajo el mentón. El nudo tapa los extremos.
       // Holguras respecto al contorno medido de cada mandíbula, en reposo.
       const conBarba=S.cuerpo==='fray'
-      const nudo=conBarba?V(.009,-.139,.094):V(.009,-.120,.051)
+      const nudo=conBarba?V(.009,-.139,.094):V(.008,-.114,.053)
       const secciones=[]
       for(const s of [-1,1]){
         const c=new THREE.CatmullRomCurve3(conBarba?[
@@ -145,8 +149,8 @@ class Enemy {
           V(s*.061,-.107,.069),V(s*.035,-.127,.087),nudo,
           V(.011+s*.009,-.152,.092),V(.018+s*.013,-.17+s*.008,.087)
         ]:[
-          V(s*.079,.008,.010),V(s*.080,-.043,.018),V(s*.056,-.090,.037),
-          V(s*.028,-.111,.047),nudo,V(.011+s*.009,-.136,.057),V(.014+s*.013,-.153+s*.007,.059)
+          V(s*.079,.008,.010),V(s*.076,-.043,.018),V(s*.052,-.086,.037),
+          V(s*.027,-.105,.047),nudo,V(.011+s*.009,-.136,.057),V(.014+s*.013,-.153+s*.007,.059)
         ])
         secciones.push(new THREE.TubeGeometry(c,32,.00375,8))
       }
@@ -157,7 +161,12 @@ class Enemy {
     if (g.head === 'capelina') R('head', this.casco('capelina', S.scale)); if (g.head === 'yelmo') R('head', this.casco('yelmo', S.scale, S.skill > .9));
     const rim = (r, y, m = st) => { const t = mesh(new THREE.TorusGeometry(r, .0032, 6, 30), m, 0, y, 0); t.rotation.x = Math.PI / 2; return t; };
     for (const s of ['L', 'R']) {
-      const sg = s === 'L' ? 1 : -1; if (g.body === 'coraza') { const h = new THREE.Group(); for (let i = 0; i < 4; i++) { const p = lathe([[0, .098 - i * .006], [.045, .088 - i * .006], [.078 + i * .003, .055 - i * .012], [.090 + i * .002, .012 - i * .014], [.093 + i * .001, -.022 - i * .012]], st, 26); p.scale.set(1, 1, 1.05); p.position.set(sg * .012, .028 - i * .030 + .02, 0); p.rotation.z = -sg * .18; p.scale.y = -1; p.material = M.steel2; h.add(p); } h.children.forEach(m => m.scale.y = 1); h.rotation.z = Math.PI; h.position.y = .035; R('ua' + s, h); }
+      const sg = s === 'L' ? 1 : -1; if (g.body === 'coraza') { const h = new THREE.Group(); for (let i = 0; i < 4; i++) { const p = lathe([[0, .098 - i * .006], [.045, .088 - i * .006], [.078 + i * .003, .055 - i * .012], [.090 + i * .002, .012 - i * .014], [.093 + i * .001, -.022 - i * .012]], st, 26); p.scale.set(1, 1, 1.05); p.position.set(sg * .012, .028 - i * .030 + .02, 0); p.rotation.z = -sg * .18; p.material=M.steel2;h.add(p)
+        const r=.093+i*.001, y=-.022-i*.012
+        const aro=mesh(new THREE.TorusGeometry(r,.0025,6,36),i===3?M.brass:M.dark)
+        aro.rotation.x=Math.PI/2;aro.position.y=y;p.add(aro)
+        for(const t of [-.7,0,.7])p.add(tachuela(.004,M.brass,Math.sin(t)*r,y+.009,Math.cos(t)*r))
+      } h.rotation.z = Math.PI; h.position.y = .035; R('ua' + s, h); }
       if (g.arms === 'guanteletes') this.manopla(s,R)
       if (g.legs === 'grebas') { const L = C.J['k' + s].distanceTo(C.J['f' + s]); R('sh' + s, lathe([[.070, L * .13], [.073, L * .3], [.060, L * .62], [.052, L * .86], [.060, L * .95]], M.steel2, 28), rim(.0705, L * .13), rim(.0605, L * .95), box(.006, L * .74, .010, st, 0, L * .52, .070)); R('sh' + s, ball(.076, M.steel2, 0, 0, .014, .95, .95, .95), ball(.06, M.steel2, sg * .06, 0, 0, .25, 1.05, 1.1)); }
     }
@@ -166,9 +175,73 @@ class Enemy {
     const a = new THREE.Group(), b = new THREE.Group(), cy = C.rest[1].y / S, py = C.rest[0].y / S, prof = [[-.005, .108, .096, .128], [-.03, .130, .118, .142], [-.07, .158, .140, .150], [-.13, .178, .156, .150], [-.19, .181, .162, .143], [-.25, .171, .152, .132], [-.31, .157, .134, .122], [-.345, .156, .132, .121]];
     // se abre hasta contener el gambesón de este cuerpo: la chapa nunca queda por debajo de la tela
     const ga = C.parts.gambeson && C.parts.gambeson.geometry.attributes, cz0 = C.rest[1].z / S; if (ga) { const T_ = [HI.chest, HI.pelvis, HI.spine].filter(i => i !== undefined), k_ = prof.map(() => 1); for (let i = 0; i < ga.position.count; i++) { let t = 0; for (let j = 0; j < 4; j++) if (T_.includes(ga.skinIndex.getComponent(i, j))) t += ga.skinWeight.getComponent(i, j); if (t < .82) continue; const x = ga.position.getX(i), y = ga.position.getY(i) - cy - .028, z = ga.position.getZ(i) - cz0 - .006; if (y > .0 || y < -.38 || Math.abs(x) > .21) continue; for (let r = 0; r < prof.length; r++) if (Math.abs(prof[r][0] - y) < .035) { const [, w, f, d] = prof[r], q = Math.hypot(x / (w * 1.03), z / (z > 0 ? f : d)) + .045; if (q > k_[r]) k_[r] = q; } } for (let r = 0; r < prof.length; r++) { const q = Math.min(1.38, k_[r]) * (this.spec.cuerpo==='_av' && r>=4 ? 1.09 : 1); for (const c of [1, 2, 3]) prof[r][c] *= q; } this.ajuste = k_; }
-    const N = 56, P_ = [], I_ = [], K = 28, at = y => { for (let i = 0; i < prof.length - 1; i++) { const p = prof[i], q = prof[i + 1]; if (y <= p[0] && y >= q[0]) { const u = smooth((p[0] - y) / (p[0] - q[0])); return [1, 2, 3].map(k => lerp(p[k], q[k], u)); } } return prof[prof.length - 1].slice(1); };
-    for (let j = 0; j <= K; j++) for (let i = 0; i <= N; i++) { const t = i / N * 6.2832, c = Math.cos(t), s = Math.sin(t); let y = -.005 - .34 * j / K; const sisa = Math.pow(Math.abs(s), c > 0 ? 6 : 8); y -= sisa * .115 * (1 - j / K); const esc = Math.pow(Math.max(0, c), 3); y -= esc * .035 * (1 - j / K) * (1 - Math.min(1, Math.abs(s) * 1.6)); const [w, f, d] = at(y), kl = c > 0 ? 1 + .055 * Math.exp(-Math.pow(s / .13, 2)) * Math.min(1, j / 6) : 1; P_.push(s * w * 1.03, y, c * (c > 0 ? f : d) * kl + .006); if (i < N && j < K) { const q = j * (N + 1) + i; I_.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P_.length / 3 * 2), 2)); g.setIndex(I_); g.computeVertexNormals(); const nn = g.attributes.normal; for (let j = 0; j <= K; j++) { const p = j * (N + 1), q = p + N; const v = V(nn.getX(p) + nn.getX(q), nn.getY(p) + nn.getY(q), nn.getZ(p) + nn.getZ(q)).normalize(); nn.setXYZ(p, v.x, v.y, v.z); nn.setXYZ(q, v.x, v.y, v.z); } a.add(mesh(g, m)); const bord = pts => { const c = new THREE.CatmullRomCurve3(pts, true); a.add(mesh(new THREE.TubeGeometry(c, 90, .0045, 6, true), m)); }; for (const j of [0, K]) bord(Array.from({ length: 28 }, (_, i) => { const k = (j * (N + 1) + i * 2) * 3; return V(P_[k], P_[k + 1], P_[k + 2]); })); for (const s of [-1, 1]) { for (const y of [-.17, -.27]) { const [w] = at(y); a.add(box(.012, .024, .05, M.leather, s * w * 1.035, y, 0)); a.add(ball(.006, M.brass, s * (w * 1.02), y, .042)); } a.add(box(.034, .008, .19, M.leather, s * .088, .012, .0)); }
+    const N = 112, P_ = [], I_ = [], K = 38, at = y => { for (let i = 0; i < prof.length - 1; i++) { const p = prof[i], q = prof[i + 1]; if (y <= p[0] && y >= q[0]) { const u = smooth((p[0] - y) / (p[0] - q[0])); return [1, 2, 3].map(k => lerp(p[k], q[k], u)); } } return prof[prof.length - 1].slice(1); };
+    // La misma superficie define la chapa, las nervaduras y los asientos de los remaches.
+    const superficie=(t,u,delta=0)=>{
+      const c=Math.cos(t),s=Math.sin(t), frente=Math.max(0,c)
+      const sisa=Math.pow(Math.abs(s),c>0?6:8)*.115
+      const escote=frente**3*.035*(1-Math.min(1,Math.abs(s)*1.6))
+      const y=-.005-.34*u-(sisa+escote)*(1-u)
+      const [w,f,d]=at(y), arco=Math.abs(s)*(1+u*.72)
+      const arista=Math.exp(-((s/.112)**2))*.012*smooth(u*6)
+      const canales=(.5+.5*Math.cos(arco*28.))**4
+      const relieve=(.0068*canales+.003*Math.sin(arco*14.))*smooth((u-.09)/.16)*smooth((1-u)*7)
+      const chapa=frente>0?f+arista+relieve*frente:d
+      return V(s*(w*1.03+delta),y,c*(chapa+delta)+.006)
+    }
+    for(let j=0;j<=K;j++)for(let i=0;i<=N;i++){
+      const p=superficie(i/N*Math.PI*2,j/K)
+      P_.push(p.x,p.y,p.z)
+      if(i<N&&j<K){
+        const q=j*(N+1)+i
+        I_.push(q,q+N+1,q+1,q+1,q+N+1,q+N+2)
+      }
+    }
+    for(const [u,r,material] of [[0,.004,M.dark],[.037,.0023,M.brass],[.97,.003,M.brass]]){
+      const puntos=Array.from({length:112},(_,i)=>superficie(i/112*Math.PI*2,u,.0024))
+      a.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(puntos,true),112,r,6,true),material))
+    }
+    for(const s of [-1,1]){
+      for(let i=0;i<7;i++){
+        const t=s*(.105+i*.187), p=superficie(t,.081,.003)
+        a.add(tachuela(.0061,M.dark,p.x,p.y,p.z))
+        p.addScaledVector(_a.set(Math.sin(t),0,Math.cos(t)),.003)
+        a.add(tachuela(.0047,M.brass,p.x,p.y,p.z))
+      }
+      const cordon=[]
+      for(let i=0;i<=30;i++){
+        const u=i/30
+        cordon.push(superficie(s*(.047+.81*u**1.48),.82-.66*u,.0024))
+      }
+      a.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(cordon),36,.00245,6),M.brass))
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P_.length / 3 * 2), 2)); g.setIndex(I_); g.computeVertexNormals(); const nn = g.attributes.normal; for (let j = 0; j <= K; j++) { const p = j * (N + 1), q = p + N; const v = V(nn.getX(p) + nn.getX(q), nn.getY(p) + nn.getY(q), nn.getZ(p) + nn.getZ(q)).normalize(); nn.setXYZ(p, v.x, v.y, v.z); nn.setXYZ(q, v.x, v.y, v.z); } a.add(mesh(g, m)); const bord = pts => { const c = new THREE.CatmullRomCurve3(pts, true); a.add(mesh(new THREE.TubeGeometry(c, 90, .0045, 6, true), m)); }; for (const j of [0, K]) bord(Array.from({ length: N/2 }, (_, i) => { const k = (j * (N + 1) + i * 2) * 3; return V(P_[k], P_[k + 1], P_[k + 2]); })); for (const s of [-1, 1]) { for (const y of [-.17, -.27]) { const [w] = at(y); a.add(box(.012, .024, .05, M.leather, s * w * 1.035, y, 0)); a.add(ball(.006, M.brass, s * (w * 1.02), y, .042)); } }
+    // La gola baja sobre el escote y deja libre la rotación del yelmo.
+    const gola=(t,u)=>{
+      const s=Math.sin(t), c=Math.cos(t), k=superficie(t,.028,.006)
+      const cuello=V(.101*s,.059,.107*c)
+      const p=cuello.lerp(k,u)
+      p.y+=.009*Math.sin(Math.PI*u)
+      return p
+    }
+    const puntos=[],caras=[],n=80
+    for(let i=0;i<n;i++){
+      const t=i*2*Math.PI/n
+      for(let j=0;j<=8;j++){
+        const p=gola(t,j/8),k=i*9+j,l=(i+1)%n*9+j
+        puntos.push(p.x,p.y,p.z)
+        if(j<8)caras.push(k,k+1,l,l,k+1,l+1)
+      }
+    }
+    const gorg=new THREE.BufferGeometry()
+    gorg.setAttribute('position',new THREE.Float32BufferAttribute(puntos,3))
+    gorg.setAttribute('uv',new THREE.Float32BufferAttribute(new Float32Array(puntos.length/3*2),2))
+    gorg.setIndex(caras);gorg.computeVertexNormals()
+    a.add(mesh(gorg,M.steel2))
+    for(const [u,r,m] of [[0,.003,M.brass],[.40,.0025,M.dark],[.78,.0025,M.dark],[1,.003,M.brass]]){
+      const p=Array.from({length:n},(_,i)=>gola(i*Math.PI*2/n,u))
+      a.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p,true),n,r,7,true),m))
+    }
     a.scale.setScalar(S); a.position.y = .028 * S; for (let i = 0; i < 4; i++) { const r = lerp(Math.max(.174, prof[7][1] * 1.01), Math.max(.178, C.J.iL.x * 1.56) * 1.22, i / 3), q = lathe([[r - .002, .0], [r + .006, -.028], [r + .009, -.062], [r + .007, -.066]], m, 48); q.scale.z = Math.max(.84, prof[7][2] / prof[7][1]); q.position.set(0, .137 - i * .055, .004); b.add(q); } b.scale.setScalar(S); return [a, b];
   }
   manopla(s, R) {
@@ -211,15 +284,49 @@ class Enemy {
         g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),64,thick,8),mat))
       }
       arc(.121,.019,.0034,M.dark);arc(.122,.002,.0032,M.dark)
-      arc(.116,.1,.0025,M.brass);arc(.109,-.181,.003,M.brass)
+      arc(.116,.1,.0025,M.brass)
+      arc(.115,.105,.0024,M.dark)
+      arc(.112,-.173,.0026,M.dark)
+      for(const s of [-1,1]){
+        const q=new THREE.Group()
+        q.position.set(s*.115,.009,.027);q.rotation.z=-s*Math.PI/2
+        q.add(lathe([[.025,-.005],[.027,.002],[.024,.006],[0,.006]],M.dark,24),
+          lathe([[.018,.006],[.018,.009],[.014,.011],[0,.013]],M.brass,22),
+          box(.016,.002,.003,M.dark,0,.013,0))
+        g.add(q)
+      }
+      arc(.109,-.181,.003,M.brass)
       arc(.122,.023,.002,M.brass,1.26);arc(.123,-.002,.002,M.brass,1.26)
       g.add(f([[.104,-.002],[.104,.018]],M.black))
       tira([[.120,.024],[.122,.012],[.123,-.006]],.043)
 
-      for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const a = s * (.18 + (i % 3) * .13), y = -.055 - (i / 3 | 0) * .026, r = .1245; g.add(ball(.0042, M.black, Math.sin(a) * r * .92, y, Math.cos(a) * r * 1.13, 1, 1, .5)); } for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; g.add(rv(Math.sin(a) * .119 * .92, .100, Math.cos(a) * .119 * 1.13)); g.add(rv(Math.sin(a) * .114 * .92, -.168, Math.cos(a) * .114 * 1.13)); } g.scale.z *= 1.12; g.position.set(0, .004, -.004);
+      for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const a = s * (.18 + (i % 4) * .13), y = -.055 - (i / 4 | 0) * .026, r = .1245
+        const h=mesh(new THREE.TorusGeometry(.00445,.00105,5,12),M.dark,Math.sin(a)*r*.92,y,Math.cos(a)*r*1.13)
+        h.rotation.y=a
+        g.add(h,tachuela(.0041,M.black,h.position.x,y,h.position.z,1,1,.62)); } for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; g.add(rv(Math.sin(a) * .119 * .92, .100, Math.cos(a) * .119 * 1.13)); g.add(rv(Math.sin(a) * .114 * .92, -.168, Math.cos(a) * .114 * 1.13)); } g.scale.z *= 1.12; g.position.set(0, .004, -.004);
+      // Dar una arista a la visera. Se deforma todo el conjunto en
+      // coordenadas del casco para mantener los respiraderos en la chapa.
+      g.updateMatrixWorld(true)
+      const inv=g.matrixWorld.clone().invert(),p=V()
+      g.traverse(o=>{
+        if(!o.isMesh)return
+        const m=inv.clone().multiply(o.matrixWorld),back=m.clone().invert()
+        const pos=o.geometry.attributes.position
+        for(let i=0;i<pos.count;i++){
+          p.fromBufferAttribute(pos,i).applyMatrix4(m)
+          if(p.z<.02)continue
+          const frente=smooth((p.z-.02)/.09)
+          const eje=Math.max(0,1-Math.abs(p.x)/.113)
+          p.z+=frente*(.010+.024*smooth((.038-p.y)/.116))*eje**2*smooth((.149-p.y)/.08)
+          p.y-=.014*frente*eje*smooth((-.10-p.y)/.08)
+          p.applyMatrix4(back)
+          pos.setXYZ(i,p.x,p.y,p.z)
+        }
+        o.geometry.computeVertexNormals()
+      })
       if (pluma) { // penacho de crines
-        const n = 90, sg = 9, P_ = [], N_ = [], I_ = [], U_ = []; for (let i = 0; i < n; i++) { const a = rand(-1, 1), w = rand(.0025, .006), L = rand(.20, .34), q0 = P_.length / 3; for (let k = 0; k <= sg; k++) { const u = k / sg, x = a * (.012 + u * .075) + Math.sin(u * 5 + i) * .004, y = .150 + L * (u * .62 - u * u * .74), z = -.012 - L * u * u * .92 - u * .02; const ww = w * (1 - u * .75); P_.push(x - ww, y, z, x + ww, y, z); N_.push(a * .5, .7, .4, a * .5, .7, .4); U_.push(0, u, 1, u); if (k < sg) { const o = q0 + k * 2; I_.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } } }
-        const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U_, 2)); q.setIndex(I_); const f = mesh(q, pbr({ tono: 0x8f221d, rug: .6, doble: true, key: 'crin', frag: h => h.replace('float moj=', 'diffuseColor.rgb*=.45+.9*n3(vec3(vR.x*500.,vR.y*12.,vR.z*12.));float moj=') }), 0, 0, 0); g.add(f, lathe([[0, .185], [.010, .18], [.013, .160], [.022, .150]], M.brass, 16)); this.plumas = [f]; } }
+        const n = 90, sg = 9, P_ = [], N_ = [], I_ = [], U_ = []; for (let i = 0; i < n; i++) { const a = rand(-1, 1), w = rand(.0025, .006), L = rand(.235, .376), q0 = P_.length / 3; for (let k = 0; k <= sg; k++) { const u = k / sg, x = a * (.011 + u * .093) + Math.sin(u * 5 + i) * .004, y = .150 + L * (u * (.87-.16*a*a) - u * u * (.95+.08*Math.sin(i*17))), z = -.012 - L * u * u * .92 - u * .02; const ww = w * (1 - u * .75); P_.push(x - ww, y, z, x + ww, y, z); N_.push(a*.58, u*1.8, .85-u*1.9, a*.58, u*1.8, .85-u*1.9); U_.push(0, u, 1, u); if (k < sg) { const o = q0 + k * 2; I_.push(o, o + 1, o + 2, o + 2, o + 1, o + 3); } } }
+        const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P_, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N_, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U_, 2)); q.setIndex(I_); const f = mesh(q, pbr({ tono: 0x791c1a, rug: .52, doble: true, key: 'crin', frag: h => h.replace('float moj=', 'diffuseColor.rgb*=.45+.9*n3(vec3(vR.x*500.,vR.y*12.,vR.z*12.));float moj=') }), 0, 0, 0); g.add(f, lathe([[0, .185], [.010, .18], [.013, .160], [.022, .150]], M.brass, 16)); this.plumas = [f]; } }
     return g;
   }
   draw(dt) {
@@ -232,13 +339,24 @@ class Enemy {
       Mundo.apoyo(offset+i, p[12+3*i], yaw, this.J.fL.y)
     }
     if (!this.isAvatar) { Mundo.contacto(2, p[0], .30, .14); Mundo.contacto(3, p[1], .30, .14); Mundo.contacto(4, p[3], .16, .1); Mundo.contacto(5, p[11], .14, .1); Mundo.contacto(6, p[14], .14, .1); }
-    C.pose(p); C.mirar(T); C.mover(); const m=C.mo, dead=this.st==='muerto'
+    C.pose(p)
+    // Cambios breves de fijación entre los ojos y el arma durante la guardia.
+    // En la repetición se conserva el blanco registrado del adversario.
+    const vista=this._vista||(this._vista=V())
+    vista.copy(T)
+    if(!this.mira&&this.st==='guardia'&&Game.pl&&Game.st==='fight'){
+      const ciclo=(this.t*.59)%1
+      const abajo=smooth((ciclo-.60)/.07)*(1-smooth((ciclo-.79)/.09))
+      vista.lerp(Game.pl.blade.h,.37*abajo)
+      vista.y-=.038
+    }
+    C.mirar(vista); C.mover(); const m=C.mo, dead=this.st==='muerto'
     if(Game.st!=='repe'){
       this.blink-=dt
       if(this.blink<0)this.blink=rand(1.6,5)
       // El párpado baja más rápido de lo que tarda en abrirse.
       const phase=.19-this.blink, bl=smooth(phase/.064)*(1-smooth((phase-.079)/.111))
-      const tension=.055+.075*(this.tired||0)+.05*(this.st==='arma')
+      const tension=.104+.092*(this.tired||0)+.090*(this.st==='arma')+.022*Math.sin(this.t*2.7)
       m.ojos=dead?.68:Math.max(bl,tension,this.dolor*.55)
       m.furia = damp(m.furia, dead ? 0 : ['arma', 'golpe'].includes(this.st) ? 1 : this.st === 'para' ? .6 : .32 * (1 - (this.miedo || 0)), 9, dt); m.dolor = damp(m.dolor, dead ? .2 : clamp(this.dolor + (this.miedo || 0) * .5, 0, 1), 10, dt); m.boca = damp(m.boca, clamp(this.boca * .5 + (this.tired || 0) * (.22 + .16 * Math.sin(this.t * 5.4)) + (dead ? .45 : 0), 0, 1), 14, dt); } C.cara(); C.up.uSudor.value = damp(C.up.uSudor.value, .1 + (this.tired || 0) * .9, .6, dt); C.up.uRubor.value = damp(C.up.uRubor.value, .25 + (this.tired || 0) * .8, .8, dt); if (this.body.bleed > .02) C.sangrar(dt, .35 + this.body.bleed * .4);
     this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });

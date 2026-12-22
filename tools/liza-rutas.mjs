@@ -3,8 +3,11 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
-const dir='informes/liza/acero/'
+const ciclo=process.env.LIZA_CICLO||'acero'
+assert.match(ciclo,/^[\w-]+$/)
+const dir='informes/liza/'+ciclo+'/'
 fs.mkdirSync(dir,{recursive:true})
+fs.mkdirSync('qa/liza-rsi/'+ciclo,{recursive:true})
 const b=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 const p=await b.newPage({offline:true,viewport:{width:390,height:844},hasTouch:true})
 const data={errors:[],cases:[],files:{}}
@@ -106,7 +109,7 @@ try{
  const download=async(type,start)=>{
    const pending=p.waitForEvent('download')
    await start()
-   const dl=await pending, file='qa/liza-rsi/acero/'+dl.suggestedFilename()
+   const dl=await pending, file='qa/liza-rsi/'+ciclo+'/'+dl.suggestedFilename()
    await dl.saveAs(file)
    data.files[type]={file,size:fs.statSync(file).size}
    test(type,data.files[type].size>5000)

@@ -71,9 +71,20 @@ const rostroGLSL = `
    float puntos=smoothstep(.53,.75,n3(vR*vec3(1640.,1120.,1640.)));
    color=mix(color,uPelo*(1.15+capa),barba*(.34+.54*puntos));
    float brillo=exp(-x*x*.004)*.7+smoothstep(14.,36.,y)*.5;
+   // Zonas de espesor distinto. La nariz y las mejillas dejan pasar más luz roja.
+   float puente=exp(-pow(x*.064,2.)-.0009*(y+29.)*(y+29.));
+   float sien=smoothstep(41.,67.,x);
+   float menton=exp(-.0023*(y+92.)*(y+92.)-.001*x*x);
+   float sombraNariz=exp(-abs(y+50.)*.29-x*x*.005);
+   float surcoBoca=exp(-abs(y+81.)*.42-.0045*x*x);
+   float marcas=smoothstep(.72,.88,n3(vR*220.)*.69+poro*.31);
+   color*=1.-.38*sombraNariz-.24*surcoBoca-.14*sien-.26*marcas;
+   color*=mix(vec3(1.),vec3(1.085,.90,.84),min(1.,puente+menton*.34));
+   color*=1.-.13*exp(-ex*ex*.0016-.0027*(y+1.)*(y+1.));
+   color*=1.-.065*surco;
    diffuseColor.rgb=mix(diffuseColor.rgb,color,frontal);
-   gRug=mix(gRug,clamp(.49+.2*capa-.095*brillo-.15*labios-.075*uSudor+.07*barba,.23,.68),frontal);
-   relieve=frontal*(.000052*(poro-.5)-.00022*pliegues-.00011*puntos*barba-.00012*pestana-.00022*repliegue-.00028*fosa);
+   gRug=mix(gRug,clamp(.49+.2*capa-.125*brillo-.18*labios-.075*uSudor+.07*barba,.23,.68),frontal);
+   relieve=frontal*(.000052*(poro-.5)-.00031*pliegues-.00011*puntos*barba-.00012*pestana-.00022*repliegue-.00028*fosa);
  }
 `
 
@@ -140,11 +151,11 @@ function fibras(cuerpo,nombre){
       side.crossVectors(normal,comb).normalize()
       const length=largo*(.38+.62*density)*(.51+.65*random())*(lip?.63:1)
       origin.addScaledVector(normal,-.00016)
-      tip.copy(origin).addScaledVector(normal,length*(barba?.49:.48)).addScaledVector(comb,length*.83)
-      side.multiplyScalar((.000105+random()*.00012)*(.6+.4*density))
+      tip.copy(origin).addScaledVector(normal,length*(barba?.39:.36)).addScaledVector(comb,length*.83)
+      side.multiplyScalar((.000128+random()*.000095)*(.6+.4*density))
       pos.push(origin.x-side.x,origin.y-side.y,origin.z-side.z,origin.x+side.x,origin.y+side.y,origin.z+side.z,tip.x,tip.y,tip.z)
       const base=tri[w[0]>w[1]&&w[0]>w[2]?0:w[1]>w[2]?1:2]
-      const tint=.38+random()*.8+(random()<.043?1.75:0)
+      const tint=.58+random()*.66+(random()<.032?1.04:0)
       for(let v=0;v<3;v++){
         norm.push(normal.x,normal.y,normal.z)
         const lum=tint*(v===2?1.02:.59)

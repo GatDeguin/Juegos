@@ -8,7 +8,9 @@ import assert from 'node:assert/strict'
 
 const [tag,html='docs/Liza.html',mode='todo']=process.argv.slice(2)
 assert.match(tag,/^[\w-]+$/)
-const root='informes/liza/acero/'+tag+'/',tmp='qa/liza-rsi/acero/'+tag+'/'
+const ciclo=process.env.LIZA_CICLO||'acero'
+assert.match(ciclo,/^[\w-]+$/)
+const root='informes/liza/'+ciclo+'/'+tag+'/',tmp='qa/liza-rsi/'+ciclo+'/'+tag+'/'
 for(const dir of [root,tmp])fs.mkdirSync(dir,{recursive:true})
 const runs=[[0,'manana','armas',0],[1,'lluvia','mandoble',1],[6,'ocaso','armas',2]]
 const hash=createHash('sha256').update(fs.readFileSync(html)).digest('hex')
@@ -58,7 +60,7 @@ try{
  console.log('Carga',result.load,result.gpu)
  await p.evaluate(()=>{for(let i=0;i<100;i++)Game.tick(1/60,Game.clock*1000);dibujar(1/60)})
  await still('inicio',true)
- if(!['control','diagnostico'].includes(mode))for(const plan of runs){
+ if(!['control','diagnostico','galeria'].includes(mode))for(const plan of runs){
    const [i,name]=plan
    await p.evaluate(c=>duelo(c),plan)
    const seq=[]
@@ -83,7 +85,7 @@ try{
    save()
    if(mode!=='solo')execFileSync(process.env.FFMPEG||'ffmpeg',['-v','error','-y','-framerate','30','-i',tmp+name+'%d.jpg','-threads','3','-c:v','libx264','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart',root+name+'.mp4'])
  }
- if(['control','todo','diagnostico'].includes(mode))for(const plan of runs)for(let trial=0;trial<(mode==='diagnostico'?1:3);trial++){
+ if(['control','todo','cine','diagnostico'].includes(mode))for(const plan of runs)for(let trial=0;trial<(mode==='diagnostico'?1:3);trial++){
    const stats=await p.evaluate(async c=>{
      const init=performance.now()
      duelo(c,true)
@@ -117,6 +119,50 @@ try{
    },plan)
    console.log('Rendimiento',plan[1],trial+1,stats.fps,stats.p95)
    result.series.push({amb:plan[1],trial,...stats});save()
+ }
+ if(['galeria','cine'].includes(mode)){
+   const series=[
+    [6,'ocaso','armas',2,'coraza'],[1,'lluvia','mandoble',1,'bruna'],
+    [0,'manana','armas',0,'tome'],[2,'niebla','armas',2,'niebla'],
+    [4,'noche','armas',2,'noche'],[3,'nublado','armas',2,'nublado'],[5,'nieve','armas',2,'nieve']
+   ]
+   result.sesiones=[]
+   for(const plan of series){
+     const name=plan[4]
+     const state=await p.evaluate(c=>{
+       duelo(c)
+       for(let j=0;j<14;j++)paso(j)
+       for(let j=0;j<3;j++)dibujar(1/60)
+       const gl=renderer.getContext()
+       const e=Game.en,extra={}
+       if(e.dosManos()){
+         const a=e.blade.h.clone().project(camera),b=e.blade.t.clone().project(camera)
+         const h=e.p[3].clone().project(camera)
+         for(const v of [a,b,h])v.set(v.x*640,v.y*360,0)
+         const d=b.sub(a),v=h.sub(a)
+         const t=Math.min(1,Math.max(0,v.dot(d)/Math.max(.0001,d.lengthSq())))
+         extra.separacionCaraPx=v.addScaledVector(d,-t).length()
+         extra.agarreCm=100*e.blade.dir(V()).multiplyScalar(e.blade.apoyoIzquierdo()).add(e.blade.h).distanceTo(e.p[6])
+         extra.codoCm=100*e.p[5].distanceTo(e.p[1])
+       }
+       return {name:c[4],...extra,gl:gl.getError(),draws:renderer.info.render.calls,tri:renderer.info.render.triangles,peak:Post.exp}
+     },plan)
+     console.log('Ambiente',state.name,state.gl,state.draws,state.tri)
+     result.sesiones.push(state);save();assert.equal(state.gl,0)
+     await still(name)
+     if(plan[0]<=2||plan[0]===6){
+       await p.evaluate(i=>{
+          const e=Game.en, h=e.p[3]
+          Game.pl.group.visible=false
+          camera.position.copy(h).add(V(i===6?.54:.29,i===6?-.14:.01,1.31))
+          camera.lookAt(h.x,h.y-(i===6?.19:.075),h.z)
+          camera.fov=i===6?37:23;camera.updateProjectionMatrix()
+          Post.fdist=camera.position.distanceTo(h);Post.foco=.375;Post.warm=1
+          for(let i=0;i<3;i++)dibujar(1/60)
+       },plan[0])
+       await still(name+'-detalle')
+     }
+   }
  }
  assert.deepEqual(result.errors,[])
 }finally{save();await browser.close()}

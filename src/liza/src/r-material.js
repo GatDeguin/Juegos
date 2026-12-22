@@ -58,7 +58,7 @@ varying vec3 vR;varying vec3 vWp;varying vec3 vRn;varying vec2 vU;uniform float 
 uniform sampler2D tC,tN;uniform vec2 esc;uniform float nk,gan;
 #endif
 #ifdef CUERPO
-uniform vec4 uH[14];uniform vec4 uHd[14];uniform float uBarro;
+uniform vec4 uH[14];uniform vec4 uHd[14];uniform float uBarro;uniform vec3 uManoL,uManoR,uEjeL,uEjeR,uMuneL,uMuneR;
 #endif
 uniform float uOx;
 vec3 gNor;float gRug;float gHum;float gSan;
@@ -71,6 +71,11 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
   #else
    vec2 uvt=vU*esc;
   #endif
+  #ifdef T_ACOLCHADO
+    // El patrón del lino se mantiene continuo incluso en las islas UV de las mangas.
+    vec2 telar=vec2(vR.x+.36*vR.z,vR.y-.27*vR.z);
+    uvt=telar*esc*.69;
+  #endif
   vec4 cT=texture2D(tC,uvt);vec3 nT=texture2D(tN,uvt).xyz;tn.xy=(nT.xy*2.-1.)*nk;tn.z=sqrt(max(.05,1.-dot(tn.xy,tn.xy)));gRug=nT.z;
   #ifdef ALFA
    diffuseColor.a*=cT.a;
@@ -81,13 +86,28 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
  {float w=fb(vR*9.);float fo=pow(n3(vR*vec3(13.,7.,13.)),1.6);diffuseColor.rgb*=(.52+.74*w)*(.61+.65*fo);cav=.70+.36*fo;gRug=mix(gRug,1.,.4);}
 #endif
 #ifdef T_ACOLCHADO
- {float x=vU.x*26.+.24*(n3(vR*15.)-.5)+.042*(n3(vR*63.)-.5);
-  float w=clamp(fwidth(x),.003,.24),d=abs(fract(x+.5)-.5);
-  float hem=1.-smoothstep(.012,.041+w,d);
-  float thread=hem*(.5+.5*sin(vU.y*760.))*(1.-smoothstep(.05,.24,fwidth(vU.y)*125.));
-  cav=.98-.38*hem-.09*(1.-smoothstep(.03,.19,d));
-  diffuseColor.rgb*=cav*(.60+.62*fb(vR*8.));
-  diffuseColor.rgb+=thread*vec3(.055,.049,.04);gRug=.9;}
+ float guata=0.;
+ {
+   float grano=n3(vR*vec3(35.,19.,32.));
+   float pano=fb(vR*11.);
+   float az=atan(vR.x,vR.z-.006);
+   float x=az*5.093+.31*(pano-.5)+.062*(grano-.5);
+   float brazo=smoothstep(.118,.183,abs(vR.x))*smoothstep(.89,1.12,vR.y);
+   float puno=dot(vec3(abs(vR.x),vR.y,vR.z),vec3(20.,-11.,6.));
+   float d0=abs(fract(x+.5)-.5),d1=abs(fract(puno+pano*.47)-.5);
+   float d=mix(d0,d1,brazo);
+   float w=clamp(fwidth(d),.003,.22);
+   float detalle=1.-smoothstep(.14,.26,w);
+   float surco=(1.-smoothstep(.014,.047+w,d))*detalle;
+   float hilo=surco*(.45+.55*cos(vR.y*815.+.3*grano))*(1.-smoothstep(.001,.004,fwidth(vR.y)));
+   float valle=1.-smoothstep(.0,.28,d);
+   float roce=smoothstep(.48,.87,grano*.42+pano*.58);
+   guata=.0035*(1.-valle)-.00058*surco+.00056*grano;
+   cav=.955-.32*surco-.13*valle;
+   diffuseColor.rgb*=cav*(.55+.74*pano+.28*roce);
+   diffuseColor.rgb+=hilo*vec3(.086,.056,.032);
+   gRug=.79+.12*grano;
+ }
 #endif
 #ifdef T_MALLA
  {vec2 p=vU*vec2(184.,224.);
@@ -157,6 +177,12 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
  float moj=uMoja*(.55+.45*fb(vR*5.+vWp*.0));
 #ifndef T_PIEDRA
  diffuseColor.rgb*=1.-.42*moj*(1.-metalness);gRug=mix(gRug,gRug*.42+.04,moj);
+ #if defined(T_ACOLCHADO)||defined(T_TELA)
+   gRug=max(gRug,.57);
+   float trama=smoothstep(.00065,.0028,length(fwidth(vR)));
+   float fibra=n3(vR*vec3(640.,370.,630.));
+   diffuseColor.rgb*=1.+(fibra-.5)*.32*(1.-trama);
+ #endif
 #endif
 `)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -169,6 +195,36 @@ ${rostroGLSL}
  for(int i=0;i<14;i++){if(uH[i].w<=0.)continue;vec3 d=vR-uH[i].xyz;float ns=(fb(vR*70.)-.5)*.9;float al2=dot(d,uHd[i].xyz);vec3 e=d-uHd[i].xyz*al2*.85;float s=smoothstep(1.,.5,length(e)/(uH[i].w*.7)+ns*.5);float ch=smoothstep(.007,.002,length(d.xz-vec2(n3(vec3(d.y*40.,float(i),1.))-.5)*.02))*step(d.y,0.)*smoothstep(uHd[i].w,uHd[i].w*.6,-d.y);gSan=max(gSan,max(s,ch*.85));}
  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.008,.006),gSan*.92);gRug=mix(gRug,.2,gSan*.8);
  #endif
+#endif
+#if defined(CUERPO) && (defined(T_PIEL) || defined(T_CUERO))
+ // Ejes del puño en la malla sin deformar. La oclusión de los dedos
+ // se conserva al cambiar de mano, de cámara o de orientación.
+ {
+ vec3 manoL=vR-uManoL,manoR=vR-uManoR;
+ bool esL=dot(manoL,manoL)<dot(manoR,manoR);
+ vec3 desde=esL?manoL:manoR;
+ if(dot(desde,desde)<.017){
+    vec3 eje=esL?uEjeL:uEjeR;
+    float axial=dot(eje,desde);
+    vec3 radial=desde-axial*eje;
+    float r=length(radial);
+    float presion=1.-smoothstep(.013,.035,r);
+    float palma=1.-smoothstep(.036,.097,r);
+    float sombra=1.-smoothstep(.028,.054,length(vR-(esL?uMuneL:uMuneR)));
+    float entre=pow(abs(dot(vRn,eje)),2.)*palma;
+    float curv=clamp(dot(radial,vRn)/max(.001,r),-1.,1.);
+    float hueco=palma*(1.-smoothstep(-.65,.45,curv));
+    float oclusion=clamp(presion*.61+entre*.37+sombra*.69+hueco*.36,0.,.85);
+    cav*=1.-oclusion;
+    diffuseColor.rgb*=1.-oclusion*.60;
+    #ifdef T_PIEL
+      float suciedad=fb(vR*vec3(64.,112.,65.));
+      vec3 matiz=mix(vec3(.64,.42,.31),vec3(.98,.87,.79),smoothstep(.19,.75,suciedad));
+      diffuseColor.rgb*=mix(vec3(1.),matiz,1.-smoothstep(.090,.129,length(desde)));
+      gRug=mix(gRug,.43+.21*suciedad,palma);
+    #endif
+ }
+ }
 #endif`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness*gRug,.045,1.);')
       .replace('#include <normal_fragment_maps>', `
@@ -176,26 +232,42 @@ ${rostroGLSL}
  #ifdef TRI
  normal=pert(normal,uvt,tn);
  #else
+ #ifdef T_ACOLCHADO
+ normal=pert(normal,uvt,tn);
+ #else
  normal=pert(normal,vU*esc,tn);
+ #endif
  #endif
 #endif
 #ifdef T_MALLA
  normal=pert(normal,vU*vec2(184.,224.),tn);normal=bmp(normal,n3(vR*77.)*.00082);
 #endif
 #ifdef T_ACOLCHADO
- normal=bmp(normal,cav*.0027+n3(vR*24.)*.0019+n3(vR*61.)*.0006);
+ normal=bmp(normal,guata+n3(vR*61.)*.00054);
 #endif
 #ifdef PLIEGUE
- normal=bmp(normal,(pow(n3(vR*vec3(13.,7.,13.)),1.6)+n3(vR*vec3(29.,15.,29.))*.42)*.0095);
+ {
+  float compresion=.4+.6*smoothstep(.24,.8,n3(vR*7.));
+  float apoyo=fb(vR*vec3(10.,9.,13.));
+  float diagonal=sin(vR.y*97.+abs(vR.x)*31.+vR.z*17.+apoyo*14.);
+  float tension=n3(vR*vec3(17.,56.,19.));
+  float pliegue=pow(.5+.5*diagonal,2.)*.0021*compresion;
+  float tejido=pow(n3(vR*vec3(13.,7.,13.)),1.6)*.0066+.0025*tension;
+  normal=bmp(normal,tejido+pliegue);
+ }
 #endif
 #ifdef T_ACERO
  float brushed=n3(vR*vec3(70.,570.,62.));
+ float abolladura=fb(oblicuo*vec3(32.,47.,28.));
+ float golpe=smoothstep(.66,.82,abolladura);
+ normal=bmp(normal,-.00074*golpe+.00082*abolladura);
  float scratch=n3(vR*vec3(530.,48.,480.));
  float band=1.-smoothstep(.0006,.0027,length(fwidth(vR)));
  normal=bmp(normal,fb(vR*16.)*.0022+n3(oblicuo*76.)*.00021+(brushed*.000058+scratch*.000047)*band);
 #endif
 #ifdef T_CUERO
- normal=bmp(normal,fb(vR*85.)*.0008);
+ float desgaste=fb(vR*85.);
+ normal=bmp(normal,desgaste*.0011+n3(vR*530.)*.00011);
 #endif
 #ifdef T_PIEL
  normal=bmp(normal,relieve+n3(vR*760.)*.00009+n3(vR*330.)*.000125+fb(vR*70.)*.00032);
@@ -208,7 +280,9 @@ ${rostroGLSL}
  {vec3 vv=normalize(vViewPosition);float fr=pow(1.-clamp(dot(normal,vv),0.,1.),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vec3(.22,.08,.05);}
 #endif
 #if defined(T_TELA)||defined(T_ACOLCHADO)
- {vec3 vv=normalize(vViewPosition);float fr=pow(1.-clamp(dot(normal,vv),0.,1.),2.5);reflectedLight.indirectDiffuse*=1.+fr*.7;}
+ {vec3 vv=normalize(vViewPosition);float fr=pow(1.-clamp(dot(normal,vv),0.,1.),2.5);reflectedLight.indirectDiffuse*=1.+fr*.44;
+  float luzCielo=clamp((normal*mat3(viewMatrix)).y*.55+.54,.0,1.);
+  reflectedLight.indirectSpecular+=diffuseColor.rgb*fr*luzCielo*vec3(.40,.43,.5);}
 #endif`);
     if (tipo === 'piel') s.fragmentShader = s.fragmentShader.replace('varying vec2 vU;uniform', 'varying vec2 vU;uniform float uSudor,uSucio,uRubor;uniform vec4 uRasgos,uRetrato;uniform vec3 uOjo,uPelo;uniform').replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'vec3 wr=saturate((vec3(dot(geometryNormal,directLight.direction))+vec3(.42,.16,.10))/(1.+vec3(.42,.16,.10)));reflectedLight.directDiffuse+=mix(irradiance,wr*wr*directLight.color*vec3(1.,.96,.95),.75)*BRDF_Lambert(material.diffuseColor);'));
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if(!(outgoingLight.x+outgoingLight.y+outgoingLight.z<1e6))outgoingLight=vec3(0.);outgoingLight=clamp(outgoingLight,vec3(0.),vec3(60.));\n#include <opaque_fragment>');

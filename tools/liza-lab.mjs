@@ -5,7 +5,9 @@ import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 const [id='ahora',html='docs/Liza.html',sound]=process.argv.slice(2)
 assert.match(id,/^[\w-]+$/)
-const out='informes/liza/acero/'
+const ciclo=process.env.LIZA_CICLO||'acero'
+assert.match(ciclo,/^[\w-]+$/)
+const out='informes/liza/'+ciclo+'/'
 fs.mkdirSync(out,{recursive:true})
 const b=await chromium.launch({channel:'chrome',args:['--autoplay-policy=no-user-gesture-required']})
 const p=await b.newPage({offline:true})
