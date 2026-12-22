@@ -6,13 +6,14 @@ import {gzipSync} from 'node:zlib'
 
 const base='src/liza/'
 const read=file=>fs.readFileSync(base+'src/'+file,'utf8')
-const parts=['a-base','r-render','r-material','m-mundo','c-cuerpo','c2-rival','g-gente','x-efectos','s-sonido','d-camara','e-jugador','f-juego']
+const parts=['a-base','r-render','retrato','r-material','m-mundo','c-cuerpo','c2-rival','g-gente','x-efectos','s-sonido','d-camara','pose','e-jugador','f-juego']
 
-export function buildLiza({esbuild,modules,pack}){
+export function buildLiza({esbuild,modules,pack,preview,offlineFile}){
   const game=parts.map(name=>read(name+'.js')).join('\n')
   const used=new Set(Array.from(game.matchAll(/THREE\.(\w+)/g),m=>m[1]))
+  used.delete('mergeGeometries')
   const three=esbuild.buildSync({
-    stdin:{contents:`export { ${[...used].join(',')} } from 'three-liza'`,resolveDir:process.cwd()},
+    stdin:{contents:`export { ${[...used].join(',')} } from 'three-liza'; export {mergeGeometries} from 'three-liza/addons/utils/BufferGeometryUtils.js'`,resolveDir:process.cwd()},
     nodePaths:[path.resolve(modules)],bundle:true,minify:true,format:'iife',globalName:'THREE',
     write:false,target:'es2022',legalComments:'none'
   }).outputFiles[0].text.replace(/<\/script/gi,'<\\/script')
@@ -23,11 +24,13 @@ export function buildLiza({esbuild,modules,pack}){
 
   // El rastreador se carga únicamente al elegir «Tu mano».
   const vision=path.join(modules,'@mediapipe/tasks-vision')
-  fs.mkdirSync('docs/liza',{recursive:true})
-  fs.copyFileSync(path.join(vision,'vision_bundle.mjs'),'docs/liza/vision.js')
-  for(const ext of ['js','wasm']){
-    const file='vision_wasm_internal.'+ext
-    fs.copyFileSync(path.join(vision,'wasm',file),'docs/liza/'+file)
+  if(!preview){
+    fs.mkdirSync('docs/liza',{recursive:true})
+    fs.copyFileSync(path.join(vision,'vision_bundle.mjs'),'docs/liza/vision.js')
+    for(const ext of ['js','wasm']){
+      const file='vision_wasm_internal.'+ext
+      fs.copyFileSync(path.join(vision,'wasm',file),'docs/liza/'+file)
+    }
   }
   const tracker={js:'liza/vision.js',loader:'liza/vision_wasm_internal.js',wasm:'liza/vision_wasm_internal.wasm',mano:'models/hand.task',cara:'models/liza-face.tflite'}
   const template=read('page.html')
@@ -42,8 +45,8 @@ export function buildLiza({esbuild,modules,pack}){
     fs.writeFileSync(file,template.replace(/__([A-Z0-9]+)__/g,(_,key)=>fields[key]))
     console.log(file,Math.round(fs.statSync(file).size/1024),'KiB')
   }
-  write('docs/Liza.html',false)
-  if(pack)write('Liza-Offline.html',true)
+  write(preview||'docs/Liza.html',false)
+  if(pack)write(offlineFile||'Liza-Offline.html',true)
 }
 
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

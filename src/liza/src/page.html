@@ -42,6 +42,8 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 #me{position:absolute;bottom:1.2rem;left:1.3rem;display:flex;gap:.9rem;align-items:flex-end}
 #breath{width:8.5rem}#breath div{height:6px;background:rgba(24,20,16,.65);border-radius:2px;overflow:hidden;margin-top:.2rem}#breath i{display:block;height:100%;background:var(--pastel);transform-origin:left}#breath.low i{background:var(--rubia2)}
 #marca{position:absolute;top:1.1rem;right:1.3rem;text-align:right}#pts{font-size:2.2rem}#feed div{animation:sube 2.6s both;font-size:1.1rem;line-height:1.25}@keyframes sube{0%{opacity:0;transform:translateY(.5rem)}8%,70%{opacity:1;transform:none}100%{opacity:0}}
+#replica{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:7em;text-align:center;color:#ffe8a6;font-weight:600;font-size:1.12rem;letter-spacing:.08em;background:linear-gradient(90deg,transparent,#241609b0,transparent)}
+#replica i{display:block;height:3px;margin-top:2px;background:#ffda88;box-shadow:0 1px 5px #130b02}
 #say{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:1.5rem;font-weight:600;text-align:center;opacity:0;transition:opacity .2s;width:90%;color:#fbf0d6}#say.big{font-family:"Grenze Gotisch";font-size:3.4rem;line-height:1}
 #intro{position:absolute;left:0;right:0;top:13%;text-align:center}#intro .black{font-size:clamp(2.6rem,8vw,5.8rem)}#intro p{margin:.8rem auto 0;font-size:1.5rem}
 #obj{position:absolute;left:50%;top:1.2rem;transform:translateX(-50%);width:min(30rem,88%);text-align:center;font-size:1.25rem;line-height:1.25}#obj p{margin:0 auto .5rem}#obj .bar{border-radius:3px;height:5px}
@@ -57,6 +59,23 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 @media(max-width:560px){#breath{width:5.5rem}#touch{flex-direction:column;text-align:center}.row,dl,.lista div,.set{grid-template-columns:1fr;gap:.15rem}#say{font-size:1.3rem}#he .black,#pts{font-size:1.7rem}.panel{background:linear-gradient(0deg,rgba(28,23,18,.94) 60%,rgba(28,23,18,.2))}}
 @media(max-height:640px){#menu h1{font-size:4.6rem}.panel{gap:.6rem}.row{padding:.42rem .8rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+#practica{display:flex;gap:.7rem;align-items:center;margin-bottom:1rem}
+#practica select{min-width:0;flex:1}
+#touch button{touch-action:none;min-height:44px}
+#rcruce{color:#ffda88}
+#obj p{text-shadow:0 1px 4px #1a100a,0 0 12px #1a100a}
+@media(max-width:1000px){
+  #hud:has(#obj:not([hidden])) :is(#he,#marca){display:none}
+  #obj{font-size:1.1rem}
+  .tira{padding:.6rem .85rem;gap:.35rem 1rem;max-height:65vh;overflow:auto}
+  #touch{gap:.3rem}
+  #touch button{padding:.5rem .8rem}
+}
+@media(max-height:520px),(max-width:560px){
+  #me{left:.65rem;bottom:.75rem}#me .fig{display:none}
+  #touch{right:.6rem;bottom:.6rem;display:grid;grid-template-columns:auto auto}
+  #say{bottom:32%}#replica{bottom:25%}
+}
 </style>
 </head>
 <body>
@@ -68,9 +87,10 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <div id="me"><div class="fig" id="figMe"></div><div id="breath">Aliento<div><i></i></div></div></div>
   <div id="intro" hidden><div class="black" id="iname"></div><p id="isay"></p></div>
   <div id="obj" hidden><p></p><div class="bar"><i></i></div></div>
+  <div id="replica" hidden>Atacá<i></i></div>
   <div id="say" role="status"></div>
   <div id="cam" hidden><div id="camwarn" hidden></div><canvas width="320" height="240"></canvas></div>
-  <div id="touch" hidden><button id="thalf">Media espada</button><button id="tthrust">Estocada</button></div>
+  <div id="touch" hidden><button id="tpause">Pausa</button><button id="tstep">Avanzar</button><button id="thalf">Media espada</button><button id="tthrust">Estocada</button></div>
 </div>
 <div id="logro" role="status"></div><pre id="dbg" hidden></pre>
 
@@ -79,7 +99,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <p>Siete rivales, un corral de barro y la espada que tengas en la mano. El que gana saquea al que pierde.</p>
   <div class="rows">
     <button class="row" data-modo="torneo" data-first><strong>Torneo</strong><span>Del porquero a la Condestable. Ganás, saqueás, seguís.</span></button>
-    <button class="row" data-modo="maestro"><strong>Maestro</strong><span>Cuatro lecciones cortas con la espada en la mano.</span></button>
+    <button class="row" data-modo="maestro"><strong>Maestro</strong><span>Cinco lecciones para atacar, parar y responder.</span></button>
     <button class="row" data-modo="caer"><strong>Hasta caer</strong><span>Un rival tras otro, sin curarte del todo.</span></button>
     <button class="row" data-modo="turnos"><strong>Por turnos</strong><span>De dos a cuatro personas, los mismos rivales.</span></button>
   </div>
@@ -89,6 +109,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 </section>
 <section class="panel" id="control" hidden>
   <h2>¿Con qué peleás?</h2>
+  <label id="practica" hidden>Empezá por <select id="leccion" aria-label="Lección inicial"></select></label>
   <div class="rows">
     <button class="row" data-mode="mano" data-first><strong>Tu mano</strong><span>La webcam sigue tu puño. La espada copia lo que hace tu brazo.</span></button>
     <button class="row" data-mode="color"><strong>Un objeto</strong><span>Empuñá un fibrón o una regla de color vivo. Más preciso en tajos rápidos.</span></button>
@@ -102,7 +123,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <dt>Tajo</dt><dd>Llevá la hoja atrás, esperá un instante y soltala de corrido. Agitarla sin parar deja el golpe sin envión. Los rivales aprenden: si repetís el mismo tajo, lo ven venir.</dd>
   <dt>Estocada</dt><dd>Llevá el puño hacia la cámara. Con mouse, clic izquierdo o espacio. Con mando, gatillo derecho.</dd>
   <dt>Media espada</dt><dd>Mostrá la otra mano, como si agarraras la hoja. La punta entra donde el filo no. Clic derecho o gatillo izquierdo.</dd>
-  <dt>Parada</dt><dd>Poné tu hoja en el camino de la suya. Si pegás enseguida, vale doble.</dd>
+  <dt>Parada</dt><dd>Poné tu hoja en el camino de la suya. Si lo herís en el segundo siguiente, la réplica vale doble. Practicá con Maestro y elegí Réplica. En pausa podés volver a ver el cruce.</dd>
   <dt>Moverte</dt><dd>Inclinate a los costados, agachate o acercate a la cámara. También W A S D, Q y E para inclinarte, C para agacharte.</dd>
   <dt>Atajos</dt><dd>Esc pausa, V foto, R recalibra, M silencia, F muestra el rendimiento.</dd></dl><button class="lnk" data-volver>Volver</button></section>
 <section class="panel" id="opciones" hidden><h2>Opciones</h2><div class="set">
@@ -119,8 +140,8 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 <section class="panel" id="loot" hidden><h2 id="lhead"></h2><p id="lstats"></p><div class="rows" id="items"></div><div class="acts"><button class="lnk" data-repe="loot">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
 <section class="panel" id="dead" hidden><h2>Quedaste en el barro</h2><p id="dtext"></p><p id="dtip"></p><div class="acts"><button class="go" id="rematch" data-first>Revancha</button><button class="lnk" data-repe="dead">Ver la repetición</button><button class="lnk" id="dmenu">Volver al inicio</button></div></section>
 <section class="panel" id="champ" hidden><h2>La liza es tuya</h2><p id="ctext"></p><div class="acts"><button class="go" id="cmenu" data-first>Volver al inicio</button><button class="lnk" data-repe="champ">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
-<section class="panel" id="pause" hidden><h2>Pausa</h2><div class="acts"><button class="go" id="cont" data-first>Seguir</button><button class="lnk" data-foto>Foto</button><button class="lnk" id="popt">Opciones</button><button class="lnk" id="recal">Recalibrar cámara</button><button class="lnk" id="mute">Silenciar</button><button class="lnk" id="quit">Abandonar</button></div></section>
-<div class="tira" id="repe" hidden><button class="go" id="rexit">Listo</button><button class="lnk" id="rcam">Otra cámara</button><button class="lnk" id="rpin">Pausar</button><button class="lnk" id="rslow">Velocidad automática</button><button class="lnk" id="rfoto">Foto</button><button class="lnk" id="rrec">Guardar video</button><div class="bar"><div id="rbar"></div></div></div>
+<section class="panel" id="pause" hidden><h2>Pausa</h2><div class="acts"><button class="go" id="cont" data-first>Seguir</button><button class="lnk" data-foto>Foto</button><button class="lnk" id="prepe" data-repe="pause">Repetición</button><button class="lnk" id="popt">Opciones</button><button class="lnk" id="recal">Recalibrar cámara</button><button class="lnk" id="mute">Silenciar</button><button class="lnk" id="quit">Abandonar</button></div></section>
+<div class="tira" id="repe" hidden><button class="go" id="rexit">Listo</button><button class="lnk" id="rcruce" hidden>Ver cruce</button><button class="lnk" id="rcam">Otra cámara</button><button class="lnk" id="rpin">Pausar</button><button class="lnk" id="rslow">Velocidad automática</button><button class="lnk" id="rfoto">Foto</button><button class="lnk" id="rrec">Guardar video</button><div class="bar"><div id="rbar"></div></div></div>
 <div class="tira" id="foto" hidden><button class="go" id="fsave">Guardar foto</button><label>Lente<input id="ffov" type="range" min="14" max="80"></label><label>Desenfoque<input id="ffoc" type="range" min="0" max="150"></label><span class="fine">Arrastrá para girar, rueda para acercarte.</span><button class="lnk" id="fexit">Volver</button></div>
 <div id="carga"><h1>Liza</h1><div class="bar"><div id="cbar"></div></div><p id="ctx">Abriendo el arcón</p></div>
 <!-- three.js r170 (MIT). Cuerpos derivados de MakeHuman (CC0). Cielos, texturas y objetos de Poly Haven (CC0). Tipografías Grenze (OFL). -->

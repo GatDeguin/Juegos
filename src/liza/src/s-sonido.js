@@ -21,8 +21,37 @@ const Snd = {
   tone(ty, f, g, d, f2, to, a = .002) { const t = this.ctx.currentTime, o = this.ctx.createOscillator(); o.type = ty; o.frequency.setValueAtTime(f, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + d); const e = this.env(g, a, d, to); o.connect(e); o.start(t); o.stop(t + a + d + .05); },
   burst(ty, f, q, g, d, to, a = .002, f2) { const s = this.src(), x = this.flt(ty, f, q), e = this.env(g, a, d, to); if (f2) x.frequency.exponentialRampToValueAtTime(f2, this.ctx.currentTime + d); s.connect(x); x.connect(e); s.start(0, rand(1.5)); s.stop(this.ctx.currentTime + a + d + .05); },
   libre(k, ms) { const n = performance.now(); if (n - (this.last[k] || 0) < ms) return false; this.last[k] = n; return true; },
-  clang(v, dull, p) { if (!this.ctx || !this.libre('c', 35)) return; const B = this.bus(p, .9), g = clamp(v / 14, .08, 1) * .24, b = dull ? rand(260, 420) : rand(820, 1350), m = dull ? [1, 1.52, 2.3, 3.4] : [1, 2.0 + rand(-.03, .03), 2.76, 3.41, 5.4, 7.1, 8.93]; m.forEach((k, i) => { const f = b * k * rand(.985, 1.015); this.tone('sine', f, g / (i * .75 + 1), (dull ? .14 : rand(.5, .95)) / (i * .55 + 1), f * .996, B); }); this.burst('highpass', dull ? 1500 : 4200, .7, g * 1.7, .028, B); this.burst('bandpass', dull ? 700 : 2400, 2, g * 1.1, .07, B); if (v > 7) this.tone('sine', dull ? 110 : 170, g * 1.6, .11, 55, B); },
-  roce(v, p) { if (!this.ctx || !this.libre('r', 90)) return; const g = clamp(v / 9, 0, 1) * .06; if (g > .01) this.burst('bandpass', rand(3200, 5200), 7, g, .16, this.bus(p, .5), .02, 2400); },
+  clang(v, wood, p, s=.5, t=.5, la=1, lb=.92) {
+    if(!this.ctx||!this.libre('c',35))return
+    const B=this.bus(p,.74), g=clamp(Math.sqrt(v/14),.17,1)*.18
+    // El talón vibra poco. Hacia la punta se escucha la resonancia de ambas hojas.
+    if(wood){
+      this.burst('bandpass',740,1.2,g*2.1,.128,B,.001,300)
+      this.tone('triangle',340,g*.69,.11,148,B)
+      this.tone('sine',164,g,.14,80,B)
+      this.burst('highpass',2100,.55,g,.042,B)
+      return
+    }
+    const modes=[1,2.71,5.13,8.23,11.74]
+    for(let i=0;i<2;i++){
+      const pos=i?t:s, len=i?lb:la
+      const root=(i?532:479)/Math.pow(clamp(len,.68,1.38),1.45)
+      for(let j=0;j<modes.length;j++){
+        const f=root*modes[j],amp=.3+.7*Math.abs(Math.sin((j+.5)*Math.PI*pos))
+        this.tone('sine',f,g*amp*(j===1?.92:.56)/(1+.24*j),(.42+pos*1.18)/(1+j*.24),f*.997,B)
+      }
+    }
+    this.burst('highpass',3800,.72,g*1.85,.048,B,.0008)
+    this.burst('bandpass',5400,3.1,g*1.4,.235,B,.005,3650)
+    this.burst('bandpass',2750,2.7,g*1.45,.14,B,.002,1210)
+    this.tone('sine',180,g*.93,.12,65,B)
+  },
+  roce(v,p,wood) {
+    if(!this.ctx||v<1.2||!this.libre('r',76))return
+    const g=clamp(v/8,0,1)*.052,B=this.bus(p,.45)
+    this.burst('bandpass',wood?950:2350+g*39000,wood?1.8:5,g,.145,B,.012,wood?610:1670)
+    if(!wood)this.burst('highpass',3100,.6,g*.47,.082,B,.007)
+  },
   meat(v, cut, p) { if (!this.ctx) return; const B = this.bus(p, .4), g = clamp(v / 14, .15, 1); this.tone('sine', rand(105, 145), g * .75, .13, 40, B); this.burst('lowpass', cut ? 1300 : 520, 1, g * .6, cut ? .15 : .085, B); if (cut) { this.burst('bandpass', rand(1900, 2800), 3, g * .20, .10, B, .012); this.burst('bandpass', 700, 5, g * .16, .22, B, .03, 300); } else this.burst('bandpass', 1700, 2, g * .12, .03, B); },
   tela(v, p) { if (!this.ctx || !this.libre('t', 60)) return; this.burst('lowpass', 900, .7, clamp(v / 14, .1, 1) * .3, .1, this.bus(p, .3)); },
   malla(v, p) { if (!this.ctx) return; const B = this.bus(p, .3); for (let i = 0; i < 6; i++) this.tone('triangle', rand(3200, 7600), clamp(v / 14, .1, 1) * .025, rand(.02, .06), 0, B, rand(.001, .03)); },

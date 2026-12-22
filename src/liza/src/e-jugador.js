@@ -1,13 +1,14 @@
 /* ---------- Jugador en primera persona ---------- */
 class Player {
   constructor(gear, weapon) {
-    this.gear = gear; this.body = new Body(gear); this.blade = new Blade(weapon, { mh: 2.4 }); this.x = 0; this.zz = 2.9; this.yaw = Math.PI; this.eye = V(0, 1.64, 2.9); this.alive = true; this.breath = 100; this.Ht = V(); this.Tt = V(); this.H0 = V(); this.T0 = V(); this.lunge = 0; this.kick = V(); this.kv = V(); this.fall = 0; this.t = 0; this.fwd = V(0, 0, -1); this.right = V(1, 0, 0); this.pitch = -.06; this.pa = Array.from({ length: 16 }, () => V()); this.group = new THREE.Group(); this.build(); this.group.add(this.blade.model); scene.add(this.group); this.targets(); this.blade.h.copy(this.Ht); this.blade.t.copy(this.Tt); this.H0.copy(this.Ht); this.T0.copy(this.Tt);
+    this.gear = gear; this.body = new Body(gear); this.blade = new Blade(weapon, { mh: 2.4 }); this.x = 0; this.zz = 2.9; this.yaw = Math.PI; this.eye = V(0, 1.64, 2.9); this.alive = true; this.breath = 100; this.Ht = V(); this.Tt = V(); this.H0 = V(); this.T0 = V(); this.lunge = 0; this.kick = V(); this.kv = V(); this.fall = 0; this.t = 0; this.fwd = V(0, 0, -1); this.right = V(1, 0, 0); this.pitch = -.06; this.apoyos = new Apoyos(); this.pa = Array.from({ length: 16 }, () => V()); this.group = new THREE.Group(); this.build(); this.group.add(this.blade.model); scene.add(this.group); this.targets(); this.blade.h.copy(this.Ht); this.blade.t.copy(this.Tt); this.H0.copy(this.Ht); this.T0.copy(this.Tt);
   }
   dispose() { scene.remove(this.group); this.cu.dispose(); }
   build() { // brazos con anatomía real, manga y guante según el equipo
     const g = this.gear, C = this.cu = new Cuerpo('jugador', 1.03, { sucio: .55 }), cap = { sombra: false }, G = C.un; if (g.body === 'camisa') { C.piel(cap); } const t = { camisa: 'camisa', gambeson: 'gambeson', coraza: 'gambeson', malla: 'malla' }[g.body];
-    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1 }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G }), cap); if (g.body !== 'camisa') C.add('guantes', pbr({ t: 'cuero', esc: 6, tono: 0x9c7a58, tipo: 'cuero', pliegue: 1, g: G }), cap);
-    if (g.arms === 'guanteletes') { const f = { cu: C, spec: { gear: g } }, Rg = (b, ...o) => { const q = new THREE.Group(); q.add(...o); q.traverse(m => { m.frustumCulled = false; m.castShadow = false; }); return C.rigido(HI[b], q); }; for (const s of ['L', 'R']) { const L = C.J['e' + s].distanceTo(C.J['w' + s]), rim = (r, y) => { const q = mesh(new THREE.TorusGeometry(r, .0032, 6, 30), M.steel, 0, y, 0); q.rotation.x = Math.PI / 2; return q; }; Rg('fa' + s, lathe([[.064, L * .16], [.061, L * .4], [.051, L * .72], [.050, L * .86]], M.steel2, 30), rim(.0645, L * .16), rim(.0505, L * .86), ball(.063, M.steel2, 0, .004, -.004, 1, .92, 1)); Enemy.prototype.manopla.call(f, s, Rg); } }
+    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1 }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G, doble:true }), cap); if (g.body !== 'camisa') C.add('guantes', pbr({ t: 'cuero', esc: 6, tono: 0x9c7a58, tipo: 'cuero', pliegue: 1, g: G }), cap);
+    if (g.arms === 'guanteletes') { const f = { cu: C, spec: { gear: g } }, Rg = (b, ...o) => { const q = new THREE.Group(); q.add(...o); q.traverse(m => { m.frustumCulled = false; m.castShadow = false; }); return C.rigido(HI[b], q); }; for (const s of ['L','R']) Enemy.prototype.manopla.call(f,s,Rg); }
+    if(g.arms!=='guanteletes')C.punos(g.body==='camisa')
     C.g.traverse(o => { o.castShadow = false; }); this.group.add(C.g); // sombra propia: un cuerpo simple que sólo se ve en el suelo
     const inv = this.som = new THREE.Group(), sm = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }); for (const [r, h, y, x] of [[.17, .42, 1.16, 0], [.10, .10, 1.62, 0], [.10, .70, .48, .11], [.10, .70, .48, -.11]]) { const q = mesh(new THREE.CapsuleGeometry(r, h, 4, 10), sm, x, y, 0); q.receiveShadow = false; q.layers.set(1); inv.add(q); } this.group.add(inv);
   }
@@ -32,7 +33,7 @@ class Player {
     this.eye.set(this.x, ey, this.zz).addScaledVector(this.right, input.lean * .3 + f * .3).addScaledVector(this.fwd, -.02);
     const look = Math.atan2(foe.p[2].y - .22 - ey, Math.max(.8, Math.hypot(foe.p[1].x - this.eye.x, foe.p[1].z - this.eye.z))); this.pitch = damp(this.pitch, clamp(look, -.75, .3), 5, dt);
     camera.position.copy(this.eye); camera.rotation.set(lerp(this.pitch, .15, f) + this.kick.x * es + Math.sin(this.t * 1.1) * dz, this.yaw + Math.PI + this.kick.y * es + Math.sin(this.t * .8) * dz * 1.4, -input.lean * .09 * es + this.kick.z * es + (this.pie ? 1 : -1) * Math.sin(this.sd / .62 * Math.PI) * .004 * Math.min(1, mv) * es + Math.sin(this.t * .7) * dz * 2 - f * 1.25);
-    this.H0.copy(this.Ht); this.T0.copy(this.Tt); this.targets(); this.idt = 1 / Math.max(dt, .002);
+    this.apoyos.avanzar(this, dt); this.H0.copy(this.Ht); this.T0.copy(this.Tt); this.targets(); this.idt = 1 / Math.max(dt, .002);
   }
   step(dt, a) {
     const b = this.blade; if (!this.alive) { b.vh.y -= 9.8 * dt; b.vt.y -= 9.8 * dt; b.integrate(dt); for (const [q, u] of [[b.h, b.vh], [b.t, b.vt]]) if (q.y < .03) { q.y = .03; u.multiplyScalar(.6); u.y = 0; } return; }
@@ -42,10 +43,12 @@ class Player {
   }
   draw(dt) {
     const b = this.blade; b.orient(dt, V().copy(this.fwd).addScaledVector(this.right, .8)); b.draw(); const d = b.dir(this._d || (this._d = V())), C = this.cu, r = C.rest, p = this.pa, l1 = r[4].distanceTo(r[5]), l2 = r[5].distanceTo(r[6]); const show = this.alive && (input.half || b.w.two || input.two); this.sw = damp(this.sw || 0, show ? 1 : 0, 12, dt);
-    this.gripS = damp(this.gripS === undefined ? -.135 : this.gripS, input.half ? b.L * .5 : -.135, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + Math.sin(this.t * 1.7) * .008; if (this.st_ !== undefined) lib.y -= 0; const HL = p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
+    const apoyo=b.apoyoIzquierdo()
+    this.gripS = damp(this.gripS ?? apoyo, input.half ? b.L * .5 : apoyo, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + Math.sin(this.t * 1.7) * .008; if (this.st_ !== undefined) lib.y -= 0; const HL = p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
     for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275; const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, .55 * s), E); }
-    p[0].copy(this.eye); p[0].y -= .70; p[1].copy(p[4]).add(p[7]).multiplyScalar(.5); p[1].y -= .03; p[2].copy(this.eye); p[2].y -= .14; p[3].copy(this.eye); for (const i of [10, 11, 12, 13, 14, 15]) p[i].set(this.x + (i < 13 ? -1 : 1) * this.right.x * .1, [.9, .5, .07][(i - 10) % 3], this.zz + (i < 13 ? -1 : 1) * this.right.z * .1); const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
-    if (this.alive) { _w.set(this.x + this.right.x * .13, 0, this.zz + this.right.z * .13); Mundo.contacto(7, _w, .15); _w.set(this.x - this.right.x * .13, 0, this.zz - this.right.z * .13); Mundo.contacto(8, _w, .15); }
+    p[2].copy(this.eye); p[2].y -= .14; p[3].copy(this.eye)
+    const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
+    this.apoyos.pies.forEach((foot,i)=>Mundo.apoyo(2+i,foot.p,foot.yaw+(i?-.5:.12),this.apoyos.ankle))
     this.som.position.set(this.x, 0, this.zz); this.som.rotation.y = this.yaw; this.som.visible = this.alive; if (this.body.bleed > .02) C.sangrar(dt, .3); C.up.uSudor.value = damp(C.up.uSudor.value, 1 - this.breath / 100, .5, dt);
   }
 }
@@ -55,19 +58,45 @@ const Combat = {
   time: 0, bb: { on: false, last: -9, sep: V(), inside: false, far: true }, gcd: -9, cam: 0, lig: 0,
   pa: V(), pb: V(), va: V(), vb: V(), d: V(), J: V(),
   step(dt, pl, en) {
-    this.time += dt; if (pl.alive) this.steel(pl, en); this.mine(pl, en, dt); if (pl.alive && en.armed) this.theirs(pl, en);
+    this.time += dt; if (pl.alive) this.steel(pl, en); this.mine(pl, en, dt);
+    if (pl.alive && en.armed) {
+      this.theirs(pl, en)
+      limitarHoja(en.blade, pl.pa[0], pl.pa[1], .176, dt)
+    }
+    if (pl.alive) limitarHoja(pl.blade, en.p[0], en.p[1], .17, dt)
   },
   steel(pl, en) { // hoja contra hoja
     if (!en.armed || en.st === 'suelo' || en.st === 'muerto') return; const A = pl.blade, B = en.blade, S = this.bb, atk = en.st === 'golpe' || en.st === 'arma';
     closest(A.h, A.t, B.h, B.t); const R = atk ? .07 : .034, s = CL.s, t = CL.t, ins = s > .02 && s < .995 && t > .02 && t < .995; let n = this.J.copy(CL.n), depth = R - CL.d;
     if (CL.d < .3 && ins && S.inside && S.sep.dot(CL.n) < 0) { n.copy(S.sep).normalize(); depth = R + CL.d; } else if (CL.d > 1e-4) S.sep.copy(CL.n); S.inside = ins && CL.d < .3;
-    if (depth <= 0 || !(s > .05 && t > .05)) { if (CL.d > R + .05) S.on = false; return; } if (S.on && this.time - S.last > .08) Snd.roce(A.vt.distanceTo(B.vt), CL.a);
+    if (depth <= 0 || !(s > .05 && t > .05)) { if (CL.d > R + .05) S.on = false; return; }
     A.vel(s, this.va); B.vel(t, this.vb); const rel = this.d.subVectors(this.va, this.vb), vn = rel.dot(n), sp = rel.length();
-    if (vn < 0) { const j = -(1.32) * vn / (A.inv(s) * (input.half ? .5 : 1) + B.inv(t)); A.impulse(s, _a.copy(n).multiplyScalar(j)); B.impulse(t, _a.copy(n).multiplyScalar(-j)); }
+    const wood=A.id==='garrote'||B.id==='garrote'
+    const slide=Math.sqrt(Math.max(0,sp*sp-vn*vn))
+    if(S.on&&this.time-S.last>.08)Snd.roce(slide,CL.a,wood)
+    if(vn<0){
+      // La masa efectiva tiene que coincidir con la que usa impulse, incluso a media espada.
+      const mass=1/(A.inv(s)+B.inv(t))
+      const rebound=wood?.16:lerp(.21,.32,Math.min(1,-vn/5))
+      const j=-(1+rebound)*vn*mass
+      const drag=Math.min(mass,(wood?.32:input.half?.19:.115)*j/Math.max(.00001,slide))
+      const J=_a.copy(n).multiplyScalar(j+vn*drag).addScaledVector(rel,-drag)
+      A.impulse(s,J);A.vibrar(s,J)
+      J.negate();B.impulse(t,J);B.vibrar(t,J)
+    }
     A.shift(s, _a.copy(n).multiplyScalar(Math.min(depth, .08) * .5)); B.shift(t, _a.copy(n).multiplyScalar(-Math.min(depth, .08) * .5));
     if (!S.on && this.time - S.last > .12 && sp > 1.6) {
-      S.on = true; S.last = this.time; Snd.clang(sp, A.id === 'garrote' || B.id === 'garrote', CL.a); Haptic(sp * 12, .5); if (sp > 4 && A.id !== 'garrote' && B.id !== 'garrote') FX.spark(CL.a, Math.min(16, sp * 1.2 | 0)); pl.temblor(Math.min(.3, sp * .02));
-      if (en.st === 'golpe' && !en.struck) { en.struck = true; en.set('recobra'); en.weak[9] = en.weak[16] = .8; en.next = Math.max(en.next, .9); Game.parada(sp, A.vt.length()); Mundo.vitorea(.35, 0); Snd.cheer(.3); Game.stop = .05; }
+      S.on = true; S.last = this.time; const impact=clamp(Math.max(0,-vn)+.22*slide,.4,sp)
+      Grab.cruce(CL.a,impact,en.st==='golpe'&&!en.struck,wood,s,t)
+      Snd.clang(impact,wood,CL.a,s,t,A.L,B.L)
+      Haptic(impact*12,clamp(impact*.065,.09,.85))
+      if(!wood&&impact>4)FX.spark(CL.a,Math.min(12,impact|0),rel,n)
+      pl.temblor(Math.min(.26,impact*.02))
+      if (en.st === 'golpe' && !en.struck) { en.struck = true; en.set('recobra')
+        // Una parada sobre el débil de su espada abre más la guardia.
+        en.apertura=clamp(.16+.14*t+.12*(1-s)+.08*(en.tired||0)-.10*en.skill,.12,.43)
+        en.combo=false;en.react=undefined
+        en.weak[9] = en.weak[16] = .8; en.next = Math.max(en.next, .9); Game.parada(sp, A.vt.length()); Mundo.vitorea(.35, 0); Snd.cheer(.3); Game.stop = .05; }
       else if (en.st === 'para' && sp > 5) say('Te la paró', .8);
     }
   },
@@ -113,8 +142,8 @@ const Combat = {
       if (vn < 0) { const j = -1.1 * vn / B.inv(s); B.impulse(s, _a.copy(n).multiplyScalar(j)); } B.shift(s, _a.copy(n).multiplyScalar((R - CL.d) * .5)); return true;
     };
     for (const [z, a, b, R] of tgt) if (test(z, a, b, R)) return;
-    const hip = V(pl.x, .92, pl.zz), ch = V(e.x, e.y - .26, e.z), mid = hip.clone().lerp(ch, .42); if (test('pecho', mid, ch, .19) || test('vientre', hip, mid, .18)) return;
-    const sh = V().copy(e).addScaledVector(pl.right, .2); sh.y -= .27; if (test('brazoD', sh, pl.blade.h, .05)) return; if (input.half || pl.blade.w.two) { const sl = V().copy(e).addScaledVector(pl.right, -.2); sl.y -= .27; if (test('brazoI', sl, pl.blade.point(input.half ? .5 : 0, V()), .05)) return; }
+    const hip = pl.pa[0], ch = pl.pa[1], mid = hip.clone().lerp(ch, .42); if (test('pecho', mid, ch, .19) || test('vientre', hip, mid, .18)) return;
+    const sh = V().copy(e).addScaledVector(pl.right, .2); sh.y -= .27; if (test('brazoD', sh, pl.blade.h, .05)) return; if (input.half || pl.blade.w.two || input.two) { const sl = V().copy(e).addScaledVector(pl.right, -.2); sl.y -= .27; if (test('brazoI', sl, pl.blade.point(input.half ? .5 : pl.blade.apoyoIzquierdo()/pl.blade.L, V()), .05)) return; }
     for (const s of [-1, 1]) { const u = V(pl.x, .85, pl.zz).addScaledVector(pl.right, s * .11); if (test(s > 0 ? 'piernaD' : 'piernaI', u, V(u.x, .1, u.z), .08)) return; }
   }
 };

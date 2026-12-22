@@ -1,0 +1,303 @@
+{
+  "name": "Guarnición de la espada de Liza",
+  "source": "Forma, escala y anclajes de la espada de Liza en c-cuerpo.js. Si hay discrepancia prevalecen estas cotas.",
+  "units": "metres",
+  "axis": "Z",
+  "root": "LIZA",
+  "origin_height": 0.12,
+  "tolerance": 0.00035,
+  "conventions": {
+    "root_space": "Z up along blade. X crossguard. Y thickness. Rotation to game (x,z,-y). Player hand origin [0,0,0].",
+    "angles": "degrees from X toward Y",
+    "symmetry": "both faces ±Y detailed, left and right quillons mirrored"
+  },
+  "bounds": {
+    "min": [
+      -0.096,
+      -0.016,
+      -0.116
+    ],
+    "max": [
+      0.096,
+      0.016,
+      0.098
+    ]
+  },
+  "stations": {
+    "bottom": -0.115,
+    "disc": -0.089,
+    "leatherBottom": -0.066,
+    "leatherTop": 0.068,
+    "guard": 0.078,
+    "blade": 0.072
+  },
+  "parts": {
+    "10_pomo": {
+      "what": "Pommel, forged wheel with inset brass rosette on each face, peened button, dark incised ring",
+      "envelope": {
+        "min": [
+          -0.027,
+          -0.015,
+          -0.116
+        ],
+        "max": [
+          0.027,
+          0.015,
+          -0.066
+        ],
+        "r_max": 0.03
+      },
+      "material": "steel, brass, dark",
+      "attaches_to": [
+        "20_puno"
+      ],
+      "items": [
+        {
+          "id": "wheel",
+          "axis": "Y",
+          "z_center": -0.089,
+          "r": 0.026,
+          "half_thickness": 0.0105,
+          "clip_flat_top": -0.066,
+          "bevel": 0.0025,
+          "note": "flat truncated top for seating leather"
+        },
+        {
+          "id": "roundels",
+          "centersY": [
+            -0.0105,
+            0.0105
+          ],
+          "r": 0.014,
+          "depth": 0.002,
+          "brass_border": 0.001,
+          "petals": 8,
+          "relief": 0.00065,
+          "center_boss_r": 0.004,
+          "center_boss_height": 0.0015
+        },
+        {
+          "id": "incision",
+          "r": 0.018,
+          "thickness": 0.0006,
+          "seat_Y": 0.0105,
+          "note": "center of dark torus, diameter .0006 both faces at z=-.089; flat faces y=±.0105 here."
+        }
+      ]
+    },
+    "20_puno": {
+      "what": "Tapered oval dark oxblood grip with wrapped leather, diagonal wound seam and narrow wire ferrules",
+      "envelope": {
+        "min": [
+          -0.016,
+          -0.014,
+          -0.066
+        ],
+        "max": [
+          0.016,
+          0.014,
+          0.068
+        ],
+        "r_max": 0.016
+      },
+      "attaches_to": [
+        "10_pomo",
+        "30_cruz"
+      ],
+      "material": "leather, dark, brass",
+      "items": [
+        {
+          "id": "grip",
+          "z": [
+            -0.066,
+            0.068
+          ],
+          "rx": [
+            0.014,
+            0.013
+          ],
+          "ry": [
+            0.0115,
+            0.0105
+          ],
+          "note": "flat ends"
+        },
+        {
+          "id": "seam",
+          "z": [
+            -0.058,
+            0.06
+          ],
+          "wire_radius": 0.00072,
+          "embedded": 0.00038,
+          "turns": 14,
+          "pitch_variation": 0.0018,
+          "height_variation": 0.00026,
+          "pressure_max": 0.00026,
+          "note": "introduce smooth asymmetric winding pitch variation and relief compression, taper to zero variation near both ends, bury seam visibly into leather"
+        },
+        {
+          "id": "ferrules",
+          "z": [
+            [
+              -0.066,
+              -0.059
+            ],
+            [
+              0.061,
+              0.068
+            ]
+          ],
+          "rx": [
+            0.015,
+            0.014
+          ],
+          "ry": [
+            0.0125,
+            0.0115
+          ],
+          "wire_turns": 3,
+          "wire_radius": 0.00055,
+          "embedded": 0.00032,
+          "wire_z": [
+            -0.0645,
+            -0.0625,
+            -0.0605,
+            0.0625,
+            0.0645,
+            0.0665
+          ]
+        }
+      ]
+    },
+    "30_cruz": {
+      "what": "Forged crossguard, tapered ridged symmetric quillons with faceted tips, small asymmetric hammer marks, diamond escutcheon on both faces",
+      "envelope": {
+        "min": [
+          -0.096,
+          -0.016,
+          0.068
+        ],
+        "max": [
+          0.096,
+          0.016,
+          0.098
+        ],
+        "r_max": 0.097
+      },
+      "attaches_to": [
+        "20_puno"
+      ],
+      "material": "steel, brass, dark",
+      "items": [
+        {
+          "id": "core",
+          "z": [
+            0.068,
+            0.092
+          ],
+          "x_half": 0.018,
+          "y_half": 0.012,
+          "bevel": 0.0013,
+          "note": "flat base, blade is embedded from z .072"
+        },
+        {
+          "id": "quillons",
+          "count": 2,
+          "stations_x_z_halfY_halfZ": [
+            [
+              0.015,
+              0.078,
+              0.01,
+              0.008
+            ],
+            [
+              0.032,
+              0.078,
+              0.008,
+              0.006
+            ],
+            [
+              0.068,
+              0.08,
+              0.006,
+              0.005
+            ],
+            [
+              0.084,
+              0.083,
+              0.006,
+              0.005
+            ],
+            [
+              0.091,
+              0.085,
+              0.008,
+              0.009
+            ],
+            [
+              0.095,
+              0.086,
+              0.007,
+              0.007
+            ]
+          ],
+          "bevel": 0.0007
+        },
+        {
+          "id": "inlay",
+          "z_center": 0.08,
+          "y_faces": [
+            -0.012,
+            0.012
+          ],
+          "width": 0.016,
+          "height": 0.016,
+          "relief": 0.0014,
+          "pin_radius": 0.0025,
+          "pin_height": 0.0014
+        }
+      ]
+    }
+  },
+  "materials": {
+    "leather": {
+      "base": "#572d1b",
+      "metallic": 0,
+      "rough": 0.56,
+      "wear": "#b98554",
+      "wear_amount": 0.28,
+      "grime": 0.77,
+      "scale": 290,
+      "edge": 0.0003,
+      "crevice": 0.005
+    },
+    "steel_bare": {
+      "base": "#b2b5b3",
+      "rough": 0.298,
+      "wear": "#cdcfcb",
+      "wear_amount": 0.39,
+      "grime": 0.58,
+      "scale": 115,
+      "edge": 0.00036,
+      "crevice": 0.007
+    },
+    "brass": {
+      "base": "#926633",
+      "rough": 0.37,
+      "wear": "#c99345",
+      "wear_amount": 0.47,
+      "grime": 0.8,
+      "scale": 330,
+      "edge": 0.00029,
+      "crevice": 0.003
+    }
+  },
+  "interfaces": {
+    "pommel_grip": "10 capped at -.066; 20 flat ferrule sits on it. Ferrule wider on purpose, flat central support.",
+    "grip_guard": "20 capped at .068; 30 seats on it.",
+    "blade": "Game adds blade from z=.072, x=±.026, y=±.0052. Hidden tang. No extra blade.",
+    "variants": "Runtime offsets 10 down and extends 20 on two-handed swords. Same root. No other motion."
+  },
+  "version": "4. Cuero con presión de la mano y variación del arrollado. Se conservan cotas, uniones y número de vueltas."
+}

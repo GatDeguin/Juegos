@@ -1,0 +1,12 @@
+__pycache__/
+.render.lock/
+blender_path.txt
+farm/
+logs/
+parts/05_standin.py
+out/*
+!out/Guarnicion-Liza.blend
+previews/*
+!previews/final/
+review/blind/
+*.blend1

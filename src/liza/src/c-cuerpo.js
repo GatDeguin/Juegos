@@ -1,40 +1,125 @@
 /* ---------- Modelos de armas: empuñadura en el origen, hoja hacia +Y, filo hacia ±X ---------- */
 function bladeGeo(y0, y1, prof, th) { // prof: [t, xFilo, xLomo]
   const v = [], idx = [];
-  prof.forEach(([t, a, b]) => { const y = lerp(y0, y1, t), m = (a + b) / 2, k = th * clamp((a - b) / .035, .06, 1); v.push(a, y, 0, m, y, k, b, y, 0, m, y, -k); });
-  for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < 4; j++) { const p = i * 4 + j, q = i * 4 + (j + 1) % 4, r = p + 4, s = q + 4; idx.push(p, r, q, q, r, s); }
+  // Sección biselada y canal vaciado que se desvanece al acercarse a la punta.
+  // Secciones intermedias para la flexión transversal, sin cambiar los biseles.
+  prof=prof.flatMap((p,i)=>{
+    if(!i)return [p]
+    const a=prof[i-1], steps=Math.ceil((p[0]-a[0])*12)
+    return Array.from({length:steps},(_,k)=>p.map((x,j)=>lerp(a[j],x,(k+1)/steps)))
+  })
+  const section=[[1,0],[.91,.34],[.27,1],[.18,.78],[0,.67],[-.18,.78],[-.27,1],[-.91,.34]]
+  const stride=section.length*2
+  for(const [t,a,b] of prof){
+    const y=lerp(y0,y1,t), m=(a+b)*.5, k=th*clamp((a-b)/.035,.06,1)
+    const end=smooth((t-.48)/.29)
+    for(const sign of [1,-1]) for(const [x,z] of section)
+      v.push(m+sign*x*(a-b)*.5,y,sign*k*lerp(z,1-Math.abs(x),end))
+  }
+  for(let i=0;i<prof.length-1;i++) for(let j=0;j<stride;j++){
+    const p=i*stride+j,q=i*stride+(j+1)%stride
+    idx.push(p,p+stride,q,q,p+stride,q+stride)
+  }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(v.flatMap((_, i) => i % 3 ? [] : [v[i] * 6, v[i + 1] * 2]), 2)); g.setIndex(idx); const n = g.toNonIndexed(); n.computeVertexNormals(); return n;
 }
+// Los ejes ya se convirtieron al exportar desde Blender. Una misma guarnición
+// se ajusta al ancho de la guarda y a la longitud real de cada empuñadura.
+const forjadas=new Map()
+function vestirEspada(group,id,two){
+  const pack=Pack.bin.forja
+  const span=two ? .25 : id==='bracamarte' ? .13 : .19
+  const delta=two ? .112 : 0, key=span+'-'+delta
+  if(!forjadas.has(key)){
+    const byMaterial=new Map()
+    for(const item of pack.h.groups){
+      const geom=new THREE.BufferGeometry(),p=Float32Array.from(Pack.arr(pack,item.p),v=>v/pack.h.scale)
+      const n=Float32Array.from(Pack.arr(pack,item.n),v=>v/32767)
+      geom.setAttribute('position',new THREE.BufferAttribute(p,3))
+      geom.setAttribute('normal',new THREE.BufferAttribute(n,3))
+      // Una vuelta exacta del mapa en el cuero oval. M.puno multiplica UV por 3.
+      const period=1/3
+      const uv=new Float32Array(p.length/3*2)
+      for(let i=0;i<p.length/3;i++){
+        const x=p[3*i],y=p[3*i+1],z=p[3*i+2]
+        uv[i*2]=item.material==='leather' ? Math.atan2(z*1.22,x)*period/(2*Math.PI) : x
+        uv[i*2+1]=item.material==='leather' ? (y-.068)*(1+delta/.134)*period/(Math.PI*.026) : y
+      }
+      geom.setAttribute('uv',new THREE.BufferAttribute(uv,2))
+      geom.setIndex(new THREE.BufferAttribute(Pack.arr(pack,item.i),1))
+      if(item.material==='leather'){
+        const expanded=geom.toNonIndexed(),a=expanded.getAttribute('uv')
+        for(let i=0;i<a.count;i+=3){
+          const u=[a.getX(i),a.getX(i+1),a.getX(i+2)]
+          if(Math.max(...u)-Math.min(...u)>period/2)u.forEach((v,k)=>{if(v<0)a.setX(i+k,v+period)})
+        }
+        geom.copy(expanded)
+        geom.setIndex(Array.from({length:a.count},(_,i)=>i))
+      }
+      if(item.section==='10_pomo')geom.translate(0,-delta,0)
+      if(item.section==='20_puno' && delta)geom.translate(0,-.068,0).scale(1,1+delta/.134,1).translate(0,.068,0)
+      if(item.section==='30_cruz')geom.scale(span/.19,1,1)
+      if(!byMaterial.has(item.material)) byMaterial.set(item.material,[])
+      byMaterial.get(item.material).push(geom)
+    }
+    forjadas.set(key,[...byMaterial].map(([mat,geos])=>{
+      const g=THREE.mergeGeometries(geos)
+      g.userData.forja=true
+      return [g,mat]
+    }))
+  }
+  for(const [geo,mat] of forjadas.get(key)) group.add(mesh(geo,mat==='leather'?M.puno:mat==='steel2'?M.aceroForjado:M[mat]))
+}
 function buildWeapon(id) {
-  const w = WEAPONS[id], g = new THREE.Group(), L = w.len, uS = { value: 0 }, metal = pbr({ tipo: 'acero', metal: 1, tono: id === 'mellada' ? 0xa79c8e : 0xd6dade, env: 1.35, doble: true, oxido: id === 'mellada' ? .55 : .1, key: 'hoja' + (id === 'mellada'), un: { uSg: uS }, frag: f => f.replace('uniform float uT,uMoja;', 'uniform float uT,uMoja,uSg;').replace('float moj=', `{float h=vR.y;float e=fb(vR*vec3(90.,26.,90.));float s=smoothstep(1.-uSg*1.05,1.12-uSg*.8,e*.75+smoothstep(.25,.9,h)*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.006,.005),s*step(.01,uSg));gRug=mix(gRug,.24,s);}
+  const w = WEAPONS[id], g = new THREE.Group(), L = w.len, uS = { value: 0 }, flex={value:0}, metal = pbr({ tipo: 'acero', metal: 1, tono: id === 'mellada' ? 0xa79c8e : 0xd6dade, env: 1.56, doble: true, oxido: id === 'mellada' ? .55 : .1, key: 'hoja' + (id === 'mellada'), un: { uSg: uS, uFlex:flex, uLargo:{value:L} },
+    vert: v=>v.replace('#include <common>', '#include <common>\nuniform float uFlex,uLargo;')
+      .replace('vR=position;', 'float qFlex=clamp((position.y-.072)/(uLargo-.072),0.,1.); transformed.z+=uFlex*sin(qFlex*3.14159265); vR=position;'),
+    frag: f => f.replace('uniform float uT,uMoja;', 'uniform float uT,uMoja,uSg;').replace('float moj=', `{float h=vR.y;float e=fb(vR*vec3(90.,26.,90.));float s=smoothstep(1.-uSg*1.05,1.12-uSg*.8,e*.75+smoothstep(.25,.9,h)*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.006,.005),s*step(.01,uSg));gRug=mix(gRug,.24,s);}
  diffuseColor.rgb*=.86+.14*n3(vR*vec3(700.,60.,700.));gRug*=${id === 'mellada' ? '1.25' : '.72'};
- float moj=`).replace('metalnessFactor=metalness;', 'metalnessFactor=metalness;') }); g.userData.sangre = uS; g.userData.metal = metal;
+ float moj=`).replace('#include <opaque_fragment>',`
+    // El bisel captura una franja de cielo bajo iluminación difusa.
+    float borde=smoothstep(.12,.54,abs(vRn.x));
+    float fr=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+    outgoingLight+=vec3(.66,.79,1.)*(.02+.105*uMoja)*borde*(.3+fr);
+    #include <opaque_fragment>`) }); g.userData.flex=flex; g.userData.sangre = uS; g.userData.metal = metal;
   const grip = (l, y = 0) => { const q = mesh(new THREE.CylinderGeometry(.0135, .0155, l, 10), M.leather, 0, y, 0); q.scale.z = .8; g.add(q); };
   if (id === 'garrote') { g.add(lathe([[0, -.12], [.02, -.115], [.016, .1], [.022, .35], [.036, L * .8], [.04, L * .95], [.028, L], [0, L]], M.wood, 9)); for (let i = 0; i < 7; i++) { const a = i * 2.4, n = mesh(new THREE.ConeGeometry(.007, .03, 5), M.dark, Math.cos(a) * .044, L * .72 + i * .025, Math.sin(a) * .044); n.rotation.set(Math.sin(a) * 1.57, 0, -Math.cos(a) * 1.57); g.add(n); } }
-  else if (id === 'maza') { const q = Mundo.modelo('maza').children[0]; const b = q.geometry.clone(); b.computeBoundingBox(); const bb = b.boundingBox, s = V().subVectors(bb.max, bb.min), ax = s.y >= s.x && s.y >= s.z ? 1 : s.x > s.z ? 0 : 2, m = new THREE.Matrix4(); if (ax === 0) m.makeRotationZ(Math.PI / 2); if (ax === 2) m.makeRotationX(-Math.PI / 2); b.applyMatrix4(m); b.computeBoundingBox(); const c = b.boundingBox, k = (L + .17) / (c.max.y - c.min.y), cx = (c.max.x + c.min.x) / 2, cz = (c.max.z + c.min.z) / 2; b.translate(-cx, -c.min.y, -cz); b.scale(k, k, k); const wide = y => { const p = b.attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < .06) w = Math.max(w, Math.hypot(p.getX(i), p.getZ(i))); return w; }; if (wide(.08) > wide(L + .08)) b.rotateX(Math.PI).translate(0, L + .17, 0); b.translate(0, -.17, 0); g.add(mesh(b, q.material)); }
+  else if (id === 'maza') { const q = Mundo.modelo('maza').children[0]; const b = q.geometry.clone(); b.computeBoundingBox(); const bb = b.boundingBox, s = V().subVectors(bb.max, bb.min), ax = s.y >= s.x && s.y >= s.z ? 1 : s.x > s.z ? 0 : 2, m = new THREE.Matrix4(); if (ax === 0) m.makeRotationZ(Math.PI / 2); if (ax === 2) m.makeRotationX(-Math.PI / 2); b.applyMatrix4(m); b.computeBoundingBox(); const c = b.boundingBox, k = (L + .17) / (c.max.y - c.min.y), cx = (c.max.x + c.min.x) / 2, cz = (c.max.z + c.min.z) / 2; b.translate(-cx, -c.min.y, -cz); b.scale(k, k, k); const wide = y => { const p = b.attributes.position; let w = 0; for (let i = 0; i < p.count; i++) if (Math.abs(p.getY(i) - y) < .06) w = Math.max(w, Math.hypot(p.getX(i), p.getZ(i))); return w; }; if (wide(.08) > wide(L + .08)) b.rotateX(Math.PI).translate(0, L + .17, 0); b.translate(0, -.17, 0); q.material.envMapIntensity=1.55
+    g.add(mesh(b, q.material)); }
   else {
-    const two = w.two, gl = two ? .25 : .138, gy = .072;
-    grip(gl, gy - gl / 2); const gw = (two ? .25 : id === 'bracamarte' ? .13 : .19) / 2, gp = []; for (let i = 0; i <= 24; i++) { const t = i / 12 - 1, a = Math.abs(t); gp.push([i === 0 || i === 24 ? 0 : lerp(.0078, .0050, Math.min(1, a * 1.25)) + .0042 * smooth((a - .82) / .12) - .003 * smooth((a - .965) / .035), t * gw]); } const guard = lathe(gp, M.steel, 14); guard.position.set(0, gy + .006, 0); guard.rotation.z = Math.PI / 2; guard.scale.z = 1.35; g.add(guard, box(.017, .016, .017, M.steel, 0, gy + .006, 0));
-    const pmt = two ? M.brass : M.steel, pm = lathe([[0, -.0125], [.013, -.0125], [.0145, -.0098], [.0235, -.0078], [.0262, -.003], [.0262, .003], [.0235, .0078], [.0145, .0098], [.013, .0125], [0, .0125]], pmt, 30); pm.position.set(0, gy - gl - .018, 0); pm.rotation.x = Math.PI / 2; g.add(pm); for (let i = 0; i < 9; i++) { const w = mesh(new THREE.TorusGeometry(.0152, .0011, 5, 18), M.leather, 0, gy - .012 - i * (gl - .02) / 9, 0); w.rotation.x = Math.PI / 2 + .12; w.scale.y = .84; g.add(w); }
+    const two=w.two,gy=.072
+    vestirEspada(g,id,two)
     let pr = two ? [[0, .024, -.024], [.8, .013, -.013], [.95, .008, -.008], [1, .0008, -.0008]] : [[0, .026, -.026], [.75, .017, -.017], [.92, .011, -.011], [1, .0008, -.0008]];
     if (id === 'bracamarte') pr = [[0, .02, -.016], [.4, .024, -.016], [.72, .034, -.015], [.86, .036, -.016], [.95, .026, -.02], [1, -.018, -.0195]];
     if (id === 'mellada') { pr = []; const nk = { 7: 1, 13: -1, 15: 1, 21: -1, 27: 1 }; for (let i = 0; i <= 30; i++) { const t = i / 31.5, k = lerp(.026, .015, t), c = nk[i]; if (c) { pr.push([t - .006, k, -k], [t, k - (c > 0 ? .007 : 0), -k + (c < 0 ? .006 : 0)], [t + .006, k, -k]); } else pr.push([t, k, -k]); } pr.push([1, .001, -.001]); metal.color.set(0xa99c8c); metal.roughness = .55; }
     g.add(mesh(bladeGeo(gy, L, pr, .0052), metal));
-    if (id !== 'mellada') { const f = box(.0075, (L - gy) * .55, .0108, M.dark, 0, gy + (L - gy) * .28, 0); g.add(f); }
   }
   return g;
 }
 
 /* ---------- Hoja física: dos masas (mano y punta) unidas ---------- */
 class Blade {
-  constructor(id, o = {}) { this.id = id; this.w = WEAPONS[id]; this.L = this.w.len; this.h = o.h || V(); this.t = o.t || V(0, this.L, 0); this.vh = o.vh || V(); this.vt = o.vt || V(); this.mh = o.mh || 2.2; this.mt = this.w.mass; this.edge = V(1, 0, 0); this.model = buildWeapon(id); this.bloody = 0; }
+  constructor(id, o = {}) { this.id = id; this.w = WEAPONS[id]; this.L = this.w.len; this.h = o.h || V(); this.t = o.t || V(0, this.L, 0); this.vh = o.vh || V(); this.vt = o.vt || V(); this.mh = o.mh || 2.2; this.mt = this.w.mass; this.edge = V(1, 0, 0); this.model = buildWeapon(id); this.bloody = 0; this.flex=0;this.flexV=0; }
+  apoyoIzquierdo() { return this.w.two ? -.135 : -.089 }
   point(s, out) { return out.copy(this.h).lerp(this.t, s); }
   vel(s, out) { return out.copy(this.vh).lerp(this.vt, s); }
   inv(s) { return (1 - s) * (1 - s) / this.mh + s * s / this.mt; }
   impulse(s, J) { this.vh.addScaledVector(J, (1 - s) / this.mh); this.vt.addScaledVector(J, s / this.mt); }
   shift(s, d) { this.h.addScaledVector(d, (1 - s) * .5); this.t.addScaledVector(d, s); }
   dir(out) { return out.copy(this.t).sub(this.h).normalize(); }
+  vibrar(s,J) {
+    if(this.id==='maza'||this.id==='garrote')return
+    const normal=_e.crossVectors(this.edge,this.dir(_d))
+    this.flexV=clamp(this.flexV+J.dot(normal)*Math.sin(Math.PI*s)*.27,-1,1)
+  }
   integrate(dt) {
+    if(this.flexV||this.flex){
+      // Oscilador amortiguado, solución exacta entre dos subpasos.
+      const w=105/this.L, decay=Math.exp(-15*dt), c=Math.cos(w*dt), s=Math.sin(w*dt)
+      const x=this.flex, v=this.flexV+15*x
+      this.flex=decay*(x*c+v*s/w)
+      this.flexV=decay*(v*c-x*w*s)-15*this.flex
+      if(Math.abs(this.flex)<1e-5&&Math.abs(this.flexV)<.001)this.flex=this.flexV=0
+    }
     this.h.addScaledVector(this.vh, dt); this.t.addScaledVector(this.vt, dt);
     const d = _a.copy(this.t).sub(this.h), l = d.length() || 1e-6; d.multiplyScalar(1 / l); const wh = 1 / this.mh, wt = 1 / this.mt, k = (l - this.L) / (wh + wt);
     this.h.addScaledVector(d, k * wh); this.t.addScaledVector(d, -k * wt);
@@ -46,7 +131,7 @@ class Blade {
     if (sp < 2.2) v.copy(fwd).addScaledVector(d, -fwd.dot(d)); if (v.lengthSq() < 1e-6) return; v.normalize(); if (v.dot(this.edge) < 0 && this.id !== 'bracamarte') v.negate();
     this.edge.lerp(v, 1 - Math.exp(-(sp < 2.2 ? 5 : 16) * dt)); this.edge.addScaledVector(d, -this.edge.dot(d)); if (this.edge.lengthSq() < 1e-4) this.edge.copy(v); this.edge.normalize();
   }
-  draw() { const y = this.dir(_a), x = _b.copy(this.edge).addScaledVector(y, -this.edge.dot(y)).normalize(), z = _c.crossVectors(x, y); _m.makeBasis(x, y, z); this.model.quaternion.setFromRotationMatrix(_m); this.model.position.copy(this.h); }
+  draw() { this.model.userData.flex.value=this.flex; const y = this.dir(_a), x = _b.copy(this.edge).addScaledVector(y, -this.edge.dot(y)).normalize(), z = _c.crossVectors(x, y); _m.makeBasis(x, y, z); this.model.quaternion.setFromRotationMatrix(_m); this.model.position.copy(this.h); }
   stain(k) { if (!Opc.sangre) return; this.bloody = Math.min(1, this.bloody + k); this.model.userData.sangre.value = this.bloody; }
 }
 const _a = V(), _b = V(), _c = V(), _d = V(), _e = V(), _f = V(), _g = V(), _h = V(), _m = new THREE.Matrix4(), _col = new THREE.Color();

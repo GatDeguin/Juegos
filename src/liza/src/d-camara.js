@@ -12,17 +12,26 @@ const ver=(im,ts,cara)=>{const r=H.detectForVideo(im,ts);let f=null;if(cara&&F){
 const Cam = {
   mode: null, video: $('#vid'), ready: false, lefty: false, seen: false, lost: 9, half: 0, two: false, n: 0, fps: 0,
   raw: { u: .5, v: .5, s: 1, d: V(0, 1, 0), fu: .5, fv: .4, fs: .2, face: false }, cal: null, vel: V(),
-  async open() {
+  epoch:0,
+  async open(epoch=this.epoch) {
     if (this.video.srcObject) return;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('El navegador no da acceso a la cámara desde esta página. Descargá el archivo y abrilo en Chrome, Edge o Firefox.');
-    try { this.video.srcObject = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 15 }, facingMode: 'user' } }); }
+    let stream
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 60, min: 15 }, facingMode: 'user' } }); }
     catch (e) { throw new Error(e.name === 'NotAllowedError' ? 'La cámara está bloqueada. Permitila desde el ícono de cámara en la barra de direcciones y volvé a intentar.' : e.name === 'NotFoundError' || e.name === 'OverconstrainedError' ? 'No encontré ninguna cámara conectada.' : e.name === 'NotReadableError' ? 'Otra aplicación está usando la cámara. Cerrala y volvé a intentar.' : 'No se pudo abrir la cámara: ' + e.message); }
-    await this.video.play();
+    if(epoch!==this.epoch){stream.getTracks().forEach(t=>t.stop());return}
+    this.video.srcObject=stream
+    try {await this.video.play()}catch(e){
+      stream.getTracks().forEach(t=>t.stop())
+      if(this.video.srcObject===stream)this.video.srcObject=null
+      if(epoch===this.epoch)throw e
+    }
   },
   async start(mode, status) {
-    this.mode = mode; this.cal = null; this.ready = false; this.tv = 0; this.lost = 9; this.seen = false; this.busy = false; this.reset(); status('Abriendo la cámara…'); await this.open();
-    if (mode === 'mano' && !this.wk && !this.hands) { status(LIZA_OFFLINE ? 'Preparando el rastreador de manos…' : 'Descargando el rastreador de manos (la primera vez son unos 22 MB)…'); await this.motor(); }
-    this.ready = true;
+    this.stop();const id=this.epoch
+    this.mode = mode; this.cal = null; this.ready = false; this.tv = 0; this.lost = 9; this.seen = false; this.busy = false; this.reset(); status('Abriendo la cámara…'); await this.open(id);if(id!==this.epoch)return;
+    if (mode === 'mano' && !this.wk && !this.hands) { status(LIZA_OFFLINE ? 'Preparando el rastreador de manos…' : 'Descargando el rastreador de manos (la primera vez son unos 22 MB)…'); await (this.preparando??=this.motor().finally(()=>{this.preparando=null})); }
+    if(id===this.epoch)this.ready=true;
   },
   async rutas() {
     const urls = {}, types = { js: 'text/javascript', loader: 'text/javascript', wasm: 'application/wasm' };
@@ -41,27 +50,52 @@ const Cam = {
   async motor() {
     const assets = await this.rutas();
     try {
-      if (typeof OffscreenCanvas === 'undefined' || !window.Worker || Opc.sinHilo) throw 0; const src = RASTREO + `onmessage=async e=>{const m=e.data;if(m.c){try{await ini(m.c);postMessage({ok:1})}catch(x){postMessage({err:String(x&&x.message||x)})}}else{let r=null;try{r=ver(m.b,m.ts,m.cara)}catch(x){}m.b.close();postMessage({r,t:m.t})}}`;
+      if (typeof OffscreenCanvas === 'undefined' || !window.Worker || Opc.sinHilo) throw 0; const src = RASTREO + `onmessage=async e=>{const m=e.data;if(m.c){try{await ini(m.c);postMessage({ok:1})}catch(x){postMessage({err:String(x&&x.message||x)})}}else{let r=null;try{r=ver(m.b,m.ts,m.cara)}catch(x){}m.b.close();postMessage({r,t:m.t,epoch:m.epoch})}}`;
       const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); await new Promise((ok, no) => { const to = setTimeout(() => no('tiempo'), 90000); w.onerror = e => { clearTimeout(to); no(e.message || 'hilo bloqueado'); }; w.onmessage = e => { clearTimeout(to); e.data.ok ? ok() : no(e.data.err); }; w.postMessage({ c: assets }); });
-      w.onmessage = e => { this.busy = false; if (e.data.r) this.llega(e.data.r, e.data.t); else this.pierde(performance.now()); }; w.onerror = () => { this.busy = false; }; this.wk = w; this.hilo = 'aparte';
+      w.onmessage = e => { if(e.data.epoch!==this.epoch||!this.ready)return; this.busy = false; if (e.data.r) this.llega(e.data.r, e.data.t); else this.pierde(performance.now()); }; w.onerror = () => { this.busy = false; }; this.wk = w; this.hilo = 'aparte';
     } catch (e) { this.err = String(e); try { const m = await (new Function('return (async()=>{' + RASTREO + 'return{ini,ver}})()'))(); await m.ini(assets); this.hands = m; this.hilo = 'principal'; } catch (x) { throw new Error(LIZA_OFFLINE ? 'No se pudo iniciar el rastreador de manos: ' + (x.message || x) : 'No se pudo descargar el rastreador de manos. Revisá la conexión, usá la versión sin conexión, o elegí el modo «Un objeto».'); } }
   },
-  stop() { const s = this.video.srcObject; if (s) s.getTracks().forEach(t => t.stop()); this.video.srcObject = null; this.ready = false; this.mode = null; },
+  stop() {
+    this.epoch++;clearTimeout(this.retry);this.rec=false;this.busy=false
+    this.seen=false;this.tv=this.pt=0;this.vt=-1;this.lost=9;this.vac=true
+    this.raw.face=false;this.dots=null;this.blob=null;this.half=0;this.two=this.isHalf=false
+    this.vel.set(0,0,0)
+    const s = this.video.srcObject; if (s) s.getTracks().forEach(t => t.stop()); this.video.srcObject = null; this.ready = false; this.mode = null; },
   reset() { this.F = { u: new OneEuro(1.8, 5), v: new OneEuro(1.8, 5), s: new OneEuro(1.2, .02), x: new OneEuro(1.6, 2.5), y: new OneEuro(1.6, 2.5), z: new OneEuro(1.4, 1.6), fu: new OneEuro(1.2, 3), fv: new OneEuro(1.2, 3), fs: new OneEuro(1, 3) }; this.last = null; this.vel.set(0, 0, 0); },
   /* se llama en cada cuadro del juego; procesa sólo imágenes nuevas */
   poll(now) {
-    if (!this.ready || this.video.readyState < 2) return; const tk = this.video.srcObject && this.video.srcObject.getVideoTracks()[0]; if (tk && tk.readyState === 'ended' && !this.rec) { this.rec = true; this.ready = false; this.video.srcObject = null; const again = () => this.open().then(() => { this.ready = true; this.rec = false; this.reset(); }).catch(() => { if (this.mode) setTimeout(again, 1500); else this.rec = false; }); setTimeout(again, 600); return; }
+    if(!this.ready)return
+    const tk=this.video.srcObject?.getVideoTracks()[0]
+    if(tk?.readyState==='ended'&&!this.rec){
+      const id=++this.epoch
+      this.rec=true;this.ready=false;this.busy=false;this.seen=false;this.lost=9
+      this.vac=true;this.vel.set(0,0,0);this.video.srcObject=null
+      const again=async()=>{
+        if(id!==this.epoch)return
+        try{
+          await this.open(id)
+          if(id!==this.epoch)return
+          this.ready=true;this.rec=false;this.pt=this.tv=0;this.vt=-1;this.reset()
+        }catch{
+          if(id===this.epoch)this.retry=setTimeout(again,1600)
+        }
+      }
+      this.retry=setTimeout(again,550);return
+    }
     this.lost = this.tv ? (now - this.tv) / 1000 : 9; if (this.lost > Math.max(.5, 3 / (this.fps || 30)) && !this.vac) { this.vac = true; this.reset(); } this.seen = this.lost < Math.min(.9, Math.max(.24, 2.2 / (this.fps || 30)));
+    if(!this.seen){this.two=this.isHalf=false;this.half=0}
+    if(this.video.readyState<2)return
     const vt = this.video.currentTime; if (vt === this.vt) return; 
     if (this.mode === 'color') { this.vt = vt; const dt = clamp((now - (this.pt || now - 33)) / 1000, .008, .2); this.pt = now; this.n++; this.fps = lerp(this.fps || 30, 1 / dt, .1); this.lat = 8; if (this.doColor(dt)) { this.tv = now; this.vac = false; } return; }
-    if (this.wk) { if (this.busy) return; this.vt = vt; this.busy = true; this.ts = Math.max((this.ts || 0) + 1, Math.round(now)); const ts = this.ts, cara = this.n % 2 === 0; createImageBitmap(this.video, { resizeWidth: 480, resizeHeight: Math.round(480 * this.video.videoHeight / this.video.videoWidth) }).then(b => this.wk.postMessage({ b, ts, cara, t: now }, [b])).catch(() => { this.busy = false; }); }
+    if (this.wk) { if (this.busy) return; this.vt = vt; this.busy = true; this.ts = Math.max((this.ts || 0) + 1, Math.round(now)); const epoch=this.epoch,ts = this.ts, cara = this.n % 2 === 0; createImageBitmap(this.video, { resizeWidth: 480, resizeHeight: Math.round(480 * this.video.videoHeight / this.video.videoWidth) }).then(b=>{if(epoch!==this.epoch){b.close();return}this.wk.postMessage({b,ts,cara,t:now,epoch},[b])}).catch(()=>{if(epoch===this.epoch)this.busy=false}); }
     else { this.vt = vt; this.ts = Math.max((this.ts || 0) + 1, Math.round(now)); let r = null; try { r = this.hands.ver(this.video, this.ts, this.n % 3 === 0); } catch (e) { } if (r) this.llega(r, now); }
   },
   llega(r, t) { const now = performance.now(), dt = clamp((t - (this.pt || t - 33)) / 1000, .008, .2); this.pt = t; this.n++; this.lat = lerp(this.lat || 30, now - t, .15); this.fps = lerp(this.fps || 30, 1 / dt, .1); if (this.doHand(r, dt)) { this.tv = now; this.vac = false; } },
   pierde() { this.n++; },
   push(u, v, s, d, dt) {
     const F = this.F, R = this.raw, pu = R.u, pv = R.v; R.u = F.u.f(u, dt); R.v = F.v.f(v, dt); R.s = F.s.f(s, dt); R.d.set(F.x.f(d.x, dt), F.y.f(d.y, dt), F.z.f(d.z, dt)).normalize();
-    if (!this.vac) this.vel.lerp(_a.set((R.u - pu) / dt, (R.v - pv) / dt, 0), .6);
+    if(this.vac||dt>.14)this.vel.set(0,0,0)
+    else this.vel.lerp(_a.set((R.u-pu)/dt,(R.v-pv)/dt,0),1-Math.exp(-30*dt)).clampLength(0,2.1)
   },
   doHand(r, dt) {
     const W = this.video.videoWidth || 640, H = this.video.videoHeight || 480, asp = W / H, bw = this.wk ? 480 : W, bh = bw / asp;
@@ -112,17 +146,17 @@ const Cam = {
 const input = {
   mode: 'mouse', sens: 1, h: V(.16, -.28, .46), d: V(0, .8, .6), half: false, two: false, mx: .1, my: -.1, sx: .1, sy: -.1, lmb: false, rmb: false, keys: {}, mvx: 0, mvz: 0, lean: 0, duck: 0, adv: 0, swing: 0, th: 0, tt: 0, prev: V(), ok: true,
   update(dt) {
-    const K = this.keys, k = c => K[c] ? 1 : 0; this.mvx = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'); this.mvz = k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'); let lean = k('KeyE') - k('KeyQ'), duck = k('KeyC') + k('ShiftLeft'); this.adv = 0; const h = _f, d = _g; let half = false; this.mando(k);
+    const K = this.keys, k = c => K[c] ? 1 : 0; this.mvx = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'); this.mvz = (this.paso?1:0) + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'); let lean = k('KeyE') - k('KeyQ'), duck = k('KeyC') + k('ShiftLeft'); this.adv = 0; const h = _f, d = _g; let half = false; this.mando(k);
     if (this.mode === 'mouse' || !Cam.cal) {
       this.ok = true; this.sx = damp(this.sx, this.mx, 26, dt); this.sy = damp(this.sy, this.my, 26, dt); const x = this.sx, y = this.sy; half = this.rmb || this.gL; this.tt = clamp(this.lmb || this.gR ? this.tt + dt : Math.min(this.tt, .3) - dt * 1.8, 0, .6); this.th = smooth((this.tt - .09) / .13);
       if (half) { h.set(.26 + x * .2, -.34 + y * .3, .40); d.set(-.6 + x * .45, .24 + y * .4, .8); } else { h.set(.10 + x * .46, -.27 + y * .36, .44); d.set(x * .98, .36 + y * .88, .85); }
       d.normalize(); if (this.tt > 0) { const al = smooth(this.tt / .1), a = this.th, pt = _h.set(x * 1.4, 2 * Math.tan(this.pitch || 0) + y * 1.05, 2.0); h.z -= .15 * al * (1 - a); h.lerp(_a.set(lerp(h.x, pt.x * .3 + .05, .7), lerp(h.y, pt.y * .4 - .16, .7), .8), a); d.lerp(_b.copy(pt).sub(h).normalize(), al).normalize(); }
     } else {
-      const R = Cam.raw, c = Cam.cal; this.ok = Cam.seen; const s = Math.max(R.s, c.s * .4), pr = Cam.lost < .24 ? Math.min(.10, Cam.lost + (Cam.lat || 20) / 1000 * .8) : 0, u = R.u + Cam.vel.x * pr, v = R.v + Cam.vel.y * pr; // predicción corta para tapar la latencia
+      const R = Cam.raw, c = Cam.cal; this.ok = Cam.seen; const s = Math.max(R.s, c.s * .4), pr = Cam.seen ? Math.min(.062, Math.max(0,Cam.lost) + (Cam.lat || 20)*.00065)*(1-smooth((Cam.lost-.045)/.125)) : 0, u = R.u + Cam.vel.x * pr, v = R.v + Cam.vel.y * pr; // predicción corta para tapar la latencia
       const g = Cam.mode === 'mano' ? 1.45 / c.s : 1.05; let x = (u - c.u) * g, y = (c.v - v) * g; const z = Cam.mode === 'mano' ? .62 * (1 - c.s / s) * 1.5 : (R.s / c.s - 1) * .5;
       if (Cam.lefty) x = -x; h.set(clamp(.12 + x, -.55, .62), clamp(-.29 + y, -.68, .34), clamp(.45 + z, .24, .80)); d.copy(R.d); half = Cam.mode === 'mano' && Cam.isHalf;
       if (Cam.mode === 'color' && Cam.round) d.set(x * 2, .4 + y * 1.8, .85); else if (!half) d.applyQuaternion(c.q); if (Cam.lefty) d.x = -d.x; if (d.z < -.1) d.z = -.1; d.normalize();
-      if (!Cam.seen && Cam.lost > .45) { h.set(.14, -.28, .44); d.set(-.05, .75, .6).normalize(); }
+      if (!Cam.seen && Cam.lost > .35) { half=false;lean=0;duck=0;this.adv=0;h.set(.14, -.28, .44); d.set(-.05, .75, .6).normalize(); }
       if (c.face && R.face) { const m = .16 / c.fs, dx = (R.fu - c.fu) * m * 1.6, dy = (R.fv - c.fv) * m * 1.5, q = R.fs / c.fs; lean += clamp(dx / .3, -1.2, 1.2) * (Cam.lefty ? -1 : 1); duck += clamp(dy / .3, 0, 1); this.adv = q > 1.12 ? Math.min(1, (q - 1.12) * 5) : q < .88 ? Math.max(-1, (q - .88) * 6) : 0; if (Math.abs(lean) > .75) this.mvx += Math.sign(lean) * (Math.abs(lean) - .75) * 1.6; }
     }
     // asistencia de tajo: cuanto más rápida la mano, más se tiende la hoja hacia el rival
@@ -130,5 +164,5 @@ const input = {
     this.h.lerp(h, 1 - Math.exp(-40 * dt)); this.d.lerp(d, 1 - Math.exp(-40 * dt)).normalize(); this.half = half; this.two = Cam.two; this.lean = damp(this.lean, clamp(lean, -1.2, 1.2), 11, dt); this.duck = damp(this.duck, clamp(duck + (this.gD || 0), 0, 1), 11, dt);
   },
   /* mando estándar: palanca derecha = mano, RT estocada, LT media espada, izquierda moverse */
-  mando() { this.gL = this.gR = false; this.gD = 0; const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.mapping === 'standard'); if (!g) return; const z = v => Math.abs(v) < .14 ? 0 : v, x = z(g.axes[2]), y = z(g.axes[3]); this.pad = g; if (x || y || this.pu) { this.mx = clamp(x * 1.05, -1, 1); this.my = clamp(-y * 1.05, -1, 1); this.pu = !!(x || y); } this.mvx += z(g.axes[0]); this.mvz -= z(g.axes[1]); const b = i => g.buttons[i] && g.buttons[i].value > .35; this.gR = b(7); this.gL = b(6); this.gD = b(1) || b(10) ? 1 : 0; for (const [i, f] of [[9, 'pausa'], [0, 'ok'], [3, 'foto']]) { const q = b(i); if (q && !(this.pb || (this.pb = {}))[i]) Game.boton(f); (this.pb || (this.pb = {}))[i] = q; } }
+  mando() { this.gL = this.gR = false; this.gD = 0; const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.mapping === 'standard'); if (!g){this.pad=null;return} const z = v => Math.abs(v) < .14 ? 0 : v, x = z(g.axes[2]), y = z(g.axes[3]); this.pad = g; if (x || y || this.pu) { this.mx = clamp(x * 1.05, -1, 1); this.my = clamp(-y * 1.05, -1, 1); this.pu = !!(x || y); } this.mvx += z(g.axes[0]); this.mvz -= z(g.axes[1]); const b = i => g.buttons[i] && g.buttons[i].value > .35; this.gR = b(7); this.gL = b(6); this.gD = b(1) || b(10) ? 1 : 0; for (const [i, f] of [[9, 'pausa'], [0, 'ok'], [3, 'foto']]) { const q = b(i); if (q && !(this.pb || (this.pb = {}))[i]) Game.boton(f); (this.pb || (this.pb = {}))[i] = q; } }
 };
