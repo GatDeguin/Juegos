@@ -20,7 +20,7 @@ function measure({id:name,marks=[],quiet=[],seconds,fps,reserve}){
  const rows=[],hits=[]
  assert.equal(input.length,end,name)
  const create=mode=>{
-   const f=new Fight({mode,fixedMove:0,rival:0,duel:1,arm3d:1,impulse:1,esquina:1})
+   const f=new Fight({mode,fixedMove:0,rival:0,duel:1,arm3d:1,impulse:1,esquina:1,respuesta:1})
    f.resume();f.enemy.high=false;f.open=5000;f.enemy.duration=5000
    return f
  }

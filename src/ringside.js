@@ -14,10 +14,10 @@ export function ringside(scene){
     const radius=8.46+.51*row
     for(let j=-21;j<=21;j++){
       if(Math.abs(j)===11||random()<.09)continue
-      const angle=(j+.43*(row%2)+random()*.19)*.074
-      const y=.50+row*.386+random()*.29
+      const angle=(j+.43*(row%2)+random()*.41)*.074
+      const y=.45+row*.378+random()*.36
       const mask=choose(skin),coat=choose(clothes),hair=choose([0x201e22,0x312422,0x1c1717,0x716056])
-      const size=.77+random()*.27,time=random()*64,amplitude=random()
+      const size=.71+random()*.32,time=random()*64,amplitude=random()
       const side=Math.sin(angle),front=Math.cos(angle)
       function part(id,color){
         anchor.push(radius*side,y,3.7-radius*front,angle)
@@ -56,7 +56,7 @@ export function ringside(scene){
       vec3 center=vec3(0.),r=vec3(.174+.054*body.w,.34,.123+.042*body.w);
       if(id==1.||id==2.){
         center=vec3(lean,.401,.069+.041*cos(t));
-        r=vec3(.079+.026*body.w,.126,.103);
+        r=vec3(.075+.021*body.w,.112+.012*fract(p),.097);
         if(id==2.){
           float longHair=smoothstep(.69,.9,fract(.14*p));
           center+=vec3(0.,.073-.061*longHair,-.038-.033*longHair);
@@ -101,13 +101,13 @@ export function ringside(scene){
     }`,
     fragmentShader:`varying vec3 vColor,vFace;
       void main(){
-        vec3 col=vColor;
+        vec3 col=vColor*.65;
         if(vFace.z>.12){
           vec2 p=vec2(abs(vFace.x),vFace.y);
           float sockets=1.-smoothstep(.06,.21,length((p-vec2(.38,.08))*vec2(.74,1.26)));
           float lips=1.-smoothstep(.025,.13,length((p-vec2(.0,-.42))*vec2(.43,1.)));
           float bridge=1.-smoothstep(.03,.19,length((p-vec2(0.,-.12))*vec2(1.1,.56)));
-          col=col*(1.-.82*sockets-.66*lips+.48*bridge)+vec3(.006,.003,.002)*vFace.z;
+          col=col*(1.-.82*sockets-.66*lips+.48*bridge)+vec3(.002,.001,.0008)*vFace.z;
         }
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>

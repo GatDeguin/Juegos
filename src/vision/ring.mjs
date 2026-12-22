@@ -174,7 +174,7 @@ export class Ring{
         if(!a||!b||!sample[0]||!old){this.hands[i]={};continue}
         // A camera sample may span multiple physics ticks. Sweep both sides
         // over that same interval, instead of only the last opponent step.
-        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,tracked?this.lastTarget||old:old,foe,previous,f.duel,tracked,tracked&&f.opts.impulse===1)
+        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,tracked?this.lastTarget||old:old,foe,previous,f.duel,tracked,tracked&&f.opts.impulse===1,tracked&&f.opts.respuesta===1)
         if(hit){
           attacks.push(hit)
           if(!hit.miss)this.hands[i].touch={...hit,frame:f.frame}
@@ -218,7 +218,7 @@ export class Ring{
     if(wind&&left<=1&&!reply)reply={miss:true,zone:'air'}
     return {attacks:attacks.sort((a,b)=>a.t-b.t),reply}
   }
-  punch(i,from,to,dt,old,foe,before,duel,tracked,impulse=false){
+  punch(i,from,to,dt,old,foe,before,duel,tracked,impulse=false,spatial=false){
     const hand=this.hands[i],d=sub(to,from),speed=norm(d)/dt
     const reach=to[2]-this.player.chest[2]
     if(speed>13){this.hands[i]={};return null}
@@ -228,6 +228,14 @@ export class Ring{
     if(impulse){
       const rate=1-Math.exp(-dt/.066)
       hand.velocity=mix(hand.velocity||[0,0,0],d.map(v=>v/dt),rate)
+    }
+    if(spatial){
+      // Average the approach of the sternum and the striking shoulder over
+      // the wind-up, not just the single frame containing the collision.
+      const front=(this.player.chest[2]-before.chest[2])/dt
+      const pivot=(this.player.yaw-before.yaw)*(i?1:-1)/dt
+      const drive=clip(.125*front+.033*pivot,-.14,.24)
+      hand.drive=(hand.drive||0)+(drive-(hand.drive||0))*(1-Math.exp(-dt/.054))
     }
     if(hand.wide&&d[2]<-.32*dt&&!hand.lock&&(!tracked||reach<hand.peak-.092)){
       hand.wide=false;hand.lock=true
@@ -249,6 +257,9 @@ export class Ring{
     const hook=!upper&&inward>.117&&inward>path[2]*.64
     if(speed<.72||travel<.094||reach<.318||d[2]<-.018||
        (!hook&&!upper&&(path[2]<.068||d[2]<.003)))return null
+    // Re-forming the guard after a low occlusion can look like an uppercut.
+    // Verify drive toward the target before awarding a short lifting strike.
+    if(spatial&&upper&&reach<.46&&path[2]<.038&&d[2]<.016)return null
     const hit=contact(from,to,old,foe)
     // Opponent movement into a retreating guard is not a player strike.
     if(impulse&&hit&&d[2]<=0&&Math.min(hit.approach,-dot(d,hit.normal))<.34*dt)return null
@@ -262,11 +273,17 @@ export class Ring{
     hand.lock=true;hand.wide=false
     const thrust=(this.player.chest[2]-before.chest[2])/dt
     const rotation=(this.player.yaw-before.yaw)*(i?1:-1)/dt
-    const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
+    const transfer=spatial?clip(.76*hand.drive+.24*clip(.125*thrust+.033*rotation,-.14,.24),-.12,.22):
+      clip(.115*thrust+.027*rotation,-.1,.19)
     const direction=d.map(v=>v/(speed*dt))
     const carry=impulse ? .28+.72*clip(dot(hand.velocity,direction)/speed,0,1.12) : 1
-    const delivered=speed*carry
-    const normal=clip(hit.approach/dt*carry,.1,5)
+    // A punch slowed by contact still carries part of its preceding
+    // momentum. Never add drive when the hand brushes across the surface.
+    const incidence=clip(-dot(direction,hit.normal))
+    const incoming=dot(hand.velocity||d,direction)
+    const momentum=spatial&&impulse?Math.max(0,Math.min(incoming-speed,1.65))*.38*incidence:0
+    const delivered=speed*carry+momentum
+    const normal=clip(hit.approach/dt*carry+momentum*incidence,.1,5)
     const power=duel?clip(.15+.257*normal+.043*delivered+transfer,.24,1.55):
       clip(.24+.22*normal+.085*delivered+transfer,.32,1.55)
     return {...hit,guardArm:hit.side,power,speed:delivered,transfer,direction,technique:upper?1024:hook?512:0,side:i?1:-1,

@@ -3,16 +3,27 @@
 const asset=path=>new URL(path,self.location.href).href
 importScripts(asset('vision/tasks.js'))
 const {FilesetResolver,HandLandmarker,FaceLandmarker,PoseLandmarker}=self.vision
-let hands, face, pose, boxing=false, frame=0
+let hands, face, pose, cpuFallback, boxing=false, frame=0, corner=false
 const options = file => ({baseOptions:{modelAssetPath:asset('models/'+file+'.task'),delegate:'CPU'},runningMode:'VIDEO'})
 async function setup(role){
   const files=await FilesetResolver.forVisionTasks(asset('vision/wasm'))
-  boxing=role==='ring'||role==='boxing'
-  if(role!=='view'&&role!=='ring')hands=await HandLandmarker.createFromOptions(files,{...options('hand'),numHands:2,
+  // Pulso on multi-core devices runs iris detection with the slower
+  // hand channel. A punch never waits for a face scan.
+  corner=role==='corner'
+  boxing=role==='ring'||role==='boxing'||role==='strike'
+  if(role!=='view'&&role!=='ring'&&role!=='strike')hands=await HandLandmarker.createFromOptions(files,{...options('hand'),numHands:2,
     minHandDetectionConfidence:.44,minHandPresenceConfidence:.42,minTrackingConfidence:.44})
-  if(role!=='hands')face=await FaceLandmarker.createFromOptions(files,{...options('face'),numFaces:1,minFaceDetectionConfidence:.45})
-  if(role!=='hands')pose=await PoseLandmarker.createFromOptions(files,{...options('pose'),numPoses:1,minPoseDetectionConfidence:.45})
-  postMessage({ready:true})
+  if(role!=='hands'&&role!=='strike')face=await FaceLandmarker.createFromOptions(files,{...options('face'),numFaces:1,minFaceDetectionConfidence:.45})
+  if(role!=='hands'&&!corner){
+    const spec={...options('pose'),numPoses:1,minPoseDetectionConfidence:.45}
+    if(role==='strike'&&self.OffscreenCanvas){
+      try{pose=await PoseLandmarker.createFromOptions(files,{...spec,baseOptions:{...spec.baseOptions,delegate:'GPU'}})}
+      catch{pose=null}
+    }
+    if(pose)cpuFallback=()=>PoseLandmarker.createFromOptions(files,spec)
+    else pose=await PoseLandmarker.createFromOptions(files,spec)
+  }
+  postMessage({ready:true,delegate:cpuFallback?'GPU':'CPU'})
 }
 // Short-baseline image motion for frontal punches. A pose estimate can turn
 // its back to the camera when the fist hides the nose. Track a local patch
@@ -82,7 +93,7 @@ function boxingFlow(image,pose,time){
 }
 
 const point=p=>({x:1-p.x,y:p.y,z:p.z,visibility:p.visibility})
-self.onmessage=({data:{image,time,role}})=>{
+self.onmessage=async({data:{image,time,role}})=>{
   if(!image) {setup(role).catch(e=>postMessage({error:String(e)}));return}
   try {
     const out={time}
@@ -93,12 +104,23 @@ self.onmessage=({data:{image,time,role}})=>{
         right:h.handedness[i][0].categoryName==='Right',confidence:h.handedness[i][0].score
       }))
     }
-    if(face&&(boxing?frame%4===0:!hands||frame%2===0)){
+    if(face&&(corner||boxing?frame%4===0:!hands||frame%2===0)){
       const f=face.detectForVideo(image,time).faceLandmarks[0]
       out.face=f?[33,133,362,263,468,473,1,10,152].map(j=>point(f[j])):null
     }
     if(pose&&(boxing||(hands?frame%4===1:frame%2===0))){
-      const result=pose.detectForVideo(image,time)
+      let result
+      try{result=pose.detectForVideo(image,time)}
+      catch(error){
+        if(!cpuFallback)throw error
+        // A context can be lost after the GPU delegate was constructed.
+        // Release it and retry the same image once, without another stream.
+        try{pose.close()}catch{}
+        pose=await cpuFallback()
+        cpuFallback=null;previousFrame=null
+        result=pose.detectForVideo(image,time)
+        out.delegate='CPU'
+      }
       const body=result.landmarks[0]
       if(boxing&&!body)previousFrame=null
       if(boxing&&body&&result.worldLandmarks?.[0]){

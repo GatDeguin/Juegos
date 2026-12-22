@@ -1,0 +1,132 @@
+{
+  "blender": "5.3.0",
+  "scene": "0b335f7562f2398af751aea5b4c04c2821ad794551c606f6fa3fccce1ec40792",
+  "binary": "454db54953432a2d5f101a1f3bcf64c499858830c69291fd14a34631fc57d182",
+  "secciones": {
+    "Cintura": {
+      "vertices": 2838,
+      "verticesColor": 4010,
+      "poligonos": 3432,
+      "triangulos": 5416,
+      "presupuesto": 5500,
+      "origenXYZmm": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "caja": [
+        [
+          -281.23895263671875,
+          278.7989501953125
+        ],
+        [
+          -225.0,
+          147.0
+        ],
+        [
+          -235.36871337890625,
+          290.9986572265625
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 3.5959930419921875,
+      "errorMaxEjeMM": 0.031249284744262695,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "retornoCinturaMM": [
+        1.1999890279764998,
+        1.200017060714878
+      ],
+      "conformeMallaYExportacion": true
+    },
+    "Satin": {
+      "vertices": 2082,
+      "verticesColor": 2761,
+      "poligonos": 2160,
+      "triangulos": 4160,
+      "presupuesto": 4200,
+      "origenXYZmm": [
+        143.00001,
+        -48.0,
+        -0.0
+      ],
+      "caja": [
+        [
+          -163.43209838867188,
+          176.60000610351562
+        ],
+        [
+          -460.8316650390625,
+          60.0
+        ],
+        [
+          -182.36048889160156,
+          214.71238708496094
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 11.136473655700684,
+      "errorMaxEjeMM": 0.031239032745361328,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "costuraX": -155.1811065673828,
+      "anchoBandaMM": [
+        50.99999809265137,
+        51.56345176696777
+      ],
+      "conformeMallaYExportacion": true
+    },
+    "Bota": {
+      "vertices": 1937,
+      "verticesColor": 2570,
+      "poligonos": 1818,
+      "triangulos": 3578,
+      "presupuesto": 3600,
+      "origenXYZmm": [
+        234.0,
+        -838.99999,
+        204.0
+      ],
+      "caja": [
+        [
+          -102.0,
+          102.0
+        ],
+        [
+          -121.0,
+          233.0
+        ],
+        [
+          -131.0,
+          281.0
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 2.324986696243286,
+      "errorMaxEjeMM": 0.03123950958251953,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "radioBocaMM": [
+        67.0,
+        67.00000214228895
+      ],
+      "verticesEnSuela": 33,
+      "conformeMallaYExportacion": true
+    }
+  }
+}

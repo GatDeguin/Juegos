@@ -29,6 +29,7 @@ try{
  const files=['docs/Pulso.html','Pulso.html','docs/tracker.js']
  session.build=hash(files)
  writeFileSync(folder+'/game-'+label+'.html',readFileSync(files[0]))
+ writeFileSync(folder+'/tracker-'+label+'.js',readFileSync(files[2]))
  stage('regression',()=>run('pulso-rsi/run',reference?[label,reference]:[label]))
  const current=scores(label)
  // A tie is not a win. No loss on any evaluated sequence is allowed

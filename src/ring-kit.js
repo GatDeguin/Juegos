@@ -22,24 +22,54 @@ function unpack(){
         xyz[0]*=1-.044*cinch
         xyz[2]*=1-(xyz[2]<0?.232:.068)*cinch
       }
-      if(name==='Satin'){
-        // Break the regular piping lines with a bias cut, fixed to the UVs.
-        const [x,y,z]=xyz
-        const w=T.MathUtils.smoothstep(-y,.12,.33)
-        xyz[1]+=w*(.013*Math.sin(x*23+z*5)+.007*Math.sin(z*19-x*13))
-      }
       pos.push(...xyz)
       for(let j=6;j<9;j++)normal.push(dv.getInt8(p+j)/127)
       const c=bytes[p+9]
       pigments.push(c)
-      finish.push(c===2?.34:c===5?.87:c===1||c===4?.64:name==='Bota'?.55:name==='Satin'?.564+.06*Math.sin(xyz[0]*14+xyz[1]*17+xyz[2]*7):.51)
-      uv.push((xyz[0]+.55*xyz[2])*9,(xyz[1]+.31*xyz[2])*11)
+      // Continue the warp and the reflection through the hip seam.
+      const hip=name==='Satin',u=xyz[0]+(hip?.143:0),v=xyz[1]-(hip?.048:0)
+      finish.push(c===2?.34:c===5?.87:c===1||c===4?.64:name==='Bota'?.55:.548+.046*Math.sin(Math.abs(u)*14+v*17+xyz[2]*7))
+      uv.push((u+.55*xyz[2])*9,(v+.31*xyz[2])*11)
     }
     const geo=new T.BufferGeometry()
+    const faces=new Uint16Array(bytes.buffer,p,indices).slice()
+    // Keep a hard edge on tightly rolled hems and laces. Averaging normals
+    // across a near-right angle can reverse the highlight as the ankle bends.
+    if(name!=='Cintura'){
+      const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),n=new T.Vector3()
+      for(let j=0;j<indices;j+=3){
+        const i=faces[j],k=faces[j+1],l=faces[j+2]
+        a.fromArray(pos,i*3)
+        b.fromArray(pos,k*3).sub(a)
+        c.fromArray(pos,l*3).sub(a)
+        n.crossVectors(b,c).normalize()
+        a.fromArray(normal,i*3).add(b.fromArray(normal,k*3)).add(c.fromArray(normal,l*3)).normalize()
+        if(n.dot(a)>.958)continue
+        for(let r=j;r<j+3;r++){
+          const v=faces[r]
+          faces[r]=pigments.length
+          pigments.push(pigments[v]);finish.push(finish[v]);uv.push(uv[2*v],uv[2*v+1])
+          pos.push(pos[3*v],pos[3*v+1],pos[3*v+2])
+          a.fromArray(normal,v*3).lerp(n,.8).normalize()
+          normal.push(a.x,a.y,a.z)
+        }
+      }
+    }
     for(const [key,arr,size] of [['position',pos,3],['normal',normal,3],['uv',uv,2],['tailor',finish,1]])
       geo.setAttribute(key,new T.Float32BufferAttribute(arr,size))
-    geo.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer,p,indices),1))
-    kit[name]={geo,swatches,pigments}
+    geo.setIndex(new T.BufferAttribute(faces,1))
+    // The hinge and the vertex indices do not change during a match.
+    // Cache the deformation of each used, mobile vertex in binding space.
+    const moving=[],used=new Uint8Array(geo.attributes.position.count)
+    const leg=name==='Satin',edge=leg?.110:.003,ease=leg?.046:.017
+    for(const i of faces)used[i]=1
+    if(name!=='Cintura')for(let j=0;j<used.length;j++){
+      const d=(leg?-1:1)*geo.attributes.position.getY(j)-edge
+      if(!used[j]||d<=0)continue
+      const k=Math.min(d/ease,1)
+      moving.push(j*3,k,d<ease?.5*d*k:d-.5*ease)
+    }
+    kit[name]={geo,swatches,pigments,moving:Float64Array.from(moving)}
   }
   return kit
 }
@@ -89,7 +119,7 @@ const direction=new T.Vector3(),inverse=new T.Quaternion()
 // positive even in a deep slip. Normals follow the inverse-transpose Jacobian.
 export function dressLeg(part,boot,delta,lower,side,time,lift){
   for(const m of [part,boot]){
-    const leg=m===part, src=kit[m.name].geo.attributes,dst=m.geometry.attributes
+    const leg=m===part,{geo,moving}=kit[m.name],src=geo.attributes,dst=m.geometry.attributes
     if(leg)direction.copy(delta).normalize()
     else direction.copy(lower).applyQuaternion(inverse.copy(m.quaternion).invert()).negate().normalize()
     const sign=leg?-1:1
@@ -102,19 +132,19 @@ export function dressLeg(part,boot,delta,lower,side,time,lift){
       cuff.dx=sx*side;cuff.dz=sz;cuff.dy=vertical
     }
     const flutter=leg?(.002+.071*lift)*Math.sin(time*.087+side*1.5):0
-    const pos=dst.position,normal=dst.normal,edge=leg?.110:.003
-    for(let i=0;i<pos.count;i++){
-      const y=src.position.getY(i),d=sign*y-edge
-      if(d<=0)continue
-      const ease=leg?.046:.017
-      const k=Math.min(d/ease,1),a=d<ease?.5*d*k:d-.5*ease
-      const travel=sz+a*flutter*8
-      pos.setXYZ(i,src.position.getX(i)+sx*a,y+sign*a*(vertical-1),src.position.getZ(i)+a*travel)
-      const nx=src.normal.getX(i),nz=src.normal.getZ(i)
-      const ny=(src.normal.getY(i)-sign*k*(nx*sx+nz*(travel+a*flutter*8)))/(1+k*(vertical-1))
+    const p=dst.position.array,n=dst.normal.array,from=src.position.array,basis=src.normal.array
+    const slope=vertical-1
+    for(let j=0;j<moving.length;j+=3){
+      const i=moving[j],k=moving[j+1],a=moving[j+2]
+      const ripple=a*flutter*8,travel=sz+ripple
+      p[i]=from[i]+sx*a
+      p[i+1]=from[i+1]+sign*a*slope
+      p[i+2]=from[i+2]+a*travel
+      const nx=basis[i],nz=basis[i+2]
+      const ny=(basis[i+1]-sign*k*(nx*sx+nz*(travel+ripple)))/(1+k*slope)
       const inv=1/Math.sqrt(nx*nx+ny*ny+nz*nz)
-      normal.setXYZ(i,nx*inv,ny*inv,nz*inv)
+      n[i]=nx*inv;n[i+1]=ny*inv;n[i+2]=nz*inv
     }
-    pos.needsUpdate=normal.needsUpdate=true
+    dst.position.needsUpdate=dst.normal.needsUpdate=true
   }
 }

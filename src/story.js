@@ -129,7 +129,21 @@ export function createStory(id,scenes,api){
     cine.classList.toggle('held',paused)
     last=performance.now()
   }
+  // Skip through the same completion path as the last spoken line, including
+  // the epilogue save. Only Pulso offers this control.
+  let skip
+  if(id==='pu'){
+    skip=document.createElement('button')
+    skip.id='skipBoutFilm'
+    skip.onclick=()=>{
+      if(!cut)return
+      cut.index=cut.scene.lines.length-1
+      nextLine()
+    }
+    cine.append(skip)
+  }
   function show(scene,end,done){
+    if(skip)skip.textContent=tr('Omitir escena','Skip scene')
     silence()
     task=null;goal.hidden=true
     progress.pending=end;save()
@@ -137,7 +151,8 @@ export function createStory(id,scenes,api){
     last=performance.now()
     cine.hidden=false
     document.documentElement.dataset.film=id
-    $('#frameName').innerHTML='<small>'+tr('Capítulo ','Chapter ')+pad(1+scenes.indexOf(scene))+'</small>'+tr(scene.title,scene.en)
+    const chapter=end&&id==='pu'?tr('Epílogo','Epilogue'):tr('Capítulo ','Chapter ')+pad(1+scenes.indexOf(scene))
+    $('#frameName').innerHTML='<small>'+chapter+'</small>'+tr(scene.title,scene.en)
     cine.style.setProperty('--sub',options.font)
     cine.style.setProperty('--box',options.shade)
     api.duck(true)
@@ -186,6 +201,9 @@ export function createStory(id,scenes,api){
     window.addEventListener(type,event=>{
       if(!cut&&!panel.open)return
       const key=event.key
+      if(cut&&skip&&type==='keydown'&&!event.repeat&&(key==='s'||key==='S'||event.target===skip&&[' ','Enter'].includes(key))){
+        event.preventDefault();event.stopImmediatePropagation();skip.click();return
+      }
       if(cut&&type==='keydown'&&!event.repeat&&['Escape',' ','Enter'].includes(key)){
         event.preventDefault();event.stopImmediatePropagation();pause(!paused);return
       }
@@ -214,7 +232,7 @@ export function createStory(id,scenes,api){
   function event(kind,combo,fast){
     cue(kind)
     if(!task||task.won||cut)return
-    if(kind===task.kind||task.kind==='block'&&kind==='parry'||task.kind==='quick'&&kind==='hit'&&fast)task.count++
+    if(kind===task.kind||id!=='pu'&&task.kind==='block'&&kind==='parry'||task.kind==='quick'&&kind==='hit'&&fast)task.count++
     else if(task.kind==='combo'&&['kill','hit','miss','protected','damage','escape'].includes(kind)){
       task.count=['hit','kill'].includes(kind)?Math.min(task.count+1,combo):0
     }

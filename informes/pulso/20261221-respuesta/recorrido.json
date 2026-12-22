@@ -1,0 +1,605 @@
+{
+  "states": [
+    {
+      "name": "portada",
+      "screen": "home",
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "campaign",
+        "arcade",
+        "training",
+        "trial",
+        "tutorial",
+        "board",
+        "webcam",
+        "language",
+        "mute",
+        "options",
+        "full",
+        "keys",
+        "credits",
+        "exit"
+      ],
+      "copy": "BOXING\nHISTORIA\nCIRCUITO 01\n0/18\nARCADE\nENTRENAMIENTO\nCONTRARRELOJ\nTUTORIAL\nCLASIFICACIÓN\nWEBCAM\nES\nCONTROLES\nCRÉDITOS\nSALIR\n↑↓ MOVER　 ENTER ELEGIR"
+    },
+    {
+      "name": "rules",
+      "screen": "rules",
+      "route": false,
+      "title": "Combate",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "difficulty",
+        "rounds",
+        "seconds",
+        "speed",
+        "assist",
+        "options"
+      ],
+      "copy": "PULSO　/　BOXING\nCOMBATE\nDIFICULTAD\nCLÁSICA\nASALTOS\n3\nDURACIÓN\n60 S\nVELOCIDAD\n100%\nLEVANTARSE\nMANTENER\n\nAviso mínimo · 550 ms\nLas reglas de combate se aplican en la próxima pelea.\n\nVOLVER"
+    },
+    {
+      "name": "keys",
+      "screen": "keys",
+      "route": false,
+      "title": "Controles",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "key0",
+        "key1",
+        "key2",
+        "key3",
+        "key4",
+        "key5",
+        "key6",
+        "key7",
+        "key8",
+        "resetKeys",
+        "easy",
+        "deadzone",
+        "options"
+      ],
+      "copy": "PULSO　/　BOXING\nCONTROLES\nALTO IZQUIERDO\nJ\nALTO DERECHO\nK\nBAJO IZQUIERDO\nN\nBAJO DERECHO\nM\nESQUIVA IZQUIERDA\n←\nESQUIVA DERECHA\n→\nAGACHARSE\n↓\nGUARDIA\n↑\nESPECIAL\nSPACE\nRESTABLECER TECLAS\n\nElegí una acción y pulsá la nueva tecla. Esc cancela.\n\nMANDO\nMANDO SIMPLIFICADO\nNO\nZONA MUERTA\n45%\n\nX / Y golpean. LB cambia a bajos. A o RB especial. Stick o cruceta para esquivar y agacharte. Arriba o RT para guardia. Start pausa.\n\nRATÓN\n\nClic izquierdo y derecho para golpear. Shift cambia a bajos. Rueda presionada para especial.\n\nEsc pausa o vuelve. En práctica, SPACE adelanta el descanso.\n\nVOLVER"
+    },
+    {
+      "name": "access",
+      "screen": "access",
+      "route": false,
+      "title": "Accesibilidad",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "big",
+        "contrast",
+        "reduced",
+        "flashes",
+        "hints",
+        "captions",
+        "toggle",
+        "touch",
+        "options"
+      ],
+      "copy": "PULSO　/　BOXING\nACCESIBILIDAD\nTEXTO GRANDE\nNO\nALTO CONTRASTE\nNO\nREDUCIR MOVIMIENTO\nNO\nDESTELLOS\nSÍ\nGUÍA DE ESQUIVA\nSÍ\nAVISOS DE SONIDO\nSÍ\nGUARDIA DE UN TOQUE\nNO\nBOTONES TÁCTILES\nNO\nVOLVER"
+    },
+    {
+      "name": "audio",
+      "screen": "audio",
+      "route": false,
+      "title": "Audio y video",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "quality",
+        "meter",
+        "volume",
+        "music",
+        "effects",
+        "haptics",
+        "full",
+        "options"
+      ],
+      "copy": "PULSO　/　BOXING\nAUDIO Y VIDEO\nDETALLE GRÁFICO\nMEDIO\nMONITOR DE FPS\nNO\nVOLUMEN GENERAL\n75%\nMÚSICA\n50%\nEFECTOS\n85%\nVIBRACIÓN\nSÍ\nPANTALLA COMPLETA\nVOLVER"
+    },
+    {
+      "name": "idioma",
+      "screen": "options",
+      "route": false,
+      "title": "Settings",
+      "width": 1280,
+      "lang": "en",
+      "actions": [
+        "studio",
+        "rules",
+        "keys",
+        "access",
+        "audio",
+        "language",
+        "full",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nSETTINGS\nSTORY & CAMERA\nFIGHT\nCONTROLS\nACCESSIBILITY\nAUDIO AND VIDEO\nLANGUAGE\nENGLISH\nFULL SCREEN\nBACK"
+    },
+    {
+      "name": "entrenar",
+      "screen": "training",
+      "route": false,
+      "title": "Entrenamiento",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "bagMenu",
+        "tutorial",
+        "practice",
+        "keys",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nENTRENAMIENTO\nBOLSA PESADA\n\nPracticá a tu ritmo o seguí los blancos durante 60 segundos.\n\nTUTORIAL\n\nLeé la señal, esquivá y respondé. Practicá con cuatro objetivos guiados.\n\nSPARRING\n\nRepetí un ataque en cámara lenta o aprendé los patrones de cualquier rival.\n\nCONTROLES\nVOLVER"
+    },
+    {
+      "name": "gimnasio",
+      "screen": "bagMenu",
+      "route": false,
+      "title": "Bolsa pesada",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "bag",
+        "bagDrill",
+        "webcam",
+        "training"
+      ],
+      "copy": "PULSO　/　BOXING\nBOLSA PESADA\nBOLSA LIBRE\n\nSin límite de tiempo. Pausá para terminar y ver tu resumen.\n\nPRECISIÓN · 60 S\n\nPegale al blanco encendido con la mano indicada. El reloj arranca con el primer golpe.\n\nWEBCAM\nVOLVER"
+    },
+    {
+      "name": "libre",
+      "screen": "fight",
+      "mode": "bag",
+      "state": "fight",
+      "training": true,
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause"
+      ],
+      "copy": "GOLPES\n0\nRACHA\n×0\nLIBRE\n00:00\nPOTENCIA\n—\nPUNTOS\n0\nBOLSA PESADA\nBOLSA LIBRE\nTIRÁ EL PRIMER GOLPE\nJK ARRIBA　NM ABAJO　 ESC PAUSA"
+    },
+    {
+      "name": "pausa-bolsa",
+      "screen": "pause",
+      "mode": "bag",
+      "state": "fight",
+      "training": true,
+      "route": false,
+      "title": "Pausa",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "resume",
+        "rematch",
+        "endPractice",
+        "webcam",
+        "keys",
+        "options",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nPAUSA\nREANUDAR\nREINICIAR\nCERRAR PRÁCTICA\nWEBCAM\nCONTROLES\nAJUSTES\nMENÚ PRINCIPAL"
+    },
+    {
+      "name": "balance-bolsa",
+      "screen": "results",
+      "mode": "bag",
+      "state": "fight",
+      "training": true,
+      "route": false,
+      "title": "Bolsa libre",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rematch",
+        "bagMenu",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nBOLSA LIBRE\n0 PTS\n0\nGOLPES\n×0\nMEJOR RACHA\n0\nPOTENCIA MÁX.\n0 / 0\nARRIBA / ABAJO\n00:00\nTIEMPO\n—\nPRECISIÓN\nREPETIR\nBOLSA PESADA\nMENÚ PRINCIPAL"
+    },
+    {
+      "name": "blanco",
+      "screen": "fight",
+      "mode": "bagDrill",
+      "state": "fight",
+      "training": true,
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause"
+      ],
+      "copy": "GOLPES\n0\nRACHA\n×0\nPRECISIÓN\n01:00\nPOTENCIA\n—\nPUNTOS\n0\nTECLA J\nARRIBA · IZQUIERDA\nTIRÁ EL PRIMER GOLPE\nJK ARRIBA　NM ABAJO　 ESC PAUSA"
+    },
+    {
+      "name": "precision-completa",
+      "screen": "results",
+      "mode": "bagDrill",
+      "state": "end",
+      "training": true,
+      "route": false,
+      "title": "Precisión · 60 s",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rematch",
+        "bagMenu",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nPRECISIÓN · 60 S\n10 PTS · NUEVO RÉCORD\n1\nGOLPES\n×1\nMEJOR RACHA\n97\nPOTENCIA MÁX.\n1 / 0\nARRIBA / ABAJO\n01:00\nTIEMPO\n100%\nAL BLANCO\nREPETIR\nBOLSA PESADA\nMENÚ PRINCIPAL"
+    },
+    {
+      "name": "practica-fija",
+      "screen": "select",
+      "route": false,
+      "title": "Sparring",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rival0",
+        "rival1",
+        "rival2",
+        "rival3",
+        "rival4",
+        "rival5",
+        "rival6",
+        "rival7",
+        "rival8",
+        "rival9",
+        "rival10",
+        "rival11",
+        "rival12",
+        "rival13",
+        "rival14",
+        "rival15",
+        "rival16",
+        "rival17",
+        "fixed",
+        "slow",
+        "start",
+        "training"
+      ],
+      "copy": "ELEGÍ RIVAL　/　CIRCUITO 01\nSPARRING\nROCCO\nNAEL\nSILVO\nDANTE\nTEO\n★ ATLAS\nIVO\nBRUNO\nKAEL\nNILO\nTITO\n★ VOLTA\nOMAR\nARNO\nDAMIÁN\nKENZO\nDARIO\n★ TITÁN\nDANTE\nNÁPOLES　/　AMAGUE LARGO\nMOVIMIENTO\nRECTO\nCÁMARA LENTA\nSÍ\nPELEAR\nVOLVER\nPUERTO SUR"
+    },
+    {
+      "name": "resumen",
+      "screen": "results",
+      "mode": "practice",
+      "state": "intro",
+      "training": true,
+      "route": false,
+      "title": "Resultados",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rematch",
+        "history",
+        "training"
+      ],
+      "copy": "SPARRING　/　PUERTO SUR\nRESULTADOS\nSPARRING　·　VEGA 0 – 0 DANTE\n—\nPRECISIÓN\n0/0\nCONECTADOS\n0\nRECIBIDOS\n0\nESQUIVAS\n0\nCONTRAS\n0\nBLOQUEO\nREPETIR\nHISTORIAL DE DEFENSA\nVOLVER"
+    },
+    {
+      "name": "aprendizaje",
+      "screen": "fight",
+      "mode": "tutorial",
+      "state": "intro",
+      "training": true,
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause",
+        "skip"
+      ],
+      "copy": "VEGA\n0 PTS\nASALTO 1\n01:00\nROCCO\n0 PTS\n★★★\nASALTO 1\nVEGA × ROCCO\nSALTAR »"
+    },
+    {
+      "name": "desafio",
+      "screen": "select",
+      "route": false,
+      "title": "Contrarreloj",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rival0",
+        "rival1",
+        "rival2",
+        "rival3",
+        "rival4",
+        "rival5",
+        "rival6",
+        "rival7",
+        "rival8",
+        "rival9",
+        "rival10",
+        "rival11",
+        "rival12",
+        "rival13",
+        "rival14",
+        "rival15",
+        "rival16",
+        "rival17",
+        "start",
+        "home"
+      ],
+      "copy": "ELEGÍ RIVAL　/　CIRCUITO 03\nCONTRARRELOJ\nROCCO\nNAEL\nSILVO\nDANTE\nTEO\n★ ATLAS\nIVO\nBRUNO\nKAEL\nNILO\nTITO\n★ VOLTA\nOMAR\nARNO\nDAMIÁN\nKENZO\nDARIO\n★ TITÁN\nOMAR\nEL CAIRO　/　ESPEJISMO\n\nGanale por KO o KOT antes de la campana. Clásica · 1 × 60 s\n\nPELEAR\nVOLVER\nGRAN COLISEO"
+    },
+    {
+      "name": "crono",
+      "screen": "fight",
+      "mode": "trial",
+      "state": "intro",
+      "training": false,
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause",
+        "skip"
+      ],
+      "copy": "VEGA\n0 PTS\nASALTO 1 / 1\n01:00\nOMAR\n0 PTS\n★★★\nASALTO 1\nVEGA × OMAR\nSALTAR »"
+    },
+    {
+      "name": "plantel",
+      "screen": "select",
+      "route": false,
+      "title": "Arcade",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rival0",
+        "rival1",
+        "rival2",
+        "rival3",
+        "rival4",
+        "rival5",
+        "rival6",
+        "rival7",
+        "rival8",
+        "rival9",
+        "rival10",
+        "rival11",
+        "rival12",
+        "rival13",
+        "rival14",
+        "rival15",
+        "rival16",
+        "rival17",
+        "start",
+        "home"
+      ],
+      "copy": "ELEGÍ RIVAL　/　CIRCUITO 01\nARCADE\nROCCO\nNAEL\nSILVO\nDANTE\nTEO\n★ ATLAS\nIVO\nBRUNO\nKAEL\nNILO\nTITO\n★ VOLTA\nOMAR\nARNO\nDAMIÁN\nKENZO\nDARIO\n★ TITÁN\nROCCO\nBUENOS AIRES　/　RITMO PAREJO\n\nClásica · 3 × 60 s\n\nPELEAR\nVOLVER\nPUERTO SUR"
+    },
+    {
+      "name": "ring",
+      "screen": "fight",
+      "mode": "arcade",
+      "state": "fight",
+      "training": false,
+      "route": false,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause"
+      ],
+      "copy": "VEGA\n0 PTS\nASALTO 1 / 3\n01:00\nIVO\n0 PTS\n★★★\nCAMPANA\nJK ALTOS　 NM BAJOS　 ←→ ESQUIVA　 ↓ ABAJO　 ↑ GUARDIA　 SPACE ★"
+    },
+    {
+      "name": "resultado",
+      "screen": "results",
+      "mode": "arcade",
+      "state": "end",
+      "training": false,
+      "route": false,
+      "title": "Derrota",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rematch",
+        "replay",
+        "history",
+        "home"
+      ],
+      "copy": "ARCADE　/　DISTRITO NEÓN\nDERROTA\nKO　·　VEGA 0 – 110 IVO\n—\nPRECISIÓN\n0/0\nCONECTADOS\n7\nRECIBIDOS\n0\nESQUIVAS\n0\nCONTRAS\n0\nBLOQUEO\nREVANCHA\nREPETICIÓN\nHISTORIAL DE DEFENSA\nVOLVER"
+    },
+    {
+      "name": "archivo",
+      "screen": "replay",
+      "mode": "arcade",
+      "state": "end",
+      "training": false,
+      "route": false,
+      "title": "Repetición",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "watch",
+        "round0",
+        "replaySpeed",
+        "results"
+      ],
+      "copy": "PULSO　/　BOXING\nREPETICIÓN\nÚLTIMA PELEA · IVO\nVER ASALTO 1\nVELOCIDAD\n100%\n\nCon H o tocando el rótulo de repetición podés ocultar los indicadores. Tocá de nuevo para verlos.\n\nVOLVER"
+    },
+    {
+      "name": "historial",
+      "screen": "history",
+      "mode": "arcade",
+      "state": "end",
+      "training": false,
+      "route": false,
+      "title": "Historial de defensa",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "results"
+      ],
+      "copy": "PULSO　/　BOXING\nHISTORIAL DE DEFENSA\nR1　#837　CRUZADO ←\n–　×\nR1　#718　PÉNDULO ↓\n–　×\nR1　#633　AGUJA →\n–　×\nR1　#501　CRUZADO ←\n–　×\nR1　#386　AGUJA →\n–　×\nR1　#304　RECTO →\n–　×\nR1　#185　CRUZADO ←\n–　×\nVOLVER"
+    },
+    {
+      "name": "tabla",
+      "screen": "board",
+      "route": false,
+      "title": "Clasificación",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "boardMode",
+        "boardRule",
+        "replay",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nCLASIFICACIÓN\n0 V / 0 E / 1 D\nELEGÍ MODALIDAD\nARCADE\nCOMBATE\nCLÁSICA · 3 × 60 S\n01　IVO\nD　0 PTS\nÚLTIMA PELEA · REPETICIÓN\nVOLVER"
+    },
+    {
+      "name": "campana",
+      "screen": "fight",
+      "mode": "campaign",
+      "state": "intro",
+      "training": false,
+      "route": true,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause"
+      ],
+      "copy": "CAPÍTULO 01\nLa última llave\nINÉS\n¿Te acordás de esta llave, Vega? El lunes nos cierran el gimnasio.\nⅡ\nOmitir escena"
+    },
+    {
+      "name": "epilogo",
+      "screen": "fight",
+      "mode": "campaign",
+      "state": "end",
+      "training": false,
+      "route": true,
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "pause"
+      ],
+      "copy": "EPÍLOGO\nLunes, seis de la mañana\nVEGA\nFirmé. Es nuestro. ¿Me das la llave, Inés?\nⅡ\nOmitir escena"
+    },
+    {
+      "name": "campeon",
+      "screen": "results",
+      "mode": "campaign",
+      "state": "end",
+      "training": false,
+      "route": false,
+      "title": "Victoria",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "rematch",
+        "replay",
+        "history",
+        "home"
+      ],
+      "copy": "★　LIGA CONQUISTADA\nVICTORIA\nKO　·　VEGA 0 – 0 TITÁN\n—\nPRECISIÓN\n0/0\nCONECTADOS\n0\nRECIBIDOS\n0\nESQUIVAS\n0\nCONTRAS\n0\nBLOQUEO\nREVANCHA\nREPETICIÓN\nHISTORIAL DE DEFENSA\nVOLVER"
+    },
+    {
+      "name": "reiniciar",
+      "screen": "restartLeague",
+      "route": false,
+      "title": "Liga conquistada",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "renew",
+        "finalFight",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nLIGA CONQUISTADA\n\n¿Volver al primer rival? Conservás tu historial.\n\nNUEVA CAMPAÑA\nREVANCHA\nVOLVER"
+    },
+    {
+      "name": "salida",
+      "screen": "exit",
+      "route": false,
+      "title": "Pulso Boxing",
+      "width": 1280,
+      "lang": "es",
+      "actions": [
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nPULSO BOXING\n\nSesión cerrada. Ya podés cerrar la pestaña.\n\nMENÚ PRINCIPAL"
+    },
+    {
+      "name": "movil",
+      "screen": "home",
+      "route": false,
+      "width": 390,
+      "lang": "es",
+      "actions": [
+        "campaign",
+        "arcade",
+        "training",
+        "trial",
+        "tutorial",
+        "board",
+        "webcam",
+        "language",
+        "mute",
+        "options",
+        "full",
+        "keys",
+        "credits",
+        "exit"
+      ],
+      "copy": "BOXING\nHISTORIA\nCIRCUITO 01\n0/18\nARCADE\nENTRENAMIENTO\nCONTRARRELOJ\nTUTORIAL\nCLASIFICACIÓN\nWEBCAM\nES\nCONTROLES\nCRÉDITOS\nSALIR"
+    },
+    {
+      "name": "movil-entrenar",
+      "screen": "training",
+      "route": false,
+      "title": "Entrenamiento",
+      "width": 390,
+      "lang": "es",
+      "actions": [
+        "bagMenu",
+        "tutorial",
+        "practice",
+        "keys",
+        "home"
+      ],
+      "copy": "PULSO　/　BOXING\nENTRENAMIENTO\nBOLSA PESADA\n\nPracticá a tu ritmo o seguí los blancos durante 60 segundos.\n\nTUTORIAL\n\nLeé la señal, esquivá y respondé. Practicá con cuatro objetivos guiados.\n\nSPARRING\n\nRepetí un ataque en cámara lenta o aprendé los patrones de cualquier rival.\n\nCONTROLES\nVOLVER"
+    },
+    {
+      "name": "movil-bolsa",
+      "screen": "bagMenu",
+      "route": false,
+      "title": "Bolsa pesada",
+      "width": 390,
+      "lang": "es",
+      "actions": [
+        "bag",
+        "bagDrill",
+        "webcam",
+        "training"
+      ],
+      "copy": "PULSO　/　BOXING\nBOLSA PESADA\nBOLSA LIBRE\n\nSin límite de tiempo. Pausá para terminar y ver tu resumen.\n\nPRECISIÓN · 60 S\n\nPegale al blanco encendido con la mano indicada. El reloj arranca con el primer golpe.\n\nRÉCORD LOCAL · 10 PTS\nWEBCAM\nVOLVER"
+    },
+    {
+      "name": "movil-camara",
+      "screen": "webcam",
+      "route": false,
+      "title": "Webcam",
+      "width": 390,
+      "lang": "es",
+      "actions": [
+        "link",
+        "boxing3d",
+        "camBack"
+      ],
+      "copy": "PULSO　/　BOXEO 3D\nWEBCAM\n\nApuntá al saco y recogé el puño. El blanco celeste es alto y el dorado es bajo.\n\nLa imagen se procesa en tu equipo, sin micrófono ni grabación.\n\nACTIVAR WEBCAM\nUSAR CÍRCULOS\nVOLVER"
+    }
+  ],
+  "errors": []
+}

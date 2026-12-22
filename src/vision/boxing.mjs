@@ -168,7 +168,12 @@ export class Boxing {
     const dolly=clamp(lerp(.40*widthChange,
       .81*(trunk-1)+.26*clamp(widthChange-trunk+1,-.072,.072),reliableHips),-.23,.22)
     const weight=clamp((b.depth-sz)*metric,-.18,.18)
-    const z=clamp(dolly+.32*weight,-.265,.22)
+    // A turning shoulder shortens the projected chest even though the boxer
+    // is still on the front foot. Bound retreat inferred from width alone.
+    const retreat=lerp(Math.max(dolly,-.078),dolly,reliableHips)
+    // Calibrate on the balls of the feet. A small forward shift comes
+    // from torso rotation, without changing either arm length.
+    const z=clamp(.024+.037*ramp(Math.abs(yaw),.08,.46)+retreat+.32*weight,-.265,.22)
     // A foreground fist can reverse the estimated nose and shoulders together.
     // Keep the last trustworthy frame of reference during that short interval.
     if(!obscured){

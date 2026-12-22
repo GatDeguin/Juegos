@@ -1,0 +1,7548 @@
+{
+  "fecha": "2026-12-22T02:38:38.191Z",
+  "node": "v24.20.0",
+  "three": "180",
+  "versiones": {
+    "src/props/esquina.bin": "454db54953432a2d5f101a1f3bcf64c499858830c69291fd14a34631fc57d182",
+    "src/props/esquina.blend": "0b335f7562f2398af751aea5b4c04c2821ad794551c606f6fa3fccce1ec40792",
+    "tools/pulso-kit/parts.json": "577b77949bbe793000e2ea157f49dff088b4845b19e742d4b5ef8aae64463a7b",
+    "src/ring-kit.js": "884208bae57046fad40c4cac63843cacaf6660d44736d77f157342956c059543",
+    "src/boxer.js": "7d4ef163bdf775959e3658a721d3ee563b287d4eec129c4deae17b08548d1151",
+    "src/boxing-arm.js": "d666a8c5bef19d4cc2304896536145c445c53abcfb683f48cb93254926ba660e",
+    "src/vision/duel.mjs": "6ab694f5018cb9ca012d64d1c5f0dbdde9b006ebb5ba98b106a1fe50fd82bfd9",
+    "src/vision/ring.mjs": "d2a018306f5966be64006a70a01237c6d26485c6614206f8a2d03dc923ea4493",
+    "src/props/ring.bin": "9cf27747ccee9d95e1c2b1fc3bba81987444b95fda820ccc8eca95508a1a07c3",
+    "src/ring-poses.js": "5de7e9b7c9e3712a5f87e136fd7652acbbb7bc09adf7ed84753b5c55b09d7e83"
+  },
+  "blender": {
+    "Cintura": {
+      "vertices": 2838,
+      "verticesColor": 4010,
+      "poligonos": 3432,
+      "triangulos": 5416,
+      "presupuesto": 5500,
+      "origenXYZmm": [
+        0,
+        0,
+        0
+      ],
+      "caja": [
+        [
+          -281.23895264,
+          278.7989502
+        ],
+        [
+          -225,
+          147
+        ],
+        [
+          -235.36871338,
+          290.99865723
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 3.59599304,
+      "errorMaxEjeMM": 0.03124928,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "retornoCinturaMM": [
+        1.19998903,
+        1.20001706
+      ],
+      "conformeMallaYExportacion": true
+    },
+    "Satin": {
+      "vertices": 2082,
+      "verticesColor": 2761,
+      "poligonos": 2160,
+      "triangulos": 4160,
+      "presupuesto": 4200,
+      "origenXYZmm": [
+        143.00001,
+        -48,
+        0
+      ],
+      "caja": [
+        [
+          -163.43209839,
+          176.6000061
+        ],
+        [
+          -460.83166504,
+          60
+        ],
+        [
+          -182.36048889,
+          214.71238708
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 11.13647366,
+      "errorMaxEjeMM": 0.03123903,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "costuraX": -155.18110657,
+      "anchoBandaMM": [
+        50.99999809,
+        51.56345177
+      ],
+      "conformeMallaYExportacion": true
+    },
+    "Bota": {
+      "vertices": 1937,
+      "verticesColor": 2570,
+      "poligonos": 1818,
+      "triangulos": 3578,
+      "presupuesto": 3600,
+      "origenXYZmm": [
+        234,
+        -838.99999,
+        204
+      ],
+      "caja": [
+        [
+          -102,
+          102
+        ],
+        [
+          -121,
+          233
+        ],
+        [
+          -131,
+          281
+        ]
+      ],
+      "fuera": 0,
+      "normalesInvalidas": 0,
+      "areaMinimaMM2": 2.3249867,
+      "errorMaxEjeMM": 0.03123951,
+      "esquinasConErrorDeExportacion": {
+        "vertice": 0,
+        "normal": 0,
+        "material": 0,
+        "indice": 0
+      },
+      "radioBocaMM": [
+        67,
+        67.00000214
+      ],
+      "verticesEnSuela": 33,
+      "conformeMallaYExportacion": true
+    }
+  },
+  "binario": {
+    "bytes": 172602,
+    "Cintura": {
+      "caja": [
+        [
+          -281.25,
+          278.8125
+        ],
+        [
+          -225,
+          147
+        ],
+        [
+          -235.375,
+          291
+        ]
+      ],
+      "vertices": 2838,
+      "verticesConTintes": 4010,
+      "triangulos": 5416,
+      "area": [
+        3.625,
+        19852.76171875
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99415491,
+        1.0061501
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 8124,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 65,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 578,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 5500,
+      "cabe": true
+    },
+    "Satin": {
+      "caja": [
+        [
+          -163.4375,
+          176.625
+        ],
+        [
+          -460.8125,
+          60
+        ],
+        [
+          -182.375,
+          214.6875
+        ]
+      ],
+      "vertices": 2082,
+      "verticesConTintes": 2761,
+      "triangulos": 4160,
+      "area": [
+        11.05441385,
+        1247.18342992
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99415491,
+        1.00556453
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 6240,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 1,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 0,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 4200,
+      "cabe": true
+    },
+    "Bota": {
+      "caja": [
+        [
+          -102,
+          102
+        ],
+        [
+          -121,
+          233
+        ],
+        [
+          -131,
+          281
+        ]
+      ],
+      "vertices": 1937,
+      "verticesConTintes": 2570,
+      "triangulos": 3578,
+      "area": [
+        2.26301793,
+        2652.66992188
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99390542,
+        1.00602685
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 5367,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 74,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 2779,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 3600,
+      "cabe": true
+    }
+  },
+  "webLocal": {
+    "Cintura": {
+      "caja": [
+        [
+          -277.12246776,
+          274.82330799
+        ],
+        [
+          -224.99999404,
+          146.99999988
+        ],
+        [
+          -223.49603474,
+          283.56873989
+        ]
+      ],
+      "vertices": 2838,
+      "verticesConTintes": 4010,
+      "triangulos": 5416,
+      "area": [
+        2.98672198,
+        16157.16778302
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99415493,
+        1.00615012
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 8124,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 65,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 638,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 5500,
+      "cabe": true
+    },
+    "Satin": {
+      "caja": [
+        [
+          -163.4375006,
+          176.62499845
+        ],
+        [
+          -460.81250906,
+          59.99999866
+        ],
+        [
+          -182.37499893,
+          214.68749642
+        ]
+      ],
+      "vertices": 2082,
+      "verticesConTintes": 5335,
+      "triangulos": 4160,
+      "area": [
+        11.05442206,
+        1247.18357576
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99415492,
+        1.00556453
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 6240,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 1,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 0,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 4200,
+      "cabe": true
+    },
+    "Bota": {
+      "caja": [
+        [
+          -101.99999809,
+          101.99999809
+        ],
+        [
+          -120.99999934,
+          232.99999535
+        ],
+        [
+          -130.99999726,
+          280.99998832
+        ]
+      ],
+      "vertices": 1937,
+      "verticesConTintes": 7460,
+      "triangulos": 3578,
+      "area": [
+        2.26302379,
+        2652.66989213
+      ],
+      "nulos": 0,
+      "normales": [
+        0.99390543,
+        1.00602686
+      ],
+      "invalidas": 0,
+      "opuestas": 0,
+      "ejemplos": [],
+      "aristas": 5367,
+      "aristasAbiertas": 0,
+      "aristasIncoherentes": 0,
+      "componentes": 74,
+      "volumenNoPositivo": [],
+      "crucesPropios": 0,
+      "ejemploCruces": [],
+      "crucesEntreComponentes": 2779,
+      "componentesSinCruceConBase": [],
+      "fuera": 0,
+      "presupuesto": 3600,
+      "cabe": true
+    }
+  },
+  "poses": [
+    {
+      "pose": "guardia",
+      "cadera": [
+        0,
+        0.8388,
+        0
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 51,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 51,
+            "ejemplos": [
+              [
+                2792,
+                2794
+              ],
+              [
+                2792,
+                2795
+              ],
+              [
+                2792,
+                2634
+              ]
+            ],
+            "y": [
+              -199.60770665,
+              -163.45235152
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 613.80000596,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 24.898918,
+          "escala": 0.70529801,
+          "gradosTibia": 48.29860721,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 330.11251168,
+            "piel": 249.25111418,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -410.05038548,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                228.84050012
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.11126091,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -371.56722415,
+                -157.16586964
+              ],
+              [
+                -838.79999934,
+                -484.80000465
+              ],
+              [
+                -358.73301565,
+                51.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.46871135,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2803,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -395.97520232,
+                -63.79166991
+              ],
+              [
+                -589.54888582,
+                -180.00000715
+              ],
+              [
+                -146.68008685,
+                191.60240889
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              67.08057828,
+              368.70531234
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001233,
+            "radioMax": 110.00001784,
+            "excesoMax": 0.00004408,
+            "separacion": [
+              9.69651341,
+              15.90028405
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -317.88101052,
+                  -309.77916314
+                ]
+              },
+              "tapaInterior": {
+                "pares": 92,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -314.46674216,
+                  -305.64151758
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 269,
+            "zonas": {
+              "exterior": {
+                "pares": 269,
+                "ejemplos": [
+                  [
+                    2304,
+                    150
+                  ],
+                  [
+                    2305,
+                    150
+                  ],
+                  [
+                    2306,
+                    39
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 53.43881384,
+          "escala": 0.70529801,
+          "gradosTibia": 12.41405227,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 330.11251168,
+            "piel": 303.89671211,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                400.08517432
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                373.02801013
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              5.49822281,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                157.16586964,
+                371.56722415
+              ],
+              [
+                -838.79999934,
+                -484.80000465
+              ],
+              [
+                97.26698435,
+                507.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.188725,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2794,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                374.46719408
+              ],
+              [
+                -534.90328789,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                390.35323262
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              78.68504913,
+              548.87516278
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001994,
+            "radioMax": 110.00002797,
+            "excesoMax": 0.00002797,
+            "separacion": [
+              7.60999322,
+              14.5714879
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 165,
+            "zonas": {
+              "forro": {
+                "pares": 76,
+                "ejemplos": [
+                  [
+                    55,
+                    544
+                  ],
+                  [
+                    56,
+                    544
+                  ],
+                  [
+                    57,
+                    546
+                  ]
+                ],
+                "y": [
+                  -268.42826823,
+                  -263.39352208
+                ]
+              },
+              "tapaInterior": {
+                "pares": 89,
+                "ejemplos": [
+                  [
+                    4000,
+                    480
+                  ],
+                  [
+                    4002,
+                    480
+                  ],
+                  [
+                    4002,
+                    481
+                  ]
+                ],
+                "y": [
+                  -265.27013868,
+                  -259.73627715
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 73,
+            "dentro": 73,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 282,
+            "zonas": {
+              "exterior": {
+                "pares": 282,
+                "ejemplos": [
+                  [
+                    1992,
+                    54
+                  ],
+                  [
+                    1993,
+                    38
+                  ],
+                  [
+                    1993,
+                    25
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pose": "esquiva",
+      "cadera": [
+        0,
+        0.654466,
+        0
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 47,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 47,
+            "ejemplos": [
+              [
+                2792,
+                2794
+              ],
+              [
+                2792,
+                2795
+              ],
+              [
+                2793,
+                2795
+              ]
+            ],
+            "y": [
+              -193.46538418,
+              -163.69645778
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 429.46600596,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 38.17183858,
+          "escala": 0.70529801,
+          "gradosTibia": 69.3026978,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 145.77851168,
+            "piel": 234.2900006,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -443.03386736,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                272.37030864
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              6.53002515,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -385.94386741,
+                -157.16586964
+              ],
+              [
+                -654.46599934,
+                -300.46600465
+              ],
+              [
+                -358.73301565,
+                68.25075241
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.24690834,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2816,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -398.13959599,
+                -63.79166991
+              ],
+              [
+                -420.1759994,
+                -180.00000715
+              ],
+              [
+                -116.70767516,
+                195.36374509
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              15.66872002,
+              406.24388553
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00000798,
+            "radioMax": 109.36665077,
+            "excesoMax": 0.00003568,
+            "separacion": [
+              2.32946873,
+              12.68154383
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 67,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    55,
+                    391
+                  ],
+                  [
+                    56,
+                    390
+                  ]
+                ],
+                "y": [
+                  -294.64094438,
+                  -288.7341173
+                ]
+              },
+              "tapaInterior": {
+                "pares": 90,
+                "ejemplos": [
+                  [
+                    4000,
+                    407
+                  ],
+                  [
+                    4000,
+                    406
+                  ],
+                  [
+                    4002,
+                    406
+                  ]
+                ],
+                "y": [
+                  -292.45046132,
+                  -285.01911291
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 63,
+            "dentro": 63,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 273,
+            "zonas": {
+              "exterior": {
+                "pares": 273,
+                "ejemplos": [
+                  [
+                    2306,
+                    148
+                  ],
+                  [
+                    2306,
+                    151
+                  ],
+                  [
+                    2307,
+                    148
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 77.41876563,
+          "escala": 0.70529801,
+          "gradosTibia": 22.81407127,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 145.77851168,
+            "piel": 294.27027384,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                417.94254708
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                414.85255957
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              4.73514458,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                157.16586964,
+                371.56722415
+              ],
+              [
+                -654.46599934,
+                -300.46600465
+              ],
+              [
+                97.26698435,
+                507.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.02770004,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                42.78002679,
+                346.21673822
+              ],
+              [
+                -360.19572616,
+                -180.00000715
+              ],
+              [
+                -88.30067515,
+                371.25089765
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              12.27722109,
+              592.08525842
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999997,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001355,
+            "radioMax": 110.00001939,
+            "excesoMax": 0.00006,
+            "separacion": [
+              1.18748844,
+              10.07474959
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 154,
+            "zonas": {
+              "forro": {
+                "pares": 64,
+                "ejemplos": [
+                  [
+                    9,
+                    1102
+                  ],
+                  [
+                    9,
+                    1103
+                  ],
+                  [
+                    10,
+                    1103
+                  ]
+                ],
+                "y": [
+                  -272.57151672,
+                  -260.72854266
+                ]
+              },
+              "tapaInterior": {
+                "pares": 90,
+                "ejemplos": [
+                  [
+                    4000,
+                    1098
+                  ],
+                  [
+                    4000,
+                    1099
+                  ],
+                  [
+                    4000,
+                    1100
+                  ]
+                ],
+                "y": [
+                  -265.18802331,
+                  -259.26147388
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 131,
+            "dentro": 131,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 286,
+            "zonas": {
+              "exterior": {
+                "pares": 286,
+                "ejemplos": [
+                  [
+                    1994,
+                    54
+                  ],
+                  [
+                    1995,
+                    54
+                  ],
+                  [
+                    1995,
+                    57
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pose": "caida",
+      "cadera": [
+        0,
+        0.8388,
+        0
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 49,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 49,
+            "ejemplos": [
+              [
+                2792,
+                2794
+              ],
+              [
+                2792,
+                2792
+              ],
+              [
+                2792,
+                2793
+              ]
+            ],
+            "y": [
+              -199.373861,
+              -163.84225711
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 24.0781504,
+          "escala": 0.70529801,
+          "gradosTibia": 25.63556258,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "Satin": {
+            "caja": [
+              [
+                -404.44951582,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                232.11635649
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.22995408,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -484.58208902,
+                -210.46669926
+              ],
+              [
+                -941.99999934,
+                -588.00000465
+              ],
+              [
+                -221.27280865,
+                175.11517991
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.92306148,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2796,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -386.7534399,
+                -63.79166991
+              ],
+              [
+                -651.27551556,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                196.86691463
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              92.60111274,
+              362.12286285
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001502,
+            "radioMax": 110.00001888,
+            "excesoMax": 0.00001888,
+            "separacion": [
+              13.39632273,
+              16.05837047
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -318.95325963,
+                  -310.78757769
+                ]
+              },
+              "tapaInterior": {
+                "pares": 92,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -315.54689606,
+                  -306.65408513
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 267,
+            "zonas": {
+              "exterior": {
+                "pares": 267,
+                "ejemplos": [
+                  [
+                    2304,
+                    150
+                  ],
+                  [
+                    2305,
+                    150
+                  ],
+                  [
+                    2306,
+                    39
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 39.055436,
+          "escala": 0.70529801,
+          "gradosTibia": 41.06369973,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                430.97152638
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                295.40449381
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              6.49600008,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                210.46669926,
+                484.58208902
+              ],
+              [
+                -820.99999934,
+                -467.00000465
+              ],
+              [
+                -221.27280865,
+                175.11517991
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.60293839,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                427.67935991
+              ],
+              [
+                -556.17654324,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                291.21303558
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              76.67027896,
+              451.15665986
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.000019,
+            "radioMax": 110.00002344,
+            "excesoMax": 0.00004313,
+            "separacion": [
+              11.08568907,
+              12.42530346
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 158,
+            "zonas": {
+              "forro": {
+                "pares": 71,
+                "ejemplos": [
+                  [
+                    55,
+                    401
+                  ],
+                  [
+                    56,
+                    401
+                  ],
+                  [
+                    57,
+                    402
+                  ]
+                ],
+                "y": [
+                  -294.70301137,
+                  -287.51621852
+                ]
+              },
+              "tapaInterior": {
+                "pares": 87,
+                "ejemplos": [
+                  [
+                    4000,
+                    384
+                  ],
+                  [
+                    4002,
+                    384
+                  ],
+                  [
+                    4004,
+                    384
+                  ]
+                ],
+                "y": [
+                  -290.57026043,
+                  -283.37170893
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 61,
+            "dentro": 61,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 264,
+            "zonas": {
+              "exterior": {
+                "pares": 264,
+                "ejemplos": [
+                  [
+                    2306,
+                    56
+                  ],
+                  [
+                    2307,
+                    56
+                  ],
+                  [
+                    2308,
+                    56
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "limites": [
+    {
+      "gradosMuslo": 58,
+      "escala": 0.65,
+      "Satin": {
+        "caja": [
+          [
+            -163.4375006,
+            176.62499845
+          ],
+          [
+            -460.68748832,
+            59.99999866
+          ],
+          [
+            -182.37499893,
+            386.16263866
+          ]
+        ],
+        "vertices": 2486,
+        "verticesConTintes": 5335,
+        "triangulos": 4160,
+        "area": [
+          6.03180866,
+          1247.18357576
+        ],
+        "nulos": 0,
+        "normales": [
+          0.99415492,
+          1.00556453
+        ],
+        "invalidas": 0,
+        "opuestas": 0,
+        "ejemplos": [],
+        "aristas": 6240,
+        "aristasAbiertas": 0,
+        "aristasIncoherentes": 0,
+        "componentes": 1,
+        "volumenNoPositivo": [],
+        "crucesPropios": 0,
+        "ejemploCruces": [],
+        "crucesEntreComponentes": 0,
+        "componentesSinCruceConBase": []
+      },
+      "Bota": {
+        "caja": [
+          [
+            -89.83413036,
+            124.56722415
+          ],
+          [
+            -120.99999934,
+            232.99999535
+          ],
+          [
+            -130.73301565,
+            279.22348162
+          ]
+        ],
+        "vertices": 2179,
+        "verticesConTintes": 7460,
+        "triangulos": 3578,
+        "area": [
+          2.188725,
+          2652.66989213
+        ],
+        "nulos": 0,
+        "normales": [
+          0.99390543,
+          1.00602686
+        ],
+        "invalidas": 0,
+        "opuestas": 0,
+        "ejemplos": [],
+        "aristas": 5367,
+        "aristasAbiertas": 0,
+        "aristasIncoherentes": 0,
+        "componentes": 74,
+        "volumenNoPositivo": [],
+        "crucesPropios": 0,
+        "ejemploCruces": [],
+        "crucesEntreComponentes": 2794,
+        "componentesSinCruceConBase": []
+      },
+      "anclajeMM": 0.00000785,
+      "suelaMM": 6.6e-7
+    },
+    {
+      "gradosMuslo": 58,
+      "escala": 1.18,
+      "Satin": {
+        "caja": [
+          [
+            -163.4375006,
+            176.62499845
+          ],
+          [
+            -460.68748832,
+            59.99999866
+          ],
+          [
+            -182.37499893,
+            555.08977175
+          ]
+        ],
+        "vertices": 2486,
+        "verticesConTintes": 5335,
+        "triangulos": 4160,
+        "area": [
+          5.96732169,
+          1247.18357576
+        ],
+        "nulos": 0,
+        "normales": [
+          0.99415492,
+          1.00556453
+        ],
+        "invalidas": 0,
+        "opuestas": 0,
+        "ejemplos": [],
+        "aristas": 6240,
+        "aristasAbiertas": 0,
+        "aristasIncoherentes": 0,
+        "componentes": 1,
+        "volumenNoPositivo": [],
+        "crucesPropios": 0,
+        "ejemploCruces": [],
+        "crucesEntreComponentes": 0,
+        "componentesSinCruceConBase": []
+      },
+      "Bota": {
+        "caja": [
+          [
+            -89.83413036,
+            124.56722415
+          ],
+          [
+            -120.99999934,
+            232.99999535
+          ],
+          [
+            -130.73301565,
+            279.22348162
+          ]
+        ],
+        "vertices": 2179,
+        "verticesConTintes": 7460,
+        "triangulos": 3578,
+        "area": [
+          2.188725,
+          2652.66989213
+        ],
+        "nulos": 0,
+        "normales": [
+          0.99390543,
+          1.00602686
+        ],
+        "invalidas": 0,
+        "opuestas": 0,
+        "ejemplos": [],
+        "aristas": 5367,
+        "aristasAbiertas": 0,
+        "aristasIncoherentes": 0,
+        "componentes": 74,
+        "volumenNoPositivo": [],
+        "crucesPropios": 0,
+        "ejemploCruces": [],
+        "crucesEntreComponentes": 2794,
+        "componentesSinCruceConBase": []
+      },
+      "anclajeMM": 0.00000785,
+      "suelaMM": 6.6e-7
+    }
+  ],
+  "rival": [
+    {
+      "pose": "guardiaRival",
+      "cadera": [
+        0,
+        0.959224,
+        0.06328
+      ],
+      "turn": -0.32,
+      "entrePerneras": {
+        "pares": 75,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 75,
+            "ejemplos": [
+              [
+                2158,
+                2313
+              ],
+              [
+                2158,
+                2312
+              ],
+              [
+                2159,
+                2313
+              ]
+            ],
+            "y": [
+              -242.71532116,
+              -163.2978683
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 734.22400596,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 30.67979651,
+          "escala": 0.70529801,
+          "gradosTibia": 5.75848462,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 450.53651168,
+            "piel": 307.11437704,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -362.13745999,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                302.1530807
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.46661539,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -346.70380945,
+                -131.45534927
+              ],
+              [
+                -959.22399934,
+                -605.22400465
+              ],
+              [
+                115.26883124,
+                525.2253285
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.26498548,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2783,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -315.97012281,
+                -63.79166991
+              ],
+              [
+                -652.10962296,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                309.42061543
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              102.60807921,
+              404.24180302
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001273,
+            "radioMax": 110.00001603,
+            "excesoMax": 0.00002179,
+            "separacion": [
+              14.64834809,
+              14.85854387
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 155,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -309.39678979,
+                  -301.80131532
+                ]
+              },
+              "tapaInterior": {
+                "pares": 90,
+                "ejemplos": [
+                  [
+                    4000,
+                    406
+                  ],
+                  [
+                    4002,
+                    406
+                  ],
+                  [
+                    4004,
+                    406
+                  ]
+                ],
+                "y": [
+                  -305.91419426,
+                  -297.62241587
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 57,
+            "dentro": 57,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 273,
+            "zonas": {
+              "exterior": {
+                "pares": 273,
+                "ejemplos": [
+                  [
+                    2306,
+                    152
+                  ],
+                  [
+                    2307,
+                    152
+                  ],
+                  [
+                    2308,
+                    39
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 12.14450957,
+          "escala": 0.70529801,
+          "gradosTibia": 28.67378248,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 450.53651168,
+            "piel": 286.4776993,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                366.82755578
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -190.12199342,
+                214.68749642
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.87664551,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                133.79553675,
+                348.19689126
+              ],
+              [
+                -959.22399934,
+                -605.22400465
+              ],
+              [
+                -364.18335638,
+                45.77314088
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.94025864,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2795,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                326.92760229
+              ],
+              [
+                -672.7463007,
+                -180.00000715
+              ],
+              [
+                -198.89117777,
+                94.26409006
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              90.02761787,
+              304.67359825
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00000978,
+            "radioMax": 110.00001574,
+            "excesoMax": 0.00001574,
+            "separacion": [
+              13.01747561,
+              17.77914166
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 160,
+            "zonas": {
+              "forro": {
+                "pares": 66,
+                "ejemplos": [
+                  [
+                    57,
+                    402
+                  ],
+                  [
+                    57,
+                    400
+                  ],
+                  [
+                    57,
+                    401
+                  ]
+                ],
+                "y": [
+                  -331.70930517,
+                  -321.47137735
+                ]
+              },
+              "tapaInterior": {
+                "pares": 94,
+                "ejemplos": [
+                  [
+                    4000,
+                    336
+                  ],
+                  [
+                    4000,
+                    337
+                  ],
+                  [
+                    4002,
+                    337
+                  ]
+                ],
+                "y": [
+                  -327.09063008,
+                  -317.67129203
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 55,
+            "dentro": 55,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 252,
+            "zonas": {
+              "exterior": {
+                "pares": 252,
+                "ejemplos": [
+                  [
+                    2462,
+                    56
+                  ],
+                  [
+                    2462,
+                    59
+                  ],
+                  [
+                    2463,
+                    24
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "pasos": [
+        {
+          "side": -1,
+          "x": -0.158,
+          "z": 0.746,
+          "lift": 0
+        },
+        {
+          "side": 1,
+          "x": 0.158,
+          "z": 1.014,
+          "lift": 0
+        }
+      ]
+    },
+    {
+      "pose": "esquivaConPaso",
+      "cadera": [
+        0.1027,
+        0.96210051,
+        0.06328
+      ],
+      "turn": -0.33348384,
+      "entrePerneras": {
+        "pares": 77,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 77,
+            "ejemplos": [
+              [
+                2164,
+                2322
+              ],
+              [
+                2165,
+                2322
+              ],
+              [
+                2166,
+                2322
+              ]
+            ],
+            "y": [
+              -235.85069252,
+              -163.48783186
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 737.10051344,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 26.82217902,
+          "escala": 0.70961344,
+          "gradosTibia": 16.66354386,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 453.41301916,
+            "piel": 300.62991546,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -378.10549963,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                277.32202411
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.43230125,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -447.39293677,
+                -198.52554663
+              ],
+              [
+                -962.10050682,
+                -608.10051213
+              ],
+              [
+                127.69006191,
+                538.97042861
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.14760954,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2782,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -345.40012479,
+                -63.79166991
+              ],
+              [
+                -661.47059202,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                271.62778378
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              99.50573412,
+              379.00008737
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001097,
+            "radioMax": 110.00001688,
+            "excesoMax": 0.00002389,
+            "separacion": [
+              14.43606615,
+              15.6558454
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    390
+                  ]
+                ],
+                "y": [
+                  -316.26400885,
+                  -308.21276513
+                ]
+              },
+              "tapaInterior": {
+                "pares": 92,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -312.78860942,
+                  -304.07587388
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 269,
+            "zonas": {
+              "exterior": {
+                "pares": 269,
+                "ejemplos": [
+                  [
+                    2306,
+                    26
+                  ],
+                  [
+                    2306,
+                    0
+                  ],
+                  [
+                    2306,
+                    152
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 12.1715295,
+          "escala": 0.70529801,
+          "gradosTibia": 38.43825738,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 453.41301916,
+            "piel": 312.96539472,
+            "bota": 43.00000066
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                367.33260083
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                214.68749642
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.95160764,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                81.27955133,
+                295.68090583
+              ],
+              [
+                -919.10050682,
+                -565.10051213
+              ],
+              [
+                -362.11215395,
+                47.84434332
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.72754685,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2800,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                327.74224877
+              ],
+              [
+                -649.13511276,
+                -180.00000715
+              ],
+              [
+                -173.61919582,
+                133.23448598
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              79.97121535,
+              303.49682455
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001213,
+            "radioMax": 110.00001826,
+            "excesoMax": 0.00002313,
+            "separacion": [
+              11.54440641,
+              17.77651906
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 161,
+            "zonas": {
+              "forro": {
+                "pares": 67,
+                "ejemplos": [
+                  [
+                    57,
+                    402
+                  ],
+                  [
+                    58,
+                    402
+                  ],
+                  [
+                    59,
+                    402
+                  ]
+                ],
+                "y": [
+                  -332.48085274,
+                  -321.29019174
+                ]
+              },
+              "tapaInterior": {
+                "pares": 94,
+                "ejemplos": [
+                  [
+                    4000,
+                    336
+                  ],
+                  [
+                    4000,
+                    337
+                  ],
+                  [
+                    4002,
+                    337
+                  ]
+                ],
+                "y": [
+                  -326.91938594,
+                  -317.65136406
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 250,
+            "zonas": {
+              "exterior": {
+                "pares": 250,
+                "ejemplos": [
+                  [
+                    2462,
+                    56
+                  ],
+                  [
+                    2463,
+                    56
+                  ],
+                  [
+                    2464,
+                    56
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "pasos": [
+        {
+          "side": -1,
+          "x": -0.158,
+          "z": 0.746,
+          "lift": 0
+        },
+        {
+          "side": 1,
+          "x": 0.1905,
+          "z": 1.016,
+          "lift": 0.043
+        }
+      ]
+    },
+    {
+      "pose": "caidaMitad",
+      "cadera": [
+        0,
+        0.96948691,
+        0.06328
+      ],
+      "turn": -0.37282291,
+      "entrePerneras": {
+        "pares": 61,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 61,
+            "ejemplos": [
+              [
+                2482,
+                2642
+              ],
+              [
+                2482,
+                2643
+              ],
+              [
+                2483,
+                2643
+              ]
+            ],
+            "y": [
+              -212.00291934,
+              -163.69101207
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 597.68360849,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 30.26317719,
+          "escala": 0.70529801,
+          "gradosTibia": 10.54984391,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 331.03317762,
+            "piel": 375.45245847,
+            "bota": 85.60746183
+          },
+          "Satin": {
+            "caja": [
+              [
+                -387.10496652,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                288.77565265
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.10665908,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -419.39757918,
+                -172.89637423
+              ],
+              [
+                -955.74345484,
+                -601.74346014
+              ],
+              [
+                -29.10056811,
+                375.74708242
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.1952082,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2796,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -356.88865185,
+                -63.79166991
+              ],
+              [
+                -650.7101059,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                284.81835127
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              101.27896776,
+              402.34389747
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00000659,
+            "radioMax": 110.0000187,
+            "excesoMax": 0.0000187,
+            "separacion": [
+              14.6728158,
+              14.74654675
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 156,
+            "zonas": {
+              "forro": {
+                "pares": 67,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    390
+                  ]
+                ],
+                "y": [
+                  -310.59728477,
+                  -302.325591
+                ]
+              },
+              "tapaInterior": {
+                "pares": 89,
+                "ejemplos": [
+                  [
+                    4000,
+                    406
+                  ],
+                  [
+                    4002,
+                    406
+                  ],
+                  [
+                    4004,
+                    406
+                  ]
+                ],
+                "y": [
+                  -306.47850202,
+                  -298.24958494
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 55,
+            "dentro": 55,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 273,
+            "zonas": {
+              "exterior": {
+                "pares": 273,
+                "ejemplos": [
+                  [
+                    2306,
+                    152
+                  ],
+                  [
+                    2307,
+                    26
+                  ],
+                  [
+                    2307,
+                    0
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 22.57185484,
+          "escala": 0.70529801,
+          "gradosTibia": 38.61124968,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 363.77849724,
+            "piel": 318.36682526,
+            "bota": 0
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                401.67667794
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                226.0273993
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.28803267,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                161.11473944,
+                407.61594439
+              ],
+              [
+                -895.24345484,
+                -541.24346014
+              ],
+              [
+                -316.45156775,
+                88.39608279
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.70075496,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                382.24667311
+              ],
+              [
+                -625.60808659,
+                -180.00000715
+              ],
+              [
+                -125.81442297,
+                184.41987038
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              79.59536332,
+              353.50623546
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00002738,
+            "radioMax": 110.00001912,
+            "excesoMax": 0.00002738,
+            "separacion": [
+              11.51496172,
+              16.33551717
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 156,
+            "zonas": {
+              "forro": {
+                "pares": 63,
+                "ejemplos": [
+                  [
+                    57,
+                    402
+                  ],
+                  [
+                    57,
+                    401
+                  ],
+                  [
+                    58,
+                    402
+                  ]
+                ],
+                "y": [
+                  -321.32942422,
+                  -312.46329808
+                ]
+              },
+              "tapaInterior": {
+                "pares": 93,
+                "ejemplos": [
+                  [
+                    4000,
+                    336
+                  ],
+                  [
+                    4000,
+                    337
+                  ],
+                  [
+                    4002,
+                    337
+                  ]
+                ],
+                "y": [
+                  -317.34144492,
+                  -308.42718131
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 252,
+            "zonas": {
+              "exterior": {
+                "pares": 252,
+                "ejemplos": [
+                  [
+                    2304,
+                    56
+                  ],
+                  [
+                    2305,
+                    24
+                  ],
+                  [
+                    2305,
+                    38
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "pasos": [
+        {
+          "side": -1,
+          "x": -0.158,
+          "z": 0.746,
+          "lift": 0
+        },
+        {
+          "side": 1,
+          "x": 0.158,
+          "z": 1.014,
+          "lift": 0
+        }
+      ]
+    },
+    {
+      "pose": "caidaFinal",
+      "cadera": [
+        0,
+        0.96535691,
+        0.06328
+      ],
+      "turn": -0.37189324,
+      "entrePerneras": {
+        "pares": 51,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 51,
+            "ejemplos": [
+              [
+                2642,
+                2644
+              ],
+              [
+                2642,
+                2643
+              ],
+              [
+                2643,
+                2644
+              ]
+            ],
+            "y": [
+              -200.40255158,
+              -163.93297959
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 69.20529798,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 26.64811711,
+          "escala": 0.70529801,
+          "gradosTibia": 22.96019283,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 62.0346185,
+            "piel": 166.83635071,
+            "bota": 0
+          },
+          "Satin": {
+            "caja": [
+              [
+                -406.76259327,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                250.91362
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.08389731,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -494.22403805,
+                -220.10864829
+              ],
+              [
+                -941.99999934,
+                -588.00000465
+              ],
+              [
+                -177.19571475,
+                219.1922738
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.96831547,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2796,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -390.24692774,
+                -63.79166991
+              ],
+              [
+                -647.90380001,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                221.71323001
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              94.69223414,
+              379.43223351
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001272,
+            "radioMax": 110.0000146,
+            "excesoMax": 0.00002657,
+            "separacion": [
+              13.69711757,
+              15.54685831
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 66,
+                "ejemplos": [
+                  [
+                    57,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ],
+                  [
+                    58,
+                    389
+                  ]
+                ],
+                "y": [
+                  -316.45157874,
+                  -307.34490402
+                ]
+              },
+              "tapaInterior": {
+                "pares": 91,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -311.86071668,
+                  -303.37427218
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 269,
+            "zonas": {
+              "exterior": {
+                "pares": 269,
+                "ejemplos": [
+                  [
+                    2306,
+                    39
+                  ],
+                  [
+                    2306,
+                    1
+                  ],
+                  [
+                    2306,
+                    26
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 35.51690114,
+          "escala": 0.70529801,
+          "gradosTibia": 44.22780104,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 104.00577933,
+            "piel": 220.35143811,
+            "bota": 10.61997285
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                428.18408537
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                275.89958906
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              7.02470027,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                194.86997698,
+                468.98536673
+              ],
+              [
+                -820.99999934,
+                -467.00000465
+              ],
+              [
+                -263.61073068,
+                132.77725788
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.52542994,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2804,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                424.5146215
+              ],
+              [
+                -562.74157763,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                266.86108112
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              72.58336053,
+              437.7671872
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001396,
+            "radioMax": 110.00002499,
+            "excesoMax": 0.00003307,
+            "separacion": [
+              10.50007343,
+              13.42126727
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 67,
+                "ejemplos": [
+                  [
+                    55,
+                    401
+                  ],
+                  [
+                    56,
+                    401
+                  ],
+                  [
+                    57,
+                    402
+                  ]
+                ],
+                "y": [
+                  -301.05006868,
+                  -293.9964487
+                ]
+              },
+              "tapaInterior": {
+                "pares": 90,
+                "ejemplos": [
+                  [
+                    4000,
+                    384
+                  ],
+                  [
+                    4002,
+                    384
+                  ],
+                  [
+                    4004,
+                    384
+                  ]
+                ],
+                "y": [
+                  -297.53302405,
+                  -289.75787766
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 59,
+            "dentro": 59,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 260,
+            "zonas": {
+              "exterior": {
+                "pares": 260,
+                "ejemplos": [
+                  [
+                    2306,
+                    56
+                  ],
+                  [
+                    2307,
+                    24
+                  ],
+                  [
+                    2307,
+                    38
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "pasos": [
+        {
+          "side": -1,
+          "x": -0.158,
+          "z": 0.746,
+          "lift": 0
+        },
+        {
+          "side": 1,
+          "x": 0.158,
+          "z": 1.014,
+          "lift": 0
+        }
+      ]
+    }
+  ],
+  "jugador": [
+    {
+      "pose": "guardiaJugador",
+      "cadera": [
+        0,
+        0.9478,
+        -1.66066
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 63,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 63,
+            "ejemplos": [
+              [
+                2472,
+                2476
+              ],
+              [
+                2472,
+                2477
+              ],
+              [
+                2473,
+                2478
+              ]
+            ],
+            "y": [
+              -223.26967895,
+              -163.37947764
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 722.80000596,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 14.32935486,
+          "escala": 0.70529801,
+          "gradosTibia": 30.76416761,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 439.11251168,
+            "piel": 283.30363779,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -378.79290509,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                214.68749642
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.65639205,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -371.56722415,
+                -157.16586964
+              ],
+              [
+                -947.79999934,
+                -593.80000465
+              ],
+              [
+                -358.73301565,
+                51.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.89409,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -346.06635571,
+                -63.79166991
+              ],
+              [
+                -664.49636221,
+                -180.00000715
+              ],
+              [
+                -187.64089048,
+                104.54820096
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              88.1548529,
+              314.88619202
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001228,
+            "radioMax": 110.00001342,
+            "excesoMax": 0.00001783,
+            "separacion": [
+              12.73432374,
+              17.54668355
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 161,
+            "zonas": {
+              "forro": {
+                "pares": 67,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -329.05609755,
+                  -320.27494019
+                ]
+              },
+              "tapaInterior": {
+                "pares": 94,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -325.71644208,
+                  -316.18650227
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 263,
+            "zonas": {
+              "exterior": {
+                "pares": 263,
+                "ejemplos": [
+                  [
+                    2462,
+                    148
+                  ],
+                  [
+                    2462,
+                    151
+                  ],
+                  [
+                    2463,
+                    151
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 34.04757308,
+          "escala": 0.70529801,
+          "gradosTibia": 1.62864841,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 439.11251168,
+            "piel": 307.92911797,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                374.91200197
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                314.18058276
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.00743937,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                154.88015903,
+                371.56722415
+              ],
+              [
+                -947.79999934,
+                -593.80000465
+              ],
+              [
+                97.26698435,
+                507.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.26383203,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2790,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                335.63920856
+              ],
+              [
+                -639.87088203,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                323.19286466
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              102.7185964,
+              426.14957227
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001613,
+            "radioMax": 110.00002304,
+            "excesoMax": 0.00002304,
+            "separacion": [
+              13.81075382,
+              14.93120193
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 68,
+                "ejemplos": [
+                  [
+                    57,
+                    402
+                  ],
+                  [
+                    57,
+                    401
+                  ],
+                  [
+                    58,
+                    402
+                  ]
+                ],
+                "y": [
+                  -304.57467752,
+                  -296.30490382
+                ]
+              },
+              "tapaInterior": {
+                "pares": 89,
+                "ejemplos": [
+                  [
+                    4000,
+                    384
+                  ],
+                  [
+                    4002,
+                    384
+                  ],
+                  [
+                    4004,
+                    384
+                  ]
+                ],
+                "y": [
+                  -300.01791669,
+                  -292.25074309
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 55,
+            "dentro": 55,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 260,
+            "zonas": {
+              "exterior": {
+                "pares": 260,
+                "ejemplos": [
+                  [
+                    2306,
+                    54
+                  ],
+                  [
+                    2307,
+                    54
+                  ],
+                  [
+                    2308,
+                    38
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pose": "esquivaJugador",
+      "cadera": [
+        0,
+        0.689466,
+        -1.66066
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 49,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 49,
+            "ejemplos": [
+              [
+                2792,
+                2794
+              ],
+              [
+                2792,
+                2795
+              ],
+              [
+                2793,
+                2795
+              ]
+            ],
+            "y": [
+              -194.23656309,
+              -163.65674584
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 464.46600596,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 36.04179461,
+          "escala": 0.70529801,
+          "gradosTibia": 65.59630514,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 180.77851168,
+            "piel": 234.29000417,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -437.28124428,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                267.17808843
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              6.85634444,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -381.32180426,
+                -157.16586964
+              ],
+              [
+                -689.46599934,
+                -335.46600465
+              ],
+              [
+                -358.73301565,
+                63.73856144
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.24887243,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2813,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -414.01836276,
+                -63.79166991
+              ],
+              [
+                -455.17599583,
+                -180.00000715
+              ],
+              [
+                -120.28277665,
+                211.78176999
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              26.88488469,
+              444.9407086
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001853,
+            "radioMax": 110.00002422,
+            "excesoMax": 0.00003212,
+            "separacion": [
+              3.91983986,
+              13.27866316
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 68,
+                "ejemplos": [
+                  [
+                    55,
+                    391
+                  ],
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ]
+                ],
+                "y": [
+                  -300.04088983,
+                  -293.08860528
+                ]
+              },
+              "tapaInterior": {
+                "pares": 89,
+                "ejemplos": [
+                  [
+                    4000,
+                    407
+                  ],
+                  [
+                    4000,
+                    406
+                  ],
+                  [
+                    4002,
+                    406
+                  ]
+                ],
+                "y": [
+                  -296.55885966,
+                  -288.84393853
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 59,
+            "dentro": 59,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 273,
+            "zonas": {
+              "exterior": {
+                "pares": 273,
+                "ejemplos": [
+                  [
+                    2306,
+                    148
+                  ],
+                  [
+                    2306,
+                    151
+                  ],
+                  [
+                    2307,
+                    39
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 73.02262771,
+          "escala": 0.70529801,
+          "gradosTibia": 21.60300721,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 180.77851168,
+            "piel": 295.67238728,
+            "bota": 6.6e-7
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                415.91485667
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                410.10671854
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              4.80938436,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                157.16586964,
+                371.56722415
+              ],
+              [
+                -689.46599934,
+                -335.46600465
+              ],
+              [
+                97.26698435,
+                507.22348162
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.04968016,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                42.58738458,
+                358.0648005
+              ],
+              [
+                -393.79361272,
+                -180.00000715
+              ],
+              [
+                -88.73728663,
+                383.38765502
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              12.27756163,
+              548.16364994
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001233,
+            "radioMax": 110.00002033,
+            "excesoMax": 0.00003845,
+            "separacion": [
+              1.18748844,
+              12.17460632
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 132,
+            "zonas": {
+              "tapaInterior": {
+                "pares": 132,
+                "ejemplos": [
+                  [
+                    4000,
+                    961
+                  ],
+                  [
+                    4002,
+                    961
+                  ],
+                  [
+                    4004,
+                    961
+                  ]
+                ],
+                "y": [
+                  -263.83113295,
+                  -259.56805777
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 131,
+            "dentro": 131,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 286,
+            "zonas": {
+              "exterior": {
+                "pares": 286,
+                "ejemplos": [
+                  [
+                    1994,
+                    54
+                  ],
+                  [
+                    1995,
+                    54
+                  ],
+                  [
+                    1995,
+                    57
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pose": "caidaMitadJugador",
+      "cadera": [
+        0,
+        0.9478,
+        -1.66066
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 53,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 53,
+            "ejemplos": [
+              [
+                2640,
+                2642
+              ],
+              [
+                2640,
+                2643
+              ],
+              [
+                2641,
+                2644
+              ]
+            ],
+            "y": [
+              -204.23457994,
+              -163.56388231
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 653.59533087,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 18.86337158,
+          "escala": 0.70529801,
+          "gradosTibia": 28.94682632,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 402.10987113,
+            "piel": 313.17288532,
+            "bota": 0
+          },
+          "Satin": {
+            "caja": [
+              [
+                -393.53817034,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                214.68749642
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.42493,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -429.42512766,
+                -182.92392271
+              ],
+              [
+                -944.89999934,
+                -590.90000465
+              ],
+              [
+                -290.3430163,
+                114.50463423
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.89396542,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2797,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -369.07282472,
+                -63.79166991
+              ],
+              [
+                -658.82533789,
+                -180.00000715
+              ],
+              [
+                -124.73037094,
+                152.12145448
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              89.75380435,
+              332.40589886
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.0000109,
+            "radioMax": 110.00002021,
+            "excesoMax": 0.00003226,
+            "separacion": [
+              12.981534,
+              16.94503427
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 159,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -324.97044512,
+                  -316.44609132
+                ]
+              },
+              "tapaInterior": {
+                "pares": 94,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -321.60528688,
+                  -312.3330451
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 265,
+            "zonas": {
+              "exterior": {
+                "pares": 265,
+                "ejemplos": [
+                  [
+                    2304,
+                    39
+                  ],
+                  [
+                    2304,
+                    1
+                  ],
+                  [
+                    2304,
+                    26
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 40.76491876,
+          "escala": 0.70529801,
+          "gradosTibia": 22.78749136,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 408.5447988,
+            "piel": 519.92501226,
+            "bota": 212.38653046
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                407.27385211
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                323.54599237
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              6.62890841,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                182.92392271,
+                429.42512766
+              ],
+              [
+                -884.39999934,
+                -530.40000465
+              ],
+              [
+                -62.3430163,
+                342.50463423
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              2.04323786,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2797,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                388.21053505
+              ],
+              [
+                -590.09820223,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                334.35180783
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              94.82062238,
+              454.10516167
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00002268,
+            "radioMax": 110.00002366,
+            "excesoMax": 0.00002366,
+            "separacion": [
+              11.91562414,
+              13.7155056
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 158,
+            "zonas": {
+              "forro": {
+                "pares": 71,
+                "ejemplos": [
+                  [
+                    55,
+                    401
+                  ],
+                  [
+                    56,
+                    401
+                  ],
+                  [
+                    57,
+                    402
+                  ]
+                ],
+                "y": [
+                  -291.07169365,
+                  -284.28971047
+                ]
+              },
+              "tapaInterior": {
+                "pares": 87,
+                "ejemplos": [
+                  [
+                    4000,
+                    384
+                  ],
+                  [
+                    4002,
+                    384
+                  ],
+                  [
+                    4004,
+                    384
+                  ]
+                ],
+                "y": [
+                  -287.09570804,
+                  -280.10564322
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 61,
+            "dentro": 61,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 268,
+            "zonas": {
+              "exterior": {
+                "pares": 268,
+                "ejemplos": [
+                  [
+                    2148,
+                    24
+                  ],
+                  [
+                    2148,
+                    38
+                  ],
+                  [
+                    2148,
+                    56
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "pose": "caidaFinalJugador",
+      "cadera": [
+        0,
+        0.9478,
+        -1.66066
+      ],
+      "turn": 0,
+      "entrePerneras": {
+        "pares": 49,
+        "zonas": {
+          "exterior/exterior": {
+            "pares": 49,
+            "ejemplos": [
+              [
+                2792,
+                2794
+              ],
+              [
+                2792,
+                2792
+              ],
+              [
+                2792,
+                2793
+              ]
+            ],
+            "y": [
+              -199.373861,
+              -163.84225711
+            ]
+          }
+        }
+      },
+      "entrePiernas": 0,
+      "entreBotas": 0,
+      "sueloCintura": 71.43942948,
+      "lados": [
+        {
+          "side": -1,
+          "gradosMuslo": 24.0781504,
+          "escala": 0.70529801,
+          "gradosTibia": 25.63556258,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 83.31080099,
+            "piel": 175.019336,
+            "bota": 0
+          },
+          "Satin": {
+            "caja": [
+              [
+                -404.44951582,
+                14.9374969
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                232.11635649
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              8.22995408,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                -484.58208902,
+                -210.46669926
+              ],
+              [
+                -941.99999934,
+                -588.00000465
+              ],
+              [
+                -221.27280865,
+                175.11517991
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.92306148,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2796,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                -386.7534399,
+                -63.79166991
+              ],
+              [
+                -651.27551556,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                196.86691463
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              92.60111274,
+              362.12286285
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.00001502,
+            "radioMax": 110.00001888,
+            "excesoMax": 0.00001888,
+            "separacion": [
+              13.39632273,
+              16.05837047
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 157,
+            "zonas": {
+              "forro": {
+                "pares": 65,
+                "ejemplos": [
+                  [
+                    55,
+                    390
+                  ],
+                  [
+                    56,
+                    390
+                  ],
+                  [
+                    57,
+                    389
+                  ]
+                ],
+                "y": [
+                  -318.95325963,
+                  -310.78757769
+                ]
+              },
+              "tapaInterior": {
+                "pares": 92,
+                "ejemplos": [
+                  [
+                    4000,
+                    359
+                  ],
+                  [
+                    4002,
+                    359
+                  ],
+                  [
+                    4004,
+                    359
+                  ]
+                ],
+                "y": [
+                  -315.54689606,
+                  -306.65408513
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 53,
+            "dentro": 53,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 267,
+            "zonas": {
+              "exterior": {
+                "pares": 267,
+                "ejemplos": [
+                  [
+                    2304,
+                    150
+                  ],
+                  [
+                    2305,
+                    150
+                  ],
+                  [
+                    2306,
+                    39
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -47.25688399
+                ]
+              }
+            }
+          }
+        },
+        {
+          "side": 1,
+          "gradosMuslo": 39.055436,
+          "escala": 0.70529801,
+          "gradosTibia": 41.06369973,
+          "anclajeMM": 0.00000785,
+          "suelaMM": 6.6e-7,
+          "suelo": {
+            "satin": 84.92662635,
+            "piel": 201.88398794,
+            "bota": 12.74887009
+          },
+          "Satin": {
+            "caja": [
+              [
+                -14.9374969,
+                430.97152638
+              ],
+              [
+                -508.68748832,
+                11.99999866
+              ],
+              [
+                -182.37499893,
+                295.40449381
+              ]
+            ],
+            "vertices": 2486,
+            "verticesConTintes": 5335,
+            "triangulos": 4160,
+            "area": [
+              6.49600008,
+              1247.18357576
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99415492,
+              1.00556453
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 6240,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": []
+          },
+          "Bota": {
+            "caja": [
+              [
+                210.46669926,
+                484.58208902
+              ],
+              [
+                -820.99999934,
+                -467.00000465
+              ],
+              [
+                -221.27280865,
+                175.11517991
+              ]
+            ],
+            "vertices": 2179,
+            "verticesConTintes": 7460,
+            "triangulos": 3578,
+            "area": [
+              1.60293839,
+              2652.66989213
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99390543,
+              1.00602686
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 5367,
+            "aristasAbiertas": 0,
+            "aristasIncoherentes": 0,
+            "componentes": 74,
+            "volumenNoPositivo": [],
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 2798,
+            "componentesSinCruceConBase": []
+          },
+          "piel": {
+            "caja": [
+              [
+                63.79166991,
+                427.67935991
+              ],
+              [
+                -556.17654324,
+                -180.00000715
+              ],
+              [
+                -79.20832932,
+                291.21303558
+              ]
+            ],
+            "vertices": 792,
+            "verticesConTintes": 825,
+            "triangulos": 1536,
+            "area": [
+              76.67027896,
+              451.15665986
+            ],
+            "nulos": 0,
+            "normales": [
+              0.99999996,
+              1.00000004
+            ],
+            "invalidas": 0,
+            "opuestas": 0,
+            "ejemplos": [],
+            "aristas": 2328,
+            "aristasAbiertas": 48,
+            "aristasIncoherentes": 0,
+            "componentes": 1,
+            "crucesPropios": 0,
+            "ejemploCruces": [],
+            "crucesEntreComponentes": 0,
+            "componentesSinCruceConBase": [],
+            "radioArriba": 79.20833631,
+            "radioAbajo": 53.000019,
+            "radioMax": 110.00002344,
+            "excesoMax": 0.00004313,
+            "separacion": [
+              11.08568907,
+              12.42530346
+            ]
+          },
+          "pielVsSatin": {
+            "pares": 158,
+            "zonas": {
+              "forro": {
+                "pares": 71,
+                "ejemplos": [
+                  [
+                    55,
+                    401
+                  ],
+                  [
+                    56,
+                    401
+                  ],
+                  [
+                    57,
+                    402
+                  ]
+                ],
+                "y": [
+                  -294.70301137,
+                  -287.51621852
+                ]
+              },
+              "tapaInterior": {
+                "pares": 87,
+                "ejemplos": [
+                  [
+                    4000,
+                    384
+                  ],
+                  [
+                    4002,
+                    384
+                  ],
+                  [
+                    4004,
+                    384
+                  ]
+                ],
+                "y": [
+                  -290.57026043,
+                  -283.37170893
+                ]
+              }
+            }
+          },
+          "pielVsBota": 0,
+          "pielVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "pielVsBotaOpuesta": 0,
+          "pielVsCintura": {
+            "pares": 61,
+            "dentro": 61,
+            "noConfirmados": 0,
+            "ejemplos": []
+          },
+          "botaVsCintura": 0,
+          "botaVsSatin": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "botaVsSatinOpuesto": {
+            "pares": 0,
+            "zonas": {}
+          },
+          "satinVsCintura": {
+            "pares": 264,
+            "zonas": {
+              "exterior": {
+                "pares": 264,
+                "ejemplos": [
+                  [
+                    2306,
+                    56
+                  ],
+                  [
+                    2307,
+                    56
+                  ],
+                  [
+                    2308,
+                    56
+                  ]
+                ],
+                "y": [
+                  -224.99999404,
+                  -45.89279361
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "caidas": [
+    {
+      "actor": "rival",
+      "minimum": {
+        "t": 6,
+        "botas": [
+          23.36406039,
+          0
+        ],
+        "piel": [
+          333.75019293,
+          296.44332021
+        ],
+        "satin": [
+          460.32056995,
+          462.2294864
+        ],
+        "cintura": 746.82169062
+      },
+      "bajoCero": 0,
+      "frames": [
+        {
+          "t": 0,
+          "botas": [
+            6.6e-7,
+            6.6e-7
+          ],
+          "piel": [
+            307.11437704,
+            286.4776993
+          ],
+          "satin": [
+            450.53651168,
+            450.53651168
+          ],
+          "cintura": 734.22400596
+        },
+        {
+          "t": 1,
+          "botas": [
+            6.6e-7,
+            6.6e-7
+          ],
+          "piel": [
+            307.04595046,
+            286.75182061
+          ],
+          "satin": [
+            451.26410513,
+            451.26410513
+          ],
+          "cintura": 734.95159941
+        },
+        {
+          "t": 2,
+          "botas": [
+            1.08341033,
+            0
+          ],
+          "piel": [
+            308.24404483,
+            287.4141238
+          ],
+          "satin": [
+            453.22116053,
+            453.33507292
+          ],
+          "cintura": 736.15685202
+        },
+        {
+          "t": 3,
+          "botas": [
+            4.21438835,
+            0
+          ],
+          "piel": [
+            311.83199636,
+            288.80024171
+          ],
+          "satin": [
+            456.27109029,
+            456.49930905
+          ],
+          "cintura": 738.21583196
+        },
+        {
+          "t": 4,
+          "botas": [
+            9.16569876,
+            0
+          ],
+          "piel": [
+            317.52553842,
+            290.82817747
+          ],
+          "satin": [
+            457.78639592,
+            458.4595502
+          ],
+          "cintura": 740.89810881
+        },
+        {
+          "t": 5,
+          "botas": [
+            15.65628879,
+            0
+          ],
+          "piel": [
+            324.96879403,
+            293.40879406
+          ],
+          "satin": [
+            459.26059615,
+            460.40784236
+          ],
+          "cintura": 743.89118396
+        },
+        {
+          "t": 6,
+          "botas": [
+            23.36406039,
+            0
+          ],
+          "piel": [
+            333.75019293,
+            296.44332021
+          ],
+          "satin": [
+            460.32056995,
+            462.2294864
+          ],
+          "cintura": 746.82169062
+        },
+        {
+          "t": 7,
+          "botas": [
+            31.93035912,
+            0
+          ],
+          "piel": [
+            343.41781,
+            299.82139171
+          ],
+          "satin": [
+            460.67505095,
+            463.64814576
+          ],
+          "cintura": 749.27595626
+        },
+        {
+          "t": 8,
+          "botas": [
+            40.97581521,
+            0
+          ],
+          "piel": [
+            353.49505255,
+            303.42025207
+          ],
+          "satin": [
+            459.87541316,
+            464.27255149
+          ],
+          "cintura": 750.81997572
+        },
+        {
+          "t": 9,
+          "botas": [
+            50.13245359,
+            0
+          ],
+          "piel": [
+            363.49603364,
+            307.10559502
+          ],
+          "satin": [
+            457.92312005,
+            463.82273753
+          ],
+          "cintura": 751.01873101
+        },
+        {
+          "t": 10,
+          "botas": [
+            59.03428629,
+            0
+          ],
+          "piel": [
+            372.94153925,
+            310.73423313
+          ],
+          "satin": [
+            454.31355105,
+            462.10707155
+          ],
+          "cintura": 749.45466583
+        },
+        {
+          "t": 11,
+          "botas": [
+            67.33622265,
+            0
+          ],
+          "piel": [
+            381.37446202,
+            314.15777536
+          ],
+          "satin": [
+            448.64852991,
+            458.88396003
+          ],
+          "cintura": 745.74500195
+        },
+        {
+          "t": 12,
+          "botas": [
+            74.72571619,
+            0
+          ],
+          "piel": [
+            388.37493748,
+            317.2269116
+          ],
+          "satin": [
+            440.81982149,
+            453.85824913
+          ],
+          "cintura": 739.55748988
+        },
+        {
+          "t": 13,
+          "botas": [
+            80.93335935,
+            0
+          ],
+          "piel": [
+            393.57426932,
+            319.79659126
+          ],
+          "satin": [
+            431.01437387,
+            446.89006891
+          ],
+          "cintura": 730.62412995
+        },
+        {
+          "t": 14,
+          "botas": [
+            85.7419257,
+            0
+          ],
+          "piel": [
+            396.66754802,
+            321.7304729
+          ],
+          "satin": [
+            419.17411418,
+            437.94575129
+          ],
+          "cintura": 718.75239185
+        },
+        {
+          "t": 15,
+          "botas": [
+            88.9933659,
+            0
+          ],
+          "piel": [
+            397.42353386,
+            322.9057117
+          ],
+          "satin": [
+            405.19737932,
+            426.98397896
+          ],
+          "cintura": 703.83350338
+        },
+        {
+          "t": 16,
+          "botas": [
+            90.59332729,
+            0
+          ],
+          "piel": [
+            395.69236684,
+            323.21755679
+          ],
+          "satin": [
+            389.19967092,
+            413.8966546
+          ],
+          "cintura": 685.84747153
+        },
+        {
+          "t": 17,
+          "botas": [
+            90.51288123,
+            0
+          ],
+          "piel": [
+            391.40939421,
+            322.58306563
+          ],
+          "satin": [
+            371.35901607,
+            398.87168591
+          ],
+          "cintura": 662.62632758
+        },
+        {
+          "t": 18,
+          "botas": [
+            88.787299,
+            0
+          ],
+          "piel": [
+            384.59601511,
+            320.94436048
+          ],
+          "satin": [
+            351.86006596,
+            382.06882744
+          ],
+          "cintura": 632.78606346
+        },
+        {
+          "t": 19,
+          "botas": [
+            85.60746183,
+            0
+          ],
+          "piel": [
+            375.45245847,
+            318.36682526
+          ],
+          "satin": [
+            331.03317762,
+            363.77849724
+          ],
+          "cintura": 597.68360849
+        },
+        {
+          "t": 20,
+          "botas": [
+            81.15122181,
+            0
+          ],
+          "piel": [
+            364.18970323,
+            314.87879387
+          ],
+          "satin": [
+            309.18400801,
+            344.24436872
+          ],
+          "cintura": 560.48570432
+        },
+        {
+          "t": 21,
+          "botas": [
+            75.67177687,
+            0
+          ],
+          "piel": [
+            351.11786128,
+            310.57005067
+          ],
+          "satin": [
+            286.68094647,
+            323.72911925
+          ],
+          "cintura": 521.71925986
+        },
+        {
+          "t": 22,
+          "botas": [
+            69.225013,
+            0
+          ],
+          "piel": [
+            337.34543683,
+            306.30256107
+          ],
+          "satin": [
+            264.65225052,
+            303.44322635
+          ],
+          "cintura": 482.70082966
+        },
+        {
+          "t": 23,
+          "botas": [
+            61.93859994,
+            0
+          ],
+          "piel": [
+            322.22212087,
+            301.16524315
+          ],
+          "satin": [
+            242.35976472,
+            282.71133646
+          ],
+          "cintura": 442.97670483
+        },
+        {
+          "t": 24,
+          "botas": [
+            54.18138775,
+            0
+          ],
+          "piel": [
+            306.10856348,
+            295.25637998
+          ],
+          "satin": [
+            220.2013773,
+            261.84697442
+          ],
+          "cintura": 403.0911666
+        },
+        {
+          "t": 25,
+          "botas": [
+            46.19951884,
+            0
+          ],
+          "piel": [
+            289.38025949,
+            288.69883058
+          ],
+          "satin": [
+            198.48654316,
+            241.16078476
+          ],
+          "cintura": 363.58927788
+        },
+        {
+          "t": 26,
+          "botas": [
+            38.22533344,
+            0
+          ],
+          "piel": [
+            272.41435046,
+            281.637034
+          ],
+          "satin": [
+            177.50587847,
+            220.95229137
+          ],
+          "cintura": 325.0035634
+        },
+        {
+          "t": 27,
+          "botas": [
+            30.46860348,
+            0
+          ],
+          "piel": [
+            255.57779123,
+            274.23358867
+          ],
+          "satin": [
+            157.52499745,
+            201.50317982
+          ],
+          "cintura": 286.65403529
+        },
+        {
+          "t": 28,
+          "botas": [
+            23.10998039,
+            0
+          ],
+          "piel": [
+            239.21778865,
+            266.66526349
+          ],
+          "satin": [
+            138.78043807,
+            183.03654609
+          ],
+          "cintura": 248.43005087
+        },
+        {
+          "t": 29,
+          "botas": [
+            16.29697239,
+            0
+          ],
+          "piel": [
+            223.65460241,
+            259.11891451
+          ],
+          "satin": [
+            121.47780211,
+            165.76629818
+          ],
+          "cintura": 212.76663132
+        },
+        {
+          "t": 30,
+          "botas": [
+            10.14259745,
+            0
+          ],
+          "piel": [
+            209.17701995,
+            251.78729162
+          ],
+          "satin": [
+            105.79210494,
+            149.9596769
+          ],
+          "cintura": 179.83252926
+        },
+        {
+          "t": 31,
+          "botas": [
+            4.72669081,
+            0
+          ],
+          "piel": [
+            196.04071428,
+            244.86494551
+          ],
+          "satin": [
+            91.8702109,
+            135.79920595
+          ],
+          "cintura": 149.88745497
+        },
+        {
+          "t": 32,
+          "botas": [
+            0.09968971,
+            0
+          ],
+          "piel": [
+            184.46925346,
+            238.54417336
+          ],
+          "satin": [
+            79.83512725,
+            123.44467212
+          ],
+          "cintura": 123.74724946
+        },
+        {
+          "t": 33,
+          "botas": [
+            0,
+            3.71141974
+          ],
+          "piel": [
+            178.36884971,
+            236.7227171
+          ],
+          "satin": [
+            73.50326428,
+            116.74885638
+          ],
+          "cintura": 104.88349295
+        },
+        {
+          "t": 34,
+          "botas": [
+            0,
+            6.69542717
+          ],
+          "piel": [
+            173.47192693,
+            235.13843934
+          ],
+          "satin": [
+            68.52977007,
+            111.40132276
+          ],
+          "cintura": 89.76649738
+        },
+        {
+          "t": 35,
+          "botas": [
+            0,
+            8.84803028
+          ],
+          "piel": [
+            169.82863198,
+            227.85517672
+          ],
+          "satin": [
+            64.90135606,
+            107.41969435
+          ],
+          "cintura": 78.64570992
+        },
+        {
+          "t": 36,
+          "botas": [
+            0,
+            10.16240819
+          ],
+          "piel": [
+            167.57617952,
+            222.30113334
+          ],
+          "satin": [
+            62.70659455,
+            104.91839586
+          ],
+          "cintura": 71.69933375
+        },
+        {
+          "t": 37,
+          "botas": [
+            0,
+            10.61997285
+          ],
+          "piel": [
+            166.83635071,
+            220.35143811
+          ],
+          "satin": [
+            62.0346185,
+            104.00577933
+          ],
+          "cintura": 69.20529798
+        }
+      ]
+    },
+    {
+      "actor": "jugador",
+      "minimum": {
+        "t": 18,
+        "botas": [
+          0,
+          211.75177345
+        ],
+        "piel": [
+          317.91336096,
+          523.3165528
+        ],
+        "satin": [
+          418.94444624,
+          425.12243617
+        ],
+        "cintura": 685.8981274
+      },
+      "bajoCero": 0,
+      "frames": [
+        {
+          "t": 0,
+          "botas": [
+            6.6e-7,
+            6.6e-7
+          ],
+          "piel": [
+            283.30363779,
+            307.92911797
+          ],
+          "satin": [
+            439.11251168,
+            439.11251168
+          ],
+          "cintura": 722.80000596
+        },
+        {
+          "t": 1,
+          "botas": [
+            6.6e-7,
+            6.6e-7
+          ],
+          "piel": [
+            283.30363779,
+            307.92911797
+          ],
+          "satin": [
+            439.11251168,
+            439.11251168
+          ],
+          "cintura": 722.80000596
+        },
+        {
+          "t": 2,
+          "botas": [
+            0,
+            1.89357732
+          ],
+          "piel": [
+            283.8418161,
+            310.03382559
+          ],
+          "satin": [
+            440.849984,
+            440.88061082
+          ],
+          "cintura": 723.73825667
+        },
+        {
+          "t": 3,
+          "botas": [
+            0,
+            7.39109622
+          ],
+          "piel": [
+            285.39716804,
+            316.13971499
+          ],
+          "satin": [
+            444.53316025,
+            444.59406226
+          ],
+          "cintura": 726.42264383
+        },
+        {
+          "t": 4,
+          "botas": [
+            0,
+            16.16460541
+          ],
+          "piel": [
+            287.85650396,
+            325.86921622
+          ],
+          "satin": [
+            447.66927585,
+            447.83899605
+          ],
+          "cintura": 730.58077682
+        },
+        {
+          "t": 5,
+          "botas": [
+            0,
+            27.82374597
+          ],
+          "piel": [
+            291.07879553,
+            338.76827483
+          ],
+          "satin": [
+            451.54120013,
+            451.83674881
+          ],
+          "cintura": 735.85395403
+        },
+        {
+          "t": 6,
+          "botas": [
+            0,
+            41.92491854
+          ],
+          "piel": [
+            294.9002706,
+            354.31736043
+          ],
+          "satin": [
+            455.91450644,
+            456.39865814
+          ],
+          "cintura": 741.81614299
+        },
+        {
+          "t": 7,
+          "botas": [
+            0,
+            57.97981728
+          ],
+          "piel": [
+            299.13896944,
+            371.94208391
+          ],
+          "satin": [
+            460.25222953,
+            461.03878708
+          ],
+          "cintura": 747.99202444
+        },
+        {
+          "t": 8,
+          "botas": [
+            0,
+            75.46430519
+          ],
+          "piel": [
+            303.59937266,
+            391.02388316
+          ],
+          "satin": [
+            464.36160193,
+            465.44333254
+          ],
+          "cintura": 753.87456167
+        },
+        {
+          "t": 9,
+          "botas": [
+            0,
+            93.82832748
+          ],
+          "piel": [
+            308.07743168,
+            410.91210633
+          ],
+          "satin": [
+            467.68782507,
+            469.27511552
+          ],
+          "cintura": 758.94238574
+        },
+        {
+          "t": 10,
+          "botas": [
+            0,
+            112.5072623
+          ],
+          "piel": [
+            312.36525265,
+            430.9382888
+          ],
+          "satin": [
+            470.0823859,
+            472.02885792
+          ],
+          "cintura": 762.6770976
+        },
+        {
+          "t": 11,
+          "botas": [
+            0,
+            130.93480971
+          ],
+          "piel": [
+            316.25634868,
+            450.43134278
+          ],
+          "satin": [
+            471.04663842,
+            473.52559743
+          ],
+          "cintura": 764.58039897
+        },
+        {
+          "t": 12,
+          "botas": [
+            0,
+            148.55723802
+          ],
+          "piel": [
+            319.55154374,
+            468.73526754
+          ],
+          "satin": [
+            470.33939173,
+            473.35663699
+          ],
+          "cintura": 764.19079112
+        },
+        {
+          "t": 13,
+          "botas": [
+            0,
+            164.84855844
+          ],
+          "piel": [
+            322.06400792,
+            485.22743812
+          ],
+          "satin": [
+            467.57842651,
+            471.1972268
+          ],
+          "cintura": 761.09944008
+        },
+        {
+          "t": 14,
+          "botas": [
+            0,
+            179.3259993
+          ],
+          "piel": [
+            323.62533615,
+            499.33710528
+          ],
+          "satin": [
+            462.67576121,
+            466.92366369
+          ],
+          "cintura": 754.96470722
+        },
+        {
+          "t": 15,
+          "botas": [
+            0,
+            191.56501408
+          ],
+          "piel": [
+            324.0906149,
+            510.56359946
+          ],
+          "satin": [
+            455.33571727,
+            460.16694621
+          ],
+          "cintura": 745.52479608
+        },
+        {
+          "t": 16,
+          "botas": [
+            0,
+            201.21299178
+          ],
+          "piel": [
+            323.34353919,
+            518.49274481
+          ],
+          "satin": [
+            445.60393523,
+            450.99370154
+          ],
+          "cintura": 732.60797198
+        },
+        {
+          "t": 17,
+          "botas": [
+            0,
+            208.00084947
+          ],
+          "piel": [
+            321.30038985,
+            522.81111619
+          ],
+          "satin": [
+            433.46129075,
+            439.35377446
+          ],
+          "cintura": 712.39981068
+        },
+        {
+          "t": 18,
+          "botas": [
+            0,
+            211.75177345
+          ],
+          "piel": [
+            317.91336096,
+            523.3165528
+          ],
+          "satin": [
+            418.94444624,
+            425.12243617
+          ],
+          "cintura": 685.8981274
+        },
+        {
+          "t": 19,
+          "botas": [
+            0,
+            212.38653046
+          ],
+          "piel": [
+            313.17288532,
+            519.92501226
+          ],
+          "satin": [
+            402.10987113,
+            408.5447988
+          ],
+          "cintura": 653.59533087
+        },
+        {
+          "t": 20,
+          "botas": [
+            0,
+            209.9249799
+          ],
+          "piel": [
+            307.10845635,
+            512.67300829
+          ],
+          "satin": [
+            383.1213397,
+            389.7873505
+          ],
+          "cintura": 618.19918331
+        },
+        {
+          "t": 21,
+          "botas": [
+            0,
+            204.44182832
+          ],
+          "piel": [
+            299.84962591,
+            501.77656143
+          ],
+          "satin": [
+            362.33942048,
+            369.14231398
+          ],
+          "cintura": 580.17908798
+        },
+        {
+          "t": 22,
+          "botas": [
+            0,
+            196.40397513
+          ],
+          "piel": [
+            292.66117202,
+            488.66152482
+          ],
+          "satin": [
+            341.2144538,
+            348.05750641
+          ],
+          "cintura": 541.18136754
+        },
+        {
+          "t": 23,
+          "botas": [
+            0,
+            185.89140242
+          ],
+          "piel": [
+            284.44381556,
+            472.4564695
+          ],
+          "satin": [
+            318.84366387,
+            325.63088351
+          ],
+          "cintura": 500.51867532
+        },
+        {
+          "t": 24,
+          "botas": [
+            0,
+            173.25638998
+          ],
+          "piel": [
+            275.35335017,
+            453.60184078
+          ],
+          "satin": [
+            295.5840613,
+            302.22348591
+          ],
+          "cintura": 458.77755085
+        },
+        {
+          "t": 25,
+          "botas": [
+            0,
+            158.9054063
+          ],
+          "piel": [
+            265.57222922,
+            432.60976759
+          ],
+          "satin": [
+            271.81800271,
+            278.12874009
+          ],
+          "cintura": 416.57851914
+        },
+        {
+          "t": 26,
+          "botas": [
+            0,
+            143.28380698
+          ],
+          "piel": [
+            255.30464759,
+            410.04673562
+          ],
+          "satin": [
+            247.94273248,
+            253.84054132
+          ],
+          "cintura": 374.5603414
+        },
+        {
+          "t": 27,
+          "botas": [
+            0,
+            126.59955474
+          ],
+          "piel": [
+            244.77122418,
+            386.51539392
+          ],
+          "satin": [
+            224.36041167,
+            229.78681905
+          ],
+          "cintura": 331.90324733
+        },
+        {
+          "t": 28,
+          "botas": [
+            0,
+            109.59397381
+          ],
+          "piel": [
+            234.20340753,
+            362.63710604
+          ],
+          "satin": [
+            201.46914012,
+            206.38205808
+          ],
+          "cintura": 289.20081035
+        },
+        {
+          "t": 29,
+          "botas": [
+            0,
+            92.74614187
+          ],
+          "piel": [
+            223.83819762,
+            339.03547198
+          ],
+          "satin": [
+            179.65539089,
+            184.03080241
+          ],
+          "cintura": 248.7870455
+        },
+        {
+          "t": 30,
+          "botas": [
+            0,
+            76.51797744
+          ],
+          "piel": [
+            213.91311238,
+            316.32231872
+          ],
+          "satin": [
+            159.28816101,
+            163.12124858
+          ],
+          "cintura": 211.27091448
+        },
+        {
+          "t": 31,
+          "botas": [
+            0,
+            61.34625402
+          ],
+          "piel": [
+            204.66172719,
+            294.38923129
+          ],
+          "satin": [
+            140.71500654,
+            144.02070954
+          ],
+          "cintura": 177.22448016
+        },
+        {
+          "t": 32,
+          "botas": [
+            0,
+            47.63652043
+          ],
+          "piel": [
+            196.3097765,
+            267.85968882
+          ],
+          "satin": [
+            124.25998038,
+            127.07298691
+          ],
+          "cintura": 147.18092771
+        },
+        {
+          "t": 33,
+          "botas": [
+            0,
+            35.75962631
+          ],
+          "piel": [
+            189.07187045,
+            245.17567699
+          ],
+          "satin": [
+            110.22333452,
+            112.59752624
+          ],
+          "cintura": 121.63546975
+        },
+        {
+          "t": 34,
+          "botas": [
+            0,
+            26.05047005
+          ],
+          "piel": [
+            183.14880286,
+            226.81188715
+          ],
+          "satin": [
+            98.88268934,
+            100.89006194
+          ],
+          "cintura": 101.04864529
+        },
+        {
+          "t": 35,
+          "botas": [
+            0,
+            18.80830895
+          ],
+          "piel": [
+            178.72515913,
+            213.20869645
+          ],
+          "satin": [
+            90.40839507,
+            92.22429072
+          ],
+          "cintura": 85.19192948
+        },
+        {
+          "t": 36,
+          "botas": [
+            0,
+            14.29769927
+          ],
+          "piel": [
+            175.96700331,
+            204.77393108
+          ],
+          "satin": [
+            85.12120864,
+            86.8025689
+          ],
+          "cintura": 74.94558947
+        },
+        {
+          "t": 37,
+          "botas": [
+            0,
+            12.74887009
+          ],
+          "piel": [
+            175.019336,
+            201.88398794
+          ],
+          "satin": [
+            83.31080099,
+            84.92662635
+          ],
+          "cintura": 71.43942948
+        }
+      ]
+    }
+  ],
+  "resumen": {
+    "poses": {
+      "lados": 6,
+      "nulos": 0,
+      "opuestas": 0,
+      "crucesPropios": 0,
+      "paresPielEntrePiernas": 0,
+      "paresPielSatinExterior": 0,
+      "paresPielSatinForro": 408,
+      "paresPielSatinTapa": 540,
+      "paresPielSatinTotal": 948,
+      "paresPielBota": 0,
+      "paresPielOpuesto": 0,
+      "paresPielCintura": 434,
+      "paresPielCinturaDentro": 434,
+      "paresBotaOtraPrenda": 0,
+      "separacionMinima": 1.18748844,
+      "radioMaximo": 110.00002797,
+      "excesoMaximo": 0.00006,
+      "errorAnclajeMax": 0.00000785,
+      "errorSuelaMax": 6.6e-7
+    },
+    "rival": {
+      "lados": 8,
+      "nulos": 0,
+      "opuestas": 0,
+      "crucesPropios": 0,
+      "paresPielEntrePiernas": 0,
+      "paresPielSatinExterior": 0,
+      "paresPielSatinForro": 526,
+      "paresPielSatinTapa": 733,
+      "paresPielSatinTotal": 1259,
+      "paresPielBota": 0,
+      "paresPielOpuesto": 0,
+      "paresPielCintura": 438,
+      "paresPielCinturaDentro": 438,
+      "paresBotaOtraPrenda": 0,
+      "separacionMinima": 10.50007343,
+      "radioMaximo": 110.00002499,
+      "excesoMaximo": 0.00003307,
+      "errorAnclajeMax": 0.00000785,
+      "errorSuelaMax": 6.6e-7
+    },
+    "jugador": {
+      "lados": 8,
+      "nulos": 0,
+      "opuestas": 0,
+      "crucesPropios": 0,
+      "paresPielEntrePiernas": 0,
+      "paresPielSatinExterior": 0,
+      "paresPielSatinForro": 475,
+      "paresPielSatinTapa": 764,
+      "paresPielSatinTotal": 1239,
+      "paresPielBota": 0,
+      "paresPielOpuesto": 0,
+      "paresPielCintura": 526,
+      "paresPielCinturaDentro": 526,
+      "paresBotaOtraPrenda": 0,
+      "separacionMinima": 1.18748844,
+      "radioMaximo": 110.00002422,
+      "excesoMaximo": 0.00004313,
+      "errorAnclajeMax": 0.00000785,
+      "errorSuelaMax": 6.6e-7
+    }
+  },
+  "pruebas": {
+    "exportacion": true,
+    "ajustes": true,
+    "cajasEnReposo": true,
+    "mallasCerradas": true,
+    "sinPiezasSueltas": true,
+    "normalesYAreas": true,
+    "sinAutointersecciones": true,
+    "sinCrucesInesperados": true,
+    "sinInversionDeAnillos": true,
+    "sinAvisosDeSombreado": true,
+    "botasSobreLaLona": true
+  },
+  "metodo": {
+    "unidades": "Cotas en mm y áreas en mm². Cadera y pasos del juego en metros, turn en radianes. Índices de triángulos desde cero.",
+    "prueba": "shorts sin paso, frame 0, turno 0, postura 1, altura previa a ringWorld .99, .86545 y .99 m, caída local 0/0/1 para reproducir las medidas anteriores. Límite sintético de 58 grados hacia +Z con 0.65 y 1.18 del muslo, sin piel. Rival 0 con paso de prueba de .065 m y esquiva .15 m. Jugador classic de ring-poses. Caídas de ambos t=0..37 sin golpe previo, con medición del suelo en cada t. Radio referido al eje de cada anillo antes del relieve anatómico.",
+    "exterior": "Arista contra interior de triángulo en ambos sentidos y dos extremos de un segmento no nulo. Se excluyen tangencias, cruces coplanares y coincidencias exactas de bordes. Sin prueba de visibilidad en cámara. Para la cintura se exige que el segmento no corte el satén y que un rayo desde su centro cruce un número impar de caras.",
+    "satin": "0–319 retorno y forro. 320–3999 dobladillo y exterior. Desde 4000 las caras pares forman la tapa interior y las impares la superior. Superposiciones entre perneras y con asiento deliberadas, se informan por separado.",
+    "topologia": "Vértices con coordenadas coincidentes a 0.00001 mm se sueldan. Se descartan caras con vértices compartidos en la prueba de cruces propios. Los contactos entre componentes distinguen apliques cosidos, lengua y cordones del cuerpo principal. La piel es un tubo abierto en sus extremos.",
+    "normales": "Producto escalar negativo entre la normal de la cara y la suma de las tres normales de vértice. Detecta discrepancias de sombreado. La coherencia del orden de los vértices se prueba por aristas dirigidas y volumen de cada componente cerrada. La simetría X se compensa.",
+    "alcance": "No evalúa cámara, shaders, brazos, guantes ni torso. La primera tanda de tres poses se refiere al grupo shorts. Las siguientes ejecutan boxer.pose para ambos e incluyen la altura frente a Y=0 en el mundo, con texturas simuladas. Muestreo discreto, no cubre todas las trayectorias."
+  }
+}

@@ -5,7 +5,7 @@ import {Tracking} from './tracking.ts'
 function spawn(role) {
   const inline=document.getElementById('offline-worker')
   if (!inline) {
-    const worker=new Worker('./tracker.js')
+    const worker=new Worker(role==='strike'||role==='corner'?'./tracker.js?ring=2':'./tracker.js')
     worker.postMessage({role})
     return worker
   }
@@ -25,6 +25,8 @@ export class Camera {
     this.disconnect()
   }
   disconnect(){
+    if(this.videoEvent!=null)this.owner?.video.cancelVideoFrameCallback?.(this.videoEvent)
+    this.videoEvent=null;this.deferred=null;this.poseDevice=null
     this.box?.reset()
     this.worker?.terminate()
     this.second?.terminate()
@@ -41,7 +43,7 @@ export class Camera {
     const tracking=this.tracker=new Tracking(owner.video)
     this.owner=owner
     const dual=navigator.hardwareConcurrency>=4
-    const worker=this.worker=spawn(dual?'hands':this.box?'boxing':'all')
+    const worker=this.worker=spawn(dual?(this.box?'corner':'hands'):this.box?'boxing':'all')
     const port={
       terminate:()=>{if(this.tracker===tracking)this.disconnect()},
       postMessage:({bitmap,frame,t,stamp})=>{
@@ -59,7 +61,7 @@ export class Camera {
     worker.onmessage=({data})=>{
       if(this.tracker!==tracking)return
       if(data.error){console.warn(data.error);error();return}
-      if(data.ready){this.ready=true;port.onmessage?.({data});return}
+      if(data.ready){this.ready=true;if(this.box&&!dual)this.poseDevice=data.delegate;port.onmessage?.({data});return}
       this.busy=false
       const now=performance.now()
       tracking.ingest(data,now)
@@ -77,26 +79,58 @@ export class Camera {
       port.onmessage?.({data:{points,list:points,aspect:tracking.ratio,stamp:data.time,t:data.time,elapsed:now-data.time}})
     }
     if(dual){
-      const view=this.second=spawn(this.box?'ring':'view')
+      const view=this.second=spawn(this.box?'strike':'view')
       const stopView=()=>{view.terminate();if(this.second===view){this.second=null;this.box?.reset();if(this.box)this.failed=true}}
       view.onerror=stopView
       view.onmessage=({data})=>{
         if(data.error)return stopView()
         if(this.tracker!==tracking)return
+        if(data.delegate)this.poseDevice=data.delegate
         if(data.ready)this.started=true
         else {
           tracking.spatial(data,performance.now())
           if(data.pose)this.box?.ingest(data,tracking.ratio,owner.sensitivity,tracking)
         }
         this.viewBusy=false
+        const pending=this.deferred
+        this.deferred=null
+        if(pending&&performance.now()-pending.time<45&&!document.hidden)
+          this.pump(pending.frame,pending.time)
       }
     }
+    // The video clock advances independently of the game. Submit once per
+    // decoded image, even in a menu with reduced animation frequency.
+    const video=owner.video
+    if(this.box&&video.requestVideoFrameCallback){
+      const ingest=(now,meta)=>{
+        if(this.tracker!==tracking)return
+        this.videoEvent=video.requestVideoFrameCallback(ingest)
+        if(!this.ready||document.hidden||video.readyState<2)return
+        this.pump(meta.mediaTime,performance.now())
+      }
+      this.videoEvent=video.requestVideoFrameCallback(ingest)
+    }
     return port
+  }
+  pump(frame,now){
+    if(this.second&&this.started&&this.viewBusy&&this.viewFrame!==frame)
+      this.deferred={frame,time:now}
+    if(this.second&&this.started&&!this.viewBusy&&this.viewFrame!==frame){
+      this.viewFrame=frame
+      this.capture(this.second,'viewBusy',now)
+    }
+    if(!this.busy&&this.frame!==frame&&(!this.second||now-this.lastView>=54)){
+      this.frame=frame
+      this.lastView=now
+      this.capture(this.worker,'busy',now)
+    }
   }
   capture(target,key,now){
     const track=this.tracker
     this[key]=true
-    createImageBitmap(track.video,{resizeWidth:640,resizeHeight:Math.round(640/track.ratio),resizeQuality:'low'}).then(image=>{
+    const width=this.box&&target===this.worker&&this.second?416:640
+    const options=track.video.videoWidth===width?{}:{resizeWidth:width,resizeHeight:Math.round(width/track.ratio),resizeQuality:'low'}
+    createImageBitmap(track.video,options).then(image=>{
       if(this.tracker===track&&(this.worker===target||this.second===target))target.postMessage({time:now,image},[image])
       else image.close()
     }).catch(()=>{if(this.tracker===track)this[key]=false})
@@ -119,11 +153,8 @@ export class Camera {
     this.time=now
     if(!document.hidden&&cam.video.readyState>=2){
       const frame=cam.video.currentTime
-      if(this.game==='pu'&&!this.busy&&this.frame!==frame){
-        this.frame=frame
-        this.capture(this.worker,'busy',now)
-      }
-      if(this.second&&this.started&&!this.viewBusy&&this.viewFrame!==frame&&now-this.lastView>(this.box?20:84)){
+      if(this.box&&this.videoEvent==null)this.pump(frame,now)
+      if(!this.box&&this.second&&this.started&&!this.viewBusy&&this.viewFrame!==frame&&now-this.lastView>84){
         this.lastView=now
         this.viewFrame=frame
         this.capture(this.second,'viewBusy',now)

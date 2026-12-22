@@ -1,0 +1,26 @@
+{
+  "label": "entrega",
+  "reference": "base",
+  "time": "2026-12-22T02:43:36.889Z",
+  "checks": [
+    "build",
+    "regression",
+    "legacy",
+    "calibration",
+    "ring",
+    "gym",
+    "video-bag",
+    "video-ring",
+    "video-open",
+    "offline"
+  ],
+  "status": "candidate",
+  "stage": "review",
+  "build": "d063d072846c4d180fb310871622b4e36b7638669362a139b75762372156f9c0",
+  "metrics": [
+    44,
+    40,
+    43,
+    0
+  ]
+}

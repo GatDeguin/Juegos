@@ -1,6 +1,27 @@
 """Left boxing trunk, in the local frame of the thigh. The game mirrors it."""
 
-from math import asin, cos, pi, sin
+from math import asin, cos, exp, pi, sin
+
+
+# From the side braid towards the inseam. Each crease has a cloth column,
+# angles at the cuff and hip, relative depth, height of greatest tension
+# and a falloff length in mm. The two panels share one final inside crease.
+_FRONT = (
+    (6, .48, .32, .60, -354, 105),
+    (11, .94, .60, .89, -235, 151),
+    (18, 1.59, .97, .56, -381, 130),
+    (24, 2.03, 1.42, 1.00, -284, 163),
+    (30, 2.59, 2.14, .67, -177, 97),
+    (35, 2.86, 2.69, .55, -349, 110),
+)
+_BACK = (
+    (6, .40, .35, .40, -215, 97),
+    (11, .91, .72, .67, -375, 138),
+    (18, 1.47, 1.09, 1.00, -238, 116),
+    (24, 1.92, 1.44, .43, -345, 102),
+    (30, 2.55, 1.86, .93, -299, 149),
+    (35, 2.90, 2.59, .67, -206, 124),
+)
 
 
 def _ease(t):
@@ -16,85 +37,87 @@ def _profile(panel, y):
     return panel[-1][1:]
 
 
+def _drape(creases, column, edge, y):
+    # Follow the diagonal grain with the topology. Troughs stay on the same
+    # columns as the leg moves. A broad shoulder eases into a tighter return.
+    rise = _ease((y + 433) / 316)
+    start, left, depth = 3, edge, 0
+    for end, foot, waist, strength, peak, length in creases:
+        right = foot + rise * (waist - foot)
+        next_depth = strength * exp(-((y - peak) / length) ** 2)
+        if column <= end:
+            u = (column - start) / (end - start)
+            crest = .37 + .17 * (depth - next_depth)
+            roll = .57 * depth + .19 * next_depth
+            if u < crest:
+                fold = -depth + (roll + depth) * _ease(u / crest)
+            else:
+                fold = roll - (roll + next_depth) * _ease((u - crest) / (1 - crest))
+            return left + (right - left) * u, fold
+        start, left, depth = end, right, next_depth
+
+
+def _seat(x, y):
+    # Shear the upper cross-section into the seat. Fill out the inner
+    # quadrant and draw in the outer one without moving the side seam.
+    weight = _ease((y + 206) / 97) * _ease((50 - y) / 63)
+    if x < 0:
+        return weight * -x * (58 - 140 * x) / (1 + (x / .54) ** 4)
+    return weight * (19 * (exp(-3 * x) - 1) + 8 * _ease((x - .18) / .58)) * _ease((1 - x) / .12)
+
+
 def build(ctx):
     spec = ctx.items
     panel = spec["panel"]
     bottom, top = panel[0][0], panel[-1][0]
     hem, band = spec["hem"], spec["outer_band_mm"] / 2
-    n = 80
+    assert spec["folds"] == len(_FRONT) + len(_BACK) + 1
+    half = 40
+    n = 2 * half
+    inseam = (half, pi, pi, .69, -253, 141)
+    panels = {-1: _BACK + (inseam,), 1: _FRONT + (inseam,)}
 
-    # Height, allowance at the rolled edge, pull across the bias, and the
-    # facing to the next ring. First two rows turn back inside the opening.
+    # Height, allowance at the rolled edge and facing to the next ring.
+    # First two rows turn back inside the opening.
     rows = [
-        (bottom, -58, 0, "shadow"),
-        (bottom, -8, 0, "dark"),
-        (bottom, -2, 0, "gold"),
-        (bottom + 2, 1.2, 0, "gold"),
-        (bottom + 10, 1.6, 0, "dark"),
-        (bottom + 13, -0.5, 0, "dark"),
-        (bottom + 16, 1.3, 0, "gold"),
-        (bottom + hem, 1.7, 0, "shadow"),
-        (bottom + hem + 3, -0.6, 0, None),
-        (-397, 0, 1, None),
-        (-360, 0, 0, None),
-        (-328, 0, -2, None),
-        (-301, 0, 5, None),
-        (-280, 0, -4, None),
-        (-264, 0, -7, None),
-        (-239, 0, 6, None),
-        (-216, 0, 3, None),
-        (-192, 0, -5, None),
-        (-168, 0, 4, None),
-        (-150, 0, 1, None),
-        (-127, 0, -4, None),
-        (-110, 0, 3, None),
-        (-88, 0, 1, None),
-        (-66, 0, 0, None),
-        (3, 0, 0, None),
-        (top, 0, 0, None),
+        (bottom, -58, "shadow"),
+        (bottom, -8, "dark"),
+        (bottom, -2, "gold"),
+        (bottom + 2, 1.2, "gold"),
+        (bottom + 9, 1.6, "dark"),
+        (bottom + 13, -0.5, "gold"),
+        (bottom + hem, 1.7, "shadow"),
+        (bottom + hem + 3, -0.6, None),
+        *((y, 0, None) for y in (-400, -360, -330, -306, -284, -262, -239,
+                                  -213, -190, -170, -150, -129, -110, -88,
+                                  -66, -40, 3, top)),
     ]
 
     vertices, faces, colors = [], [], []
-    for k, (height, welt, pull, facing) in enumerate(rows):
+    for k, (height, welt, facing) in enumerate(rows):
         for i in range(n):
             # Give the six strips of the braid their own columns. Its width
             # stays fixed as the radius of the thigh changes.
             j = min(i, n - i)
-            sign = 1 if i <= n // 2 else -1
-            u = max(0, j - 3) / (n // 2 - 3)
-            a = sign * pi * u
-            q = (height - bottom) / (top - bottom)
-            lift = 13 * cos(a) ** 8 + 3 * sin(3 * a + 0.6) + 2 * cos(7 * a)
-            bias = -77 * cos(a) + 14 * sin(2 * a + 0.6)
-            y = height + lift * (1 - _ease((q - 0.05) / 0.28))
-            y += bias * sin(pi * _ease((q - 0.06) / 0.91)) ** 2
+            sign = 1 if i <= half else -1
+            a = sign * pi * j / half
+            lift = 11 * cos(a) ** 8 + 4 * sin(3 * a - .45) + 2 * cos(5 * a + .2)
+            y = height + lift * _ease((-350 - height) / 75)
             cx, cz, rx, rz = _profile(panel, y)
 
             if j <= 3:
-                angle = sign * asin((0, 0.50, 0.76, 1)[j] * band / rz)
+                angle, fold = asin((0, 0.50, 0.76, 1)[j] * band / rz), 0
             else:
-                edge = asin(band / rz)
-                angle = sign * (edge + u * (pi - edge))
-            x, z = cos(angle), sin(angle)
-
-            # Vary the spacing, depth and drift of the gathers independently.
-            # A narrower trough than crest gives a soft roll to the satin.
-            phase = spec["folds"] * angle + 1.9 * q + 1.13 * sin(3 * angle + 1.4 * q)
-            phase += 0.63 * cos(5 * angle - 2 * q) + 0.62 * sin(2 * angle + 5 * q)
-            fullness = 0.76 + 0.19 * cos(4 * angle + 5 * q) + 0.14 * sin(7 * angle - 4 * q)
-            flute = spec["flute_mm"] * fullness * (cos(phase) - 0.16 * cos(2 * phase)) / 1.16
-            tension = pull * z * z * (0.88 + 0.34 * sin(3 * angle - 5 * q))
-            free = _ease((top - y) / 153)
-            # Flatten only the inside seam where both legs enter the seat.
-            free *= 1 - _ease((-x - 0.72) / 0.22) * _ease((y + 205) / 70)
-            fold = free * (flute * (0.28 + 0.72 * _ease((j - 2) / 4)) + tension)
-            braid = (1.6, 1.8, 0.3, 1.4)[j] * free if j <= 3 and k >= 7 else 0
-            radial = fold + welt + braid
+                angle, fold = _drape(panels[sign], j, asin(band / rz), y)
+            x, z = cos(angle), sign * sin(angle)
+            free = _ease((-74 - y) / 108)
+            braid = (1.6, 1.8, 0.3, 1.4)[j] if j <= 3 and k >= 6 else 0
+            radial = free * fold * spec["flute_mm"] + welt + braid
             if k < 2:
                 y += (68, 9)[k]
             # Pin only the outward face of the braid to its nominal width.
             # On the inside the columns must contract with the lining.
-            depth = rz if j <= 3 and k >= 2 else rz + radial
+            depth = rz if j <= 3 and k >= 2 else rz + radial + _seat(x, y)
             vertices.append((cx + x * (rx + radial), y, cz + z * depth))
 
             if k + 1 < len(rows):

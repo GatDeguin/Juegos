@@ -199,7 +199,11 @@ export class Duel{
     const k=force*(blocked?.22:1),yaw=clamp(dx*dir[2]+dir[0],-1,1)
     const past=clamp(1-f.enemy.stamina/100)
     const push=(name,value)=>{r[name].v+=value*k}
-    if(!blocked&&hit)hit.power=clamp(hit.power*(1-clamp(surface*.11,-.14,.19)),.21,1.55)
+    if(!blocked&&hit){
+      const corrected=hit.power*(1-clamp(surface*.11,-.14,.19))
+      // Keep perceived damage, stagger and the sound on the same impulse.
+      hit.power=clamp(f.opts.respuesta===1?.57*corrected+.43*force:corrected,.21,1.55)
+    }
     if(blocked){
       const edge=hit?.guardArm??(side<0?0:1)
       r[edge?'right':'left'].v+=force*2.43

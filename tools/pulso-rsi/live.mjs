@@ -18,7 +18,9 @@ const server=createServer((req,res)=>{
   if(!name.startsWith(resolve('docs')+sep)||!existsSync(name)){res.writeHead(404);res.end();return}
   res.setHeader('Content-Type',name.endsWith('.wasm')?'application/wasm':name.endsWith('.js')?'text/javascript':name.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream')
   const archived=version&&name===resolve('docs','Pulso.html')
-  res.end(readFileSync(archived?resolve(folder,'game-'+version+'.html'):name))
+  const tracker=version&&resolve(folder,'tracker-'+version+'.js')
+  const previous=tracker&&name===resolve('docs','tracker.js')&&existsSync(tracker)
+  res.end(readFileSync(previous?tracker:archived?resolve(folder,'game-'+version+'.html'):name))
 })
 await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
 const base='http://127.0.0.1:'+server.address().port+'/'
@@ -103,7 +105,8 @@ try{
     }
     const log=rows.filter((r,i)=>i&&r[2]!==rows[i-1][2]).map(r=>[Math.round(r[0]*25),...r.slice(2,6)])
     const sorted=rows.map(r=>r[7]).sort((a,b)=>a-b)
-    const stats={label,n:rows.length,log,median:sorted[sorted.length>>1],p95:sorted[Math.floor(sorted.length*.95)]}
+    const delegate=await p.evaluate(()=>storyTest.story.cam.poseDevice||"CPU")
+    const stats={label,delegate,n:rows.length,log,median:sorted[sorted.length>>1],p95:sorted[Math.floor(sorted.length*.95)]}
     console.log(stats)
     writeFileSync(folder+'/'+label+'.json',JSON.stringify({stats,rows}))
     assert.ok(rows.length>35&&log.length>0,'Se perdió la secuencia de golpes')

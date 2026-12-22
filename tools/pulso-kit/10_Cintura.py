@@ -7,6 +7,35 @@ def _between(a, b, y):
     return tuple(u + (v - u) * t for u, v in zip(a, b))
 
 
+def _smooth(u):
+    u = max(0, min(1, u))
+    return u*u*(3 - 2*u)
+
+
+def _drape(a, y, gathers, cut):
+    """Ease the two panels out to the thighs, leaving the station axes fixed."""
+    s = abs(sin(a))
+    rear = cos(a) < 0
+    # The thigh panels slope away more gently at the back than an ellipse.
+    # Flatten the outside shoulder and take in the excess over the inner leg.
+    roll = _smooth(s/.24) * (1 - s**6)
+    bias = -10 + 19*_smooth((s-.27)/.59) if rear else -21 + 21*_smooth((s-.76)/.23)
+    radius = cut * roll * bias
+
+    # Gathers fan out from the elastic. Sharpen the hollows, then let the
+    # vertical gathers relax into a pair of diagonal pulls towards the crotch.
+    phase = 12*a + .59*sin(5*a + .013*y) + .019*y*sin(2*a) + .24*cos(3*a)
+    flute = -cos(phase) - .19*cos(2*phase)
+    pull = cos(.062*y - 7.5*s + .55*sin(3*a))
+    ease = _smooth(abs(sin(2*a))/.35)
+    # Fade the relief at the outer leg before the panels overlap.
+    ease *= 1 - .86*_smooth((s-.55)/.28)*_smooth((-y-12)/35)
+    radius += gathers * ease * (.72*flute + .33*pull)
+    drift = ease * cut * (1 - .85*_smooth((-y-64)/55))
+    height = drift * (3.5*sin(3*a) + 1.8*sin(7*a + .012*y))
+    return radius, height
+
+
 def _cloth(ctx):
     spec = ctx.items
     seat, belt = spec['seat'], spec['belt']
@@ -18,29 +47,39 @@ def _cloth(ctx):
         colors.append(color)
         faces.append(indices)
 
-    def row(profile, color, folds=0, lift=0, rib=None):
-        """Three samples per gather at each crest, one at each line of stitching."""
+    # Vary the crown width between adjacent gathers. Beneath each badge the
+    # elastic lies flat, so the line of stitching alone defines the curve.
+    samples, crowns = [], []
+    for i in range(n):
+        a = tau*(i + .5)/n
+        badge = spec['badge_front' if cos(a) > 0 else 'badge_back']
+        flat = abs(belt[1][3]*sin(a)) < badge[3]*.5
+        span = [(i, -6.5)]
+        if not flat:
+            span.extend([(i+.39, 4.5)] if i % 2 else [(i+.23, 4.5), (i+.61, 2)])
+        samples.append(len(span))
+        crowns.extend(span)
+    stitches = [(i, 0) for i in range(n)]
+
+    def row(profile, color, folds=0, cut=0, lift=0, rib=None):
         y, cx, cz, rx, rz = profile
-        count = n if rib is None else 3 * n
+        angles = stitches if rib is None else crowns
+        count = len(angles)
         current = list(range(len(vertices), len(vertices) + count))
-        for i in range(count):
-            a = tau * i / count
+        for u, pleat in angles:
+            a = tau * u / n
             r, h = lift, y
             if folds:
-                # Keep the four pattern marks on each station at the nominal
-                # radius, and gather the loose satin between those marks.
-                phase = a * (n // 4) + .014 * y + .65 * sin(3*a + .018*y)
-                ease = min(1, 3*abs(sin(2*a)))
-                r += ease * folds * (.73 * sin(phase) + .27 * sin(8*a + y*.043))
+                dr, dh = _drape(a, y, folds, cut)
+                r += dr
+                h += dh
             if rib is not None:
                 # Draw the fabric tight under the badge. Offset neighbouring
                 # peaks a little so folds wander across the six elastic rows.
                 badge = spec['badge_front' if cos(a) >= 0 else 'badge_back']
                 pull = min(1, max(0, (abs(rx*sin(a)) - badge[3]*.5) / 28))
                 phase = 7*a + .73*rib
-                a += (0, -.012, -.007)[i % 3]
                 a += .006 * sin(phase) + .003 * cos(16*a - .41*rib)
-                pleat = (-6.5, 4.5, 2.0)[i % 3]
                 r += 1.3 + pull * (1.3 + pleat*(1 + .21*sin(phase) + .13*cos(17*a)))
                 h += .85 * sin(8*a + .48*rib) + .58 * cos(15*a - .54*rib)
             elif belt[1][0] < y < belt[2][0]:
@@ -53,22 +92,32 @@ def _cloth(ctx):
             for j in range(count):
                 face(color, previous[j-1], previous[j], current[j], current[j-1])
         else:
-            # Each wide stitch interval meets two flanks and a crown.
+            # Stitch the variable-width crests to the same closed seam.
             rising = count > len(previous)
             seam, crest = (previous, current) if rising else (current, previous)
-            for j in range(n):
-                a, b = seam[j-1], seam[j]
-                c, d, e, f = (crest[3*j + k] for k in (-3, -2, -1, 0))
-                for strip in ((a, d, c), (a, b, e, d), (b, f, e)):
+            k = 0
+            for j, span in enumerate(samples):
+                a, b = seam[j], seam[(j+1) % n]
+                c, d = crest[k], crest[(k+span) % len(crest)]
+                strips = [(a, b, d, c)]
+                if span > 1:
+                    p, q = crest[k+1], crest[k+span-1]
+                    strips = [(a, p, c), (a, b, p) if p == q else (a, b, q, p), (b, d, q)]
+                for strip in strips:
                     face(color, *(strip if rising else strip[::-1]))
+                k += span
         previous[:] = current
 
     # Finish the gathers before the hidden seam. Turn back under the elastic
     # without splitting either the vertex loop or the normals at the join.
     row(seat[0], 'club')
-    row(seat[1], 'club', folds=5)
-    row(seat[2], 'club', folds=11)
-    row(_between(*seat[-2:], -38), 'club', folds=10)
+    row(_between(*seat[:2], -174), 'club', folds=3, cut=.70, lift=5)
+    row(seat[1], 'club', folds=4, cut=.72)
+    row(_between(*seat[1:3], -114), 'club', folds=4, cut=1)
+    row(seat[2], 'club', folds=7, cut=.98)
+    row(_between(*seat[-2:], -62), 'club', folds=10, cut=.66)
+    row(_between(*seat[-2:], -38), 'club', folds=12, cut=.32)
+    row(_between(*seat[-2:], -16), 'club', folds=8, lift=-1.8)
     row(_between(*seat[-2:], belt[0][0]), 'club')
     row(seat[-1], 'shadow')
     row(seat[-1], 'shadow', lift=1.2)

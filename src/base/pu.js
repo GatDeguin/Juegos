@@ -13271,7 +13271,7 @@ um"], high: ["Alto", "High"], meter: ["Monitor de FPS", "FPS meter"], volume: ["
   "Circuito", "Circuit"], rival: ["Rival", "Opponent"], boss: ["Campeón", "Champion"], choose: ["Elegí rival", "Choose opponent"], trainHead: ["Aprendé el ritmo", "Find your rhythm"], tutDesc: ["Leé la señal, esquivá y respondé. Practicá con cuatro objetivos guiados.", "Read the cue, dodge and answer. Practice with four guided goals."], sparDesc: ["Repetí un ataque en cámara lenta o aprend\
 é los patrones de cualquier rival.", "Repeat a move in slow motion or learn any opponent’s patterns."], trialInfo: ["Ganale por KO o KOT antes de la campana.", "Win by KO or TKO before the bell."], done: ["Liga conquistada", "League complete"], nextFight: ["Siguiente combate", "Next fight"], history: ["Historial de defensa", "Defense history"], precision: ["Precisión", "Accuracy"], received: [
   "Recibidos", "Hits taken"], evade: ["Esquivas", "Dodges"], counter: ["Contras", "Counters"], landed: ["Conectados", "Landed"], points: ["Decisión por puntos", "Points decision"], time: ["Tiempo agotado", "Time up"], team: ["Diseño y producción original", "Original design and production"], thanks: ["Personajes, estadios, música y animación creados para Pulso.", "Characters, arenas, music and\
- animation created for Pulso."], close: ["Sesión cerrada. Ya podés cerrar la pestaña.", "Session ended. You can close this tab."], guide: ["Ayuda", "Help"], now: ["¡Ahora!", "Now!"], watch: ["Atención", "Watch"], fake: ["Finta", "Feint"], attack: ["¡Contra!", "Counter!"], star: ["Especial", "Special"], duck: ["Abajo", "Duck"], guard: ["Guardia", "Guard"], left: ["Izquierda", "Left"], right: [
+ animation created for Pulso."], close: ["Sesión cerrada. Ya podés cerrar la pestaña.", "Session ended. You can close this tab."], guide: ["Ayuda", "Help"], now: ["¡Ahora!", "Now!"], watch: ["Atención", "Watch"], fake: ["Finta", "Feint"], attack: ["¡Atacá!", "Strike!"], star: ["Especial", "Special"], duck: ["Abajo", "Duck"], guard: ["Guardia", "Guard"], left: ["Izquierda", "Left"], right: [
   "Derecha", "Right"], stand: ["Mantené un control para levantarte", "Hold a control to get up"], repeat: ["Pulsá diez veces para levantarte", "Tap ten times to get up"], rest: ["Descanso", "Break"], opening: ["Campana", "Bell"], blocked: ["Bloqueo", "Blocked"], hit: ["Impacto", "Impact"], dodge: ["Esquiva", "Dodge"], skip: ["Saltar", "Skip"], again: ["Repetir", "Repeat"], complete: ["¡Objetivos\
  cumplidos!", "All goals complete!"], keysHead: ["Elegí una acción y pulsá la nueva tecla. Esc cancela.", "Choose an action and press a new key. Esc cancels."], waitKey: ["Pulsá una tecla", "Press a key"], reset: ["Restablecer teclas", "Reset keys"], pad: ["Mando", "Gamepad"], mouse: ["Ratón", "Mouse"], padInfo: ["X / Y golpean. LB cambia a bajos. A o RB especial.", "X / Y punch. LB switches \
 to body. A or RB special."], simpleInfo: ["A / B altos. X / Y bajos. RB especial.", "A / B high. X / Y body. RB special."], directions: ["Stick o cruceta para esquivar y agacharte. Arriba o RT para guardia. Start pausa.", "Stick or D-pad to dodge and duck. Up or RT to guard. Start pauses."], mouseInfo: ["Clic izquierdo y derecho para golpear. Shift cambia a bajos. Rueda presionada para especial.",
@@ -13280,7 +13280,7 @@ ew"], privacy: ["La imagen se procesa en tu equipo. Sin micrófono ni grabación
 th camera"], disconnected: ["Mando desconectado", "Gamepad disconnected"], unavailable: ["Pantalla completa no disponible. Probá F11.", "Full screen unavailable. Try F11."], local: ["Guardado local no disponible. Se conserva esta sesión.", "Storage unavailable. Saved for this session."], recovered: ["Perfil dañado. Se restauraron los valores iniciales.", "Damaged profile. Defaults restored."], empty: [
   "Terminá tu primera pelea para registrar un resultado.", "Finish your first fight to record a result."], navigate: ["Mover", "Navigate"], accept: ["Elegir", "Select"], replayFail: ["La repetición no coincide con esta versión.", "Replay does not match this build."], minimum: ["Aviso mínimo", "Minimum cue"], summary: ["Resultados", "Results"], closePractice: ["Cerrar práctica", "Finish practi\
 ce"], none: ["Todavía no hubo ataques.", "No incoming strikes yet."], grade: ["Marca", "Score"], finished: ["Fin del asalto", "Round over"], slow: ["Cámara lenta", "Slow motion"], record: ["Récord local", "Local record"], winshort: ["V", "W"], lossshort: ["D", "L"], drawshort: ["E", "D"], practiceAgain: ["Volver a entrenar", "Train again"], nextRound: ["Ver asalto", "Watch round"], tut1: ["Cuan\
-do aparezca la flecha, mantené la guardia.", "When the arrow appears, hold guard."], tut2: ["Esperá «¡Ahora!» y esquivá a la derecha.", "Wait for “Now!” and dodge right."], tut3: ["Esquivá y golpeá apenas veas «¡Contra!».", "Dodge and punch as soon as you see “Counter!”."], tut4: ["Ganás estrellas con precisión. Usá el especial.", "Precision earns stars. Use your special."], tutEarly: [
+do aparezca la flecha, mantené la guardia.", "When the arrow appears, hold guard."], tut2: ["Esperá «¡Ahora!» y esquivá a la derecha.", "Wait for “Now!” and dodge right."], tut3: ["Esquivá y golpeá apenas veas «¡Atacá!».", "Dodge and punch as soon as you see “Strike!”."], tut4: ["Ganás estrellas con precisión. Usá el especial.", "Precision earns stars. Use your special."], tutEarly: [
   "Fue temprano. Esperá a que se llene la barra.", "Too early. Wait for the gauge to fill."], camTip: ["Tocá las zonas con la mano y volvé al centro.", "Reach into each zone, then return to center."], attackHint: ["Altos", "High"], bodyHint: ["Bajos", "Body"], assistText: ["Peleas nuevas", "New fights"], clockMsg: ["Un asalto", "One round"], any: ["Todas", "All"], focus: ["Foco perdido", "Focus\
  lost"], webgl: ["WebGL 2 no está disponible. Activá la aceleración gráfica y reiniciá el navegador.", "WebGL 2 unavailable. Enable hardware acceleration and restart the browser."], restore: ["Se perdió la imagen 3D. Esperando al navegador…", "3D context lost. Waiting for your browser…"], opCover: ["Cubre", "Covers"], zone: ["Zona", "Zone"], fade: ["Ocultar", "Hide"], show: ["Mostrar", "\
 Show"], live: ["En vivo", "Live"], cameraZoom: ["Encuadre", "Zoom"], chooseMode: ["Elegí modalidad", "Select mode"], closeReplay: ["Cerrar repetición", "End replay"], pauseDesc: ["Las reglas de combate se aplican en la próxima pelea.", "Fight rules take effect next match."], scoreReset: ["Nueva campaña", "New campaign"], yesReset: ["¿Volver al primer rival? Conservás tu historial.", "Restart\
@@ -13684,7 +13684,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
    <div id="stars"></div><button id="pause" data-act="pause" aria-label="${a("pause")}">${oi("pause")}</button>
    <div id="cue"></div><div id="call"></div><div id="caption"></div><div id="lesson"></div>
    ${s && r.mirror && !n ? '<div id="mini"></div>' : ""}
-   ${n ? `<div id="replayTag">► ${a("replay")}</div>` : s ? "" : r.touch ? `<div id="defense">${c([4, 7, 5, 6])}</div><div id="attack">${c([0, 1, 2, 3, 8])}</div>` : '<div id="hotkeys"></div>'}
+   ${n ? `<button id="replayTag" data-act="cleanTape" aria-label="${r.lang?'Hide indicators':'Ocultar indicadores'}">► ${a("replay")} · H</button>` : s ? "" : r.touch ? `<div id="defense">${c([4, 7, 5, 6])}</div><div id="attack">${c([0, 1, 2, 3, 8])}</div>` : '<div id="hotkeys"></div>'}
    <button id="skip" data-act="skip">${a("skip")} »</button>`, !r.touch && !n && !s && t.opts.mode !== "tutorial") {
         let l = (h) => "<kbd>" + Fs(r.keys[h]) + "</kbd>";
         tt("hotkeys").innerHTML = `${l(0)}${l(1)} ${a("attackHint")}　 ${l(2)}${l(3)} ${a("bodyHint")}　 ${l(4)}${l(5)} ${a("dodge")}　 ${l(6)} ${a("duck")}　 ${l(7)} ${a("guard")}　 ${l(8)} ★`;
@@ -13726,7 +13726,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       const side=g%2?(en?"Right":"Derecha"):(en?"Left":"Izquierda")
       const prompt=b.drill?(low?lowName:highName)+" · "+side:(en?"Free training":"Bolsa libre")
       const detail=b.drill?(cam||p.touch?(en?"Target":"Blanco"):(en?"Key ":"Tecla ")+Fs(p.keys[g])):(en?"Heavy bag":"Bolsa pesada")
-      if(cue.lastChild.textContent!==prompt){
+      if(cue.lastChild.textContent!==prompt||cue.firstChild.textContent!==detail){
         cue.firstChild.textContent=detail;cue.lastChild.textContent=prompt
         if(!p.reduced)cue.animate([{transform:"translateX(-10px)",opacity:.5},{transform:"none",opacity:1}],{duration:150})
       }
@@ -13782,7 +13782,8 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         if(hit&&e.frame-hit.frame<36){
           const label=hit.incoming?(hit.deflect?(s.lang?"Parry":"Desvío"):hit.blocked?(s.lang?"Blocked":"Bloqueo"):hit.miss?(s.lang?"Slip":"Esquiva"):(s.lang?"Hit":"Recibido")):
             hit.miss?(s.lang?"Short":"Fallaste"):hit.technique===1024?"Uppercut":hit.technique===512?(s.lang?"Hook":"Gancho"):(s.lang?"Straight":"Recto")
-          p=label+"  ·  "+zoneName(hit.zone,s.lang)
+          const covered=!hit.incoming&&!hit.miss&&(hit.zone==="arm"||hit.zone==="glove")
+          p=label+"  ·  "+(covered?(s.lang?"Blocked by ":"Bloqueado con "):"")+zoneName(hit.zone,s.lang)
           if(s.hints&&!hit.incoming&&e.training){
             if(hit.zone==='glove'&&hit.point?.[1]>1.49)p+=s.lang?' · Try the body':' · Probá al cuerpo'
             if(hit.zone==='arm'&&hit.point?.[1]<1.49)p+=s.lang?' · Aim higher':' · Apuntá más alto'
@@ -14236,7 +14237,7 @@ rial" ? $("trialInfo") + " " : ""}${ih(Y.difficulty)} · ${ci === "trial" ? 1 : 
       tr("Ponete de frente, con la cabeza, los codos y los dos puños en cuadro. Quedate en guardia un instante.","Face the camera with your head, elbows and both fists in view. Hold your guard briefly.")
     let buttons=""
     if(idle)buttons=Le("link",$("link"),"cam","primary")
-    else if(ready)buttons=Le("cameraGo",$(sl==="bagMenu"?"bagMenu":sl==="pause"?"resume":"playCam"),"play","primary")
+    else if(ready)buttons=Le("cameraGo",$(sl==="bagMenu"?"bagMenu":sl==="pause"?"resume":"campaign"),"play","primary")
     if(!request&&!idle)buttons+=Le("stopCam",$("stopCam"),"exit")
     if(ready||state==="align")buttons+=Le("calibrate",ready?tr("Recalibrar","Recalibrate"):$("calibrate"),"cam",ready?"":"primary")
     if(ready||state==="align"){
@@ -14264,7 +14265,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
     Hs >= t.length && (Hs = 0);
     let n = t[Hs] || "", [s, r, a] = n.split("-"), o = e.filter((c) => c.rule === n).sort((c, l) => l.score - c.score).slice(0, 10);
     Ln($("board"), "home", `<div class="line">${Y.wins} ${$("winshort")}  /  ${Y.draws} ${$("drawshort")}  /  ${Y.losses} ${$("lossshort")}</div>${St("boardMode", "chooseMode", $(i))}${n ? St("boardRule", "rules", ih(+s) + " · " + r + " × " + a + " s") : ""}
- ${o.map((c, l) => `<div class="entry"><b>${ks(l + 1)}　${qt[c.op].name}</b><span>${$(c.result > 0 ? "winshort" : c.result === 0 ? "drawshort" : "lossshort")}　${c.score} PTS</span></div>`).join("") || "<p>" + $("empty") + "</p>"}${Y.replay ? Le("replay", $("last") + " · " + $("replay"), "replay") : ""}`);
+ ${o.map((c, l) => `<div class="entry"><b>${ks(l + 1)}　${qt[c.op].name}</b><span>${$(c.result > 0 ? "winshort" : c.result === 0 ? "drawshort" : "lossshort")}　${c.score} PTS</span></div>`).join("") || "<p>" + (Y.board.length?(Y.lang?"No recorded bouts in this mode yet.":"Todavía no hay peleas registradas en esta modalidad."):$("empty")) + "</p>"}${Y.replay ? Le("replay", $("last") + " · " + $("replay"), "replay") : ""}`);
   }
   function R_() {
     if(qe.f.bag){
@@ -14275,12 +14276,12 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
         [b.drill?(en?"On target":"Al blanco"):$("precision"),f.stats.thrown?Ai(b.correct/f.stats.thrown):"—"]]
       const stats=entries.map(([name,value])=>"<div><b>"+value+"</b>"+name+"</div>").join("")
       const record=b.drill&&Y.bagBest?" · "+(b.record?(en?"New record":"Nuevo récord"):$("record")+" "+Y.bagBest):""
-      return Ln($(f.opts.mode),"training",'<div class="line">'+b.score+' PTS'+record+'</div><div class="stats">'+stats+'</div>'+
+      return Ln($(f.opts.mode),"",'<div class="line">'+b.score+' PTS'+record+'</div><div class="stats">'+stats+'</div>'+
         Le("rematch",$("again"),"replay","primary")+Le("bagMenu",$("bagMenu"),"train")+Le("home",$("menu"),"back"))
     }
     let i = qe.f, e = i.stats, t = i.opts, n = i.winner === "player", s = t.mode === "tutorial", r = t.mode === "practice" || s, a = $(r ? s && hi.lesson === 4 ? "complete" : "summary" : n ? "win" : i.winner === "draw" ? "draw" : "lose"), o = i.reason === "TIME" ? $("time") : i.reason === "PTS" ? $("points") : i.reason === "TKO" && !Y.lang ? "KOT" : i.reason, c = [["precision", e.thrown ? Ai(e.landed /
     e.thrown) : "—"], ["landed", e.landed + "/" + e.thrown], ["received", e.received], ["evade", e.dodges], ["counter", e.counters], ["blocked", e.blocks]].map(([u, d]) => `<div><b>${d}</b>${$(u)}</div>`).join(""), h = t.mode === "campaign" && n && t.rival < 17 ? Le("campaign", $("nextFight"), "cup", "primary") : s ? Le("campaign", $("campaign"), "cup", "primary") : "";
-    Ln(a, "home", `<div class="line">${o || $(t.mode)}　·　Vega ${i.player.points} – ${i.enemy.points} ${qt[t.rival].name}</div><div class="stats">${c}</div>${h}${Le("rematch", $(r ? "again" : "rematch"), "replay", h ? "" : "primary")}${r ? "" : Le("replay", $("replay"), "play")}${Le("history", $("history"), "board")}`, false, n && t.mode === "campaign" && t.rival === 17 ? "★　" + $("done") :
+    Ln(a, r?"training":"home", `<div class="line">${o || $(t.mode)}　·　Vega ${i.player.points} – ${i.enemy.points} ${qt[t.rival].name}</div><div class="stats">${c}</div>${h}${Le("rematch", $(r ? "again" : "rematch"), "replay", h ? "" : "primary")}${r ? "" : Le("replay", $("replay"), "play")}${Le("history", $("history"), "board")}`, false, n && t.mode === "campaign" && t.rival === 17 ? "★　" + $("done") :
     $(t.mode) + "　/　" + kc[Math.floor(t.rival / 6)]);
   }
   function C_() {
@@ -14289,6 +14290,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
   }
   function at(i, e = false, t = "") {
     let n = ke;
+    if(i!=="fight")Ci.classList.remove("cleanTape")
     if (_n = e ? _n : -1, e || (Bt.clear(), Xs = 0, Vs = 0, Zc = performance.now()), i === "pause" && n === "fight" && (bd = ""), i === "options" && !e && ["pause", "home"].includes(n) && (Qc = n), i === "webcam" && !e && ["pause", "home","bagMenu"].includes(n) && (sl = n), i === "keys" && !e && ["pause", "home", "options", "training"].includes(n) && (th = n), i === "history" && n !== "history" && (eh = n),
     i === "replay" && n !== "replay" && ["results", "board"].includes(n) && (Yc = n), (i === "home" || i==="bagMenu" || i==="training") && (qe = null, rl = null, Qt.select(0)), i === "select" && (Qt.select(un), t || (t = "rival" + un)), ke = i, M_(), document.body.dataset.page = i, document.body.dataset.match = String(!!qe), Ci.scrollTop = 0, i === "home") S_();
     else if (i === "select") w_();
@@ -14304,7 +14306,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
     else if (i === "webcam") T_();
     else if (i === "fight") {
       let a = qe.f;
-      hi.mount(Ci, a, !!qe.playback, Je.status === "ready"), tt("mini") && tt("mini").append(Je.preview);
+      hi.mount(Ci, a, !!qe.playback, !qe.playback && Je.status === "ready"), tt("mini") && tt("mini").append(Je.preview);
       return;
     } else if (i === "pause") {
       let a = qe.f.training;
@@ -14318,7 +14320,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
         at("home");
         return;
       }
-      Ln($("replay"), Yc, Le("watch", $("last") + " · " + qt[a.opts.rival].name, "play", "primary") + a.rounds.map((o, c) => Le("round" + c, $("nextRound") + " " + (c + 1), "replay")).join("") + St("replaySpeed", "speed", Ai(Wr)));
+      Ln($("replay"), Yc, Le("watch", $("last") + " · " + qt[a.opts.rival].name, "play", "primary") + a.rounds.map((o, c) => Le("round" + c, $("nextRound") + " " + (c + 1), "replay")).join("") + St("replaySpeed", "speed", Ai(Wr))+"<p>"+(Y.lang?"Press H or tap the replay label to hide the indicators. Tap again to restore them.":"Con H o tocando el rótulo de repetición podés ocultar los indicadores. Tocá de nuevo para verlos.")+"</p>");
     } else i === "results" ? R_() : i === "restartLeague" ? Ln($("done"), "home", "<p>" + $("yesReset") + "</p>" + Le("renew", $("scoreReset"), "cup", "primary") + Le("finalFight", $("rematch"), "replay")) : i === "credits" ? Ln($("credits"), "home", `<h3>PULSO BOXING　/　0.8</h3><p>${$("thanks")}</p><p>Vega · ${qt.map((a) => a.name).join(" · ")}</p><h3>${$("music")}</h3><p>La última fila · Pu\
 lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tribby · SIL OFL 1.1</p>`) : i === "exit" && (Je.stop(), Un.stop(), document.fullscreenElement && document.exitFullscreen().catch(() => {
     }), Ln("Pulso Boxing", "", `<p>${$("close")}</p>` + Le("home", $("menu"), "play", "primary")));
@@ -14333,6 +14335,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     s.arm3d=1
     s.impulse=1
     s.esquina=1
+    s.respuesta=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
@@ -14346,7 +14349,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
       _n = -1, at(ke, true, "key" + e);
       return;
     }
-    es({ fight: "pause", pause: "resume", home: "", webcam: "camBack", options: Qc, keys: th, access: "options", rules: "options", audio: "options", history: eh, replay: Yc, bagMenu:"training",select: ci === "practice" ? "training" : "home" }[ke] ?? "home");
+    es({ fight: "pause", pause: "resume", home: "", webcam: "camBack", options: Qc, keys: th, access: "options", rules: "options", audio: "options", history: eh, replay: Yc, results:qe?.f.bag?"bagMenu":qe?.f.training?"training":"home",bagMenu:"training",select: ci === "practice" ? "training" : "home" }[ke] ?? "home");
   }
   function I_(i, e) {
     let t = (s, r) => r[Hr(r.indexOf(s), r.length, e)];
@@ -14463,7 +14466,8 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
           at("fight");
           break;
         case "pause":
-          Ws();
+          if(qe&&["keys","history","options"].includes(ke))at("pause");
+          else Ws();
           break;
         case "endPractice":
           at("results");
@@ -14498,10 +14502,20 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
           if(!Je.canPlay)break
           sl === "pause" ? at("fight") : sl==="bagMenu"?at("bagMenu"):es("campaign");
           break;
+        case "cleanTape":
+          if(ke==="fight"&&qe?.playback){
+            const clean=Ci.classList.toggle("cleanTape")
+            tt("replayTag")?.setAttribute("aria-label",clean?(Y.lang?"Show indicators":"Mostrar indicadores"):(Y.lang?"Hide indicators":"Ocultar indicadores"))
+          }
+          break;
         case "replay":
           ke === "pause" && qe?.playback ? (qe = rl, Qt.select(qe?.f.opts.rival ?? 0)) : (ke === "results" || ke === "board") && (rl = qe, Wr = 1), at("replay");
           break;
         case "board":
+          if(ke==="home"&&Y.board.length){
+            el=Math.max(0,["campaign","arcade","trial"].indexOf(Y.board[0].mode))
+            Hs=0
+          }
           ke === "replay" && (qe = null, Qt.select(0)), at("board");
           break;
         default:
@@ -14578,6 +14592,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
       return;
     }
     if (ke === "fight") {
+      if(qe?.playback&&t==="KeyH"){i.preventDefault();es("cleanTape");return}
       Bt.key(t, true) ? i.preventDefault() : t === "Enter" && qe && !qe.playback && (Bt.pending |= 256);
       return;
     }
@@ -14598,6 +14613,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
   });
   addEventListener("contextmenu", (i) => i.preventDefault());
   addEventListener("pointerdown", (i) => {
+    if(ke==="fight"&&qe?.playback&&Ci.classList.contains("cleanTape")&&!i.target.closest?.("button")){es("cleanTape");return}
     if (Un.unlock(), Xs = performance.now(), ke !== "fight" || qe?.playback) return;
     let e = i.target.closest("button");
     if (e && !e.dataset.bit) return;
@@ -14653,14 +14669,14 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
       }
       hi.event(n,e)
     }
-    if(!i.playback)for(const ev of e.events){
+    for(const ev of e.events){
       if(ev.impact){
         const hit=ev.impact
         story.foley.play("leather",.5+.64*hit.point[0],ev.value,hit)
         story.stage.dust=hit
         continue
       }
-      story.event(ev.kind)
+      if(!i.playback)story.event(ev.kind)
       if(e.duel&&["land","parry","counter","block","hurt"].includes(ev.kind)){
         const blow=["block","hurt"].includes(ev.kind)?e.duel.homeHit:e.duel.last
         if(blow){
@@ -14708,7 +14724,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         Vs = 0;
         break;
       }
-      hi.paint(r, !!qe.playback, Je.status === "ready");
+      hi.paint(r, !!qe.playback, !qe.playback && Je.status === "ready");
     }
     if (!ol && (a || i - $c >= (ke === "exit" || Y.reduced || qe || ke === "webcam" ? 160 : 32) || Qt.lastSize === "")) {
       let o = i - $c;

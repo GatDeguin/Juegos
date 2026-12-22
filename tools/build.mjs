@@ -55,7 +55,8 @@ if(portable){
     .replace("importScripts(asset('vision/tasks.js'))",'')
     .replace('async function setup(role){',`async function setup(role,pack){
       for(const [key,value] of Object.entries(JSON.parse(pack))){
-        if((role==='view'||role==='ring')&&key.includes('hand.task')||role==='hands'&&/face|pose/.test(key))continue
+        if((role==='view'||role==='ring')&&key.includes('hand.task')||role==='hands'&&/face|pose/.test(key)||
+           role==='corner'&&key.includes('pose.task')||role==='strike'&&/face|hand/.test(key))continue
         const body=new Blob([Uint8Array.from(atob(value),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))
         const type=key.endsWith('.js')?'text/javascript':key.endsWith('.wasm')?'application/wasm':'application/octet-stream'
         urls[key]=URL.createObjectURL(new Blob([await new Response(body).arrayBuffer()],{type}))

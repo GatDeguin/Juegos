@@ -59,15 +59,26 @@ def _loft(ctx, rings, color, foot=False):
     ctx.mesh(colors, verts, faces)
 
 
-def _ribbon(ctx, path, normals, width, depth, color):
-    """Flat lace or piping following a curved surface."""
+def _ribbon(ctx, path, normals, width, depth, color, twist=None, welt=False):
+    """Sweep a tape, rolled lace or seam along the upper."""
+    section = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    if welt:
+        section = ((0, -1), (1, .55), (-1, .55))
+    elif twist:
+        section = ((-.67, -1), (.67, -1), (1, 0), (.67, 1), (-.67, 1), (-1, 0))
     rings = []
     for i, (p, normal) in enumerate(zip(path, normals)):
         along = _direction(path[max(0, i-1)], path[min(i+1, len(path)-1)])
         side = _cross(normal, along)
         up = _cross(along, side)
-        rings.append([_add(_add(p, side, s*width/2), up, h*depth/2)
-                      for s, h in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+        w = width
+        if twist:
+            a = twist[i]
+            side = _add(tuple(x*cos(a) for x in side), up, sin(a))
+            up = _cross(along, side)
+            w *= (.68, 1, 1.08, .96, .68)[i]
+        rings.append([_add(_add(p, side, s*w/2), up, h*depth/2)
+                      for s, h in section])
     _loft(ctx, rings, lambda j, i: color)
 
 
@@ -81,6 +92,13 @@ _LAST = [(0, 1), (.225, .989), (.44, .955), (.65, .897),
 def _profile(row, sweep=0, tongue=False):
     y, cx, cz, rx, rz = row
     foot = max(0, min(1, (56 - y) / 114))
+    if tongue:
+        # The two stays draw together under tension at the ankle. The tongue
+        # drifts outwards a little as it passes over the instep.
+        _, gap, drift = _at([(-94, .45, 0), (-24, .45, 0), (10, .405, 1.5),
+                             (35, .39, 2.8), (56, .365, 2), (80, .397, 0),
+                             (114, .39, -1), (152, .428, 1.5), (193, .41, 0),
+                             (223, .41, 0)], y)
     ring = []
     for i in range(-16, 16):
         k = abs(i)
@@ -94,13 +112,29 @@ def _profile(row, sweep=0, tongue=False):
         phi = k + (sweep * sin(pi*(k-3)/12) if k > 3 else 0)
         a = phi*pi/16
         x, z = _mix((sin(a), cos(a)), (u, v), foot)
-        if tongue and k <= 3:
-            # A softly crowned tongue between two slightly proud eyestays.
-            t = max(0, min(1, (y+58) / 34, (223-y) / 10))
-            x, z = _mix((x, z), ((0, .30, .437, .59)[k],
-                        1 - (0, 3.5, 6, 15)[k]/rz), t)
-        ring.append((cx + sign*x*rx, y, cz + z*rz))
+        height = y
+        if tongue:
+            if k <= 3:
+                t = max(0, min(1, (y+58) / 34, (223-y) / 10))
+                x, z = _mix((x, z), ((0, .59*gap, gap, gap+.146)[k] + sign*drift/rx,
+                            1 - (0, 3, 5, 15)[k]/rz), t)
+            else:
+                # Pare back the quarters between the prescribed stations.
+                # Small alternating folds gather behind the flexing ankle.
+                waist = max(0, min(1, (y+24)/59, (223-y)/30))
+                pinch = {35: 3.5, 80: 4.5, 152: 1.7}.get(y, 0)
+                x *= 1 - waist*.105*abs(z) - pinch/rx
+                z *= 1 - waist*.07*abs(x) - pinch/rz
+                if y in (35, 56, 80):
+                    height += sign*sin(a)*cos(a)*{35: 9, 56: 14, 80: -8}[y]
+            # A lower Achilles notch, swept down from the padded side wings.
+            height -= _notch(k) * max(0, min(1, (y-114)/70))
+        ring.append((cx + sign*x*rx, height, cz + z*rz))
     return ring[16:] + ring[:16]
+
+
+def _notch(k):
+    return max(0, (k-2)*.8) + 14 * max(0, (k-10)/6)**2
 
 
 def _eyelet(ctx, p, tangent, normal):
@@ -108,8 +142,8 @@ def _eyelet(ctx, p, tangent, normal):
     rings = []
     for r, h in ((8.4, -5), (8.4, 2), (4.8, 2.7)):
         c = _add(p, normal, h)
-        rings.append([_add(_add(c, tangent, r*cos(a*pi/4)), up, r*sin(a*pi/4))
-                      for a in range(8)])
+        rings.append([_add(_add(c, tangent, r*cos(a*pi/3)), up, r*sin(a*pi/3))
+                      for a in range(6)])
     _loft(ctx, rings, lambda j, i: 'gold' if j in (0, 1) else 'ink')
 
 
@@ -121,13 +155,15 @@ def build(ctx):
           lambda j, i: edge[j] if 0 <= j < len(edge) else 'rubber', foot=True)
 
     # The tongue shares the shell's front vertices, so it deforms with the shaft.
-    ys = [-94, -73, -58, -36, -24, 10, 35, 56, 80, 114, 152,
-          178, 184, 189, 193, 213, 223]
-    sweep = [0, 0, 0, -.3, -.7, -1.25, -1.1, -.8, -.25, .48, 1.2,
-             1.5, 1.5, 1.5, 1.5, 1.3, .6]
+    ys = [-94, -58, -36, -24, 10, 35, 56, 80, 114, 152,
+          184, 189, 193, 213, 223]
+    sweep = [0, 0, -.3, -.7, -1.25, -1.1, -.8, -.25, .48, 1.2,
+             1.5, 1.5, 1.5, 1.3, .6]
     shell = [_profile(_at(upper, y), s, True) for y, s in zip(ys, sweep)]
     # Roll the cuff into a 67 mm circular throat centered on the shin axis.
-    collar = [_profile((222, 0, 0, 67, 67)), _profile((178, 0, 0, 61, 61))]
+    collar = [[(x, y - _notch(min(i, 32-i)), z)
+               for i, (x, y, z) in enumerate(_profile((h, 0, 0, r, r)))]
+              for h, r in ((222, 67), (178, 61))]
 
     def leather(j, i):
         if j < 0 or j >= len(ys)-1:
@@ -158,21 +194,33 @@ def build(ctx):
         return point(i, y), across, _cross(across, up)
 
     # Lace rows are farther apart vertically once the vamp turns up the ankle.
-    heights = [-21, -6, 10, 35, 66, 101, 139, 177]
+    heights = [(-21, -20), (-7, -5), (10, 12), (33, 35),
+               (64, 62), (97, 101), (135, 132), (173, 176)]
     assert len(heights) == ctx.items['laces'] + 1
-    for y in heights:
-        for side in (-1, 1):
+    for pair in heights:
+        for side, y in zip((-1, 1), pair):
             _eyelet(ctx, *frame(side*2, y))
-    for j, (low, high) in enumerate(zip(heights, heights[1:])):
-        for side in (-1, 1):
+    for j, (lower, upper_pair) in enumerate(zip(heights, heights[1:])):
+        for side, low, high in zip((-1, 1), lower, upper_pair[::-1]):
             over = (side == 1) == (j % 2 == 0)
             path, normals = [], []
+            slack = sin(j*1.9 + side)
             for i in range(5):
-                p, _, normal = frame(side*(2-i), low + i*(high-low)/4)
-                lift = (1, 6, 8.2, 6, 1) if over else (.4, 3, 3.5, 3, .4)
+                y = low + i*(high-low)/4 + (0, 1, 1.7, .7, 0)[i]*slack
+                p, _, normal = frame(side*(2-i), y)
+                lift = (1, 8.5, 12+slack, 9, 1) if over else (.4, 3.6, 3.7, 3.5, .4)
                 path.append(_add(p, normal, lift[i]))
                 normals.append(normal)
-            _ribbon(ctx, path, normals, 8.5, 4.2, 'cream')
+            twist = (.3*side, -.24*slack, .12*slack, .23*slack, -.36*side)
+            _ribbon(ctx, path, normals, 9.4 + slack*.55, 5.2, 'cream', twist)
+
+    # The bottom bar sits further toward the toe than the first cross.
+    path, normals = [], []
+    for i, y in zip(range(-2, 3), (-21, -23, -23.5, -22, -20)):
+        p, _, n = frame(i, y)
+        path.append(_add(p, n, 1 if abs(i) == 2 else 4))
+        normals.append(n)
+    _ribbon(ctx, path, normals, 8, 4, 'cream')
 
     def trim(samples, width):
         path, normals = [], []
@@ -180,10 +228,10 @@ def build(ctx):
             p, _, n = frame(i, y)
             path.append(p)
             normals.append(n)
-        _ribbon(ctx, path, normals, width, 4, 'gold')
+        _ribbon(ctx, path, normals, width, 5, 'gold', welt=width <= 4)
 
     for side in (-1, 1):
-        trim([(side*8, y) for y in ys[2:13]], 4)
+        trim([(side*8, y) for y in ys[1:11]], 4)
         for y in (96, 112):
             trim([(side*5, y), (side*6, y+13), (side*7, y)], 8)
     trim([(i, -36) for i in range(-4, 5)], 3)
@@ -202,6 +250,19 @@ def build(ctx):
         _ribbon(ctx, [(-17, y, 93), (0, y+9, 95), (17, y, 93)],
                 [(0, 0, 1)]*3, 6, 4, 'gold')
 
+    # The top pair ties into a short, asymmetric bow against the tongue.
+    def tie(points, width):
+        _ribbon(ctx, points, [(0, 0, 1)]*len(points), width, 5, 'cream')
+
+    tie([point(-2, heights[-1][0]), (-16, 171, 90), (4, 171, 97),
+         (20, 174, 91), point(2, heights[-1][1])], 8)
+    tie([(8, 172, 96), (21, 178, 96), (38, 178, 96), (46, 170, 94),
+         (39, 162, 97), (22, 163, 102), (4, 171, 106), (-14, 177, 101),
+         (-31, 176, 92), (-37, 168, 88), (-27, 161, 94), (-12, 163, 96),
+         (0, 170, 95)], 7)
+    tie([(1, 162, 94), (2, 164, 104), (4, 170, 108), (6, 178, 104),
+         (7, 180, 93)], 12)
+
     # Short lockstitches, each buried into the rolled cuff at both ends.
     for i in range(-16, 16):
         if -2 <= i < 2:
@@ -209,4 +270,4 @@ def build(ctx):
         a, b = point(i, 204), point(i+1, 204)
         normal = _cross(_direction(a, b), (0, 1, 0))
         p, q = _mix(a, b, .19), _mix(a, b, .81)
-        _ribbon(ctx, [p, q], [normal, normal], 2, 3, 'gold')
+        _ribbon(ctx, [p, q], [normal, normal], 2, 3, 'gold', welt=True)

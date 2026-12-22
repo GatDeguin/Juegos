@@ -1,0 +1,96 @@
+<!doctype html><html lang="es-AR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulso · Tiempo de reacción</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1440px;padding:3vw 3vw 6vh;background:#060e1b;color:#edf3fc;font:16px/1.5 system-ui,sans-serif}
+h1,h2{font-family:Impact,'Arial Narrow',sans-serif;font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.015em}
+h1{font-size:clamp(37px,5vw,72px);margin:16px 0}h2{margin:0 0 12px}
+b,small{color:#ffc36a}small{font-weight:800;letter-spacing:.12em}
+nav,.controls,.stats{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:20px 0}
+button,a,select{padding:9px 15px;cursor:pointer;color:inherit;font:inherit;background:#14243e;border:1px solid #30415f;border-radius:6px}
+button[aria-pressed=true],button:hover,a:hover{background:#ffbe59;color:#071325}
+a{text-decoration:none}nav a{margin-left:auto}main{border-block:1px solid #395073;display:flex;align-items:center;background:#030812}
+video{display:block;width:100%;max-height:60vh}#source{width:15%;max-height:28vw}#source:not([hidden])+video{width:85%}[hidden]{display:none}
+input{flex:1;min-width:120px;accent-color:#ffbd59}output{min-width:8ch;font-variant-numeric:tabular-nums}
+p{color:#b4c5d9;max-width:88ch}article{flex:1 1 220px;padding:20px;background:#0e1c32;border-left:3px solid #387fc8}
+strong{font-size:29px;display:block;font-variant-numeric:tabular-nums}
+@media(max-width:600px){nav a{margin:0}button,a,select{padding:7px}#source:not([hidden])+video{width:100%}#source{width:32%;max-height:35vh;margin:auto}main{display:block}}
+.stills{margin-top:3rem;border-top:1px solid #304662;padding-top:2rem}
+.pair{position:relative;isolation:isolate;aspect-ratio:16/9;margin:1rem 0;background:#101b30;--edge:50%}
+.pair img{width:100%;position:absolute;inset:0;display:block}
+#cover{clip-path:inset(0 calc(100% - var(--edge)) 0 0)}
+.pair::after{content:"";position:absolute;top:0;bottom:0;left:var(--edge);width:2px;background:#ffc36a;pointer-events:none}
+.pair input{position:absolute;width:100%;inset:0;height:100%;cursor:ew-resize;opacity:0;margin:0}
+.pair:focus-within{outline:2px solid #ffc36a}
+.stills label{color:#ffc36a}
+.stills footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:1rem}
+</style>
+<small>PULSO　/　LABORATORIO DE MOVIMIENTO</small>
+<h1>Tiempo de reacción</h1>
+<p>Una toma frontal controla ambas versiones. A la izquierda está la anterior, a la derecha la nueva. Las repeticiones muestran el combate a media velocidad. Usá las flechas para avanzar de a un cuadro.</p>
+<nav><button>Jab</button><button>Combinación</button><button>Derecha</button><a href="https://gatdeguin.github.io/Juegos/Pulso.html">Jugar a Pulso ↗</a></nav>
+<main><video id="source" hidden muted playsinline></video><video id="clip" muted playsinline preload="auto"></video></main>
+<div class="controls"><button id="play">Reproducir</button><button id="back" aria-label="Cuadro anterior">−1</button><button id="next" aria-label="Cuadro siguiente">+1</button><input id="range" type="range" min="0" max="75" value="0" aria-label="Cuadro"><output>1 / 76</output><select aria-label="Velocidad respecto del juego"><option value="0.5">¼×</option><option value="1" selected>½×</option><option value="2">1×</option></select></div>
+<div class="stats"><article>Extensión ≥ 54 cm<strong>56 → <b>56</b></strong>de 69 golpes observados</article><article>Contactos con la bolsa<strong>40 → <b>50</b></strong>en la ventana del golpe</article><article>Contactos en el ring<strong>50 → <b>53</b></strong>21 limpios y 32 bloqueados</article></div>
+<p>Las cifras suman cinco tramos completos. La nueva versión transfiere el avance del torso al golpe. Acá se ven tres fragmentos reiniciados en una situación de práctica. El video fuente es de Yaroslav Shuraev en Pexels. La distancia en centímetros pertenece al avatar y no mide el brazo real.</p>
+<script>
+const $=s=>document.querySelector(s),clip=$('#clip'),source=$('#source'),play=$('#play'),range=$('#range')
+const tabs=Array.from(document.querySelectorAll('nav button'))
+const items=[['jab',29],['combinacion',61],['derecha',928]]
+let n=0
+function sync(force=false){
+ const k=Math.min(75,Math.round(clip.currentTime*30))
+ range.value=k
+ $('output').value=(k+1)+' / 76'
+ const t=(items[n][1]+Math.floor(k*25/60))/25
+ if(!source.hidden&&source.readyState&&(force||Math.abs(source.currentTime-t)>.085))source.currentTime=t
+}
+function select(i){
+ clip.pause();n=i
+ tabs.forEach((b,j)=>b.setAttribute('aria-pressed',j===i))
+ clip.poster=items[n][0]+'.jpg';clip.src=items[n][0]+'.webm'
+ sync(true)
+}
+function jump(i){clip.pause();clip.currentTime=Math.max(0,Math.min(75,i))/30;sync(true)}
+function advance(d){jump(+range.value+d)}
+function speed(){clip.playbackRate=+$('select').value;source.playbackRate=clip.playbackRate/2}
+function draw(){sync();if(!clip.paused)requestAnimationFrame(draw)}
+clip.onplay=()=>{play.textContent='Pausar';speed();sync(true);if(!source.hidden)source.play();draw()}
+clip.onpause=()=>{play.textContent='Reproducir';source.pause();sync(true)}
+clip.onloadedmetadata=speed
+play.onclick=()=>clip.paused?clip.play():clip.pause()
+$('#back').onclick=()=>advance(-1);$('#next').onclick=()=>advance(1)
+range.oninput=()=>jump(+range.value)
+$('select').onchange=speed
+document.onkeydown=e=>{if(e.target.id!=='split'&&e.target.tagName!=='SELECT'&&['ArrowRight','ArrowLeft'].includes(e.key)){e.preventDefault();advance(e.key==='ArrowLeft'?-1:1)}}
+tabs.forEach((b,i)=>b.onclick=()=>select(i))
+select(0)
+</script>
+<section class="stills">
+<h2>El mismo instante</h2>
+<div class="controls"><label for="pose">Cámara y cuadro</label>
+<select id="pose"><option value="0-40">Lateral · 40</option><option value="0-82">Lateral · 82</option><option value="2-33">Primera persona · 33</option><option value="2-40">Primera persona · 40</option><option value="2-57">Primera persona · 57</option><option value="2-82">Primera persona · 82</option></select></div>
+<p>Arrastrá la línea dorada para comparar la versión anterior a la izquierda y la nueva a la derecha. En la vista lateral fijate en la cintura y las botas. En primera persona, seguí el recorrido de los guantes.</p>
+<p id="detalle" aria-live="polite">El guante rojo frenó el recto un instante antes. El rótulo recuerda ese contacto.</p>
+<div class="pair">
+<img id="after" src="ahora-0-40.jpg" alt="Versión nueva del combate">
+<img id="cover" src="antes-0-40.jpg" alt="Versión anterior del mismo instante">
+<input id="split" aria-label="Porcentaje visible de la versión anterior" type="range" min="0" max="100" value="50">
+</div>
+<footer><a id="old" href="antes-0-40.jpg">Ampliar anterior</a><a id="current" href="ahora-0-40.jpg">Ampliar nueva</a></footer>
+</section>
+<script>
+$('#pose').onchange=e=>{
+ const name=e.target.value+'.jpg'
+ const notes={
+   '33':'La guardia está abierta. El aviso amarillo invita a atacar.',
+   '40':'El guante rojo frenó el recto un instante antes. El rótulo recuerda ese contacto.',
+   '57':'El segundo golpe pasó de largo. El puño tapa parte de la cara en esta vista, pero no llegó a tocarla.',
+   '82':'La derecha encontró la guardia. Compará la posición del antebrazo y la reacción del hombro.'
+ }
+ $('#detalle').textContent=notes[e.target.value.split('-')[1]]
+ $('#old').href=$('#cover').src='antes-'+name
+ $('#current').href=$('#after').src='ahora-'+name
+}
+$('#split').oninput=e=>$('.pair').style.setProperty('--edge',e.target.value+'%')
+</script>
+</html>
