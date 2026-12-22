@@ -18,16 +18,22 @@ export function shape(t,z=0){
   return {curl,radius,kick,rise,throwWidth,h:floor(toe),base:1.23+.075*Math.sin(t*2+z*.58)}
 }
 // Arc parameter runs from the sloped face to the vertical wall, then back over the rider.
-export function section(w,u){
+// The renderer samples the same forty upper-wall stations on every row.
+// Keep the analytic path for arbitrary positions (contact and bisection).
+function basis(u){
+  const q=u-1,a=q*2.74
+  return {q,lip:smooth(.43,1,q),cx:Math.cos(a)-1,sy:Math.sin(a),lift:2.72*q-.64*q**4,fall:q**5}
+}
+const stations=Array.from({length:81},(_,i)=>basis(i/40))
+export function section(w,u,station=-1){
   const {curl:c,radius:r,h,base,kick}=w
   if(u<=1)return [toe+r*(1+kick*.35)*(1-(1-u)**2),mix(h,base,u)-kick*.25*u]
-  const q=u-1,a=q*2.74
+  const {q,lip,cx,sy,lift,fall}=stations[station]??basis(u)
   // A steepening shoulder, a forward-pitching lip, then a falling sheet of water.
-  const lip=smooth(.43,1,q)
   const shoulder=.77*q*q-(1-kick)*((1.25+.36*w.rise)*lip*lip-.87*q*q*(1-lip))
-  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*(Math.cos(a)-1),c)-.54*Math.sin(Math.PI*c)*lip
-  const open=mix((2.72*q-.64*q**4)*w.rise,-.64*q,kick)
-  const crest=1.32*w.rise*Math.sin(a)-(1.61+.18*w.rise)*q**5
+  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*cx,c)-.54*Math.sin(Math.PI*c)*lip
+  const open=mix(lift*w.rise,-.64*q,kick)
+  const crest=1.32*w.rise*sy-(1.61+.18*w.rise)*fall
   const y=base-.25*kick+mix(open,crest,c)+4.47*c*(1-c)*q*q
   return [x,y]
 }

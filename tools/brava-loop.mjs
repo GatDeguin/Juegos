@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto'
 import {chromium} from 'playwright'
 import * as esbuild from 'esbuild'
 import {buildBrava} from './brava.mjs'
-import {motion,checkMotion,segments,samples} from './brava-motion.mjs'
+import {motion,checkMotion,segments,samples,aerial} from './brava-motion.mjs'
 import {blind} from './brava-blind.mjs'
 import {drive} from './brava-cases.mjs'
 
@@ -170,10 +170,17 @@ section{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}#
 <nav></nav><figure><img id="after" alt="Versión actual"><img id="before" alt="Versión anterior"><figcaption style="left:10px">Antes</figcaption>
 <figcaption style="right:10px">Ahora</figcaption><div id="line"></div><div id="area" hidden></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
 <section><button id="mode" aria-pressed="false">En movimiento</button><span id="shots"></span><button id="play" hidden>Reproducir</button>
-<button id="peak" hidden>Revisar cambio local</button><input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
+<button id="exitView" hidden>Ver menor apertura</button><button id="peak" hidden>Revisar cambio local</button><input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
 <aside id="review" hidden><p id="readout"></p><div id="crops"></div></aside>
 <footer><strong></strong><a style="color:#8bf2d9" href="ciega.html">Prueba a ciegas</a><span>Arrastrá para comparar · Controles simulados</span></footer>
 <script>
+const apertures=${JSON.stringify(runs[1].motion.map(s=>s.openingTick))}
+const exitView=document.getElementById('exitView')
+exitView.onclick=()=>{
+ stop()
+ timeline.value=(apertures[shot*2+view]-clips[shot][0])/4
+ show()
+}
 const markers=${JSON.stringify(runs[1].motion.map(s=>s.worstLocal))}
 const review=document.getElementById('review'),area=document.getElementById('area'),peak=document.getElementById('peak')
 const frames=${JSON.stringify(cases)},nav=document.querySelector('nav'),slider=document.querySelector('input')
@@ -219,6 +226,7 @@ peak.onclick=()=>{
 }
 function show(){
  review.hidden=area.hidden=true;peak.hidden=!moving
+ exitView.hidden=!moving||clips[shot][0]===${aerial}
  peak.textContent='Revisar cambio local'
  const index=moving?'motion-'+(shot*2+view)+'-'+timeline.value:frame*2+view
  mode.setAttribute('aria-pressed',moving)

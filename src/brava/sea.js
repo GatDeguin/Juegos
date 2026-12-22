@@ -35,6 +35,7 @@ varying vec2 u;
 varying float fold;
 varying float energy;
 varying float deep;
+varying vec2 breaking;
 varying vec3 strike;
 varying vec3 faceNormal;
 varying vec4 trail;
@@ -106,6 +107,10 @@ void main(){
  vec2 unused;
  float c;
  wp=surface(i,k,u,fold);
+ // The back of the sheet reuses W for metadata, not for the local curl.
+ if(i>155)fold=texelFetch(profile,ivec2(155,k),0).w;
+ breaking=vec2(texelFetch(profile,ivec2(162,k),0).w,
+               smoothstep(146.,155.,float(i))*(1.-smoothstep(158.,165.,float(i))));
  energy=texelFetch(profile,ivec2(156,k),0).w;
  deep=texelFetch(profile,ivec2(157,k),0).w;
  strike=vec3(texelFetch(profile,ivec2(159,k),0).w,
@@ -140,6 +145,7 @@ varying vec2 u;
 varying float fold;
 varying float energy;
 varying float deep;
+varying vec2 breaking;
 varying vec3 strike;
 varying vec3 faceNormal;
 varying vec4 trail;
@@ -162,6 +168,8 @@ void main(){
 
  // Drift up the face, then accelerate along the pitching lip.
  float flow=time*1.17;
+ float curtain=breaking.y;
+ float crumbling=breaking.x*smoothstep(3.5,5.96,u.y);
  vec2 st=vec2(u.x*.137+time*.017,u.y*.138-time*.15);
  vec3 a=texture2D(field,st*.64).rgb-.5;
  vec3 b=texture2D(field,st*vec2(2.32,.91)+a.rg*.083+vec2(.031,-.046)*time).rgb-.5;
@@ -183,7 +191,9 @@ void main(){
  ripple+=mix(rill*.51+swelllets*.28,vec3(0.,0.,fine.b*.46),rise);
  // Gravity waves, crosswind and fine capillary slopes travel at
  // different speeds. Reduce their high frequencies on the horizon.
- vec2 plane=vec2(u.x,u.y-.93*time*rise);
+ // A position-dependent time offset stretches normal maps without bound.
+ // Let the slow ridges stay in the trough and stretch streams over them.
+ vec2 plane=vec2(u.x,u.y);
  vec2 roughUV=plane*vec2(.088,.114)+vec2(-.114,.043)*time;
  vec2 ridges=texture2D(windField,roughUV+.029*warp).xy-.5;
  vec2 crossing=texture2D(windField,plane.yx*vec2(.21,.31)+vec2(.129,-.049)*time+.024*warp).zw-.5;
@@ -195,6 +205,18 @@ void main(){
  vec2 jetUV=vec2(u.x*.93-.13*time+.056*noise.g,(u.y-flow)*.205+.037*warp.x)+vein*.23;
  vec3 jets=texture2D(field,jetUV).rgb-.5;
  N=normalize(N+(tangent*jets.g+vec3(.0,.0,jets.x))*.18*rise);
+ // Streams converge as the face steepens. Use a slower displacement for
+ // their common direction and a faster one for the fine ribbons of air.
+ float drag=u.y-.99*time;
+ vec2 bands=vec2(.114*u.x-.054*time+.041*u.y,.055*drag);
+ vec2 current=texture2D(field,bands+vec2(.033*warp.x,.026*warp.y)).rg-.5;
+ vec2 lines=vec2(u.x*1.71-.19*time+.31*current.r+.061*warp.x,.106*drag+.031*current.g);
+ vec2 filament=texture2D(windField,lines).rg-.5;
+ float clearFace=rise*(1.-.72*lip)*(1.-.66*crumbling);
+ vec3 swept=normalize(faceNormal)*sign(dot(faceNormal,eye));
+ vec3 shear=swept+tangent*(.104*current.y+.021*rill.y)
+           +vec3(.0,.0,.15*current.x+.106*filament.x+.068*vein.y);
+ N=normalize(mix(N,shear,.45*clearFace)+curtain*(.13*jets+.16*noise));
  vec3 reflected=reflect(-eye,N);
  vec3 sunDir=normalize(vec3(-.28,.022,-1.));
  float sun=sat(dot(reflected,sunDir));
@@ -213,7 +235,7 @@ void main(){
  float steepness=smoothstep(.21,.81,1.-abs(faceNormal.y));
  float fog=smoothstep(4.,13.,dist)*steepness;
  env=mix(env,vec3(.21,.47,.49),.44*fog);
- spec*=1.-.74*fog;
+ spec*=(1.-.74*fog)*(1.-.22*clearFace);
  // The trough reflects the inside of the wave instead of the sky behind it.
  float cover=arch*smoothstep(.0,.8,reflected.y+.42*reflected.x);
  float fres=.026+.974*pow(1.-sat(dot(N,eye)),4.);
@@ -242,6 +264,20 @@ void main(){
  water+=vec3(.019,.163,.125)*rimLight*(1.-lip)*(.37+penetration);
  water+=vec3(.026,.119,.127)*rise*(.7+noise.b)*shaft;
  water+=vec3(.045,.14,.126)*scatter*thickness;
+ // A darker band marks the volume of water above the trough. Along the
+ // arch sunlight passes through the thinner, wind-stretched filaments.
+ // Integrate the transmitted light over a broader stretch than the
+ // sparkling surface. A narrow specular streak should not light up the
+ // entire body of the wave passing within reach of the camera.
+ float nearFace=clearFace*(1.-smoothstep(1.52,4.63,dist));
+ float causticLine=smoothstep(.05,.81,.26+.71*current.x+.39*filament.x+.23*strand);
+ float sheetDepth=smoothstep(1.31,4.8,u.y+.42*current.y);
+ water*=1.-.28*clearFace*(1.-sheetDepth);
+ water+=vec3(.012,.139,.103)*clearFace*causticLine*(.37+.82*sheetDepth);
+ water*=1.+clearFace*(.26*current.r+.094*filament.g);
+ vec3 subsurface=mix(vec3(.019,.177,.212),vec3(.046,.507,.481),
+                       sat(.35+.25*sheetDepth+.48*current.r-.13*arch));
+ water=mix(water,subsurface,.29*nearFace);
  vec3 under=mix(vec3(.012,.17,.19),vec3(.11,.49,.49),sat(noise.x+.54));
  env=mix(under,env,smoothstep(-.17,.01,reflected.y));
  env=mix(env,under,cover*.77+arch*.13);
@@ -268,7 +304,7 @@ void main(){
  float shafts=rise*(1.-thin)*(.20+.67*penetration)*(.36+.48*beam);
  water+=vec3(.032,.115,.093)*shafts*(.42+.86*caustic+jets.g);
  float flash=pow(sat(dot(reflected,normalize(vec3(-.42,.56,-1.)))),8.);
- water+=vec3(.34,.59,.604)*flash*rise*(.28+.58*strand)*(.34+fres);
+ water+=vec3(.34,.59,.604)*flash*rise*(.26+.53*strand)*(.34+fres)*(.84+.46*filament.x);
  // Two differently sized advected foam fields break into islands and fine veins.
  float lace=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043).r;
  float lace2=texture2D(foam,vec2(.66*u.x+.025*time,u.y*.77-time*.93)+noise.xz*.083).r;
@@ -365,11 +401,36 @@ void main(){
    water=mix(water,reflection,amount*(1.-smoothstep(.0,.67,rise)));
  }
  water*=1.-shadow*.61;
+ // Dense, rolling foam wraps over the free edge and casts small shadows
+ // on the clearer sheet underneath. The back and face share coordinates.
+ vec3 eddy=.52*rill+.73*fine+.29*micro;
+ float mass=.42*lace+.43*jet+.58*eddy.r+.24*bubble+.23*current.y;
+ float curlFoam=smoothstep(.11,.76,mass+.23*energy+.18*micro.y);
+ float roller=sat((.04+.6*crumbling+.41*curtain)*(.17+.92*curlFoam))*rise;
+ // The last centimetres of the pitching lip perforate on both faces of
+ // the sheet. The sampling position follows the water through a seek.
+ float frailty=curtain*smoothstep(.07,.44,fold)*smoothstep(.09,.84,wp.y);
+ if(frailty>.2){
+   vec2 peel=vec2(.64*u.x-.135*time,.32*wp.y+.61*time);
+   vec2 pockets=texture2D(field,peel+.048*eddy.xy).rg;
+   float air=texture2D(foam,peel*vec2(2.41,1.45)+.096*pockets).r;
+   float voids=.58*pockets.x+.34*pockets.y+.31*air+.076*micro.b-.16;
+   float membrane=voids+.94*(1.-frailty);
+   // Soft coverage keeps sub-pixel holes stable and preserves early Z.
+   float gap=1.-smoothstep(.16,.66,membrane);
+   water=mix(water,through*vec3(.97,.99,1.),.94*gap);
+   froth*=1.-.96*gap;
+ }
+ froth*=1.-.29*clearFace;
+ froth+=roller*(.55+.69*curlFoam);
+ water*=1.-.21*roller*(1.-curlFoam);
  vec3 white=mix(vec3(.47,.75,.81),vec3(1.,.984,.886),sat(.09+.72*lather+.68*noise.y+.15*lip+.2*scatter+.28*bubble));
  vec3 backLight=mix(vec3(.28,.52,.55),vec3(1.,.94,.82),sat(.26+.56*lather+.32*jet+.35*scatter+.18*energy+noise.r*.64));
  white=mix(white,backLight,smoothstep(4.89,6.,u.y));
- white*=mix(vec3(.62,.76,.79),vec3(1.12,1.05,.98),foamShadows);
+ white*=mix(vec3(.62,.76,.79),vec3(1.12,1.05,.98),foamShadows)*(1.-.084*curtain);
  white+=vec3(.21,.225,.235)*spit*(.17+.64*crestEdge);
+ white=mix(white,mix(vec3(.322,.563,.593),vec3(1.1,1.05,.948),
+       sat(.28+.57*curlFoam+.47*eddy.y+.31*bubble+.19*scatter)),sat(.37*curtain+.49*roller));
  froth*=mix(.15,1.,smoothstep(.12,.72,deep));
  water=mix(water,white,sat(froth));
  // One shadow depth pass serves the board, the rider and the aerated water.
@@ -380,10 +441,10 @@ void main(){
  float spume=beach*smoothstep(.24,.88,.28+lace+.36*noise.g);
  water=mix(water,vec3(.83,.89,.88),spume*(.18+.41*lace+.28*bubble));
  float glow=pow(sat(dot(-eye,sunDir)),35.)*arch;
- water+=vec3(.25,.15,.06)*glow*(.28+lip*.35);
+ water+=vec3(.25,.15,.06)*glow*(.28+lip*.19);
  float haze=smoothstep(1.,39.,dist);
  // The broken lip hangs in the air in front of the distant face.
- float mist=rise*(.13+.34*lip)*smoothstep(2.,11.,dist);
+ float mist=rise*(.083+.179*lip+.12*curtain)*smoothstep(2.,11.,dist);
  water=mix(water,vec3(.71,.80,.79),mist*(.82+vein.y));
  water=mix(water,vec3(.595,.627,.61),haze*.63);
  // Soft shoulder before the 8-bit display buffer. Retain colour in the thin
@@ -494,18 +555,19 @@ export function ocean(scene,mirror,key){
      cells[(k*nx+159)*4+3]=lip.strike.x
      cells[(k*nx+160)*4+3]=lip.strike.y
      cells[(k*nx+161)*4+3]=lip.strike.power
+     cells[(k*nx+162)*4+3]=w.reef.spill
      for(let i=0;i<=155;i++){
        const j=(k*nx+i)*4
        cells[j+3]=w.curl
        if(i<=75)continue
-       const [x,y]=facePoint(w,lip,(i-75)/40)
+       const [x,y]=facePoint(w,lip,(i-75)/40,i-75)
        cells[j]=x
        cells[j+1]=y
      }
      // Roll a finite sheet over the lip, then taper the back of the wave
      // into open water. The aerial and the barrel see opposite sides of it.
      const j=(k*nx+155)*4,edge=cells[j],height=cells[j+1]
-     const thickness=(.043+.195*lip.energy)*(.32+.68*w.reef.height)
+     const thickness=(.043+.195*lip.energy)*(.32+.68*w.reef.height)*(1-.74*w.curl)
      const roll=thickness*(1-w.kick)
      const apexX=Math.max(edge+.52,2.46-1.58*w.curl+.21*lip.roll)
      const apexY=Math.max(height+1.17*thickness,cells[j-48+1]+.13*w.reef.height-.74*w.kick,cells[j-76+1]+.23*w.reef.height-.82*w.kick)+roll*.6

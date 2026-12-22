@@ -1,19 +1,17 @@
 import * as T from 'three'
+import anatomy from './leg.json' with {type:'json'}
 import {clamp,smooth} from './surf.mjs'
 
 // A single surface runs from the collar through the hips to both ankles.
 // Each thigh shares 24 edges of the waist and eight edges of the inseam.
 const torso=[
- [0,.178,.137],[.07,.169,.135],[.16,.155,.128],[.24,.149,.121],
+ [0,.193,.153],[.07,.186,.147],[.16,.163,.134],[.24,.149,.121],
  [.32,.148,.12],[.4,.158,.123],[.51,.175,.132],[.64,.19,.139],
  [.75,.207,.142],[.83,.222,.142],[.9,.233,.136],[.97,.219,.122],
  [1.03,.184,.099],[1.08,.106,.085],[1.12,.077,.071]
 ]
-const leg=[
- [.135,.112],[.24,.115],[.36,.107],[.53,.098],[.69,.087],[.8,.076],
- [.89,.069],[.96,.068],[1,.07],[1.07,.069],[1.16,.064],[1.26,.069],
- [1.39,.073],[1.49,.067],[1.62,.055],[1.77,.042],[1.91,.037],[2.04,.034]
-]
+// Cross sections exported by tools/brava-leg/10_leg.py, Blender +Y is back.
+const {stations:leg,profile}=anatomy
 const vector=()=>new T.Vector3()
 export function suit(parent,mat){
  const geo=new T.BufferGeometry(),indices=[],uv=[]
@@ -40,7 +38,7 @@ export function suit(parent,mat){
    const start=sign===1?0:24
    const top=Array.from({length:25},(_,j)=>waist[(start+j)%48])
    top.push(...(sign===1?crotch:crotch.slice().reverse()))
-   const loops=leg.map(([t])=>ring(32,v=>[.5*Math.abs(2*v-.75),-t]))
+   const loops=leg.map(t=>ring(32,v=>[.5*Math.abs(2*v-.75),-t]))
    for(let i=0;i<loops.length;i++)join(loops[i],i?loops[i-1]:top)
    return {sign,loops,top}
  })
@@ -54,7 +52,7 @@ export function suit(parent,mat){
  }
  const relax=adjacency.flatMap((neighbours,i)=>{
    const h=uv[2*i+1]
-   return h>=-.36&&h<=.16?[[3*i,Array.from(neighbours,n=>3*n)]]:[]
+   return h>=-.46&&h<=.32?[[3*i,Array.from(neighbours,n=>3*n)]]:[]
  })
  const scratch=new Float32Array(pos.array.length)
  const fabric=mat(0x10232b,37)
@@ -87,8 +85,14 @@ export function suit(parent,mat){
      float inset=smoothstep(.026,.123,seam)*(1.-smoothstep(.319,.38,seam));
      float kneepad=reinforcement*inset;
      float tape=1.-smoothstep(.001,.011,abs(surround-.224));
+     float cuff=1.-smoothstep(.009,.024,abs(h+1.81));
+     float tensionLine=abs(h+.40+.17*cos(seam*8.));
+     float yoke=(1.-smoothstep(.002,.014,tensionLine))*step(h,-.08);
+     float channel=1.-smoothstep(.002,.007,abs(stitchLine-.014));
+     float lowerPanel=smoothstep(.25,.72,-h);
      float tuck=sin(h*92.+3.*cos(seam*14.))*exp(-65.*(h+.81)*(h+.81));
      diffuseColor.rgb*=1.+.14*fold-.44*stitch-.37*kneepad+.31*tape+.076*tuck;
+     diffuseColor.rgb+=vec3(.012,.022,.024)*(.68*cuff+.83*yoke+.65*channel*lowerPanel+.25*tape);
      diffuseColor.rgb*=1.-.32*exp(-48.*(h+.142)*(h+.142));
    `).replace('#include <normal_fragment_maps>',`
      float crease=sin(21.*seam-42.*h+4.*sin(16.*seam+8.*h));
@@ -97,13 +101,18 @@ export function suit(parent,mat){
      normal=normalize(normal+vec3(.071,.11,.063)*fold+vec3(.023,-.058,.02)*stitch
        +vec3(.75,-1.,.41)*(.053*crease*tension+.019*wet+.038*tuck-.021*tape));
      #include <normal_fragment_maps>
+   `).replace('#include <opaque_fragment>',`
+     // Broad, broken reflections on stretched rubber, a duller knee patch.
+     outgoingLight*=.94-.25*kneepad+.04*ridge;
+     outgoingLight+=vec3(.029,.054,.057)*lowerPanel*(.19+.24*tape+.44*yoke+.12*wet+.17*tuck);
+     #include <opaque_fragment>
    `)
  }
  const obj=new T.Mesh(geo,fabric);obj.frustumCulled=false;obj.name='neoprene';parent.add(obj)
  const centre=vector(),lateral=vector(),back=vector(),axis=vector(),point=vector()
  const down=vector(),shin=vector(),side=vector(),prev=vector(),edge=vector()
  return (hip,top,hipAngle,angle,tilt,compress,stance)=>{
-   const arc=.028+.054*compress
+   const arc=.028+.023*compress
    for(let i=0;i<torso.length;i++){
      const [u,rad,depth]=torso[i]
      const orientation=hipAngle+(angle-hipAngle)*smooth(.03,1,u)
@@ -112,6 +121,8 @@ export function suit(parent,mat){
      axis.subVectors(top,hip)
      axis.z+=Math.cos(Math.PI*u)*arc*Math.PI
      axis.normalize()
+     // The base of the trunk follows the pelvis, not the leaning shoulders.
+     axis.lerp(edge.set(0,1,0),.46*(1-smooth(.015,.69,u))).normalize()
      lateral.set(Math.cos(orientation),tilt*clamp(u),Math.sin(orientation))
      back.crossVectors(lateral,axis).normalize();lateral.crossVectors(axis,back).normalize()
      for(let j=0;j<48;j++){
@@ -134,37 +145,41 @@ export function suit(parent,mat){
    for(let i=0;i<2;i++){
      const {socket,knee,ankle}=stance[i],{loops,sign,top:joinRing}=legs[i]
      down.subVectors(knee,socket).normalize();shin.subVectors(ankle,knee).normalize()
+     // The tibia and femur define the axis of rotation. Blend from the
+     // shared pelvis ring into this frame before reaching the kneecap.
      const bend=clamp(1-down.dot(shin))
-     // Parallel transport the lateral vector. This avoids a flipped kneecap
-     // when the two bones briefly become collinear during a takeoff.
-     prev.set(Math.cos(hipAngle),0,Math.sin(hipAngle))
+     const wide=.205+.185*bend
+     prev.crossVectors(shin,down).normalize()
      for(let k=0;k<leg.length;k++){
-       const [t,r]=leg[k]
-       axis.copy(down).lerp(shin,smooth(.74,1.28,t)).normalize()
-       back.crossVectors(axis,prev).normalize();side.crossVectors(back,axis).normalize()
-       prev.copy(side)
-       if(t<1)centre.lerpVectors(socket,knee,t)
-       else centre.lerpVectors(knee,ankle,t-1)
-       const hinge=Math.max(0,1-4.5*Math.abs(t-1))
-       // Round the transition between the two bones under compression.
-       if(t>.77&&t<1.24){
-         const gain=.018*bend*Math.exp(-52*(t-1)**2)
-         centre.addScaledVector(shin,gain).addScaledVector(down,-gain)
-       }
-       const blend=1-smooth(.02,.39,t)
+       const t=leg[k]
+       // Round the hinge with a quadratic fillet tangent to both shafts.
+       // A wider transition prevents the inside of the joint folding over.
+       const v=clamp((t-1+wide)/(2*wide))
+       if(v===0)centre.lerpVectors(socket,knee,t)
+       else if(v===1)centre.lerpVectors(knee,ankle,t-1)
+       else centre.copy(knee).addScaledVector(down,-.433*wide*(1-v)**2)
+         .addScaledVector(shin,.43*wide*v*v)
+       axis.copy(down).lerp(shin,v).normalize()
+       side.copy(prev)
+       back.crossVectors(axis,side).normalize();side.crossVectors(back,axis).normalize()
+       const blend=1-smooth(0,.42,t)
+       const tuck=bend*Math.exp(-38*(t-1)**2)
+       const bridge=1-smooth(.13,.66,t)
        for(let j=0;j<32;j++){
-         const a=Math.PI*(j/16+(sign>0?-.25:.75)),x=Math.sin(a),z=Math.cos(a)
-         point.copy(centre).addScaledVector(side,x*r)
-         point.addScaledVector(back,z*r*(1.04+.079*hinge-.21*bend*hinge*Math.max(0,z)))
+         // Reversing the ring traversal compensates for mirroring the leg.
+         const column=(sign>0?j+28:52-j)%32
+         const [x,z]=profile[32*k+column]
+         point.copy(centre).addScaledVector(side,sign*x*(1+.089*tuck+.093*bridge))
+         point.addScaledVector(back,z*(1+(z>0?-.23:.12)*tuck+.072*bridge))
          if(blend>0){
            edge.fromBufferAttribute(pos,joinRing[j]).addScaledVector(down,t*.32)
-           point.lerp(edge,blend*.51)
+           point.lerp(edge,blend*.47)
          }
          pos.setXYZ(loops[k][j],point.x,point.y,point.z)
        }
      }
    }
-   for(let pass=0;pass<5;pass++){
+   for(let pass=0;pass<7;pass++){
      for(const [id,neighbours] of relax){
        let x=0,y=0,z=0
        for(const index of neighbours){
@@ -218,6 +233,10 @@ export function sleeve(parent,material){
      if(t<=1)p.lerpVectors(socket,elbow,t)
      else p.lerpVectors(elbow,wrist,t-1)
      const flex=Math.exp(-51*(t-1)**2)*bend
+     if(t>.74&&t<1.26){
+       const soften=.015*(1-Math.abs(t-1)/.26)**2
+       p.addScaledVector(upper,-soften).addScaledVector(lower,soften)
+     }
      for(let j=0;j<count;j++){
        const [x,z]=circle[j]
        const R=r*(1+.038*x+.032*z*x+.031*flex*(x*x-.5))

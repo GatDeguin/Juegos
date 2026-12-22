@@ -48,6 +48,8 @@ export function view(canvas){
   },
   draw(s,pov,reduced=false,cinema=false){
    const c=tube(s.t)
+   const second=smooth(15,19,s.t)*(1-smooth(25,29,s.t))*c
+   const final=smooth(28,33,s.t)*c
    const trace=contact(s)
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace)
    water(s,trace);mist(s,pov,canvas,trace)
@@ -61,21 +63,22 @@ export function view(canvas){
    if(pov){
      camera.position.copy(face)
      camera.position.x=s.x-.074+(.121+.138*portrait)*s.reach+.08*s.lean*motion+.026*drift
-     camera.position.y+=.058-.023*s.load*motion+.009*follow
+     camera.position.y+=.058+.048*second-.063*final-.023*s.load*motion+.009*follow
      camera.position.z=.245+.17*portrait-.115*s.reach*(1-portrait)*motion
      camera.fov=wide?107:81+motion*(1.3*s.compress+2*spin)
-     camera.lookAt(s.x-.055+.28*s.heading+(.335+.51*portrait)*s.reach+.18*spin,camera.position.y-(.576+.67*(1-s.compress)+.45*spin), -2.85)
+     camera.lookAt(s.x-.055+.28*s.heading+(.335+.51*portrait)*s.reach+.18*spin,camera.position.y-(.576+.67*(1-s.compress)+.311*spin-.17*final+.117*second), -2.85)
    }else{
      const escape=smooth(-.32,-1.75,s.x)*c
-     const side=1.27-.28*c-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape+.135*drift+.065*follow
-     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+.56*s.air-.193*c+.16*s.load+.048*follow,z)
-     camera.fov=wide?68:47+1.8*c
+     const side=1.27-.28*c+.32*second-.26*final-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape+.135*drift+.065*follow
+     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+.56*s.air-.193*c+.135*second-.117*final+.16*s.load+.048*follow,z)
+     camera.fov=wide?68:47+1.8*c+2.65*second-1.91*final
      camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.69*s.air-.12*c,-1.44)
    }
    if(pov&&s.grip>0){
      // Lower the sightline to the rail, keeping the horizon in the top of the frame.
-     camera.rotateX(-.322*s.grip)
-     camera.rotateY(-.134*s.grip)
+     const glance=.53*s.grip+.47*smooth(0,1,s.grip)
+     camera.rotateX(-.239*glance)
+     camera.rotateY(-.108*glance)
    }
    if(cinema&&!reduced&&!pov){
      const {arc,speed}=shotAt(s,[])

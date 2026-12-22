@@ -70,18 +70,19 @@ export function spindrift(scene,foam,field){
      const index=(4-z+s.d-strip.distance)/.108
      const j=Math.floor(index),u=index-j,p=strip.points[j],q=strip.points[j+1]
      const A=impact?p.strike:p,B=impact?q.strike:q
-     const force=impact?A.power+(B.power-A.power)*u:1-smooth(.09,.56,p.curl)
+     const hanging=smooth(.11,.57,p.curl)*(1-smooth(.74,.98,p.curl))
+     const force=impact?A.power+(B.power-A.power)*u:1-smooth(.09,.56,p.curl)+.86*hanging
      if(force<.015)continue
      const energy=p.energy+(q.energy-p.energy)*u
      const fade=smooth(0,.23,phase)*(1-smooth(.32,1,phase))
        *smooth(0,.09,offset)*smooth(1,.82,offset)
      const density=force*fade*energy*(impact?.25:.166)
      if(density<.002)continue
-     const vx=impact?.7+2.5*c:-.94+.93*c+4.7*t*p.wind
-     const vy=impact?1.22+2.57*w:.24+3.59*w
+     const vx=impact?.7+2.5*c:-.94+.93*c+4.7*t*p.wind-hanging*(1.42-.61*c)
+     const vy=impact?1.22+2.57*w:.24+3.59*w-hanging*(3.72+1.24*w)
      const x=A.x+(B.x-A.x)*u+t*vx
      const y=A.y+(B.y-A.y)*u+t*(vy-4.905*t)
-     pos.setXYZ(n,x,y,z-t*(impact?1.6:1.02))
+     pos.setXYZ(n,x,y,z-t*(impact?1.6:1.02+1.65*hanging))
      mist.setXYZW(n,(.12+.29*w+.48*phase)*(impact?1:1.42),density,c*4,phase)
      n++
    }

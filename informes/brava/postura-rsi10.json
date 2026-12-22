@@ -1,0 +1,214 @@
+{
+  "before": {
+    "grab": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.2421036507869565,
+        "minTick": 402,
+        "peakTilt": 74.22614647172446,
+        "peakLateral": 64.89246356052561,
+        "boneError": 0.0008006691547992606,
+        "peakStep": 7.257027422809749
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 1404,
+        "belowPlane": 198,
+        "minHeight": -0.09635130514420623,
+        "minTick": 964,
+        "peakTilt": 122.32601677951277,
+        "peakLateral": 47.617239958637406,
+        "boneError": 0.0009800240844579644,
+        "peakStep": 9.540215580626445
+      }
+    ],
+    "normal": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.2421036507869565,
+        "minTick": 402,
+        "peakTilt": 74.22614647172446,
+        "peakLateral": 64.89246356052561,
+        "boneError": 0.0008006691547992606,
+        "peakStep": 7.257027422809749
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 1399,
+        "belowPlane": 198,
+        "minHeight": -0.09635130514420623,
+        "minTick": 964,
+        "peakTilt": 122.32601677951277,
+        "peakLateral": 47.617239958637406,
+        "boneError": 0.0009800240844579644,
+        "peakStep": 9.540215580626445
+      }
+    ],
+    "dificil": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.19739129731734326,
+        "minTick": 2006,
+        "peakTilt": 80.32559003282236,
+        "peakLateral": 64.06876787742073,
+        "boneError": 0.0008006691547992606,
+        "peakStep": 7.294927329767176
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 1403,
+        "belowPlane": 148,
+        "minHeight": -0.09951324068406087,
+        "minTick": 963,
+        "peakTilt": 122.82519475789836,
+        "peakLateral": 48.561315085694,
+        "boneError": 0.0009800240844579644,
+        "peakStep": 9.776090174971884
+      }
+    ],
+    "reserva": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.19961079361785555,
+        "minTick": 394,
+        "peakTilt": 80.02597886519305,
+        "peakLateral": 61.667508071567774,
+        "boneError": 0.0007985997151970237,
+        "peakStep": 7.098152133522421
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 1406,
+        "belowPlane": 419,
+        "minHeight": -0.10513393867139911,
+        "minTick": 963,
+        "peakTilt": 123.71934389589768,
+        "peakLateral": 49.064318772303494,
+        "boneError": 0.0009613875394866578,
+        "peakStep": 9.76642283335518
+      }
+    ]
+  },
+  "after": {
+    "grab": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.5096367270032746,
+        "minTick": 1952,
+        "peakTilt": 26.76364712227782,
+        "peakLateral": 7.556038068051097,
+        "boneError": 0.0008220268122222651,
+        "peakStep": 1.120061749835385
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.30747870889598433,
+        "minTick": 454,
+        "peakTilt": 66.25275062643797,
+        "peakLateral": 22.65660177827803,
+        "boneError": 0.0008426936160892962,
+        "peakStep": 2.059476268860514
+      }
+    ],
+    "normal": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.5096367270032746,
+        "minTick": 1952,
+        "peakTilt": 26.76364712227782,
+        "peakLateral": 7.556038068051097,
+        "boneError": 0.0008220268122222651,
+        "peakStep": 1.120061749835385
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.30747870889598433,
+        "minTick": 454,
+        "peakTilt": 66.25275062643797,
+        "peakLateral": 23.82415418377629,
+        "boneError": 0.0008426936160892962,
+        "peakStep": 2.3319218352496343
+      }
+    ],
+    "dificil": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.5091920324795219,
+        "minTick": 1938,
+        "peakTilt": 26.894115478669807,
+        "peakLateral": 7.765203965373339,
+        "boneError": 0.0008220268122222651,
+        "peakStep": 1.0892760462992996
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.3023023613779218,
+        "minTick": 451,
+        "peakTilt": 67.0027093319578,
+        "peakLateral": 24.652026568656822,
+        "boneError": 0.0008426936160892962,
+        "peakStep": 2.855302697106332
+      }
+    ],
+    "reserva": [
+      {
+        "leg": "delantera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.5088994581646251,
+        "minTick": 1947,
+        "peakTilt": 26.980323127577,
+        "peakLateral": 7.744217959982342,
+        "boneError": 0.0008196965138596024,
+        "peakStep": 1.0422717862432231
+      },
+      {
+        "leg": "trasera",
+        "samples": 2701,
+        "belowAnkle": 0,
+        "belowPlane": 0,
+        "minHeight": 0.3076904970245081,
+        "minTick": 450,
+        "peakTilt": 66.22196054745072,
+        "peakLateral": 23.95834485540129,
+        "boneError": 0.0008415479199968545,
+        "peakStep": 2.422989218764074
+      }
+    ]
+  }
+}

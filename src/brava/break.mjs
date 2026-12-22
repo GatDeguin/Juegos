@@ -32,7 +32,25 @@ export function reef(t,z,d,w){
   const wide=smooth(14,19,down)*(1-smooth(25,30,down))
   const late=smooth(27.5,32.5,down)
   const shoal=.53*Math.sin(.39*d-.76*t)+.29*Math.sin(.82*d-.93*t)+.18*Math.cos(1.73*d-1.51*t)
+  // A long pressure front advances down the reef. The leading edge of the
+  // pocket has room to move independently of the player's contact patch.
+  // Delays are carried with the water rather than redrawn each frame.
+  const group=.76*Math.sin(.29*d-.97*t)+.48*Math.sin(.47*d-.66*t+.31*z)
+  const bore=.57*Math.cos(.66*d-1.29*t)+.43*Math.sin(1.18*d-2.14*t+group)
+  const onset=smooth(-.71,-3.67,z)
+  const push=onset*(.71*wide-.52*late+.31*group+.14*bore)
+  const pocket=w.curl
+  w.curl=pocket+pocket*(1-pocket)*push*.64
   const pitch=w.curl*(1-w.kick)
+  const surgeFront=smooth(-.78,-5.8,z)*(1-smooth(-6,-15,z))
+  const feather=surgeFront*(1-w.kick)*(1-w.curl)
+  // Local sections start to crumble before or after their neighbours.
+  const spill=.84*feather*smooth(-.7,.96,group+.45*bore)
+  const plungeDepth=.21*group+.11*bore+.27*late-.17*wide
+  const ledge=pitch*(.097+.056*bore+.053*group-.046*wide)
+  const ribs=pitch*(.025*Math.sin(2.54*d-3.39*t)+.013*Math.cos(4.13*d-4.91*t+.74*bore))
+  const lean=feather*(.21*group+.14*bore)
+  w.rise+=feather*(.087*group+.055*bore-.099*spill)
   const pull=pitch*(-.11+.45*wide+.21*late+.17*shoal)
   const arch=pitch*(.045-.127*wide+.195*late+.132*shoal)
   const fan=pitch*(.13-.24*wide+.27*late+.15*Math.sin(.55*d-.69*t))
@@ -52,7 +70,7 @@ export function reef(t,z,d,w){
   const surge=.31*Math.sin(.67*d-1.12*t)+.39*Math.sin(.25*d-.97*t)
   const crestShift=(1-w.curl)*(.56*open+.61*shoaling)
   const sweep=smooth(-3.3,-17,z)*(-1.53+.39*Math.sin(t*.41))*(1-.46*distant)
-  w.reef={pull,arch,fan,shoal,away,open,distant,bend,height,surge,crestShift,sweep}
+  w.reef={spill,ledge,ribs,plungeDepth,lean,pull,arch,fan,shoal,away,open,distant,bend,height,surge,crestShift,sweep}
   return w
 }
 
@@ -85,7 +103,7 @@ export function crest(w,d,t,detail=1){
   const wind=.5+.5*Math.sin(.71*d-1.31*t+.68*front)
   const active=(1-w.kick)*(1-w.kick)
   const exposure=1-.89*(w.reef?.open||0)
-  const energy=active*(.27+.54*pulse+.19*wind)*exposure*(1-(w.reef?.distant||0))
+  const energy=active*(.24+.45*pulse+.16*wind+.38*(w.reef?.spill||0))*exposure*(1-(w.reef?.distant||0))
   const throwTime=.09+.14*pulse+.041*front+.077*c
   const fall=4.905*throwTime*throwTime
   const ripple=detail*active*exposure
@@ -94,8 +112,9 @@ export function crest(w,d,t,detail=1){
   const fallLine=.59*Math.sin(1.78*d-3.18*t)+.41*Math.cos(3.42*drift)
   const peel=active*(.048+.26*(1-c))*fallLine
   const roll=active*(.073*peak+.038*front)*detail
-  const reach=active*(.18-1.42*throwTime)-ripple*jet+peel+ripple*(fingers+.018*Math.cos(16.3*d-t))-(w.reef?.pull||0)
-  const sag=active*(.076+roll-fall-.52*c*(1-c))+.48*peel-.86*ripple*jet-(w.reef?.fan||0)+
+  const spilling=w.reef?.spill||0
+  const reach=-.36*spilling+active*(.18-1.42*throwTime)-ripple*jet+peel+ripple*(fingers+.018*Math.cos(16.3*d-t))-(w.reef?.pull||0)
+  const sag=-.59*spilling+active*(.076+roll-fall-.52*c*(1-c))+.48*peel-.86*ripple*jet-(w.reef?.fan||0)+
     ripple*(.084*Math.sin(2.46*d-2.8*t)+.87*fingers+.023*Math.cos(17.9*d+2.1*t))
   const tip=runout(w,[x+reach,y+sag-(w.reef?.away||0)*.96],2)
   const lip={x:tip[0],y:tip[1],reach,sag,roll,energy,wind,curl:c}
@@ -126,10 +145,10 @@ function plunge(w,lip,d,t){
 }
 // The water first steepens and lifts, then falls faster as the sheet thins.
 // Both the mesher and the diagnostic sweep use this exact cross section.
-export function facePoint(w,lip,u){
-  const p=section(w,u)
+export function facePoint(w,lip,u,station=-1){
+  const p=section(w,u,station)
   if(u<=1.28)return runout(w,p,u)
-  const {arch,fan,shoal,away}=w.reef
+  const {arch,fan,shoal,away,ledge,ribs,plungeDepth,lean,spill}=w.reef
   const shoulder=smooth(1.28,1.86,u)
   const drop=Math.max(0,(u-1.68)/.32)
   const edge=smooth(1.64,2,u)
@@ -143,6 +162,27 @@ export function facePoint(w,lip,u){
   const wall=smooth(1.28,1.58,u)*(1-smooth(1.58,1.98,u))*(1-w.kick)
   p[0]+=wall*(.18*shoal+.14*w.reef.surge)
   p[1]+=wall*(.11*shoal+.115*w.reef.surge)
+  // Bow the ceiling out and draw water up the wall behind the lip. Both
+  // ends are pinned, so neither the fingertips nor the emitters slide.
+  const roof=smooth(1.28,1.57,u)*(1-smooth(1.57,2,u))
+  const wedge=smooth(1.39,1.73,u)*(1-smooth(1.73,2,u))
+  p[0]+=wall*lean+roof*(.81*ledge+ribs)-wedge*(.25*steep+.32*spill)
+  p[1]+=roof*(.19*steep+ledge+.38*ribs)-wedge*(steep*plungeDepth+.14*spill)
+  // Match the last leg to a sheet in free fall. Elapsed time is recovered
+  // from the drop height so the horizontal velocity remains constant.
+  if(u>1.59&&steep>.36){
+    const v=(u-1.59)/.41
+    const start=lip.takeoff??=facePoint(w,lip,1.59)
+    const dy=Math.max(.0,start[1]-lip.y)
+    const vy=.71+.49*plungeDepth
+    const duration=(Math.sqrt(vy*vy+19.62*dy)-vy)/9.81
+    const time=v*duration
+    const weight=smooth(.36,1,steep)*smooth(0,.58,v)*.87
+    const falling=runout(w,p,u)
+    falling[0]=mix(falling[0],mix(start[0],lip.x,v)+ribs*4*v*(1-v),weight)
+    falling[1]=mix(falling[1],start[1]-time*(vy+4.905*time)+v*Math.max(0,lip.y-start[1]),weight)
+    return falling
+  }
   return runout(w,p,u)
 }
 export function lipPoint(w,d,t,detail=1){

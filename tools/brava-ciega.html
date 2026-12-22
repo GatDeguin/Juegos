@@ -30,8 +30,8 @@ table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.57em .2
 <header><h1>BRAVA</h1><b>PRUEBA A CIEGAS</b></header>
 <div id="intro">
 <h2>¿Qué toma parece más real?</h2>
-<p>Vas a ver seis pares de secuencias en tercera persona y POV. Mirá cómo rompe la ola, cómo se apoya la tabla y cómo reacciona el cuerpo. La posición de cada versión cambia al azar. Los resultados se revelan al final.</p>
-<button class="primary" id="start">Empezar las seis tomas</button>
+<p>Vas a ver <span id="pairs"></span> pares de secuencias en tercera persona y POV. Mirá cómo rompe la ola, cómo se apoya la tabla y cómo reacciona el cuerpo. La posición de cada versión cambia al azar. Los resultados se revelan al final.</p>
+<button class="primary" id="start">Empezar la prueba</button>
 <details><summary>Comparar el juego actual con una filmación local</summary>
 <p>Elegí una toma horizontal de surf sin textos y con un ángulo similar. Prepará la prueba para otra persona. Se comparan 1,6 segundos sin audio, a la misma resolución y cadencia. El video queda en este dispositivo.</p>
 <section><select aria-label="Escena del juego" id="clip"></select><input id="file" type="file" accept="video/*" aria-label="Video de referencia"></section>
@@ -61,6 +61,7 @@ const n=config.samples,frames=$('frame'),canvases=[$('left'),$('right')].map(c=>
 frames.max=n-1
 let timer,order,pair,answers,film
 const labels=config.clips.flatMap(([,name])=>[name+' · 3ª',name+' · POV'])
+$('pairs').textContent=labels.length
 labels.forEach((name,i)=>$('clip').add(new Option(name,i)))
 function shuffle(a){
  for(let i=a.length-1;i>0;i--){

@@ -43,10 +43,11 @@ export function curtain(scene,foam){
       float b=texture2D(foam,p*vec2(2.87,1.71)+.081*a).r;
       float bubbles=texture2D(foam,vec2(flow.x*3.87,.88*t-3.1*time)+.09*b).r;
       float lace=.48*a+.32*b+.25*bubbles;
-      float wisps=smoothstep(-.09,.19,lace-.8*t+.11);
+      float wisps=smoothstep(-.09,.23,lace-.68*t+.18);
       float grain=texture2D(foam,vec2(flow.x*2.16-.53*time,t*.36-2.1*time)+.067*bubbles).r;
       float tears=smoothstep(.16,.53,.49*lace+.62*grain+.19*a);
-      float alpha=flow.z*(1.-smoothstep(.0,1.,t))*wisps*tears;
+      float stream=texture2D(foam,vec2(4.6*flow.x-.78*time,.192*t-.74*time)+.034*grain).r;
+      float alpha=flow.z*(1.-smoothstep(.11,1.,t))*wisps*tears*(.56+stream*1.38);
       vec3 c=mix(vec3(.36,.69,.72),vec3(1.,.99,.91),smoothstep(.16,.74,lace));
       c+=vec3(.23,.146,.064)*light;
       gl_FragColor=vec4(c,alpha*(.55+.73*b+.32*bubbles));
@@ -63,7 +64,7 @@ export function curtain(scene,foam){
      const fold=smooth(.03,.74,q.curl)
      const wind=Math.sin(4.7*d-7.11*s.t)+.39*Math.sin(17.1*d-4.3*s.t)
      const tendril=.5+.5*Math.sin(9.7*d-5.3*s.t+.64*wind)
-     const life=(.063+.092*q.energy+.058*tendril)*(.51+.59*fold)
+     const life=(.071+.112*q.energy+.082*tendril)*(.55+.76*fold)
      const density=smooth(.04,.43,q.energy)*smooth(.01,.42,q.y)*smooth(-17,-7,z)
      for(let j=0;j<slices;j++){
        const v=j/(slices-1),t=v*life
@@ -71,7 +72,7 @@ export function curtain(scene,foam){
        const y=q.y+.011+t*(.43-2.73*fold-.81*tendril)-4.905*t*t
        const index=k*slices+j
        pos.setXYZ(index,x,y,z+t*(.38+.16*wind))
-       sheet.setXYZ(index,d,v,density*(.77+.16*tendril)*smooth(-.025,.045,y))
+       sheet.setXYZ(index,d,v,density*(.82+.21*tendril+.34*fold)*smooth(-.025,.045,y))
      }
    }
    pos.needsUpdate=sheet.needsUpdate=true

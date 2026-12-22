@@ -1,0 +1,64 @@
+{
+  "version": "1.0 · BRAVA / Punta Aguja. Straight right leg, neoprene under tension, shared hip seam. Mirror to obtain the left leg.",
+  "coordinates": "Metres. Blender X lateral (+ outward on right), Y posterior (+ back), Z up. Axis through hip (0,0,0), knee (0,0,-.433), and ankle (0,0,-.863).",
+  "sections": {
+    "10_leg": {
+      "envelope": {
+        "x": [-0.126, 0.126],
+        "y": [-0.148, 0.144],
+        "z": [-0.884, -0.058]
+      },
+      "angular_samples": 32,
+      "profile_columns": ["u", "half_width", "front", "rear", "offset_x"],
+      "rings": [
+        [0.135, 0.108, 0.106, 0.126, 0.001],
+        [0.205, 0.108, 0.111, 0.122, 0.002],
+        [0.29, 0.106, 0.117, 0.115, 0.003],
+        [0.36, 0.103, 0.119, 0.111, 0.005],
+        [0.46, 0.098, 0.116, 0.103, 0.006],
+        [0.56, 0.094, 0.108, 0.094, 0.006],
+        [0.65, 0.088, 0.099, 0.084, 0.003],
+        [0.735, 0.081, 0.089, 0.074, 0],
+        [0.8, 0.076, 0.081, 0.066, -0.003],
+        [0.851, 0.072, 0.078, 0.064, -0.004],
+        [0.895, 0.069, 0.073, 0.062, -0.002],
+        [0.94, 0.068, 0.074, 0.062, 0],
+        [0.977, 0.067, 0.075, 0.061, 0],
+        [1, 0.066, 0.074, 0.06, 0],
+        [1.034, 0.064, 0.071, 0.057, 0],
+        [1.078, 0.062, 0.064, 0.055, 0.001],
+        [1.12, 0.058, 0.058, 0.056, 0.001],
+        [1.19, 0.055, 0.055, 0.065, 0.002],
+        [1.26, 0.055, 0.053, 0.077, 0.002],
+        [1.32, 0.057, 0.051, 0.083, 0.002],
+        [1.39, 0.058, 0.05, 0.086, 0.001],
+        [1.46, 0.056, 0.049, 0.081, 0],
+        [1.54, 0.051, 0.047, 0.072, -0.001],
+        [1.63, 0.045, 0.045, 0.061, -0.002],
+        [1.73, 0.04, 0.041, 0.049, -0.002],
+        [1.83, 0.035, 0.039, 0.041, -0.001],
+        [1.91, 0.034, 0.036, 0.036, 0],
+        [1.97, 0.035, 0.035, 0.034, 0],
+        [2.04, 0.032, 0.032, 0.033, 0]
+      ],
+      "shape": "At each ring u and sample j, angle a=2*pi*j/32; X=offset_x+R*half_width*sin(a), Y=R*(rear if cos(a)>=0 else front)*cos(a), Z=-.433*min(u,1)-.430*max(u-1,0). R=1+sum of lobes. All angles in degrees in table. For each lobe add amount*exp(-((u-u0)/du)^2-(shortest_angle(a-a0)/da)^2).",
+      "lobe_columns": ["label", "u0", "du", "a0_deg", "da_deg", "amount"],
+      "lobes": [
+        ["lateral quadriceps", 0.55, 0.205, 121, 33, 0.069],
+        ["teardrop", 0.804, 0.108, -137, 28, 0.105],
+        ["hamstring", 0.54, 0.183, 31, 29, 0.072],
+        ["patella", 0.989, 0.063, 180, 28, 0.087],
+        ["popliteal", 1.04, 0.073, 0, 40, -0.089],
+        ["medial calf", 1.386, 0.161, -28, 26, 0.095],
+        ["lateral calf", 1.327, 0.129, 33, 25, 0.059],
+        ["cleft", 1.33, 0.14, 5, 12, -0.044],
+        ["tibia", 1.39, 0.293, 166, 14, 0.06],
+        ["Achilles", 1.817, 0.147, 0, 18, 0.073]
+      ]
+    }
+  },
+  "interfaces": {
+    "assembly": "One continuous open quad tube with 29 rings, normals pointing outward. The top ring connects to the hips at runtime, lower ring hides within the ankle cuff extending from u=1.86 to u=2.044. The web rig rotates ring segments and handles bend compression. No caps or additional geometry.",
+    "export": "Headless Blender reads sibling parts.json. CLI after -- is output directory. Save leg.blend plus leg.json {stations:[u,...], profile:[[x,y],...]} in metres rounded to six decimals, in ring then j order. Keep shared vertices. Material wet neoprene dark blue-black RGB linear .008,.018,.026 roughness .34."
+  }
+}

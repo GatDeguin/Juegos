@@ -210,6 +210,8 @@ export function rider(scene){
  const locks=wetHair(head)
  const arms=[],legs=[]
  const cord=leash(body,board)
+ body.name='athlete'
+ body.userData.stance=legs
  for(const sign of [-1,1]){
    const arm=new T.Group();scene.add(arm);arm.name=sign>0?'right':'left'
    const fingers=hand(arm,sign,mat);fingers.group.name=sign>0?'touch':'lead'
@@ -231,18 +233,35 @@ export function rider(scene){
    // Load the rear leg on the way into the turn, then let the pelvis
    // follow the rail while the shoulders are already aiming at the exit.
    const transfer=shift-s.rollLag,rotate=.21*transfer-.14*low+.1*grip
-   const pelvis=1.03-yaw*.86+rotate
+   const pelvis=.94-yaw*.86+rotate-.165*low
    hip.x+=.191*shift-.075*low-.079*swing-.068*drive
    hip.y+=.746-.256*low-.098*load-.058*spin-.149*Math.abs(lean)+rhythm*.008+s.heave+.52*(floor(x)-water)+.012*Math.sin(3.87*s.t)
    hip.x+=.071*grip-.032*catchUp;hip.y-=.048*grip+.028*pump
    hip.y-=.045*(1-low)+.037*transfer*transfer
    hip.z+=.042*pump+.028*load+.09*drive-.068*transfer-.049*lean*lean
+   // Weight stays heel-side while the shoulders reach across the wave.
+   // Work in the board frame even when airborne. Otherwise the rear knee
+   // can pitch through the deck when the board rolls beneath the rider.
+   const centre=board.worldToLocal(hip.clone())
+   const heelSide=-.132-.038*low-.017*load-.031*spin
+   const settled=V(
+     heelSide+.105*Math.tanh((centre.x+.073)*2.12)+.029*drive,
+     .747+.211*Math.tanh((centre.y-.682)*3.38)-.035*low-.018*load,
+     .074+.058*Math.tanh((centre.z-.072)*3.55)+.01*low+.034*transfer
+   )
+   const balance=board.localToWorld(settled).sub(hip)
    const heading=.73+.34*grip+.39*shift-.69*swing-.63*spin+.066*rhythm+.30*catchUp+.058*pump-.14*low
    const tilt=-.46*grip-.54*lean-.30*swing+.16*spin-.123*catchUp
    const top=hip.clone().add(V(.082+.216*lean+.124*drive-.074*swing,.501-.169*low-.085*spin-.094*Math.abs(shift),-.18-.211*low+.018*swing+.053*drive))
    top.y-=.121*grip-.014*pump;top.z+=.111*grip-.037*s.trim
    top.x+=.078*catchUp-.024*s.trim
    top.z-=.036*(1-low)+.047*drive
+   hip.add(balance)
+   // Isolate the head from the much quicker board-space corrections.
+   top.x-=.039-.089*low
+   top.z+=.026*low+.023*spin
+   top.y+=.074*low+.066*spin+.067*grip
+   top.z-=.041*grip
    const face=top.clone().add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
    head.position.copy(face);head.rotation.set(-.069-.112*low-.21*load-.36*spin+.071*pump,-.22-.48*s.turn-.21*swing-.08*rhythm-.28*catchUp,-.15*lean-.084*catchUp)
    locks.morphTargetInfluences[0]=.27+.16*Math.sin(s.t*6.2)+.37*spin-.96*s.heave+.31*load
@@ -255,11 +274,14 @@ export function rider(scene){
      const sign=i*2-1,leg=legs[i],arm=arms[i]
      leg.foot.visible=!pov
      const ankle=leg.foot.localToWorld(V(0,.067,.049))
-     const socket=hip.clone().add(V(.088*Math.cos(pelvis)*sign,-.017,.114*Math.sin(pelvis)*sign))
-     const pole=V(i?.79+.23*shift-.17*low:1,.095,i?-.67-.78*low-.38*transfer:-.68-.26*lean-.19*transfer)
+     const socket=hip.clone().add(V(.107*Math.cos(pelvis)*sign,-.017,.126*Math.sin(pelvis)*sign))
+     // The leading knee tracks the toes. The trailing knee drops inwards
+     // to load the back rail. Both directions follow the board's yaw.
+     const pole=V(i?1:.71+.13*shift,i?.229+.08*pump:.119,
+       i?-.106-.219*low-.08*transfer:-.81-.14*shift-.13*drive).applyQuaternion(board.quaternion)
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
-     leg.band(mix(ankle,knee,-.044),mix(ankle,knee,i?.137:.095))
+     leg.band(mix(ankle,knee,-.044),mix(ankle,knee,.14))
      if(i&&!pov)cord(s,ankle,knee,flying)
      const shoulder=top.clone().add(V(.174*Math.cos(heading)*sign,-.06+.156*tilt*sign,.174*Math.sin(heading)*sign))
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
+import {observeStance} from './brava-posture.mjs'
 import {run} from './brava-cases.mjs'
 import {leashLength} from '../src/brava/leash.js'
 import {shape,floor} from '../src/brava/surf.mjs'
@@ -80,8 +81,11 @@ const sleeves=['left','right'].map(side=>{
 let maxSpeed=0,maxFrame=0,armStep=0,armTick=0,twist=0
 const prev=cloth.slice()
 const tubes=[]
+const stance=scene.getObjectByName('athlete').userData.stance
+const knees=observeStance()
 for(const s of route){
  pose(s,false,0)
+ knees.sample(s.tick,stance)
  inverse.copy(deck.matrixWorld).invert()
  const length=path.reduce((sum,p,i)=>i?sum+p.distanceTo(path[i-1]):0,0)
  stats.lengthError=Math.max(stats.lengthError,Math.abs(length-leashLength))
@@ -110,6 +114,9 @@ for(const s of route){
  }
  for(const z of [1,0,-.505,-1,-1.5,-2.6,-4.4,-8,-14,-27]){
    const w=reef(s.t,z,s.d-z,shape(s.t,z)),lip=crest(w,s.d-z,s.t)
+   if(s.tick%60===0)for(let i=1;i<=80;i++){
+     assert.deepEqual(facePoint(w,lip,i/40,i),facePoint(w,lip,i/40),'La superficie acelerada difiere del perfil físico')
+   }
    if(z===-27)stats.open=Math.max(stats.open,lip.y)
    if(lip.strike.u<2){
      const [x,y]=facePoint(w,lip,lip.strike.u)
@@ -125,6 +132,13 @@ for(const s of route){
      tubes.push({tick:s.tick,height:arch[1],span:w.radius+1.1-lip.x})
    }
  }
+}
+console.log(knees.stats)
+for(const row of knees.stats){
+ assert.equal(row.samples,2701)
+ assert.equal(row.belowAnkle,0,'Rodilla por debajo del tobillo')
+ assert.ok(row.minHeight>.266&&row.peakTilt<68,'Se hundió la rodilla '+row.leg+' en '+row.minTick)
+ assert.ok(row.boneError<.001&&row.peakLateral<27&&row.peakStep<4,'Giro o estiramiento de pierna fuera de rango')
 }
 console.log({bearing,stats,soles,border,maxStep:Math.sqrt(maxSpeed),maxFrame,armStep:Math.sqrt(armStep),armTick,twist,tubes})
 assert.ok(stats.lengthError<.001&&stats.plugError<1e-5,'El cabo se estira o se despega')
