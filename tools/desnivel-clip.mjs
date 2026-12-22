@@ -16,7 +16,9 @@ for(let i=0;i<24000&&!r.done;i++){
 for(let i=0;i<160;i++)frames.push([i/60,'replay'])
 console.log(frames.length,'imágenes')
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
-const name='qa/desnivel/rsi/Desnivel-Praga-RSI.mp4'
+const output=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
+fs.mkdirSync(output,{recursive:true})
+const name=output+'Desnivel-Praga-RSI.mp4'
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
  p.on('pageerror',console.log)
@@ -75,7 +77,7 @@ try{
    await p.evaluate(f=>go(f),f)
    const shot=await p.screenshot({type:'jpeg',quality:94})
    if(i%60===0)console.log(i,Math.round(f[0]))
-   if([9,31,38,94,199,240,274,308].includes(i))fs.writeFileSync('qa/desnivel/rsi/clip-'+i+'.jpg',shot)
+   if([9,31,38,94,199,240,274,308].includes(i))fs.writeFileSync(output+'clip-'+i+'.jpg',shot)
    await p.evaluate(args=>add(args),['data:image/jpeg;base64,'+shot.toString('base64'),i,i%60===0||Math.abs(f[0]-frames[i-1][0])>5||f[1]!==frames[i-1][1]])
  }
  await p.evaluate(async()=>{await enc.flush();await Promise.all(writes);enc.close()})

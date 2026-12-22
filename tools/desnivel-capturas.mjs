@@ -12,7 +12,7 @@ try{
  const width=+(process.env.WIDTH||1280)
  const p=await browser.newPage({viewport:{width,height:Math.round(width*9/16)}})
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
- const file=process.env.INITIAL?'qa/desnivel/rsi/00-base/Desnivel-Offline.html':'docs/Desnivel.html'
+ const file=process.env.DESNIVEL_HTML||(process.env.INITIAL?'qa/desnivel/rsi/00-base/Desnivel-Offline.html':'docs/Desnivel.html')
  await p.goto(pathToFileURL(file).href+'#qa')
  await p.evaluate(()=>document.fonts.ready)
  await p.click('#keyboard');await p.click('#pov');await p.click('#start')

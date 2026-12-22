@@ -88,9 +88,9 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 
 ## Desnivel
 
-[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=8be46124) · [Compará las dos versiones](https://gatdeguin.github.io/Juegos/desnivel/praga.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-luz/Desnivel-Offline.html)
+[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=mirador) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-mirador/Desnivel-Offline.html)
 
-Para ver el nuevo atardecer, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Capturas y mediciones de Praga](informes/desnivel/20261221-1720/imagen.md).
+Desde el mirador bajás entre tilos, cúpulas, balcones con geranios y tejados hasta el Moldava. Para ver el salto sobre el tranvía, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Escenas y pruebas de esta versión](informes/desnivel/Mirador.md) · [Comparación anterior de iluminación](https://gatdeguin.github.io/Juegos/desnivel/praga.html).
 
 Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam**, aceptá el permiso de video, parate de frente con los pies visibles y sostené un manubrio imaginario un segundo. Levantá ambas manos por encima de los hombros para pasar a la práctica. Bajalas y repetí el gesto para largar. Durante la carrera, el mismo gesto alterna entre POV y tercera persona.
 

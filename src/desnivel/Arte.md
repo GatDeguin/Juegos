@@ -10,6 +10,14 @@ La luz de entorno usa [Belfast Sunset Pure Sky](https://polyhaven.com/a/belfast_
 
 `optics.js` resuelve la imagen de alta calidad en luz lineal. `surfaces.js` varía desgaste y rugosidad. `district.js` genera detalles arquitectónicos y vegetación. `kit.js` construye las prendas y el casco sobre la animación de la bici. Las tomas del comparador se hicieron con la misma simulación en ambas versiones. El juego no las utiliza para dibujar la carrera.
 
+## Mirador y jardineras
+
+El [modelo de la jardinera](../../arte/desnivel/jardinera.blend) se armó en Blender 5.3 a partir de [las medidas de dos secciones](../../arte/desnivel/parts.json). La repisa, las ménsulas, la maceta y la tierra forman la primera sección. La segunda tiene cinco matas de geranio con 19 grupos de flores y cuatro guías de hiedra. La escena usa materiales propios y geometría estática.
+
+Para regenerar la malla con Blender en el PATH, corré `blender -b arte/desnivel/jardinera.blend --python tools/desnivel-exportar.py` desde la raíz del repositorio. El exportador convierte los ejes de Blender al sistema de Three.js, comparte vértices y empaqueta posiciones, normales, colores e índices en `jardinera.bin`. Después ejecutá `node tools/desnivel.mjs`. La malla se distribuye dentro del HTML y se reutiliza en las fachadas visibles.
+
+Las cúpulas y agujas de `skyline.js` ocupan posiciones fijas en el mundo. El horizonte más lejano conserva el panorama original de Praga. En `park.js` se generan ramas, corteza y hojas a partir de la posición de cada árbol. Las ramas cercanas proyectan sombras en calidad alta.
+
 ## Texturas generadas para el circuito
 
 Se usó ImageGen integrado. El árbol y el público tienen fondo transparente. Las siguientes instrucciones se conservan en su idioma original.

@@ -8,7 +8,8 @@ const browser=await chromium.launch({channel:'chrome'})
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
  p.on('pageerror',console.log)
- await p.goto(pathToFileURL(process.env.INITIAL?'qa/desnivel/rsi/00-base/Desnivel-Offline.html':'docs/Desnivel.html').href+'#qa')
+ const file=process.env.DESNIVEL_HTML||(process.env.INITIAL?'qa/desnivel/rsi/00-base/Desnivel-Offline.html':'docs/Desnivel.html')
+ await p.goto(pathToFileURL(file).href+'#qa')
  await p.click('#keyboard');await p.click('#start')
  await p.waitForTimeout(1000)
  const times=await p.evaluate(blocks=>{

@@ -2,7 +2,7 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import {blocks} from '../src/desnivel/race.mjs'
-const path='qa/desnivel/rsi/'
+const path=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
 const b=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const retry=process.argv.includes('--retry')
 const reverse=process.argv.includes('--reverse')
@@ -14,7 +14,7 @@ try{
   const p=await b.newPage({viewport:{width:1280,height:720}})
   await p.context().setOffline(true)
   p.on('pageerror',console.error)
-  await p.goto(pathToFileURL((version==='A'?path+'00-base/':'')+'Desnivel-Offline.html').href+'#qa')
+  await p.goto(pathToFileURL(version==='A'?(process.env.DESNIVEL_BASE||path+'00-base/Desnivel-Offline.html'):'Desnivel-Offline.html').href+'#qa')
   if(web){
    await p.evaluate(async src=>{
      const img=new Image();img.src=src;await img.decode()

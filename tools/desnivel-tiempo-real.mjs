@@ -37,7 +37,7 @@ try{
   requestAnimationFrame(tick)
  }),blocks)
  fs.mkdirSync('qa/desnivel/rsi',{recursive:true})
- fs.writeFileSync('qa/desnivel/rsi/realtime.json',JSON.stringify(report))
+ fs.writeFileSync((process.env.DESNIVEL_QA||'qa/desnivel/rsi/')+'realtime.json',JSON.stringify(report))
  console.log({...report,trace:report.trace.length})
  if(!report.done)process.exitCode=1
 }finally{await b.close()}

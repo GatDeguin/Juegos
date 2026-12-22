@@ -102,7 +102,7 @@ function handle(g){
     cube(h,carbon,a*.268,-.004,-.032,.05,.046,.098)
     tube(h,chrome,.009,[a*.268,.016,-.055],[a*.268,.022,-.055])
     cable(h,[[a*.268,0,-.058],[a*.3,-.02,-.095],[a*.37,-.024,-.09],[a*.423,-.033,-.103]],.009)
-    cable(h,[[a*.257,0,-.063],[a*.14,.062,-.198],[-a*.06,.046,-.188],[-a*.11,-.158,-.09],[a*.06,-.39,-.12]])
+    cable(h,[[a*.257,0,-.063],[a*.14,.024,-.121],[-a*.06,.013,-.103],[-a*.11,-.158,-.09],[a*.06,-.39,-.12]],.0039)
     tube(h,black,.028,[a*.32,0,0],[a*.444,0,0])
     for(let j=0;j<6;j++)tube(h,0x464955,.024,[a*(.089+j*.01),0,0],[a*(.092+j*.01),0,0])
     const bolt=.021*a
@@ -244,6 +244,12 @@ export function makeBike(scene){
   }
   const blobShadow=paint(128,128,c=>{
     const g=c.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#110e0bcc');g.addColorStop(1,'#110e0b00');c.fillStyle=g;c.fillRect(0,0,128,128)
+    for(const offset of [.61,-.65]){
+      c.save();c.translate(64,64+offset*128/2.6);c.scale(.49,.29)
+      const patch=c.createRadialGradient(0,0,0,0,0,55)
+      patch.addColorStop(0,'#070505f5');patch.addColorStop(1,'#09060400')
+      c.fillStyle=patch;c.fillRect(-56,-56,112,112);c.restore()
+    }
   })
   const shadow=obj(scene,new T.PlaneGeometry(1.18,2.6),new T.MeshBasicMaterial({map:blobShadow,transparent:true,depthWrite:false}))
   shadow.castShadow=false;shadow.receiveShadow=false
@@ -272,43 +278,49 @@ export function makeBike(scene){
     // before touchdown, including short jumps taken without full speed.
     const whip=r.tram&&!pov?Math.sin(clamp(r.flight/22)*pi)*clearance:0
     root.rotation.set(pitch+(flight+(kicker&&!r.air?.167:0))*(pov?.5:1),
-      -heading(r.s)-r.steer*.12+.47*whip,-r.lean-.29*whip,'YXZ')
+      -heading(r.s)-r.steer*.12-1.11*whip,-r.lean+.27*whip,'YXZ')
     shadow.visible=!r.air
     shadow.position.copy(root.position);shadow.position.y+=.058
     shadow.rotation.set(pitch-pi/2,-heading(r.s),0,'YXZ')
-    flecks.visible=!pov&&!r.air&&r.impact>.038&&r.flight>5&&r.s>=758&&r.s<795
+    const landing=r.impact>.038&&r.flight>5&&r.s>=758&&r.s<795
+    const skid=clamp((Math.abs(r.lean)+r.brake*.71-.22)*2.7)*clamp((r.v-7)/9)
+    flecks.visible=!pov&&!r.air&&(landing||skid>.025)
     if(flecks.visible){
-      const age=-Math.log(r.impact)/9
+      const age=landing?-Math.log(r.impact)/9:0
       flecks.position.copy(root.position);flecks.rotation.copy(shadow.rotation)
       flecks.rotation.x=pitch
-      flecks.material.opacity=clamp(1-age*2.8)*.94
+      flecks.material.opacity=landing?clamp(1-age*2.8)*.94:.52*skid
+      flecks.material.size=landing?.042:.017
       for(let i=0;i<grains;i++){
-        const t=Math.max(0,age-.14*(i%11)/11),v=1.6+1.9*Math.sin(i*19.7)**2
+        const t=landing?Math.max(0,age-.14*(i%11)/11):.122*((r.t*8.2+i*.618)%1),v=1.6+1.9*Math.sin(i*19.7)**2
         xyz[3*i]=(i%2?1:-1)*(.07+t*(1.2+3.3*Math.cos(i*7.2)**2))
         xyz[3*i+1]=Math.max(0,t*(v-6.4*t))
         xyz[3*i+2]=.59+t*(3+i%9)
       }
       debris.attributes.position.needsUpdate=true
     }
-    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-(pov?.075:0)
-    frame.position.z=pov?.108:0
+    // In helmet view, compress into the fork on takeoff and let the tyre lead.
+    const manual=pov&&r.tram?Math.sin(pi*clamp(r.flight/19)):0
+    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-(pov?.081+.089*manual:0)
+    frame.position.z=pov?.108+.044*manual:0
+    bar.scale.set(1,pov?.84:1,pov?.86:1)
     front.rotation.x=back.rotation.x=-r.s/.37
     bar.rotation.set(0,-r.steer*(pov?.16:.27),-r.steer*.08,'YXZ')
     const tuck=r.tuck,brake=r.brake
     const flex=r.shock*.21+tuck*.12+r.load*.106
     const pose=r.air?clamp(r.flight/5)*clamp((r.vy+12)/5):0
-    const hip=V(-.18*whip,.953-flex+.084*pose,.159+brake*.19+.05*pose+r.shock*.09)
+    const hip=V(.14*whip,.953-flex+.084*pose,.159+brake*.19+.117*pose+r.shock*.09)
     torso.position.copy(hip);hips.position.copy(hip)
-    torso.rotation.y=-.38*whip
-    torso.rotation.z=.34*whip+.16*r.lean
+    torso.rotation.y=.48*whip
+    torso.rotation.z=-.31*whip+.16*r.lean
     torso.rotation.x=-.79-tuck*.29+brake*.32+.26*pose
     helmet.rotation.x=-torso.rotation.x-.19
-    helmet.rotation.y=-.11*whip-.14*r.steer
+    helmet.rotation.y=.11*whip-.14*r.steer
     for(const {a,elbow,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank,guard,boot} of limbs){
       const shoulder=V(.216*a,.44,0).applyQuaternion(torso.quaternion).add(hip)
-      const hand=V(.41*a,.03,.103).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
-      elbow.position.copy(shoulder).lerp(hand,.5).add(V((.119+.09*r.shock)*a,-.092,.115))
-      if(pov)elbow.position.set((.91+.09*r.shock)*a,1.03-.07*r.shock,.33)
+      const hand=V(.41*a,.03,.103).multiply(bar.scale).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
+      elbow.position.copy(shoulder).lerp(hand,.5).add(V((.119+.09*r.shock-.048*pose)*a,-.092+.043*pose,.115-.063*pose))
+      if(pov)elbow.position.set((.92+.09*r.shock)*a,.845-.07*r.shock,.29)
       setBone(upper,shoulder,elbow.position);setBone(lower,elbow.position,hand)
       const sleeve=t=>hand.clone().lerp(elbow.position,t)
       setBone(cuff,sleeve(.102),hand);setBone(band,sleeve(.154),sleeve(.137))
@@ -317,7 +329,7 @@ export function makeBike(scene){
       setBone(crank,V(a*.123,.35,.1),pedal.position)
       shoe.position.copy(pedal.position).add(V(0,.088,0));sole.position.copy(pedal.position).add(V(0,.03,0))
       const socket=hip.clone().add(V(a*.117,0,0))
-      knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048-.069*whip,.036,-.256-flex*.41))
+      knee.position.lerpVectors(socket,shoe.position,.5).add(V(a*.048+.069*whip,.036,-.256-flex*.41))
       setBone(thigh,socket,knee.position);setBone(shin,knee.position,shoe.position)
       guard.position.copy(knee.position);guard.rotation.x=-.15+tuck*.1
       boot.position.copy(shoe.position);boot.rotation.x=sole.rotation.x=.095*a*Math.cos(angle)

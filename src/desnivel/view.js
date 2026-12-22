@@ -32,30 +32,33 @@ export function makeView(canvas){
     const F=(pov?68:58)+zoom*5
     cam.fov=cam.aspect<1?Math.min(107,F+28):F
     if(mode==='side'){
-      const arc=ease((s-729)/18)*ease((775-s)/18)
-      const trail=2.16+1.52*arc
-      const side=Math.max(center(s-trail)-half(s-trail)+1.08,pos.x-4.3+1.34*arc)
-      cam.position.set(side,pos.y+1.18-.92*arc,pos.z+trail)
-      cam.lookAt(pos.x+.32*arc,pos.y+.76-1.46*arc,pos.z-.53)
-      cam.fov=cam.aspect<1?82:49+10*arc
+      const arc=ease((s-728)/18)*ease((776-s)/19)*ease((r.x+2.5)/1.4)
+      const trail=2.16+.76*arc
+      const rail=center(s-trail)+half(s-trail)-1.08
+      const side=Math.min(rail,pos.x+3.93-3.67*arc)
+      cam.position.set(side,pos.y+1.18-.27*arc,pos.z+trail)
+      cam.lookAt(pos.x+.48*arc,pos.y+.76-1.02*arc,pos.z-.5)
+      cam.fov=cam.aspect<1?86:49+19*arc
     }else if(pov){
       const bounce=stairs(s)&&!r.air?.012*Math.sin(s*12.566):0
-      const flight=clamp((s-738)/12)*clamp((767-s)/10)*clamp((r.x+2.5)/1.4)
-      cam.position.copy(pos).add(V(.84*Math.sin(r.lean),1.497-.74*(1-Math.cos(r.lean))-r.tuck*.081-r.shock*.15+bounce,.202-.128*flight+r.brake*.07)
+      const flight=ease((s-735)/14)*ease((767-s)/12)*ease((r.x+2.5)/1.4)
+      cam.position.copy(pos).add(V(.8*Math.sin(r.lean),1.416+.041*flight-.74*(1-Math.cos(r.lean))-r.tuck*.08-r.shock*.13+bounce,.166-.11*flight+r.brake*.07)
         .applyEuler(new T.Euler(pitch,-dir,0,'YXZ')))
-      const drop=.156*flight
-      cam.fov+=flight*3
-      cam.rotation.set(pitch*.73-.355-drop+r.nod,
-        -dir-r.steer*.098,-r.lean*.28,'YXZ')
+      const drop=.238*flight
+      cam.fov+=2+flight*9
+      cam.rotation.set(pitch*.78-.352+.044*ease((s-117)/19)*ease((228-s)/18)-drop+r.nod,
+        -dir-r.steer*.098-.066*flight,-r.lean*.28,'YXZ')
     }else{
-      const jump=ease((s-733)/15)*ease((772-s)/18)*ease((r.x+2.5)/1.4)
+      const jump=ease((s-732)/16)*ease((772-s)/18)*ease((r.x+2.5)/1.4)
       const catchup=ease((s-756)/15)*ease((798-s)/17)
-      const trail=2.19+zoom*.22-.22*jump-.24*catchup
-      cam.fov+=4*jump
+      const street=(1-jump)*(1-catchup)
+      const trail=2.02+zoom*.16+.02*jump-.18*catchup-.16*street
+      cam.fov-=1.65*street
+      cam.fov+=5*jump
       const dx=center(s-trail)-center(s)
       const rail=center(s-trail)-half(s-trail)+.45
-      cam.position.copy(pos).add(V(Math.max(rail-pos.x,dx-.58-.32*jump-.16*catchup),1.77-trail*Math.sin(pitch)*.74+r.tuck*.11-1.29*jump-.31*catchup,trail))
-      look.set(center(s+4)+r.x*.84+.37+1.18*jump,r.y+.48+Math.sin(pitch)*3.3-jump*.79-.43*catchup,-s-4)
+      cam.position.copy(pos).add(V(Math.max(rail-pos.x,dx+.66-.82*jump+.12*catchup),1.59-trail*Math.sin(pitch)*.74+r.tuck*.08-.78*jump-.24*catchup-.16*street,trail))
+      look.set(center(s+4)+r.x*.84-.69+1.47*jump,r.y+.54+Math.sin(pitch)*3.3-jump*1.67-.34*catchup-.38*street,-s-4)
       cam.position.x=Math.min(cam.position.x,center(s-trail)+half(s-trail)-.45)
       cam.lookAt(look);cam.rotateZ(-r.lean*.12)
     }
@@ -85,7 +88,7 @@ export function makeView(canvas){
       scene.remove(batch)
       primed=true
     }
-    lens.render(scene,r.v)
+    lens.render(scene,r.v,r.s)
   }
   return {render,resize,engine}
 }

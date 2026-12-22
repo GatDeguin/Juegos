@@ -1,0 +1,193 @@
+{
+  "name": "Desnivel · Jardineras de Malá Strana",
+  "source": "Approved scenes 06, 07, 13, 14 for level of finish. Original street-facing window box using the dimensions of the existing apartment fronts. This file governs fit.",
+  "units": "metres",
+  "root": "PRAHA",
+  "axis": "Z",
+  "origin_height": 0,
+  "tolerance": 0.002,
+  "conventions": {
+    "root_space": "X along facade. Wall at Y=0. Looking from street along positive Y, front projects towards negative Y. Z up. Origin at lowest bracket fixing. Static, not rigged.",
+    "symmetry": "Planter and two wall corbels symmetric across X=0. Leaves and flowers asymmetric."
+  },
+  "bounds": {
+    "min": [
+      -1.12,
+      -0.79,
+      0
+    ],
+    "max": [
+      1.12,
+      0,
+      1.46
+    ]
+  },
+  "stations": {
+    "sill_bottom": 0.39,
+    "sill_top": 0.49,
+    "soil": 0.79,
+    "rim": 0.82
+  },
+  "parts": {
+    "10_balcon": {
+      "what": "One limestone shelf with two ornate scrolled iron brackets, terracotta planter, damp soil",
+      "envelope": {
+        "min": [
+          -1,
+          -0.6,
+          0
+        ],
+        "max": [
+          1,
+          0,
+          0.82
+        ]
+      },
+      "material": "stone, graphite, terracotta, soil",
+      "attaches_to": [
+        "20_geranios"
+      ],
+      "items": [
+        {
+          "id": "corbels",
+          "count": 2,
+          "x_centres": [
+            -0.66,
+            0.66
+          ],
+          "width": 0.092,
+          "y": [
+            -0.53,
+            0
+          ],
+          "z": [
+            0,
+            0.39
+          ],
+          "note": "two wall plates with bosses, triangular iron brackets and curved volutes supporting the stone at z=.39"
+        },
+        {
+          "id": "sill",
+          "size": [
+            2,
+            0.6,
+            0.1
+          ],
+          "centre": [
+            0,
+            -0.3,
+            0.44
+          ],
+          "note": "layered pale stone beveled lip"
+        },
+        {
+          "id": "pot",
+          "y_centre": -0.3,
+          "z": [
+            0.49,
+            0.82
+          ],
+          "base": [
+            1.55,
+            0.36
+          ],
+          "rim": [
+            1.78,
+            0.48
+          ],
+          "wall": 0.03,
+          "note": "terracotta taper flaring to rolled edge. Interior mouth 1.72 x .42. No floating decoration"
+        },
+        {
+          "id": "soil",
+          "size": [
+            1.71,
+            0.41,
+            0.02
+          ],
+          "centre": [
+            0,
+            -0.3,
+            0.78
+          ],
+          "note": "dark fill, can embed slightly into interior pot wall"
+        }
+      ],
+      "budget": 2600
+    },
+    "20_geranios": {
+      "what": "Five geranium tufts with stems, cascading ivy and coral vermilion flower clusters. Asymmetric and varied light.",
+      "envelope": {
+        "min": [
+          -1.12,
+          -0.79,
+          0.26
+        ],
+        "max": [
+          1.12,
+          -0.012,
+          1.46
+        ]
+      },
+      "material": "varied leaf greens, vermilion, deep red, salmon and pale pollen",
+      "attaches_to": [
+        "10_balcon"
+      ],
+      "items": [
+        {
+          "id": "tufts",
+          "x_centres": [
+            -0.68,
+            -0.35,
+            0,
+            0.35,
+            0.68
+          ],
+          "y_centres": [
+            -0.31,
+            -0.36,
+            -0.27,
+            -0.39,
+            -0.29
+          ],
+          "z": [
+            0.781,
+            1.46
+          ],
+          "count": 5,
+          "note": "Stems root at z=.781 and stay within .03m of root XY until z=.84. Above .84 spread, 3-5 clusters per tuft, 16-26 leaves. Curved and folded leaves, visible petals, peak height 1.3-1.45."
+        },
+        {
+          "id": "trailing",
+          "count": 4,
+          "x_centres": [
+            -0.73,
+            -0.49,
+            0.14,
+            0.61
+          ],
+          "note": "Vines start in soil at y=-.40 and z=.781 then go above .85 before crossing rim. Hang toward street. Keep all low leaves below z=.84 at y<=-.616. Longest tendril tip about z=.30, leaves cut out as geometry."
+        }
+      ],
+      "budget": 5200
+    }
+  },
+  "interfaces": {
+    "planting": "10 owns all soil, stone, metal, clay. 20 owns all plant geometry and inserts stems 9 mm into soil. Envelope overlap intentional only for roots. No part crosses wall or hits race lane. Isolated local object. Web export meshes only, static albedo, use named Blender materials with diffuse_color in linear RGBA."
+  },
+  "views": {
+    "street": {
+      "dir": [
+        1,
+        -2,
+        0.6
+      ],
+      "zoom": 1.08,
+      "focus": [
+        0,
+        -0.31,
+        0.7
+      ]
+    }
+  }
+}

@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desnivel · Laboratorio de Praga</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0a0d0e;color:#f6f3eb;font:16px/1.45 Arial,sans-serif;--lime:#d5ff21}
+main{max-width:1540px;margin:auto;padding:26px clamp(14px,3vw,45px)}
+header,.bar,nav,footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+h1,h2,b,button{font-family:Impact,'Arial Narrow',Arial,sans-serif;font-weight:400;text-transform:uppercase;font-style:italic}
+h1{font-size:clamp(32px,5vw,72px);line-height:1;letter-spacing:-.01em;margin:0}
+h2{margin:12px 0 7px;font-size:clamp(22px,3vw,34px)}
+em{color:var(--lime)}
+button{background:#22272b;color:#fff;border:0;cursor:pointer;padding:11px 16px;font-size:18px;white-space:nowrap}
+button:hover{background:#424c51}
+button[aria-pressed=true],.accent{background:var(--lime);color:#101311}
+.accent:hover,button[aria-pressed=true]:hover{background:#edff96;color:#101311}
+button:focus-visible,.frame:focus-within{outline:3px solid #ffc052;outline-offset:3px}
+nav{gap:6px;flex-wrap:nowrap;overflow:auto;margin:20px 0 14px;padding:4px}
+nav button{font-size:16px}
+.frame{position:relative;aspect-ratio:16/9;width:100%;background:#15191d;overflow:hidden;margin-bottom:14px}
+.frame img{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#front{clip-path:inset(0 calc(100% - var(--spot)) 0 0)}
+#handle{position:absolute;left:var(--spot);height:100%;width:2px;background:#fff;top:0}
+#handle b{position:absolute;top:50%;transform:translate(-50%,-50%);background:var(--lime);color:#000;font:26px/44px Arial;text-align:center;width:44px;border-radius:100%}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:none}
+#caption,.over{font-size:13px;font-weight:700;color:#c9cdd1;letter-spacing:.07em;text-transform:uppercase}
+p{color:#c3c8ca;margin:10px 0 18px}
+#pair{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+#pair button{padding:0 0 9px;overflow:hidden}
+#pair img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;margin-bottom:8px;pointer-events:none}
+#pair .crop{display:block;overflow:hidden;aspect-ratio:16/9;margin-bottom:10px}
+#pair .crop img{transform:scale(1.58)}
+[hidden]{display:none!important}
+details{border-top:1px solid #3b4144;padding-top:15px}
+summary{cursor:pointer;color:var(--lime)}
+@media(max-width:730px){main{padding-top:16px}button{font-size:16px;padding:10px}#pair{grid-template-columns:1fr}nav{margin:10px 0}.bar{gap:5px}header{gap:12px}#pair button{font-size:14px}.frame{margin-bottom:9px}}
+</style>
+<main>
+<header><h1>Desnivel <em>/ Praga</em></h1><button id="switch" class="accent">Prueba a ciegas</button></header>
+<section id="compare">
+<nav aria-label="Escenas"></nav>
+<div class="frame"><img id="back" alt="Juego actualizado"><img id="front" alt="Imagen de contraste"><i id="handle"><b>↔</b></i>
+<input id="slider" aria-label="Porcentaje de imagen izquierda" type="range" min="0" max="100" value="50"></div>
+<footer>
+<div class="bar"><button id="ref">Referencia</button><button id="old">Antes</button><button id="split">Dividir</button><button id="new">Después</button></div>
+<span id="caption"></span></footer>
+<p id="help"></p>
+<details><summary>Ver mediciones</summary><p id="scores"></p><p>Se comparan la distribución de los colores y el promedio por zona en una cuadrícula de 8 × 6. Las dos medidas usan niveles RGB de 0 a 255. Un valor menor indica menos diferencia en esa característica. La postura, el realismo y la facilidad para jugar requieren revisión visual.</p></details>
+</section>
+<section id="blind" hidden>
+<h2>¿Cuál es la referencia?</h2>
+<p>Una imagen viene del juego actualizado y la otra del concepto aprobado. Elegí la referencia en cada par. El recorte central reduce las pistas de la interfaz.</p>
+<div id="count" role="status" class="over"></div>
+<div id="pair"><button><span class="crop"><img alt="Opción A"></span>Elegir A</button><button><span class="crop"><img alt="Opción B"></span>Elegir B</button></div>
+<p id="result" aria-live="polite"></p>
+<button id="again" class="accent" hidden>Repetir prueba</button>
+</section>
+</main>
+<script>
+const shots=/*SHOTS*/ []
+const $=s=>document.querySelector(s)
+let index=8,left='ref',quiz=[],round=0,correct=0
+const nav=$('nav')
+const buttons=shots.map((s,i)=>{
+ const button=document.createElement('button')
+ button.textContent=s.name
+ button.onclick=()=>{index=i;show();button.scrollIntoView({block:'nearest',inline:'nearest'})}
+ nav.append(button);return button
+})
+function slide(value){
+ $('#slider').value=value
+ $('.frame').style.setProperty('--spot',value+'%')
+ $('#handle').hidden=value==0||value==100
+ for(const id of ['new','old','split','ref']){
+  const active=value==0?'new':value==100?(left==='a'?'old':'ref'):'split'
+  $('#'+id).setAttribute('aria-pressed',id===active)
+ }
+}
+function show(){
+ const shot=shots[index]
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
+ $('#front').src=shot[left];$('#back').src=shot.b
+ $('#caption').textContent='Toma '+String(shot.n).padStart(2,'0')+'   /   '+parseInt(shot.key)+' m'
+ $('#help').textContent='Arrastrá la línea. A la izquierda se ve '+(left==='a'?'la versión anterior':'la referencia aprobada')+' y a la derecha el juego actualizado. Elegí Antes o Referencia y después Dividir para cambiar el par.'
+ const [a,b,c,d]=shot.delta
+ $('#scores').textContent='La distancia de color pasó de '+a+' a '+b+'. La diferencia por zonas pasó de '+c+' a '+d+'.'
+ slide(50)
+}
+$('#slider').oninput=e=>slide(+e.target.value)
+$('#ref').onclick=()=>{left='ref';show();slide(100)}
+$('#old').onclick=()=>{left='a';show();slide(100)}
+$('#new').onclick=()=>slide(0)
+$('#split').onclick=()=>slide(50)
+function start(){
+ quiz=shots.map(s=>({s,answer:Math.random()<.5?0:1}))
+ for(let i=quiz.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));[quiz[i],quiz[j]]=[quiz[j],quiz[i]]
+ }
+ round=0;correct=0
+ $('#again').hidden=true;$('#pair').hidden=false;$('#result').textContent=''
+ next()
+}
+const choices=[...document.querySelectorAll('#pair button')]
+function next(){
+ if(round===quiz.length){
+  $('#count').textContent='Prueba terminada'
+  $('#pair').hidden=true;$('#again').hidden=false
+  $('#result').textContent='Identificaste la referencia en '+correct+' de '+round+' pares. Una sola sesión no alcanza para establecer que las versiones sean indistinguibles.'
+  return
+ }
+ const {s,answer}=quiz[round]
+ $('#count').textContent='Par '+(round+1)+' de '+quiz.length
+ choices.forEach((b,i)=>{b.querySelector('img').src=i===answer?s.ref:s.b})
+}
+choices.forEach((b,i)=>b.onclick=()=>{
+ if(round>=quiz.length)return
+ if(quiz[round].answer===i)correct++
+ round++;next()
+})
+$('#again').onclick=start
+$('#switch').onclick=()=>{
+ const blind=$('#blind').hidden
+ $('#compare').hidden=blind;$('#blind').hidden=!blind
+ $('#switch').textContent=blind?'Volver al comparador':'Prueba a ciegas'
+ if(blind)start()
+ else centerShot()
+}
+function centerShot(){
+ if($('#compare').hidden)return
+ const button=buttons[index].getBoundingClientRect(),box=nav.getBoundingClientRect()
+ nav.scrollLeft+=button.left+button.width/2-box.left-box.width/2
+}
+show()
+centerShot()
+window.addEventListener('resize',centerShot)
+if(location.hash==='#ciega')$('#switch').click()
+</script>
+</html>

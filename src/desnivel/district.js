@@ -85,19 +85,20 @@ export function dormers(g,x,z,top,w,d,side){
   }
 }
 
-// Láminas superpuestas en la arista superior de los muros del pasadizo.
+// Cuelgan desde la arista del muro. El volumen se separa de la piedra
+// a medida que las guías se alargan sin cruzar el borde de la pista.
 export function vine(g,z,sign,length){
   const t=.5+.5*Math.sin(z*.8)
   for(let j=0;j<4;j++){
-    const w=1+j*.47,h=length*(.42+.15*j)*(.7+t*.42)
-    const k=z+2.3*Math.sin(j*7.68+z)
+    const w=1+j*.36,h=length*(.42+.18*j)*(.7+t*.39)
+    const k=z+1.51*Math.sin(j*7.68+z)
     const point=(u,v)=>{
       const s=-(k+u*w),edge=sign*half(s)
-      const x=center(s)+edge+sign*(.38-.07*j-.1-.13*v)
-      return [x,elevation(s)+bank(s,edge)+5.96-v*h,-s]
+      const x=center(s)+edge+sign*(.38-.048*j-.075-.084*v)
+      return [x,elevation(s)+bank(s,edge)+6.14-v*h,-s]
     }
-    g.quad('leaf',point(-1,0),point(1,0),point(.87,1),point(-.9,1),
-      [0x797f51,0xa2a074,0x686939,0xa7a269][j],[.08,.31,.89,.99])
+    g.quad('ivy',point(-1,0),point(1,0),point(.87,1),point(-.9,1),
+      [0xc2bc95,0xd9c892,0xe8dcaf,0xffffff][j],j%2?[0,1,1,0]:[1,1,0,0])
   }
 }
 

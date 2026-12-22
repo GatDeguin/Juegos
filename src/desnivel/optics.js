@@ -1,6 +1,17 @@
 import * as T from 'three'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import evening from '../../docs/tenis/belfast_sunset_puresky_1k.hdr'
+import stops from './exposicion.json'
+
+// Compensación de exposición en tramos de sombra o sol continuo.
+// La posición permite rebobinar sin historial ni adaptación acumulada.
+function exposure(s){
+  const ease=x=>{const t=Math.min(1,Math.max(0,x));return t*t*(3-2*t)}
+  const span=(a,b,fade)=>ease((s-a)/fade)*ease((b-s)/fade)
+  return 2**(stops.calle*span(26,131,29)+stops.parque*span(196,366,38)+
+    stops.plaza*span(460,567,35)+stops.techos*span(562,706,41)+
+    stops.cruce*span(709,774,21)+stops.salida*span(758,883,24))
+}
 
 // El HDRI ilumina el equipo y el pavimento. La vista de Praga sigue siendo
 // el horizonte visible. Ambos se empacan también en la edición sin conexión.
@@ -27,7 +38,7 @@ const fragmentShader=`
 varying vec2 v;
 uniform sampler2D beauty,depth;
 uniform vec2 px,frustum,lightUV;
-uniform float speed;
+uniform float speed,ev;
 uniform float nearClip,farClip;
 vec3 eye(vec2 uv){
   float d=texture2D(depth,uv).x;
@@ -64,7 +75,7 @@ void main(){
   vec3 c=texture2D(beauty,v).rgb;
   vec3 blur=(texture2D(beauty,v+vec2(px.x,0.)).rgb+texture2D(beauty,v-vec2(px.x,0.)).rgb+
      texture2D(beauty,v+vec2(0.,px.y)).rgb+texture2D(beauty,v-vec2(0.,px.y)).rgb)*.25;
-  c=max(c+clamp((c-blur)*.22,vec3(-.011),vec3(.035)),0.)*contact(p);
+  c=max(c+clamp((c-blur)*.34,vec3(-.017),vec3(.048)),0.)*contact(p);
   vec3 glow=scatter(vec2(-4.,3.))+scatter(vec2(3.,4.))+scatter(vec2(-3.,-4.))+scatter(vec2(4.,-3.));
   glow+=.55*(scatter(vec2(9.,4.))+scatter(vec2(-4.,9.))+scatter(vec2(-9.,-4.))+scatter(vec2(4.,-9.)));
   c+=.011*glow;
@@ -90,17 +101,20 @@ void main(){
       rays+=mask*sky;
     }
     float halo=(1.-smoothstep(0.,.68,angular));
-    c+=vec3(1.,.575,.22)*(rays/12.)*attenuation*halo*halo*(.23+1.45*exp(-angular*26.));
+    c+=vec3(1.,.64,.33)*(rays/12.)*attenuation*halo*halo*(.108+1.38*exp(-angular*26.));
   }
   float y=luma(c);
-  c*=mix(vec3(.932,.987,1.092),vec3(1.048,1.011,.982),smoothstep(.014,.50,y));
-  c*=1.065-.56*dot(v-.5,v-.5);
-  c*=mix(.88,1.02,smoothstep(.02,.45,y));
+  c*=mix(vec3(.934,.966,1.015),vec3(1.015,1.006,1.012),smoothstep(.014,.50,y));
+  c*=1.047-.64*dot(v-.5,v-.5);
+  c*=mix(.59,.95,smoothstep(.012,.44,y));
+  // Una curva más contrastada en la sombra de los tilos conserva los brillos del cielo.
+  c*=mix(.81,1.,smoothstep(.012,.107,y))+.055*smoothstep(.11,.41,y)*(1.-smoothstep(.39,1.,y));
+  c*=1.+(ev-1.)*smoothstep(.004,.05,y)*(1.-smoothstep(.42,1.15,y));
   // Curva con hombro suave. Conservar textura en yesos claros y metal.
   vec3 excess=max(c-.54,0.);
   c=min(c,vec3(.54))+.46*excess/(excess+.46);
-  c=mix(vec3(luma(c)),c,1.045);
-  gl_FragColor=vec4(max(c,0.)+.00155,1.);
+  c=mix(vec3(luma(c)),c,1.07);
+  gl_FragColor=vec4(max(c,0.)+.0007,1.);
   #include <colorspace_fragment>
   #include <dithering_fragment>
 }
@@ -110,7 +124,7 @@ export function optics(engine,cam){
   const hdr=engine.extensions.has('EXT_color_buffer_float')
   const pass=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const solar=new T.Vector3(.81,.245,-1)
-  const u={lightUV:{value:new T.Vector2()},speed:{value:0},beauty:{value:null},depth:{value:null},px:{value:new T.Vector2()},frustum:{value:new T.Vector2()},
+  const u={ev:{value:1},lightUV:{value:new T.Vector2()},speed:{value:0},beauty:{value:null},depth:{value:null},px:{value:new T.Vector2()},frustum:{value:new T.Vector2()},
     nearClip:{value:cam.near},farClip:{value:cam.far}}
   const m=new T.ShaderMaterial({vertexShader,fragmentShader:'#include <common>\n#include <dithering_pars_fragment>\n'+fragmentShader,
     uniforms:u,depthWrite:false,depthTest:false,dithering:true})
@@ -130,13 +144,14 @@ export function optics(engine,cam){
       u.px.value.set(1/w,1/h)
       u.beauty.value=target.texture;u.depth.value=target.depthTexture
     },
-    render(scene,speed){
+    render(scene,speed,s=0){
       if(!target){engine.render(scene,cam);return}
       const f=Math.tan(cam.fov*Math.PI/360)
       u.frustum.value.set(f*cam.aspect,f)
       solar.set(.81,.245,-1).add(cam.position).project(cam)
       u.lightUV.value.set(.5+.5*solar.x,.5+.5*solar.y)
       u.speed.value=Math.min(1,speed/20)
+      u.ev.value=exposure(s)
       engine.setRenderTarget(target)
       engine.render(scene,cam)
       engine.setRenderTarget(null)

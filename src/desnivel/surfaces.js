@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {bridges,bridgeStart,bridgeHeight} from './quay.js'
 
 // Ruido periódico con octavas separadas para óxido, suciedad y poros.
 // Una sola textura, común a las cuatro superficies. Sin ruido de pantalla.
@@ -34,6 +35,19 @@ const variants={
     diffuseColor.rgb*=mix(vec3(.48,.50,.50),vec3(.99,.945,.89),seam)*(.84+.26*n.g);
     diffuseColor.rgb*=mix(1.,.76,burnish);
     roughnessFactor=mix(.85,.33,seam*burnish)+.085*(n.b-.5);
+    // The receiving deck is paved in lighter limestone.
+    diffuseColor.rgb*=1.+.33*smoothstep(758.,773.,-cityPos.z)*(1.-smoothstep(786.,796.,-cityPos.z));
+    // Huellas de caliza de medio metro. Atenuar la junta al alejar la cámara.
+    float metres=-cityPos.z;
+    float footprint=fwidth(metres);
+    if((metres>=135.&&metres<222.)||(metres>=415.&&metres<469.)){
+      float joint=smoothstep(.39,.5,abs(fract(2.*metres)-.5));
+      float slab=.61+.57*n.g+.16*(detail-.5);
+      float join=abs(fract(cityPos.x*.78+.32*floor(2.*metres))-.5);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.30,.225)*slab,.42);
+      diffuseColor.rgb*=1.-.29*smoothstep(.482,.5,join)*(1.-smoothstep(.02,.125,footprint));
+      diffuseColor.rgb*=1.-.40*joint*(1.-smoothstep(.02,.21,footprint));
+    }
   `,
   stone:`
     diffuseColor.rgb*=mix(vec3(.48,.49,.48),vec3(1.),smoothstep(.018,.18,grey))*(.71+.39*n.r+.13*n.g);
@@ -41,8 +55,11 @@ const variants={
   `,
   wood:`
     float groove=abs(fract(vMapUv.y*16.)-.5);
-    diffuseColor.rgb*=vec3(.93,.88,.81)*(.69+.52*n.g+.17*n.b)*(1.-.31*smoothstep(.38,.5,groove));
-    roughnessFactor=.53+.24*n.r+.07*n.a;
+    float board=fract(sin(floor(cityPos.z*5.)*17.27)*313.71);
+    float grain=texture2D(grit,cityPos.xz*vec2(.18,2.71)).b;
+    diffuseColor.rgb*=vec3(.83,.78,.73)*(.47+.46*n.g+.24*grain+.27*board)*(1.-.52*smoothstep(.36,.50,groove));
+    roughnessFactor=.69+.16*n.r+.12*grain;
+    diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   tiles:`
     diffuseColor.rgb*=mix(vec3(.43,.45,.46),vec3(1.15,.95,.89),n.r*.7+n.g*.3);
@@ -96,4 +113,26 @@ export function surfaces(mats){
   const water=mats.water
   mats.water=new T.MeshStandardMaterial({map:water.map,color:0x5c8491,vertexColors:true,
     roughness:.205,metalness:.43,envMapIntensity:.76,bumpMap:water.map,bumpScale:.135,side:T.DoubleSide})
+  // Intersect the perturbed reflection ray with each bridge plane. This
+  // keeps the arches anchored without a second full city draw on mobile.
+  mats.water.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 riverPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\nriverPos=position;')
+    s.fragmentShader='varying vec3 riverPos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 reflected=reflect(normalize(riverPos-cameraPosition),vec3(0.,1.,0.));
+      float ripple=texture2D(map,vMapUv).r-.14;
+      reflected.y+=ripple*.17;
+      float shine=pow(max(0.,dot(normalize(reflected),normalize(vec3(.79,.24,-1.)))),90.);
+      outgoingLight+=vec3(1.,.66,.35)*shine*(.19+2.7*max(0.,ripple));
+      for(int i=0;i<3;i++){
+        float d=(-vec3(${bridges.map(x=>x.toFixed(1)).join(',')})[i]-riverPos.z)/min(-.001,reflected.z);
+        vec3 p=riverPos+reflected*d;
+        float span=abs(mod(p.x-vec3(${bridges.map(s=>bridgeStart(s).toFixed(3)).join(',')})[i],13.)-6.5)/5.36;
+        float ceiling=vec3(${bridges.map(s=>bridgeHeight(s).toFixed(2)).join(',')})[i];
+        float top=1.37+(ceiling-1.37)*sqrt(max(.0,1.-span*span))-.54;
+        if(d>0.&&d<94.&&p.y<ceiling+2.3&&(span>1.||p.y>top))outgoingLight*=.52;
+      }
+      #include <opaque_fragment>
+    `)
+  }
 }

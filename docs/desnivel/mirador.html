@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Desnivel · Del mirador al Moldava</title>
+<style>
+@font-face{font-family:Race;src:url(../barlow-condensed-latin-800-italic.woff2)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--acid:#dafb29}
+body{margin:0;background:#0e1214;color:#f6f5ea;font:15px Arial,sans-serif}
+main{max-width:1480px;padding:0 4vw 24px;margin:auto}
+header,footer,nav,.views{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:16px 0 15px;border-bottom:1px solid #3b4242}
+h1{font:clamp(30px,4.6vw,54px)/1 Race,Impact,sans-serif;margin:0;letter-spacing:-.02em}
+h1 i{color:var(--acid);font-style:inherit}
+nav{margin:14px 0;gap:8px}
+.views{gap:3px;flex-wrap:nowrap}
+button,a,select{font:700 14px Arial,sans-serif;cursor:pointer;border:0;background:#232b2e;color:inherit;padding:12px 16px;text-decoration:none;border-radius:4px}
+select{max-width:100%;min-width:215px;background:#232b2e}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #ff9d53;outline-offset:2px}
+a:hover,button:hover,select:hover{background:#3d4648}
+button[aria-pressed=true],.cta,.cta:hover{background:var(--acid);color:#131514}
+figure{position:relative;aspect-ratio:16/9;margin:0;isolation:isolate;background:#1c2225;width:100%;max-width:124.44svh;margin-inline:auto;overflow:hidden}
+img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#prev{clip-path:inset(0 calc(100% - var(--edge)) 0 0)}
+span.rule{position:absolute;left:var(--edge);top:0;bottom:0;width:2px;background:var(--acid);transform:translateX(-1px)}
+.rule:after{content:'◀  ▶';background:var(--acid);box-shadow:0 2px 9px #0008;color:#15201b;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;width:44px;line-height:42px;border-radius:100%;font-size:11px}
+input{margin:0;width:100%;height:100%;opacity:0;position:absolute;inset:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within{outline:3px solid var(--acid)}
+figure:not(.split) .rule,figure:not(.split) input,figure:not(.split) small,figure:not(.split) #prev{display:none}
+small{font:700 12px Arial;position:absolute;top:21%;background:#111a;padding:6px 12px;color:white}
+small:first-of-type{left:0}small+small{right:0}
+footer{margin-top:14px;color:#c7cecf;line-height:1.5}
+#note{max-width:75ch;margin:0}
+@media(max-width:680px){button,a,select{font-size:13px;padding:12px 11px}nav select,.views{width:100%}button{flex:1}footer{font-size:14px}small{font-size:10px;padding:5px}figure{width:100%}}
+</style>
+<main>
+<header><h1>DESNIVEL <i>/ PRAGA</i></h1><a class="cta" href="../Desnivel.html?v=mirador">Jugar ↗</a></header>
+<nav aria-label="Comparador">
+<select id="place" aria-label="Tramo de la bajada"></select>
+<div class="views"><button data-v="prev">Antes</button><button data-v="split">Comparar</button><button data-v="next">Ahora</button></div>
+</nav>
+<figure class="split" style="--edge:48%">
+<img id="main" alt="Captura del juego actualizado">
+<img id="prev" alt="Captura de la versión anterior">
+<small>ANTES</small><small>AHORA</small><span class="rule"></span>
+<input aria-label="Proporción de imagen anterior" type="range" min="0" max="100" step=".25" value="48">
+</figure>
+<footer><p id="note" aria-live="polite"></p><a href="https://github.com/GatDeguin/Juegos/releases/download/desnivel-mirador/Desnivel-Praga-RSI.mp4">Ver el salto · 11 s ↓</a></footer>
+<p>Dos versiones jugables, las mismas entradas y el mismo instante. Las capturas usan control simulado. Elegí otro tramo para recorrer Praga desde la largada hasta el río.</p>
+</main>
+<script>
+const scenes=[
+ ['310t','Curva del jardín','Buscá la cúpula entre las ramas y la hilera de tejados que baja al río.'],
+ ['0p','Mirador','Mirá el valle a través de las banderas de largada.'],
+ ['61t','Primeras fachadas','Mirá las jardineras con geranios a la izquierda de la calle.'],
+ ['144p','Escalinata','La hiedra cuelga de la piedra y el sol pasa entre las hojas de los tilos.'],
+ ['607t','Tejados','Seguí la curva del camino de madera hasta los puentes del Moldava.'],
+ ['750p','Salto desde el casco','Mirá el río al fondo, por encima de la recepción de madera.'],
+ ['750t','Salto en tercera persona','Fijate en las flores y el hierro de la jardinera en primer plano.'],
+ ['774t','Recepción','Buscá las torres de la otra orilla y los tejados que enmarcan la bajada.'],
+ ['1098t','Peralte','Mirá la luz entre las cúpulas del otro lado del río.']
+]
+const $=s=>document.querySelector(s),range=$('input'),field=$('#place'),picture=$('figure')
+for(const [i,[key,title]] of scenes.entries())field.add(new Option(title+' · '+parseInt(key)+' m',i))
+let mode='split'
+function display(){
+ const [key,title,description]=scenes[field.selectedIndex]
+ const newer='mirador/ahora-'+key+'.jpg',older='mirador/antes-'+key+'.jpg'
+ picture.classList.toggle('split',mode==='split')
+ $('#main').src=mode==='prev'?older:newer
+ $('#main').alt=title+' · '+(mode==='prev'?'antes':'ahora')
+ $('#prev').src=older
+ for(const b of document.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.v===mode))
+ $('#note').textContent=(mode==='split'?'Deslizá la línea. ':'')+description
+}
+range.oninput=()=>picture.style.setProperty('--edge',range.value+'%')
+field.onchange=display
+for(const b of document.querySelectorAll('button'))b.onclick=()=>{mode=b.dataset.v;display()}
+display()
+</script>
+</html>

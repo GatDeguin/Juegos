@@ -170,6 +170,13 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
 .export button{font:var(--race);font-size:29px;padding:14px 22px;background:#090e12dc;border:2px solid #ffffff5e}
 .export #clip,.export button:hover{background:var(--acid);color:var(--ink);border-color:var(--acid)}
 .export #clip:hover{background:#fff}
+@media(orientation:landscape){
+ [data-page=replay] .export{right:60px;top:auto;bottom:165px;opacity:.88}
+ [data-page=ride] .corner{top:42px;right:52px}
+ .cluster{top:52px;left:65px}
+ .time{font-size:82px}
+ .time small{font-size:55px}
+}
 #saving:not(:empty){font:var(--race);font-size:27px;background:#080e12e8;padding:10px 15px}
 #prompt{max-width:1100px;text-align:center;justify-content:center;white-space:nowrap;font:var(--race);font-size:39px;color:var(--acid)}
 #air{white-space:nowrap}
