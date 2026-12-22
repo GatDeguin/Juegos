@@ -84,7 +84,11 @@ export function suit(parent,mat){
      diffuseColor.rgb*=1.+.14*fold-.44*stitch;
      diffuseColor.rgb*=1.-.32*exp(-48.*(h+.142)*(h+.142));
    `).replace('#include <normal_fragment_maps>',`
-     normal=normalize(normal+vec3(.071,.11,.063)*fold+vec3(.023,-.058,.02)*stitch);
+     float crease=sin(21.*seam-42.*h+4.*sin(16.*seam+8.*h));
+     float tension=exp(-51.*(h-.64)*(h-.64))+.7*flex;
+     float wet=sin(seam*108.+h*32.)*cos(h*26.+2.*crease);
+     normal=normalize(normal+vec3(.071,.11,.063)*fold+vec3(.023,-.058,.02)*stitch
+       +vec3(.75,-1.,.41)*(.053*crease*tension+.019*wet));
      #include <normal_fragment_maps>
    `)
  }

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shutter} from './exposure.js'
 import {lens} from './lens.js'
 import {reflection} from './reflection.js'
 import {ocean} from './sea.js'
@@ -18,7 +19,7 @@ export function view(canvas){
  const edge=new T.DirectionalLight(0xe1faff,1.25);edge.position.set(3,6,3)
  scene.add(light,key,edge)
  const mirror=reflection(renderer,scene,rig,[light,key,edge])
- const water=ocean(scene,mirror),mist=spray(scene,water.foam)
+ const water=ocean(scene,mirror,key),mist=spray(scene,water.foam)
  rig.traverse(obj=>{if(obj.isMesh)obj.castShadow=obj.receiveShadow=true})
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
@@ -31,7 +32,7 @@ export function view(canvas){
  scene.add(key.target)
  const finish=lens(renderer)
  const sun=new T.Vector3(-3,2.47,-6)
- let scale=1
+ let scale=1,expose
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    camera.aspect=w/h;renderer.setPixelRatio(Math.min(devicePixelRatio,1920/w,1170/h)*scale)
@@ -41,6 +42,10 @@ export function view(canvas){
  return {
   resize,
   quality(k){if(scale!==k){scale=k;resize()}},
+  expose(a,b,pov,cinema){
+   expose??=shutter(renderer)
+   expose(a,b,s=>this.draw(s,pov,false,cinema))
+  },
   draw(s,pov,reduced=false,cinema=false){
    const c=tube(s.t)
    const trace=contact(s)

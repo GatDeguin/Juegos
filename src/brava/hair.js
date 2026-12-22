@@ -3,7 +3,7 @@ import * as T from 'three'
 // Each tapered lock follows a curve running back from the crown. The last
 // vertices droop at the nape. A single indexed surface replaces the separate curls.
 export function hair(parent){
- const xyz=[],indices=[],colors=[]
+ const xyz=[],indices=[],colors=[],gust=[],sway=[]
  let seed=1732
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const rings=13,sides=5
@@ -38,6 +38,10 @@ export function hair(parent){
        const i=xyz.length/3
        xyz.push(p.x+c*side.x+s*normal.x,p.y+c*side.y+s*normal.y,p.z+c*side.z+s*normal.z)
        colors.push(tone,tone*.91,tone*.78)
+       // Relative targets keep roots planted and move the tips by lock.
+       const tip=f**3*(.79+.2*Math.cos(phase))
+       gust.push(.006*tip*Math.sin(phase),.028*tip,.052*tip)
+       sway.push(.054*tip,.007*tip*Math.cos(phase),-.004*tip)
        if(k){
          const b=j===sides-1?i-j:i+1
          indices.push(i-sides,i,b-sides,b-sides,i,b)
@@ -48,9 +52,11 @@ export function hair(parent){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ g.morphTargetsRelative=true
+ g.morphAttributes.position=[gust,sway].map(data=>new T.Float32BufferAttribute(data,3))
  g.setIndex(indices)
  g.computeVertexNormals()
- const m=new T.MeshPhongMaterial({color:0x362020,vertexColors:true,specular:0x594d42,shininess:28})
+ const m=new T.MeshPhongMaterial({color:0x301d19,vertexColors:true,specular:0x635447,shininess:56})
  const locks=new T.Mesh(g,m)
  parent.add(locks)
  return locks

@@ -1,5 +1,6 @@
 import {create,step,dt,tube,ramp} from './surf.mjs'
 import {highlights,shots,shotAt} from './director.mjs'
+import {between} from './exposure.js'
 import {view} from './view.js'
 import {openCamera} from './camera.js'
 import {sound} from './sound.js'
@@ -177,7 +178,8 @@ function draw(){
  const s=mode==='replay'?frames[replay]:frame
  const inReplay=mode==='replay'
  const current=inReplay?reelView():pov
- game.draw(s,current,reduced,inReplay&&cinema)
+ const pose=inReplay&&playing&&replay<final?between(s,frames[replay+1],lag/dt):s
+ game.draw(pose,current,reduced,inReplay&&cinema)
  if(inReplay){
    const label=current?'POV':'3.ª persona'
    if($('swap').dataset.view!==label){
@@ -270,7 +272,7 @@ main.addEventListener('click',e=>{
  actions[id]?.()
  if(['guides','reduce','preview','short'].includes(id))main.querySelector('.prefs').outerHTML=prefs()
 })
-main.addEventListener('input',e=>{if(e.target.id==='seek'&&!exporting){replay=+e.target.value;draw()}})
+main.addEventListener('input',e=>{if(e.target.id==='seek'&&!exporting){replay=+e.target.value;lag=0;draw()}})
 main.addEventListener('pointerdown',e=>{
  const key=e.target.dataset.key
  if(key){e.target.setPointerCapture(e.pointerId);touches.set(e.pointerId,key)}
@@ -309,6 +311,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='rid
 canvas.addEventListener('webglcontextrestored',()=>{if(game)draw()})
 home()
 if(qa&&init())window.brava={
+ between,expose:(a,b,p,c=false)=>game.expose(a,b,p,c),
  draw:(s,p,c=false)=>game.draw(s,p,false,c),get state(){return frame},get mode(){return mode},get pov(){return pov},
  get history(){return frames},get pose(){return cam?.pose},latencies,
  advance,paint:draw

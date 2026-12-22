@@ -1,11 +1,12 @@
 import * as T from 'three'
+import {station,rocker,radius} from './planing.mjs'
 import {smooth} from './surf.mjs'
 
 // Distances in board space. Both the arched sole and its contact shadow use
 // the deck's rocker, the elliptical rails and the raised rear traction pad.
 export function deckTop(x,z){
- const u=(1-z)/2.18,r=.292*Math.sin((.13+.87*u)*Math.PI)**.64
- const resin=.043*Math.sqrt(Math.max(0,1-(x/r)**2))+.148*u**6+.044*(1-u)**4
+ const u=station(z),r=radius(u)
+ const resin=.043*Math.sqrt(Math.max(0,1-(x/r)**2))+rocker(u)
  const pad=1-(x/.174)**2-((z-.61)/.325)**2
  return Math.max(resin,pad>0?.058+.016*Math.sqrt(pad):0)
 }

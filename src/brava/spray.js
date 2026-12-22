@@ -1,7 +1,8 @@
 import {curtain} from './curtain.js'
 import * as T from 'three'
 import {shape,contact,clamp,smooth,dt} from './surf.mjs'
-import {crest,reef,boardMotion} from './break.mjs'
+import {railSpray} from './planing.mjs'
+import {crest,reef} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
 export function spray(scene,foam){
@@ -45,11 +46,11 @@ export function spray(scene,foam){
  // A circular buffer of launch profiles. Key both tick and distance so that a
  // different ride (or an out-of-order seek) cannot borrow another plume.
  const rows=Array.from({length:29},()=>({points:[]}))
- const launch=[]
+ const launch=[],rails=railSpray(),particle={},interpolated=[]
  function emissions(s){
    for(let age=0;age<rows.length;age++){
      const tick=s.tick-age,t=tick*dt
-     const distance=age===0?s.d:(s.distances[age-1]??tick*8.4*dt)
+     const distance=age===0?(s.railAnchor?.d??s.d):(s.distances[age-1]??tick*8.4*dt)
      const row=rows[(tick+rows.length)%rows.length]
      launch[age]=row
      if(row.tick===tick&&row.distance===distance)continue
@@ -62,27 +63,25 @@ export function spray(scene,foam){
  }
  return (s,pov,canvas,hit=contact(s))=>{
    mat.uniforms.resolution.value=canvas.height/(pov?1030:730)
-   const m=boardMotion(s)
+   rails.prepare(s)
    emissions(s)
-   sheet(s,launch[0].points)
+   if(s.subTick){
+     for(let i=0;i<210;i++){
+       const z=4-i*.108
+       interpolated[i]=crest(reef(s.t,z,s.d-z,shape(s.t,z)),s.d-z,s.t)
+     }
+   }
+   sheet(s,s.subTick?interpolated:launch[0].points)
    let count=0
    for(let j=0;j<n;j++){
      const k=j*5,a=rnd[k],b=rnd[k+1],c=rnd[k+2],d=rnd[k+3],e=rnd[k+4]
      let x,y,z,r,opacity,warm
      if(j<5800){
-       // Rail spray. The outside rail throws a fan in a turn, both rails fire on landing.
-       const sign=j%2?1:-1
-       const age=(a+s.t*(2.68+.68*b))%1
-       const strength=clamp(.14-sign*s.lean*.94+.21*s.low+.90*s.splash)
-       const flow=(.36+1.06*strength)*(.52+b)
-       const offset=-.74+1.44*d
-       x=s.x+sign*(.215+age*flow)+offset*m.yaw-s.heading*age*.28
-       z=offset+age*2.59-.22*s.splash
-       y=m.water+.061+sign*m.bank*.18+age*((.71+strength*1.56+.46*s.splash)*(.18+.82*c)-age*1.78)
-       r=e<.8?1.3+4.35*d:24+72*d
-       const wet=(1-clamp(s.air*3.3))*clamp(4*d+.55)
-       opacity=(e<.8?.99:.64)*(1-age)*(.58+strength)*wet
-       warm=sign<0?.65:.13
+       if(!rails.sample(s,j%2,a,b,c,d,particle))continue
+       x=particle.x;y=particle.y;z=particle.z
+       r=e<.77?1.1+3.45*d:27+69*d
+       opacity=(e<.77?.98:.67)*particle.strength
+       warm=j%2?.15:.58
      }else if(j<6500){
        if(!s.touch)continue
        const age=(s.t*(5.4+d)+a)%1
@@ -99,7 +98,7 @@ export function spray(scene,foam){
        // Move back along the rider's path to the actual emission point.
        // Water leaves the lip once. Gravity acts even if the wave rises again.
        const life=16+Math.floor(13*d)
-       const ticks=(s.tick+Math.floor(a*life))%life,age=ticks*dt
+       const ticks=(s.tick+Math.floor(a*life))%life,age=(ticks+(s.subTick||0))*dt
        const row=launch[ticks],coord=(4-z+(s.d-row.distance))/.108
        const i=Math.floor(coord),f=coord-i
        const q=row.points[i],next=row.points[i+1]
@@ -113,7 +112,7 @@ export function spray(scene,foam){
        // Spray in the folding section carries some of the lip’s forward speed.
        z-=age*fall*(4.3+1.34*d)*(1-.78*impact)
        y=Math.max(.016,y0)+.05*(e-.45)+vy*age-4.905*age*age
-       const phase=ticks/life
+       const phase=age/(dt*life)
        opacity=smooth(0,.13,phase)*(1-smooth(.38,1,phase))*smooth(-.03,.078,y)
        opacity*=smooth(0,.09,travel)*smooth(1,.81,travel)*(.34+.96*q.energy+.34*impact)
        opacity*=smooth(0,.085,q.energy)

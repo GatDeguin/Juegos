@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="es-AR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRAVA · Prueba a ciegas</title>
+<style>
+*{box-sizing:border-box}body{color:#fff7e4;background:#04181f;margin:0 auto;max-width:1380px;padding:2.2vw;font:16px/1.45 system-ui}
+header,section,nav,footer{display:flex;align-items:center;flex-wrap:wrap;gap:10px}header,footer{justify-content:space-between}
+h1{font:bold italic clamp(2rem,5vw,4rem)/1 system-ui;letter-spacing:-.06em;margin:0}h2{font-size:clamp(1.3rem,3.2vw,2.1rem);margin:1.35em 0 .48em}
+p{max-width:67ch;color:#b2c6c9}header b{letter-spacing:.15em;font-size:12px;color:#7ae6d3}
+details,article{padding:1.2rem 0;margin-top:1em;border-top:1px solid #33515a}summary,button{cursor:pointer}
+button,input,select{max-width:100%;font:inherit;padding:.65rem .95rem;border:1px solid #417280;border-radius:9px;background:#0a2d38;color:inherit}
+button{font-weight:bold}button:hover{background:#154858}button.primary{color:#042026;background:#8bf2d9;border-color:transparent}
+button:disabled{opacity:.48}input[type=file]{padding:.45em}input[type=number]{width:6em}nav{justify-content:center;margin-top:1.5em}
+main{display:grid;grid-template-columns:1fr 1fr;gap:1vw}figure{margin:0;min-width:0;position:relative}canvas{display:block;width:100%;border-radius:9px;background:#000}
+figcaption{background:#02161ccf;border-radius:.4em;position:absolute;top:.65em;left:.7em;padding:.24em .7em;color:white;font-weight:800}
+section,footer{margin-top:1em}input[type=range]{padding:0;flex:1;accent-color:#86f1da}#reason{flex:1;min-width:150px}#message{color:#ffb593}
+table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:.57em .24em;border-bottom:1px solid #30515a}td{overflow-wrap:anywhere}
+[hidden]{display:none!important}a{color:#8bf2d9}@media(max-width:760px){main{grid-template-columns:1fr;gap:9px}body{padding:14px}button{font-size:14px}h2{margin-top:1em}nav{margin-top:.8rem;gap:6px}section,footer{font-size:14px}}
+@media(min-width:761px) and (max-height:820px){
+ body{padding:12px 2.2vw}h1{font-size:2.4rem}h2{font-size:1.5rem;margin:.6em 0 .4em}
+ section,nav{margin-top:10px}button,input,select{padding:.5rem .8rem}
+ #message:empty{display:none}main{max-width:calc((100vh - 298px)*3.55);min-width:680px;margin:0 auto}
+}
+@media(max-width:760px){
+ h1{font-size:1.6rem}header b{font-size:10px}#message:empty{display:none}
+ #reason{width:100px}#trial h2{font-size:1.1rem;margin:.6em 0}
+ #trial section{gap:6px}#trial section label{font-size:13px}
+}
+</style>
+<header><h1>BRAVA</h1><b>PRUEBA A CIEGAS</b></header>
+<div id="intro">
+<h2>¿Qué toma parece más real?</h2>
+<p>Vas a ver seis pares de secuencias en tercera persona y POV. Mirá cómo rompe la ola, cómo se apoya la tabla y cómo reacciona el cuerpo. La posición de cada versión cambia al azar. Los resultados se revelan al final.</p>
+<button class="primary" id="start">Empezar las seis tomas</button>
+<details><summary>Comparar el juego actual con una filmación local</summary>
+<p>Elegí una toma horizontal de surf sin textos y con un ángulo similar. Prepará la prueba para otra persona. Se comparan 1,6 segundos sin audio, a la misma resolución y cadencia. El video queda en este dispositivo.</p>
+<section><select aria-label="Escena del juego" id="clip"></select><input id="file" type="file" accept="video/*" aria-label="Video de referencia"></section>
+<section><label>Inicio en segundos <input id="offset" type="number" min="0" value="0" step=".1"></label><button id="real">Preparar el par</button></section>
+</details></div>
+<p role="status" id="message"></p>
+<div id="trial" hidden>
+<h2 id="title"></h2>
+<main>
+<figure><canvas id="left" width="640" height="360"></canvas><figcaption>A</figcaption></figure>
+<figure><canvas id="right" width="640" height="360"></canvas><figcaption>B</figcaption></figure>
+</main>
+<section><button id="play">Pausa</button><input type="range" id="frame" aria-label="Fotograma" min="0" value="0"><span id="position"></span></section>
+<section><label for="reason">¿Qué detalle influyó?</label><input id="reason" placeholder="Opcional" maxlength="180"></section>
+<nav><button data-choice="0" class="primary">A</button><button data-choice="2">Sin diferencia clara</button><button data-choice="1" class="primary">B</button></nav>
+</div>
+<article id="done" hidden>
+<h2>Resultados de esta sesión</h2>
+<table><thead><tr><th>Toma</th><th>A</th><th>B</th><th>Elección</th><th>Detalle</th></tr></thead><tbody></tbody></table>
+<p>Cada fila registra una preferencia. Un empate individual no demuestra equivalencia con una filmación.</p>
+<section><button id="save">Guardar resultados</button><button id="again">Otra sesión</button><a href="comparar.html">Abrir comparador</a></section>
+</article>
+<script>
+const config=/*SERIE*/null
+const $=id=>document.getElementById(id)
+const n=config.samples,frames=$('frame'),canvases=[$('left'),$('right')].map(c=>c.getContext('2d'))
+frames.max=n-1
+let timer,order,pair,answers,film
+const labels=config.clips.flatMap(([,name])=>[name+' · 3ª',name+' · POV'])
+labels.forEach((name,i)=>$('clip').add(new Option(name,i)))
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1))
+   ;[a[i],a[j]]=[a[j],a[i]]
+ }
+ return a
+}
+function paint(){
+ const index=+frames.value
+ canvases.forEach((g,i)=>g.drawImage(pair[i][index],0,0))
+ $('position').textContent=(index+1)+' / '+n
+}
+function pause(){
+ clearInterval(timer);timer=null;$('play').textContent='Reproducir'
+}
+function play(){
+ timer=setInterval(()=>{frames.value=(+frames.value+1)%n;paint()},1000/15)
+ $('play').textContent='Pausa'
+}
+$('play').onclick=()=>timer?pause():play()
+frames.oninput=()=>{pause();paint()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+async function load(version,id){
+ if(version==='Filmación')return film
+ const prefix=version==='Actual'?'ahora':'antes'
+ return Promise.all(Array.from({length:n},async(_,i)=>{
+   const image=new Image()
+   image.src=prefix+'-motion-'+id+'-'+i+'.jpg'
+   await image.decode()
+   return image
+ }))
+}
+async function show(){
+ pause()
+ $('trial').hidden=true
+ if(answers.length===order.length){
+   const tbody=document.querySelector('tbody')
+   tbody.replaceChildren()
+   for(const row of answers){
+     const tr=tbody.insertRow()
+     for(const cell of [row.toma,...row.opciones,row.eleccion,row.detalle])tr.insertCell().textContent=cell
+   }
+   $('done').hidden=false
+   return
+ }
+ const item=order[answers.length]
+ $('message').textContent='Preparando las dos tomas…'
+ try{
+   pair=await Promise.all(item.sides.map(version=>load(version,item.id)))
+ }catch{
+   $('message').textContent='No se pudieron cargar las secuencias. Mantené esta página junto a las capturas del bucle.'
+   $('intro').hidden=false;return
+ }
+ $('message').textContent=''
+ $('title').textContent=(answers.length+1)+' / '+order.length+'   ·   '+(film?'¿Cuál es la filmación?':'¿Cuál parece más real?')
+ $('reason').value='';frames.value=0;paint()
+ $('trial').hidden=false
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)pause()
+ else play()
+}
+function start(ids,reference=null){
+ film=reference;answers=[]
+ const swap=shuffle(ids.map((_,i)=>i%2))
+ if(film)swap[0]=+(Math.random()<.5)
+ order=shuffle(ids).map((id,i)=>{
+   const sides=['Actual',film?'Filmación':'Anterior']
+   return {id,sides:swap[i]?sides.reverse():sides}
+ })
+ $('intro').hidden=true;show()
+}
+$('start').onclick=()=>start(labels.map((_,i)=>i))
+document.querySelectorAll('[data-choice]').forEach(button=>button.onclick=()=>{
+ if($('trial').hidden)return
+ const {id,sides}=order[answers.length]
+ answers.push({toma:labels[id],opciones:sides,eleccion:sides[+button.dataset.choice]||'Empate',detalle:$('reason').value.trim()})
+ show()
+})
+$('save').onclick=()=>{
+ const data={ref:config.ref,compilacion:config.candidate,modo:film?'Referencia local':'Comparación de versiones',respuestas:answers}
+ const a=document.createElement('a')
+ a.download='BRAVA-prueba.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+$('again').onclick=()=>location.reload()
+$('real').onclick=async()=>{
+ const file=$('file').files[0],at=Number($('offset').value)
+ if(!file||at<0){$('message').textContent='Elegí un video y un inicio válido.';return}
+ const v=document.createElement('video')
+ v.muted=true;v.playsInline=true;v.preload='auto'
+ const wait=event=>new Promise((ok,fail)=>{
+   const timeout=setTimeout(()=>finish(false),12000)
+   function finish(success){
+     clearTimeout(timeout);v.removeEventListener(event,ready);v.removeEventListener('error',error)
+     success?ok():fail(Error('Video ilegible'))
+   }
+   const ready=()=>finish(true),error=()=>finish(false)
+   v.addEventListener(event,ready);v.addEventListener('error',error)
+ })
+ $('intro').hidden=true;$('message').textContent='Leyendo la filmación local…'
+ try{
+   const ready=wait('loadeddata')
+   v.src=URL.createObjectURL(file)
+   await ready
+   if(v.duration<at+n/15||!v.videoHeight)throw Error('Tramo muy corto')
+   const out=[],scale=Math.max(640/v.videoWidth,360/v.videoHeight),w=scale*v.videoWidth,h=scale*v.videoHeight
+   for(let i=0;i<n;i++){
+     const t=at+i/15
+     if(t!==v.currentTime){const seek=wait('seeked');v.currentTime=t;await seek}
+     const c=document.createElement('canvas')
+     c.width=640;c.height=360
+     c.getContext('2d').drawImage(v,(640-w)/2,(360-h)/2,w,h)
+     const im=new Image();im.src=c.toDataURL('image/jpeg',.91);await im.decode()
+     out.push(im)
+   }
+   start([+$('clip').value],out)
+ }catch{
+   $('intro').hidden=false;$('message').textContent='Revisá el formato y que queden al menos 1,6 segundos desde el inicio elegido.'
+ }finally{
+   URL.revokeObjectURL(v.src);v.removeAttribute('src');v.load()
+ }
+}
+</script></html>

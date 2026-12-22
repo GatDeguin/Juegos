@@ -9,6 +9,7 @@ import {chromium} from 'playwright'
 import * as esbuild from 'esbuild'
 import {buildBrava} from './brava.mjs'
 import {motion,checkMotion,segments,samples} from './brava-motion.mjs'
+import {blind} from './brava-blind.mjs'
 import {drive} from './brava-cases.mjs'
 
 const [base='HEAD',name='serie-'+Date.now()]=process.argv.slice(2)
@@ -49,7 +50,7 @@ try{
      assert.equal(route.at(-1).at(-1),true,mode)
      traces[mode]=createHash('sha256').update(JSON.stringify(route)).digest('hex')
    }
-   const {pictures,replay}=await p.evaluate(cases=>{
+   const {pictures,replay,shutter}=await p.evaluate(({cases,id})=>{
      const canvas=document.querySelector('#world')
      const gl=canvas.getContext('webgl2')
      const read=()=>{
@@ -80,14 +81,43 @@ try{
        }
        return {mean:sum/first.length,large}
      }
-     return {pictures:shots,replay:{consecutive:error(control),afterSeek:error(replay)}}
-   },cases)
+     // Independent CPU integration in linear light. Test the output of
+     // the actual export shader after rendering an unrelated camera.
+     const shutter=[]
+     if(id==='ahora')for(const [tick,pov] of [[540,true],[923,false]]){
+       const a=brava.history[tick],b=brava.history[tick+1]
+       const light=Array.from({length:256},(_,j)=>{
+         const v=j/255
+         return v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+       })
+       const sum=new Float64Array(Math.ceil(canvas.width*canvas.height/47)*3)
+       for(let j=0;j<8;j++){
+         brava.draw(brava.between(a,b,(j+.5)/32),pov,true)
+         const data=read()
+         let k=0
+         for(let m=0;m<data.length;m+=4*47)for(let c=0;c<3;c++)sum[k++]+=light[data[m+c]]/8
+       }
+       grab(pov?923:540,!pov)
+       brava.expose(a,b,pov,true)
+       const data=read()
+       let k=0,delta=0,large=0
+       for(let m=0;m<data.length;m+=4*47)for(let c=0;c<3;c++){
+         const v=sum[k++],target=255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)
+         const difference=Math.abs(data[m+c]-target)
+         delta+=difference
+         if(difference>2)large++
+       }
+       shutter.push({tick,pov,channels:k,mae:delta/k,large})
+       shots.push(canvas.toDataURL('image/jpeg',.94).split(',')[1])
+     }
+     return {pictures:shots,replay:{consecutive:error(control),afterSeek:error(replay)},shutter}
+   },{cases,id})
    pictures.forEach((jpg,i)=>{
      const bytes=Buffer.from(jpg,'base64')
      assert.ok(bytes.length>50000,'Imagen vacía')
      writeFileSync(dir+id+'-'+i+'.jpg',bytes)
    })
-   runs.push({id,p,traces,replay,timings:[]})
+   runs.push({id,p,traces,replay,shutter,timings:[]})
  }
  // Alternate which build runs first to avoid always measuring the same one cold.
  for(const order of [[0,1],[1,0],[0,1]]){
@@ -111,9 +141,10 @@ try{
    }
  }
  for(const run of runs)run.motion=await motion(run,dir)
+ await blind(browser,dir,ref)
 }finally{await browser.close()}
 const median95=run=>run.timings.map(t=>t.p95).sort((a,b)=>a-b)[1]
-const report={ref,errors,runs:runs.map(({id,traces,timings,replay,motion})=>({id,traces,timings,replay,motion}))}
+const report={ref,errors,runs:runs.map(({id,traces,timings,replay,motion,shutter})=>({id,traces,timings,replay,motion,shutter}))}
 writeFileSync(dir+'serie.json',JSON.stringify(report,null,2))
 writeFileSync(dir+'comparar.html',`<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -135,7 +166,7 @@ section button[hidden],section input[hidden]{display:none}
 <figcaption style="right:10px">Ahora</figcaption><div id="line"></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
 <section><button id="mode" aria-pressed="false">En movimiento</button><span id="shots"></span><button id="play" hidden>Reproducir</button>
 <input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
-<footer><strong></strong><span>Arrastrá para comparar · Controles simulados</span></footer>
+<footer><strong></strong><a style="color:#8bf2d9" href="ciega.html">Prueba a ciegas</a><span>Arrastrá para comparar · Controles simulados</span></footer>
 <script>
 const frames=${JSON.stringify(cases)},nav=document.querySelector('nav'),slider=document.querySelector('input')
 const clips=${JSON.stringify(segments)},total=${samples}
@@ -183,10 +214,14 @@ for(const {replay} of runs){
    assert.ok(sample.mean<.005&&sample.large<250,'La imagen de la repetición no es estable')
  }
 }
+assert.equal(runs[1].shutter.length,2)
+for(const sample of runs[1].shutter){
+ assert.ok(sample.mae<.5&&sample.large<sample.channels*.001,'Exposición incorrecta al cambiar de vista')
+}
 checkMotion(runs.map(r=>r.motion))
 assert.deepEqual(runs[0].traces,runs[1].traces,'Cambió la trayectoria o el puntaje')
 assert.ok(median95(runs[1])<=1.15*median95(runs[0]),'Revisar coste de renderizado')
-for(const test of ['test-brava.mjs','test-brava-agua.mjs','test-brava-grab.mjs','test-brava-realismo.mjs','test-brava-ola.mjs']){
+for(const test of ['test-brava.mjs','test-brava-agua.mjs','test-brava-grab.mjs','test-brava-realismo.mjs','test-brava-ola.mjs','test-brava-contacto.mjs']){
  execFileSync(process.execPath,['tools/'+test,'--unit'],{stdio:'inherit'})
 }
 console.log('Controles críticos aprobados. Revisá ambas cámaras antes de integrar la ronda.')
