@@ -4,7 +4,7 @@ import {spindrift} from './spindrift.js'
 import {curtain} from './curtain.js'
 import * as T from 'three'
 import {shape,contact,clamp,smooth,dt} from './surf.mjs'
-import {railSpray,poseMatrix} from './planing.mjs'
+import {railSpray,poseMatrix,railStrip} from './planing.mjs'
 import {crest,reef,rideHeight} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
@@ -55,7 +55,7 @@ export function spray(scene,foam,field,lighting=illumination()){
  // different ride (or an out-of-order seek) cannot borrow another plume.
  const rows=Array.from({length:29},()=>({points:[]}))
  const dropOrigin=new T.Vector3(),tail=new T.Matrix4()
- const launch=[],rails=railSpray(),particle={},interpolated=[]
+ const launch=[],rails=railSpray(),particle={},interpolated=[],landed=new Float64Array(350)
  function emissions(s){
    for(let age=0;age<rows.length;age++){
      const tick=s.tick-age,t=tick*dt
@@ -81,7 +81,7 @@ export function spray(scene,foam,field,lighting=illumination()){
        interpolated[i]=crest(reef(s.t,z,s.d-z,shape(s.t,z)),s.d-z,s.t)
      }
    }
-   sheet(s,s.subTick?interpolated:launch[0].points)
+   sheet(s,s.subTick?interpolated:launch[0].points,launch)
    let count=0
    // A fast wet tail carries a sheet of water off the ramp. Droplets inherit
    // board speed, slow under drag and fall back through the outgoing lip.
@@ -120,6 +120,35 @@ export function spray(scene,foam,field,lighting=illumination()){
        p.setXYZ(count,x,y,z);info.setXYZW(count,foam?25+74*c:1.14+3.85*h,k*(foam?.46:.94),.14+.51*b,e);count++
      }
    }
+   const entry=s.slam
+   if(entry&&s.t-entry.t<.71){
+     // A landing expels water at each immersed rail, not at the current
+     // position of the board. Near the tail a sheet turns into fine drops.
+     railStrip({...entry,splash:1},landed)
+     const elapsed=s.t-entry.t
+     for(let j=n*5;j<rnd.length&&count<burst;j+=5){
+       const a=rnd[j],b=rnd[j+1],c=rnd[j+2],d=rnd[j+3],e=rnd[j+4]
+       const side=a<.5?0:1,sign=2*side-1
+       const u=2+21*b,i=7*(side*25+Math.floor(u)),f=u%1
+       const wet=landed[i+3]+f*(landed[i+10]-landed[i+3])
+       if(wet<.03)continue
+       const wait=(1.-b)*.046+.052*c
+       const t=elapsed-wait
+       if(t<=0)continue
+       const normal=entry.descent*(.85+.15*wet)
+       const speed=normal*(.22+.7*d)
+       const vx=sign*speed+.7*entry.dx,vy=normal*(.24+.56*e)*(.7+.3*b)
+       const x=landed[i]+f*(landed[i+7]-landed[i])+t*vx-(s.wind?2.8:.17)*t*t
+       const y=landed[i+1]+f*(landed[i+8]-landed[i+1])+.014+t*(vy-4.905*t)
+       const z=landed[i+2]+f*(landed[i+9]-landed[i+2])+s.d-entry.speed*(wait+t*(.22+.39*c))
+       const strength=wet*smooth(0,.031,t)*(1-smooth(.12,.57,t))*smooth(-.02,.06,y)
+       if(z>4.8||strength<.009)continue
+       const fine=d>.29
+       p.setXYZ(count,x,y,z)
+       info.setXYZW(count,fine?1.4+5*c:51+87*e,strength*(fine?.99:.35),.22+.29*c,a)
+       count++
+     }
+   }
    for(let j=0;j<n;j++){
      const k=j*5,a=rnd[k],b=rnd[k+1],c=rnd[k+2],d=rnd[k+3],e=rnd[k+4]
      let x,y,z,r,opacity,warm
@@ -130,13 +159,17 @@ export function spray(scene,foam,field,lighting=illumination()){
        opacity=(e<.86?.83:.18)*particle.strength
        warm=j%2?.15:.58
      }else if(j<6500){
-       if(!s.touch)continue
-       const age=(s.t*(5.4+d)+a)%1
-       z=hit.z+age*1.17
-       x=hit.x-.009-age*(.067+.48*c)
-       y=hit.y-.012+age*(1.17*b-.65*age)+.032*(c-.5)
+       const life=8+Math.floor(8*d)
+       const ticks=(s.tick+Math.floor(a*life))%life
+       const source=ticks?s.rails[ticks-1]:s.railAnchor||s
+       const mark=ticks?source?.brush:s.touch?hit:null
+       if(!mark)continue
+       const age=(ticks+(s.subTick||0))*dt
+       z=mark.z+s.d-source.d-age*(1.18+2.9*d)
+       x=mark.x-.012-age*(.42+1.77*c)
+       y=mark.y-.008+age*(1.91*b-.14-4.905*age)+.032*(c-.5)
        r=e<.68?1.14+d*2.63:10+d*23
-       opacity=(1-age)*(e<.68?.82:.38);warm=.46
+       opacity=(1-smooth(.016,life*dt,age))*(e<.68?.82:.38);warm=.46
      }else{
        // Concentrate the finest spray in the nearest six metres of the breaking lip.
        const length=j<13700?7.5:25

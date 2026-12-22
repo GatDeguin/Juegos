@@ -1,4 +1,6 @@
 import {floor,section,smooth,mix} from './surf.mjs'
+import {swell} from './swell.mjs'
+export {swell}
 
 // Interpolate in distance travelled, so foam remains on the water during a jump.
 export function wakeAt(s,z){
@@ -14,13 +16,30 @@ export function wakeAt(s,z){
   return a.slice(1)
 }
 
+// Recover the water a fingertip crossed, in world distance. A released
+// hand can no longer drag old foam up or down with it.
+export function fingerTrail(s,hand,z){
+  if(z<hand.z-.04||z>2.86)return null
+  let x=hand.x,y=hand.y,on=+s.touch,age=0,along=hand.z
+  for(const source of s.rails){
+    const dt=s.t-source.t
+    const next=s.d-source.d+hand.z-.68*dt
+    const point=source.brush
+    if(next>=z){
+      const f=Math.max(0,(z-along)/Math.max(.0001,next-along))
+      const a=mix(age,dt,f)
+      const strength=mix(on,+!!point,f)*(1-smooth(.042,.29,a))
+      if(strength<=0)return null
+      return {x:mix(x,point?.x??x,f),y:mix(y,point?.y??y,f)+a*(.93-1.2*a),strength}
+    }
+    along=next;age=dt;on=+!!point
+    if(point){x=point.x;y=point.y}
+  }
+  return null
+}
+
 // All samplers work in metres along the same path. The long waves lift the board,
 // the shorter ones break up the reflection without shaking the camera.
-export function swell(x,d,t){
-  return .041*Math.sin(d*.94+x*1.48-t*1.94)
-    +.023*Math.sin(d*1.71-x*2.03+t*1.2)
-    +.009*Math.sin(d*3.55+x*.71-t*3.3)
-}
 export function rideHeight(s,z=0){
   return floor(s.x)+swell(s.x,s.d-z,s.t)
 }
@@ -199,13 +218,23 @@ export function boardMotion(s){
   const water=rideHeight(s),flying=smooth(0,1.17,s.air)
   const launch=Math.min(1,Math.max(0,(s.t-s.released)*8))
   const spin=flying*(.75+.19*Math.sin(s.up*.43))
-  const chop=(rideHeight(s,-.62)-rideHeight(s,.62))*.64
   const yaw=-.216*s.heading+.155*s.compress+.97*spin+.033*Math.sin(s.d*.71)
-  // Match the cross-slope sampled by the nose and tail when pointing up the face.
-  const grade=.134*Math.max(0,s.x+1.75)
-  const pitch=.057+(chop-grade*Math.sin(yaw))*(1-flying)+s.up*.061*flying*launch+.033*s.load
-  const bank=s.bank*.86-.49*spin+.025*Math.sin(s.d*2.1)
-  const deck=water+.033+s.air-.029*s.load
+  // Fit the supporting plane to the wetted footprint. Short chop does
+  // not lift the entire board. Unload the probes as the fins clear.
+  const sn=Math.sin(yaw),cs=Math.cos(yaw)
+  const probe=(across,along)=>{
+    const x=s.x+across*cs+along*sn
+    return floor(x)+swell(x,s.d+sn*across-along*cs,s.t)
+  }
+  const fore=probe(0,-.64),aft=probe(0,.64)
+  const port=probe(-.221,.075),starboard=probe(.221,.075)
+  const wet=1-smooth(.001,.21,s.air)
+  const pitch=.057+(fore-aft)*.61*wet+s.up*.061*flying*launch+.033*s.load
+  const grade=.134*Math.max(0,s.x+1.75)*cs
+  const heel=(starboard-port)/.442-grade
+  const bank=s.bank*.86-.49*spin+.264*heel*wet
+  const mean=(fore+aft+port+starboard)*.25
+  const deck=water+.028+s.air-.024*s.load+.006*wet*Math.tanh((mean-water)*55)
   if(!s.origin)return {water,flying,spin,pitch,bank,yaw,deck}
   const release=smooth(0,.39,s.age),bob=smooth(0,.22,s.age)*Math.sin(s.age*10.4)*Math.exp(-2.63*s.age)
   return {water,flying,spin,bank,yaw:yaw-.66*release,

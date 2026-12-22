@@ -1,4 +1,5 @@
 // Metres, seconds, +X up the face, travel along -Z. Camera state never enters here.
+import {pressureHistory,swell} from './swell.mjs'
 export const dt=1/60
 export const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 export const mix=(a,b,k)=>a+(b-a)*k
@@ -59,7 +60,7 @@ export function create(){
   return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,trim:0,pressure:0,rollLag:0,graze:0,handY:0,near:0,
-    grip:0,grabTicks:0,held:false,grabs:0,wake:[],distances:[],rails:[],
+    grip:0,grabTicks:0,held:false,grabs:0,wake:[],distances:[],rails:[],pulses:[],
     heading:0,compress:0,lean:0,shift:0,swing:0,load:0,heave:0,bounce:0,vertical:0,lensWet:0,runoff:0,
     cuts:0,cutStart:-1,cutX:0,cutLock:0,cutPower:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
@@ -80,7 +81,8 @@ export function step(s,input={}){
   if(s.tick%4===0)s.wake=[[s.d,s.x,s.lean,Math.max(0,1-s.air*5),s.splash],...s.wake.slice(0,15)]
   // Exact launch positions of airborne droplets, including during a replay seek.
   const {t:time,x,dx,d,heading,air,up,released,bank,compress,load,lean,low,splash}=s
-  s.rails=[{t:time,x,dx,d,heading,air,up,released,bank,compress,load,lean,low,splash},...s.rails.slice(0,21)]
+  s.rails=[{t:time,x,dx,d,heading,air,up,released,bank,compress,load,lean,low,splash,
+    brush:s.touch?contact(s):null},...s.rails.slice(0,21)]
   s.distances=[s.d,...s.distances.slice(0,27)]
   s.t=++s.tick*dt
   const t=s.t,c=tube(t)
@@ -103,7 +105,7 @@ export function step(s,input={}){
       s.up=5.4;s.jumps++;s.peak=0;s.held=false;s.grabTicks=0
     }else{s.speed+=1.5;s.pumps++}
   }
-  const previousAir=s.air
+  const previousAir=s.air,descent=s.up
   if(s.up||s.air){
     s.up-=10*dt;s.air+=s.up*dt;s.peak=Math.max(s.peak,s.air)
     // Bring the hand back before impact, even when the key or pose is still held.
@@ -166,7 +168,7 @@ export function step(s,input={}){
   s.heading=mix(s.heading,s.dx,.158)
   // A small swell reaches the nose before the rider's weight shifts.
   // Integrate at the physics rate so replay and slow motion have the same lag.
-  const lift=Math.sin((s.d+.85)*.94+s.x*1.48-t*1.94)+.31*Math.sin((s.d+.85)*1.71-s.x*2.03+t*1.2)
+  const lift=swell(s.x,s.d+.85,t)*19.5
   s.trim=mix(s.trim,lift*(1-flight),.115)
   s.pressure=mix(s.pressure,s.trim,.146)
   s.rollLag=mix(s.rollLag,s.lean,.059)
@@ -196,4 +198,12 @@ export function step(s,input={}){
   }
   if(s.failed){s.chain=1;s.touch=false}
   if(s.tick>=2700&&!s.failed)s.done=true
+  if(previousAir>0&&!s.air){
+    // The entry impulse lasts just one impact. Carry its position and
+    // velocity for the droplets even after the board has moved away.
+    const {t,d,x,dx,heading,lean,bank,compress,load,speed}=s
+    s.slam={t,d,x,dx,heading,lean,bank,compress,load,speed,air:0,up:0,released:s.released,
+      descent:Math.max(0,-descent+10*dt)}
+  }else if(s.slam&&s.t-s.slam.t>.76)s.slam=null
+  s.pulses=pressureHistory(s.pulses,s)
 }

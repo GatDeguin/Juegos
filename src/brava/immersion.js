@@ -153,7 +153,7 @@ export function immersion(scene,water,lighting){
  return (s,camera,height)=>{
    group.visible=!!s.origin
    if(!group.visible)return false
-   const {age,impact,origin}=s
+   const {age,impact,entrySpeed}=s
    const {x,y,z}=camera.position
    const depth=floor(x)+swell(x,s.d-z,s.t)-y
    const submerged=depth>0
@@ -163,7 +163,9 @@ export function immersion(scene,water,lighting){
    uniforms.age.value=age;uniforms.depth.value=depth
    uniforms.aspect.value=camera.aspect
    uniforms.scale.value=height*camera.projectionMatrix.elements[5]/940
-   const cx=origin.x-(s.landing?.53:.97),cz=s.landing?-.75:-.56
+   const cx=s.entryX,cz=s.d-s.entryD
+   const initial=floor(cx)+swell(cx,s.entryD,s.t-age+impact)
+   const wind=s.wind?-2.28:.21
    let n=0
    for(let i=0;i<count;i++){
      const j=i*6,a=seeds[j],b=seeds[j+1],c=seeds[j+2],d=seeds[j+3],e=seeds[j+4],f=seeds[j+5]
@@ -172,20 +174,20 @@ export function immersion(scene,water,lighting){
      if(!submerged){
        const t=age-impact+.14-.31*b
        if(t<=0)continue
-       const launch=1.41+4.33*c
-       const r=.17+.32*e+t*(.47+2.1*d)
-       px=cx+r*Math.cos(dir)-.86*t
-       pz=cz+r*Math.sin(dir)+1.42*t
-       py=floor(px)+t*(launch-4.905*t)-.08
-       if(py<floor(px)-.04)continue
-       size=f<.77?2.2+9.4*e:73+134*e
-       alpha=smooth(0,.07,t)*(1-smooth(.14,.75,t))*(f<.77?.94:.61)*(1-.81*c)
+       const launch=entrySpeed*(.23+.82*c)
+       const r=.14+.24*e+t*(.53+entrySpeed*.53*d)
+       px=cx+r*Math.cos(dir)-.64*t+wind*t*t
+       pz=cz+r*Math.sin(dir)-t*(.49+1.13*d)
+       py=initial+t*(launch-4.905*t)-.041
+       if(py<floor(px)-.082)continue
+       size=f<.81?2.2+9.4*e:59+116*e
+       alpha=smooth(0,.06,t)*(1-smooth(.17,.81,t))*(f<.81?.94:.65)*(1-.61*c)
      }else{
        const t=age-impact
        const column=i<2100
        const width=column?.46+1.1*b+.21*t:3.48
        px=cx+width*Math.cos(dir)*e-.16*t+.09*Math.sin(4*t+11*c)
-       pz=cz+width*Math.sin(dir)*e+.32*t
+       pz=cz+width*Math.sin(dir)*e-.51*t
        if(!column)pz-=1.77
        py=-2.64*c+.69*t*(.32+.96*d)+.06*Math.sin(4.9*t+dir)
        if(py>floor(px)+.12)continue

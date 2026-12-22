@@ -1,6 +1,7 @@
 import {radiance} from './radiance.js'
 import * as T from 'three'
-import {smooth} from './surf.mjs'
+import {smooth,mix,dt,floor} from './surf.mjs'
+import {swell} from './swell.mjs'
 
 // The lip stretches into a thin, translucent curtain before it atomises.
 // Share the launch strip with the free droplets, including after a replay seek.
@@ -59,22 +60,39 @@ export function curtain(scene,foam,lighting){
  mesh.frustumCulled=false
  mesh.renderOrder=1
  scene.add(mesh)
- return (s,strip)=>{
+ // Sample the moving edge where the parcel was shed. Reusing the current
+ // cross section would lift the entire hanging sheet as the lip retracts.
+ function emitted(row,d,out){
+   const f=Math.max(0,Math.min(288,(4+d-row.distance)/.108))
+   const j=Math.floor(f),a=row.points[j],b=row.points[j+1]
+   out.x=mix(a.x,b.x,f-j);out.y=mix(a.y,b.y,f-j)
+   out.energy=mix(a.energy,b.energy,f-j);out.curl=mix(a.curl,b.curl,f-j)
+ }
+ const older={},newer={}
+ return (s,strip,history)=>{
    material.uniforms.time.value=s.t
    for(let k=0;k<rows;k++){
      const q=strip[k],z=4-.108*k,d=s.d-z
-     const fold=smooth(.03,.74,q.curl)
-     const wind=Math.sin(4.7*d-7.11*s.t)+.39*Math.sin(17.1*d-4.3*s.t)
-     const tendril=.5+.5*Math.sin(9.7*d-5.3*s.t+.64*wind)
-     const life=(.092+.107*q.energy+.086*tendril)*(.62+.67*fold)
-     const density=smooth(.04,.43,q.energy)*smooth(.01,.42,q.y)*smooth(-17,-7,z)
+     const level=swell(q.x,d,s.t)
      for(let j=0;j<slices;j++){
-       const v=j/(slices-1),t=v*life
-       const x=q.x+.015+t*(-1.25+.88*fold+.54*wind)+t*t*(2.63+q.wind)
-       const y=q.y+.011+t*(.56-2.99*fold-.96*tendril)-4.905*t*t
+       const t=j*.026,age=t/dt-(s.subTick||0),born=s.t-t
+       const n=Math.max(0,Math.floor(age)),f=age-n
+       if(j){
+         emitted(history[n],d,newer)
+         emitted(history[n+1],d,older)
+       }
+       const x0=j?mix(newer.x,older.x,f):q.x,y0=j?mix(newer.y,older.y,f):q.y
+       const power=j?mix(newer.energy,older.energy,f):q.energy
+       const fold=smooth(.03,.74,j?mix(newer.curl,older.curl,f):q.curl)
+       const wind=Math.sin(4.7*d-7.11*born)+.39*Math.sin(17.1*d-4.3*born)
+       const tendril=.5+.5*Math.sin(9.7*d-5.3*born+.64*wind)
+       const life=Math.min(.36,(.145+.165*power+.082*tendril)*(.91+.38*fold))
+       const density=smooth(.04,.47,power)*smooth(.0,.37,y0)*smooth(-17,-7,z)
+       const x=x0+.01+t*(-1.71+.83*fold+.46*wind)+t*t*(1.85+.58*wind-(s.wind?3.8:0))
+       const y=y0+.008+t*(.27-3.45*fold-.89*tendril)-4.905*t*t
        const index=k*slices+j
        pos.setXYZ(index,x,y,z+t*(.38+.16*wind))
-       sheet.setXYZ(index,d,v,density*(.82+.21*tendril+.34*fold)*smooth(-.025,.045,y))
+       sheet.setXYZ(index,d,Math.min(1,t/life),density*(.81+.26*tendril+.31*fold)*smooth(-.04,.055,y-floor(x)-level))
      }
    }
    pos.needsUpdate=sheet.needsUpdate=true

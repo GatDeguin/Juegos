@@ -9,7 +9,10 @@ export function oceanMix(ctx){
  master.gain.value=0
  const submerged=ctx.createBiquadFilter()
  submerged.type='lowpass';submerged.frequency.value=21000
- master.connect(submerged).connect(limiter).connect(ctx.destination)
+ // Reserve headroom for coincident rail spray, body impact and surf.
+ const output=ctx.createGain()
+ output.gain.value=.86
+ master.connect(submerged).connect(limiter).connect(output).connect(ctx.destination)
  let seed=83441
  function emitter(type,hz,q,pan){
    const waves=ctx.createBuffer(1,24000*7,24000),samples=waves.getChannelData(0)
@@ -57,7 +60,7 @@ export function oceanMix(ctx){
  const spray=emitter('bandpass',3250,.49,.16)
  let playing=false,prev
  return {
-   output:limiter,
+   output,
    update(s,pov=false,time=ctx.currentTime){
      const continuous=playing&&prev&&s.tick>prev.tick&&s.tick-prev.tick<=8
      if(continuous){
@@ -65,10 +68,12 @@ export function oceanMix(ctx){
        if(s.touch&&!prev.touch)slap(time,2.39,pov?.195:.124,.78)
        if(s.held&&!prev.held)slap(time,1.12,.24,.31)
        if(s.splash>prev.splash+.36||s.failed==='Recepción dura'&&prev.air){
-         slap(time,.78,.85,-.12);slap(time+.038,1.37,.36,.42)
+         const force=clamp((s.slam?.descent??5.4)/5.4,.48,1.12)
+         slap(time,.78,.85*force,-.12);slap(time+.038,1.37,.36*force,.42)
        }
        if(s.origin&&s.age>=s.impact&&(prev.age||0)<s.impact){
-         slap(time,.56,1.14,-.16);slap(time+.062,1.74,.47,.23)
+         const force=clamp((s.entrySpeed??4.6)/4.6,.63,1.12)
+         slap(time,.56,1.14*force,-.16);slap(time+.062,1.74,.47*force,.23)
        }
        if(s.cuts>prev.cuts)slap(time,1.73,.26,-.63)
      }

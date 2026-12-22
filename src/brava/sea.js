@@ -1,9 +1,11 @@
 import * as T from 'three'
 import {radiance,illumination} from './radiance.js'
+import {waterField,cell,columns,rows,left} from './waterfield.mjs'
+import {swellShader} from './swell.mjs'
 import {bubbles} from './aeration.js'
 import {windSlopes} from './wind.js'
 import {poseMatrix} from './planing.mjs'
-import {crest,reef,facePoint,boardMotion,wakeAt} from './break.mjs'
+import {crest,reef,facePoint,boardMotion,wakeAt,fingerTrail} from './break.mjs'
 import skyUrl from './horizonte.webp'
 import foamUrl from './espuma.webp'
 import {shape,floor,toe,contact,smooth} from './surf.mjs'
@@ -29,13 +31,23 @@ const nx=226,nz=207
 const hull=`
 uniform mat4 boardSpace;
 uniform vec4 board;
+uniform sampler2D ripples;
+uniform vec2 grid;
+// The pressure solver stays in world coordinates. Sampling the two fields
+// at the same point avoids dragging old foam with the moving observer.
+vec2 disturbance(float x,float along){
+ vec2 uv=(vec2(x-(${left}),along-grid.x)/${cell}+.5)/vec2(${columns}.,${rows}.);
+ vec4 pair=texture2D(ripples,uv);
+ float height=(mix(pair.x,pair.y,grid.y)*255.-128.)/345.;
+ return vec2(height,mix(pair.z,pair.w,grid.y));
+}
 vec2 outline(float z){
  float t=clamp((1.-z)/2.18,0.,1.);
  float width=.292*pow(max(0.,sin((.13+.87*t)*3.14159265)),.64);
  float a=t*t,b=(1.-t)*(1.-t);
  return vec2(width,.148*a*a*a+.044*b*b);
 }`
-const vertexShader=hull+`
+const vertexShader=hull+swellShader+`
 varying vec3 wp;
 varying vec2 u;
 varying float fold;
@@ -43,6 +55,7 @@ varying float energy;
 varying float deep;
 varying vec2 breaking;
 varying vec3 strike;
+varying vec3 brush;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform vec4 history[50];
@@ -62,9 +75,7 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
    y*=texelFetch(profile,ivec2(157,k),0).w;
    x+=texelFetch(profile,ivec2(158,k),0).w*smoothstep(-4.9,.91,x);
  }
- float lift=.041*sin(travel*.94+x*1.48-time*1.94)
-     +.023*sin(travel*1.71-x*2.03+time*1.2)
-     +.009*sin(travel*3.55+x*.71-time*3.3);
+ float lift=gravitySwell(x,travel,time);
  if(i>=180){
    st=vec2(travel,1.1-x);
    return vec3(x,lift*(1.+.96*smoothstep(1.,5.,x))-.09,z);
@@ -95,6 +106,18 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
  float ocean=smoothstep(2.,10.,-x-z*.68)*(1.-smoothstep(-.18,.04,t));
  float longBand=1.-smoothstep(.91,2.75,.076+.001362*spacing*spacing);
  y+=ocean*longBand*(.113*sin(.53*travel-.87*x-2.04*time)+.072*sin(.86*travel+.37*x-1.8*time));
+ if(i<=81&&x>-7.62&&abs(z)<6.45){
+   vec2 flow=disturbance(x,travel);
+   float footprint=(1.-smoothstep(.15,.57,abs(x-board.x)))*(1.-smoothstep(.88,1.29,abs(z)));
+   float free=1.-board.z*footprint;
+   float weight=(1.-smoothstep(0.,.15,t))*free;
+   // Pin the exact intersection under the falling jet. The displaced
+   // volume travels out of this strip as a free wave on either side.
+   float jetX=texelFetch(profile,ivec2(159,k),0).w;
+   float power=texelFetch(profile,ivec2(161,k),0).w;
+   weight*=1.-power*(1.-smoothstep(.035,.34,abs(x-jetX)));
+   y+=flow.x*weight;
+ }
  if(i<=81&&abs(x-board.x)<1.39&&abs(z)<1.39&&board.z>.0){
    vec3 q=(boardSpace*vec4(x,y,z,1.)).xyz;
    vec2 hull=outline(q.z);
@@ -126,6 +149,8 @@ void main(){
  deep=texelFetch(profile,ivec2(157,k),0).w;
  strike=vec3(texelFetch(profile,ivec2(159,k),0).w,
              texelFetch(profile,ivec2(160,k),0).w,texelFetch(profile,ivec2(161,k),0).w);
+ brush=vec3(texelFetch(profile,ivec2(163,k),0).w,
+            texelFetch(profile,ivec2(164,k),0).w,texelFetch(profile,ivec2(165,k),0).w);
  vec3 l=surface(max(0,i-1),k,unused,c);
  vec3 r=surface(min(nx-1,i+1),k,unused,c);
  vec3 a=surface(i,max(0,k-1),unused,c);
@@ -158,6 +183,7 @@ varying float energy;
 varying float deep;
 varying vec2 breaking;
 varying vec3 strike;
+varying vec3 brush;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform sampler2D foam;
@@ -383,6 +409,9 @@ void main(){
  float offset=mix(delta,wp.x-trail.x,smoothstep(.4,1.5,wp.z));
  float span=.208+max(.0,wp.z-.48)*(.32+.069*abs(trail.y)+.19*trail.w);
  float edgeDistance=abs(abs(offset)-span+noise.g*.16);
+ vec2 wakeField=disturbance(wp.x+.046*noise.x,u.x+.063*noise.z);
+ float churn=wakeField.y*(1.-smoothstep(1.06,1.49,u.y));
+ float ridge=smoothstep(.012,.097,wakeField.x);
  float wake=(1.-smoothstep(.016,.21+.07*max(.0,wp.z),edgeDistance));
  wake+=.47*(1.-smoothstep(.05,span+.02,abs(offset)));
  wake*=tail*(1.-rise)*trail.z*(1.-.32*sign(offset)*trail.y);
@@ -402,12 +431,21 @@ void main(){
    shadow=(1.-smoothstep(-.08,.21,edge))*(1.-smoothstep(.92,1.16,abs(local.z)));
    shadow*=1.-smoothstep(.023,.36,abs(gap));
  }
- froth+=wake*(.52+lace+.62*b.x+.33*trail.w);
+ // Retain the narrow breaking edges. Entrained air, no longer a fixed
+ // V, is transported through the turns and persists after a landing.
+ froth+=wake*(.19+.44*lace+.37*b.x+.24*trail.w);
+ float aerated=smoothstep(.045,.74,churn*(.79+.73*lace+.41*noise.g+.46*ridge));
+ float striae=texture2D(foam,vec2(.39*u.x,.61*wp.x)+.067*warp+.093*noise.xz).r;
+ froth+=aerated*(.41+.94*striae+.62*bubble+.26*ridge);
+ froth+=churn*(.16+.26*noise.g+.54*pattern)+.18*churn*ridge;
+ water+=vec3(.046,.19,.18)*churn*(1.-aerated);
  float age=wp.z-trace.z;
- float off=abs(wp.y-trace.y-.055*age+noise.x*.066);
- float trail=trace.w*smoothstep(-.01,.055,age)*(1.-smoothstep(.12,1.4,age));
- trail*=1.-smoothstep(.006,.041+.083*max(0.,age),off);
- froth+=trail*(.74+lace*.97)*(1.-smoothstep(.15,.46,abs(wp.x-trace.x)));
+ float off=abs(wp.y-brush.y+noise.x*(.039+.057*max(.0,age)));
+ float finger=brush.z*smoothstep(-.04,.041,age)*(1.-smoothstep(.16,.48,abs(wp.x-brush.x)));
+ float spread=.032+.078*max(0.,age);
+ float line=1.-smoothstep(.0,spread,off);
+ float fork=1.-smoothstep(.0,.66*spread,abs(off-.94*spread));
+ froth+=finger*(line+.47*fork)*(.49+1.13*lace+.42*bubble);
  // Intersect the moving reflection with the disturbed local water surface.
  if(abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
    vec4 p=reflectionMatrix*vec4(wp,1.);
@@ -570,6 +608,13 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  }))
  dome.renderOrder=-2;scene.add(dome)
  const geo=new T.BufferGeometry()
+ const solver=waterField()
+ const pixels=new Uint8Array(columns*rows*4)
+ const ripples=new T.DataTexture(pixels,columns,rows,T.RGBAFormat,T.UnsignedByteType)
+ ripples.name='BRAVA · Presión y aire'
+ ripples.magFilter=ripples.minFilter=T.LinearFilter
+ uniforms.ripples={value:ripples}
+ uniforms.grid={value:new T.Vector2()}
  const cells=new Float32Array(nx*nz*4)
  const profile=new T.DataTexture(cells,nx,nz,T.RGBAFormat,T.FloatType)
  uniforms.profile={value:profile}
@@ -596,6 +641,9 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  // Mirror pass has already populated the key's shadow map for this instant.
  sea.onBeforeRender=()=>{uniforms.sunDepth.value=key.shadow.map.texture}
  function draw(s,hand=contact(s)){
+   solver.update(s)
+   solver.pack(pixels);ripples.needsUpdate=true
+   uniforms.grid.value.set(solver.origin,((s.tick%2)+(s.subTick||0))*.5)
    poseMatrix(s,uniforms.boardSpace.value).invert()
    uniforms.time.value=s.t;uniforms.board.value.set(s.x,s.heading,1-smooth(.012,.165,s.air),s.splash)
    uniforms.rail.value.set(boardMotion(s).yaw,s.lean)
@@ -617,6 +665,10 @@ export function ocean(scene,mirror,key,lighting=illumination()){
      cells[(k*nx+160)*4+3]=lip.strike.y
      cells[(k*nx+161)*4+3]=lip.strike.power
      cells[(k*nx+162)*4+3]=w.reef.spill
+     const mark=fingerTrail(s,hand,z)
+     cells[(k*nx+163)*4+3]=mark?.x??hand.x
+     cells[(k*nx+164)*4+3]=mark?.y??hand.y
+     cells[(k*nx+165)*4+3]=mark?.strength??0
      for(let i=0;i<=155;i++){
        const j=(k*nx+i)*4
        cells[j+3]=w.curl
