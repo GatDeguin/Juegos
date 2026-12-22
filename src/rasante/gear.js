@@ -91,7 +91,8 @@ function knuckles(geo){
    const bend=t*(thumb?side*.73:(1.-side)*(.29+.51*digit))
    const c=Math.cos(bend),s=Math.sin(bend),u=x-root,v=y+(thumb?.019:.002)
    const dx=u*(c-1)+s*v,dy=v*(c-1)-s*u
-   q.setXYZ(i,dx,dy,thumb?side*t*.015:0)
+   const fan=(digit-.46)*.023*t*(1-side)
+   q.setXYZ(i,dx,dy,thumb?side*t*.015:fan)
    r.setXYZ(i,n.getX(i)*(c-1)+s*n.getY(i),n.getY(i)*(c-1)-s*n.getX(i),0)
   }
   pos.push(q);norm.push(r)

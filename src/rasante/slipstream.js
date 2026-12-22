@@ -43,7 +43,7 @@ export function slipstream(scene){
     st=uv;
     vec3 tint=mix(vec3(.8,.95,1.),vec3(1.,.8,.54),smoothstep(.22,.85,seed.z));
     tint=mix(tint,vec3(1.,.25+.51*seed.z,.06),leaf);
-    color=vec4(tint,a*flicker*rush*(.13+.63*edge+.38*chip+.2*leaf));
+    color=vec4(tint,a*flicker*rush*(.07+.28*edge+.43*chip+.26*leaf));
    }`,
   fragmentShader:`
    varying vec2 st;
@@ -64,7 +64,7 @@ export function slipstream(scene){
   uniforms.origin.value.set(f.x,f.y,-f.s-9)
   uniforms.clock.value=f.t
   uniforms.rush.value=blend(f.speed,29,55)*(.78+.32*blend(f.s,870,1170))
-  uniforms.veil.value=blend(f.s,1850,1875)*(1-blend(f.s,2010,2030))
+  uniforms.veil.value=blend(f.s,1850,1875)*(1-blend(f.s,2010,2030))*(1.-blend(f.gap,.3,2.5))
   uniforms.leaves.value=blend(f.s,2670,2850)*(1-blend(f.s,3590,3680))
  }
 }

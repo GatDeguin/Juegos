@@ -34,6 +34,7 @@ try{
  }
  await p.goto((process.env.RASANTE_URL||pathToFileURL('Rasante-Offline.html').href)+'?qa=1')
  await click('ice');await click('keys');await fly(true)
+ await phase('pull');await p.keyboard.press('Space')
  await phase('finish')
  const first=await p.evaluate(()=>__flight.current.f)
  assert.equal(first.crashes,0)
@@ -49,6 +50,7 @@ try{
  await p.keyboard.press('c');await wait(1650);await shot('rival-casco')
  await p.keyboard.press('h');assert(await p.isHidden('#ui'));await p.keyboard.press('h')
  await p.keyboard.press('c');await wait(1910);await shot('espejo')
+ await phase('pull');await click('openChute')
  await phase('finish')
  const second=await p.evaluate(()=>__flight.current.f)
  const take=await p.evaluate(()=>{const {f,inputs,opponent}=__flight.current;return {f,inputs,opponent}})

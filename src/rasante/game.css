@@ -179,3 +179,44 @@ kbd{font:inherit;border:1px solid #fff8;padding:0 .2em;border-radius:.15em}
 .meter .duel{pointer-events:auto;margin:.9em auto 0 0}
 @media(max-aspect-ratio:1/1){#orbitHint{top:16vh}}
 @media(max-height:500px) and (orientation:landscape){.result{top:50%}.pb{bottom:2.5vh}.pb b{font-size:23px}}
+.sources{font-size:.88em;margin:.4em 0 1em}.sources summary{cursor:pointer}.sources a{display:inline;color:#ffca55;text-decoration:underline}
+
+/* The centre stays clear while the wing fills and the pilot banks. */
+.pull,.canopy{touch-action:none}
+.chutePause{position:absolute;right:3vw;top:4vh}
+.chutePause button{width:44px;height:44px;border-radius:50%;background:#061223b8}
+.pullCord{position:absolute;left:50%;transform:translateX(-50%);bottom:6vh;box-shadow:0 9px 28px #00102938}
+.pullCord{background:var(--y);color:#081628;text-align:left;padding:1em 1.5em;border-radius:16px;max-width:92vw;width:max-content;overflow:hidden}
+.pullCord svg{flex:none}.pullCord:active{transform:translateX(-50%) scale(.98)}.pullCord:hover{color:#081628}
+.pullCord b{font:italic 800 clamp(21px,3.1vw,39px)/1 R,Arial,sans-serif;text-transform:uppercase}
+.pullCord small{display:block;font-weight:630;margin-top:.34em}
+.pullCord i{position:absolute;bottom:0;left:0;height:6px;width:100%;background:#00735f;transform:scaleX(0);transform-origin:left}
+[data-state=pull] aside{top:4vh;bottom:auto;width:min(26vw,26vh);left:3vw}
+[data-state=canopy] #toast{display:none}
+[data-state=canopy] #world{cursor:none;touch-action:none}
+[data-state=canopy] #light{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ [data-state=canopy] #light{transition:opacity .7s ease-out}
+ .finish{animation:arrival .7s ease-out}
+ @keyframes arrival{from{opacity:0}to{opacity:1}}
+}
+.medal,.launch .mission{display:flex;align-items:center;gap:.84em;line-height:1.25;font-size:.94em;font-weight:690;color:#ffdc69;margin:.9em 0}
+.launch .mission{font:660 clamp(11px,1.02vw,16px)/1.2 A,sans-serif;margin:.68em auto 0;text-transform:none;letter-spacing:0}
+.ribbons{display:inline-flex;align-items:center;gap:.24em;flex:none;padding-left:.12em}
+.ribbons i{width:.48em;height:.9em;transform:skewX(-24deg);background:#71809299}
+.ribbons i.earned{background:var(--y)}
+@media(max-height:500px){.medal,.result .outcome,.result .outcome+p{font-size:.9em;margin:.32em 0}.launch .mission{margin:.25em 0 0}}
+.localPlay{display:flex;margin-top:.28em;border-top:1px solid #fff3;width:100%;font-size:.92em;justify-content:start;padding:.5em 0}
+.localPlay span{margin-left:auto;font-size:1.35em}
+.localPlay i,.swatches i{width:.98em;height:.98em;transform:skew(-14deg);border-radius:2px;background:var(--dye)}
+.swatches{display:flex;gap:.52em;margin:1.3em 0}
+.swatches button{border:1px solid #fff4;border-radius:6px;flex:1;min-height:3.35em;background:#12263d}
+.swatches [aria-pressed=true]{border-color:var(--dye);color:var(--dye);background:#0a1423}
+.lounge{background:#0a1728e8;border-radius:14px;box-shadow:0 15px 55px #0005}
+.lounge h3{text-transform:uppercase;letter-spacing:.14em;color:var(--y);font-size:.96em;margin:2em 0 .7em}
+.lounge p{margin-bottom:1.25em}
+.standings{display:grid;grid-template-columns:1fr auto auto;gap:.4em 1.3em;max-width:24em;letter-spacing:.012em;margin:.9em 0;font-variant-numeric:tabular-nums}
+.standings:empty{display:none}
+.standings b{text-align:right}
+@media(max-height:620px){.localPlay{margin:0;padding:0}.standings{margin:.4em 0}.stages{display:none}}
+@media(max-height:460px) and (orientation:landscape){.result .standings~.outcome{display:none}.standings{font-size:.88em}.cover h1{font-size:16vh}.home .choices{margin-top:3vh}}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rasante · Cuaderno de vuelo 13</title>
+<style>
+@font-face{font-family:Barlow;font-weight:800;src:url(../../../docs/barlow-condensed-latin-800-italic.woff2)}
+@font-face{font-family:Archivo;src:url(../../../docs/archivo-latin-standard-normal.woff2)}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--amber:#ffd039;--line:#35434c;--muted:#adbdc5}
+body{margin:0;background:linear-gradient(145deg,#162633 0,#0c1620 23%,#081016 55%);font:16px/1.5 Archivo,system-ui;color:#f3f5f8}
+main{width:min(95%,1740px);margin:auto;padding:1.6rem 0 4rem}
+header,nav,footer,.actions,.deck,.player{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:1.25rem}
+.brand{font:800 2.15rem/1 Barlow;letter-spacing:.01em;display:flex;align-items:center;gap:.5rem}
+.brand svg{width:45px}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--amber)}
+header a,button,.play{font:700 .91rem Archivo,system-ui;border:1px solid var(--line);border-radius:3px;padding:.7rem 1rem;cursor:pointer;background:#13232e;color:inherit;text-decoration:none;min-height:43px}
+button:hover{border-color:#dae7ee}
+button[aria-pressed=true],.play{background:var(--amber);color:#111b24;border-color:var(--amber)}
+.play:hover{color:#000;background:#ffe07b}
+h1,h2{font:800 clamp(2.4rem,4.2vw,5rem)/1.05 Barlow;margin:.35rem 0 .5rem;text-transform:uppercase}
+.deck{justify-content:space-between;align-items:end;margin:1.7rem 0 1rem}
+.tag{display:block;color:var(--amber);font:bold .76rem/1.45 Archivo,Arial;letter-spacing:.14em;text-transform:uppercase}
+.tag:before{content:'// ';font-style:italic}
+p{max-width:85ch;color:var(--muted);margin:.6rem 0 1.25rem}
+nav{margin-bottom:1.4rem;gap:.32rem}
+nav button{padding:.48rem .75rem;min-width:43px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(.45rem,.9vw,1rem)}
+.grid.single{grid-template-columns:minmax(0,1fr);max-width:1200px;margin:auto}
+.grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+figure{margin:0}
+img,video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#050a0f}
+figure a{display:block;cursor:zoom-in}
+figcaption{font-size:.86rem;font-weight:bold;border-top:2px solid var(--line);padding:.6rem 0;color:#d0dde6}
+figure:last-child figcaption{border-top-color:var(--amber);color:var(--amber)}
+.grid.single figure figcaption{border-color:var(--line)}
+section,footer{border-top:1px solid var(--line);margin-top:2rem;padding-top:1.4rem}
+section .deck{margin-top:0}
+.player{margin:1rem 0;gap:1rem}
+input{accent-color:var(--amber);flex:auto;min-width:5rem;height:24px}
+output{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
+@media(max-width:850px){
+ main{width:92%;padding-top:1rem}
+ .grid,.grid.two{grid-template-columns:minmax(0,1fr)}
+ .brand{font-size:1.8rem}
+ button,header a,.play{font-size:.82rem;padding:.65rem .7rem}
+ nav button{min-width:0;padding:0}
+ nav{display:grid;grid-template-columns:repeat(6,1fr)}
+ .player{gap:.5rem}
+ .actions{gap:.32rem}
+ .deck{margin-top:1.25rem}
+}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 48 25" aria-hidden="true"><path fill="#ffd039" d="M0 3h15l9 9 9-9h15L24 25z"/></svg>RASANTE</div>
+<div class="actions"><a href="Vuelo.mp4">Ver clip · 12 s</a><a class="play" href="../../../Rasante-Offline.html">Jugar ↗</a></div></header>
+<div class="deck">
+<div><span class="tag" id="label">Cuaderno de vuelo</span><h1 aria-live="polite" id="scene"></h1></div>
+<div class="actions" id="modes"><button>Las tres</button><button>Concepto</button><button>Antes</button><button>Ahora</button></div>
+</div>
+<nav aria-label="Elegir una escena"></nav>
+<div class="grid" id="trip"></div>
+<p id="notes"></p>
+<section>
+<div class="deck"><div><span class="tag">Mismas entradas · 30 FPS</span><h2>En movimiento</h2></div>
+<div class="actions" id="segments"><button>Arco</button><button>Espejo</button><button>Lengas</button></div></div>
+<div class="grid two">
+<figure><figcaption>Antes · RSI 12</figcaption><video src="Antes.mp4" muted playsinline preload="auto"></video></figure>
+<figure><figcaption>Ahora · RSI 13</figcaption><video src="Ahora.mp4" muted playsinline preload="auto"></video></figure>
+</div>
+<div class="player"><button class="play" id="run">Reproducir</button><input type="range" min="0" max="3.9667" step="0.0333333" value="0" aria-label="Instante del tramo"><output>0,00 s</output></div>
+<p id="segmentNote"></p>
+</section>
+<section><span class="tag">Dos turnos · una pantalla</span><h2>Duelo local</h2>
+<p>Elegí tu traje en el menú. Ganá un punto por cada metro de tu mejor pasada a menos de dos metros. Cada reinicio resta 30 puntos. Si empatan, gana el menor tiempo.</p>
+<div class="grid">
+<figure><figcaption>Paletas y reglas</figcaption><a href="tomas/B-wardrobe-1280.jpg"><img loading="lazy" src="tomas/B-wardrobe-1280.jpg" alt="Menú de pilotos"></a></figure>
+<figure><figcaption>Frenado libre · Puma</figcaption><a href="tomas/B-brake0.jpg"><img loading="lazy" src="tomas/B-brake0.jpg" alt="Paracaídas verde en vuelo"></a></figure>
+<figure><figcaption>Resultado · prueba de interfaz</figcaption><a href="tomas/B-finish1.jpg"><img loading="lazy" src="tomas/B-finish1.jpg" alt="Clasificación por turnos con datos de prueba"></a></figure>
+</div></section>
+<footer><a href="Memoria.md">Memoria y mediciones</a><a href="Auditoria.md">Auditoría visual</a><a href="../../../propuestas/rasante/Prompt-RSI13.md">Prompt adaptado</a><a href="../../../docs/index.html">Biblioteca de juegos ↗</a></footer>
+</main>
+<script>
+const data=/*DATA*/[]
+const $=s=>document.querySelector(s)
+const names=['Concepto aprobado','Antes · RSI 12','Ahora · RSI 13']
+const num=i=>String(i+1).padStart(2,'0')
+let at=5,mode=0
+const active=(selector,n)=>Array.from($(selector).children).forEach((x,i)=>x.setAttribute('aria-pressed',String(i===n)))
+data.forEach(({title},i)=>{
+ const b=document.createElement('button')
+ b.title=title;b.setAttribute('aria-label',num(i)+' '+title)
+ b.textContent=num(i);b.onclick=()=>show(i)
+ $('nav').append(b)
+})
+function show(n=at){
+ at=(n+data.length)%data.length
+ const {title,line,shots}=data[at]
+ $('#label').textContent='Cuaderno de vuelo 13   /   '+num(at)+' de 12'
+ $('#scene').textContent=title
+ $('#notes').textContent=line
+ $('#trip').classList.toggle('single',mode!==0)
+ $('#trip').innerHTML=shots.map((src,i)=>'<figure '+(mode&&mode!==i+1?'hidden':'')+'><figcaption>'+names[i]+'</figcaption><a href="'+src+'" title="Abrir a tamaño completo"><img src="'+src+'" alt="'+title+' · '+names[i]+'"></a></figure>').join('')
+ active('nav',at);active('#modes',mode)
+}
+Array.from($('#modes').children).forEach((b,i)=>b.onclick=()=>{mode=i;show()})
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT'||e.altKey||e.metaKey||e.ctrlKey)return
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight')show(at+(e.key==='ArrowLeft'?-1:1))
+})
+show()
+const movies=Array.from(document.querySelectorAll('video')),bar=$('input')
+let offset=0,playing=false
+function scrub(t){
+ for(const v of movies)v.currentTime=offset+t
+ progress(t)
+}
+function progress(t){
+ bar.value=t
+ $('output').textContent=t.toFixed(2).replace('.',',')+' s'
+}
+function stop(){
+ playing=false
+ for(const v of movies)v.pause()
+ $('#run').textContent='Reproducir'
+}
+async function play(){
+ playing=true;$('#run').textContent='Pausar'
+ try{await Promise.all(movies.map(v=>v.play()))}
+ catch(err){if(err.name!=='AbortError'){stop();$('#segmentNote').textContent='Abrí los dos archivos MP4 con un navegador compatible con H.264.'}}
+}
+function choose(i){
+ const resume=playing;stop();offset=4*i
+ scrub(0);active('#segments',i)
+ $('#segmentNote').textContent=[
+  'Seguí el recorte de la cima en el arco. Compará la textura del techo y el largo de las estelas.',
+  'Mirá la separación entre las botas y su reflejo, y la distorsión al recuperar altura.',
+  'Seguí la silueta de la aguja sobre las copas y el relieve a la derecha del valle.'
+ ][i]+' Cada par dura cuatro segundos y se repite sin sonido.'
+ if(resume)play()
+}
+Array.from($('#segments').children).forEach((b,i)=>b.onclick=()=>choose(i))
+$('#run').onclick=()=>playing?stop():play()
+bar.oninput=()=>{stop();scrub(+bar.value)}
+function tick(){
+ if(playing){
+  const [a,b]=movies,t=a.currentTime-offset
+  if(t>=3.99||a.ended){scrub(0);if(a.paused||b.paused)play()}
+  else if(!a.seeking&&!b.seeking){
+   if(Math.abs(a.currentTime-b.currentTime)>.061)b.currentTime=a.currentTime
+   progress(Math.max(0,t))
+  }
+ }
+ requestAnimationFrame(tick)
+}
+choose(0);tick()
+</script>
+</html>

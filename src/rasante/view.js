@@ -4,14 +4,16 @@ import {makePilot,V,equipment} from './pilot.js'
 import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
 import {terrain,textures} from './terrain.js'
-import {clamp,blend,gap,deployment} from './flight.mjs'
+import {clamp,blend,gap} from './flight.mjs'
+import {underCanopy} from './parachute.mjs'
 export async function makeView(canvas){
  const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  engine.shadowMap.enabled=true
  engine.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
- const lens=flightLens(engine)
- const maps=await textures(),draw=terrain(scene,maps)
+ const sunField={value:null}
+ const lens=flightLens(engine,sunField)
+ const maps=await textures(),draw=terrain(scene,maps,sunField)
  scene.background=new T.Color(0x9dbbd9)
  scene.fog=new T.Fog(0x82a6c1,27,267)
  const sky=new T.HemisphereLight(0xfff6e8,0x819dcd,1.58)
@@ -25,19 +27,34 @@ export async function makeView(canvas){
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.067
  sun.shadow.bias=-.00023
- // The first patch of ice enters the visible set 380 m into the descent.
- // Compile both variants under the actual lights before handing over control.
- const glaciers=new Map()
+ // Warm the main surface programs and height textures before launch.
+ const surfaces=new Map()
  for(const mesh of scene.children){
-  if(mesh.material?.defines?.GLACIER)glaciers.set(mesh.material,mesh.geometry)
+  const flags=mesh.material?.defines
+  if(flags?.GLACIER||flags?.RIVERBED||flags?.GRANITE)surfaces.set(mesh.material,mesh.geometry)
  }
  const warm=new T.Group()
- for(const [material,geometry] of glaciers)warm.add(new T.Mesh(geometry,material))
- engine.initTexture(maps[0])
- await engine.compileAsync(warm,cam,scene)
+ for(const [material,geometry] of surfaces)warm.add(new T.Mesh(geometry,material))
+ for(const map of [maps[0],maps[1],maps[4],maps[5],maps[7],sunField.value])engine.initTexture(map)
+ // The main pass writes linear light into a half-float target. Compiling
+ // against the default sRGB canvas would warm the wrong program variants.
+ const preflight=lens?new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType}):null
+ try{
+  engine.setRenderTarget(preflight)
+  await engine.compileAsync(warm,cam,scene)
+ }finally{
+  engine.setRenderTarget(null)
+  preflight?.dispose()
+ }
  const env=maps[2].clone();env.mapping=T.EquirectangularReflectionMapping
  const rival=makeRival(scene)
- const pilot=makePilot(scene,cam,env),gear=equipment(scene)
+ const pilot=makePilot(scene,cam,env,sunField),gear=equipment(scene)
+ // Only adjust the suit fabric and sail, never the terrain or ghost.
+ const cloth=new Set()
+ scene.traverse(o=>{
+  if(o.isMesh&&o.material?.color?.getHex()===0xf59b08)cloth.add(o.material.color)
+ })
+ function suit(color){for(const c of cloth)c.setHex(color)}
  let lite=false
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-66,65,-36)
@@ -53,7 +70,7 @@ export async function makeView(canvas){
  function render(f,mode,stable=false,fin=0,options={}){
   const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
   if(fin){
-   f=deployment(f,fin)
+   f=underCanopy(f,fin,options.sail)
    mode='chase'
   }
   pos.set(f.x,f.y,-f.s)
@@ -128,13 +145,39 @@ export async function makeView(canvas){
   if(fin){
    const follow=blend(fin,0,1.43)
    const from=cam.quaternion.clone()
-   const swing=.64*Math.sin(Math.max(0,fin-1.4)*1.7)
-   cam.position.lerp(V(pos.x+2.3+swing,pos.y+6.05,pos.z+12.3),follow)
-   cam.lookAt(pos.x,pos.y+2.45,pos.z)
+   // Let the rig settle, then drift back to reveal the lake and peaks.
+   // Keep the horizon level and leave the pilot below the skyline.
+   const reveal=blend(fin,1.15,6.9)
+   const wide=blend(cam.aspect,.55,1.5)
+   const turn=Math.sin(options.sail?.heading||0)
+   const side=2.3+reveal*2.8*wide
+   const range=12.3+reveal*(4.2+4.7*wide)
+   const eye=V(pos.x+side-6.6*turn,pos.y+6.05+reveal*2.6,pos.z+range-1.4*turn*turn)
+   cam.position.lerp(eye,follow)
+   cam.lookAt(pos.x+2.1*turn+reveal*3.8*wide,pos.y+2.45+reveal*2.2,pos.z)
    cam.quaternion.slerp(from,1-follow)
   }
+  // Actual camera translation yields different motion on nearby rock and
+  // distant ridges. Keep head orientation out of the pilot's flight state.
+  const gaze=options.gaze
+  if(gaze&&!front&&mode!=='orbit'){
+   const gain=(stable||reduced.matches) ? .54 : 1
+   offset.set(gaze.x*(pov?.245:fin?1.45:.85),gaze.y*(pov?.16:.46),-gaze.depth*(pov?.16:.55))
+   offset.multiplyScalar(gain).applyQuaternion(cam.quaternion)
+   // Sweep the additional camera movement, never move the player.
+   const n=Math.ceil(offset.length()/.05)
+   for(let i=1;i<=n;i++){
+    const h=i/n
+    if(gap(cam.position.x+offset.x*h,cam.position.y+offset.y*h,-cam.position.z-offset.z*h)<.12){
+     offset.multiplyScalar((i-1)/n);break
+    }
+   }
+   cam.position.add(offset)
+   cam.rotateY(-gain*((pov?.43:.26)*gaze.yaw+.085*gaze.x))
+   cam.rotateX(gain*((pov?.29:.17)*gaze.pitch+.047*gaze.y))
+  }
   rival(f,options.hideRival?null:options.ghost)
-  gear(f,launch,pov,q)
+  gear(f,launch,pov,q,options.sail?.brake||0)
   // Blue bounce light at the bottom of the crevasse and a warm rim at its exit.
   const ice=blend(f.s,900,1130)*(1-blend(f.s,2010,2160))
   const shade=ice*(.48+.28*Math.cos(f.s*.041)+.24*Math.sin(f.s*.075))
@@ -146,10 +189,10 @@ export async function makeView(canvas){
   sun.target.position.set(f.x,f.y+Math.sin(f.pitch)*14,-f.s-14)
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
-  pilot(f,mode,q);draw(f,cam,dynamic&&!lite)
+  pilot(f,mode,q);draw(f,cam,dynamic&&!lite,lite||!lens)
   if(lens&&!lite)lens.render(scene,cam,f,dynamic)
   else engine.render(scene,cam)
  }
  resize('high')
- return {engine,cam,render,resize}
+ return {engine,cam,render,resize,suit}
 }

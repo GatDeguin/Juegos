@@ -1,24 +1,32 @@
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
+import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {seed,dt,start} from '../src/rasante/flight.mjs'
+import {newCanopy,steer,finalTick} from '../src/rasante/parachute.mjs'
 import {atTime} from '../src/rasante/ghost.mjs'
 import {run} from './rasante-flight.mjs'
 import {soundtrack,audioTrack} from './rasante-audio.mjs'
 import {exitFrame} from '../src/rasante/exit.mjs'
-const sound=process.argv.includes('--sound')
-const tour=process.argv.includes('--tour')
+const descent=process.argv.includes('--descent')
+const pairs=process.argv.includes('--pairs')
+const sound=descent||process.argv.includes('--sound')
+const tour=pairs||descent||process.argv.includes('--tour')
 const duel=process.argv.includes('--duel')
 const revision=process.argv.includes('--rsi4')
 const replay=tour||duel||revision||process.argv.includes('--replay')
-const folder=sound?(process.env.RASANTE_CLIP_DIR||'qa/rasante/rsi7/'):tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
+const folder=pairs?process.env.RASANTE_CLIP_DIR:sound?(process.env.RASANTE_CLIP_DIR||(descent?'qa/rasante/descenso/':'qa/rasante/rsi7/')):tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
-const name=folder+(sound&&!tour?'Ojo-de-Hielo.mp4':'Rasante.mp4')
+const name=folder+(descent?'Descenso.mp4':sound&&!tour?'Ojo-de-Hielo.mp4':'Rasante.mp4')
+const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex')
+const file=process.env.RASANTE_CAPTURE_BUILD||'Rasante-Offline.html'
+const build=hash(file)
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
  p.on('pageerror',e=>console.log(e))
- await p.goto(pathToFileURL('Rasante-Offline.html').href+'?qa=1')
+ await p.goto(pathToFileURL(file).href+'?qa=1')
  await p.click('[data-do=ice]');await p.click('[data-do=keys]')
  await p.waitForSelector('.ready')
  await p.waitForTimeout(500)
@@ -46,6 +54,7 @@ try{
   let last=''
   function act(){
    const {f,state}=__flight.current
+   if(state==='pull'){key('Space',true);key('Space',false);return}
    if(state!=='flight')return
    const s=f.s
    const code=s>1498&&s<1534?'ArrowLeft':s>1541&&s<1624?'ArrowRight':s>1720&&s<1762?'ArrowLeft':s>1859&&s<1868?'ArrowUp':''
@@ -76,7 +85,13 @@ try{
   const {frames,f}=run('valley')
   if(!f.done||f.crashes)throw Error('Revisar recorrido completo')
   const leap=Array.from({length:66},(_,i)=>exitFrame(frames[0],i-66))
-  await p.evaluate(frames=>{window.longRun=frames},leap.concat(frames))
+  const c=newCanopy(),turns=[{...c}]
+  while(c.ticks<finalTick){
+   const turn=descent?(c.ticks<190?0:c.ticks<414?.54:c.ticks<685?-.46:0):(c.ticks<288?.81:-.63)
+   steer(c,turn);turns.push({...c})
+  }
+  await p.evaluate(([frames,turns,descent])=>{window.longRun=frames;window.brakes=turns;window.descent=descent},[leap.concat(frames),turns,descent])
+  await p.evaluate(x=>window.pairs=x,pairs)
  }
  await p.evaluate(async()=>{
   const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
@@ -102,7 +117,7 @@ try{
   await stillAt(1930,'front','ras')
   const k=h.length-1441
   // A 12 second cut of the long route. Keep 1:1 simulation speed within each shot.
-  const cuts=[[0,-10,'chase'],[31,1098,'pov'],[52,1578,'chase'],[96,1653,'pov'],
+  const cuts=window.pairs?[[0,1490,'chase'],[120,1815,'chase'],[240,3000,'chase']]:[[0,-10,'chase'],[26,310,'chase'],[52,1098,'pov'],[72,1604,'chase'],[96,1653,'pov'],
    [124,1862,'chase'],[160,1910,'front'],[181,2084,'pov'],[219,3050,'chase'],[253,3980,'chase']]
   const tour=window.longRun
   const shots=tour&&cuts.map(([start,s,mode])=>({start,mode,index:tour.findIndex(a=>a.s>=s)}))
@@ -110,11 +125,13 @@ try{
   for(let i=0;i<360;i++){
    let shot
    if(tour){
-    shot=shots.findLast(a=>a.start<=i)
-    const index=shot.index+(i-shot.start)*4,last=tour.length-1
+    shot=window.descent?{mode:'chase'}:shots.findLast(a=>a.start<=i)
+    const last=tour.length-1
+    const index=window.descent?last+window.brakes.length-1-(359-i)*4:shot.index+(i-shot.start)*4
     const f=tour[Math.min(index,last)]
-    view.render(f,shot.mode,false,Math.max(0,index-last)*__flight.dt)
-    window.mix.push({f,landed:index>last})
+    view.render(f,shot.mode,false,Math.max(0,index-last)*__flight.dt,{sail:window.brakes[index-last]})
+    if(window.descent&&[169,304,358].includes(i))await still('planeo-'+i,world.toDataURL('image/jpeg',.96))
+    window.mix.push({f,landed:index>last,bank:window.brakes[index-last]?.bank})
    }else{
     const f=h[k+4*i]
     window.mix.push({f,landed:false})
@@ -165,12 +182,18 @@ try{
   },bytes.toString('base64'))
  }
  await p.goto(pathToFileURL(name).href)
- console.log(await p.evaluate(async()=>{
+ const result=await p.evaluate(async()=>{
   const v=document.querySelector('video');v.muted=true
   if(!v.readyState)await new Promise(ok=>v.onloadedmetadata=ok)
   for(const t of [.1,v.duration/2,v.duration-.12]){
     await new Promise(ok=>{v.onseeked=ok;v.currentTime=t})
   }
   return [v.videoWidth,v.videoHeight,v.duration,v.error?.message]
- }))
+ })
+ console.log(result)
+ if(tour&&(sound||pairs)){
+  assert(result[0]===1280&&result[1]===720&&Math.abs(result[2]-12)<.1&&!result[3])
+  assert.equal(hash(file),build,'El juego cambió durante la captura')
+  fs.writeFileSync(folder+(descent?'descent.json':'clip.json'),JSON.stringify({build,hash:hash(name),duration:result[2],stereo:!!sound}))
+ }
 }finally{await browser.close()}

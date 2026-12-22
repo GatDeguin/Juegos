@@ -25,12 +25,14 @@ export function wake(body,j){
   const load=blend(f.speed,32,59)*(.42+.43*Math.abs(f.roll)+.22*blend(f.s,900,1110)*(1-blend(f.s,2130,2370)))
   ribbon.visible=load>.01&&!f.reset
   if(!ribbon.visible)return
-  material.uniforms.strength.value=load*(1-.8*f.tuck)*.46
+  const wet=blend(f.s,1470,1640)*(1-blend(f.s,2200,2350))
+  const vortex=.57+.31*wet+.1*Math.sin(3.2*f.t+j*1.22)-.29*j*f.roll
+  material.uniforms.strength.value=load*(1-.8*f.tuck)*.28*vortex
   for(let i=0;i<=segments;i++){
    const t=i/segments,angle=t*12-f.t*14+j*2
-   const x=hand.x+j*t*(.65+.105*Math.sin(angle))
-   const y=hand.y+t*(.21+.063*Math.cos(angle))
-   const z=hand.z+t*3.8
+   const x=hand.x+j*t*(.42+.132*Math.sin(angle))-.39*f.roll*t*t
+   const y=hand.y+t*(.16+.079*Math.cos(angle)+j*.18*f.roll)
+   const z=hand.z+.15+t*(1.43+1.84*vortex)
    for(let c=0;c<3;c++){
     const r=(c-1)*(.022+t*.155)
     positions.setXYZ(i*3+c,x+j*r,y+.27*r,z)

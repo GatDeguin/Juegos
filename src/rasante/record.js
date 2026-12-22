@@ -20,7 +20,7 @@ export function recorder(canvas,notify){
   encoder.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
   encoder.onstop=()=>{
    release();encoder=null
-   if(!parts.length){notify('El clip quedó vacío. Volvé a grabar.');return}
+   if(parts.reduce((size,part)=>size+part.size,0)<1000){notify('El clip quedó vacío. Volvé a grabar.');return}
    if(href)URL.revokeObjectURL(href)
    href=URL.createObjectURL(new Blob(parts,{type:'video/webm'}))
    notify('Clip listo · Descargalo en la pausa o al terminar.')
@@ -43,6 +43,9 @@ export function recorder(canvas,notify){
    ctx.drawImage(video,0,0,ww,hh);ctx.restore()
    ctx.drawImage(document.querySelector('#bones'),w*.027,h*.95-hh,ww,hh)
   }
+  // Ask the capture track for the completed drawing, including on a
+  // short recording which ends before the next automatic capture.
+  stream.getVideoTracks()[0]?.requestFrame?.()
   if(time>=until)stop()
  }
  return {begin,stop,frame,get active(){return encoder?.state==='recording'},get href(){return href}}

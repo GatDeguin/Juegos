@@ -65,7 +65,7 @@ try{
     const f=route[j<0?3*(j+75):j%route.length]
     const sample=pose.time
     view.render(f,f.s>1656&&f.s<1815?'pov':'chase',false,0,{ghost:f.ghost})
-    if(j>=0)list.push({s:Math.round(f.s),lat:stamp!==sample&&Number.isFinite(sample)?performance.now()-sample:null})
+    if(j>=0)list.push({s:Math.round(f.s),age:Number.isFinite(sample)?performance.now()-sample:null,lat:stamp!==sample&&Number.isFinite(sample)?performance.now()-sample:null})
     stamp=sample
    }
    return list

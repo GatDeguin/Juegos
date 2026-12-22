@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; img-src data:">
+<title>Rasante · Prueba en movimiento</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080f17;color:#f0f5fa;font:16px system-ui}
+main{max-width:1370px;margin:auto;padding:clamp(14px,3vw,42px)}
+header,.bar,nav,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;padding-bottom:14px;border-bottom:1px solid #2c4052}
+strong{font:italic 1000 26px Arial;letter-spacing:-1px}i,summary{color:#ffc147}
+small,figcaption{font:700 12px ui-monospace,monospace;letter-spacing:1.6px;text-transform:uppercase}
+small{color:#a3b5c9}h1{font-size:clamp(21px,3vw,34px);letter-spacing:-.035em;margin:20px 0 14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+figure{margin:0;position:relative}canvas{display:block;width:100%;aspect-ratio:16/9;border-radius:7px;background:#111e2d}
+figcaption{position:absolute;top:9px;left:9px;border-radius:5px;background:#0d1526dc;padding:6px 9px}
+select{max-width:100%;font:14px system-ui;color:#d5e6f4;background:#111e2d;border:1px solid #34495c;border-radius:6px;padding:7px}
+#cueLabel{color:#b9cadb;font-size:14px;text-align:center}
+button,summary{cursor:pointer}button{background:#203348;color:#f7fafc;padding:11px 19px;border-radius:8px;font:650 14px system-ui;border:1px solid transparent}
+button:hover{border-color:#ffc147}button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff;outline-offset:3px}
+button:disabled{opacity:.48;cursor:wait}button.primary{background:#ffbe35;color:#111720}
+.bar{margin:14px 0}.bar button{min-width:96px}input[type=range]{flex:1;accent-color:#ffc147;min-width:70px}
+output{font:14px ui-monospace,monospace;color:#bbcede}
+nav{justify-content:center;margin:12px 0}nav button{flex:1}
+p,details{line-height:1.5;color:#afc1d5;font-size:14px}
+details{border-top:1px solid #2c4052;padding-top:15px}summary{font-weight:650}
+label{display:block;padding:6px 0}input[type=file]{display:block;max-width:100%;margin-top:5px}
+#notice{color:#ffc147;margin:6px 0;min-height:1.5em}#result{padding:12px 0 28px}#answers{line-height:1.8}
+canvas{cursor:crosshair}figcaption{pointer-events:none}
+#pinned{display:flex;align-items:center;justify-content:center;gap:12px;color:#c6d6e4;font-size:13px}
+#clear{padding:5px 9px;font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:740px){.pair{grid-template-columns:1fr;gap:6px}.bar{margin:9px 0}header{padding-bottom:8px}h1{margin:10px 0}
+button{padding:10px 9px}.bar button{min-width:75px}nav{gap:6px}strong{font-size:21px}small{font-size:10px}}
+</style>
+<main>
+<header><strong>RASANTE <i>//</i></strong><small id="counter">Vuelo a ciegas</small></header>
+<h1 id="question">¿Qué toma parece más real?</h1>
+<section id="player">
+<div class="pair"><figure><canvas width="640" height="360" aria-label="Toma A"></canvas><figcaption>A</figcaption></figure>
+<figure><canvas width="640" height="360" aria-label="Toma B"></canvas><figcaption>B</figcaption></figure></div>
+<div class="bar"><button id="toggle">Pausar</button><input type="range" aria-label="Cuadro de las dos tomas" id="seek" min="0" max="47" step="1" value="0"><output id="position">01 / 48</output></div>
+<div id="pinned"><span id="where" aria-live="polite"></span><button hidden id="clear">Quitar marca</button></div>
+<label id="cueLabel">¿Qué te dio la pista?
+<select id="cue"><option value="">Opcional</option><option>Luz y reflejos</option><option>Hielo y roca</option><option>Hielo y nieve</option><option>Horizonte y nubes</option><option>Agua y partículas</option><option>Movimiento</option><option>Horizonte</option><option>Piloto y manos</option><option>Encuadre del video</option></select></label>
+<nav aria-label="Elegir toma"><button class="primary" id="a">Toma A</button><button id="tie">Empate</button><button class="primary" id="b">Toma B</button></nav>
+<p id="intro">Dos versiones del juego con la misma trayectoria. Mirá la luz del hielo y cómo se mueve el paisaje. Los lados se sortean en cada ronda. El resultado se revela al final.</p>
+</section>
+<section hidden id="result"><div id="answers"></div><p id="caution"></p>
+<div class="tools"><button class="primary" id="save">Guardar respuestas</button><button id="retry">Otra ronda</button></div></section>
+<div role="status" id="notice"></div>
+<details id="setup"><summary>Preparar una prueba con filmación propia</summary>
+<p>Elegí uno o más videos de al menos dos segundos, con una pasada similar a cada toma, sin marcas ni rótulos. Se usan los primeros dos segundos, recortados al centro en 16∶9. Se muestran sin sonido, a 24 cuadros por segundo. Todo queda en este navegador.</p>
+<div id="files"></div><p>Quien prepara los videos debe dejar la evaluación a otra persona que desconozca las fuentes. Al iniciar se descartan los votos anteriores.</p>
+<div class="tools"><button class="primary" id="load">Iniciar con filmación</button><button id="reset">Volver al juego contra juego</button></div>
+</details>
+</main>
+<script>
+'use strict'
+const data=/*DATA*/null
+const $=id=>document.getElementById(id),ctx=[...document.querySelectorAll('canvas')].map(c=>c.getContext('2d'))
+const inputs=data.scenes.map(scene=>{
+ const label=document.createElement('label'),input=document.createElement('input')
+ label.textContent=scene.label;input.type='file';input.accept='video/*'
+ label.append(input);$('files').append(label);return input
+})
+const rnd=()=>crypto.getRandomValues(new Uint32Array(1))[0]/4294967296
+const opt=['cue','a','tie','b','seek','toggle','load','retry','reset']
+let batchId='',pin=null
+function annotate(mark){
+ pin=mark
+ $('where').textContent=mark?'Toma '+mark.side+' · marca en el cuadro '+(mark.frame+1):'Tocá la imagen para marcar un detalle que te dio una pista.'
+ $('clear').hidden=!mark
+}
+for(const [i,g] of ctx.entries()){
+ g.canvas.onclick=e=>{
+  if(!pairs||$('seek').disabled)return
+  play(false)
+  const r=g.canvas.getBoundingClientRect()
+  const x=Math.max(0,Math.min(639,Math.floor(640*(e.clientX-r.left)/r.width)))
+  const y=Math.max(0,Math.min(359,Math.floor(360*(e.clientY-r.top)/r.height)))
+  annotate({x,y,frame:tick,side:i?'B':'A'})
+  draw(tick)
+ }
+}
+$('clear').onclick=()=>{annotate(null);draw(tick)}
+let movie=false,queue=[],votes=[],pairs,live=false,tick=0,epoch=0,token=0,sources=[]
+function busy(on){
+ for(const k of opt)$(k).disabled=on
+ $('notice').textContent=on?'Preparando las tomas…':''
+}
+function draw(n){
+ tick=n
+ $('seek').value=n
+ $('position').textContent=String(n+1).padStart(2,'0')+' / 48'
+ for(let i=0;i<2;i++)ctx[i].drawImage(pairs[i][n],0,0)
+ if(pin&&pin.frame===n){
+  const g=ctx[pin.side==='A'?0:1]
+  g.beginPath();g.arc(pin.x,pin.y,16,0,Math.PI*2)
+  g.lineWidth=6;g.strokeStyle='#071528';g.stroke()
+  g.lineWidth=3;g.strokeStyle='#ffc147';g.stroke()
+ }
+}
+function play(on){
+ live=on;cancelAnimationFrame(token)
+ $('toggle').textContent=live?'Pausar':'Reproducir'
+ if(!live)return
+ epoch=performance.now()-tick*1000/24
+ function update(t){
+  const n=Math.floor(Math.max(0,t-epoch)*24/1000)%48
+  if(n!==tick)draw(n)
+  token=requestAnimationFrame(update)
+ }
+ token=requestAnimationFrame(update)
+}
+$('toggle').onclick=()=>play(!live)
+$('seek').oninput=()=>{play(false);draw(Number($('seek').value))}
+async function start(clips=[]){
+ batchId=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('')
+ sources=clips;movie=clips.length>0;votes=[]
+ queue=data.scenes.flatMap((_,index)=>movie&&!clips[index]?[]:[{index,flip:rnd()<.5}])
+ for(let i=queue.length-1;i>0;i--){
+  const j=Math.floor(rnd()*(i+1)),temp=queue[i];queue[i]=queue[j];queue[j]=temp
+ }
+ $('question').textContent=movie?'¿Cuál es la filmación?':'¿Qué toma parece más real?'
+ $('intro').textContent=movie?'Una toma es del juego actual y la otra proviene del video cargado. Elegí la filmación aunque tengas dudas.':
+  'Dos versiones del juego con la misma trayectoria. Los lados se sortean en cada ronda. El resultado se revela al final.'
+ $('setup').open=false;$('tie').hidden=movie;$('result').hidden=true;$('player').hidden=false
+ await next()
+}
+async function next(){
+ play(false);busy(true)
+ const n=votes.length
+ if(n===queue.length)return finish()
+ const {index,flip}=queue[n],{takes}=data.scenes[index]
+ $('counter').textContent='Toma '+(n+1)+' / '+queue.length+' · 2 s'
+ const selection=[movie?sources[index]:takes[0],takes[1]]
+ if(flip)selection.reverse()
+ pairs=await Promise.all(selection.map(frames=>Promise.all(frames.map(async src=>{
+  const img=new Image();img.src=src;await img.decode();return img
+ }))))
+ annotate(null)
+ $('cue').value=''
+ busy(false);draw(0);play(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+}
+function vote(side){
+ const {index,flip}=queue[votes.length]
+ const key=flip?'B':'A'
+ votes.push({scene:data.scenes[index].label,choice:side,firstSource:key,cue:$('cue').value,pin,
+  result:side==='='?'empate':side===key?(movie?'filmación':'anterior'):'actual'})
+ next().catch(fail)
+}
+$('a').onclick=()=>vote('A');$('b').onclick=()=>vote('B');$('tie').onclick=()=>vote('=')
+function finish(){
+ busy(false);pairs=null;$('player').hidden=true;$('result').hidden=false
+ const n=votes.filter(v=>v.result===(movie?'filmación':'actual')).length
+ $('counter').textContent='Resultados · '+data.id
+ $('question').textContent=movie?'Identificaste '+n+' de '+votes.length+' filmaciones':'Versión actual elegida en '+n+' de '+votes.length+' tomas'
+ $('answers').replaceChildren(...votes.map(v=>{
+  const div=document.createElement('div')
+  div.textContent=v.scene+' · '+(movie?'Filmación ':'Anterior ')+v.firstSource+' · Elegiste '+(v.choice==='='?'empate':v.choice+' ('+v.result+')')
+  return div
+ }))
+ $('caution').textContent=movie?'Una sesión breve no demuestra que el juego sea indistinguible de la realidad. La cámara y el lugar también pueden dar pistas.':'Este resultado compara dos versiones del simulador. Para medir si se reconoce una filmación, cargá videos propios.'
+}
+$('save').onclick=()=>{
+ const report={batchId,id:data.id,base:data.images[0],build:data.images[1],test:movie?'identificación con video local':'preferencia entre versiones',votes}
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}))
+ a.download='Respuestas-'+data.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+function fail(e){busy(false);$('notice').textContent=e.message}
+async function sample(file){
+ const v=document.createElement('video'),c=document.createElement('canvas'),url=URL.createObjectURL(file)
+ c.width=640;c.height=360;v.muted=true;v.playsInline=true;v.preload='auto'
+ const g=c.getContext('2d')
+ const event=(type,act)=>new Promise((ok,bad)=>{
+  const timer=setTimeout(()=>error(),10000)
+  const clean=()=>{clearTimeout(timer);v.onerror=null;v['on'+type]=null}
+  const error=()=>{clean();bad(Error('No se pudo leer el video. Probá con MP4 o WebM.'))}
+  v.onerror=error;v['on'+type]=()=>{clean();ok()};act()
+ })
+ try{
+  await event('loadeddata',()=>{v.src=url})
+  if(!Number.isFinite(v.duration)||v.duration<2)throw Error('Cada video debe durar al menos dos segundos.')
+  const scale=Math.max(640/v.videoWidth,360/v.videoHeight),w=v.videoWidth*scale,h=v.videoHeight*scale
+  const frames=[]
+  for(let i=0;i<48;i++){
+   if(i)await event('seeked',()=>{v.currentTime=i/24})
+   g.drawImage(v,(640-w)/2,(360-h)/2,w,h)
+   frames.push(c.toDataURL('image/jpeg',.88))
+  }
+  return frames
+ }finally{v.removeAttribute('src');v.load();URL.revokeObjectURL(url)}
+}
+$('load').onclick=async()=>{
+ const files=inputs.map(el=>el.files[0])
+ if(!files.some(Boolean))return fail(Error('Elegí al menos un archivo para empezar.'))
+ play(false);busy(true)
+ try{
+  const clips=[]
+  for(const [i,file] of files.entries())if(file)clips[i]=await sample(file)
+  inputs.forEach(el=>el.value='')
+  await start(clips)
+ }catch(e){fail(e)}
+}
+$('retry').onclick=()=>start(sources).catch(fail)
+$('reset').onclick=()=>{inputs.forEach(el=>el.value='');start().catch(fail)}
+start().catch(fail)
+</script></html>

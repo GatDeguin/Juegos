@@ -9,10 +9,12 @@ export async function soundtrack(page){
   const rate=48000,ctx=new OfflineAudioContext(2,12*rate,rate)
   const wind=RasanteAudio.air(()=>ctx)
   wind.start()
-  let open=false
-  window.mix.forEach(({f,landed},i)=>{
-   if(landed&&!open){wind.deploy(i/30);open=true}
-   wind.update(f,!open&&i<354,i/30)
+  let opened
+  window.mix.forEach(({f,landed,bank=0},i)=>{
+   const time=i/30
+   if(landed&&opened==null){wind.deploy(time);opened=time}
+   if(landed)wind.glide(time-opened,12-time,bank,f.s,time)
+   else wind.update(f,i<354,time)
   })
   const sound=await ctx.startRendering()
   const left=sound.getChannelData(0),right=sound.getChannelData(1)

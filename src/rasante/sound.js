@@ -1,6 +1,7 @@
 import {wall,path,clamp,blend,gap} from './flight.mjs'
 export function air(createContext=()=>new AudioContext()){
- let ctx,out,wind,echo,pan,near,water,buf,whistle,pressure,sweep
+ let ctx,out,wind,echo,pan,near,water,buf,whistle,pressure,sweep,nylon,flutter,iceHiss
+ const banks=[]
  function start(){
   if(ctx){ctx.resume();return}
   ctx=createContext()
@@ -20,6 +21,23 @@ export function air(createContext=()=>new AudioContext()){
   mist.type='bandpass';mist.frequency.value=445;mist.Q.value=.48
   water=ctx.createGain();water.gain.value=0;cliff.pan.value=-.74
   src.connect(mist).connect(water).connect(cliff).connect(out)
+  // Independent first reflections. A moving delay tracks each wall and
+  // produces a small pitch shift on approach. No feedback path.
+  for(const side of [-1,1]){
+   const delay=ctx.createDelay(.42),level=ctx.createGain(),ear=ctx.createStereoPanner()
+   delay.delayTime.value=.08;level.gain.value=0;ear.pan.value=.81*side
+   whistle.connect(delay).connect(level).connect(ear).connect(out)
+   banks.push({delay,level,side})
+  }
+  const channel=(hz,q)=>{
+   const b=ctx.createBiquadFilter(),v=ctx.createGain()
+   b.type='bandpass';b.frequency.value=hz;b.Q.value=q;v.gain.value=0
+   src.connect(b).connect(v).connect(out)
+   return v
+  }
+  nylon=channel(296,.88)
+  flutter=channel(1040,1.78)
+  iceHiss=channel(4740,.63)
   src.connect(wind).connect(out);src.connect(echo).connect(near).connect(pan).connect(out);src.start()
  }
  function update(f,play,t=ctx?.currentTime){
@@ -33,8 +51,19 @@ export function air(createContext=()=>new AudioContext()){
   const left=gap(f.x-1.1,f.y,f.s),right=gap(f.x+1.1,f.y,f.s)
   const side=clamp((left-right)*.43,-1,1)
   whistle.frequency.setTargetAtTime(1140+1480*rush+pass*(515*closing+270),t,.036)
-  pressure.gain.setTargetAtTime(rush*(.085+.13*f.tuck+.49*pass),t,.039)
+  pressure.gain.setTargetAtTime(rush*(.072+.12*f.tuck+.40*pass),t,.039)
   sweep.pan.setTargetAtTime(side,t,.044)
+  for(const {side,delay,level} of banks){
+   const distance=clamp(side<0?L:R,1.1,65)
+   delay.delayTime.setTargetAtTime(distance*2/343,t,.11)
+   level.gain.setTargetAtTime(.21*rush/(1+.12*distance),t,.056)
+  }
+  const strain=(.21+Math.abs(f.roll)*.79+.43*f.tuck)*rush
+  const cloth=.5+.25*Math.sin(59*f.t+f.roll*3.2)+.25*Math.sin(87*f.t+f.tuck*4)
+  nylon.gain.setTargetAtTime((.18+.38*cloth)*strain,t,.024)
+  flutter.gain.setTargetAtTime(.18*cloth*cloth*strain,t,.018)
+  const skim=blend(f.s,1838,1870)*(1-blend(f.s,2020,2052))*(1-blend(f.gap,.16,2.35))
+  iceHiss.gain.setTargetAtTime(.105*skim*rush,t,.045)
   const gate=blend(f.s,1610,1668)*(1-blend(f.s,1678,1725))
   const falls=blend(f.s,2020,2160)*(1-blend(f.s,2180,2350))
   water.gain.setTargetAtTime(.53*gate+1.16*falls,t,.14)
@@ -44,9 +73,20 @@ export function air(createContext=()=>new AudioContext()){
   near.gain.setTargetAtTime(clamp(1-f.gap/9)*1.28,t,.08)
   pan.pan.setTargetAtTime(pass*side+(1-pass)*clamp((L-R)*.19,-1,1),t,.07)
  }
- function note(hit=false){
+ function note(hit=false,f){
   if(!ctx)return
   const s=ctx.createOscillator(),a=ctx.createGain(),t=ctx.currentTime
+  if(hit&&f){
+   const onIce=f.s>900&&f.s<2050
+   const woods=f.s>2660&&f.s<3630
+   const burst=ctx.createBufferSource(),band=ctx.createBiquadFilter(),amp=ctx.createGain()
+   burst.buffer=buf;band.type='lowpass'
+   band.frequency.setValueAtTime(onIce?4900:woods?1600:2600,t)
+   band.frequency.exponentialRampToValueAtTime(135,t+.3)
+   amp.gain.setValueAtTime(.001,t);amp.gain.exponentialRampToValueAtTime(.28+.33*blend(f.speed,22,66),t+.012)
+   amp.gain.exponentialRampToValueAtTime(.001,t+.38)
+   burst.connect(band).connect(amp).connect(out);burst.start(t,.2,.4)
+  }
   s.type=hit?'triangle':'sine';s.frequency.value=hit?140:460
   s.frequency.exponentialRampToValueAtTime(hit?32:920,t+.19)
   a.gain.value=hit?.34:.054;a.gain.exponentialRampToValueAtTime(.001,t+.35)
@@ -65,16 +105,32 @@ export function air(createContext=()=>new AudioContext()){
    s.connect(b).connect(a).connect(out);s.start(at,delay+.35,len)
   }
  }
+ // Release the fast wind and pass-by whistle. Retain a low, slowly varying
+ // breeze and distant water, with a slight shift in pressure during turns.
+ function glide(elapsed,remaining,bank,station,t=ctx?.currentTime){
+  if(!ctx)return
+  for(const {level} of banks)level.gain.setTargetAtTime(0,t,.09)
+  nylon.gain.setTargetAtTime(.08*Math.abs(bank),t,.18)
+  flutter.gain.setTargetAtTime(0,t,.09)
+  iceHiss.gain.setTargetAtTime(0,t,.1)
+  const calm=blend(elapsed,.12,1.66)
+  const breath=Math.sin(.93*elapsed)
+  out.gain.setTargetAtTime((.46-.19*calm)*blend(remaining,0,.96),t,.14)
+  pressure.gain.setTargetAtTime(0,t,.09)
+  near.gain.setTargetAtTime(0,t,.18)
+  wind.frequency.setTargetAtTime(540-362*calm+21*breath+95*Math.abs(bank),t,.28)
+  water.gain.setTargetAtTime(station<2400?.29-.12*calm:.047,t,.42)
+ }
  function deploy(t=ctx?.currentTime){
   if(!ctx)return
   const src=ctx.createBufferSource(),sail=ctx.createBiquadFilter(),gain=ctx.createGain()
-  src.buffer=buf;sail.type='lowpass';sail.frequency.value=270
+  src.buffer=buf;sail.type='lowpass';sail.frequency.setValueAtTime(270,t)
   sail.frequency.exponentialRampToValueAtTime(2450,t+.34)
   sail.frequency.exponentialRampToValueAtTime(490,t+1.25)
   const volume=gain.gain
-  volume.value=.001
+  volume.setValueAtTime(.001,t)
   for(const [delay,a] of [[.22,.04],[.34,.55],[.49,.17],[.69,.34],[1.18,.09],[2.98,.001]])volume.exponentialRampToValueAtTime(a,t+delay)
-  src.connect(sail).connect(gain).connect(ctx.destination);src.start();src.stop(t+3)
+  src.connect(sail).connect(gain).connect(out);src.start(t);src.stop(t+3)
  }
- return {start,update,note,deploy,pushOff}
+ return {start,update,note,deploy,glide,pushOff}
 }

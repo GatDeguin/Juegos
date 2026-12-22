@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {Vector3,Euler} from 'three'
 import {dt,envelope,start,step,frame,retry,deployment,replaySample} from '../src/rasante/flight.mjs'
+import {finalTick} from '../src/rasante/parachute.mjs'
 import {controls} from './rasante-flight.mjs'
 
 const report=process.argv.includes('--report')
@@ -47,7 +48,7 @@ while(!f.done&&f.t<100)step(f,controls(f.s))
 assert(f.done&&!f.crashes)
 let prev=frame(f)
 assert.deepEqual(deployment(prev,0),prev)
-for(let i=1;i<=432;i++){
+for(let i=1;i<=finalTick;i++){
  const next=deployment(frame(f),i*dt)
  assert(next.y<prev.y&&next.s>prev.s&&next.speed<prev.speed)
  assert(Math.abs(next.pitch-prev.pitch)<.03)
@@ -59,4 +60,4 @@ assert.equal(replaySample([a,b],.25).x,a.x+.25)
 assert.equal(replaySample([a,b],1),b)
 assert.equal(replaySample([a,{...b,pass:a.pass+1}],.5),a)
 assert.equal(replaySample([a,{...b,reset:75}],.2),a)
-console.log('OK · despliegue 3,6 s y cámara lenta sin interpolar reinicios')
+console.log('OK · descenso de 8,1 s y cámara lenta sin interpolar reinicios')

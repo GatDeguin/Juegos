@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {createServer} from 'node:http'
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
-const out='qa/rasante/'
+const out=process.env.RASANTE_FRAMES||'qa/rasante/'
 fs.mkdirSync(out,{recursive:true})
 // Generated fixtures, never a recording of the player.
 const pics=['neutral','left','cam'].map(k=>'data:image/jpeg;base64,'+fs.readFileSync('tools/rasante-pose/'+k+'.jpg','base64'))

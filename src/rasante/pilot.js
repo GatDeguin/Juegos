@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {lightField} from './sunlight.js'
 import {attach} from './gear.js'
 import {support,membrane} from './stance.js'
 import {launchPose} from './exit.mjs'
@@ -123,8 +124,9 @@ function glove(root,pov){
  if(pov)g.scale.z=-1
  const {morphTargetInfluences:bend}=attach(g,'30_glove')
  g.grip=(t,load,roll,j)=>{
-  bend[0]=.17+.41*load+.12*sin(4.7*t+j)+.092*j*roll
-  bend[1]=.37+.32*load+.16*cos(3.4*t-j)-.08*j*roll
+  const inside=Math.max(0,j*roll),reach=Math.max(0,-j*roll)
+  bend[0]=T.MathUtils.clamp(.135+.54*load+.126*sin(3.8*t+j)+.35*inside-.15*reach,0,.96)
+  bend[1]=T.MathUtils.clamp(.25+.39*load+.16*cos(3.4*t-j)+.31*inside-.23*reach,0,.95)
  }
  return g
 }
@@ -177,7 +179,40 @@ function wing(root,j){
   pos.needsUpdate=true;geo.computeVertexNormals()
  }
 }
-export function makePilot(scene,cam,env){
+// Light the rig in world space. Keep the direct sun on the side facing the
+// light and a cooler grazing reflection where the walls screen the sun.
+function lightSuit(root,sunField){
+ const materials=new Set()
+ root.traverse(o=>{
+  if(!o.isMesh||o.material.transparent)return
+  o.castShadow=o.receiveShadow=true
+  if(o.material.isMeshStandardMaterial)materials.add(o.material)
+ })
+ if(!sunField)return
+ for(const m of materials){
+  const previous=m.onBeforeCompile,program=m.customProgramCacheKey()
+  m.customProgramCacheKey=()=>program+'-gorge'
+  m.onBeforeCompile=function(shader,renderer){
+   previous.call(this,shader,renderer)
+   shader.uniforms.sunField=sunField
+   shader.fragmentShader=lightField+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    {
+    vec3 rayToEye=normalize(vViewPosition);
+    vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
+    vec3 lightDir=normalize(mat3(viewMatrix)*vec3(-66.,65.,-36.));
+    float direct=insolation(point);
+    float key=max(0.,dot(normal,lightDir));
+    float suitRim=pow(1.-clamp(dot(normal,rayToEye),.0,1.),3.);
+    vec3 wrap=mix(vec3(.62,.72,.89),vec3(.96,.91,.845),direct);
+    outgoingLight*=wrap;
+    outgoingLight+=suitRim*(vec3(.055,.105,.17)*(1.-key)+vec3(.54,.272,.117)*direct*key);
+    }
+    #include <opaque_fragment>
+   `)
+  }
+ }
+}
+export function makePilot(scene,cam,env,sunField){
  const root=group(scene),body=group(root),helmet=group(body,0,.169,-.736)
  panels(body,gold,[[-.66,0,0,.09,.08],[-.53,0,.014,.213,.129],[-.4,0,.014,.254,.151],[-.21,0,0,.22,.138],[0,0,0,.165,.126],[.14,0,0,.185,.139],[.23,0,0,.12,.081]])
  // The collar sits between the shell and the shoulders. Run the load
@@ -252,14 +287,14 @@ export function makePilot(scene,cam,env){
  pack.rotation.x=.052
  attach(helmet,'10_shell')
  attach(helmet,'10_shell',visor)
- if(cam)root.traverse(part=>{if(part.isMesh&&!part.material.transparent){part.castShadow=true;part.receiveShadow=true}})
+ if(cam)lightSuit(root,sunField)
  return (f,mode,deploy=0)=>{
   const a=launchPose(f),fold=a?1-a.open:0
   root.visible=mode!=='pov'
   root.position.set(f.x,f.y,-f.s)
   root.rotation.set(a?.pitch??(f.pitch+incidence(f.tuck)),-f.yaw,-f.roll,'YXZ')
   helmet.position.y=.169-.224*fold
-  helmet.rotation.set(.14-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.24-.22*f.yaw+.083*(a?.breath||0),f.roll*.41)
+  helmet.rotation.set(.14-.046*f.tuck-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.39-.27*f.yaw+.083*(a?.breath||0),f.roll*.41)
   body.position.y=(a?.breath||0)*.006
   for(let k=0;k<2;k++)stance[k](f,a)
   adjustTail(a)
@@ -268,9 +303,11 @@ export function makePilot(scene,cam,env){
    const spread=armSweep(f.tuck)*(1-deploy)-.86*deploy
    const sweep=spread+fold*(1.39-.31*(a?.push||0)+.045*j-spread)
    const load=(1-fold)*(1-deploy)
+   const pressure=load*T.MathUtils.smoothstep(f.speed,33,67)
+   const trim=pressure*(j*.135*f.roll+.028*sin(4*f.t+1.4*j)+.017*sin(11*f.t-.7*j))
    const flex=load*(.019*sin(f.t*9+j*.4)+.032*sin(f.t*3.9+j)+j*.088*f.roll)
    arms[k].joint.rotation.y=-sweep
-   arms[k].hand.rotation.x=flex
+   arms[k].hand.rotation.x=flex+trim
    const tension=Math.max(fold,f.tuck,deploy)
    arms[k].hand.grip(f.t,tension,f.roll,j)
    wings[k](f.tuck,f.t,deploy,fold,sweep)
@@ -287,7 +324,9 @@ export function makePilot(scene,cam,env){
     const half=Math.tan(cam.fov*Math.PI/360)
     const bend=flex+.017*cos(f.t*6.3+j*1.1)
     a.position.set(-half*cam.aspect*.468-.39,-.41+j*f.roll*.245-.245*fold+.16*bend,-.109)
-    pov[k].hand.rotation.set(.26+flex,-.085+j*.07*f.roll,-.068+1.12*bend)
+    pov[k].hand.rotation.set(.25+flex+trim,-.085+j*.07*f.roll+.51*trim,-.068+1.12*bend+trim)
+    a.position.y+=.33*trim
+    a.position.z-=.09*trim
     a.rotation.order='YXZ';a.rotation.y=1.229+f.tuck*.23-.43*fold
     a.rotation.x=-.045+bend*.18
     a.rotation.z=.23+.1*j*f.roll
@@ -300,6 +339,25 @@ export function makePilot(scene,cam,env){
 export function equipment(scene){
  const canopy=group(scene),silk=gold.clone()
  silk.side=T.DoubleSide
+ // Backlit nylon is darker at the stitched ribs and along the trailing hem.
+ silk.defines={USE_UV:''}
+ silk.roughness=.53
+ silk.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float stitch=min(vUv.x,1.-vUv.x);
+   float width=max(.006,fwidth(vUv.x));
+   float rib=1.-smoothstep(.012,.018+.58*width,stitch);
+   float hem=1.-smoothstep(.0,.014+fwidth(vUv.y),abs(.5-vUv.y));
+   float ripple=sin(23.*vUv.x+sin(38.*vUv.y)*1.7);
+   float crease=sin(39.*vUv.x-27.*vUv.y+.79*ripple);
+   float cell=smoothstep(.02,.36,stitch);
+   float fabric=1.+(.052*crease+.042*ripple)*(1.-cell*.62);
+   vec3 nylon=outgoingLight*vec3(.84,.69,.54)*fabric;
+   nylon+=vec3(.21,.098,.013)*cell;
+   outgoingLight=nylon*(1.-.46*rib-.28*hem);
+   #include <opaque_fragment>
+  `)
+ }
  const span=8.5,lines=[],tape=carbon.clone()
  tape.side=T.DoubleSide
  // Ram-air cells share the arched span. A rounded leading edge joins the
@@ -338,8 +396,40 @@ export function equipment(scene){
   }
  }
  batch(canopy)
- const webbing=new T.BufferGeometry().setFromPoints(lines)
- const cords=new T.LineSegments(webbing,new T.LineBasicMaterial({color:0xffead4,transparent:true,opacity:.68}))
+ // Screen coverage of a narrow cord, with a smooth edge even below one pixel.
+ const webbing=new T.InstancedBufferGeometry()
+ const data=new T.InstancedInterleavedBuffer(new Float32Array(lines.length*3),6)
+ webbing.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,0,1,0,1,-1,0,1,1,0],3))
+ webbing.setIndex([0,1,2,2,1,3])
+ webbing.setAttribute('fromPoint',new T.InterleavedBufferAttribute(data,3,0))
+ webbing.setAttribute('toPoint',new T.InterleavedBufferAttribute(data,3,3))
+ webbing.instanceCount=lines.length/2
+ const viewport=new T.Vector4()
+ const cords=new T.Mesh(webbing,new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:{viewport:{value:viewport}},
+  vertexShader:`
+   attribute vec3 fromPoint,toPoint;
+   uniform vec4 viewport;
+   varying float axis,shade;
+   void main(){
+    vec4 a=projectionMatrix*modelViewMatrix*vec4(fromPoint,1.);
+    vec4 b=projectionMatrix*modelViewMatrix*vec4(toPoint,1.);
+    vec2 d=(a.xy/max(a.w,.001)-b.xy/max(b.w,.001))*viewport.zw;
+    vec2 across=vec2(-d.y,d.x)/max(.001,length(d));
+    vec4 p=mix(a,b,position.x);
+    p.xy+=across*(2.65*position.y*p.w)/viewport.zw;
+    axis=position.y;
+    shade=clamp(8./max(.1,p.w),.32,.75);
+    gl_Position=p;
+   }`,
+  fragmentShader:`varying float axis,shade;
+   void main(){
+    gl_FragColor=vec4(.86,.684,.46,shade*exp(-4.6*axis*axis));
+    #include <colorspace_fragment>
+   }`
+ }))
+ cords.onBeforeRender=renderer=>renderer.getCurrentViewport(viewport)
+ const points=new T.BufferAttribute(data.array,3)
  cords.frustumCulled=false
  scene.add(cords)
  const harness=new T.Euler(),anchor=V(),end=V(),joint=V()
@@ -360,7 +450,7 @@ export function equipment(scene){
   box(limb,trim,0,.59,-.012,.123,.139,.063,.027)
   batch(limb)
  }
- return (f,a,pov,q)=>{
+ return (f,a,pov,q,brake=0)=>{
   boots.visible=!!a&&pov&&a.t<-.18
   if(boots.visible){
    boots.position.set(0,-.217,1.96+Math.max(0,a.t+.55)**2*3)
@@ -380,10 +470,9 @@ export function equipment(scene){
    const trail=.59*sin(PI*q)-.12*(1-q)
    canopy.position.set(f.x,f.y,-f.s+trail)
    canopy.scale.set(.02+.98*q,lift,.044+.956*q)
-   canopy.rotation.x=.15*(1-q);canopy.rotation.z=-f.roll*.8
+   canopy.rotation.set(.15*(1-q)+.157*brake,-f.yaw*q,-f.roll*.8,'YXZ')
    cords.position.set(f.x,f.y,-f.s)
    harness.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
-   const points=webbing.attributes.position
    for(let i=0;i<lines.length;i+=4){
     anchor.set(lines[i].x,.141,-.41).applyEuler(harness)
     end.copy(lines[i+3]).multiply(canopy.scale).applyQuaternion(canopy.quaternion)
@@ -394,7 +483,7 @@ export function equipment(scene){
     for(let k=1;k<=2;k++)points.setXYZ(i+k,joint.x,joint.y,joint.z)
     points.setXYZ(i+3,end.x,end.y,end.z)
    }
-   points.needsUpdate=true
+   data.needsUpdate=true
   }
  }
 }

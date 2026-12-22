@@ -1,4 +1,11 @@
 import * as T from 'three'
+import {bakeSun,lightField} from './sunlight.js'
+import {skylight} from './skylight.mjs'
+import {massif,cutFace} from './crag.js'
+import rockStone from './face-stone.webp'
+import rockSlopes from './face-detail.webp'
+import {iceBridge,underside} from './icebridge.mjs'
+import {crystal as iceOptics} from './crystal.js'
 import {schist} from './schist.js'
 import {fractureMap} from './fractures.js'
 import {promontory} from './ledge.js'
@@ -7,19 +14,38 @@ import {horizon} from './horizon.js'
 import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
-import {path,grade,wall,floor,valley,arch,archZ,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
+import {path,grade,wall,rockZone,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
 import {V} from './pilot.js'
+import firnImg from './serac.webp'
 import iceImg from './blueice.webp'
 import cliffImg from './cliff.webp'
+import summitImg from './fitz-roy.jpg'
 import skyImg from './summit.webp'
 import treeImg from './leaf.webp'
 const {PI,sin,cos,abs}=Math
 export async function textures(){
  const loader=new T.TextureLoader()
- return Promise.all([iceImg,cliffImg,skyImg,treeImg].map(async src=>{
+ return Promise.all([iceImg,cliffImg,skyImg,treeImg,rockStone,rockSlopes,summitImg,firnImg].map(async (src,index)=>{
   const map=await loader.loadAsync(src)
+  if(src===firnImg){
+   map.wrapS=map.wrapT=T.MirroredRepeatWrapping
+   map.anisotropy=2
+   return map
+  }
+  if(src===summitImg){
+   map.colorSpace=T.SRGBColorSpace
+   return map
+  }
+  if(index>=4){
+   map.wrapS=map.wrapT=T.RepeatWrapping
+   map.anisotropy=2
+   return map
+  }
   map.wrapS=map.wrapT=T.MirroredRepeatWrapping
-  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+  map.colorSpace=T.SRGBColorSpace
+  // The ice shader already integrates projected gradients and two sublayers.
+  // Reserve four-way anisotropy for cliff faces, foliage and the skyline.
+  map.anisotropy=src===iceImg?1:4
   return map
  }))
 }
@@ -40,7 +66,8 @@ function place(scene,geometry,material,x=0,y=0,z=0){
  mesh.position.set(x,y,z);scene.add(mesh);return mesh
 }
 function canyon(scene,maps,flow,anchors,cracks){
- const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow,false,cracks),bed=stone(cliff,false,flow,true)
+ const [ice,cliff]=maps,rock=massif(maps[4],maps[5],flow.sun),glacier=stone(ice,true,flow,false,cracks),bed=stone(cliff,false,flow,true)
+ const floorIce=stone(ice,true,flow,true,cracks)
  const random=rng()
  const pieces=[]
  const add=(start,end,geo,mat)=>{
@@ -94,6 +121,7 @@ function canyon(scene,maps,flow,anchors,cracks){
      const r=clamp(.61+crag*.76+.48*grit+.003*height,.24,1.11)
      g=[granite,base+height+face*(crag*6+grit*3),-s,s*.04+.012*granite,(height+base)*.043+.029*granite,r,1.08*r,1.21*r]
      if(s>=0&&s<78&&h>=9&&h<=43&&abs(granite)>12)anchors.push(g.slice(0,3))
+     if(!blue)g[0]=cutFace(g[0],g[1],s,h,d)
      if(exit===1)return g
     }
     // Open fractures in the high seracs and gullies in the scree. Relief
@@ -113,13 +141,69 @@ function canyon(scene,maps,flow,anchors,cracks){
       +(.09*flake+.23*joint+.15*split)*reach
     const rim=blend(h,16,84)*reach
     const horn=8*slab+5*crack+1.4*flake-7*split
-    const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085+gully)
+    // Preserve the ice/rock perimeter on sector boundaries. Extend groups
+    // of vertical slabs through the old continuous snow shelf.
+    const zone=rockZone(s,j)
+    const strength=zone*blend(abs(y),3.5,7)
+    const rib=field(s*.029+.006*y,j*13+.0026*y)
+    const bare=blend(rib,.44,.78)
+    const talus=(rough+crest*117+Math.max(h-4,0)*.085+gully)
+    const face=talus*(.025+.35*bare)+incision*(1.2*joint+1.54*split)
+    // In wide valleys the old altitude contour repeated like scallops.
+    // Break into dipping blocks outside the contact belt. Both sides of
+    // every chunk use the same world-space cuts and the same border.
+    const belt=wall(s,j,y,b)
+    const dip=s+.33*y+43*j+4.8*field(s*.041+j,.018*y)
+    const seam=field(dip*.056,.016*y+21*j)
+    const shelf=field(dip*.024,.043*y)
+    const band=field(.04*s+j,3.71*j)
+    const outside=zone*blend(abs(b[j]),11,18)*blend(abs(y),3.5+6*band,10+12*band)
+    const cleave=.23+3.3*blend(seam,.38,.53)+1.9*seam+1.2*shelf+1.18*flake+1.45*joint
+    const block=b[j]+d*(cleave+Math.max(y-3,0)*(.035+.24*shelf)+Math.max(0,y)*blend(s,2880,3610)*1.7)
+    const x=lerp(belt,block,outside)+d*lerp(talus,face,strength)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
     const shadow=clamp(.56-(.39*split+.29*joint)*incision-.17*joint*reach+.21*(slab-.5)*reach+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
     const warp=.11*sin(.14*s+.13*h)+.053*cos(.34*s-.18*h)
     const t=blue?s*.031+sin(h*.064)*.24+warp*.53:s*.044+y*.009+warp
     const snow=iceTop*blend(y,11,25)
     const coords=[x,height+ridge+rim*(horn*2.73+13*step-6*joint),-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    if(blue){
+     // Perpendicular tensile cracks split the upper lip into upright slabs.
+     // Taper to the same border vertices as the rock, also on the far side.
+     const span=blend(s,900,924)*(1-blend(s,2026,2050))*
+       (j?1-blend(s,1526,1550)+blend(s,1850,1926):1)
+     const high=blend(h,2,16),low=blend(-h,2,14)
+     const station=s+37*j+.105*y+.64*sin(.09*s+.064*y)
+     const joint=field(station*.118,13*j+.006*height)
+     const plate=field(station*.054,.013*height+41*j)
+     const facet=field(station*.29,.073*height)
+     const slit=1-blend(abs(joint-.53),.018,.138)
+     const tier=blend(plate,.41,.54)
+     const back=(1.5*facet+6.5*slit+2.8*joint+3.4*tier)*blend(abs(h),2,23)
+     const lip=blend(h,17,75)
+     const open=span*(high+low)
+     const cliff=wall(s,j,clamp(y,-4,4),b)+d*(back+.019*profile+lip*2.7+crest*18+.08*gully)
+     coords[0]=lerp(x,cliff,span*blend(abs(h),2,6))
+     const peak=6+14*plate+9*tier-12*slit+4*facet
+     coords[1]=lerp(coords[1],path(s)+y+lip*peak+high*(facet-.5)*3,span*high)
+     coords[3]=lerp(t,.035*s+.007*coords[1]+.005*coords[0],span)
+     coords[4]=lerp(coords[4],.031*coords[1]+.013*coords[0]-.004*s,span)
+     coords[5]*=1-open*(.41*slit+.17*tier)
+    }
+    if(zone>0){
+     const column=blend(h,5,35)*(1-blend(h,90,192))*(1-bare)
+     coords[1]+=zone*(column*(34+44*slab)+blend(h,9,45)*(crack-.5)*22)
+     coords[0]=lerp(x,cutFace(x,coords[1],s,y,d),zone*(.18+.54*bare))
+    }
+    // Vary the spacing of the outcrops above the flight envelope. Leave
+    // every transition to the glacier and the accessible belt untouched.
+    if(zone>0&&Math.abs(y)>5){
+     const weight=zone*blend(abs(y),5,29)
+     const split=field((s+18*field(s*.035,h*.013))*.043,j*17+.009*height)
+     const ledge=blend(split,.34,.43)*field(s*.081,.063*height)
+     coords[0]+=d*weight*(2+11*split+6*ledge)
+     coords[1]+=weight*blend(h,7,45)*(23*ledge+12*split-21)
+    }
     return g?coords.map((c,i)=>lerp(c,g[i],exit)):coords
    })
    add(s0,s1,geo,blue?glacier:rock)
@@ -132,9 +216,23 @@ function canyon(scene,maps,flow,anchors,cracks){
    const rock=field(x*.056,s*.04)+.46*field(x*.21,s*.13)
    const scree=apron*apron*(21+31*rock)+gorge*blend(abs(x),15,51)*(rock-.6)*8
    const l=(.19+random()*.25)*(1-.57*apron)
-   return [x,floor(Math.max(s,0),x,b)+scree-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
+   // The alpine snow gathers at the foot of the cliffs, never on the playable centre line.
+   const snow=blend(s,188,316)*(1-blend(s,818,850))
+   const flank=1-blend(d,0,Math.min(16,.41*(b[1]-b[0])))
+   const bank=snow*flank*flank*blend(b[2],7,38)*(3.9+6.1*rock)
+   let light=lerp(l,.31*(1-flank*.78),snow)
+   if(s>=850&&s<2050){
+    const edge=1-blend(d,0,Math.min(14,.36*(b[1]-b[0])))
+    light=(.29+.044*rock)*(1-.91*edge*edge)
+    for(const [z,cx,r] of needles)if(Math.abs(z-s)<75){
+     const stone=Math.hypot(x-cx,z-s)/r
+     const cast=Math.hypot(x-cx-1.93*r,z-s-.91*r)/r
+     light*=(.11+.89*blend(stone,1,2.35))*(.44+.56*blend(cast,.43,1.87))
+    }
+   }
+   return [x,floor(Math.max(s,0),x,b)+scree+bank-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47), .87*light,1.2*light,1.55*light]
   })
-  add(s0,s1,geo,s0>=850&&s0<2050?glacier:bed)
+  add(s0,s1,geo,s0>=850&&s0<2050?floorIce:bed)
  }
  function wave(s,j){return sin(s*.11+4*j)*.54+.21*cos(s*.7)+sin(s*.038+j)*.73}
  for(const [s,x,r,H] of needles){
@@ -146,70 +244,44 @@ function canyon(scene,maps,flow,anchors,cracks){
    const crag=field(sin(a)*4+h*.083,cos(a)*4+s*.17)
    const strata=field(sin(a)*9+h*.17,cos(a)*9+s*.41)
    const profile=widthAt(r,H,h)*(1-.058*crag+.025*cos(a*9))
-   const w=profile*(1+summit*(.63*crag+.24*strata-.36))
-   const y=h-(1-blend(h,H-7,H))*summit*(.88*crag+strata*.61)
+   // Generate a continuous angular field across the seam. Erosion and
+   // slanted fracture planes create a split crown and a scree apron.
+   const tilt=a+.006*s
+   const rib=field(3.1*sin(tilt)+.031*h,3.1*cos(tilt)+s*.09)
+   const shear=blend(rib,.31,.46)
+   const skirt=blend(-h,4,Math.min(19,valley(s)[2]))
+   const crest=blend(h,3.2,H*.65)
+   const spall=blend(strata,.33,.5)*blend(crag,.17,.78)
+   const w=profile*(1+summit*(.52*crag+.27*strata-.35)+crest*(.47*shear+.29*spall-.26)
+    +skirt*(.18+.51*rib+.37*spall))
+   const y=h-crest*(1-blend(h,H-5,H))*(.88*crag+strata*.61+H*.26*(1-shear)+.65*spall)
    const l=.39+v*.37+.29*crag+.29*strata
-   return [x+w*sin(a)+summit*r*.45,path(s)+y,-s+w*cos(a)-summit*1.73,u*2,v*4,l,l*1.03,l*1.1]
+   return [x+w*sin(a)+summit*r*(.13+.55*sin(s)),path(s)+y,-s+w*cos(a)-summit*(1.35+1.9*cos(s*.37)),u*2,v*4,l,l*1.03,l*1.1]
   })
   const m=add(s-10,s+10,g,s>=900&&s<1500?glacier:rock);m.castShadow=true
  }
- // Shape a continuous fluted arch around the same swept centreline used for collision.
- const n=arch.length-1
- const sample=t=>{
-  const i=Math.min(n-1,Math.floor(clamp(t,0,n))),f=clamp(t-i)
-  const [x,h,r]=arch[i].map((p,j)=>lerp(p,arch[i+1][j],f))
-  const foot=blend(t,n-1,n)
-  return [V(x,path(eye)+h-63*foot,-archZ(x,h)),r+6*foot]
- }
- const geo=surface(104,n*16,(u,v,i,k)=>{
-  const t=v*n,[o,r]=sample(t)
-  const tangent=sample(t+.44)[0].sub(sample(t-.44)[0]).normalize()
-  const side=tangent.clone().cross(V(0,0,1)).normalize(),cross=tangent.clone().cross(side)
-  const a=2*PI*u
-  const k1=field(3*cos(a)+.8*t,3*sin(a)+t*.91)
-  const k2=field(11*cos(a)-t*2,11*sin(a)+t*3)
-  const above=blend(o.y-path(eye),3,14)
-  const rad=r*(.997+(.018+above*.19)*(k1-.5)+(.012+.10*above)*(k2-.5)+above*.042*sin(21*a+2*t))
-  o.addScaledVector(side,cos(a)*rad).addScaledVector(cross,sin(a)*rad)
-  const l=.29+.44*k1+.44*k2+.21*above-.18*(1-cos(a))*.5
-  return [...o.toArray(),u*1.5,t*.255,l,l*1.25,l*1.32]
- })
- // The U wrap splits the UV vertices. Share normals across that join.
- const normals=geo.attributes.normal
- for(let first=0;first<normals.count;first+=105){
-  const last=first+104
-  const normal=V().fromBufferAttribute(normals,first).add(V().fromBufferAttribute(normals,last)).normalize()
-  for(const k of [first,last])normals.setXYZ(k,normal.x,normal.y,normal.z)
- }
+ const archSurface=iceBridge(field)
+ const geo=new T.BufferGeometry()
+ for(const [name,array,n] of [['position',archSurface.p,3],['color',archSurface.rgb,3],['uv',archSurface.uv,2]])
+  geo.setAttribute(name,new T.Float32BufferAttribute(array,n))
+ geo.setIndex(archSurface.ix);geo.computeVertexNormals()
  const crystal=stone(ice,true,flow,false,cracks)
- add(1640,1710,geo,crystal)
- // Broken roof of the ice shelf, high above both playable passages. Each
- // column wraps front to back, leaving the inner arch as the collision edge.
- const overhang=x=>blend(x,-13,7)*(1-blend(x,23,34))
- const shelf=surface(238,68,(u,v)=>{
-  const x=-77+u*122,angle=2*PI*v
-  const broad=field(x*.061,11),cut=field(x*.23,33),chip=field(x*.83,13)
-  const crest=5+14*broad+6*cut+3*chip+8*overhang(x)
-  const over=overhang(x)
-  const lip=9.2+5.6*over+3.6*cut+2.2*chip
-  const size=(.5-.5*cos(angle))**.82
-  const y=lip+size*crest
-  const crack=field(x*.29+y*.028,y*.094)
-  const fold=field(x*.072+y*.012,y*.05)
-  const z=(4.6+4.5*fold+2.7*cut+1.5*crack)*sin(angle)+2.5*crack+2.1*broad-1.7
-  const shade=.46+.37*cut+.25*crack+.23*size
-  return [x+.08*y+1.5*fold-.67,path(eye)+y,-eye+z,
-    x*.039+y*.011,y*.04-z*.028,shade,shade*1.14,shade*1.17]
- })
- add(1657,1700,shelf,crystal)
+ // A closed shell never needs to shade the far wall through the near one.
+ crystal.side=T.FrontSide
+ const bridge=add(1654,1707,geo,crystal)
+ // Expose only the live shader controls to the deterministic test harness.
+ if(location.search.includes('qa=1')){
+  bridge.userData.ice=flow.ice.opticalIce.value
+  bridge.userData.light=flow.ice.fieldLight.value
+ }
  // Short frozen rivulets under the shelf. Batch the spikes as a single mesh.
  const tips=[],tint=[],coord=[],indices=[]
  const frozen=rng(125)
  for(let k=0;k<164;k++){
   const x=frozen()*81-47
-  const y=16.7+5.2*overhang(x)+frozen()*1.3
+  const y=underside(x,field)+4.5+frozen()
   const r=.07+.41*frozen()**3,z=1+frozen()*2.2
-  const len=5.2+5.3*frozen()**2+.83*r
+  const len=Math.min(y-5,5.8+5.3*frozen()**2+.83*r)
   const base=tips.length/3
   for(let row=0;row<3;row++)for(let side=0;side<6;side++){
    const a=side*PI/3,rad=r*(1-row*.49)*(.88+.24*frozen())
@@ -223,7 +295,18 @@ function canyon(scene,maps,flow,anchors,cracks){
  const curtains=new T.BufferGeometry()
  for(const [key,data,n] of [['position',tips,3],['uv',coord,2],['color',tint,3]])curtains.setAttribute(key,new T.Float32BufferAttribute(data,n))
  curtains.setIndex(indices);curtains.computeVertexNormals()
- add(1668,1690,curtains,crystal)
+ add(1668,1690,curtains,glacier)
+ skylight(pieces)
+ flow.sun.value=bakeSun(pieces)
+ // Soften direct and diffuse light where glacial ice meets the darker bed.
+ for(const {m} of pieces)if(m.material.defines?.GLACIER&&!m.material.defines.ICEBED){
+  const {position,color}=m.geometry.attributes
+  for(let k=0;k<position.count;k++){
+   const height=position.getY(k)-floor(-position.getZ(k),position.getX(k))
+   const reach=blend(height,-.8,11)
+   color.setXYZ(k,color.getX(k)*reach,color.getY(k)*reach,color.getZ(k)*reach)
+  }
+ }
  return (f,reverse)=>{
   for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-(reverse?285:64)
  }
@@ -238,17 +321,34 @@ function water(scene,ice,cracks){
   refl.visible=f.s>1710&&f.s<2055
  }
 }
-function forestLayer(scene,map){
+function forestLayer(scene,map,flow){
  const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.5,transparent:true,forceSinglePass:true})
  material.onBeforeCompile=shader=>{
-  shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+  Object.assign(shader.uniforms,{sunField:flow.sun,clock:flow.clock})
+  shader.vertexShader=lightField+'uniform float clock; varying vec2 canopyLight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   vec3 root=instanceMatrix[3].xyz;
+   if(abs(root.z-cameraPosition.z)>245.){
+    gl_Position=vec4(2.,2.,2.,1.);
+    return;
+   }
+   float crown=uv.y*uv.y;
+   transformed.z+=.012*crown*sin(clock*1.18+.48*root.z+uv.x);
    #include <project_vertex>
-   if(-mvPosition.z>247.)gl_Position=vec4(2.,2.,2.,1.);
+   vec3 tip=(instanceMatrix*vec4(transformed,1.)).xyz;
+   canopyLight=vec2(insolation(tip),sin(.336*root.z+.52*root.x));
   `)
-  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+  shader.fragmentShader='varying vec2 canopyLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float top=smoothstep(.18,.94,vMapUv.y+.31*(.5-vMapUv.x));
+   float lit=(.19+.81*canopyLight.x)*(.11+.89*top);
+   vec3 leaf=outgoingLight;
+   float copper=smoothstep(-.67,.83,canopyLight.y);
+   leaf.g+=leaf.r*(.025+.15*copper);
+   leaf.b+=leaf.r*.035;
+   vec3 cold=vec3(.006,.013,.024)+leaf*vec3(.31,.38,.47)*(.39+.78*top);
+   outgoingLight=cold+leaf*vec3(1.47,1.3,.84)*lit;
+   #include <opaque_fragment>
+  `).replace('#include <fog_fragment>',`
    #include <fog_fragment>
-   float lit=smoothstep(.0,.81,vMapUv.y+.29*(.5-vMapUv.x));
-   gl_FragColor.rgb*=mix(vec3(.35,.46,.61),vec3(1.08,1.,.91),lit);
    gl_FragColor.a*=1.-smoothstep(108.,220.,vFogDepth);
   `)
  }
@@ -261,28 +361,38 @@ function forestLayer(scene,map){
   else h+=Math.abs(x-b[j])*(.18+rand()*.15)
   trees.push([s,x,4+rand()*8,h])
  }
- const obj=new T.InstancedMesh(new T.PlaneGeometry(1,1),material,trees.length*2)
+ // Round the crown and splay the higher branches in depth. A third,
+ // inclined layer fills in the canopy on steep approaches from above.
+ const geo=new T.PlaneGeometry(1,1,3,2),v=geo.attributes.position
+ for(let n=0;n<v.count;n++){
+  const u=v.getX(n),h=v.getY(n)+.5
+  v.setZ(n,h*(.16-1.02*u*u)+.027*Math.sin(17*u+5*h))
+ }
+ const obj=new T.InstancedMesh(geo,material,trees.length*3)
  const p=new T.Object3D()
  trees.forEach(([s,x,l,y],i)=>{
-  p.position.set(x,y+l*.5,-s)
-  const tint=new T.Color().setHSL(.034+rand()*.105,.53,.37+rand()*.45)
-  p.scale.set(l*.96,l,1)
-  for(let k=0;k<2;k++){
-   p.rotation.y=rand()*.53+k*1.57
-   p.updateMatrix();obj.setMatrixAt(i*2+k,p.matrix);obj.setColorAt(i*2+k,tint)
+  const tint=new T.Color().setHSL(.043+rand()*.116,.44,.32+rand()*.39)
+  const width=l*(.69+.35*rand()),angle=rand()*Math.PI
+  for(let k=0;k<3;k++){
+   const top=k===2
+   p.position.set(x,y+l*(top?.69:.49),-s)
+   p.scale.set(width*(top?.82:1),l*(top?.64:1),l)
+   p.rotation.set(top?-1.09:rand()*.19-.095,angle+k*1.55,.11*(rand()-.5),'YXZ')
+   p.updateMatrix();obj.setMatrixAt(i*3+k,p.matrix);obj.setColorAt(i*3+k,tint)
   }
  })
  obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
 }
-export function terrain(scene,maps){
+export function terrain(scene,maps,sun){
  const distant=horizon(scene,maps),anchors=[]
- const flow={value:V(),clock:{value:0},stone:{value:schist()}},cracks=fractureMap()
- const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3])
+ const flow={value:V(),sun,directScreen:{value:false},clock:{value:0},stone:{value:schist()},ice:iceOptics(maps[2],maps[7])},cracks=fractureMap()
+ const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3],flow)
  const ledge=promontory(scene,maps[1],anchors)
- return (f,cam,motion)=>{
+ return (f,cam,motion,directScreen)=>{
+  flow.directScreen.value=directScreen
   const v=motion?f.speed/78:0
   flow.clock.value=f.t
   flow.value.set(v*Math.tan(f.yaw),v*Math.tan(f.pitch),-v)
-  ledge(f);distant(f,cam);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
+  ledge(f);distant(f,cam,directScreen);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
  }
 }

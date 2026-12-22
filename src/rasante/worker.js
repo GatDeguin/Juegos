@@ -20,7 +20,7 @@ self.onmessage=async({data:{base,pack,image,time,direct}})=>{
       postMessage({ready:true});return
     }
     const p=detector.detectForVideo(image,time)
-    postMessage({points:p.landmarks[0]?.slice(0,17),time})
+    postMessage({points:p.landmarks[0]?.slice(0,21),time})
   }catch(e){postMessage(direct?{retryBitmap:true}:{error:String(e)})}
   finally{image?.close()}
 }

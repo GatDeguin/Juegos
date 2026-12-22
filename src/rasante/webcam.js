@@ -83,6 +83,15 @@ export function tracker(onError){
    ctx.strokeStyle='#05121e';ctx.stroke()
   })
   const a=Math.round((control.angle||0)*180/Math.PI)
+  const phase=document.body.dataset.state
+  if(phase==='pull'){
+   tip.textContent=control.contact===null?'MANO AL HOMBRO':'MANTENÉ'
+   return
+  }
+  if(phase==='canopy'){
+   tip.textContent=Math.abs(control.turn)<.08?'CENTRO':a>0?'DERECHA':'IZQUIERDA'
+   return
+  }
   tip.textContent=control.stage<3?control.hint.toUpperCase():control.dive>.32?'PICADA':
    !assist&&!control.open?'ABRÍ ALAS':Math.abs(control.turn)<.08?'CENTRO':Math.abs(a)+'° '+(a>0?'DER':'IZQ')
  }

@@ -41,9 +41,24 @@ export function valley(s){
  const p=stations[a],q=stations[b],t=blend(s,p[0],q[0])
  return [lerp(p[1],q[1],t),lerp(p[2],q[2],t),lerp(p[3],q[3],t)]
 }
+// Fractured sections are eased to zero at every transition to ice. Broad
+// recesses use the same world coordinates in collision checks and the mesh.
+export function rockZone(s,j){
+ return blend(s,142,336)*(1-blend(s,839,900))
+  +j*blend(s,1550,1587)*(1-blend(s,1718,1750))
+  +blend(s,2050,2101)*(1-blend(s,3450,3630))
+}
 export function wall(s,j,h,bounds=valley(s)){
- const d=j?1:-1,w=bounds[j]
- return w+d*(Math.max(h-3,0)*(.24+.16*sin(s*.019))+.84*sin(.124*s+h*.12+j*3)
+ const d=j?1:-1,w=bounds[j],active=rockZone(s,j)*blend(abs(w),10,21)
+ let erosion=0
+ if(active){
+  const a=s+j*51.9+h*.24
+  const dip=.12*h+.052*s
+  const face=sin(.232*a+.31*sin(.92*dip))+.64*sin(.44*a+.091*h)+.43*sin(.74*a-.124*h)
+  const joint=sin(.42*a+dip)+.3*cos(.82*a)
+  erosion=active*(3.9*blend(face,-1.1,.91)+1.03*blend(joint,-.59,.48)+.65*(1-abs(sin(.82*a-.13*h))))
+ }
+ return w+d*(erosion+Math.max(h-3,0)*(.24+.16*sin(s*.019))+.84*sin(.124*s+h*.12+j*3)
    +.66*sin(s*.237-h*.19)+.25*cos(s*.53+h*.36)+1.4*cos(s*.063+j)+Math.max(0,h)*blend(s,2880,3610)*1.7)
 }
 export function floor(s,x,b=valley(s)){
@@ -59,12 +74,18 @@ export const widthAt=(r,H,h)=>r*clamp(1-h/H,0,2)**.56
 export const arch=[[-17,-75,8],[-16,-27,8],[-14,-8,6.6],[-13,1,5.7],[-11,7,5.4],
  [-7,12,5.7],[0,16,5],[6,17,5],[11,14,5.5],[16,9,6],[20,1,7],[22,-25,10]].map(([x,y,r])=>[x+13,y,r])
 export const archZ=(x,y)=>eye+sin(y*.12+x*.19)*2
-function archGap(x,h,s){
+// The ice mesh and continuous collision queries sample the same segments.
+// Precompute each oblique axis instead of rebuilding it for every probe.
+const bones=arch.slice(1).map(([u,v,w],i)=>{
+ const [a,b,c]=arch[i],z=archZ(a,b),dx=u-a,dy=v-b,dz=archZ(u,v)-z
+ return {a,b,c,w,z,dx,dy,dz,n:dx*dx+dy*dy+dz*dz}
+})
+export function archGap(x,h,s){
  let closest=100
- for(let i=1;i<arch.length;i++){
-  const [a,b,c]=arch[i-1],[u,v,w]=arch[i],z=archZ(a,b),dx=u-a,dy=v-b,dz=archZ(u,v)-z
-  const t=clamp(((x-a)*dx+(h-b)*dy+(s-z)*dz)/(dx*dx+dy*dy+dz*dz))
-  closest=Math.min(closest,hypot(x-a-dx*t,h-b-dy*t,s-z-dz*t)-lerp(c,w,t))
+ for(const {a,b,c,w,z,dx,dy,dz,n} of bones){
+  const t=clamp(((x-a)*dx+(h-b)*dy+(s-z)*dz)/n)
+  const u=x-a-dx*t,v=h-b-dy*t,d=s-z-dz*t
+  closest=Math.min(closest,sqrt(u*u+v*v+d*d)-lerp(c,w,t))
  }
  return closest
 }
@@ -191,7 +212,7 @@ export function step(f,{turn=0,dive=0}){
  for(const s of routes[f.id].steps)if(f.s>=s)f.checkpoint=s
  if(f.s>=routes[f.id].end)f.done=true
 }
-// Use an analytic drag curve for the non-playable canopy phase. Preserve the
+// The opening impulse is separate from brake steering. Preserve the
 // velocity at release. The risers load first, then the pilot swings underneath.
 export function deployment(f,t){
  const load=blend(t,.06,1.46),swing=Math.max(0,t-.72)

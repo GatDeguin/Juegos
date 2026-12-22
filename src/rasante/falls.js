@@ -45,13 +45,17 @@ export function waterfalls(scene,tex,time){
      float streak=texture2D(tex,vec2(7.1*u,.19*clock)).g;
      float spray=texture2D(tex,vec2(2.4*u+.24*run,.94*clock)).r;
      float filaments=.31*run+.45*froth+.41*streak+.42*spray;
-     float edge=1.-smoothstep(.19,.5,abs(tc.x-.5)+.18*fold-.12*run);
+     float ribbon=.55+.23*sin(62.*u+4.*fold)+.22*cos(37.*u-6.*t+2.*streak);
+     float edge=1.-smoothstep(.11,.49,abs(tc.x-.5)+.24*fold-.17*run+.072*ribbon);
      float fade=edge*smoothstep(.0,.093,t)*(1.-smoothstep(.59,.995,t));
-     float strands=smoothstep(.085,.63,filaments+.15*edge);
+     float strands=smoothstep(.15,.8,filaments*(.57+.43*ribbon)+.14*edge);
      vec3 cold=mix(vec3(.24,.49,.55),vec3(.83,.92,.99),smoothstep(.04,.49,filaments));
      float back=smoothstep(.08,.8,tc.x+.23*run);
-     vec3 tint=mix(cold,vec3(1.,.89,.74),.58*back*strands);
-     gl_FragColor=vec4(tint,fade*(.086+.79*strands)*(1.-smoothstep(126.,282.,depth)));
+     vec3 tint=mix(cold,vec3(1.,.87,.69),.42*back*strands)*(.37+.63*strands);
+     // The continuous sheet breaks into spray in the last few metres.
+     // Let the particles take over before the camera intersects the plane.
+     fade*=smoothstep(.15,10.5,depth);
+     gl_FragColor=vec4(tint,fade*(.10+.69*strands)*(1.-smoothstep(126.,282.,depth)));
     }`
   }))
   sheet.frustumCulled=false;sheet.renderOrder=2;root.add(sheet)
@@ -79,7 +83,7 @@ export function waterfalls(scene,tex,time){
      float radius=mix(.021+.082*r,.48+2.32*wind,cloud);
      float size=760.*radius/max(1.,z);
      opacity=smoothstep(.01,.19,t)*(1.-smoothstep(.61,.97,t))*smoothstep(1.,7.,z)*(1.-smoothstep(98.,253.,z));
-     opacity*=mix(.86*min(1.,size),.14,cloud);
+     opacity*=mix(.86*min(1.,size),.091,cloud);
      warm=clamp(position.x*.85+.2*sin(position.y*51.),0.,1.);
      gl_PointSize=clamp(size,1.,130.);
      gl_Position=projectionMatrix*eye;

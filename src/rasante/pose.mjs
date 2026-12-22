@@ -13,20 +13,41 @@ export function measure(points,aspect=16/9){
   return side*((o.x-points[i].x)*aspect*dx+(points[i].y-o.y)*dy)/(w*w)
  }
  const wrist=ok(15)&&ok(16)?Math.atan2(points[16].y-points[15].y,(points[15].x-points[16].x)*aspect):angle
- return {angle,wrist,left:extent(-1,15),right:extent(1,16)}
+ // All distances are in shoulder widths in the unmirrored video plane.
+ const near=(i,r)=>ok(i)&&[a,b].some(s=>Math.hypot((points[i].x-s.x)*aspect,points[i].y-s.y)<w*r)
+ const pull=near(15,.39)||near(16,.39)||near(19,.24)||near(20,.24)
+ let head=null
+ if(ok(0)&&ok(2)&&ok(5)){
+  const nose=points[0],l=points[2],r=points[5],cx=(a.x+b.x)*.5,cy=(a.y+b.y)*.5
+  const eyeX=(l.x+r.x)*.5,eyeY=(l.y+r.y)*.5,span=Math.hypot((l.x-r.x)*aspect,l.y-r.y)
+  const x=(cx-eyeX)*aspect,y=cy-eyeY
+  // Project onto shoulder axes to remove body roll. Turning the head
+  // changes nose relative to eyes even when the torso stays still.
+  if(span>.04*w&&span<.56*w&&y>0)head={
+   x:.71*(x*dx-y*dy)/(w*w)+.29*(.5-eyeX)*aspect/w,
+   y:.82*(y*dx+x*dy)/(w*w)+.18*(.5-eyeY)/w,
+   depth:span/w,yaw:((eyeX-nose.x)*aspect*dx-(eyeY-nose.y)*dy)/(w*w),
+   pitch:(eyeY-nose.y)/w
+  }
+ }
+ return {angle,wrist,left:extent(-1,15),right:extent(1,16),head,pull}
 }
 // A single bad reading at the end of a hold must not set the gain for the flight.
 function median(samples){
  const sorted=[...samples].sort((a,b)=>a-b)
  return sorted[Math.floor(sorted.length/2)]
 }
+const headAxes=[['x',.255,.015],['y',.19,.014],['depth',.081,.009],['yaw',.098,.008],['pitch',.076,.008]]
 export class Wings {
  constructor(){
   this.stage=0;this.hold=0;this.zero=0;this.L=.95;this.R=.95;this.range=[.32,.32]
   this.turn=0;this.dive=0;this.time=-Infinity;this.open=false
+  this.noise={}
+  this.contact=null;this.origin=null;this.head={x:0,y:0,depth:0,yaw:0,pitch:0}
   this.lastTarget=0;this.folding=false;this.samples=[];this.hint='Buscando hombros'
  }
  feed(m,now,assist=false){
+  if(!m?.pull||this.stage<3||now-this.time>190)this.contact=null
   if(!m){
    this.hold=0;this.open=false;this.folding=false;this.lastTarget=0
    this.hint='Mostrá los dos hombros';return
@@ -51,6 +72,16 @@ export class Wings {
    if(this.hold>=(k===0?.84:.46)){
     if(k===0){
      this.zero=median(this.samples.map(x=>x.angle))
+     const faces=this.samples.map(x=>x.head).filter(Boolean)
+     if(faces.length>=4){
+      this.origin=Object.fromEntries(Object.keys(this.head).map(k=>[k,median(faces.map(q=>q[k]))]))
+      // A robust jitter estimate per axis avoids overreacting to one
+      // occluded eye without masking a deliberate turn of the head.
+      for(const [k,scale,dead] of headAxes){
+       const mad=median(faces.map(q=>Math.abs(q[k]-this.origin[k])))
+       this.noise[k]=clamp(3.2*mad,dead,.18*scale)
+      }
+     }
      if(!assist){
       this.L=median(this.samples.map(x=>x.left));this.R=median(this.samples.map(x=>x.right))
      }
@@ -62,6 +93,13 @@ export class Wings {
     this.hint=this.stage===1?'Bajá el izquierdo':'Bajá el derecho'
    }
    return
+  }
+  if(m.pull&&this.contact===null)this.contact=now
+  if(!this.origin&&m.head)this.origin={...m.head}
+  for(const [k,scale,dead] of headAxes){
+   const amount=m.head?m.head[k]-this.origin[k]:0
+   const desired=Math.sign(amount)*clamp((Math.abs(amount)-(this.noise[k]??dead))/scale)
+   this.head[k]=approach(this.head[k],desired,Math.abs(desired-this.head[k])>.33?15:9,dt)
   }
   this.open=assist||arms&&m.left/this.L>.57&&m.right/this.R>.57
   const range=this.range[a<0?0:1],dead=Math.min(.051,range*.32)
@@ -82,7 +120,11 @@ export class Wings {
  }
  take(now){
   const age=now-this.time
-  return {turn:age>240?0:this.turn,dive:age>180?0:this.dive,lost:age>650,
+  const fresh=age<=190&&this.contact!==null
+  const fade=clamp(1-(age-135)/185)
+  const gaze=Object.fromEntries(headAxes.map(([k])=>[k,this.head[k]*fade]))
+  return {gaze,pull:fresh?clamp((this.time-this.contact)/125):0,since:fresh?this.contact:null,
+   turn:age>240?0:this.turn,dive:age>180?0:this.dive,lost:age>650,
    ready:age<=200&&this.stage===3&&Math.abs(this.turn)<.15&&this.open}
  }
 }

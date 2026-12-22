@@ -1,14 +1,15 @@
 import * as T from 'three'
+import {sunMist} from './sunlight.js'
 
 // Resolve a short virtual shutter from camera-space velocity and scene depth.
 // No history textures: orbit, replays, camera cuts and seeking stay deterministic.
-export function flightLens(engine){
+export function flightLens(engine,sunField){
  const gl=engine.getContext()
  const hdr=engine.extensions.has('EXT_color_buffer_float')
  if(!hdr)return null
  const msaa=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)
  const size=new T.Vector2(),velocity=new T.Vector3(),optics=new T.Vector4()
- let target,glow,buffer
+ let target,glow,buffer,mist
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={image:{value:null},distanceMap:{value:null},pixel:{value:new T.Vector2()},
   velocity:{value:velocity},optics:{value:optics}}
@@ -50,11 +51,13 @@ export function flightLens(engine){
     gl_FragColor=vec4(c,1.);
    }`
  })
+ const shafts=sunMist({sunField,eyeToWorld:{value:null},distanceMap:uniforms.distanceMap,optics:uniforms.optics},vertexShader)
  uniforms.bloom={value:null}
+ uniforms.mist={value:null}
  const resolve=new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:`
-   uniform sampler2D image,distanceMap,bloom;
+   uniform sampler2D image,distanceMap,bloom,mist;
    uniform vec2 pixel;
    uniform vec3 velocity;
    uniform vec4 optics;
@@ -103,6 +106,10 @@ export function flightLens(engine){
      rgb=mix(rgb,sum/7.,.83);
     }
     rgb*=contact(z);
+    vec4 shaft=texture2D(mist,tc);
+    float hz=min(136.,z);
+    float edge=abs(hz-shaft.w)/max(3.,hz);
+    rgb+=shaft.rgb*(1.-smoothstep(.04,.43,edge))*smoothstep(2.,7.,hz);
     vec3 scatter=halo(vec2(2.,1.))+halo(vec2(-1.,2.))+halo(vec2(-2.,-1.))+halo(vec2(1.,-2.));
     vec3 broad=texture2D(bloom,tc).rgb;
     rgb+=scatter*vec3(.009,.008,.007)+broad*vec3(.27,.205,.168);
@@ -111,7 +118,11 @@ export function flightLens(engine){
     rgb=max(vec3(0.),rgb-.0015);
     vec3 mapped=rgb*(1.06+1.04*rgb)/(1.+.65*rgb+.93*rgb*rgb);
     float lum=brightness(mapped);
-    vec3 col=mix(vec3(lum),mapped,.90);
+    // A luminance curve keeps saturated blues intact in the toe. Roll off
+    // warm highlights together so ice and clouds retain their colour.
+    float toe=smoothstep(.01,.34,lum);
+    mapped*=.77+.31*toe-.084*smoothstep(.38,.95,lum);
+    vec3 col=mix(vec3(brightness(mapped)),mapped,.96);
     col*=mix(vec3(.97,.996,1.036),vec3(1.05,1.,.957),smoothstep(.08,.68,lum));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
@@ -123,8 +134,8 @@ export function flightLens(engine){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),resolve)
  scene.add(quad)
  function release(){
-  target?.dispose();glow?.dispose();buffer?.dispose()
-  target=glow=buffer=source.value=uniforms.bloom.value=null
+  target?.dispose();glow?.dispose();buffer?.dispose();mist?.dispose()
+  target=glow=buffer=mist=source.value=uniforms.bloom.value=uniforms.mist.value=null
   uniforms.image.value=uniforms.distanceMap.value=null
  }
  function resize(enabled){
@@ -137,6 +148,8 @@ export function flightLens(engine){
   release()
   glow=new T.WebGLRenderTarget(Math.ceil(size.x/6),Math.ceil(size.y/6),{type:T.HalfFloatType,depthBuffer:false})
   buffer=glow.clone()
+  mist=new T.WebGLRenderTarget(Math.ceil(size.x/3),Math.ceil(size.y/3),{type:T.HalfFloatType,depthBuffer:false})
+  uniforms.mist.value=mist.texture
   uniforms.bloom.value=glow.texture
   target=new T.WebGLRenderTarget(size.x,size.y,{type:T.HalfFloatType,
    samples:msaa?.includes(2)?2:0,depthTexture:new T.DepthTexture(size.x,size.y)})
@@ -146,10 +159,15 @@ export function flightLens(engine){
  function render(world,cam,f,shutter){
   const c=Math.cos(f.pitch)
   velocity.set(c*Math.sin(f.yaw),Math.sin(f.pitch),-c*Math.cos(f.yaw))
-  velocity.transformDirection(cam.matrixWorldInverse).multiplyScalar(shutter?f.speed/168:0)
+  // A short daylight shutter retains small joints in the rock when the
+  // camera skims a wall. The projected blur still scales with depth and speed.
+  velocity.transformDirection(cam.matrixWorldInverse).multiplyScalar(shutter?f.speed/460:0)
   optics.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5],cam.near,cam.far)
   try{
    engine.setRenderTarget(target);engine.render(world,cam)
+   shafts.uniforms.eyeToWorld.value=cam.matrixWorld
+   quad.material=shafts
+   engine.setRenderTarget(mist);engine.render(scene,camera)
    quad.material=bright
    engine.setRenderTarget(glow);engine.render(scene,camera)
    quad.material=blur

@@ -3,7 +3,7 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-const out='qa/rasante/rsi2/'
+const out=process.env.RASANTE_FRAMES||'qa/rasante/rsi2/'
 fs.mkdirSync(out,{recursive:true})
 const b=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 const failures=[]
@@ -36,7 +36,18 @@ try{
   assert.equal(await p.evaluate(()=>__flight.current.f.crashes),0)
   await shot(name)
  }
- await phase('canopy');await phase('finish');await shot('marcas')
+ await phase('pull');await shot('apertura')
+ await p.keyboard.press('Space');await phase('canopy')
+ await p.keyboard.down('ArrowRight')
+ await p.waitForFunction(()=>__flight.current.sail.ticks>=217)
+ await shot('paracaidas');await p.keyboard.up('ArrowRight')
+ await p.waitForFunction(()=>__flight.current.sail.ticks>=750)
+ assert(await p.evaluate(()=>__flight.current.state==='canopy'&&document.querySelector('#ui').hidden&&document.querySelector('main').matches(':empty')))
+ await shot('panorama')
+ await phase('finish')
+ await p.evaluate(()=>Promise.all(document.querySelector('main').getAnimations().map(a=>a.finished)))
+ await shot('marcas')
+ assert(await p.evaluate(()=>__flight.current.sail.x>2))
  const result=await p.evaluate(()=>[__flight.current.f.t,document.querySelector('.summary').innerText,localStorage.getItem('rasante-distance-valley')])
  console.log(result);assert(+result[2]>100)
  for(const [width,height] of [[390,844],[844,390],[1280,720]]){

@@ -116,7 +116,7 @@ try{
   await p.context().setOffline(true)
   await p.addInitScript(()=>{window.requested=0;navigator.mediaDevices.getUserMedia=async()=>{window.requested++;throw new DOMException('denied','NotAllowedError')}})
   const click=k=>p.click('[data-do="'+k+'"]',{timeout:6000})
-  const phase=s=>p.waitForFunction(s=>__flight.current.state===s,s,{timeout:10000})
+  const phase=s=>p.waitForFunction(s=>__flight.current.state===s,s,{timeout:s==='finish'?20000:10000})
   const shot=async name=>p.screenshot({path:out+name+'.jpg',quality:94})
   await p.goto(pathToFileURL(file).href+'?qa=1')
   await p.evaluate(()=>document.fonts.ready)
@@ -167,8 +167,11 @@ try{
    if(f.s<3996||f.crashes)throw Error('No completó la bajada')
    g.fly()
   })
-  await phase('canopy');await phase('finish')
-  if(!i)await shot('resultado')
+  await phase('pull');await click('openChute');await phase('canopy');await phase('finish')
+  if(!i){
+   await p.evaluate(()=>Promise.all(document.querySelector('main').getAnimations().map(a=>a.finished)))
+   await shot('resultado')
+  }
   await click('replay');await phase('replay')
   await click('play');await click('rate');await click('mode')
   await p.locator('#seek').fill('1200')

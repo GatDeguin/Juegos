@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {glacialLake} from './lake.js'
+import {noise} from './range.js'
+import {massifSky} from './fitz.js'
 import {ranges} from './range.js'
 import {path,blend,rng} from './flight.mjs'
 
@@ -6,7 +9,8 @@ import {path,blend,rng} from './flight.mjs'
 // separate world geometry. Beyond them, depth from 22 to 39 km separates
 // granite, foothills and sky. Compress only the projected depth so that
 // the camera retains centimetre precision at the lip of the jump.
-export function horizon(scene,[ice,rock,sky,leaf]){
+export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
+ massifSky(scene,summit)
  const ridges=ranges(scene,rock)
  const lake={value:0},time={value:0}
  const shell=new T.SphereGeometry(1,256,128)
@@ -46,6 +50,13 @@ export function horizon(scene,[ice,rock,sky,leaf]){
     v-=lake*.185*smoothstep(.035,.32,-e);
     v=max(v,.13)+min(0.,v-.13)/(1.+9.*max(0.,.13-v));
     vec3 peaks=texture2D(sky,clamp(vec2(u,v),.003,.997)).rgb;
+    // Keep the sunset and distant valley but clear the painted summit
+    // behind the independently projected granite ridge.
+    float strip=smoothstep(.387,.462,u)*(1.-smoothstep(.717,.799,u));
+    float high=smoothstep(.45,.63,v);
+    vec2 cloudUV=vec2(.129+.665*(u-.337)+.028*(v-.5),clamp(.728+.87*(v-.713),.03,.986));
+    vec3 distanceSky=texture2D(sky,cloudUV).rgb;
+    peaks=mix(peaks,distanceSky,strip*high);
     vec2 behind=vec2(.317+.158*sin(2.*yaw),clamp(.66+e*.81,.004,.99));
     vec3 north=texture2D(sky,behind).rgb*vec3(.8,.89,1.);
     float seam=smoothstep(-.28,-.17,u)*(1.-smoothstep(.88,.997,u));
@@ -56,6 +67,14 @@ export function horizon(scene,[ice,rock,sky,leaf]){
     col=mix(col,vec3(.045,.136,.224),a);
     vec3 zenith=mix(vec3(.12,.265,.51),vec3(.019,.066,.177),smoothstep(.27,1.43,e));
     col=mix(col,zenith,smoothstep(.88,1.,v));
+    // The sunset sits behind the near ridges. Only light passing through
+    // luminous cloud gaps reaches the HDR bloom and the reflected sky.
+    vec3 sun=normalize(vec3(-.77,.064,-.67));
+    float angle=length(d-sun);
+    float gap=smoothstep(.33,.76,col.r)*smoothstep(.16,.59,col.g);
+    float aureole=.42*exp(-angle*9.)+1.19*exp(-angle*42.);
+    float disc=1.-smoothstep(.008,.014,angle);
+    col+=vec3(1.,.65,.238)*(aureole+3.7*disc)*gap;
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`
@@ -66,36 +85,7 @@ export function horizon(scene,[ice,rock,sky,leaf]){
  const basin=new T.Group()
  scene.add(basin)
  const level=path(4000)-139
- const surface=new T.Mesh(new T.PlaneGeometry(2400,1850),new T.ShaderMaterial({
-  uniforms:{noiseMap:{value:ice},time},
-  vertexShader:`varying vec3 world;
-  void main(){world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
-  fragmentShader:`
-   uniform sampler2D noiseMap;
-   uniform float time;
-   varying vec3 world;
-   void main(){
-    vec3 v=normalize(world-cameraPosition);
-    vec2 uv=world.xz;
-    float n=texture2D(noiseMap,uv*.003+vec2(.023*time,0.)).g;
-    float ripples=texture2D(noiseMap,uv*vec2(.024,.115)-vec2(.006,.065)*time).r;
-    float chop=texture2D(noiseMap,uv*vec2(.013,.042)+vec2(.016,.029)*time).g;
-    float broad=smoothstep(.058,.55,n+.25*chop);
-    float glint=exp(-42.*pow(abs(v.x+.58+.13*chop),2.));
-    float dusk=smoothstep(.04,.85,-v.y);
-    float r=-world.z*.014+sign(world.x)*3.;
-    float shore=246.+sin(r*.55)*112.+sin(r*1.39)*41.+sin(r*3.1)*18.+sin(r*9.)*6.;
-    float coastal=smoothstep(-30.,80.,shore+12.-abs(world.x)+n*13.);
-    vec3 color=mix(vec3(.027,.149,.219),vec3(.006,.085,.14),dusk);
-    color+=vec3(.008,.06,.04)*broad+vec3(.25,.27,.25)*ripples;
-    color+=vec3(1.,.59,.24)*glint*(.12+chop*.62+3.1*smoothstep(.15,.42,ripples));
-    float dist=length(cameraPosition-world);
-    color*=mix(vec3(.31,.45,.58),vec3(1.),coastal);
-    color+=vec3(.024,.051,.112)*(1.-coastal);
-    gl_FragColor=vec4(color,1.-smoothstep(385.,854.,dist));
-    #include <colorspace_fragment>
-   }`,transparent:true,depthWrite:true
- }))
+ const surface=glacialLake(ice,sky,time)
  surface.position.set(0,level,-4440);surface.rotation.x=-Math.PI/2
  surface.renderOrder=-4;basin.add(surface)
  // Low cloud banks have their own depth so their silhouettes move against
@@ -138,6 +128,11 @@ export function horizon(scene,[ice,rock,sky,leaf]){
    diffuseColor.rgb*=.19+2.65*strata+.86*scree;
    diffuseColor.rgb+=vec3(.23,.038,.004)*wooded*smoothstep(.036,.32,strata.g+.44*scree.b);
   `).replace('#include <opaque_fragment>',`
+   float bankY=shorePoint.y-(${level.toFixed(2)});
+   float gravel=1.-smoothstep(.45,3.75,bankY+.89*strata.g);
+   vec3 screeBed=mix(vec3(.025,.028,.035),vec3(.32,.224,.138),smoothstep(.03,.35,strata.g+.52*scree.r));
+   vec3 bankLight=screeBed*(.21+.91*smoothstep(.01,1.48,bankY))+.054*vec3(.49,.71,.91)*(1.-smoothstep(.1,.54,bankY));
+   outgoingLight=mix(outgoingLight,bankLight,gravel*.93);
    float dist=length(vViewPosition);
    vec3 alpenglow=mix(vec3(.215,.254,.354),vec3(1.,.435,.158),pow(max(0.,-normalize(shorePoint-cameraPosition).x),2.));
    outgoingLight=mix(outgoingLight,alpenglow,.59*smoothstep(127.,655.,dist));
@@ -149,7 +144,7 @@ export function horizon(scene,[ice,rock,sky,leaf]){
  // bank, so there is real parallax during deployment, even on a side approach.
  const trees=[],tree=new T.Object3D()
  function bank(sign,islet=0){
-  const w=islet?32:88,h=islet?54:340
+  const w=islet?58:88,h=islet?76:340
   const geo=new T.PlaneGeometry(1,1,w,h),p=geo.attributes.position,uv=geo.attributes.uv,tint=[]
   for(let i=0;i<p.count;i++){
    const u=p.getX(i)+.5,t=.5-p.getY(i)
@@ -159,13 +154,14 @@ export function horizon(scene,[ice,rock,sky,leaf]){
    const x=islet?sign*119+(u-.5)*100:sign*(shore+u*730)
    const folded=Math.sin(x*.052+r*2)+.48*Math.sin(x*.13-r*6)+.29*Math.cos(x*.27+r*10)
    const hill=72+45*Math.sin(r*.36)+21*Math.sin(2*r)+13*folded
-   const y=islet?10-105*((u-.5)**2+(t-.5)**2)+2*folded:Math.pow(u,.76)*(126+hill*1.07)+6*folded-17
+   const outcrop=noise(x*.036,s*.044)+.46*noise(x*.112,s*.075)
+   const y=islet?11-98*((u-.5+.114*Math.sin(t*8))**2+(t-.5)**2)+3.24*folded+15*(outcrop-.71)-6*(1-blend(Math.min(t,u,1-u,1-t),0,.12)):Math.pow(u,.76)*(126+hill*1.07)+6*folded-17
    const snow=blend(y+folded*22,168,274)
    const k=.64+random()*.7
    tint.push(k*(.079+snow*1.42),k*(.082+snow*1.53),k*(.126+snow*1.62))
    p.setXYZ(i,x,level+Math.max(0,y)*(.92+.08*random())+Math.min(0,y),-s)
-   if(y>.2&&y<76&&s>3660&&s<4790&&random()<.68){
-    trees.push([x,level+y*.9-.48,-s,(islet?2:6)+random()*(islet?4:10)])
+   if(y>2.85+2.7*outcrop&&y<76&&s>3660&&s<4790&&random()<(islet?.53:.68)){
+    trees.push([x,level+y*.9-.48,-s,(islet?1.5:4)+random()*(islet?4.1:12)*(.52+.76*outcrop)])
    }
    uv.setXY(i,(x+.94*y)/36,(s+.38*y)/33)
   }
@@ -186,15 +182,16 @@ export function horizon(scene,[ice,rock,sky,leaf]){
  foliage.renderOrder=-2
  trees.forEach(([x,y,z,h],i)=>{
   tree.position.set(x,y+h*.43,z)
-  tree.scale.set(h*1.39,h,1);tree.rotation.y=random()*1.2-.6
+  tree.scale.set(h*(.82+.59*random()),h,1);tree.rotation.y=random()*1.2-.6
   tree.updateMatrix();foliage.setMatrixAt(i,tree.matrix)
-  foliage.setColorAt(i,new T.Color().setHSL(.056+random()*.08,.63,.24+random()*.36))
+  foliage.setColorAt(i,new T.Color().setHSL(.027+random()*.147,.53,.18+random()*.43))
  })
  basin.add(foliage)
- return (f,cam)=>{
+ return (f,cam,lite)=>{
   ridges(f,cam)
   dome.position.copy(cam.position);lake.value=blend(f.s,2750,4000)
   time.value=f.t
   basin.visible=f.s>3000
+  surface.userData.planar=!lite&&basin.visible
  }
 }
