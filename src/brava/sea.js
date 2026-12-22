@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {radiance,illumination} from './radiance.js'
+import {bubbles} from './aeration.js'
 import {windSlopes} from './wind.js'
 import {poseMatrix} from './planing.mjs'
 import {crest,reef,facePoint,boardMotion,wakeAt} from './break.mjs'
@@ -8,7 +10,7 @@ import {shape,floor,toe,contact,smooth} from './surf.mjs'
 
 const skyFn=`
 uniform sampler2D sky;
-uniform float storm;
+${radiance}
 vec3 skyline(vec3 d){
  float az=atan(d.x,-d.z);
  vec2 uv=vec2(.538+.61*az,.121+1.525*asin(clamp(d.y,-.999,.999)));
@@ -160,6 +162,7 @@ varying vec3 faceNormal;
 varying vec4 trail;
 uniform sampler2D foam;
 uniform sampler2D windField;
+uniform sampler2D fizz;
 uniform sampler2D field;
 uniform float time;
 uniform vec4 trace;
@@ -193,7 +196,8 @@ void main(){
  vec3 N=normalize(faceNormal);
  if(dot(N,eye)<0.)N=-N;
  vec3 tangent=normalize(cross(vec3(.001,.0,1.),N));
- float chop=.226+.071*outside+.215*lip+.12*storm;
+ // The thin capillary texture moves through the larger ridges.
+ float chop=.224+.091*outside+.188*lip+.12*storm;
  vec2 d=vec2(u.x*.82+.022*time,u.y*1.22-.20*time);
  vec3 rill=texture2D(field,d+warp*.052).rgb-.5;
  vec3 swelllets=texture2D(field,d*vec2(2.37,1.66)+noise.xy*.05).rgb-.5;
@@ -226,7 +230,10 @@ void main(){
  vec3 swept=normalize(faceNormal)*sign(dot(faceNormal,eye));
  vec3 shear=swept+tangent*(.104*current.y+.021*rill.y)
            +vec3(.0,.0,.15*current.x+.106*filament.x+.068*vein.y);
- N=normalize(mix(N,shear,.45*clearFace)+curtain*(.13*jets+.16*noise));
+ vec2 skinUV=vec2(1.14*u.x-.29*time,.43*(u.y-flow))+.071*current+.017*warp;
+ vec2 skin=texture2D(windField,skinUV).zw-.5;
+ N=normalize(mix(N,shear,.39*clearFace)+curtain*(.13*jets+.16*noise)+
+           (tangent*skin.x+vec3(.0,.0,skin.y))*(.056+.115*rise+.046*outside));
  vec3 reflected=reflect(-eye,N);
  vec3 sunDir=normalize(vec3(-.28,.022,-1.));
  float sun=sat(dot(reflected,sunDir));
@@ -385,13 +392,13 @@ void main(){
    vec2 hull=outline(local.z);
    float edge=abs(local.x)-hull.x;
    float gap=hull.y-local.y;
-   float wet=board.z*(1.-smoothstep(.028,.107,gap));
+   float wet=board.z*(1.-smoothstep(.028,.107,gap))*(1.-smoothstep(1.18,1.54,abs(wp.z)));
    float load=sat(.37+sign(local.x)*rail.y+.46*board.w);
    float width=.049+.074*load+.104*board.w+.19*abs(noise.b)+.063*max(.0,local.z);
    float railFoam=1.-smoothstep(.01,width,abs(edge+noise.g*.093));
    railFoam*=smoothstep(-1.,-.26,local.z)*(1.-smoothstep(.89,1.28,local.z));
    froth+=wet*railFoam*(.15+1.12*bubble+.48*load+.45*board.w);
-   froth+=wet*smoothstep(.49,.94,local.z)*(1.-smoothstep(.03,.17,abs(edge)))*(.4+.76*bubble+.8*board.w);
+   froth+=wet*smoothstep(.49,.94,local.z)*(1.-smoothstep(1.,1.22,local.z))*(1.-smoothstep(.03,.17,abs(edge)))*(.4+.76*bubble+.8*board.w);
    shadow=(1.-smoothstep(-.08,.21,edge))*(1.-smoothstep(.92,1.16,abs(local.z)));
    shadow*=1.-smoothstep(.023,.36,abs(gap));
  }
@@ -462,6 +469,35 @@ void main(){
  water=mix(water,mix(water,vec3(.76,.86,1.)*dot(water,vec3(.23,.64,.13)),.38),storm);
  // Soft shoulder before the 8-bit display buffer. Retain colour in the thin
  // backlit sheet instead of clipping all the green and blue detail to white.
+ if(hdr){
+   // Keep the depth of the base under the translucent band. White spray
+   // inherits the cool shadow of the rolling lip, with a warm fringe at the exit.
+   float ceiling=arch*(.59+.41*rise)*(1.-.64*scatter);
+   float thick=clearFace*(1.-.87*thin);
+   float shaftMask=pow(sat(.32+.66*penetration+.29*current.x+.15*filament.x),3.);
+   // Only gas-rich pockets light up. The two scales travel with different
+   // layers of the sheet, the finer one accelerating over the falling lip.
+   vec2 bubbleFlow=vec2(.84*u.x+.13*time,.46*(u.y-flow))+.14*current+.014*warp;
+   vec3 gas=texture2D(fizz,bubbleFlow).rgb;
+   vec3 fines=texture2D(fizz,bubbleFlow*2.51+vec2(-.06,.23)*time+.09*vein).rgb;
+   float oxygen=sat(.29*rise+1.19*froth+.42*curtain+.58*beach)*smoothstep(.03,.64,.38+noise.g+current.x);
+   float facing=pow(sat(dot(reflected,normalize(vec3(-.47,.27,-1.)))),11.);
+   vec3 salt=vec3(.31,.72,.75)*(.12*gas.g+.086*fines.g)
+       +vec3(1.,.92,.74)*(.46*gas.b+.25*fines.b)*(.22+.44*scatter+.48*penetration);
+   water*=1.-oxygen*(.59*gas.r+.43*fines.r);
+   water+=salt*oxygen;
+   float shimmer=pow(sat(.45+skin.y+.53*micro.x),5.)*rise;
+   water+=vec3(.52,.72,.77)*shimmer*(.086+.79*facing+.14*thickness);
+   vec3 tint=mix(vec3(1.),vec3(.46,.74,.84),ceiling);
+   vec3 radiance=linearLight(min(water,vec3(2.85)))*tint;
+   radiance*=1.-.38*thick-.18*arch;
+   radiance+=vec3(.011,.106,.076)*shaftMask*thick*(.26+sheetDepth);
+   radiance+=vec3(.17,.36,.32)*shimmer*pow(sat(fres+.25),2.);
+   radiance+=vec3(.15,.25,.27)*facing*clearFace*(.09+.5*strand);
+   radiance+=vec3(.5,.234,.052)*pow(scatter,3.)*crestEdge*foamShadows*(1.-storm);
+   gl_FragColor=vec4(radiance,1.);
+   return;
+ }
  vec3 peak=max(water-.72,vec3(0.));
  water=min(water,vec3(.72))+.28*(1.-exp(-peak/.28));
  gl_FragColor=vec4(water,1.);
@@ -489,10 +525,10 @@ function makeField(){
   tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.needsUpdate=true
   return tex
 }
-export function ocean(scene,mirror,key){
+export function ocean(scene,mirror,key,lighting=illumination()){
  const loader=new T.TextureLoader(),sky=loader.load(skyUrl),foam=loader.load(foamUrl)
  foam.wrapS=foam.wrapT=T.RepeatWrapping;foam.anisotropy=2
- const uniforms={storm:{value:0},sky:{value:sky},foam:{value:foam},windField:{value:windSlopes()},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
+ const uniforms={...lighting,sky:{value:sky},foam:{value:foam},fizz:{value:bubbles()},windField:{value:windSlopes()},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
  uniforms.boardSpace={value:new T.Matrix4()}
  uniforms.sunDepth={value:null}
  uniforms.lightSpace={value:key.shadow.matrix}
@@ -508,6 +544,10 @@ export function ocean(scene,mirror,key){
    void main(){
      vec3 dir=normalize(ray);
      vec3 color=skyline(dir);
+     // Wind-combed spray at the horizon softens the far water contact.
+     float bank=exp(-abs(dir.y)*68.);
+     float haze=texture2D(field,dir.xy*vec2(1.39,9.2)-vec2(.011*time,.0)).g;
+     color=mix(color,mix(vec3(1.,.64,.38),vec3(.72,.79,.86),storm),bank*(.12+.24*haze));
      if(dir.y<0.){
        float depth=-dir.y;
        vec2 p=dir.xz*(cameraPosition.y+.52)/max(depth,.007);
@@ -516,6 +556,14 @@ export function ocean(scene,mirror,key){
        vec3 farWater=mix(vec3(.025,.16,.22),vec3(.23,.47,.50),.45*rip+.34*wind);
        farWater+=vec3(.48,.30,.18)*smoothstep(.58,.88,.72*rip+.28*wind);
        color=mix(color,farWater,smoothstep(.009,.07,depth));
+     }
+     if(hdr){
+       vec3 offset=dir-solar;
+       float d2=dot(offset,offset);
+       float disk=1.-smoothstep(.000060,.000113,d2);
+       float glow=exp(-d2*480.);
+       color=linearLight(color);
+       color+=mix(vec3(1.,.608,.227),vec3(.22,.26,.28),storm)*(8.6*disk+.42*glow);
      }
      gl_FragColor=vec4(color,1.);
    }`
@@ -551,7 +599,6 @@ export function ocean(scene,mirror,key){
    poseMatrix(s,uniforms.boardSpace.value).invert()
    uniforms.time.value=s.t;uniforms.board.value.set(s.x,s.heading,1-smooth(.012,.165,s.air),s.splash)
    uniforms.rail.value.set(boardMotion(s).yaw,s.lean)
-   uniforms.storm.value=+!!s.wind
    uniforms.trace.value.set(hand.x,hand.y,hand.z,+s.touch)
    const t=s.t
    for(let k=0;k<nz;k++){
@@ -606,6 +653,8 @@ export function ocean(scene,mirror,key){
    uniforms.distanceAlong.value=s.d
    profile.needsUpdate=true
  }
+ draw.sky=sky
+ draw.slopes=uniforms.windField.value
  draw.foam=foam
  draw.field=uniforms.field.value
  return draw

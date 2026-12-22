@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {shutter} from './exposure.js'
 import {gulls} from './gulls.js'
+import {illumination} from './radiance.js'
 import {lens} from './lens.js'
 import {reflection} from './reflection.js'
 import {ocean} from './sea.js'
@@ -20,8 +21,15 @@ export function view(canvas){
  const edge=new T.DirectionalLight(0xe1faff,1.25);edge.position.set(3,6,3)
  scene.add(light,key,edge)
  const mirror=reflection(renderer,scene,rig,[light,key,edge])
- const water=ocean(scene,mirror,key),mist=spray(scene,water.foam,water.field)
- rig.traverse(obj=>{if(obj.isMesh)obj.castShadow=obj.receiveShadow=true})
+ const lighting=illumination()
+ const water=ocean(scene,mirror,key,lighting),mist=spray(scene,water.foam,water.field,lighting)
+ const coast={storm:lighting.storm,enclosure:lighting.enclosure,horizonMap:{value:water.sky},
+   caustics:{value:water.slopes},driftUV:{value:new T.Vector2()}}
+ rig.traverse(obj=>{
+   if(!obj.isMesh)return
+   obj.castShadow=obj.receiveShadow=true
+   for(const m of [].concat(obj.material))m.userData.coast=coast
+ })
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  key.castShadow=true
@@ -31,8 +39,8 @@ export function view(canvas){
  key.shadow.bias=-.00038
  key.shadow.normalBias=.007
  scene.add(key.target)
- const finish=lens(renderer),flight=gulls(scene)
- const sun=new T.Vector3(-3,2.47,-6)
+ const finish=lens(renderer,lighting),flight=gulls(scene)
+ const sun=new T.Vector3(-2.4,1.43,-7.4)
  let scale=1,expose
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
@@ -51,6 +59,9 @@ export function view(canvas){
    const c=tube(s.t)
    const second=smooth(15,19,s.t)*(1-smooth(25,29,s.t))*c
    const final=smooth(28,33,s.t)*c
+   lighting.enclosure.value=c
+   coast.driftUV.value.set(.14*s.t,-s.d+.65*s.t)
+   lighting.storm.value=+!!s.wind
    const trace=contact(s)
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace)
    flight(s);water(s,trace);mist(s,pov,canvas,trace)
@@ -94,16 +105,18 @@ export function view(canvas){
    camera.updateProjectionMatrix()
    light.color.setHex(s.wind?0xabcce4:0xffeee0)
    key.color.setHex(s.wind?0xd2ecff:0xffc88d)
-   light.intensity=1.44-.49*c;key.intensity=(4.35-2.61*c)*(s.wind?.66:1)
-   edge.intensity=1.16-.35*c
+   light.intensity=1.26-.53*c
+   key.intensity=(5.56-2.51*c)*(s.wind?.48:1)
+   edge.position.set(3.6,3.3,-1.97)
+   edge.color.setHex(s.wind?0xa4dbf8:0x8ce7fa)
+   edge.intensity=1.67+.21*c
    key.target.position.set(s.x,surface+s.air+.61,0)
    key.position.copy(key.target.position).add(sun)
    // Reuse the same shadow pass for the mirrored and direct views.
    renderer.shadowMap.autoUpdate=false
    renderer.shadowMap.needsUpdate=true
    mirror.draw(camera,s,surface)
-   renderer.render(scene,camera)
-   if(scale>=.84)finish(s,camera,pov,reduced)
+   finish(scene,s,camera,pov,reduced,scale>=.84)
   }
  }
 }

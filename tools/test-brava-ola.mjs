@@ -3,7 +3,7 @@ import * as T from 'three'
 import {observeStance} from './brava-posture.mjs'
 import {run} from './brava-cases.mjs'
 import {leashLength} from '../src/brava/leash.js'
-import {shape,floor} from '../src/brava/surf.mjs'
+import {shape,floor,wallAt} from '../src/brava/surf.mjs'
 import {reef,crest,facePoint,swell} from '../src/brava/break.mjs'
 import {rider} from '../src/brava/rider.js'
 import {deckTop} from '../src/brava/stance.js'
@@ -83,9 +83,23 @@ const prev=cloth.slice()
 const tubes=[]
 const stance=scene.getObjectByName('athlete').userData.stance
 const knees=observeStance()
+const freePalm=scene.getObjectByName('touch')
+const clearance={sleeve:Infinity,finger:Infinity,ticks:0}
 for(const s of route){
  pose(s,false,0)
  knees.sample(s.tick,stance)
+ // At the top of a turn the rider must clear the face without a reach.
+ // Use the local section at each sample, including the trailing elbow.
+ if(!s.air&&s.reach<.01&&!s.grip&&s.x>.55){
+   clearance.ticks++
+   const {array}=sleeves[1]
+   for(let i=0;i<array.length;i+=9){
+     const wall=wallAt(shape(s.t,array[i+2]),array[i+1])
+     clearance.sleeve=Math.min(clearance.sleeve,wall-array[i])
+   }
+   point.set(0,0,-.145).applyQuaternion(freePalm.quaternion).add(freePalm.position)
+   clearance.finger=Math.min(clearance.finger,wallAt(shape(s.t,point.z),point.y)-point.x)
+ }
  inverse.copy(deck.matrixWorld).invert()
  const length=path.reduce((sum,p,i)=>i?sum+p.distanceTo(path[i-1]):0,0)
  stats.lengthError=Math.max(stats.lengthError,Math.abs(length-leashLength))
@@ -140,7 +154,8 @@ for(const row of knees.stats){
  assert.ok(row.minHeight>.266&&row.peakTilt<68,'Se hundió la rodilla '+row.leg+' en '+row.minTick)
  assert.ok(row.boneError<.001&&row.peakLateral<27&&row.peakStep<4,'Giro o estiramiento de pierna fuera de rango')
 }
-console.log({bearing,stats,soles,border,maxStep:Math.sqrt(maxSpeed),maxFrame,armStep:Math.sqrt(armStep),armTick,twist,tubes})
+assert.ok(clearance.ticks>200&&clearance.sleeve>0&&clearance.finger>0,'El brazo en reposo atraviesa la pared')
+console.log({clearance,bearing,stats,soles,border,maxStep:Math.sqrt(maxSpeed),maxFrame,armStep:Math.sqrt(armStep),armTick,twist,tubes})
 assert.ok(stats.lengthError<.001&&stats.plugError<1e-5,'El cabo se estira o se despega')
 assert.ok(stats.minHeight>.138,'La unión del cabo atraviesa el pie')
 assert.ok(stats.gap<.0006&&stats.impacts>900,'La espuma no coincide con el impacto de la cresta')

@@ -44,6 +44,7 @@ export function railSpray(){
      history[i++]=strip
    }
    for(;i<22;i++)history[i]=history[i-1]
+   return history
  }
  function sample(s,side,a,b,c,d,out){
    // Fixed launch time and station for a droplet throughout its flight.

@@ -1,0 +1,54 @@
+{
+  "report": [
+    {
+      "profile": "high",
+      "hdr": true,
+      "targets": [
+        [
+          1280,
+          720
+        ],
+        [
+          320,
+          180
+        ],
+        [
+          107,
+          60
+        ],
+        [
+          36,
+          20
+        ]
+      ],
+      "grabs": 3,
+      "width": 1280,
+      "error": 0,
+      "replay": {
+        "ms": 45018.9,
+        "frames": 2700,
+        "fps": 59.97481057955658,
+        "p95": 16.799999999999272,
+        "slow": 1,
+        "changes": 6
+      }
+    },
+    {
+      "profile": "eco",
+      "hdr": true,
+      "targets": [],
+      "grabs": 3,
+      "width": 896,
+      "error": 0
+    },
+    {
+      "profile": "sdr",
+      "hdr": false,
+      "targets": [],
+      "grabs": 3,
+      "width": 1280,
+      "error": 0
+    }
+  ],
+  "issues": []
+}

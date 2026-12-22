@@ -1,12 +1,12 @@
 import * as T from 'three'
 import {clamp,smooth} from './surf.mjs'
 
-// Read the resolved default framebuffer. The sea and the lit geometry are
-// already in display space here. No intermediate change of colour space.
-export function lens(renderer){
+import {captureLight,development} from './radiance.js'
+export function lens(renderer,lighting){
  const quad=new T.BufferGeometry()
  quad.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3))
- const uniforms={photo:{value:null},texel:{value:new T.Vector2()},water:{value:new T.Vector3()},sun:{value:new T.Vector2()}}
+ const uniforms={...lighting,photo:{value:null},texel:{value:new T.Vector2()},water:{value:new T.Vector3()},sun:{value:new T.Vector2()}}
+ const capture=renderer.extensions.has('EXT_color_buffer_float')?captureLight(renderer,uniforms):null
  const film=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms,
    vertexShader:`varying vec2 uvFilm;
    void main(){uvFilm=.5+.5*position.xy;gl_Position=vec4(position,1.);}`,
@@ -16,6 +16,8 @@ export function lens(renderer){
    uniform vec2 texel;
    uniform vec3 water;
    uniform vec2 sun;
+   uniform bool hdr;
+   ${capture?development:''}
    vec3 bead(vec2 coords,float zoom,float t){
      vec2 p=coords*zoom;
      vec2 id=floor(p);
@@ -49,14 +51,19 @@ export function lens(renderer){
      vec2 uv=p+.031*drops.xy/aspect;
      vec3 c=texture2D(photo,uv).rgb;
      vec2 o=texel*vec2(3.,5.);
-     vec3 bloom=highlight(uv+o)+highlight(uv-o)+highlight(uv+o*vec2(-1.,1.))+highlight(uv+o*vec2(1.,-1.));
-     c+=.058*bloom;
+     if(!hdr){
+       vec3 bloom=highlight(uv+o)+highlight(uv-o)+highlight(uv+o*vec2(-1.,1.))+highlight(uv+o*vec2(1.,-1.));
+       c+=.058*bloom;
+     }
      if(drops.z>.0){
        vec3 blur=texture2D(photo,uv+o).rgb+texture2D(photo,uv-o).rgb;
        c=mix(c,blur*.5,.68*drops.z);
-       c+=.056*drops.z+.18*drops.y-.081*drops.x;
+       // Fresnel rim and inverted sky in rain beads, respecting linear output.
+       float reflected=clamp(.12*drops.z+.19*drops.y-.09*drops.x,0.,.34);
+       c+=vec3(.76,.93,1.)*reflected;
      }
      vec2 ray=(p-sun)*aspect;
+     ${capture?'if(hdr){gl_FragColor=vec4(develop(c,uv,ray,radius),1.);return;}':''}
      c+=vec3(.132,.059,.018)*exp(-dot(ray,ray)*26.);
      float y=dot(c,vec3(.2126,.7152,.0722));
      c=mix(vec3(y),c,.855+.045*smoothstep(.15,.76,y));
@@ -72,9 +79,11 @@ export function lens(renderer){
  surface.frustumCulled=false;scene.add(surface)
  const light=new T.Vector3()
  let copy
- return (s,view,pov,reduced)=>{
+ return (world,s,view,pov,reduced,full)=>{
+   lighting.hdr.value=!!capture&&full
+   if(!full){renderer.render(world,view);return}
    const {width,height}=renderer.domElement
-   if(!copy||copy.image.width!==width||copy.image.height!==height){
+   if(!capture&&(!copy||copy.image.width!==width||copy.image.height!==height)){
      copy?.dispose()
      copy=new T.FramebufferTexture(width,height)
      copy.minFilter=copy.magFilter=T.LinearFilter
@@ -86,7 +95,11 @@ export function lens(renderer){
    uniforms.water.value.set(reduced?0:spray,reduced?0:touch,1.65*(1.-Math.exp(-.56*s.runoff)))
    light.set(-.28,.022,-1).multiplyScalar(160).add(view.position).project(view)
    uniforms.sun.value.set(.5+.5*light.x,.5+.5*light.y)
-   renderer.copyFramebufferToTexture(copy)
+   if(capture)uniforms.photo.value=capture(world,view)
+   else{
+     renderer.render(world,view)
+     renderer.copyFramebufferToTexture(copy)
+   }
    renderer.render(scene,camera)
  }
 }

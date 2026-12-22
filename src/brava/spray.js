@@ -1,3 +1,5 @@
+import {radiance,illumination} from './radiance.js'
+import {fan} from './fan.js'
 import {spindrift} from './spindrift.js'
 import {curtain} from './curtain.js'
 import * as T from 'three'
@@ -6,7 +8,7 @@ import {railSpray,poseMatrix} from './planing.mjs'
 import {crest,reef,rideHeight} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
-export function spray(scene,foam,field){
+export function spray(scene,foam,field,lighting=illumination()){
  const n=18200,burst=2600
  const geo=new T.BufferGeometry(),p=new T.BufferAttribute(new Float32Array((n+burst)*3),3),info=new T.BufferAttribute(new Float32Array((n+burst)*4),4)
  geo.setAttribute('position',p);geo.setAttribute('info',info)
@@ -14,19 +16,23 @@ export function spray(scene,foam,field){
  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const rnd=Float32Array.from({length:(n+burst)*5},random)
  const mat=new T.ShaderMaterial({
-   transparent:true,depthWrite:false,uniforms:{resolution:{value:1},foam:{value:foam}},
-   vertexShader:`attribute vec4 info; varying vec4 drop;
+   transparent:true,depthWrite:false,uniforms:{...lighting,resolution:{value:1},foam:{value:foam}},
+   vertexShader:`attribute vec4 info; varying vec4 drop; varying float facing;
    uniform float resolution;
    void main(){
     drop=info;
+    facing=max(0.,dot(normalize(position-cameraPosition),vec3(-.268,.01657,-.96327)));
     vec4 v=modelViewMatrix*vec4(position,1.);
     gl_Position=projectionMatrix*v;
     gl_PointSize=info.y<.008?1.:clamp(resolution*info.x/max(.25,-v.z),1.,100.);
     drop.y*=smoothstep(.15,.47,-v.z);
    }`,
-   fragmentShader:`varying vec4 drop; uniform sampler2D foam;
+   fragmentShader:`${radiance}
+   varying vec4 drop; varying float facing; uniform sampler2D foam;
    void main(){
     vec2 q=gl_PointCoord*2.-1.;
+    q.x+=q.y*(drop.w-.5)*.37;
+    q.y*=1.+.35*drop.w;
     float d=dot(q,q);
     if(d>1.)discard;
     float bead=1.-smoothstep(4.,13.,drop.x);
@@ -34,16 +40,17 @@ export function spray(scene,foam,field){
     float shine=mix(pow(1.-d,2.),(1.-smoothstep(.4,1.,d))*(.46+.33*d+.65*sparkle),bead);
     if(drop.x>9.){
      vec2 drift=vec2(drop.w,drop.z)*3.6;
-     float textureValue=texture2D(foam,q*.16+drift).r;
-     shine=pow(1.-d,1.9)*(.09+textureValue*1.54);
+     float textureValue=texture2D(foam,q*.27+drift).r;
+     shine=pow(1.-d,1.9)*(.033+textureValue*1.48);
     }
     vec3 col=mix(vec3(.72,.93,1.),vec3(1.,.88,.68),drop.z);
     col+=bead*.22+sparkle*.22*drop.w;
-    gl_FragColor=vec4(col,drop.y*shine);
+    gl_FragColor=vec4(sprayLight(col,facing),clamp(drop.y*shine,0.,1.));
    }`
  })
  const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;cloud.renderOrder=2;scene.add(cloud)
- const sheet=curtain(scene,foam),drift=spindrift(scene,foam,field)
+ const railFan=fan(scene,foam,lighting)
+ const sheet=curtain(scene,foam,lighting),drift=spindrift(scene,foam,field,lighting)
  // A circular buffer of launch profiles. Key both tick and distance so that a
  // different ride (or an out-of-order seek) cannot borrow another plume.
  const rows=Array.from({length:29},()=>({points:[]}))
@@ -65,7 +72,7 @@ export function spray(scene,foam,field){
  }
  return (s,pov,canvas,hit=contact(s))=>{
    mat.uniforms.resolution.value=canvas.height/(pov?1030:730)
-   rails.prepare(s)
+   railFan(s,rails.prepare(s))
    emissions(s)
    drift(s,launch,canvas.height*(pov?.59:1.07))
    if(s.subTick){
@@ -119,16 +126,16 @@ export function spray(scene,foam,field){
      if(j<5800){
        if(!rails.sample(s,j%2,a,b,c,d,particle))continue
        x=particle.x;y=particle.y;z=particle.z
-       r=e<.77?1.1+2.82*d:24+71*d
-       opacity=(e<.77?.81:.58)*particle.strength
+       r=e<.86?1.2+3.44*d:47+110*d
+       opacity=(e<.86?.83:.18)*particle.strength
        warm=j%2?.15:.58
      }else if(j<6500){
        if(!s.touch)continue
        const age=(s.t*(5.4+d)+a)%1
        z=hit.z+age*1.17
-       x=hit.x-.009-age*(.037+.33*c)
-       y=hit.y-.012+age*(.98*b-.58*age)+.032*(c-.5)
-       r=e<.68?.71+d*2.06:8+d*19
+       x=hit.x-.009-age*(.067+.48*c)
+       y=hit.y-.012+age*(1.17*b-.65*age)+.032*(c-.5)
+       r=e<.68?1.14+d*2.63:10+d*23
        opacity=(1-age)*(e<.68?.82:.38);warm=.46
      }else{
        // Concentrate the finest spray in the nearest six metres of the breaking lip.

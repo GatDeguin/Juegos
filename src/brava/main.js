@@ -107,7 +107,8 @@ function home(){
 }
 function init(){
  if(!game){
-   try{game=view(canvas);configure()}catch{
+   try{game=view(canvas);configure()}catch(error){
+     console.error(error)
      display('error','<section>'+logo+'<h2>Falta WebGL 2</h2><p>Activá la aceleración gráfica en Chrome o Edge y volvé a abrir el juego.</p>'+library+'</section>');return false
    }
  }

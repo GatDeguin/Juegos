@@ -8,27 +8,58 @@ import {plant} from './stance.js'
 import {suit,sleeve} from './suit.js'
 import {boards} from './session.mjs'
 import * as T from 'three'
-import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
+import {floor,contact,clamp,wallAt,shape,smooth} from './surf.mjs'
 const V=(...v)=>new T.Vector3(...v)
 const tau=Math.PI*2
 const down=V(0,1,0)
 const mix=(a,b,k)=>a.clone().lerp(b,k)
 function mat(color,shine=35){
- const material=new T.MeshPhongMaterial({color,specular:0x494a49,shininess:shine*1.7})
+ const roughness=clamp(.57-.0047*shine,.203,.53)
+ const material=new T.MeshStandardMaterial({color,roughness,metalness:0})
  material.onBeforeCompile=program=>{
    program.vertexShader='varying vec3 localSurface;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalSurface=position;')
-   program.fragmentShader='varying vec3 localSurface;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
+   Object.assign(program.uniforms,material.userData.coast)
+   program.fragmentShader=`varying vec3 localSurface;
+     uniform sampler2D horizonMap;
+     uniform sampler2D caustics;
+     uniform float storm;
+     uniform float enclosure;
+     uniform vec2 driftUV;
+   `+program.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(normal);
      float rim=pow(1.-max(0.,dot(n,normalize(vViewPosition))),3.);
-     float sun=smoothstep(-.4,.65,dot(n,normalize(vec3(-.7,.3,-.25))));
      vec3 look=normalize(vViewPosition);
      vec3 refl=reflect(-look,n);
-     vec3 keyDir=mat3(viewMatrix)*normalize(vec3(-.39,.19,-1.));
-     float stripe=pow(max(0.,dot(refl,keyDir)),24.);
-     float sky=pow(max(0.,dot(refl,mat3(viewMatrix)*vec3(0.,1.,0.))),5.);
-     outgoingLight+=rim*mix(vec3(.025,.096,.122),vec3(.92,.417,.163),sun)*.37;
-     outgoingLight+=vec3(1.,.46,.21)*stripe*(.21+rim*.84);
-     outgoingLight+=vec3(.19,.31,.36)*sky*(.19+.51*rim);
+     vec3 R=refl*mat3(viewMatrix);
+     vec3 worldN=n*mat3(viewMatrix);
+     vec3 world=cameraPosition-vViewPosition*mat3(viewMatrix);
+     vec3 L=normalize(vec3(-.278,.058,-1.));
+     float opening=smoothstep(.28,.92,dot(R,L));
+     float grazing=pow(1.-max(0.,dot(n,look)),5.);
+     float seal=enclosure*(1.-opening);
+     // Filter the actual panorama at the scale of the wet specular lobe.
+     vec2 coord=vec2(.538+.61*atan(R.x,-R.z),.121+1.525*asin(clamp(R.y,-.99,.99)));
+     vec3 sky=textureLod(horizonMap,clamp(coord,.01,.99),3.+7.8*roughnessFactor).rgb;
+     sky*=sky;
+     sky=mix(sky,vec3(.13,.24,.34),.67*storm);
+     vec2 ground=world.xz+driftUV;
+     vec2 ripple=texture2D(caustics,ground*.22+.059*world.y).rg-.5;
+     float pool=clamp(.54+.89*ripple.x+.37*ripple.y,.0,1.);
+     vec3 jade=mix(vec3(.011,.055,.071),vec3(.055,.48,.46),pool);
+     vec3 surroundings=mix(jade*.59,sky,smoothstep(-.135,.19,R.y));
+     float wall=smoothstep(.16,.86,R.x+.38*R.y);
+     surroundings=mix(surroundings,jade,.73*wall+.25*seal);
+     // Low sun caught by the film of water. Under the roof, the stronger
+     // specular response belongs to the exit and a soft strip of blue sky.
+     vec3 hotLight=mix(vec3(1.,.47,.194),vec3(.23,.38,.55),storm);
+     float sunArc=pow(max(0.,dot(R,L)),mix(88.,28.,roughnessFactor));
+     float edge=pow(max(0.,dot(worldN,normalize(vec3(-.85,.3,-.47)))),2.);
+     outgoingLight*=mix(1.,.77,seal);
+     outgoingLight+=surroundings*(.075+.57*grazing)*(1.19-.42*roughnessFactor);
+     outgoingLight+=hotLight*(sunArc*(.24+1.25*rim)+.21*edge*rim)*(1.-.62*seal);
+     float bounce=smoothstep(-.17,.85,worldN.x-.56*worldN.y);
+     float net=1.-smoothstep(.014,.083,abs(ripple.x+.61*ripple.y));
+     outgoingLight+=jade*bounce*(.008+.115*net*enclosure);
      vec3 grain=fract(localSurface*vec3(189.27,134.21,231.13));
      float dew=fract(dot(grain,grain.yzx)*36.5);
      outgoingLight*=.945+.073*dew;
@@ -109,8 +140,8 @@ for(const finish of [boardMat,wax]){
      float dropLight=smoothstep(.56,.95,seed.x)*smoothstep(.52,.97,seed.y);
      outgoingLight+=vec3(.27,.32,.34)*bead*dropLight;
      float gleam=dot(reflect(-normalize(vViewPosition),n),normalize(vec3(-.34,.14,-1.)));
-     outgoingLight+=vec3(1.,.54,.26)*pow(max(0.,gleam),48.)*(.48+.25*dew);
-     outgoingLight+=vec3(.31,.19,.14)*smoothstep(.55,1.,rim);
+     outgoingLight+=hotLight*pow(max(0.,gleam),48.)*(.48+.25*dew);
+     outgoingLight+=mix(vec3(.23,.14,.106),vec3(.085,.146,.16),storm)*smoothstep(.55,1.,rim);
      #include <opaque_fragment>
    `)
  }
@@ -274,6 +305,10 @@ export function rider(scene){
    top.z-=.036*(1-low)+.047*drive
    hip.add(balance)
    // Isolate the head from the much quicker board-space corrections.
+   // The trailing shoulder opens before a high turn. Keep the free arm
+   // tangent to the face until the player actually requests a hand drag.
+   const guard=smooth(.22,.99,x+.18*lean)*(1-smooth(.0,.84,s.air))*(1-.82*swing)
+   top.x-=.147*guard*(.86+.31*lean)
    top.x-=.039-.089*low
    top.z+=.026*low+.023*spin
    top.y+=.074*low+.066*spin+.067*grip
@@ -305,6 +340,10 @@ export function rider(scene){
      const rest=shoulder.clone().add(i?
        V(.316+.079*lean+.064*drive,-.35-.097*lean+.041*rhythm+.216*spin+.173*catchUp-.046*pump,.24-.12*low+.16*shift+.079*transfer):
        V(-.381+.043*lean-.028*swing,-.221-.123*low+.402*shift-.089*spin+sweep-.145*catchUp+.074*pump,-.293-.079*shift+.088*swing-.078*drive))
+     if(i&&guard>0){
+       const tuck=shoulder.clone().add(V(.014,-.24+.045*low,.508-.091*low))
+       rest.lerp(tuck,guard)
+     }
      const w=shape(s.t,hit.z)
      const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
      // Tip stays at contact. Aim into the local normal so the palm and cuff
@@ -319,6 +358,7 @@ export function rider(scene){
      let palm=i?mix(rest,guide,stretch):rest
      const hand=arm.hand.group
      const rot=new T.Quaternion().setFromEuler(new T.Euler(-.33+.14*lean,i?-1.83+low*.71:.64-.35*lean,i?-.36:.32))
+     if(i&&guard>0)rot.slerp(new T.Quaternion().setFromEuler(new T.Euler(.16,-3.055,-.41)),guard)
      if(i)rot.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,normal,back)),stretch)
      hand.quaternion.copy(rot)
      arm.hand.flex((i?.523:.695)-.36*stretch+.081*rhythm,stretch+.26*spin,0,s.t*4.8+sign)
@@ -348,8 +388,20 @@ export function rider(scene){
      if(pov&&i&&stretch>0)elbow.lerp(V(Math.min(1.447,x+.66-.09*portrait),base+.529,.244+.22*portrait),stretch)
      if(pov&&i&&grip>0)elbow.lerp(V(x+.601-.064*portrait,base+.236+.024*spin,.099+.18*portrait),grip)
      if(!pov&&i){
+       elbow.x-=.088*guard*(1-stretch)
        // When water pressure pulls on the hand, lift the elbow away from the rail.
        elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
+     }
+     // Keep the relaxed wrist in the forearm line. Blend out before
+     // solving either fingertip contact or a grab on the rail.
+     const free=pov?0:(1-grip)*(i?1-stretch:1)
+     if(free>.001){
+       const direction=V(0,0,-1).applyQuaternion(hand.quaternion)
+       const follow=palm.clone().sub(elbow).normalize()
+       follow.y-=.18
+       const target=direction.clone().lerp(follow.normalize(),.77*free).normalize()
+       hand.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(direction,target))
+       wrist.set(0,0,.048).applyQuaternion(hand.quaternion).add(palm)
      }
      arm.group.visible=!pov||!i||reach>.022||grip>0
      // In the head camera both upper arms leave the field of view.

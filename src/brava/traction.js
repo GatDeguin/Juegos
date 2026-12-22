@@ -31,7 +31,7 @@ export function traction(parent,mat,contact){
  geometry.setIndex(index);geometry.computeVertexNormals()
  const eva=mat(0x162329,17)
  eva.vertexColors=true
- eva.specular.set(0x131c22)
+ eva.roughness=.78
  const coat=eva.onBeforeCompile
  eva.customProgramCacheKey=()=>'brava-eva'
  eva.onBeforeCompile=shader=>{

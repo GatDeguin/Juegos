@@ -56,7 +56,7 @@ export function hair(parent){
  g.morphAttributes.position=[gust,sway].map(data=>new T.Float32BufferAttribute(data,3))
  g.setIndex(indices)
  g.computeVertexNormals()
- const m=new T.MeshPhongMaterial({color:0x301d19,vertexColors:true,specular:0x635447,shininess:56})
+ const m=new T.MeshStandardMaterial({color:0x402827,vertexColors:true,roughness:.49})
  const locks=new T.Mesh(g,m)
  parent.add(locks)
  return locks

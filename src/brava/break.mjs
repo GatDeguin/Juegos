@@ -52,9 +52,12 @@ export function reef(t,z,d,w){
   const ribs=pitch*(.025*Math.sin(2.54*d-3.39*t)+.013*Math.cos(4.13*d-4.91*t+.74*bore))
   const lean=feather*(.21*group+.14*bore)
   w.rise+=feather*(.087*group+.055*bore-.099*spill)
-  const pull=pitch*(-.11+.45*wide+.21*late+.17*shoal)
+  // As the tube vents, the intermediate section leans into the opening
+  // before the last fold falls. Both corrections die on the rider's plane.
+  const tongue=onset*w.curl*(1-w.curl)*(1-w.kick)
+  const pull=pitch*(-.11+.45*wide+.21*late+.17*shoal)+tongue*(.76+.29*bore)
   const arch=pitch*(.045-.127*wide+.195*late+.132*shoal)
-  const fan=pitch*(.13-.24*wide+.27*late+.15*Math.sin(.55*d-.69*t))
+  const fan=pitch*(.13-.24*wide+.27*late+.15*Math.sin(.55*d-.69*t))+tongue*(.65+.28*group)
   // Stop building repeated knees on the horizon beyond the active break.
   const away=smooth(-6,-26,z)
   w.rise+=(1+.046*Math.sin(.41*t+.17*z)-w.rise)*away

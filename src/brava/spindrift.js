@@ -1,10 +1,11 @@
+import {radiance} from './radiance.js'
 import * as T from 'three'
 import {smooth,dt} from './surf.mjs'
 
 // Droplets below a pixel are integrated as small clouds. Each follows the
 // launch strip at its birth tick, so the plume outlives the breaking lip.
 // Two populations: offshore wind above the crest, rebound at water level.
-export function spindrift(scene,foam,field){
+export function spindrift(scene,foam,field,lighting){
  const count=1540,geometry=new T.BufferGeometry()
  function buffer(name,size){
    const b=new T.BufferAttribute(new Float32Array(count*size),size).setUsage(T.DynamicDrawUsage)
@@ -12,7 +13,7 @@ export function spindrift(scene,foam,field){
    return b
  }
  const pos=buffer('position',3),mist=buffer('mist',4)
- const uniforms={foam:{value:foam},field:{value:field},pixels:{value:1}}
+ const uniforms={...lighting,foam:{value:foam},field:{value:field},pixels:{value:1}}
  const material=new T.ShaderMaterial({
    uniforms,transparent:true,depthWrite:false,
    vertexShader:`
@@ -29,7 +30,7 @@ export function spindrift(scene,foam,field){
        air=mist;
        air.y*=smoothstep(.18,.96,-p.z);
      }`,
-   fragmentShader:`
+   fragmentShader:`${radiance}
      varying vec4 air;
      varying float sun;
      uniform sampler2D field;
@@ -47,7 +48,7 @@ export function spindrift(scene,foam,field){
        vec3 hue=mix(vec3(.39,.65,.71),vec3(1.,.974,.893),.19+.73*inner+.18*life);
        hue+=vec3(.24,.137,.049)*sun;
        float fade=1.-smoothstep(.16,.244,dot(q,q));
-       gl_FragColor=vec4(hue,a*fade);
+       gl_FragColor=vec4(sprayLight(hue,sun),clamp(a*fade,0.,1.));
      }`
  })
  const haze=new T.Points(geometry,material)

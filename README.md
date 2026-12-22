@@ -50,6 +50,8 @@ Con **Tu mano**, cerrá el puño como si agarraras la empuñadura. Acercalo a la
 
 Al seleccionar la portada con las animaciones activadas, vas a ver un aéreo en tercera persona y el interior del tubo en POV. La espuma conserva la curva que trazaste en el agua. Con **C** podés cambiar de vista mientras surfeás y en la repetición.
 
+Probá el primer tubo en **Atardecer** y pulsá **C** para alternar entre POV y tercera persona. Fijate cómo cambia la luz sobre el neopreno al entrar y cómo se abre el agua junto al canto de la tabla al girar. La calidad alta usa iluminación HDR interna en equipos compatibles. Si necesitás más fluidez, elegí **Eco**.
+
 En **Personalizar** elegí de uno a cuatro surfistas, control, tabla y calidad gráfica. **Sudestada** cambia la luz y suma ráfagas que te alejan de la pared. En los turnos, una caída vale cero. Si dos personas igualan en puntos, gana quien haya completado más líneas. La cámara se calibra al comenzar cada turno.
 
 Para lograr una **línea perfecta**, permanecé tres segundos en el tubo, rozá la pared con la mano durante un segundo seguido y aterrizá el aéreo. Podés conseguir tres en una ola.
@@ -61,7 +63,7 @@ Para lograr una **línea perfecta**, permanecé tres segundos en el tubo, rozá 
 - Para hacer un **grab**, extendé la derecha o mantené **M** en el aire. Sostené el agarre del canto y aterrizá con las rodillas flexionadas para sumar el bonus.
 - Al terminar, **Mejores 8 s** prioriza los roces, los aéreos y las recepciones. **Cine** pasa a POV en el tubo y sigue el salto desde afuera. Con **C** recuperás el control. Podés revisar la maniobra a **0,5×**, bajar una **Foto** en PNG o usar **Guardar 8 s** en los navegadores compatibles. El video se graba a velocidad normal con el sonido del juego si lo activaste, en MP4 o WebM según el navegador. Solo se exporta la escena 3D. La cámara se procesa en el dispositivo y se apaga al volver al inicio o terminar la ola.
 
-Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mjs`. Abrí `Brava-Offline.html` para jugar sin conexión. Ejecutá `node tools/test-brava.mjs` para probar ambas versiones con una entrada de video simulada. Consultá las [capturas y pruebas de BRAVA](informes/brava/RSI11.md) y el [prompt adaptado a surf](informes/brava/PROMPT-SURF.md).
+Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mjs`. Abrí `Brava-Offline.html` para jugar sin conexión. Ejecutá `node tools/test-brava.mjs` para probar ambas versiones con una entrada de video simulada. Consultá las [capturas y pruebas de BRAVA](informes/brava/RSI12.md) y el [prompt adaptado a surf](informes/brava/PROMPT-SURF.md).
 
 ## RASANTE
 
