@@ -322,12 +322,13 @@ export class Stage {
           c.rotateZ(-.18*lean+.32*down)
           if(tracked){
             const [x,y,z]=ringWorld(tracked)
-            c.position.set(x*motion+lean,1.91+(y-1.86)*motion,1.815+(z-1.46)*motion+.114*hit)
+            const live=this.state.opts?.arm3d&&(!bag||bag.camera)
+            c.position.set(x*motion+lean,1.91+(y-1.86)*motion,(live?1.618:1.815)+(z-1.46)*motion+.114*hit)
             c.lookAt(x*motion*.26,1.60+(y-1.86)*motion*.2,0)
             c.rotateZ(-.074*x*motion)
           }
           if(bag){
-            c.position.z+=.14
+            c.position.z+=bag.camera ? .035 : .14
             c.lookAt(c.position.x*.22,1.43+(c.position.y-1.91)*.24,.09)
             if(bag.impact&&motion){
               const age=bag.frame-bag.impact.frame
@@ -431,7 +432,7 @@ export class Stage {
     }
     const bout=first&&!cut&&this.state?.duel?this.state:null
     if(bout&&!this.boutLights){
-      const design=[[-2.6,5,2.1,0xffe0c1,2.19],[2.9,3.6,-2.65,0xb2dfff,3.14],[.9,1.1,3,0xffe4d2,.32]]
+      const design=[[-3.1,4.2,2.4,0xffecdc,2.35],[2.9,3.6,-2.65,0xb2dfff,3.4],[.9,1.1,3,0xe1eeff,.21]]
       this.boutLights=w.scene.children.filter(l=>l.isDirectionalLight).map((l,i)=>{
         const original=[l,l.position.clone(),l.color.clone(),l.intensity]
         if(design[i]){

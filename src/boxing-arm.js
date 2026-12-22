@@ -104,6 +104,7 @@ export function boxingArm(root,legSkin=null){
     tube.visible=!!fist
     if(!fist)return
     upper.subVectors(elbow,shoulder);fore.subVectors(fist,elbow)
+    const reach=fore.length()
     across.crossVectors(upper,fore)
     if(across.lengthSq()<1e-8)across.set(1,0,0)
     across.normalize()
@@ -113,8 +114,19 @@ export function boxingArm(root,legSkin=null){
         .addScaledVector(fore,Math.max(u,.175*s*s))
       along.lerpVectors(upper,fore,s).normalize()
       inside.crossVectors(along,across).normalize()
+      // Fit the forearm under the 42 mm inside radius of the wrist wrap.
+      // Its position follows the fist, even when tracking shortens the lever.
+      const distance=(1-u)*reach
+      const taper=legSkin?1:T.MathUtils.smoothstep(distance,.178,.316)
       for(let i=0;i<=n;i++,k++){
-        const [x,y]=profile[k]
+        let [x,y]=profile[k]
+        if(taper<1){
+          const radius=Math.sqrt(x*x+y*y)
+          if(radius>.039){
+            const scale=taper+(1-taper)*.039/radius
+            x*=scale;y*=scale
+          }
+        }
         pos.setXYZ(k,center.x+x*across.x+y*inside.x,center.y+x*across.y+y*inside.y,center.z+x*across.z+y*inside.z)
       }
     }

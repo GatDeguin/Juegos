@@ -75,7 +75,10 @@ try{
   assert.deepEqual(await p.evaluate(()=>[pulso.profile.bagBest,pulso.profile.wins,pulso.profile.draws]),[10,0,0])
   await click('rematch')
   assert.equal(await p.evaluate(()=>pulso.fight.bag.score),0)
-  await click('pause');await click('home')
+  // A rematch can still be transitioning in when the score first resets.
+  await p.waitForFunction(()=>pulso.fight?.state==='fight'&&pulso.fight.bag.frame>12)
+  await click('pause')
+  await p.locator('[data-act="home"]:visible').first().click()
   await p.waitForTimeout(410)
   assert.equal(await p.evaluate(()=>pulso.view.arena.root.visible&&!pulso.view.inGym&&pulso.view.foe.root.visible),true)
   assert.deepEqual(await lights(),arenaLights)

@@ -63,6 +63,32 @@ function barrel(root,profile,m,sides=32){
 const kit=[0x751c16,0x115563,0x9b3b1a,0x254b65,0x832329,0x271935,0x11605b,0x59171c]
 const skin=[0xffd7bc,0x75443a,0xdca783,0xf7cfb4,0xdca88c,0xbb806e,0xe2b09c,0x8e5541,0xffdbbe,0x905037,0xc98562,0xf6c797,0xc0896c,0xf1b588,0xc37d5b,0xf1cead,0xfad9c7,0xcda584]
 let red
+// Approximate the solid angle occupied by each padded fist. Use the
+// skinned position: the shadows follow the cheeks through an impact.
+function guardLight(mat){
+  const centers=[vec(),vec(),vec(),vec()]
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.mitts={value:centers}
+    shader.fragmentShader='uniform vec3 mitts[4];\n'+shader.fragmentShader.replace(
+      '#include <opaque_fragment>',`
+      float lightAccess=1.0;
+      for(int i=0;i<4;i++){
+        vec3 gap=(viewMatrix*vec4(mitts[i],1.)).xyz+vViewPosition;
+        float dist2=max(.018,dot(gap,gap));
+        float facing=clamp(dot(normal,gap)*inversesqrt(dist2),0.,1.);
+        lightAccess*=1.-facing*min(.54,.011/dist2);
+      }
+      outgoingLight*=mix(vec3(.11,.055,.039),vec3(1.),lightAccess);
+      #include <opaque_fragment>`)
+  }
+  return (own,opposing)=>{
+    for(let i=0;i<4;i++){
+      const fist=(i<2?own:opposing)?.arms[i%2]?.fist
+      if(fist)centers[i].set(...ringWorld(fist))
+      else centers[i].set(0,-20,0)
+    }
+  }
+}
 function mitt(opponent){
   if(!opponent)return prop()
   if(red)return red.clone()
@@ -70,6 +96,16 @@ function mitt(opponent){
   for(const m of red.children){
     m.geometry=m.geometry.clone()
     const c=m.geometry.attributes.color
+    // Fit the laced end to the narrower skinned wrist without shrinking
+    // the striking surface or moving the origin of contact.
+    if(m.name==='Puno'){
+      const p=m.geometry.attributes.position
+      for(let j=0;j<p.count;j++){
+        const y=p.getY(j)
+        const tension=T.MathUtils.smoothstep(-y,.041,.12)
+        p.setXYZ(j,p.getX(j)*(1-.109*tension),y,p.getZ(j)*(1-.074*tension))
+      }
+    }
     for(let i=0;i<c.count;i++){
       const b=c.getZ(i),g=c.getY(i),r=c.getX(i)
       if(b>r*2)c.setXYZ(i,1.86*b,g*.34,r+.007)
@@ -154,6 +190,7 @@ export function boxer(scene,hero){
   root.rotation.order='YXZ'
   root.rotation.y=hero?Math.PI:0
   const bodyMat=new T.MeshStandardMaterial({map:map.body,roughness:.5,bumpMap:map.body,bumpScale:.0021,vertexColors:true})
+  const shadeGloves=guardLight(bodyMat)
   const geo=g.body.clone(),pos=geo.attributes.position,resting=pos.array.slice()
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   geo.setAttribute('color',rgb)
@@ -184,9 +221,14 @@ export function boxer(scene,hero){
       const shade=1-.28*bell(y-6.85,.32)*bell(x,.58)-.18*bell(y-4.36-.045*x,.126)*bell(x-.68,.71)
         -.24*bell(y-2.09,.37)-.19*bell(x-1.52,.34)*bell(y-4.55,.56)
       const fleck=.976+.041*Math.sin(j*245.12)+.017*Math.cos(41*x+7*y)
-      const shadow=fleck*shade*(1-beard*(stubble+lip*.88)*(.89+.12*Math.sin(j*145.23)))
+      const socket=face?bell(y-8.16,.144)*bell(x-.315,.255):0
+      const temples=face?bell(x-.68,.17)*bell(y-8.25,.39):0
+      const jawline=face?bell(y-7.2,.25)*bell(x-.37,.39):0
+      const shadow=fleck*shade*(1-beard*(stubble+lip*.88)*(.89+.12*Math.sin(j*145.23)))*
+        (1-.42*socket-.18*temples-.23*jawline)
       const cheek=face?bell(y-7.92,.18)*bell(x-.395,.18):0
-      rgb.setXYZ(j,shadow,shadow*(1-.23*cheek),shadow*(1-.19*cheek))
+      const flush=face?.11*bell(y-7.73,.152)*bell(x,.098)+.092*bell(x-.746,.13)*bell(y-7.933,.24):0
+      rgb.setXYZ(j,shadow,shadow*(1-.26*cheek-flush),shadow*(1-.21*cheek-flush*.84))
     }
     skinColor.set(rgb.array);rgb.needsUpdate=true
   }
@@ -204,9 +246,14 @@ export function boxer(scene,hero){
     const mat=new T.MeshStandardMaterial({map:map[key],side:T.DoubleSide,roughness:eyes?.27:.69,
       color:eyes?0xe6d6c7:0x413433,alphaTest:eyes?.07:key==="brow"?.14:.35})
     const m=strands[key]=mesh(cap,g[key],mat);m.castShadow=false
+    if(key==='brow'){
+      // Retain fine coverage at the brow tips instead of a solid silhouette.
+      mat.transparent=true;mat.opacity=.75;mat.depthWrite=false
+      mat.alphaTest=.035;mat.forceSinglePass=true
+    }
     if(eyes){
       m.receiveShadow=false
-      mat.emissiveMap=map.eyes;mat.emissive.set(0x998877)
+      mat.emissiveMap=map.eyes;mat.emissive.set(0x554c47)
       m.position.z=.0034;mat.roughness=.19
     }
   }
@@ -252,10 +299,12 @@ export function boxer(scene,hero){
     root.visible=!!p
     if(!p)return
     const id=hero?-1:f.opts.rival,who=hero?f.player:f.enemy
+    shadeGloves(p,hero?f.ring?.foe:f.ring?.player)
     const newSkin=id!==previous
     if(newSkin){
       previous=id; pigment(id)
       bodyMat.color.set(hero?0xdeb598:skin[id])
+      bodyMat.color.multiply(new T.Color(.83,.955,1.03))
       skinTone.color.set(hero?0xdeb598:skin[id]).multiply(new T.Color(.82,1.1,1.21))
       const style=hero?2:[1,4,2,1,2,0,4,0,1,4,2,1,4,1,2,4,1,0][id]
       for(const n of [1,2,4])strands['crop'+n].visible=style===n
@@ -271,6 +320,7 @@ export function boxer(scene,hero){
     const blink=close?Math.sin(Math.PI*age/9):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
     for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+(8.183*unit-resting[i*3+1])*k*blink*1.56)
     const tired=1-who.stamina/100
+    strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)
     const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038:0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
     const pulse=Math.sin(.073*f.frame+id)*(.0034+tired*.0051)

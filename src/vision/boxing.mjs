@@ -54,9 +54,41 @@ function measure(p,w,i,hand,aspect,span){
   const elbow=vis(el)>.28?el:null
   const arm=elbow&&valid(w[e])&&valid(w[r])?length(w[s],w[e])+length(w[e],w[r]):0
   const depth=valid(w[r])&&vis(wr)>.3?(w[s].z-w[r].z)*(arm>.22&&arm<1.03?clamp(.62/arm,.78,1.19):1):null
-  return {end,width,elbow,depth,arm,
+  return {end,width,elbow,depth,arm,wrist:wr,
     upper:elbow?span2(p[s],el,aspect)/span:null,
     lower:elbow?span2(el,end,aspect)/span:null}
+}
+
+// Looking down the punch axis the pose model often folds the wrist back
+// towards the chest. Measure the projected chain in shoulder widths.
+// The elbow rises in a cross. A straighter jab can instead hide the
+// forearm behind the knuckles while the elbow stays below the shoulder.
+function frontalReach(a,mid,span,aspect,side,turn,prev,dt){
+  if(!a.elbow)return 0
+  const x=p=>side*(p.x-mid.x)*aspect/span
+  const y=p=>(p.y-mid.y)/span
+  const elbow=y(a.elbow),wrist=x(a.wrist),width=a.width/span
+  const line=1-ramp(Math.abs(.6*wrist+.4*x(a.end)),.28,.49)
+  const lift=ramp(.86-elbow,.08,.32)
+  const inside=ramp(.64-x(a.elbow),.01,.26)
+  const low=ramp(y(a.wrist),.25,.50)
+  const palm=ramp(width,.21,.33)
+  const fold=1-ramp(a.lower,.5,.79)
+  const down=low*Math.max(palm,inside,fold)*ramp(.98-elbow,.035,.19)
+  const jab=Math.max(down,fold*lift,inside*lift,palm*lift)
+  const cross=ramp(.74-a.upper,.02,.23)*ramp(.73-elbow,.08,.4)
+  const drive=ramp(turn,.04,.26)
+  const lateral=ramp(x(a.elbow),.76,.99)*ramp(.66-elbow,.1,.38)*drive
+  const oblique=ramp(-wrist,.12,.38)*ramp(width,.21,.29)*drive*(1-ramp(a.upper,.91,1.08))
+  // A flexed forearm held upright across the face stays in guard.
+  // A real straight collapses its vertical projection or carries the
+  // elbow up towards shoulder level. The hand alone cannot establish it.
+  const open=1-ramp(elbow-y(a.wrist),.38,.68)
+  const evidence=Math.max(Math.max(jab,cross,lateral)*line*open,.91*oblique)
+  // Between two video frames a hand can be lost against a cheek. Allow
+  // a short continuous release, never extrapolate a new hit on dropout.
+  const returning=prev?.reach>.2&&prev.reach<prev.peak-.14&&elbow>.66
+  return Math.max(returning?Math.min(prev.reach,evidence):evidence,(prev?.reach||0)-dt*5)
 }
 
 export class Boxing {
@@ -65,7 +97,7 @@ export class Boxing {
     this.samples=[];this.base=null;this.ready=false
     this.last=-Infinity;this.points=null;this.arms=[null,null]
     this.body=null;this.frame=null;this.history=[null,null]
-    this.flipped=false;this.clearAt=-Infinity
+    this.flipped=false;this.clearAt=-Infinity;this.croppedAt=-Infinity
   }
   fresh(now){return this.enabled&&this.ready&&now-this.last<230}
   snapshot(now){return this.fresh(now)?this.frame:null}
@@ -75,6 +107,7 @@ export class Boxing {
     const span=span2(pose[11],pose[12],aspect)
     const gap=t-this.last,dt=clamp(gap*.001,.008,.16)
     const b0=this.base
+    if(span>.93||span>.44&&[13,14,15,16].some(i=>pose[i]?.y>1.01))this.croppedAt=t
     if(span>.93||!b0&&(span<.075||pose[12].x<=pose[11].x)||!Number.isFinite(aspect))return
     if(gap>220){
       this.body=null;this.arms=[null,null];this.history=[null,null]
@@ -125,10 +158,10 @@ export class Boxing {
     const trunk=hips&&b.hip>b.sy+.08?(hips.y-mid.y)/(b.hip-b.sy):1
     // One shoulder may slide behind the cheek during a punch. If the
     // projected torso length stays constant that isn't a backward step.
-    const reliableHips=hips&&b.hip>b.sy+.08
+    const reliableHips=hips&&b.hip>b.sy+.08?1-ramp(Math.max(hips.y,b.hip),.78,.94):0
     const widthChange=size-1+.31*yaw*yaw
-    const dolly=clamp(reliableHips?.81*(trunk-1)+.26*clamp(widthChange-trunk+1,-.072,.072):
-      .47*widthChange,-.23,.22)
+    const dolly=clamp(lerp(.40*widthChange,
+      .81*(trunk-1)+.26*clamp(widthChange-trunk+1,-.072,.072),reliableHips),-.23,.22)
     const weight=clamp((b.depth-sz)*metric,-.18,.18)
     const z=clamp(dolly+.32*weight,-.265,.22)
     // A foreground fist can reverse the estimated nose and shoulders together.
@@ -143,12 +176,35 @@ export class Boxing {
       this.reference={mid,dolly}
     }
     for(let i=0;i<2;i++)this.solve(i,observed[i],t,dt,unit,aspect,scale,obscured,paths?.[i])
+    this.separate()
     this.frame=packPose({...this.body,arms:this.arms},gap>220?0:Math.max(8,gap))
+  }
+  // Two bare fists fit closer together than two padded gloves. Resolve
+  // compression sideways only, so touching gloves cannot supply thrust.
+  separate(){
+    const [left,right]=this.arms
+    if(!left||!right)return
+    const a=left.fist,b=right.fist
+    const rest=.174**2-(a[1]-b[1])**2-(a[2]-b[2])**2
+    if(rest<=0||rest<=(a[0]-b[0])**2)return
+    const gap=(Math.sqrt(rest)-Math.abs(b[0]-a[0]))*.5
+    const sign=b[0]<a[0]?-1:1
+    for(const [i,arm] of this.arms.entries()){
+      const side=i?1:-1
+      const target=arm.fist.slice()
+      target[0]+=gap*sign*side
+      this.arms[i]=solveArm(shoulderAt(this.body,side),target,arm.elbow,side)
+    }
   }
   solve(i,a,t,dt,unit,aspect,scale,occluded,flow){
     const prev=this.history[i],b=this.base,side=i?1:-1
     if(!a){
-      if(prev&&t-prev.time<=90)return
+      if(prev&&t-prev.time<=90){
+        // The torso keeps moving during a brief dropout. Hold the last
+        // wrist in space but rebuild the joint from the current shoulder.
+        this.arms[i]=solveArm(shoulderAt(this.body,side),prev.fist,prev.elbow,side)
+        return
+      }
       this.history[i]=this.arms[i]=null
       return
     }
@@ -193,8 +249,31 @@ export class Boxing {
     const lower=a.elbow?a.lower/low:1
     const lowReach=lowerTarget*motion*ramp(1-lower,.14,.47)
     if(inGuard&&lowReach>.1&&inward>.18)depth=Math.max(depth,lerp(restZ,.712,lowReach))
+    const turn=this.body.yaw*side
+    const reach=occluded||!prev||a.upper<.04?0:
+      frontalReach(a,mid,b.span,aspect,side,turn,prev,dt)
+    if(reach>0){
+      depth=Math.max(depth,lerp(.245,.714,reach))
+      // A feature patch sometimes sticks to the stationary cheek. Trust
+      // the observed knuckles more as the arm uncoils.
+      wrist.x=lerp(wrist.x,a.end.x,.72*reach)
+      wrist.y=lerp(wrist.y,a.end.y,.72*reach)
+    }
     if(prev&&(occluded||lowerTarget>.36)&&motion>.48&&depth<prev.depth)
       depth=Math.max(depth,prev.depth-dt*1.18)
+    // Avoid projecting the trailing hand onto the striking fist during
+    // torso rotation. A real forward depth reading can still override it.
+    if(!occluded&&turn<-.09&&a.depth!=null){
+      const trailing=ramp(-turn,.09,.22)*(1-ramp(a.depth,.38,.54))
+      depth=lerp(depth,Math.min(depth,Math.max(.29,a.depth+.08)),trailing)
+    }
+    // A wrist reconstructed behind the shoulder while the arm crosses
+    // the face is an unreliable depth cue. Don't convert the inversion
+    // itself into a forward impulse.
+    const inversion=a.depth!=null&&a.depth<.09&&(!occluded||a.elbow?.y>mid.y+.43*b.span)
+    const stableAt=inversion&&a.depth<0?t+68:prev?.stableAt||0
+    if(prev&&(inversion||stableAt>t&&a.depth<.22))
+      depth=Math.min(depth,Math.max(prev.depth,.32))
     depth=clamp(depth+(scale-1)*.32*Math.max(0,depth-restZ),-.16,.714)
     const project=(point,z)=>{
       const factor=unit*clamp(1-.36*z-.44*dolly,.62,1.16)
@@ -207,7 +286,7 @@ export class Boxing {
       goal[1]=lerp(prev.fist[1],goal[1],.18)
     }
     const pole=a.elbow?project(a.elbow,depth*.48):prev?.elbow||plus(shoulder,[.06*side,-.25,.11],1)
-    const old=this.arms[i]
+    const old=prev
     const speed=old?delta(goal,old.fist)/dt:0
     const alpha=1-Math.exp(-dt*(20+clamp(speed*18,0,57)))
     const filtered=smooth(old?.fist,goal,alpha)
@@ -215,7 +294,8 @@ export class Boxing {
     const change=old?delta(filtered,old.fist):0
     const target=change>dt*7.6?smooth(old.fist,filtered,dt*7.6/change):filtered
     const arm=solveArm(shoulder,target,smooth(prev?.elbow,pole,alpha),side)
-    this.history[i]={time:t,depth,elbow:arm.elbow,fist:arm.fist}
+    const peak=reach>.2?Math.max(reach,prev?.peak||0):0
+    this.history[i]={time:t,depth,reach,peak,stableAt,elbow:arm.elbow,fist:arm.fist}
     this.arms[i]=arm
   }
   draw(ctx,zoom,now,english){

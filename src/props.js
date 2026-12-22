@@ -29,6 +29,38 @@ export function leather(){
 // The Blender exporter emits indexed, uncompressed, identity-transform rigid
 // sections. Collapse their individual pigments to one vertex-colour draw per part.
 let prototype
+// Dye and worn finish are fixed to the hide in millimetres. The palm
+// stays matte, while the crown takes a higher polish than the strap.
+function gloveFinish(material,geometry,section){
+  const pos=geometry.getAttribute('position')
+  const color=geometry.getAttribute('color')
+  const polish=[]
+  const {sin,cos,exp}=Math
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    const mottling=sin(.09*x+.061*y)*cos(.13*z-.052*y)+.57*sin(.23*y+.19*z)
+    const knuckle=section==='Cuero'?exp(-(((y-115)/54)**2+((x-11)/79)**2)):0
+    const wrist=section==='Puno'
+    const palm=z<0&&y<77?Math.min(1,-z/54):0
+    const gathers=exp(-((y/27)**2))
+    const wrap=wrist&&y< -122
+    const thumbRoot=section==='Pulgar'?exp(-(((x+57)/17)**2+((y-39)/48)**2)):0
+    const dye=(1+.092*mottling+.1*knuckle-.22*gathers-.12*palm)*(1-.34*thumbRoot)*(wrap?.82:1)
+    color.setXYZ(i,color.getX(i)*dye,color.getY(i)*dye,color.getZ(i)*dye)
+    polish.push(wrap?.99:.59+.061*mottling-.127*knuckle+.045*palm+(wrist ? .052 : 0))
+  }
+  geometry.setAttribute('finish',new T.Float32BufferAttribute(polish,1))
+  material.metalness=.005
+  material.bumpMap=material.roughnessMap=hide()
+  material.bumpScale=.00105
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float finish; varying float vFinish;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;')
+    shader.fragmentShader='varying float vFinish;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',T.ShaderChunk.roughnessmap_fragment
+        .replace('float roughnessFactor = roughness;', 'float roughnessFactor = vFinish;'))
+  }
+}
 export function prop(){
   if(prototype)return prototype.clone()
   const b=Uint8Array.from(atob(PROP),x=>x.charCodeAt(0))
@@ -64,7 +96,7 @@ export function prop(){
     const geom=mergeGeometries(pieces)
     const mat=node.name==='Cristal'?new T.MeshBasicMaterial({vertexColors:true}):
       new T.MeshStandardMaterial({vertexColors:true,metalness:node.name==='Vagon'?.4:.083,roughness:leatherPart?.36:.62})
-    if(leatherPart){geom.scale(.001,.001,.001);mat.metalness=.016;mat.roughness=.48;mat.bumpMap=mat.roughnessMap=hide();mat.bumpScale=.00064}
+    if(leatherPart){gloveFinish(mat,geom,node.name);geom.scale(.001,.001,.001)}
     if(node.name==='Aspas')geom.translate(0,-1.96,-.65)
     const section=new T.Mesh(geom,mat)
     if(node.name==='Aspas')section.position.set(0,1.96,.65)
@@ -153,6 +185,12 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       joint=local(glove.elbow)
       const shoulder=local(state.ring&&state.opts.arm3d?shoulderAt(state.ring.player,side):
         [chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:state.duel?.19:.05),chest[2]+side*yaw*.18-(state.bag||state.duel?.072:0)])
+      // The POV skin terminates inside the unseen torso behind the lens.
+      // Keep the measured elbow, the wrist and the collision in world space.
+      if(state.ring&&state.opts.arm3d&&(!state.bag||state.bag.camera)){
+        shoulder.z=Math.max(shoulder.z,(.16-root.position.z)/scale)
+        shoulder.y=Math.min(shoulder.y,(-.46-root.position.y)/scale)
+      }
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().negate().applyQuaternion(c.quaternion)
       gloveFrame(hand.quaternion,dir,side).premultiply(inv)

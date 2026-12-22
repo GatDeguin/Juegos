@@ -97,65 +97,25 @@ begin('pu')
 # Sparring glove. Millimetres, thumb on -X. Asymmetric knuckles and
 # gathered leather held in tension between the padding and wrist welt.
 bpy.context.preferences.filepaths.save_version=0
-indigo=0x114174; marine=0x091c30; piping=0xc18a45; thread=0xd9b98c
-rows=[(-37,0,0,59,46),(-29,1,0,67,51),(-23,1,0,70,52),
-      (-19,1,0,69,51),(-14,2,1,71,53),(-9,2,2,72,55),(-6,3,2,71,54),
-      (-3,3,2,73,55),(2,4,3,74,56),(7,4,3,75,57),(11,4,3,74,56),
-      (16,5,4,75,57),(22,5,5,76,58),(27,5,6,76,59),(33,6,7,77,60),
-      (41,6,8,78,60),(51,7,9,80,61),(65,8,8,83,64),(79,9,5,86,69),
-      (94,10,1,86,72),(107,10,-3,85,71),(120,9,-6,82,69),(131,8,-8,77,65),
-      (142,6,-11,68,59),(151,4,-13,55,48),(158,2,-14,38,34),
-      (162,1,-15,21,19),(163,0,-15,3,3)]
-shell=loft(indigo,rows,72,.85)
-for v in shell.data.vertices:
-    x,y,z=v.co
-    a=math.atan2(z,x-6)
-    fold=math.exp(-((y-4)/31)**2)
-    f=fold*(1.7*sin(19*a+.043*y)+.94*sin(29*a-.102*y)+.8*cos(y*.53+x*.08))
-    v.co.x+=cos(a)*f
-    v.co.z+=sin(a)*f
-    v.co.y+=fold*(3.1*sin(a*5+y*.06)+1.4*sin(a*12))-.107*x*max(0,(y-55)/108)
-# Palm roll and ventilation
-loft(marine,[(-19,0,-37,50,12),(7,5,-43,67,21),(31,7,-47,70,29),
-     (54,9,-55,69,27),(68,9,-53,69,26),(79,9,-45,64,19)],40)
-for i in range(6): oval(0x020a13,-29+i*15,44,-79+(i-2.5)**2,2,2,2,n=8)
-band(marine,-22,73,56,8)
-band(piping,-17,73,56,2.5)
-# Gussets and raised side seams curve around the crown.
-for s in [-1,1]:
-    edge=[]
-    for y,x,z,w,d in rows[1:-1]:
-        edge.append((y-.107*(x+s*w)*max(0,(y-55)/108),x+s*w*.989,z+d*.155,1.95,2))
-    loft(0x081828,edge,8)
-    loft(0x7290a4,[(y,x,z+1,.9,.9) for y,x,z,w,d in edge],6)
-group('Pulgar')
-thumb=[(-18,-47,-13,9,11),(-10,-54,-12,20,20),(5,-60,-13,26,28),
-       (21,-67,-12,29,34),(36,-71,-14,30,36),(55,-72,-22,31,36),
-       (72,-70,-33,30,34),(86,-66,-42,27,28),(96,-60,-47,20,20),
-       (104,-55,-51,11,11),(106,-54,-53,2,3)]
-loft(0x0f3764,thumb,36)
-loft(marine,[(y,x-w*.96,z-d*.19,2,2) for y,x,z,w,d in thumb],10)
-loft(0x845632,[(y,x-w*.976,z-d*.14,1,1) for y,x,z,w,d in thumb],8)
-group('Puno')
-loft(marine,[(-122,0,0,58,47),(-117,0,0,68,55),(-103,0,0,69,56),
-     (-52,0,0,70,55),(-28,0,0,70,54),(-23,0,0,67,52)],44)
-# Overlapping hook-and-loop strap, double stitched. Woven central crest.
-loft(0x102942,[(-111,0,0,70,57),(-107,0,1,73,60),(-96,0,1,74,60),
-     (-43,0,1,73,59),(-38,0,1,72,58),(-35,0,1,70,56)],44)
-for y in [-112,-35]:
-    band(0x84613d,y,73,59,3,0,1)
-for y in [-105,-41]:
-    for i in range(31):
-        a=(i+.5)*pi/31
-        x=math.copysign(abs(cos(a))**.87,cos(a))*73
-        box(thread,x,y,1.4+60*sin(a)**.87,3.7,1.2,2.5)
-box(0x030e19,0,-72,60,78,52,5,2)
-box(piping,0,-72,62,73,47,3,1)
-box(0x121c26,0,-72,64,69,43,2,1)
-for s in [-1,1]:
-    for y in [-78,-65]:
-        box(0xe9c481,s*10,y,66,26,6,2,0,-s*.54)
-band(0x09131d,-117,70,56,6)
+# Rebuild from measured sections, using the same exporter and material
+# conventions as the other props. Each section is one draw in WebGL.
+from types import SimpleNamespace
+import runpy
+folder=Path(__file__).resolve().parent/'pulso-glove'
+sections=json.loads((folder/'parts.json').read_text(encoding='utf8'))
+for key,part in sections['parts'].items():
+    name=key.split('_')[1]
+    group(name)
+    ctx=SimpleNamespace(items=part['items'],loft=loft,oval=oval,box=box,band=band,finish=finish)
+    runpy.run_path(str(folder/(key+'.py')))['build'](ctx)
+    tris=sum(len(poly.vertices)-2 for o in section for poly in o.data.polygons)
+    assert 0<tris<=ctx.items['triangles_max'],(key,tris)
+    for o in section:
+        for v in o.data.vertices:
+            loc=o.matrix_basis @ v.co
+            for i,x in enumerate(loc):
+                assert part['envelope']['min'][i]-.0015<=x*.001<=part['envelope']['max'][i]+.0015,(key,loc)
+    print('PART',name,tris,flush=True)
 export('pu')
 import sys
 if '--pulso' in sys.argv: sys.exit(0)

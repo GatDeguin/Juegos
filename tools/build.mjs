@@ -17,6 +17,7 @@ import {buildDesnivel,localMenu} from './desnivel.mjs'
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
 const portable=!process.argv.includes('--web')
+const pulsoOnly=process.argv.includes('--pulso')
 const read=f=>fs.readFileSync(f,'utf8')
 const games={pu:'Pulso.html',ve:'VectorZero-Webcam.html',vu:'Vuelo-Salvaje-Webcam.html'}
 const times=JSON.parse(read('src/voces/duraciones.json'))
@@ -45,7 +46,7 @@ const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
 if(portable){
-  fs.writeFileSync('Jugar.html',localMenu())
+  if(!pulsoOnly)fs.writeFileSync('Jugar.html',localMenu())
   for(const f of ['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/hand.task','models/face.task','models/pose.task']){
     pack[f]=gzipSync(fs.readFileSync('docs/'+f),{level:7}).toString('base64')
   }
@@ -63,7 +64,6 @@ if(portable){
     .replace('image,time,role','image,time,role,pack').replace('setup(role).catch','setup(role,pack).catch')
   offline='<script id="offline-worker" type="text/plain">'+worker.replaceAll('</script','<\\/script')+'</script><script id="offline-models" type="application/json">'+JSON.stringify(pack)+'</script>'
 }
-const pulsoOnly=process.argv.includes('--pulso')
 if(!pulsoOnly){
 buildTennis({modules,esbuild,pack})
 buildFreeKick({modules,esbuild,pack})

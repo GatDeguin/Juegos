@@ -174,7 +174,7 @@ export class Ring{
         if(!a||!b||!sample[0]||!old){this.hands[i]={};continue}
         // A camera sample may span multiple physics ticks. Sweep both sides
         // over that same interval, instead of only the last opponent step.
-        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,tracked?this.lastTarget||old:old,foe,previous,f.duel,tracked)
+        const hit=this.punch(i,b.fist,a.fist,sample[0]*.001,tracked?this.lastTarget||old:old,foe,previous,f.duel,tracked,tracked&&f.opts.impulse===1)
         if(hit){
           attacks.push(hit)
           if(!hit.miss)this.hands[i].touch={...hit,frame:f.frame}
@@ -218,10 +218,17 @@ export class Ring{
     if(wind&&left<=1&&!reply)reply={miss:true,zone:'air'}
     return {attacks:attacks.sort((a,b)=>a.t-b.t),reply}
   }
-  punch(i,from,to,dt,old,foe,before,duel,tracked){
+  punch(i,from,to,dt,old,foe,before,duel,tracked,impulse=false){
     const hand=this.hands[i],d=sub(to,from),speed=norm(d)/dt
     const reach=to[2]-this.player.chest[2]
     if(speed>13){this.hands[i]={};return null}
+    // Resolve collision on the unfiltered path. Estimate transferred
+    // momentum over a longer interval so a single depth correction
+    // doesn't deliver the same blow as sustained acceleration.
+    if(impulse){
+      const rate=1-Math.exp(-dt/.066)
+      hand.velocity=mix(hand.velocity||[0,0,0],d.map(v=>v/dt),rate)
+    }
     if(hand.wide&&d[2]<-.32*dt&&!hand.lock&&(!tracked||reach<hand.peak-.092)){
       hand.wide=false;hand.lock=true
       return {miss:true,t:1,side:i?1:-1,zone:'air'}
@@ -243,6 +250,8 @@ export class Ring{
     if(speed<.72||travel<.094||reach<.318||d[2]<-.018||
        (!hook&&!upper&&(path[2]<.068||d[2]<.003)))return null
     const hit=contact(from,to,old,foe)
+    // Opponent movement into a retreating guard is not a player strike.
+    if(impulse&&hit&&d[2]<=0&&Math.min(hit.approach,-dot(d,hit.normal))<.34*dt)return null
     const miss=!hit&&reach>.45&&path[2]>.16
     if(!miss&&(!hit||hit.approach<.002))return null
     if(miss){
@@ -254,10 +263,13 @@ export class Ring{
     const thrust=(this.player.chest[2]-before.chest[2])/dt
     const rotation=(this.player.yaw-before.yaw)*(i?1:-1)/dt
     const transfer=clip(.115*thrust+.027*rotation,-.1,.19)
-    const normal=clip(hit.approach/dt,.1,5)
-    const power=duel?clip(.15+.257*normal+.043*speed+transfer,.24,1.55):
-      clip(.24+.22*normal+.085*speed+transfer,.32,1.55)
-    return {...hit,guardArm:hit.side,power,speed,transfer,direction:d.map(v=>v/(speed*dt)),technique:upper?1024:hook?512:0,side:i?1:-1,
+    const direction=d.map(v=>v/(speed*dt))
+    const carry=impulse ? .28+.72*clip(dot(hand.velocity,direction)/speed,0,1.12) : 1
+    const delivered=speed*carry
+    const normal=clip(hit.approach/dt*carry,.1,5)
+    const power=duel?clip(.15+.257*normal+.043*delivered+transfer,.24,1.55):
+      clip(.24+.22*normal+.085*delivered+transfer,.32,1.55)
+    return {...hit,guardArm:hit.side,power,speed:delivered,transfer,direction,technique:upper?1024:hook?512:0,side:i?1:-1,
       high:hit.blocked?hit.point[1]>1.49:hit.zone==='head'}
   }
 }

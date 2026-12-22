@@ -13492,6 +13492,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     get poseStatus(){
       const box=story.cam.box
       if(!story.cam.ready)return this.lang?"Loading body tracking…":"Cargando seguimiento…"
+      if(!this.canPlay&&performance.now()-box.croppedAt<450)return this.lang?"Step back until both elbows fit in frame":"Alejate hasta que se vean los dos codos"
       if(!box.fresh(performance.now()))return this.lang?"Face the camera and show both shoulders":"Mostrá la cara y los hombros"
       if(!box.arms.every(Boolean))return this.lang?"Show both elbows and fists":"Mostrá ambos codos y puños"
       return this.status==="ready"?(this.lang?"3D tracking ready":"Seguimiento 3D listo"):(this.lang?"Hold your guard":"Mantené la guardia")
@@ -13740,9 +13741,10 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       Jo("bagFeedback",note)
       if(f.lost)tt("call").innerHTML="<span>"+(en?"Show head and shoulders":"Mostrá la cabeza y los hombros")+"</span>"
       else if(tt("call").innerHTML)tt("call").innerHTML=""
-      if(!cam&&!p.touch&&!tt("hotkeys").innerHTML){
+      const hints=tt("hotkeys")
+      if(!cam&&!p.touch&&hints&&!hints.innerHTML){
         const k=j=>"<kbd>"+Fs(p.keys[j])+"</kbd>"
-        tt("hotkeys").innerHTML=k(0)+k(1)+" "+highName+"　"+k(2)+k(3)+" "+lowName+"　 ESC "+(en?"Pause":"Pausa")
+        hints.innerHTML=k(0)+k(1)+" "+highName+"　"+k(2)+k(3)+" "+lowName+"　 ESC "+(en?"Pause":"Pausa")
       }
     }
     paint(e, t, n) {
@@ -14317,6 +14319,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     s.rhythm=s.corner
     if(i!=="bag"&&i!=="bagDrill")s.duel=1
     s.arm3d=1
+    s.impulse=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
