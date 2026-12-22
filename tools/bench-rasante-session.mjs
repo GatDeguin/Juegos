@@ -5,7 +5,8 @@ import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import fs from 'node:fs'
 import {createHash} from 'node:crypto'
-const root=process.env.RASANTE_FRAMES||'qa/rasante/rsi13/'
+const pov=process.argv.includes('--pov')
+const root=process.env.RASANTE_FRAMES||(pov?'qa/rasante/guantes/':'qa/rasante/rsi13/')
 const tag=process.argv.includes('--before')?'A':'B'
 const file=tag==='A'?root+'base.html':'Rasante-Offline.html'
 const {frames}=run('valley')
@@ -25,18 +26,18 @@ try{
   const gl=view.engine.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info')
   return {load:performance.now()-start,gpu:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,width:gl.drawingBufferWidth,height:gl.drawingBufferHeight}
  },frames)
- const data={info,browser:browser.version(),hash:createHash('sha256').update(fs.readFileSync(file)).digest('hex'),rows:[]}
- for(let r=1;r<=3;r++)for(const start of [240,1170,2980]){
+ const data={info,pov,browser:browser.version(),hash:createHash('sha256').update(fs.readFileSync(file)).digest('hex'),rows:[]}
+ for(let r=1;r<=(pov?1:3);r++)for(const start of (pov?[1200]:[240,1170,2980])){
   const cdp=await p.context().newCDPSession(p)
   await cdp.send('Performance.enable')
   const read=async()=>Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(q=>[q.name,q.value]))
   const a=await read()
-  const row=await p.evaluate(async start=>{
+  const row=await p.evaluate(async ({start,pov})=>{
    const {view}=__flight.current
    const list=leg.slice(leg.findIndex(f=>f.s>=start))
    const draw=i=>{
     const f=list[Math.min(i,list.length-1)]
-    view.render(f,f.s>=1615&&f.s<1770||f.s>=3270&&f.s<3460?'pov':'chase',false,Math.max(0,i-list.length+1)/120)
+    view.render(f,pov||f.s>=1615&&f.s<1770||f.s>=3270&&f.s<3460?'pov':'chase',false,Math.max(0,i-list.length+1)/120)
    }
    for(let i=0;i<76;i++){await new Promise(requestAnimationFrame);draw(i*32)}
    const initial=await new Promise(requestAnimationFrame),frames=[]
@@ -50,7 +51,7 @@ try{
    const worst=sorted.slice(-Math.ceil(.01*n))
    const q=p=>sorted[Math.ceil(p*n)-1]
    return {elapsed,frames,fps:n*1000/elapsed,p50:q(.50),p95:q(.95),p99:q(.99),peak:q(1),low:1000*worst.length/worst.reduce((s,x)=>s+x),miss:frames.reduce((s,t)=>s+Math.max(0,Math.round(t*.06)-1),0),heap:performance.memory?.usedJSHeapSize}
-  },start)
+  },{start,pov})
   const b=await read();await cdp.detach()
   row.mainThread=(b.TaskDuration-a.TaskDuration)/(b.Timestamp-a.Timestamp)
   console.log(tag,start,r,row.fps.toFixed(1),row.p95.toFixed(1),row.peak.toFixed(1))

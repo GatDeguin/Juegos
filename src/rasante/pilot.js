@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {lightField} from './sunlight.js'
 import {attach} from './gear.js'
+import {fitPOV} from './pov.js'
 import {support,membrane} from './stance.js'
 import {launchPose} from './exit.mjs'
 import {wake} from './wake.js'
@@ -118,20 +119,22 @@ function panels(g,m,rows,alongX=false,reinforced=false){
  if(m===gold)ripstop(mat,4,reinforced?1:0)
  return mesh(g,geo,mat)
 }
-// Mirror the same shaped glove at the wrist in both views.
-function glove(root,pov){
- const g=group(root)
- if(pov)g.scale.z=-1
- const {morphTargetInfluences:bend}=attach(g,'30_glove')
+// Identical grip control in both cameras, with a higher-detail POV assembly.
+function glove(root,sunField){
+ const g=group(root,.677,0,.051)
+ if(sunField)g.scale.z=-1
+ const {morphTargetInfluences:bend}=sunField?fitPOV(root,g,sunField):attach(g,'30_glove')
  g.grip=(t,load,roll,j)=>{
   const inside=Math.max(0,j*roll),reach=Math.max(0,-j*roll)
-  bend[0]=T.MathUtils.clamp(.135+.54*load+.126*sin(3.8*t+j)+.35*inside-.15*reach,0,.96)
-  bend[1]=T.MathUtils.clamp(.25+.39*load+.16*cos(3.4*t-j)+.31*inside-.23*reach,0,.95)
+  const relax=(1-load)*(.19*j*cos(1.19*t+.37)+.071*sin(2.62*t-j))
+  bend[0]=T.MathUtils.clamp(.32+.56*load+relax+.38*inside-.24*reach,.035,.96)
+  bend[1]=T.MathUtils.clamp(.41+.34*load+.19*cos(1.73*t-j)+.57*relax+.33*inside-.23*reach,0,.95)
  }
  return g
 }
-function arm(root,stripe,pov=false){
+function arm(root,stripe,sunField=null){
  const g=group(root)
+ if(sunField)return {joint:g,hand:glove(g,sunField)}
  const rows=[[.03,0,0,.09,.065],[.1,0,0,.143,.096],[.19,.012,0,.131,.098],[.27,.02,0,.122,.083],
   [.365,.025,0,.119,.081],[.389,.026,.002,.111,.077],[.42,.028,0,.114,.078],[.49,.039,0,.098,.071],
   [.55,.043,0,.084,.067],[.57,.045,0,.088,.066],[.59,.047,0,.078,.056],[.61,.05,0,.068,.054],
@@ -141,9 +144,7 @@ function arm(root,stripe,pov=false){
   const r=.165-x*.125
   panels(g,carbon,[[x,x*.075,0,r,r*.735],[x+.042,x*.075+.004,0,r-.004,r*.715],[x+.061,x*.075+.006,0,r-.007,r*.69]],true)
  }
- if(pov)panels(g,boot,[[.571,.045,0,.093,.072],[.582,.046,0,.091,.07],[.604,.049,0,.079,.065],[.628,.05,0,.077,.059]],true)
- const hand=glove(g,pov)
- hand.position.set(.677,0,.051)
+ const hand=glove(g,false)
  // Rigid pieces on the wrist stay grouped while the wrist rotates.
  batch(g)
  return {joint:g,hand}
@@ -270,7 +271,7 @@ export function makePilot(scene,cam,env,sunField){
   if(cam){
    trails.push(wake(body,j))
    const pivot=group(cam);pivot.scale.x=j
-   pov.push(arm(pivot,j>0,true))
+   pov.push(arm(pivot,j>0,sunField))
   }
  }
  const tail=new T.PlaneGeometry(1,1,42,20),p=tail.attributes.position
@@ -288,7 +289,7 @@ export function makePilot(scene,cam,env,sunField){
  attach(helmet,'10_shell')
  attach(helmet,'10_shell',visor)
  if(cam)lightSuit(root,sunField)
- return (f,mode,deploy=0)=>{
+ return (f,mode,deploy=0,gaze=null)=>{
   const a=launchPose(f),fold=a?1-a.open:0
   root.visible=mode!=='pov'
   root.position.set(f.x,f.y,-f.s)
@@ -323,13 +324,29 @@ export function makePilot(scene,cam,env,sunField){
     const a=armView
     const half=Math.tan(cam.fov*Math.PI/360)
     const bend=flex+.017*cos(f.t*6.3+j*1.1)
-    a.position.set(-half*cam.aspect*.468-.39,-.41+j*f.roll*.245-.245*fold+.16*bend,-.109)
-    pov[k].hand.rotation.set(.25+flex+trim,-.085+j*.07*f.roll+.51*trim,-.068+1.12*bend+trim)
-    a.position.y+=.33*trim
+    const side=j*f.roll,wide=T.MathUtils.smoothstep(cam.aspect,.72,1.65)
+    const turn=T.MathUtils.clamp(side,-.85,.85)
+    // Keep the pilot's shoulders independent of the head. Limit the
+    // apparent displacement on narrow screens to keep the route readable.
+    const anchor=a.parent
+    const room=.54+.46*wide
+    anchor.position.set(-.069*room*(gaze?.x||0),-.052*(gaze?.y||0),.029*(gaze?.depth||0))
+    anchor.rotation.set(-.105*(gaze?.pitch||0),.133*room*(gaze?.yaw||0),0,'YXZ')
+    const flow=load*(.051*sin(f.t*1.53+.7*j)+.064*cos(f.t*.85-j))
+    const feather=(1-Math.abs(turn))*load*j*cos(1.19*f.t+.37)
+    const twist=.505+.046*j+.115*turn+.93*flow+.125*feather+.12*f.tuck
+    a.position.set(-half*cam.aspect*.435-.371+.014*wide-.029*turn+.023*feather,
+     -.406+j*.012+side*.072-.245*fold+.16*bend-.19*(1-wide)+.21*flow-.037*feather,-.109+.016*feather)
+    pov[k].hand.rotation.set(T.MathUtils.clamp(.328+.73*flex+.56*trim+.38*flow,-.45,.45),
+     T.MathUtils.clamp(-.103+.038*turn+.19*trim+.22*flow,-.18,.18),
+     T.MathUtils.clamp(-.061+.52*bend+.23*trim-.77*flow-.039*j,-.18,.16))
+    a.position.y+=.16*trim
     a.position.z-=.09*trim
     a.rotation.order='YXZ';a.rotation.y=1.229+f.tuck*.23-.43*fold
     a.rotation.x=-.045+bend*.18
-    a.rotation.z=.23+.1*j*f.roll
+    a.rotation.z=.23+.066*j*f.roll
+    a.rotateX(twist)
+    pov[k].hand.tension(f.t,pressure,side,j)
    }
   }
  }

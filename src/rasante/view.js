@@ -189,7 +189,7 @@ export async function makeView(canvas){
   sun.target.position.set(f.x,f.y+Math.sin(f.pitch)*14,-f.s-14)
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
-  pilot(f,mode,q);draw(f,cam,dynamic&&!lite,lite||!lens)
+  pilot(f,mode,q,pov?gaze:null);draw(f,cam,dynamic&&!lite,lite||!lens)
   if(lens&&!lite)lens.render(scene,cam,f,dynamic)
   else engine.render(scene,cam)
  }

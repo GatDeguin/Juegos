@@ -29,6 +29,12 @@ def material(name, base, metallic, rough, **_):
     rgb = [(int(base[i:i+2], 16) / 255) ** 2.2 for i in (1, 3, 5)]
     mat.diffuse_color = (*rgb, 1.)
     mat.roughness, mat.metallic = rough, metallic
+    if mat.node_tree:
+        surface = mat.node_tree.nodes.get("Principled BSDF")
+        if surface:
+            surface.inputs["Base Color"].default_value = (*rgb, 1.)
+            surface.inputs["Roughness"].default_value = rough
+            surface.inputs["Metallic"].default_value = metallic
     return mat
 
 
@@ -89,4 +95,5 @@ dest = folder.parents[1] / ".work" / "rasante" / "blender"
 dest.mkdir(parents=True, exist_ok=True)
 runpy.run_path(str(folder / "export.py"), init_globals={"destination": dest})
 bpy.ops.wm.save_as_mainfile(filepath=str(dest / "RASANTE.blend"))
-(folder.parents[1] / "src" / "rasante" / "equipment.json").write_bytes((dest / "equipment.json").read_bytes())
+for filename in ("equipment.json", "pov.json"):
+    (folder.parents[1] / "src" / "rasante" / filename).write_bytes((dest / filename).read_bytes())

@@ -11,12 +11,13 @@ import {soundtrack,audioTrack} from './rasante-audio.mjs'
 import {exitFrame} from '../src/rasante/exit.mjs'
 const descent=process.argv.includes('--descent')
 const pairs=process.argv.includes('--pairs')
-const sound=descent||process.argv.includes('--sound')
-const tour=pairs||descent||process.argv.includes('--tour')
+const pov=process.argv.includes('--pov')
+const sound=pov||descent||process.argv.includes('--sound')
+const tour=pov||pairs||descent||process.argv.includes('--tour')
 const duel=process.argv.includes('--duel')
 const revision=process.argv.includes('--rsi4')
 const replay=tour||duel||revision||process.argv.includes('--replay')
-const folder=pairs?process.env.RASANTE_CLIP_DIR:sound?(process.env.RASANTE_CLIP_DIR||(descent?'qa/rasante/descenso/':'qa/rasante/rsi7/')):tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
+const folder=pov?(process.env.RASANTE_CLIP_DIR||'qa/rasante/guantes/video/'):pairs?process.env.RASANTE_CLIP_DIR:sound?(process.env.RASANTE_CLIP_DIR||(descent?'qa/rasante/descenso/':'qa/rasante/rsi7/')):tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
 const name=folder+(descent?'Descenso.mp4':sound&&!tour?'Ojo-de-Hielo.mp4':'Rasante.mp4')
 const hash=f=>createHash('sha256').update(fs.readFileSync(f)).digest('hex')
@@ -92,6 +93,7 @@ try{
   }
   await p.evaluate(([frames,turns,descent])=>{window.longRun=frames;window.brakes=turns;window.descent=descent},[leap.concat(frames),turns,descent])
   await p.evaluate(x=>window.pairs=x,pairs)
+  await p.evaluate(x=>window.onlyHelmet=x,pov)
  }
  await p.evaluate(async()=>{
   const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
@@ -117,7 +119,7 @@ try{
   await stillAt(1930,'front','ras')
   const k=h.length-1441
   // A 12 second cut of the long route. Keep 1:1 simulation speed within each shot.
-  const cuts=window.pairs?[[0,1490,'chase'],[120,1815,'chase'],[240,3000,'chase']]:[[0,-10,'chase'],[26,310,'chase'],[52,1098,'pov'],[72,1604,'chase'],[96,1653,'pov'],
+  const cuts=window.onlyHelmet?[[0,1538,'pov']]:window.pairs?[[0,1490,'chase'],[120,1815,'chase'],[240,3000,'chase']]:[[0,-10,'chase'],[26,310,'chase'],[52,1098,'pov'],[72,1604,'chase'],[96,1653,'pov'],
    [124,1862,'chase'],[160,1910,'front'],[181,2084,'pov'],[219,3050,'chase'],[253,3980,'chase']]
   const tour=window.longRun
   const shots=tour&&cuts.map(([start,s,mode])=>({start,mode,index:tour.findIndex(a=>a.s>=s)}))
