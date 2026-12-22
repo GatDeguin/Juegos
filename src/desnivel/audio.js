@@ -83,7 +83,20 @@ export class RideAudio{
     n.connect(g).connect(this.volume);n.start(t);n.stop(t+len)
   }
   cue(event,r){
+    if(event==='slide'){
+      const pan=(r.fall?.side||0)*.43
+      this.hit(126,.27,2.3,pan)
+      this.hit(1290,.47,.87,pan)
+      this.hit(3140,.25,.45,-pan)
+      this.note(92,.21,0,.55)
+      this.note(418,.17,.063,.14)
+    }
     if(event==='preload'){this.note(121,.17,0,.4);this.note(190,.11,.043,.12)}
+    if(event==='fall'&&r?.fall?.kind==='drop'){
+      this.hit(540,.27,.66)
+      this.hit(303,.62,.71)
+      return
+    }
     if(event==='land'||event==='fall'){
       const force=event==='land'?.19+.78*(r?.impact??.75):1
       this.note(event==='land'?76:49,.34,0,.89*force)

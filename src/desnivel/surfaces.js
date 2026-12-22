@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {bridges,bridgeStart,bridgeHeight} from './quay.js'
+import {bouncedLight} from './lighting.js'
 
 // Ruido periódico con octavas separadas para óxido, suciedad y poros.
 // Una sola textura, común a las cuatro superficies. Sin ruido de pantalla.
@@ -28,13 +29,24 @@ function weathering(){
   return tex
 }
 
+export const grit=weathering()
+// La película de agua es común a la iluminación y al neumático. Se evalúa
+// en el mundo para que la estela coincida con los charcos al tomar curvas.
+export const puddles=`
+  float poolAt(vec4 rain,vec4 n,float detail){
+    return smoothstep(.46,.656,.41*rain.r+.22*n.r+.2*rain.g+.17*detail);
+  }
+`
 const variants={
   road:`
     float seam=smoothstep(.025,.192,grey);
+    vec4 rain=texture2D(grit,cityPos.xz*vec2(.144,.104));
+    float pool=poolAt(rain,n,detail);
     float burnish=smoothstep(.32,.73,n.r*.52+n.g*.29+detail*.19);
+    float wet=clamp(.046+.132*burnish+pool*(.935-.29*seam)+.092*(rain.b-.5),.015,1.);
     diffuseColor.rgb*=mix(vec3(.48,.50,.50),vec3(.99,.945,.89),seam)*(.84+.26*n.g);
-    diffuseColor.rgb*=mix(1.,.76,burnish);
-    roughnessFactor=mix(.85,.33,seam*burnish)+.085*(n.b-.5);
+    diffuseColor.rgb*=mix(1.,.69,wet)*mix(1.,.85,burnish);
+    roughnessFactor=mix(.79-.15*seam,.19,wet)+.073*(n.b-.5);
     // The receiving deck is paved in lighter limestone.
     diffuseColor.rgb*=1.+.33*smoothstep(758.,773.,-cityPos.z)*(1.-smoothstep(786.,796.,-cityPos.z));
     // Huellas de caliza de medio metro. Atenuar la junta al alejar la cámara.
@@ -47,11 +59,16 @@ const variants={
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.30,.225)*slab,.42);
       diffuseColor.rgb*=1.-.29*smoothstep(.482,.5,join)*(1.-smoothstep(.02,.125,footprint));
       diffuseColor.rgb*=1.-.40*joint*(1.-smoothstep(.02,.21,footprint));
+      wet*=.8-.4*joint;
     }
   `,
   stone:`
-    diffuseColor.rgb*=mix(vec3(.48,.49,.48),vec3(1.),smoothstep(.018,.18,grey))*(.71+.39*n.r+.13*n.g);
-    roughnessFactor=.89-.19*n.g;
+    vec2 plane=vec2(cityPos.x+cityPos.z,cityPos.y);
+    float stain=texture2D(grit,plane*vec2(.187,.032)).g;
+    float moss=smoothstep(.58,.83,stain*.46+n.r*.31+n.b*.23);
+    diffuseColor.rgb*=mix(vec3(.39,.44,.50),vec3(1.),smoothstep(.018,.18,grey))*(.65+.42*n.r+.16*n.g);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.30,.43,.27),moss*.88);
+    roughnessFactor=.90-.24*n.g-.15*moss;
   `,
   wood:`
     vec2 deck=vMapUv*vec2(4.7,16.);
@@ -75,6 +92,10 @@ const variants={
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.028,.021),iron*resolve);
     diffuseColor.rgb+=vec3(.074,.062,.058)*resolve*(1.-smoothstep(.004,.009,spike));
     roughnessFactor=.78+.13*n.r-.29*wear-.39*iron*resolve;
+    float varnish=smoothstep(.22,.78,grain*.14+n.r*.54+n.g*.25+board*.07);
+    float wet=(.106+.48*varnish+.072*wear)*(1.-.83*smoothstep(.4,.5,row));
+    diffuseColor.rgb*=1.-.48*wet;
+    roughnessFactor=clamp(roughnessFactor-.31*wet-.14*grain,.23,.92);
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   tiles:`
@@ -121,7 +142,9 @@ const variants={
 // a cada huella real, sin un cuadrilátero que pueda cortar las escaleras.
 const shade=`
   uniform vec3 axleA,axleB;
-  uniform float grounding;
+  uniform vec3 pelvis,chest;
+  uniform vec3 tram;
+  uniform float grounding,slideShade;
   float groundShade(vec3 pos){
     vec3 axis=axleB-axleA;
     vec3 p=pos-axleA;
@@ -131,11 +154,22 @@ const shade=`
     float patchD=min(dot(p,p),dot(p-axis,p-axis));
     float rubber=exp2(-96.*d-27.*patchD);
     float frame=exp2(-10.*d-2.3*(t-.5)*(t-.5));
-    return 1.-grounding*(.62*rubber+.32*frame);
+    float rider=exp2(-3.95*d-1.82*(t-.5)*(t-.5));
+    float light=1.-grounding*(.53*rubber+.26*frame+.21*rider);
+    if(abs(pos.y-tram.y)<.3){
+      vec2 d=max(abs(pos.xz-tram.xz)-vec2(3.56,.74),vec2(0.));
+      light*=1.-.81*exp2(-4.8*dot(d,d));
+    }
+    if(slideShade>0.){
+      vec3 body=chest-pelvis;
+      vec3 v=pos-pelvis;
+      v-=body*clamp(dot(body,v)/max(.001,dot(body,body)),-.81,1.);
+      light*=1.-.68*slideShade*exp2(-14.*dot(v,v));
+    }
+    return light;
   }
 `
-export function surfaces(mats,footprint){
-  const dirt=weathering()
+export function surfaces(mats,footprint,lamps){
   for(const [key,shader] of Object.entries(variants)){
     const old=mats[key],map=old.map
     if(map)map.anisotropy=8
@@ -147,19 +181,33 @@ export function surfaces(mats,footprint){
     }
     m.customProgramCacheKey=()=>'praga-'+key
     m.onBeforeCompile=s=>{
-      s.uniforms.grit={value:dirt}
+      s.uniforms.grit={value:grit}
       if(key==='wall'){
         s.uniforms.valley={value:mats.sky.map}
         s.fragmentShader='uniform sampler2D valley;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
           'outgoingLight+=beyond*glass*(.22+.43*fresnel)*vec3(.68,.9,1.);\n#include <opaque_fragment>')
       }
       if(key==='road'||key==='wood'){
-        Object.assign(s.uniforms,{axleA:footprint.back,axleB:footprint.front,grounding:footprint.strength})
-        s.fragmentShader=shade+s.fragmentShader.replace('#include <opaque_fragment>',
-          'outgoingLight*=groundShade(cityPos);\n#include <opaque_fragment>')
+        Object.assign(s.uniforms,{axleA:footprint.back,axleB:footprint.front,tram:footprint.tram,grounding:footprint.strength,
+          pelvis:footprint.pelvis,chest:footprint.chest,slideShade:footprint.slide})
+        // El alfa del buffer HDR identifica el pavimento y la cantidad de agua.
+        // Reservamos 0 para el corredor y 1 para la geometría seca.
+        s.fragmentShader=shade+puddles+s.fragmentShader.replace('#include <opaque_fragment>',`
+          float underBike=groundShade(cityPos);
+          outgoingLight*=underBike;
+          #include <opaque_fragment>
+          gl_FragColor.a=1.+.54*wet*underBike;
+        `)
+      }
+      if(['road','stone','wood','wall','plain'].includes(key)){
+        s.uniforms.lamps={value:lamps}
+        s.fragmentShader=bouncedLight+s.fragmentShader.replace('#include <lights_fragment_end>',`
+          #include <lights_fragment_end>
+          totalEmissiveRadiance+=lampLight(cityPos,inverseTransformDirection(normal,viewMatrix),diffuseColor.rgb,roughnessFactor);
+        `)
       }
       s.vertexShader='varying vec3 cityPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\ncityPos=position;')
+        '#include <begin_vertex>\ncityPos=(modelMatrix*vec4(position,1.)).xyz;')
       s.fragmentShader='varying vec3 cityPos;uniform sampler2D grit;\n'+s.fragmentShader.replace(
         '#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>

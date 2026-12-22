@@ -2,7 +2,8 @@ import * as T from 'three'
 import {V,city} from './city.js'
 import {lightProbe,optics} from './optics.js'
 import {makeBike} from './bike.js'
-import {center,heading,grade,clamp,stairs,half,surface} from './race.mjs'
+import {fallFrame,graze} from './fall.mjs'
+import {center,grade,heading,clamp,stairs,half,surface,lip} from './race.mjs'
 import shutter from './obturador.json'
 
 export function makeView(canvas,profile=shutter){
@@ -10,9 +11,10 @@ export function makeView(canvas,profile=shutter){
   engine.shadowMap.enabled=true
   engine.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.035,460)
-  const footprint={back:{value:V()},front:{value:V()},strength:{value:0}}
-  const drawCity=city(scene,footprint),bike=makeBike(scene,footprint)
-  const lens=optics(engine,cam,profile)
+  const footprint={back:{value:V()},front:{value:V()},tram:{value:V()},strength:{value:0},
+    pelvis:{value:V()},chest:{value:V()},slide:{value:0}}
+  const {draw:drawCity,shadow}=city(scene,footprint),bike=makeBike(scene,footprint)
+  const lens=optics(engine,cam,profile,shadow)
   lightProbe(scene)
   let low=false,primed=false,stable=false
   function resize(mode){
@@ -26,7 +28,7 @@ export function makeView(canvas,profile=shutter){
   }
   const look=V()
   const ease=x=>{const t=clamp(x);return t*t*(3-2*t)}
-  function frameCamera(cam,r,mode){
+  function frameCamera(cam,r,mode,fall){
     const pov=mode==='pov',s=r.s,dir=heading(s),pitch=grade(s)
     const pos=V(center(s)+r.x,r.y,-s)
     const zoom=clamp(r.v/19.8)
@@ -63,8 +65,43 @@ export function makeView(canvas,profile=shutter){
       cam.position.x=Math.min(cam.position.x,center(s-trail)+half(s-trail)-.45)
       cam.lookAt(look);if(!stable)cam.rotateZ(-r.lean*.12)
     }
+    if(fall)crashCamera(cam,mode,fall)
+    else if(!stable&&r.graze)cam.rotateZ(graze(r)*(pov?.16:.059))
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
+  }
+  function crashCamera(cam,mode,f){
+    const {t,side,hit,release,land,eye,pilot,bike,gap}=f
+    const recoil=Math.exp(-7*Math.abs(t-hit))*Math.sin((t-hit)*29)
+    if(mode==='pov'){
+      const pitch=-.44-(gap?.62:.46)*release+land*.67
+      const tilt=side*(stable?.17:.99)*(release*.5+.5*land)
+      const q=new T.Quaternion().setFromEuler(new T.Euler(
+        pitch+(stable?0:.23*recoil),-f.yaw-side*.2*release,tilt,'YXZ'))
+      // El ojo queda por encima del visor y sigue la cabeza al apoyar
+      // los antebrazos. La vista estable limita el alabeo y evita el rebote.
+      const target=eye.clone().add(V(0,.109,.115).applyQuaternion(f.rider))
+      target.y=Math.max(target.y,pilot.y+.39)
+      cam.position.lerp(target,ease(t/.16))
+      cam.quaternion.slerp(q,ease(t/.23))
+      cam.fov+=(stable?0:5)*Math.sin(Math.PI*ease(t/.59))
+    }else{
+      const track=mode==='side'?1:side
+      const focus=pilot.clone().lerp(bike,f.block?.56:.42)
+      const s=-focus.z,trail=gap?3.82:f.block?4.91:3.35
+      const right=half(s-trail)-.45
+      const X=center(s-trail)
+      const x=clamp(focus.x+track*(f.block?3.36:mode==='side'?2.6:1.61),X-right,X+right)
+      const camPoint=V(x,Math.max(pilot.y,bike.y)+(f.block?2.84:1.94)-Math.sin(grade(s))*trail,focus.z+trail)
+      if(gap)camPoint.y=Math.max(camPoint.y,s-trail<=lip?47.62:camPoint.y)
+      focus.y+=.63-.31*land
+      const blend=ease(t/.34)
+      const rot=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(camPoint,focus,cam.up))
+      cam.position.lerp(camPoint,blend)
+      cam.quaternion.slerp(rot,blend)
+      if(!stable)cam.rotateZ(side*(.048*recoil+.038*Math.sin(12*t)*Math.exp(-t*3)))
+      cam.fov+=(Math.max(cam.aspect<1?89:61,cam.fov)-cam.fov)*blend
+    }
   }
   // Dos transformaciones geométricas, una sola pasada de la ciudad. Derivar
   // el obturador del estado actual mantiene la repetición libre de historial.
@@ -82,9 +119,10 @@ export function makeView(canvas,profile=shutter){
     matrix.premultiply(probe.projectionMatrix)
   }
   function render(r,mode){
-    bike(r,mode==='pov')
-    frameCamera(cam,r,mode)
-    if(!low&&r.v>.05&&profile.ms>0){
+    const fall=r.fall?fallFrame(r):null
+    bike(r,mode==='pov',fall,low)
+    frameCamera(cam,r,mode,fall)
+    if(!fall&&!low&&r.v>.05&&profile.ms>0){
       project(r,mode,-.0005*profile.ms,lens.open)
       project(r,mode,.0005*profile.ms,lens.close)
     }
@@ -112,7 +150,7 @@ export function makeView(canvas,profile=shutter){
       scene.remove(batch)
       primed=true
     }
-    lens.render(scene,r.v,r.s)
+    lens.render(scene,fall?0:r.v,r.s)
   }
   return {render,resize,engine,stabilize(on){stable=on}}
 }

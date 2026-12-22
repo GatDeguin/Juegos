@@ -10,10 +10,14 @@ const drive=(r,obstacles)=>{
 const r=createRace(),frames=[]
 // Versión sin interfaz. Usar 360 fotogramas del juego y 90 de la cámara
 // lateral en la repetición, sin escalado ni captura de la cámara física.
-const clean=process.argv.includes('--limpio')
+const falls=process.argv.includes('--caidas')
+const cine=process.argv.includes('--cine')
+const clean=falls||cine||process.argv.includes('--limpio')
 const fullHD=process.argv.includes('--1080')
 const width=fullHD?1920:1280,height=fullHD?1080:720
-const edit=[[46,54,'pov'],[137,54,'pov'],[287,60,'chase'],[590,60,'chase'],
+const edit=cine?[[45,51,'chase'],[136,45,'pov'],[236,54,'pov'],[707,57,'pov'],
+  [744,51,'chase'],[920,48,'chase'],[952,54,'pov']]:
+  [[46,54,'pov'],[137,54,'pov'],[287,60,'chase'],[590,60,'chase'],
   [706,60,'pov'],[745,72,'chase']]
 let segment=0,used=0
 for(let i=0;i<24000&&!r.done;i++){
@@ -29,11 +33,24 @@ for(let i=0;i<24000&&!r.done;i++){
 }
 if(!r.done||r.falls||clean&&frames.length!==360)throw Error('Descenso incompleto')
 for(let i=0;i<(clean?90:160);i++)frames.push([(clean?.91:0)+i/60,'replay'])
+if(falls){
+  // Un mismo choque desde las dos vistas, al 75 % y sin interfaz.
+  const {incidents}=await import('./desnivel-caidas.mjs')
+  const shots=incidents()
+  frames.length=0
+  for(const label of ['block','wall','drop']){
+    const {frames:states,impact}=shots[label]
+    for(const mode of ['chase','pov'])for(let i=0;i<75;i++){
+      const state=states[impact-90+i*3]
+      frames.push([state.s,mode,state])
+    }
+  }
+}
 console.log(frames.length,'imágenes')
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const output=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
 fs.mkdirSync(output,{recursive:true})
-const name=output+(process.argv.includes('--praga')?'Desnivel-Praga':clean?'Desnivel-Relieve':'Desnivel-Praga-RSI')+(fullHD?'-1080p':'')+'.mp4'
+const name=output+(falls?'Desnivel-Caidas':cine?'Desnivel-Cine':process.argv.includes('--praga')?'Desnivel-Praga':clean?'Desnivel-Relieve':'Desnivel-Praga-RSI')+(fullHD?'-1080p':'')+'.mp4'
 try{
  const p=await browser.newPage({viewport:{width,height}})
  p.on('pageerror',console.log)
@@ -75,10 +92,15 @@ try{
  })
  await p.evaluate(({width,height,full})=>{
   window.recordFrame=(f,i,keyFrame)=>{
-    go(f)
+    if(f[2]){
+      if(__dh.view!==f[1])document.querySelector('#swap').click()
+      delete __dh.r.fall
+      Object.assign(__dh.r,f[2])
+      __dh.simulate(()=>{},0)
+    }else go(f)
     const c=document.querySelector('#world')
     if(c.width!==width||c.height!==height)throw Error('Cambió la resolución')
-    if(__dh.r.falls||f[1]!=='replay'&&Math.abs(__dh.r.s-f[0])>.001)throw Error('Toma desfasada')
+    if((!f[2]&&__dh.r.falls)||(f[1]!=='replay'&&Math.abs(__dh.r.s-f[0])>.001))throw Error('Toma desfasada')
     const v=new VideoFrame(c,{timestamp:Math.round(i*1e6/30)})
     enc.encode(v,{keyFrame});v.close()
     if(enc.encodeQueueSize>5)return enc.flush()

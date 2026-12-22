@@ -93,6 +93,6 @@ export const screens={
  <section id="ranking" hidden aria-label="Clasificación"></section>
  <div class="base">${cta('restart',r.practice?'REPETIR':'OTRA BAJADA')}${btn('replay','VER REPETICIÓN','subcta',play)}${back}</div>`,
  replay:()=>`<div class="wash replay"></div><div class="replayHead"><span>${play}</span>REPETICIÓN</div>${corner(viewButton+btn('exit','Resultados'))}
- <div class="export">${btn('photo','Guardar foto')}${btn('clip','Crear clip · 8 s')}<span role="status" id="saving"></span></div>
+ <div class="export">${btn('photo','Guardar foto')}${btn('clip','Crear clip · 8 s')}${btn('moment','Última caída')}<span role="status" id="saving"></span></div>
  <div class="timeline">${btn('toggle','Ⅱ')}<span id="position"></span><input type="range" aria-label="Repetición" id="scrub" min="0" max="1000" value="0">${btn('rate','0,5×')}</div>`
 }

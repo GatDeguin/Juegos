@@ -12,6 +12,9 @@ try{
  const width=+(process.env.WIDTH||1280)
  const p=await browser.newPage({viewport:{width,height:Math.round(width*9/16)}})
  p.on('pageerror',e=>{console.error(e);process.exitCode=1})
+ p.on('console',m=>{
+   if(m.type()==='error'&&/WebGL|shader/i.test(m.text())){console.error(m.text());process.exitCode=1}
+ })
  const file=process.env.DESNIVEL_HTML||(process.env.INITIAL?'qa/desnivel/rsi/00-base/Desnivel-Offline.html':'docs/Desnivel.html')
  await p.goto(pathToFileURL(file).href+'#qa')
  await p.evaluate(()=>document.fonts.ready)

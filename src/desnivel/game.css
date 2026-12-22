@@ -213,7 +213,9 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
 #touch button:nth-child(3){margin-left:auto}
 [data-page=ride] .corner{opacity:.82}
 [data-page=ride] .corner:hover{opacity:1}
-[data-page=ride].fallen{background:radial-gradient(transparent 30%,#bf260c82)}
+[data-page=ride].fallen{background:linear-gradient(rgb(6 9 11 / var(--blackout,0)),rgb(6 9 11 / var(--blackout,0))),radial-gradient(transparent 38%,#661b0b6e)}
+[data-page=ride].fallen #prompt{border-left:7px solid #ff6926;background:#110e0bf5;color:#fff6dd}
+[data-page=ride].fallen .speed,[data-page=ride].fallen #delta{opacity:.35}
 @media(pointer:coarse){
  #touch{display:flex}.speed,.lens,#prompt{bottom:174px}
  #prompt{font-size:34px}

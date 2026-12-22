@@ -50,13 +50,21 @@ export function createRace(practice=false){
 }
 export function cue(r,txt,duration=1.3){r.warning=txt;r.hint=duration}
 export function recover(r){
+  delete r.fall
+  delete r.graze
   Object.assign(r,{s:r.gate,x:0,y:elevation(r.gate),v:r.practice?drill.speed:5,vx:0,vy:0,air:false,lean:0,
     steer:0,tuck:0,brake:0,hold:0,load:0,flight:0,cool:.28,reset:0,impact:0,shock:0,nod:0,tram:false})
 }
-function crash(r,reason){
+export const fallTime=1.15
+function crash(r,reason,kind,side,height=0){
+  // Guardar la entrada del golpe. El reloj de carrera también gobierna
+  // la caída al pausar, cambiar de cámara o recorrer la repetición.
+  delete r.graze
+  const hit=kind==='block'?.68:kind==='wall'?.49:kind==='drop'?.96:.48
+  r.fall={kind,side:side||1,height,at:r.t,hit}
   r.falls++
-  r.reset=1.15
-  cue(r,reason,1.15)
+  r.reset=fallTime
+  cue(r,reason,fallTime)
   return 'fall'
 }
 export function step(r,u,dt){
@@ -66,8 +74,10 @@ export function step(r,u,dt){
   if(r.reset>0){
     r.reset-=dt
     if(r.reset<=0)recover(r)
+    else if(r.t>=r.fall.at+r.fall.hit&&r.t-dt<r.fall.at+r.fall.hit)return 'slide'
     return
   }
+  if(r.graze&&r.t-r.graze.at>.32)delete r.graze
   let event
   const prev=r.s, v0=r.v
   const approach=prev>725&&prev<lip&&r.x>=split
@@ -96,7 +106,8 @@ export function step(r,u,dt){
   }
   const limit=half(r.s)-.43
   if(Math.abs(r.x)>limit){
-    if(Math.abs(r.vx)>4.45&&r.v>10&&r.cool<=0)return crash(r,'CHOQUE · VOLVÉS AL CONTROL')
+    if(Math.abs(r.vx)>4.45&&r.v>10&&r.cool<=0)return crash(r,'CHOQUE · VOLVÉS AL CONTROL','wall',-Math.sign(r.x))
+    if(r.cool<=0&&r.v>3)r.graze={at:r.t,force:clamp(r.vx*.21,-1,1)}
     r.x=clamp(r.x,-limit,limit)
     r.vx*=-.42
     r.v*=r.cool>0?Math.exp(-dt*.46):.89
@@ -113,21 +124,21 @@ export function step(r,u,dt){
   }
   if(prev<lip&&r.s>=lip&&r.x>=split){
     if(r.hold>0&&!r.air){r.air=true;r.jumpAt=lip;r.vy=4.4;r.y=surface(lip,r.x);event='jump'}
-    if(!r.air)return crash(r,'SALTÁ EN LA RAMPA O ANDÁ POR LA IZQUIERDA')
+    if(!r.air)return crash(r,'SALTÁ EN LA RAMPA O ANDÁ POR LA IZQUIERDA','drop',r.x>1.4?-1:1)
     r.tram=true
   }
   if(!r.air&&ramps.some(d=>prev<d&&r.s>=d)){
     r.air=true;r.vy=1.4+r.v*.13;r.jumpAt=prev;event='jump'
   }
-  if(!r.air&&gap(r.s,r.x))return crash(r,'TE SALISTE DEL PUENTE')
+  if(!r.air&&gap(r.s,r.x))return crash(r,'TE SALISTE DEL PUENTE','drop',1)
   const ground=surface(r.s,r.x)
   if(r.air){
     r.vy-=12.8*dt
     r.y+=r.vy*dt
     r.flight=r.s-r.jumpAt
-    if(gap(r.s,r.x)&&r.y<elevation(catchAt)-.16)return crash(r,'FALTÓ VELOCIDAD · ACELERÁ ANTES')
+    if(gap(r.s,r.x)&&r.y<elevation(catchAt)-.16)return crash(r,'FALTÓ VELOCIDAD · ACELERÁ ANTES','short',r.x>1.4?-1:1)
     if(!gap(r.s,r.x)&&r.y<=ground&&r.vy<=0){
-      if(r.tram&&r.y<ground-.25)return crash(r,'SALTO CORTO · TOMÁ MÁS IMPULSO')
+      if(r.tram&&r.y<ground-.25)return crash(r,'SALTO CORTO · TOMÁ MÁS IMPULSO','short',r.x>1.4?-1:1)
       r.air=false;r.impact=clamp(-r.vy*.11);r.cool=.21;r.vy=0;event='land'
       if(r.flight>r.best){r.best=r.flight;r.bestAt=r.t}
       if(r.flight>5)cue(r,'SALTO   '+r.flight.toFixed(1).replace('.',',')+' m')
@@ -147,7 +158,8 @@ export function step(r,u,dt){
     else r.crank+=dt*Math.min(9.1,r.v*1.73)*(1-r.brake)
   }else r.hold=0
   for(const [d,x,w,h] of blocks){
-    if(Math.abs(d-r.s)<.88&&Math.abs(r.x-x)<w+.28&&r.y<ground+h-.14)return crash(r,'OBSTÁCULO · VOLVÉS AL CONTROL')
+    if(Math.abs(d-r.s)<.88&&Math.abs(r.x-x)<w+.28&&r.y<ground+h-.14)
+      return crash(r,'OBSTÁCULO · VOLVÉS AL CONTROL','block',-Math.sign(x)||Math.sign(r.x)||Math.sign(r.vx),h)
   }
   if(r.s>=lip&&r.s<catchAt&&r.x<split&&!r.air)r.v=Math.min(9,r.v)
   for(const g of gates)if(prev<g&&r.s>=g){

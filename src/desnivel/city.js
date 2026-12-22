@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {botanical,dormers,gable,scattered,vine,wrought} from './district.js'
 import {surfaces} from './surfaces.js'
+import {amberGlass,streetLights,sunDirection} from './lighting.js'
 import {kiln,facade,flashing} from './terracotta.mjs'
 import {linden,leaves,bark,hedge,ivy,breeze,streetTrees} from './park.js'
 import {skyline} from './skyline.js'
@@ -28,7 +29,7 @@ export function paint(w,h,draw){
 }
 let seed=37
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-function materials(footprint){
+function materials(footprint,lights){
   const loader=new T.TextureLoader()
   function image(src,repeat=false){
     const t=loader.load(src)
@@ -166,7 +167,7 @@ function materials(footprint){
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.49,.58),(.03+.15*farHill)*(1.-.8*cloud));
     `)
   }
-  surfaces(result,footprint)
+  surfaces(result,footprint,lights.lamps)
   result.tiles.normalMap=clay(normals,T.NoColorSpace)
   result.tiles.normalScale.set(.74,.74)
   result.blooms=new T.MeshLambertMaterial({map:paint(768,320,botanical),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
@@ -188,8 +189,7 @@ function materials(footprint){
   result.bark=new T.MeshStandardMaterial({map:barkMap,bumpMap:barkMap,bumpScale:.063,
     roughness:.92,envMapIntensity:.19,side:T.DoubleSide,vertexColors:true})
   result.fans=new T.MeshBasicMaterial({map:image(crowd),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
-  result.lantern=new T.MeshBasicMaterial({vertexColors:true})
-  result.lantern.color.multiplyScalar(2.5)
+  result.lantern=amberGlass()
   result.event=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,map:paint(1024,128,(c,w,h)=>{
     c.fillStyle='#0e151b';c.fillRect(0,0,w,h)
     c.fillStyle='#d5ff21';c.fillRect(0,0,w,7)
@@ -202,6 +202,7 @@ function materials(footprint){
 }
 // Emit a single indexed buffer per material and sector instead of a draw per prop.
 class Batch{
+  constructor(lights){this.lights=lights}
   bins={}
   planters=[]
   quad(m,a,b,c,d,tint=0xffffff,uv=[0,0,1,1]){
@@ -213,6 +214,7 @@ class Batch{
     for(let i=0;i<4;i++)g.rgb.push(color.r,color.g,color.b)
   }
   box(x,y,z,w,h,d,color,mat='plain'){
+    if(mat==='lantern')this.lights?.add(x,y,z,h)
     const l=x-w/2,r=x+w/2,b=y-h/2,t=y+h/2,f=z+d/2,k=z-d/2
     this.quad(mat,[l,b,f],[r,b,f],[r,t,f],[l,t,f],color)
     this.quad(mat,[r,b,k],[l,b,k],[l,t,k],[r,t,k],color)
@@ -241,6 +243,35 @@ function rail(g,a,b,y,h,z,Z,w,color){
   g.quad('plain',[l,y,z],[L,h,Z],[L,h+w,Z],[l,y+w,z],color)
   g.quad('plain',[r,y+w,z],[R,h+w,Z],[R,h,Z],[r,y,z],color)
   g.quad('plain',[l,y+w,z],[r,y+w,z],[R,h+w,Z],[L,h+w,Z],color)
+}
+// El pasamanos queda por fuera del borde jugable, incluso en la escalera
+// angosta. Los anclajes toman la altura del muro de cada tramo.
+function banister(g,s,x,X,A,B,side){
+  const a=x+side*.136,b=X+side*.136
+  rail(g,a,b,A+.973,B+.973,-s,-s-1,.074,0x282c2b)
+  rail(g,a,b,A+1.045,B+1.045,-s,-s-1,.036,0xa58056)
+  rail(g,x+side*.291,X+side*.291,A+.23,B+.23,-s,-s-1,.178,0x766453)
+  if(s%2===0){
+    g.box(a,A+.883,-s,.05,.22,.054,ink)
+    g.box(x+side*.25,A+.786,-s,.27,.059,.068,iron)
+    g.box(x+side*.36,A+.811,-s,.072,.251,.169,ink)
+    g.box(a,A+1.008,-s,.092,.092,.085,0x7c5736)
+  }
+}
+
+function drain(g,curb){
+  // Fundición enrasada, con dos hileras de ranuras y un borde gastado.
+  function sheet(a,b,l,r,h,color){
+    g.quad('plain',curb(a,l,h),curb(a,r,h),curb(b,r,h),curb(b,l,h),color)
+  }
+  sheet(.09,.91,-.58,-.131,.009,0x342b24)
+  sheet(.115,.885,-.557,-.157,.013,0x716960)
+  sheet(.14,.86,-.538,-.177,.017,0x141a1d)
+  sheet(.14,.86,-.376,-.338,.021,0x61534b)
+  for(let j=1;j<=9;j++){
+    const t=.13+j*.073
+    sheet(t,t+.023,-.54,-.175,.02,0x6e6860)
+  }
 }
 function house(g,x,z,y,w,h,d,side){
   const X=x+side*w,Z=z-d,top=y+h
@@ -480,12 +511,14 @@ function segment(g,s){
         g.quad('stone',curb(.985,l,low),curb(.985,r,high),curb(1,r,high),curb(1,l,low),0x625a54,[u,v+.47,u+du,v+.48])
       }
       g.quad('road',[x,A-.02,-s],[X,B-.02,-n],[X+sign*4,B-.02,-n],[x+sign*4,A-.02,-s],0xd5c2a7,[0,s/4,1,n/4])
+      if(!stairs(m)&&!bank(m,-a)&&s%13===5)drain(g,curb)
     }
     const wall=(s>=385&&s<486)||(s>=896&&s<1030&&sign<0)||(s>=1050&&s<1160&&sign<0)||(s>=135&&s<202&&sign<0)
     if(wall){
       const d=sign*.38
       g.quad('stone',[x+d,A-.6,-s],[X+d,B-.6,-n],[X+d,B+6,-n],[x+d,A+6,-s],0xffffff,[s/6,0,n/6,1])
       rail(g,x+d,X+d,A+6,B+6,-s,-n,.35,ivory)
+      if(s<490)banister(g,s,x,X,A,B,sign)
       if(s%4===0&&((s>=136&&s<199)||(s>=390&&s<481)||(s>=901&&s<1025)||(s>=1055&&s<1155)))vine(g,-s,sign,5.4)
       if(s%12===0){
         const u=x+d-sign*.39
@@ -701,6 +734,15 @@ function details(g,s){
       g.box(0,39.05,z,95,.13,.12,iron)
       g.box(0,39.12,z,95,.02,.076,0xc1b29c)
     }
+    // Catenaria baja por debajo de la pasarela izquierda. El hilo de
+    // contacto y la zapata comparten altura incluso cuando avanza el coche.
+    for(const z of [-crossing-.048,-crossing+.048])g.box(0,contactHeight,z,95,.027,.022,ink)
+    for(const sign of [-1,1]){
+      const x=sign*5.5
+      g.box(x,contactHeight+.125,-crossing,.043,.26,.046,ink)
+      g.box(x,contactHeight+.294,-crossing,.075,.075,6.98,ink)
+      for(const dz of [-.3,.3])g.box(x,contactHeight+.294,-crossing+dz,.14,.14,.21,0x98734d)
+    }
     for(const a of [-1,1]){
       for(let i=0;i<3;i++)house(g,a*(5.93+i*13),-760,32.2,13,i?11.3:(a>0?11.7:13.45),12,a)
       house(g,a*(a<0?5.9:6.6),-741,37.1,11,a<0?14.2:12.8,13.5,a)
@@ -742,6 +784,7 @@ function details(g,s){
   }
 }
 const crossing=756.68
+const tramY=39.12,tramScale=.9,contactHeight=42.56
 function makeTram(mats){
   const g=new Batch(),red=0xe2170d,cream=0xffedbb,steel=0x827368
   // Elliptical ends and rolled roof, built as rings around the undercarriage.
@@ -763,6 +806,24 @@ function makeTram(mats){
     }
   }
   g.box(0,1.57,0,11.3,.06,2.6,0x6e4032)
+  // Pantógrafo plegado en rombo con aisladores de porcelana.
+  const roof=3.451,top=(contactHeight-tramY)/tramScale
+  g.box(0,roof,0,2.75,.105,1.09,0x483a34)
+  g.box(0,top-.022,0,.15,.046,1.8,ink)
+  for(const a of [-1,1]){
+    const mid=(top+roof)*.5,elbow=a*1.19
+    g.box(elbow,mid,0,.098,.093,1.04,0x7f311d)
+    g.box(a*.31,roof+.084,0,.083,.088,1.01,0x392622)
+    for(const side of [-1,1]){
+      const z=side*.44
+      for(const j of [-1,1])g.box(a*.31,roof+.081+j*.026,z,.153,.031,.157,0xe8c69f)
+      const bar=(x,h,z)=>[x,h,z]
+      for(const [x,h] of [[a*.31,roof+.1],[0,top-.04]]){
+        g.quad('plain',bar(x,h,z-.031),bar(elbow,mid,z-.031),bar(elbow,mid,z+.031),bar(x,h,z+.031),0xa3532d)
+        g.quad('plain',bar(x,h,z+.031),bar(elbow,mid,z+.031),bar(elbow,mid-.047,z+.031),bar(x,h-.047,z+.031),ink)
+      }
+    }
+  }
   // Destination board, rain gutters and the ribs of the rolled roof.
   g.box(0,2.68,1.36,2.23,.52,.078,ink)
   g.quad('route',[-1.08,2.44,1.41],[1.08,2.44,1.41],[1.08,2.92,1.41],[-1.08,2.92,1.41])
@@ -804,10 +865,10 @@ function makeTram(mats){
 }
 export function city(scene,footprint){
   seed=123
-  const mats=materials(footprint),chunks=[],planters=balconyMesh()
+  const lights=streetLights(),mats=materials(footprint,lights),chunks=[],planters=balconyMesh()
   const moveAir=ambience(scene,mats.fans)
   for(let start=-48;start<1344;start+=48){
-    const g=new Batch()
+    const g=new Batch(lights)
     for(let s=start;s<start+48;s++){
       segment(g,s)
       if(s%12===0)neighborhood(g,s)
@@ -818,6 +879,7 @@ export function city(scene,footprint){
     if(flowers)mesh.add(flowers)
     chunks.push({mesh,start,flowers});scene.add(mesh)
   }
+  lights.bake()
   const landmarks=new Batch()
   skyline(landmarks)
   const district=landmarks.mesh(mats)
@@ -825,21 +887,21 @@ export function city(scene,footprint){
   scene.add(district)
   const tram=makeTram(mats);scene.add(tram)
   // Coche corto entre las terrazas. La cubierta no alcanza el piso del puente.
-  tram.scale.set(.643,.9,.8)
+  tram.scale.set(.643,tramScale,.8)
   mats.sky.map.wrapS=T.MirroredRepeatWrapping
   mats.sky.map.repeat.set(-1.8,2.04)
   const bg=new T.Mesh(new T.CylinderGeometry(302,302,556,160,1,true),mats.sky)
   bg.renderOrder=-10;scene.add(bg)
   scene.background=new T.Color(0xaad2f1)
-  scene.fog=new T.FogExp2(0xa8bdcc,.00535)
-  const hemi=new T.HemisphereLight(0xddeaff,0xe9b687,1.42)
-  const sun=new T.DirectionalLight(0xffdda8,4.29)
+  scene.fog=new T.FogExp2(0x9cb5cb,.0057)
+  const hemi=new T.HemisphereLight(0xc3dfff,0xffbb86,1.18)
+  const sun=new T.DirectionalLight(0xffd8a0,5.1)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-23,right:23,top:22,bottom:-22,near:1,far:112})
   sun.shadow.mapSize.set(2048,2048)
   sun.shadow.radius=1.7
   sun.shadow.normalBias=.016;sun.shadow.bias=-.00018
-  const sunDir=V(29,20,-36),across=V(0,1,0).cross(sunDir).normalize()
+  const sunDir=sunDirection,across=V(0,1,0).cross(sunDir).normalize()
   const vertical=sunDir.clone().cross(across).normalize()
   // Fijar la rejilla de sombra en el mundo. La cámara avanza sin que las
   // sombras de las hojas vuelvan a muestrearse entre téxeles en cada cuadro.
@@ -849,7 +911,7 @@ export function city(scene,footprint){
     p.addScaledVector(axis,Math.round(d/texel)*texel-d)
   }
   scene.add(hemi,sun,sun.target)
-  return (r,camera,low)=>{
+  function draw(r,camera,low){
     moveAir(r,low)
     for(const {mesh,start,flowers} of chunks){
       mesh.visible=start<r.s+(low?114:186)&&start+48>r.s-26
@@ -868,8 +930,10 @@ export function city(scene,footprint){
     const hill=clamp((level-107)/22)
     mats.sky.map.offset.x=1.565-camera.position.x*.0006
     mats.sky.map.offset.y=-.572+.07*bankView+.087*hill
-    tram.position.set(clamp(3.06+(r.s-750)*.195,-16,16),39.12,-crossing)
+    tram.position.set(clamp(3.06+(r.s-750)*.195,-16,16),tramY,-crossing)
+    footprint.tram.value.copy(tram.position)
     mats.water.map.offset.x=r.t*.009
     mats.crown.userData.foliage.clock.value=low?0:r.t
   }
+  return {draw,shadow:sun.shadow}
 }

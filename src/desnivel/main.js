@@ -1,6 +1,7 @@
 import {screens,timecode} from './screens.js'
 import {createRace,step,sector,zones,end,drill,guidance,clamp,mix,cue} from './race.mjs'
 import {makeView} from './view.js'
+import {fallSpeed} from './fall.mjs'
 import {RideAudio} from './audio.js'
 import {Webcam} from './camera.js'
 import {format,photo,recordCanvas} from './export.js'
@@ -164,11 +165,17 @@ function finish(){
   }
   draw('result')
 }
-function startReplay(){
-  const center=r.bestAt||r.t-1.5
-  const from=Math.max(0,center-3),to=Math.min(r.t,center+1.6)
-  replay={at:from,from,to,center,rate:.5,playing:true,mode:'side'}
+function startReplay(accident=false){
+  const lastFall=r.falls?log.findLast(frame=>frame.fall)?.fall:null
+  const center=accident&&lastFall?lastFall.at:r.bestAt||r.t-1.5
+  const from=Math.max(0,center-(accident?1.38:3)),to=Math.min(r.t,center+(accident?1.14:1.6))
+  replay={at:from,from,to,center,rate:.5,playing:true,mode:accident?'chase':'side',accident}
   draw('replay')
+  $('#moment').hidden=!lastFall
+  if(accident){
+    setText('#moment',r.bestAt?'Mejor salto':'Volver al resumen')
+    $('.replayHead').lastChild.textContent='ÚLTIMA CAÍDA'
+  }
   $('#clip').hidden=!format
   $('#scrub').oninput=e=>{replay.at=mix(from,to,+e.target.value/1000);replay.playing=false;playback(0)}
 }
@@ -211,10 +218,10 @@ function playback(elapsed){
     // Establish speed in POV, cut to the rider at takeoff, then repeat
     // the flight from the side at half speed. Work with short runs too.
     const {from,to,center}=replay
-    const next=t<1.73?'pov':t<4?'chase':'side'
+    const next=replay.accident?(t<4?'pov':'chase'):t<1.73?'pov':t<4?'chase':'side'
     if(next!==replay.mode){replay.mode=next;labels()}
     const slow=Math.max(from,Math.min(to-2,center-1.7))
-    replay.at=t<4?mix(from,Math.min(from+4,to),t/4):mix(slow,Math.min(slow+2,to),(t-4)/4)
+    replay.at=replay.accident?mix(from,to,(t%4)/4):t<4?mix(from,Math.min(from+4,to),t/4):mix(slow,Math.min(slow+2,to),(t-4)/4)
     setText('#saving','Grabando · '+Math.floor(t)+' / 8 s')
   }else if(replay.playing){
     replay.at+=elapsed*replay.rate
@@ -223,8 +230,9 @@ function playback(elapsed){
   const {at,from,to}=replay
   const i=clamp(Math.floor(at*30),0,log.length-2),a=log[i],b=log[i+1]
   const k=clamp((at-a.t)/(b.t-a.t||1))
-  const frame={...a}
-  if(Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','t','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank'])frame[key]=mix(a[key],b[key],k)
+  const frame={...a,t:at}
+  if(b.fall&&at>=b.fall.at)Object.assign(frame,b,{t:at})
+  else if(!a.fall&&Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank','brake'])frame[key]=mix(a[key],b[key],k)
   view.render(frame,replay.mode)
   setText('#position',timecode(at-from))
   setText('#toggle',replay.playing?'Ⅱ':'▶')
@@ -315,7 +323,7 @@ const actions={
    if(volume){sound.enable();sound.note(660,.25)}else sound.ctx?.suspend()
  },
  full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}},
- replay:startReplay,exit:()=>draw('result'),clip:createClip,
+ replay:()=>startReplay(),moment:()=>startReplay(!replay.accident),exit:()=>draw('result'),clip:createClip,
  photo(){
    replay.playing=false;playback(0)
    const target=replay
@@ -392,7 +400,7 @@ function inputs(now){
   return u
 }
 function hud(now=performance.now()){
-  const i=sector(r.s),t=timecode(r.t),speed=Math.round(r.v*3.6)
+  const i=sector(r.s),t=timecode(r.t),speed=Math.round(fallSpeed(r)*3.6)
   const {bar,count,prompt,ticks,delta,air}=readout
   setText('#clock',t.slice(0,5));setText('#ms',t.slice(5));setText('#sector',r.practice?'PRÁCTICA':zones[i])
   setText('#zone',r.practice?'P':'0'+(i+1));setText('#speed',String(speed))
@@ -405,10 +413,11 @@ function hud(now=performance.now()){
   prompt.hidden=!txt
   if(txt)setText('#prompt',txt)
   main.classList.toggle('fallen',r.reset>0)
+  if(r.fall)main.style.setProperty('--blackout',clamp(1-r.reset/.18))
   const diff=i&&old?.splits?.[i-1]!=null?r.splits[i-1]-old.splits[i-1]:null
   delta.hidden=diff==null||r.t-r.splits[i-1]>5
   if(!delta.hidden)delta.textContent=(diff>0?'+':'')+diff.toFixed(3)+' s'
-  air.hidden=!r.air
+  air.hidden=!r.air||!!r.fall
   if(!air.hidden)air.textContent=r.flight.toFixed(1).replace('.',',')+' m'
   if(camera&&visible)setText('.verb',gesture(now))
 }

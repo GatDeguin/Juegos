@@ -2,6 +2,11 @@ import * as T from 'three'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import evening from '../../docs/tenis/belfast_sunset_puresky_1k.hdr'
 import stops from './exposicion.json'
+import {reflections} from './reflections.js'
+import {bloom} from './bloom.js'
+import {aerialPerspective,atmosphere} from './atmosphere.js'
+import {grit} from './surfaces.js'
+import {sunDirection} from './lighting.js'
 
 // Compensación de exposición en tramos de sombra o sol continuo.
 // La posición permite rebobinar sin historial ni adaptación acumulada.
@@ -24,7 +29,7 @@ export function lightProbe(scene){
   env.flipY=env.needsUpdate=true
   env.mapping=T.EquirectangularReflectionMapping
   scene.environment=env
-  scene.environmentIntensity=.32
+  scene.environmentIntensity=.42
   scene.environmentRotation.y=-.67
 }
 
@@ -34,26 +39,27 @@ const vertexShader=`
 varying vec2 v;
 void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }
 `
-const fragmentShader=`
+const cameraGLSL=`
 varying vec2 v;
 uniform sampler2D beauty,depth;
 uniform vec2 px,frustum,lightUV;
-uniform vec2 sensor;
-uniform float speed,ev;
-uniform mat4 firstRay,lastRay;
-uniform vec3 shutter;
+uniform mat4 eyeToWorld;
+uniform vec3 sunlight;
 uniform float nearClip,farClip;
 vec3 eye(vec2 uv){
   float d=texture2D(depth,uv).x;
   float z=nearClip*farClip/(nearClip+(1.-d)*(farClip-nearClip));
   return vec3((2.*uv-1.)*frustum,-1.)*z;
 }
+`
+const streetShader=cameraGLSL+reflections+`
 vec3 closeEdge(vec3 a,vec3 b){return abs(a.z)<abs(b.z)?a:-b;}
-float contact(vec3 p){
+float contact(vec3 p,out vec3 n){
+  n=vec3(0.,0.,1.);
   if(p.z < -54.)return 1.;
   vec3 dx=closeEdge(eye(v+vec2(px.x,0.))-p,eye(v-vec2(px.x,0.))-p);
   vec3 dy=closeEdge(eye(v+vec2(0.,px.y))-p,eye(v-vec2(0.,px.y))-p);
-  vec3 n=normalize(cross(dx,dy)+vec3(0.,0.,1e-12));
+  n=normalize(cross(dx,dy)+vec3(0.,0.,1e-12));
   float span=clamp(-p.z*.085,.085,.88);
   vec2 stepUV=px*min(46.,span/(-p.z*frustum.y*2.*px.y));
   float occ=0.;
@@ -66,12 +72,27 @@ float contact(vec3 p){
     occ+=max(0.,cosA-.095)*(1.-smoothstep(.18,1.1,dist/span));
     axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
   }
-  return mix(1.,max(.48,1.-occ*.151),1.-smoothstep(23.,54.,-p.z));
+  return mix(1.,max(.39,1.-occ*.21),1.-smoothstep(23.,54.,-p.z));
 }
+void main(){
+  vec3 p=eye(v);
+  vec4 source=texture2D(beauty,v);
+  vec3 n;
+  float ao=contact(p,n);
+  vec3 rgb=reflectedStreet(source.rgb,p,n,source.a);
+  gl_FragColor=vec4(rgb*ao,min(source.a,1.));
+}
+`
+const fragmentShader=cameraGLSL+aerialPerspective+`
+uniform vec2 sensor;
+uniform float speed,ev;
+uniform mat4 firstRay,lastRay;
+uniform vec3 shutter;
 float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
-vec3 scatter(vec2 d){
-  vec3 c=texture2D(beauty,v+px*d).rgb;
-  return c*smoothstep(.50,1.45,luma(c));
+uniform sampler2D smallGlow,largeGlow;
+vec3 halo(sampler2D tex,vec2 d){
+  return .25*(texture2D(tex,v+d).rgb+texture2D(tex,v-d).rgb+
+              texture2D(tex,v+vec2(-d.y,d.x)).rgb+texture2D(tex,v+vec2(d.y,-d.x)).rgb);
 }
 // Movimiento espacial en el plano del sensor. Los dos extremos incluyen
 // traslación, rotación y cambios de focal. No mezclar encima de la bici.
@@ -110,11 +131,11 @@ void main(){
   float spike=smoothstep(.045,.31,min(ax,ay)/(.046+luma(blur)));
   vec3 along=mix(horiz,vert,(ax+.01)/(ax+ay+.02));
   vec3 edge=c+clamp((c-blur)*sensor.x,vec3(-.017),vec3(.048));
-  c=max(mix(edge,along,sensor.y*spike),0.)*contact(p);
+  c=max(mix(edge,along,sensor.y*spike),0.);
   c=integrate(p,c,source);
-  vec3 glow=scatter(vec2(-4.,3.))+scatter(vec2(3.,4.))+scatter(vec2(-3.,-4.))+scatter(vec2(4.,-3.));
-  glow+=.55*(scatter(vec2(9.,4.))+scatter(vec2(-4.,9.))+scatter(vec2(-9.,-4.))+scatter(vec2(4.,-9.)));
-  c+=.011*glow;
+  vec3 glow=halo(smallGlow,px*vec2(4.,2.));
+  vec3 wash=halo(largeGlow,px*vec2(-5.,12.));
+  c+=.076*glow+.079*wash;
 
   // Cada muestra de la columna de luz requiere una abertura real al cielo.
   vec2 uvSun=lightUV-v;
@@ -129,57 +150,76 @@ void main(){
       float sky=smoothstep(82.,156.,-eye(at).z);
       rays+=mask*sky;
     }
-    float halo=(1.-smoothstep(0.,.68,angular));
-    c+=vec3(1.,.64,.33)*(rays/12.)*attenuation*halo*halo*(.108+1.38*exp(-angular*26.));
+    float strength=1.-smoothstep(0.,.68,angular);
+    c+=vec3(1.,.59,.26)*(rays/12.)*attenuation*strength*strength*(.225+2.25*exp(-angular*26.));
   }
+  vec3 direction=mat3(eyeToWorld)*normalize(p);
+  float forward=pow(max(0.,dot(direction,sunlight)),5.);
+  c=sunlightInAir(c,p,forward);
   float y=luma(c);
-  c*=mix(vec3(.934,.966,1.015),vec3(1.015,1.006,1.012),smoothstep(.014,.50,y));
-  c*=1.047-.64*dot(v-.5,v-.5);
-  c*=mix(.59,.95,smoothstep(.012,.44,y));
-  // Una curva más contrastada en la sombra de los tilos conserva los brillos del cielo.
-  c*=mix(.81,1.,smoothstep(.012,.107,y))+.055*smoothstep(.11,.41,y)*(1.-smoothstep(.39,1.,y));
+  c*=mix(vec3(.86,.98,1.104),vec3(1.024,1.003,.972),smoothstep(.025,.42,y));
+  c*=1.066-.81*dot(v-.5,v-.5);
+  c*=mix(.51,1.13,smoothstep(.012,.42,y));
   c*=1.+(ev-1.)*smoothstep(.004,.05,y)*(1.-smoothstep(.42,1.15,y));
   // Curva con hombro suave. Conservar textura en yesos claros y metal.
-  vec3 excess=max(c-.54,0.);
-  c=min(c,vec3(.54))+.46*excess/(excess+.46);
-  c=mix(vec3(luma(c)),c,1.07);
-  gl_FragColor=vec4(max(c,0.)+.0007,1.);
+  vec3 excess=max(c-.43,0.);
+  c=min(c,vec3(.43))+.57*excess/(excess+.57);
+  c=mix(vec3(luma(c)),c,1.04);
+  gl_FragColor=vec4(max(c,0.)+vec3(.0008,.0013,.002),1.);
   #include <colorspace_fragment>
   #include <dithering_fragment>
 }
 `
 
-export function optics(engine,cam,profile){
+export function optics(engine,cam,profile,shadow){
   const hdr=engine.extensions.has('EXT_color_buffer_float')
   const pass=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
-  const solar=new T.Vector3(.81,.245,-1)
+  const solar=new T.Vector3()
+  const geometry=new T.PlaneGeometry(2,2)
+  const glow=bloom(engine,vertexShader,geometry)
   const u={ev:{value:1},lightUV:{value:new T.Vector2()},speed:{value:0},beauty:{value:null},depth:{value:null},px:{value:new T.Vector2()},frustum:{value:new T.Vector2()},
     firstRay:{value:new T.Matrix4()},lastRay:{value:new T.Matrix4()},shutter:{value:new T.Vector3()},sensor:{value:new T.Vector2()},
+    grit:{value:grit},eyeToWorld:{value:cam.matrixWorld},sunlight:{value:sunDirection.clone().normalize()},
+    smallGlow:glow.small,largeGlow:glow.large,
     nearClip:{value:cam.near},farClip:{value:cam.far}}
+  const haze=atmosphere(engine,geometry,vertexShader,cameraGLSL,u,shadow)
+  u.air=haze.air
   const m=new T.ShaderMaterial({vertexShader,fragmentShader:'#include <common>\n#include <dithering_pars_fragment>\n'+fragmentShader,
     uniforms:u,depthWrite:false,depthTest:false,dithering:true})
-  const quad=new T.Mesh(new T.PlaneGeometry(2,2),m)
+  const quad=new T.Mesh(geometry,m)
   quad.frustumCulled=false;pass.add(quad)
+  // Resolver reflejos y oclusión antes del obturador. Así los adoquines y
+  // su reflejo recorren la misma distancia en pantalla durante la exposición.
+  const raw={value:null}
+  const street=new T.Mesh(geometry,new T.ShaderMaterial({vertexShader,fragmentShader:streetShader,
+    uniforms:{...u,beauty:raw},depthWrite:false,depthTest:false}))
+  street.frustumCulled=false
+  const lit=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   let target
   return {
     open:u.firstRay.value,close:u.lastRay.value,
     resize(w,h,low){
       if(low||!hdr){
-        target?.dispose();target=null
-        u.beauty.value=u.depth.value=null
+        target?.dispose();target=null;glow.release()
+        lit.dispose();haze.release()
+        raw.value=u.beauty.value=u.depth.value=null
         return
       }
       if(!target)target=new T.WebGLRenderTarget(w,h,{type:T.HalfFloatType,samples:4,
         depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)})
       target.setSize(w,h)
+      lit.setSize(w,h)
+      glow.resize(w,h)
+      haze.resize(w,h)
       u.px.value.set(1/w,1/h)
-      u.beauty.value=target.texture;u.depth.value=target.depthTexture
+      raw.value=target.texture;u.beauty.value=lit.texture;u.depth.value=target.depthTexture
     },
     render(scene,speed,s=0){
       if(!target){engine.render(scene,cam);return}
       const f=Math.tan(cam.fov*Math.PI/360)
       u.frustum.value.set(f*cam.aspect,f)
-      solar.set(.81,.245,-1).add(cam.position).project(cam)
+      solar.copy(sunDirection).add(cam.position).project(cam)
+      if(solar.z>1.)solar.set(8,8,0)
       u.lightUV.value.set(.5+.5*solar.x,.5+.5*solar.y)
       u.speed.value=profile.ms>0&&speed>.05?Math.min(1,speed/20):0
       u.shutter.value.set(profile.limit,profile.mix,profile.edge)
@@ -187,6 +227,10 @@ export function optics(engine,cam,profile){
       u.ev.value=exposure(s)
       engine.setRenderTarget(target)
       engine.render(scene,cam)
+      haze.render(lens)
+      engine.setRenderTarget(lit)
+      engine.render(street,lens)
+      glow.render(lit,lens)
       engine.setRenderTarget(null)
       engine.render(pass,lens)
     }
