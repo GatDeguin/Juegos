@@ -34,6 +34,8 @@ varying vec3 wp;
 varying vec2 u;
 varying float fold;
 varying float energy;
+varying float deep;
+varying vec3 strike;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform vec4 history[50];
@@ -49,6 +51,10 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
  float travel=distanceAlong-z;
  curl=cell.w;
  float x=cell.x,y=cell.y;
+ if(i<=75){
+   y*=texelFetch(profile,ivec2(157,k),0).w;
+   x+=texelFetch(profile,ivec2(158,k),0).w*smoothstep(-4.9,.91,x);
+ }
  float lift=.041*sin(travel*.94+x*1.48-time*1.94)
      +.023*sin(travel*1.71-x*2.03+time*1.2)
      +.009*sin(travel*3.55+x*.71-time*3.3);
@@ -101,6 +107,9 @@ void main(){
  float c;
  wp=surface(i,k,u,fold);
  energy=texelFetch(profile,ivec2(156,k),0).w;
+ deep=texelFetch(profile,ivec2(157,k),0).w;
+ strike=vec3(texelFetch(profile,ivec2(159,k),0).w,
+             texelFetch(profile,ivec2(160,k),0).w,texelFetch(profile,ivec2(161,k),0).w);
  vec3 l=surface(max(0,i-1),k,unused,c);
  vec3 r=surface(min(nx-1,i+1),k,unused,c);
  vec3 a=surface(i,max(0,k-1),unused,c);
@@ -130,6 +139,8 @@ varying vec3 wp;
 varying vec2 u;
 varying float fold;
 varying float energy;
+varying float deep;
+varying vec3 strike;
 varying vec3 faceNormal;
 varying vec4 trail;
 uniform sampler2D foam;
@@ -144,9 +155,9 @@ float sat(float f){return clamp(f,0.,1.);}
 void main(){
  vec3 eye=normalize(cameraPosition-wp);
  float dist=length(cameraPosition-wp);
- float rise=smoothstep(.82,4.1,u.y);
+ float rise=smoothstep(.82,4.1,u.y)*smoothstep(.09,.84,deep);
  float arch=fold*(1.-smoothstep(.5,5.,-wp.z));
- float lip=smoothstep(4.93,6.14,u.y);
+ float lip=smoothstep(4.93,6.14,u.y)*smoothstep(.12,.88,deep);
  float outside=1.-smoothstep(-12.,-.45,u.y);
 
  // Drift up the face, then accelerate along the pitching lip.
@@ -197,10 +208,16 @@ void main(){
  float specular=alpha/(1.-nh*nh*(1.-alpha));
  float spec=specular*specular*(3.68-1.71*filterWidth)+pow(sun,1410.)*1.07+pow(sun,175.)*.4+pow(sun,19.)*.062;
  vec3 env=skyline(reflected);
+ // The air-facing side of the curl reflects the opening through a column
+ // of mist. Limit the horizon mirror image on steep parts of the wall.
+ float steepness=smoothstep(.21,.81,1.-abs(faceNormal.y));
+ float fog=smoothstep(4.,13.,dist)*steepness;
+ env=mix(env,vec3(.21,.47,.49),.44*fog);
+ spec*=1.-.74*fog;
  // The trough reflects the inside of the wave instead of the sky behind it.
  float cover=arch*smoothstep(.0,.8,reflected.y+.42*reflected.x);
  float fres=.026+.974*pow(1.-sat(dot(N,eye)),4.);
- float sunlight=(1.-.73*arch);
+ float sunlight=(1.-.73*arch)*(1.-.54*rise);
  float shaft=texture2D(field,vec2(u.x*.19+.09*u.y-.044*time,u.y*.022+.023*warp.x)+.061*vein).g;
  float thickness=smoothstep(.52,3.55,wp.y+noise.b*.42);
  float beam=sat(.28+shaft*.95+a.y*.6);
@@ -211,7 +228,7 @@ void main(){
  vec3 water=mix(depth,marine,sat(glass*1.2+.37*rise*beam));
  float stripe=texture2D(field,vec2(.34*u.x+warp.x*.076,(u.y-flow)*.044-.004*time)).g;
  float penetration=smoothstep(.27,.84,stripe*.58+shaft*.42+noise.r*.12);
- float rimLight=smoothstep(3.48,5.57,u.y+.28*noise.b);
+ float rimLight=smoothstep(3.48,5.57,u.y+.28*noise.b)*rise;
  // Additional path through the rolled lip attenuates red first. Eddies
  // below it scatter light from the exit and the sunlit foam on the far side.
  float path=rise*max(.0,.27+.95*arch+.53*jets.x+.38*noise.g+.41*(1.-shaft));
@@ -230,6 +247,26 @@ void main(){
  env=mix(env,under,cover*.77+arch*.13);
  water=mix(water,env,(.115+fres*.74)*(.99-.29*arch));
  water+=vec3(1.,.787,.49)*spec*sunlight;
+ // Thin, aerated walls transmit skylight through two refracting faces.
+ // The outer interface carries a different slope from the inner one.
+ vec3 wetRay=refract(-eye,N,1./1.333);
+ vec3 outer=normalize(N+.16*tangent*jets.y+vec3(.0,.0,.14*vein.y)+.04*crossing.x*eye);
+ vec3 exitRay=refract(wetRay,outer,1.333);
+ float valid=step(.64,dot(exitRay,exitRay));
+ float thin=smoothstep(4.13,6.08,u.y+.37*noise.g)*smoothstep(.1,.83,deep);
+ float hanging=smoothstep(.19,.83,fold)*(1.-smoothstep(-.83,.6,wp.x));
+ float above=smoothstep(.06,1.44,wp.y);
+ float window=thin*above*(.23+.75*hanging)*(.68+.62*strand-.27*jets.x);
+ vec3 through=skyline(mix(-eye,exitRay,valid));
+ float density=max(.03,(.81-.49*thin+.32*jets.y+.12*noise.g)/max(.19,dot(N,eye)));
+ vec3 pane=through*exp(-vec3(1.15,.44,.29)*density)+vec3(.005,.14,.152)*density;
+ water=mix(water,pane,sat(window*(1.-.59*fres)*valid));
+ // Light converges on the inside wall along the path refracted through the rim.
+ vec2 source=vec2(u.x*.21+.017*time-.14*u.y,(u.y-flow)*.087);
+ vec2 focus=texture2D(windField,source+.031*vein).rg-.5;
+ float caustic=1.-smoothstep(.01,.112,abs(focus.x+.62*focus.y));
+ float shafts=rise*(1.-thin)*(.20+.67*penetration)*(.36+.48*beam);
+ water+=vec3(.032,.115,.093)*shafts*(.42+.86*caustic+jets.g);
  float flash=pow(sat(dot(reflected,normalize(vec3(-.42,.56,-1.)))),8.);
  water+=vec3(.34,.59,.604)*flash*rise*(.28+.58*strand)*(.34+fres);
  // Two differently sized advected foam fields break into islands and fine veins.
@@ -267,8 +304,17 @@ void main(){
    froth=mix(froth,.58+.38*jet,tears);
    water+=vec3(.34,.27,.22)*tears*(.24+scatter);
  }
+ froth*=1.-sat(window)*.59*smoothstep(.12,.65,.33+jets.g+vein.x);
  // Dropping lip feeds a strip of aerated white water at the foot of the barrel.
- float impact=fold*(1.-rise)*smoothstep(.87,2.23,-wp.x+.83*noise.b);
+ float wash=wp.x-strike.x;
+ float distanceToJet=length(vec2(wash*.69,wp.y-strike.y));
+ float beach=strike.z*(1.-smoothstep(.04,.76,distanceToJet+.24*noise.g));
+ float impact=beach*(.67+.56*energy);
+ float fringe=1.-smoothstep(.035,.61,abs(wash-.83-.19*energy+.35*vein.x));
+ vec2 foamUV=vec2(u.x*.256,(wash-1.84*time)*.39);
+ float rush=texture2D(foam,foamUV+.047*warp+.094*noise.xy).r;
+ froth+=fringe*strike.z*(1.-rise)*(.32+.41*energy)*(.34+1.38*rush);
+ froth+=beach*(.26+.26*noise.z+.37*rush);
  // Microbubbles are pulled into narrow fingers by the accelerating sheet.
  float foamJet=texture2D(foam,jetUV*vec2(2.63,1.67)+.059*jets.xy+.042*micro.xz).r;
  float spit=smoothstep(.4,.85,foamJet+.31*jets.x+.32*fine.g);
@@ -324,13 +370,14 @@ void main(){
  white=mix(white,backLight,smoothstep(4.89,6.,u.y));
  white*=mix(vec3(.62,.76,.79),vec3(1.12,1.05,.98),foamShadows);
  white+=vec3(.21,.225,.235)*spit*(.17+.64*crestEdge);
+ froth*=mix(.15,1.,smoothstep(.12,.72,deep));
  water=mix(water,white,sat(froth));
  // One shadow depth pass serves the board, the rider and the aerated water.
  if(abs(wp.z)<5.4&&abs(delta)<3.4){
    float occlusion=shade(wp)*(.38-.19*arch);
    water*=1.-vec3(1.,.88,.73)*occlusion;
  }
- float spume=smoothstep(.67,.99,fold)*smoothstep(1.14,2.7,-wp.x+.33*noise.b)*(1.-rise);
+ float spume=beach*smoothstep(.24,.88,.28+lace+.36*noise.g);
  water=mix(water,vec3(.83,.89,.88),spume*(.18+.41*lace+.28*bubble));
  float glow=pow(sat(dot(-eye,sunDir)),35.)*arch;
  water+=vec3(.25,.15,.06)*glow*(.28+lip*.35);
@@ -442,6 +489,11 @@ export function ocean(scene,mirror,key){
      const detail=1-smooth(.18,.64,.076+.001362*Math.max(0,k-145)**2)
      const lip=crest(w,travel,t,detail)
      cells[(k*nx+156)*4+3]=lip.energy
+     cells[(k*nx+157)*4+3]=w.reef.height
+     cells[(k*nx+158)*4+3]=w.reef.sweep
+     cells[(k*nx+159)*4+3]=lip.strike.x
+     cells[(k*nx+160)*4+3]=lip.strike.y
+     cells[(k*nx+161)*4+3]=lip.strike.power
      for(let i=0;i<=155;i++){
        const j=(k*nx+i)*4
        cells[j+3]=w.curl
@@ -453,10 +505,10 @@ export function ocean(scene,mirror,key){
      // Roll a finite sheet over the lip, then taper the back of the wave
      // into open water. The aerial and the barrel see opposite sides of it.
      const j=(k*nx+155)*4,edge=cells[j],height=cells[j+1]
-     const thickness=.044+.168*lip.energy
+     const thickness=(.043+.195*lip.energy)*(.32+.68*w.reef.height)
      const roll=thickness*(1-w.kick)
      const apexX=Math.max(edge+.52,2.46-1.58*w.curl+.21*lip.roll)
-     const apexY=Math.max(height+1.17*thickness, cells[j-48+1]+.13-.74*w.kick,cells[j-76+1]+.23-.82*w.kick)+roll*.6
+     const apexY=Math.max(height+1.17*thickness,cells[j-48+1]+.13*w.reef.height-.74*w.kick,cells[j-76+1]+.23*w.reef.height-.82*w.kick)+roll*.6
      for(let i=1;i<=24;i++){
        const h=j+4*i
        if(i<=4){
@@ -479,5 +531,6 @@ export function ocean(scene,mirror,key){
    profile.needsUpdate=true
  }
  draw.foam=foam
+ draw.field=uniforms.field.value
  return draw
 }

@@ -44,10 +44,12 @@ export function curtain(scene,foam){
       float bubbles=texture2D(foam,vec2(flow.x*3.87,.88*t-3.1*time)+.09*b).r;
       float lace=.48*a+.32*b+.25*bubbles;
       float wisps=smoothstep(-.09,.19,lace-.8*t+.11);
-      float alpha=flow.z*(1.-smoothstep(.0,1.,t))*wisps;
+      float grain=texture2D(foam,vec2(flow.x*2.16-.53*time,t*.36-2.1*time)+.067*bubbles).r;
+      float tears=smoothstep(.16,.53,.49*lace+.62*grain+.19*a);
+      float alpha=flow.z*(1.-smoothstep(.0,1.,t))*wisps*tears;
       vec3 c=mix(vec3(.36,.69,.72),vec3(1.,.99,.91),smoothstep(.16,.74,lace));
       c+=vec3(.23,.146,.064)*light;
-      gl_FragColor=vec4(c,alpha*(.42+.61*b+.24*bubbles));
+      gl_FragColor=vec4(c,alpha*(.55+.73*b+.32*bubbles));
     }`
  })
  const mesh=new T.Mesh(geo,material)

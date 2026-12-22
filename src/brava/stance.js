@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {station,rocker,radius} from './planing.mjs'
+import {support} from './traction.js'
 import {smooth} from './surf.mjs'
 
 // Distances in board space. Both the arched sole and its contact shadow use
@@ -7,8 +8,7 @@ import {smooth} from './surf.mjs'
 export function deckTop(x,z){
  const u=station(z),r=radius(u)
  const resin=.043*Math.sqrt(Math.max(0,1-(x/r)**2))+rocker(u)
- const pad=1-(x/.174)**2-((z-.61)/.325)**2
- return Math.max(resin,pad>0?.058+.016*Math.sqrt(pad):0)
+ return resin+support(x,z)
 }
 
 export function plant(board,sign,material){
@@ -17,7 +17,7 @@ export function plant(board,sign,material){
  board.add(foot)
  const yaw=sign>0?-1.37:-.77
  foot.rotation.y=yaw
- foot.position.set(.013*sign,sign>0?.064:.058,sign*.37+.057)
+ foot.position.set(sign>0?-.023:-.013,sign>0?.067:.058,sign>0?.52:-.313)
  const points=[],colors=[],index=[]
  const n=24,cs=Math.cos(yaw),sn=Math.sin(yaw)
  function section(z,x,r,top,lift,base){
@@ -28,7 +28,9 @@ export function plant(board,sign,material){
      const px=side*cs+z*sn+foot.position.x,pz=z*cs-side*sn+foot.position.z
      const bottom=deckTop(px,pz)-foot.position.y
      const arch=.012*Math.exp(-((z+.012)**2)/.0017)*Math.max(0,-sign*C)
-     const h=lift+arch+(top-lift)*(.5+.5*S)**1.29
+     // Compress the weight-bearing heel and ball against the deck.
+     const load=smooth(.016,.047,z)+smooth(-.028,-.076,z)
+     const h=lift+arch+(top-lift)*(.5+.5*S)**(1.29+.41*load)
      points.push(side,bottom+h,z)
      const tone=.56+.44*smooth(0,.016,h)
      colors.push(tone*(1+.07*C*C),tone*.91,tone*.87)
@@ -40,10 +42,10 @@ export function plant(board,sign,material){
  }
  // Achilles, heel, instep, ball and the bases of the toes.
  for(const [z,x,r,h,b] of [
-   [.098,0,.001,.039,.036],[.094,0,.018,.048,.013],[.083,0,.03,.069,.004],
-   [.068,0,.037,.091,.001],[.05,0,.04,.101,.0004],[.025,.002,.041,.097,.001],
+   [.098,0,.001,.039,.036],[.094,0,.018,.048,.013],[.083,0,.03,.069,.0016],
+   [.068,0,.037,.091,.00035],[.05,0,.04,.101,.00038],[.025,.002,.041,.097,.00056],
    [.004,.004,.04,.076,.002],[-.024,.005,.041,.058,.002],
-   [-.055,.004,.047,.045,.001],[-.083,0,.054,.04,.0004],
+   [-.055,.004,.047,.045,.00051],[-.083,0,.054,.04,.0004],
    [-.102,-.002,.054,.035,.0005],[-.117,-.004,.05,.028,.002],[-.126,-.006,.039,.019,.006],
    [-.128,-.006,.001,.013,.011]
  ])section(z,x*sign,r,h,b,0)

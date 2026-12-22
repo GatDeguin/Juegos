@@ -1,8 +1,10 @@
-import {boardMotion,swell} from './break.mjs'
+import {leash} from './leash.js'
+import {boardMotion} from './break.mjs'
 import {hair as wetHair} from './hair.js'
 import {hand} from './hands.js'
 import {rocker,radius} from './planing.mjs'
-import {plant,deckTop} from './stance.js'
+import {traction} from './traction.js'
+import {plant} from './stance.js'
 import {suit,sleeve} from './suit.js'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
@@ -89,7 +91,7 @@ for(const finish of [boardMat,wax]){
      ${finish===boardMat?`
      // Soft occlusion under both planted feet, in deck space.
      vec2 front=localSurface.xz-vec2(.003,-.326);
-     vec2 rear=localSurface.xz-vec2(.038,.424);
+     vec2 rear=localSurface.xz-vec2(.003,.515);
      front=mat2(.718,.696,-.696,.718)*front;
      rear=mat2(.199,.980,-.980,.199)*rear;
      float support=min(length(front/vec2(.091,.191)),length(rear/vec2(.09,.18)));
@@ -141,7 +143,7 @@ function bone(parent,m,profile,depth=1){
 }
 function deck(parent){
  const obj=new T.Group();parent.add(obj)
- const seg=32,geo=new T.BufferGeometry(),a=[],idx=[]
+ const seg=64,geo=new T.BufferGeometry(),a=[],idx=[]
  for(let j=0;j<=100;j++){
    const u=j*.01,z=1-2.18*u,r=radius(u)
    for(let i=0;i<seg;i++){
@@ -162,8 +164,7 @@ function deck(parent){
  add(obj,geo,[boardMat,wax])
  ball(obj,boardMat,0,.045,1,.145,.039,.013)
  ball(obj,carbon,.07,.078,.94,.024,.009,.026)
- ball(obj,carbon,0,.058,.61,.174,.016,.325)
- for(let i=0;i<11;i++)ball(obj,rubber,0,.073,.4+.044*i,.128,.004,.009)
+ traction(obj,mat,deckContact)
  const stringer=[]
  for(let i=0;i<=40;i++){
    const u=.47+i*.013
@@ -208,8 +209,7 @@ export function rider(scene){
  ball(head,hair,0,.046,.013,.119,.131,.127)
  const locks=wetHair(head)
  const arms=[],legs=[]
- const lineGeo=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(31*3),3))
- const leash=new T.Line(lineGeo,new T.LineBasicMaterial({color:0x121717}));leash.name='leash';leash.frustumCulled=false;body.add(leash)
+ const cord=leash(body,board)
  for(const sign of [-1,1]){
    const arm=new T.Group();scene.add(arm);arm.name=sign>0?'right':'left'
    const fingers=hand(arm,sign,mat);fingers.group.name=sign>0?'touch':'lead'
@@ -217,7 +217,7 @@ export function rider(scene){
    const foot=plant(board,sign,mat)
    legs.push({foot,
     socket:V(),knee:V(),ankle:V(),
-    band:bone(body,sign>0?carbon:rubber,[[0,.043],[.12,.046],[.91,.047],[1,.044]])})
+    band:bone(body,sign>0?carbon:rubber,[[0,.033],[.08,.04],[.18,.047],[.28,.048],[.37,.046],[.86,.048],[.94,.05],[1,.04]])})
  }
  return (s,pov,portrait,trace)=>{
    const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
@@ -259,35 +259,8 @@ export function rider(scene){
      const pole=V(i?.79+.23*shift-.17*low:1,.095,i?-.67-.78*low-.38*transfer:-.68-.26*lean-.19*transfer)
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
-     leg.band(mix(ankle,knee,-.019),mix(ankle,knee,.109))
-     if(i){
-       const end=board.localToWorld(V(.07,.086,.94))
-       // La holgura depende de los anclajes. El cabo flota en la estela
-       // y recupera la caída al perder el contacto con el agua.
-       const local=V(),inverse=board.matrixWorld.clone().invert()
-       const slack=Math.sqrt(Math.max(0,1.71**2-ankle.distanceToSquared(end)))*.42
-       const pull=clamp(s.speed/11)*(1-.8*flying)
-       for(let j=0;j<=30;j++){
-         const a=j/30,k=Math.sin(a*Math.PI)*slack
-         const drift=.16*Math.sin(s.d*.5-7*a)+.092*Math.cos(12*a-s.t*3.2)
-         const X=ankle.x+(end.x-ankle.x)*a+k*(.35+.34*s.lean+.38*Math.cos(5*a)+pull*drift)
-         const Z=ankle.z+(end.z-ankle.z)*a+k*(.21+pull*(.77-.39*Math.cos(a*5.8)+drift))
-         const Y=ankle.y+(end.y-ankle.y)*a-k*(.62+.3*flying+.21*Math.sin(6*a))
-         const surface=floor(X)+swell(X,s.d-Z,s.t)+.018
-         const buoyant=clamp(Math.min(a,1-a)*10)*(1-flying)
-         local.set(X,Y+buoyant*Math.max(0,surface-Y),Z).applyMatrix4(inverse)
-         // Raise the cord to the deck wherever it crosses the tail pad.
-         local.x+=k*(.24+.46*flying+.16*Math.sin(3.8*a+s.t*2.7))
-         local.z+=k*(.18+.22*flying)
-         const station=clamp((1-local.z)/2.18)
-         const edge=Math.max(Math.abs(local.x)-radius(station),local.z-1,-1.18-local.z)
-         const lift=deckTop(local.x,clamp(local.z,-1.16,1))+.009-local.y
-         local.y+=Math.max(0,lift)*clamp(1-edge/.20)
-         local.applyMatrix4(board.matrixWorld)
-         lineGeo.attributes.position.setXYZ(j,local.x,local.y,local.z)
-       }
-       lineGeo.attributes.position.needsUpdate=true
-     }
+     leg.band(mix(ankle,knee,-.044),mix(ankle,knee,i?.137:.095))
+     if(i&&!pov)cord(s,ankle,knee,flying)
      const shoulder=top.clone().add(V(.174*Math.cos(heading)*sign,-.06+.156*tilt*sign,.174*Math.sin(heading)*sign))
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
      const sweep=Math.sin(.74*s.d+.8)*.028

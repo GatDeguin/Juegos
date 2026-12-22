@@ -160,14 +160,22 @@ figure:focus-within{outline:3px solid #ff7648}#line{position:absolute;height:100
 figcaption{position:absolute;top:10px;background:#00171fbb;padding:6px 10px;font-weight:bold}
 footer{margin-top:10px;justify-content:space-between;color:#c2d5d7;font-size:14px}
 section{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}#timeline{flex:1;min-width:130px;accent-color:#ff7452}
-section button[hidden],section input[hidden]{display:none}
+[hidden]{display:none!important}#crops{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#crops div{aspect-ratio:16/9;background-size:400% 400%;border-radius:4px;position:relative}
+#crops small{position:absolute;inset:auto auto 0 0;background:#00171fdd;padding:4px}
+#area{position:absolute;outline:2px solid #9ef2d8;width:25%;height:25%;pointer-events:none}
+#crops div:nth-child(3n+2){outline:2px solid #ff7452}#readout{max-width:78ch}
+@media(max-width:600px){#crops small{font-size:10px;padding:2px}}
 </style><header><h1>BRAVA</h1><div><button id="third">Tercera persona</button> <button id="first">POV</button></div></header>
 <nav></nav><figure><img id="after" alt="Versión actual"><img id="before" alt="Versión anterior"><figcaption style="left:10px">Antes</figcaption>
-<figcaption style="right:10px">Ahora</figcaption><div id="line"></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
+<figcaption style="right:10px">Ahora</figcaption><div id="line"></div><div id="area" hidden></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
 <section><button id="mode" aria-pressed="false">En movimiento</button><span id="shots"></span><button id="play" hidden>Reproducir</button>
-<input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
+<button id="peak" hidden>Revisar cambio local</button><input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
+<aside id="review" hidden><p id="readout"></p><div id="crops"></div></aside>
 <footer><strong></strong><a style="color:#8bf2d9" href="ciega.html">Prueba a ciegas</a><span>Arrastrá para comparar · Controles simulados</span></footer>
 <script>
+const markers=${JSON.stringify(runs[1].motion.map(s=>s.worstLocal))}
+const review=document.getElementById('review'),area=document.getElementById('area'),peak=document.getElementById('peak')
 const frames=${JSON.stringify(cases)},nav=document.querySelector('nav'),slider=document.querySelector('input')
 const clips=${JSON.stringify(segments)},total=${samples}
 const mode=document.querySelector('#mode'),timeline=document.querySelector('#timeline')
@@ -188,7 +196,30 @@ play.onclick=()=>{
 }
 timeline.oninput=()=>{stop();show()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+peak.onclick=()=>{
+ stop()
+ if(!review.hidden){show();return}
+ const id=shot*2+view,{i,x,y,value}=markers[id]
+ timeline.value=i;show()
+ const left=Math.min(.75,Math.max(0,(x+.5)/16-.125))
+ const top=Math.min(.75,Math.max(0,(y+.5)/12-.125))
+ area.style.left=left*100+'%';area.style.top=top*100+'%'
+ review.hidden=area.hidden=false;peak.textContent='Cerrar detalle'
+ document.querySelector('#readout').textContent='Mayor variación local de esta toma en la versión actual. Se desvió '+value.toFixed(1).replace('.',',')+' niveles de brillo respecto de los dos cuadros vecinos. Revisá si pasa algo por delante o si la luz parpadea.'
+ const crops=document.getElementById('crops')
+ crops.replaceChildren()
+ for(const which of ['antes','ahora'])for(const j of [i-1,i,i+1]){
+   const cell=document.createElement('div'),label=document.createElement('small')
+   cell.style.backgroundImage='url('+which+'-motion-'+id+'-'+j+'.jpg)'
+   cell.style.backgroundPosition=(left/.75*100)+'% '+(top/.75*100)+'%'
+   label.textContent=(which==='antes'?'Antes':'Ahora')+' · '+(j+1)
+   cell.append(label);crops.append(cell)
+ }
+ review.scrollIntoView({block:'nearest'})
+}
 function show(){
+ review.hidden=area.hidden=true;peak.hidden=!moving
+ peak.textContent='Revisar cambio local'
  const index=moving?'motion-'+(shot*2+view)+'-'+timeline.value:frame*2+view
  mode.setAttribute('aria-pressed',moving)
  nav.style.display=moving?'none':'flex'

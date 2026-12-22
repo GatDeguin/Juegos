@@ -1,0 +1,135 @@
+{
+  "name": "BRAVA",
+  "version": "1.2. Fit the stance to the panels, Y clearance .119 m for the peak height .117122 m",
+  "axis": "Z",
+  "root": "Traction",
+  "origin_height": 0,
+  "units": "m",
+  "tolerance": 0.00065,
+  "bounds": {
+    "min": [
+      -0.188,
+      0.026,
+      0.27
+    ],
+    "max": [
+      0.188,
+      0.119,
+      0.91
+    ]
+  },
+  "conventions": "Game coordinates, X across deck, Y vertical, Z increases toward tail. Existing shortboard and foot. Standalone Blender section. Outward winding in these game coordinates.",
+  "stations": {
+    "front": 0.274,
+    "rear": 0.904,
+    "plug": 0.94,
+    "heel": 0.53
+  },
+  "views": {
+    "top": {
+      "dir": [
+        0,
+        1,
+        0
+      ]
+    },
+    "rear": {
+      "dir": [
+        0,
+        0.43,
+        1
+      ]
+    }
+  },
+  "parts": {
+    "10_traction": {
+      "what": "Three pieces of graphite EVA with channels, raised central arch, upturned kick at the back. Preserve shortboard design. No separate hardware or lettering.",
+      "envelope": {
+        "min": [
+          -0.188,
+          0.026,
+          0.27
+        ],
+        "max": [
+          0.188,
+          0.119,
+          0.91
+        ]
+      },
+      "attaches_to": [],
+      "items": [
+        {
+          "id": "foam",
+          "normalized_x_intervals": [
+            [
+              -1,
+              -0.343
+            ],
+            [
+              -0.312,
+              0.312
+            ],
+            [
+              0.343,
+              1
+            ]
+          ],
+          "width_profile_z_halfwidth": [
+            [
+              0.274,
+              0.131
+            ],
+            [
+              0.302,
+              0.167
+            ],
+            [
+              0.355,
+              0.182
+            ],
+            [
+              0.55,
+              0.179
+            ],
+            [
+              0.705,
+              0.166
+            ],
+            [
+              0.802,
+              0.151
+            ],
+            [
+              0.876,
+              0.135
+            ],
+            [
+              0.904,
+              0.113
+            ]
+          ],
+          "width_interpolation": "piecewise linear",
+          "thickness": 0.007,
+          "adhesive_overlap": 0.00045,
+          "arch_height": 0.006,
+          "arch_halfwidth": 0.049,
+          "kick_start": 0.794,
+          "kick_ramp_end": 0.88,
+          "kick_height": 0.026,
+          "kick_slope_end": 0.904,
+          "kick_end_height": 0.02,
+          "bevel_width": 0.0017,
+          "bevel_depth": 0.00155,
+          "minimum_cross_samples_per_panel": 8,
+          "minimum_long_samples": 44
+        }
+      ]
+    }
+  },
+  "interfaces": {
+    "base": "For each vertex x,z let u=(1-z)/2.18, r=.292*sin((.13+.87*u)*pi)^.64. Resin y=.043*sqrt(1-(x/r)^2)+.148*u^6+.044*(1-u)^4. Underside y=resin-adhesive_overlap. Include all width knots.",
+    "top": "Top y=resin+thickness+arch_height*max(0,1-(x/arch_halfwidth)^2)^2+kick. Kick smoothstep across ramp, then ease via smoothstep to end height. Chamfer around top perimeter. High frequency diamond tread and stamps are added separately on the web. Javascript determines underside of foot from the same surface. Foot stays on y top, can bridge narrow grooves.",
+    "clear": "Plug x=.07,y=.078,z=.94 radii .024,.009,.026. Foot rooted local x=-.023,z=.520, yaw -1.37. Anchors fixed in board frame. Pad is directly glued to the game mesh.",
+    "asset": "One Blender Python script reading sibling parts.json and exporting out/traction.json {vertices:[[x,y,z,shade],...],faces:[[i,j,k],...]}. Max 4500 vertices total, positions 6 decimal places, shade 0..1 for baked AO (1 top, .5 walls). Outward winding, manifold per panel, no duplicated face vertices. Save out/traction.blend locally for inspection."
+  }
+}

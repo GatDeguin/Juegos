@@ -41,8 +41,36 @@ export function reef(t,z,d,w){
   w.rise+=(1+.046*Math.sin(.41*t+.17*z)-w.rise)*away
   w.kick*=1-away
   w.base+=(1.23-w.base)*away
-  w.reef={pull,arch,fan,shoal,away}
+  // The reef bends down the line. A finite shoulder first releases the
+  // pitch, then runs out into a low swell. All terms vanish at the rider.
+  const shoulder=14.3+1.68*Math.sin(t*.64)+1.17*Math.cos(t*1.124)+1.38*wide
+  const open=smooth(-1.65,-shoulder,z)
+  const shoaling=smooth(-3.82,-shoulder-.61,z)
+  const distant=smooth(-shoulder,-26,z)
+  const height=(1-shoaling*.71)*(1-distant*.93)
+  const bend=open*(-.24+.18*Math.cos(.41*t+.26*z)+.04*wide)+1.12*distant
+  const surge=.31*Math.sin(.67*d-1.12*t)+.39*Math.sin(.25*d-.97*t)
+  const crestShift=(1-w.curl)*(.56*open+.61*shoaling)
+  const sweep=smooth(-3.3,-17,z)*(-1.53+.39*Math.sin(t*.41))*(1-.46*distant)
+  w.reef={pull,arch,fan,shoal,away,open,distant,bend,height,surge,crestShift,sweep}
   return w
+}
+
+// Apply the same spatial transform to the visible ribbon, the free edge
+// and every emitter. The lower boundary remains continuous with the trough.
+function runout(w,p,u){
+  const reef=w.reef
+  if(!reef)return p
+  const {bend,open,height,distant,crestShift,surge}=reef
+  const level=u*.5
+  const taper=smooth(0,1.7,u)
+  const flatten=smooth(1.,1.96,u)*Math.min(1,crestShift)
+  const unroll=1.1+u*(.51+.055*open)
+  p[0]=mix(p[0],unroll,flatten)+reef.sweep+bend*(.28*level+.72*taper)
+  p[1]*=height
+  const offshore=level*level*open*(1-distant)
+  p[1]+=(.16+.29*surge)*offshore
+  return p
 }
 
 // Water rolls forward in packets. The front of each packet pitches first,
@@ -56,22 +84,51 @@ export function crest(w,d,t,detail=1){
   const pulse=smooth(-.62,1,peak+.22*Math.sin(2.58*d-3.5*t))
   const wind=.5+.5*Math.sin(.71*d-1.31*t+.68*front)
   const active=(1-w.kick)*(1-w.kick)
-  const energy=active*(.29+.51*pulse+.20*wind)
+  const exposure=1-.89*(w.reef?.open||0)
+  const energy=active*(.27+.54*pulse+.19*wind)*exposure*(1-(w.reef?.distant||0))
   const throwTime=.09+.14*pulse+.041*front+.077*c
   const fall=4.905*throwTime*throwTime
-  const ripple=detail*active
-  const fingers=.057*Math.sin(5.3*d-3.6*t)+.023*Math.sin(11.7*d+1.85*t)
+  const ripple=detail*active*exposure
+  const fingers=.064*Math.sin(5.3*d-3.6*t)+.026*Math.sin(11.7*d+1.85*t)
+  const jet=.094*Math.sin(.86*drift+.44*peak)+.042*Math.sin(3.64*drift+.74*front)
+  const fallLine=.59*Math.sin(1.78*d-3.18*t)+.41*Math.cos(3.42*drift)
+  const peel=active*(.048+.26*(1-c))*fallLine
   const roll=active*(.073*peak+.038*front)*detail
-  const reach=active*(.18-1.42*throwTime)+ripple*(fingers+.018*Math.cos(16.3*d-t))-(w.reef?.pull||0)
-  const sag=active*(.076+roll-fall-.52*c*(1-c))-(w.reef?.fan||0)+
+  const reach=active*(.18-1.42*throwTime)-ripple*jet+peel+ripple*(fingers+.018*Math.cos(16.3*d-t))-(w.reef?.pull||0)
+  const sag=active*(.076+roll-fall-.52*c*(1-c))+.48*peel-.86*ripple*jet-(w.reef?.fan||0)+
     ripple*(.084*Math.sin(2.46*d-2.8*t)+.87*fingers+.023*Math.cos(17.9*d+2.1*t))
-  return {x:x+reach,y:y+sag-(w.reef?.away||0)*.96,reach,sag,roll,energy,wind,curl:c}
+  const tip=runout(w,[x+reach,y+sag-(w.reef?.away||0)*.96],2)
+  const lip={x:tip[0],y:tip[1],reach,sag,roll,energy,wind,curl:c}
+  lip.strike=plunge(w,lip,d,t)
+  return lip
+}
+// Intersect the folding sheet with the supporting swell in this slice.
+// An impact can be well above the bottom vertex of a submerged sheet.
+// Interpolate at the crossing to keep emission continuous between stations.
+function plunge(w,lip,d,t){
+  const ground=x=>floor(x)+swell(x,d,t)
+  let x=lip.x,y=lip.y,u=2
+  const gap=y-ground(x)
+  if(w.curl<.67||gap>.23)return {x,y,power:0,u}
+  if(gap<0&&w.reef){
+    let lo=1.53,hi=2
+    for(let j=0;j<13;j++){
+      u=(lo+hi)/2
+      const point=facePoint(w,lip,u)
+      if(point[1]>ground(point[0]))lo=u
+      else hi=u
+    }
+    u=(lo+hi)/2
+    x=facePoint(w,lip,u)[0]
+  }
+  const power=smooth(.23,-.075,gap)*smooth(.67,.92,w.curl)
+  return {x,y:gap<0?ground(x):mix(y,ground(x),power),power,u}
 }
 // The water first steepens and lifts, then falls faster as the sheet thins.
 // Both the mesher and the diagnostic sweep use this exact cross section.
 export function facePoint(w,lip,u){
   const p=section(w,u)
-  if(u<=1.28)return p
+  if(u<=1.28)return runout(w,p,u)
   const {arch,fan,shoal,away}=w.reef
   const shoulder=smooth(1.28,1.86,u)
   const drop=Math.max(0,(u-1.68)/.32)
@@ -82,7 +139,11 @@ export function facePoint(w,lip,u){
   p[0]+=lip.reach*(.74*shoulder+.26*edge)+roll*(.55*lip.roll-.19*steep)+lift*.18*shoal
   p[1]+=lip.sag*(.17*edge+.83*drop*drop)+roll*(.84*lip.roll+arch)+lift*(.13*steep+fan)
   p[1]-=away*shoulder*.96
-  return p
+  // Packet fronts bend toward the beach before the sheet begins to fall.
+  const wall=smooth(1.28,1.58,u)*(1-smooth(1.58,1.98,u))*(1-w.kick)
+  p[0]+=wall*(.18*shoal+.14*w.reef.surge)
+  p[1]+=wall*(.11*shoal+.115*w.reef.surge)
+  return runout(w,p,u)
 }
 export function lipPoint(w,d,t,detail=1){
   const q=crest(w,d,t,detail)

@@ -81,14 +81,21 @@ export function suit(parent,mat){
      float ridge=sin(h*67.+6.*sin(8.*seam+h*2.7)+1.04*cos(29.*seam-h*5.));
      float fold=ridge*flex*(.58+.42*cos(h*31.+seam*16.));
      float stitch=1.-smoothstep(.0005,.004,abs(stitchLine-.007));
-     diffuseColor.rgb*=1.+.14*fold-.44*stitch;
+     // The stretch panels change direction at the knee and popliteal fold.
+     float surround=abs(h+1.03+.064*sin(seam*13.));
+     float reinforcement=1.-smoothstep(.215,.226,surround);
+     float inset=smoothstep(.026,.123,seam)*(1.-smoothstep(.319,.38,seam));
+     float kneepad=reinforcement*inset;
+     float tape=1.-smoothstep(.001,.011,abs(surround-.224));
+     float tuck=sin(h*92.+3.*cos(seam*14.))*exp(-65.*(h+.81)*(h+.81));
+     diffuseColor.rgb*=1.+.14*fold-.44*stitch-.37*kneepad+.31*tape+.076*tuck;
      diffuseColor.rgb*=1.-.32*exp(-48.*(h+.142)*(h+.142));
    `).replace('#include <normal_fragment_maps>',`
      float crease=sin(21.*seam-42.*h+4.*sin(16.*seam+8.*h));
      float tension=exp(-51.*(h-.64)*(h-.64))+.7*flex;
      float wet=sin(seam*108.+h*32.)*cos(h*26.+2.*crease);
      normal=normalize(normal+vec3(.071,.11,.063)*fold+vec3(.023,-.058,.02)*stitch
-       +vec3(.75,-1.,.41)*(.053*crease*tension+.019*wet));
+       +vec3(.75,-1.,.41)*(.053*crease*tension+.019*wet+.038*tuck-.021*tape));
      #include <normal_fragment_maps>
    `)
  }
@@ -139,6 +146,11 @@ export function suit(parent,mat){
        if(t<1)centre.lerpVectors(socket,knee,t)
        else centre.lerpVectors(knee,ankle,t-1)
        const hinge=Math.max(0,1-4.5*Math.abs(t-1))
+       // Round the transition between the two bones under compression.
+       if(t>.77&&t<1.24){
+         const gain=.018*bend*Math.exp(-52*(t-1)**2)
+         centre.addScaledVector(shin,gain).addScaledVector(down,-gain)
+       }
        const blend=1-smooth(.02,.39,t)
        for(let j=0;j<32;j++){
          const a=Math.PI*(j/16+(sign>0?-.25:.75)),x=Math.sin(a),z=Math.cos(a)

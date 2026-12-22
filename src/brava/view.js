@@ -19,7 +19,7 @@ export function view(canvas){
  const edge=new T.DirectionalLight(0xe1faff,1.25);edge.position.set(3,6,3)
  scene.add(light,key,edge)
  const mirror=reflection(renderer,scene,rig,[light,key,edge])
- const water=ocean(scene,mirror,key),mist=spray(scene,water.foam)
+ const water=ocean(scene,mirror,key),mist=spray(scene,water.foam,water.field)
  rig.traverse(obj=>{if(obj.isMesh)obj.castShadow=obj.receiveShadow=true})
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap

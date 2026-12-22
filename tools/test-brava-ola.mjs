@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {run} from './brava-cases.mjs'
-import {shape} from '../src/brava/surf.mjs'
-import {reef,crest,facePoint} from '../src/brava/break.mjs'
+import {leashLength} from '../src/brava/leash.js'
+import {shape,floor} from '../src/brava/surf.mjs'
+import {reef,crest,facePoint,swell} from '../src/brava/break.mjs'
 import {rider} from '../src/brava/rider.js'
 import {deckTop} from '../src/brava/stance.js'
 
@@ -46,6 +47,32 @@ for(const id of ['front-foot','rear-foot']){
  assert.ok(gap>-.00001&&heel>0&&ball>0,'Pie sin apoyo en '+id)
  soles.push({id,gap,heel,ball})
 }
+// Raycast the actual packed traction mesh instead of reusing the formula
+// that generated the underside of the foot. Check both weight-bearing zones.
+const eva=scene.getObjectByName('EVA')
+const back=scene.getObjectByName('rear-foot')
+const skin=back.getObjectByName('sole').geometry.attributes.position
+const beam=new T.Raycaster(),down=new T.Vector3(0,-1,0)
+const bearing={heel:0,ball:0,hits:0,min:Infinity}
+const surface=new T.Mesh(eva.geometry,eva.material)
+for(let i=0;i<skin.count;i++){
+ point.fromBufferAttribute(skin,i).applyMatrix4(back.matrix)
+ const y=point.y
+ point.y=.2
+ beam.set(point,down)
+ const hit=beam.intersectObject(surface,false)[0]
+ if(!hit)continue
+ bearing.hits++
+ const gap=y-hit.point.y
+ bearing.min=Math.min(bearing.min,gap)
+ if(gap<.001&&skin.getZ(i)>.038)bearing.heel++
+ if(gap<.001&&skin.getZ(i)<-.079)bearing.ball++
+}
+assert.ok(bearing.min>-.0001&&bearing.heel&&bearing.ball,'La planta no apoya en la geometría exportada')
+const path=scene.getObjectByName('leash').userData.path
+const deck=scene.getObjectByName('deck'),plug=new T.Vector3(.07,.087,.94)
+const anchor=new T.Vector3(),inverse=new T.Matrix4()
+const stats={lengthError:0,plugError:0,minHeight:Infinity,impacts:0,gap:0,open:0}
 const sleeves=['left','right'].map(side=>{
  const array=scene.getObjectByName(side).getObjectByName('sleeve').geometry.attributes.position.array
  return {array,prev:array.slice()}
@@ -55,6 +82,11 @@ const prev=cloth.slice()
 const tubes=[]
 for(const s of route){
  pose(s,false,0)
+ inverse.copy(deck.matrixWorld).invert()
+ const length=path.reduce((sum,p,i)=>i?sum+p.distanceTo(path[i-1]):0,0)
+ stats.lengthError=Math.max(stats.lengthError,Math.abs(length-leashLength))
+ stats.plugError=Math.max(stats.plugError,anchor.copy(path.at(-1)).applyMatrix4(inverse).distanceTo(plug))
+ stats.minHeight=Math.min(stats.minHeight,anchor.copy(path[0]).applyMatrix4(inverse).y)
  for(let j=0;j<cloth.length;j+=3){
    const x=cloth[j]-prev[j],y=cloth[j+1]-prev[j+1],z=cloth[j+2]-prev[j+2]
    const travel=x*x+y*y+z*z
@@ -76,8 +108,16 @@ for(const s of route){
    twist=Math.max(twist,Math.hypot(...displacement)*.5)
    prev.set(array)
  }
- for(const z of [0,-1.5,-2.6,-4.4]){
+ for(const z of [1,0,-.505,-1,-1.5,-2.6,-4.4,-8,-14,-27]){
    const w=reef(s.t,z,s.d-z,shape(s.t,z)),lip=crest(w,s.d-z,s.t)
+   if(z===-27)stats.open=Math.max(stats.open,lip.y)
+   if(lip.strike.u<2){
+     const [x,y]=facePoint(w,lip,lip.strike.u)
+     const gap=Math.abs(y-floor(x)-swell(x,s.d-z,s.t))
+     assert.ok(Math.abs(lip.strike.x-x)<1e-7)
+     stats.gap=Math.max(stats.gap,gap)
+     stats.impacts++
+   }
    const end=facePoint(w,lip,2)
    assert.ok(Math.hypot(end[0]-lip.x,end[1]-lip.y)<1e-6,'Rocío separado del borde')
    if(z===0&&[540,1320,2100].includes(s.tick)){
@@ -86,7 +126,11 @@ for(const s of route){
    }
  }
 }
-console.log({soles,border,maxStep:Math.sqrt(maxSpeed),maxFrame,armStep:Math.sqrt(armStep),armTick,twist,tubes})
+console.log({bearing,stats,soles,border,maxStep:Math.sqrt(maxSpeed),maxFrame,armStep:Math.sqrt(armStep),armTick,twist,tubes})
+assert.ok(stats.lengthError<.001&&stats.plugError<1e-5,'El cabo se estira o se despega')
+assert.ok(stats.minHeight>.138,'La unión del cabo atraviesa el pie')
+assert.ok(stats.gap<.0006&&stats.impacts>900,'La espuma no coincide con el impacto de la cresta')
+assert.ok(stats.open<.15,'La ola no se disuelve en mar abierto')
 assert.ok(twist<.061,'Se invirtió la costura del hombro')
 assert.ok(Math.sqrt(armStep)<.155,'Salto de vértices de la manga')
 assert.ok(Math.sqrt(maxSpeed)<.19,'Salto de vértices del traje')
