@@ -1,6 +1,7 @@
+import {curtain} from './curtain.js'
 import * as T from 'three'
 import {shape,contact,clamp,smooth,dt} from './surf.mjs'
-import {crest,boardMotion} from './break.mjs'
+import {crest,reef,boardMotion} from './break.mjs'
 
 // Analytic trajectories indexed by time and distance keep the spray intact when seeking a replay.
 export function spray(scene,foam){
@@ -39,7 +40,8 @@ export function spray(scene,foam){
     gl_FragColor=vec4(col,drop.y*shine);
    }`
  })
- const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;scene.add(cloud)
+ const cloud=new T.Points(geo,mat);cloud.frustumCulled=false;cloud.renderOrder=2;scene.add(cloud)
+ const sheet=curtain(scene,foam)
  // A circular buffer of launch profiles. Key both tick and distance so that a
  // different ride (or an out-of-order seek) cannot borrow another plume.
  const rows=Array.from({length:29},()=>({points:[]}))
@@ -54,7 +56,7 @@ export function spray(scene,foam){
      row.tick=tick;row.distance=distance
      for(let i=0;i<290;i++){
        const z=4-i*.108
-       row.points[i]=crest(shape(t,z),distance-z,t)
+       row.points[i]=crest(reef(t,z,distance-z,shape(t,z)),distance-z,t)
      }
    }
  }
@@ -62,6 +64,7 @@ export function spray(scene,foam){
    mat.uniforms.resolution.value=canvas.height/(pov?1030:730)
    const m=boardMotion(s)
    emissions(s)
+   sheet(s,launch[0].points)
    let count=0
    for(let j=0;j<n;j++){
      const k=j*5,a=rnd[k],b=rnd[k+1],c=rnd[k+2],d=rnd[k+3],e=rnd[k+4]
@@ -103,16 +106,18 @@ export function spray(scene,foam){
        const x0=q.x+(next.x-q.x)*f,y0=q.y+(next.y-q.y)*f
        const fall=smooth(.06,.72,q.curl)
        const impact=(1-smooth(.05,.79,y0))*fall
-       const vx=(c-.72)*(2.25+1.21*q.energy)+.67*fall+impact*(.88+2.21*c)
-       const vy=(.36+3.35*e)*(.59+.67*q.energy)-fall*(1.73+q.wind)+impact*(2.85+1.6*e)
+       const vx=(c-.72)*(2.25+1.21*q.energy)+.16*fall+impact*(1.58+2.74*c)
+       const vy=(.36+3.35*e)*(.59+.67*q.energy)-fall*(2.83+q.wind)+impact*(4.27+1.6*e)
        const wind=(1.19+2.61*q.wind)*(1-.79*fall)
        x=x0+.095*(c-.5)+vx*age+wind*age*age
+       // Spray in the folding section carries some of the lip’s forward speed.
+       z-=age*fall*(4.3+1.34*d)*(1-.78*impact)
        y=Math.max(.016,y0)+.05*(e-.45)+vy*age-4.905*age*age
        const phase=ticks/life
        opacity=smooth(0,.13,phase)*(1-smooth(.38,1,phase))*smooth(-.03,.078,y)
        opacity*=smooth(0,.09,travel)*smooth(1,.81,travel)*(.34+.96*q.energy+.34*impact)
        opacity*=smooth(0,.085,q.energy)
-       r=d<.64?1.1+3.7*c:31+e*78+phase*52
+       r=d<.64?1.1+3.7*c:31+e*78+phase*52+fall*(29+36*impact)
        if(d>=.64)opacity*=.87+.26*impact
        warm=.16+.36*e+.16*fall+.17*q.wind
      }

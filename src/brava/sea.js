@@ -1,8 +1,8 @@
 import * as T from 'three'
-import {crest,boardMotion,wakeAt} from './break.mjs'
+import {crest,reef,facePoint,boardMotion,wakeAt} from './break.mjs'
 import skyUrl from './horizonte.webp'
 import foamUrl from './espuma.webp'
-import {shape,section,floor,toe,contact,smooth} from './surf.mjs'
+import {shape,floor,toe,contact,smooth} from './surf.mjs'
 
 const skyFn=`
 uniform sampler2D sky;
@@ -17,7 +17,7 @@ vec3 skyline(vec3 d){
 }`
 // Store the cross section once. The GPU evaluates the short waves and their
 // centred differences. All collision and lip coordinates still come from JS.
-const nx=226,nz=167
+const nx=226,nz=207
 const vertexShader=`
 varying vec3 wp;
 varying vec2 u;
@@ -58,8 +58,8 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
  float t=(float(i)-75.)/40.;
  float v=t<=0.?x:1.1+t*2.53;
  st=vec2(travel,v);
- float spacing=max(0.,float(k)-105.);
- float detail=1.-smoothstep(.18,.64,.124+.001362*spacing*spacing);
+ float spacing=max(0.,float(k)-145.);
+ float detail=1.-smoothstep(.18,.64,.076+.001362*spacing*spacing);
  float rough=clamp((abs(z-trace.z)-.13)*3.+max(0.,abs(t-1.)-.32)*8.,0.,1.);
  float scale=1.+min(3.65,max(0.,-x-1.6)*.8+abs(z)*.18);
  float sheet=clamp((t-1.52)*2.08,0.,1.);
@@ -121,13 +121,17 @@ void main(){
  vec3 N=normalize(faceNormal);
  if(dot(N,eye)<0.)N=-N;
  vec3 tangent=normalize(cross(vec3(.001,.0,1.),N));
- float chop=.348+.077*outside+.38*lip;
+ float chop=.32+.105*outside+.29*lip;
  vec2 d=vec2(u.x*.82+.022*time,u.y*1.22-.20*time);
  vec3 rill=texture2D(field,d+warp*.052).rgb-.5;
  vec3 swelllets=texture2D(field,d*vec2(2.37,1.66)+noise.xy*.05).rgb-.5;
  vec3 ripple=tangent*(noise.y*.7+fine.z*.16)+vec3(.0,.0,noise.x);
  ripple+=mix(rill*.51+swelllets*.28,vec3(0.,0.,fine.b*.46),rise);
  N=normalize(N+chop*ripple+micro*.067);
+ // Short capillary ridges collect at the top of the moving sheet.
+ vec2 jetUV=vec2(u.x*.93-.13*time+.056*noise.g,(u.y-flow)*.205+.037*warp.x);
+ vec3 jets=texture2D(field,jetUV).rgb-.5;
+ N=normalize(N+(tangent*jets.g+vec3(.0,.0,jets.x))*.18*rise);
  vec3 reflected=reflect(-eye,N);
  vec3 sunDir=normalize(vec3(-.28,.022,-1.));
  float sun=sat(dot(reflected,sunDir));
@@ -137,23 +141,29 @@ void main(){
  // The trough reflects the inside of the wave instead of the sky behind it.
  float cover=arch*smoothstep(.0,.8,reflected.y+.42*reflected.x);
  float fres=.026+.974*pow(1.-sat(dot(N,eye)),4.);
- float sunlight=(1.-.78*arch);
+ float sunlight=(1.-.73*arch);
  float shaft=texture2D(field,vec2(u.x*.19+.09*u.y-.044*time,u.y*.022+.023*warp.x)).g;
  float thickness=smoothstep(.52,3.55,wp.y+noise.b*.42);
  float beam=sat(.28+shaft*.95+a.y*.6);
  float glass=sat(.04+.16*rise+.73*thickness+.18*noise.x)*(.32+.68*sunlight);
  vec3 depth=mix(vec3(.008,.083,.137),vec3(.012,.179,.236),sat(.41+noise.y*.51+.48*rise));
  depth*=1.-.34*arch;
- vec3 marine=mix(vec3(.002,.269,.329),vec3(.079,.786,.685),sat(glass*beam*1.34));
+ vec3 marine=mix(vec3(.008,.178,.22),vec3(.038,.593,.535),sat(glass*beam*1.34));
  vec3 water=mix(depth,marine,sat(glass*1.2+.37*rise*beam));
  float stripe=texture2D(field,vec2(.34*u.x+warp.x*.076,(u.y-flow)*.044-.004*time)).g;
  float penetration=smoothstep(.27,.84,stripe*.58+shaft*.42+noise.r*.12);
  float rimLight=smoothstep(3.48,5.57,u.y+.28*noise.b);
- water*=1.-.24*rise+.18*penetration*rise;
- water+=vec3(.19,.44,.32)*pow(glass,2.)*beam*penetration;
- water+=vec3(.018,.25,.175)*rimLight*(1.-lip)*(.37+penetration);
- water+=vec3(.014,.12,.154)*rise*(.7+noise.b)*shaft;
- water+=vec3(.035,.20,.18)*scatter*thickness;
+ // Additional path through the rolled lip attenuates red first. Eddies
+ // below it scatter light from the exit and the sunlit foam on the far side.
+ float path=rise*(.27+.95*arch+.53*jets.x+.38*noise.g+.41*(1.-shaft));
+ vec3 trans=exp(-vec3(.69,.275,.147)*path);
+ float shaftLight=pow(sat(.44+.45*stripe+.45*jets.y+.39*noise.z),3.);
+ water*=trans*(1.-.16*rise+.23*penetration*rise);
+ water+=vec3(.051,.284,.195)*shaftLight*rise*(.41+.68*thickness);
+ water+=vec3(.22,.34,.24)*pow(glass,2.)*beam*penetration;
+ water+=vec3(.019,.163,.125)*rimLight*(1.-lip)*(.37+penetration);
+ water+=vec3(.026,.119,.127)*rise*(.7+noise.b)*shaft;
+ water+=vec3(.045,.14,.126)*scatter*thickness;
  vec3 under=mix(vec3(.012,.17,.19),vec3(.11,.49,.49),sat(noise.x+.54));
  env=mix(under,env,smoothstep(-.17,.01,reflected.y));
  env=mix(env,under,cover*.77+arch*.13);
@@ -195,7 +205,14 @@ void main(){
    water+=vec3(.34,.27,.22)*tears*(.24+scatter);
  }
  // Dropping lip feeds a strip of aerated white water at the foot of the barrel.
- float impact=fold*(1.-rise)*smoothstep(.85,2.25,-wp.x+.79*noise.b);
+ float impact=fold*(1.-rise)*smoothstep(.87,2.23,-wp.x+.83*noise.b);
+ // Microbubbles are pulled into narrow fingers by the accelerating sheet.
+ float foamJet=texture2D(foam,jetUV*vec2(2.63,1.67)+.059*jets.xy+.042*micro.xz).r;
+ float spit=smoothstep(.4,.85,foamJet+.31*jets.x+.32*fine.g);
+ float crestEdge=smoothstep(5.22,6.1,u.y+.29*jets.x+.31*noise.b);
+ froth+=crestEdge*(.34*spit+.13*foamJet+.12*aeration);
+ water+=vec3(.094,.23,.21)*spit*rise*(.21+.55*shaftLight);
+ float foamShadows=sat(.41+.42*noise.g+.62*jets.y+.37*foamJet);
  froth+=impact*(.31+1.3*lather+.5*fine.g);
  // Waterline, rail shadows and the diverging V behind the tail.
  float tail=smoothstep(-.33,1.05,wp.z)*(1.-smoothstep(2.,6.,wp.z));
@@ -232,13 +249,19 @@ void main(){
  vec3 white=mix(vec3(.47,.75,.81),vec3(1.,.984,.886),sat(.09+.72*lather+.68*noise.y+.15*lip+.2*scatter+.28*bubble));
  vec3 backLight=mix(vec3(.28,.52,.55),vec3(1.,.94,.82),sat(.26+.56*lather+.32*jet+.35*scatter+.18*energy+noise.r*.64));
  white=mix(white,backLight,smoothstep(4.89,6.,u.y));
+ white*=mix(vec3(.62,.76,.79),vec3(1.12,1.05,.98),foamShadows);
+ white+=vec3(.21,.225,.235)*spit*(.17+.64*crestEdge);
  water=mix(water,white,sat(froth));
  float spume=smoothstep(.67,.99,fold)*smoothstep(1.14,2.7,-wp.x+.33*noise.b)*(1.-rise);
  water=mix(water,vec3(.83,.89,.88),spume*(.18+.41*lace+.28*bubble));
  float glow=pow(sat(dot(-eye,sunDir)),35.)*arch;
  water+=vec3(.25,.15,.06)*glow*(.28+lip*.35);
- float haze=smoothstep(4.,50.,dist);
- water=mix(water,vec3(.53,.60,.66),haze*.49);
+ float haze=smoothstep(1.,39.,dist);
+ water=mix(water,vec3(.595,.627,.61),haze*.63);
+ // Soft shoulder before the 8-bit display buffer. Retain colour in the thin
+ // backlit sheet instead of clipping all the green and blue detail to white.
+ vec3 peak=max(water-.72,vec3(0.));
+ water=min(water,vec3(.72))+.28*(1.-exp(-peak/.28));
  gl_FragColor=vec4(water,1.);
 }`
 function makeField(){
@@ -300,7 +323,7 @@ export function ocean(scene,mirror){
  uniforms.distanceAlong={value:0}
  // Vertex IDs index the data texture. Static areas never need per-frame updates.
  for(let k=0;k<nz;k++){
-   const z=6-.124*k-.000454*Math.max(k-105,0)**3
+   const z=6-.124*Math.min(44,k)-.076*Math.max(0,k-44)-.000454*Math.max(k-145,0)**3
    for(let i=0;i<nx;i++){
      const j=(k*nx+i)*4,q=i-180
      cells[j+2]=z
@@ -327,29 +350,23 @@ export function ocean(scene,mirror){
      if(k<50)uniforms.history.value[k].fromArray(wakeAt(s,Math.max(0,z)))
      const travel=s.d-z
      // La ondulación de la cresta se filtra antes de la malla lejana.
-     const w=shape(t,z)
-     const far=smooth(-6,-23,z)
-     w.rise+=(1+.083*Math.sin(.41*t+.37*z)-w.rise)*far
-     w.base+=(1.23-w.base)*far
+     const w=reef(t,z,travel,shape(t,z))
      // Filter wavelets when the distance between rows exceeds the wavelength.
-     const detail=1-smooth(.18,.64,.124+.001362*Math.max(0,k-105)**2)
+     const detail=1-smooth(.18,.64,.076+.001362*Math.max(0,k-145)**2)
      const lip=crest(w,travel,t,detail)
      cells[(k*nx+156)*4+3]=lip.energy
      for(let i=0;i<=155;i++){
        const j=(k*nx+i)*4
        cells[j+3]=w.curl
        if(i<=75)continue
-       const u=(i-75)/40,[x,y]=section(w,u)
-       // The shoulder swells before the sheet leaves it. The drop grows quadratically.
-       const m=smooth(1.43,2.05,u),fall=Math.max(0,(u-1.76)/.24)
-       const arc=4*m*(1-m)*lip.roll
-       cells[j]=x+lip.reach*(.76*m+.24*fall)+arc*.61
-       cells[j+1]=y+arc+lip.sag*(.16*m+.84*fall*fall)
+       const [x,y]=facePoint(w,lip,(i-75)/40)
+       cells[j]=x
+       cells[j+1]=y
      }
      // Roll a finite sheet over the lip, then taper the back of the wave
      // into open water. The aerial and the barrel see opposite sides of it.
      const j=(k*nx+155)*4,edge=cells[j],height=cells[j+1]
-     const thickness=.033+.129*lip.energy
+     const thickness=.044+.168*lip.energy
      const roll=thickness*(1-w.kick)
      const apexX=Math.max(edge+.52,2.46-1.58*w.curl+.21*lip.roll)
      const apexY=Math.max(height+1.17*thickness, cells[j-48+1]+.13-.74*w.kick,cells[j-76+1]+.23-.82*w.kick)+roll*.6

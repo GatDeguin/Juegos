@@ -139,7 +139,7 @@ function clip(){
  exporting=capture(canvas,()=>{
    finishClip(false)
    if($('clip'))$('clip').textContent='Reintentar'
- })
+ },()=>sound.track())
  if(exporting){
    main.classList.add('saving')
    $('clip').textContent='Cancelar'
@@ -200,7 +200,7 @@ function draw(){
    const text=coaching(s)
    if(text!==hint){hint=text;$('hint').textContent=text}
  }else if(mode==='replay')$('seek').value=replay
- if(mode==='ride'||mode==='replay'&&playing)sound.update(s)
+ if(mode==='ride'||mode==='replay'&&playing)sound.update(s,current)
 }
 function input(){
  if(cam)return cam.pose.read(performance.now())

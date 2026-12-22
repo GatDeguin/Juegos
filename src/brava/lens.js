@@ -50,7 +50,7 @@ export function lens(renderer){
      vec3 c=texture2D(photo,uv).rgb;
      vec2 o=texel*vec2(3.,5.);
      vec3 bloom=highlight(uv+o)+highlight(uv-o)+highlight(uv+o*vec2(-1.,1.))+highlight(uv+o*vec2(1.,-1.));
-     c+=.081*bloom;
+     c+=.058*bloom;
      if(drops.z>.0){
        vec3 blur=texture2D(photo,uv+o).rgb+texture2D(photo,uv-o).rgb;
        c=mix(c,blur*.5,.68*drops.z);
@@ -59,10 +59,12 @@ export function lens(renderer){
      vec2 ray=(p-sun)*aspect;
      c+=vec3(.132,.059,.018)*exp(-dot(ray,ray)*26.);
      float y=dot(c,vec3(.2126,.7152,.0722));
-     c=mix(vec3(y),c,.93);
-     c*=.971+.129*smoothstep(.04,.58,y);
-     c+=vec3(.007,.012,.021)*(1.-smoothstep(.0,.39,y));
-     c*=1.-.145*smoothstep(.057,1.23,radius);
+     c=mix(vec3(y),c,.855+.045*smoothstep(.15,.76,y));
+     // Gentle toe in deep shadows and a film-like highlight rolloff.
+     c*=.935+.102*smoothstep(.07,.52,y);
+     c-=.055*pow(max(vec3(0.),c),vec3(5.));
+     c+=vec3(.009,.015,.02)*(1.-smoothstep(.0,.39,y));
+     c*=1.-.157*smoothstep(.057,1.23,radius);
      gl_FragColor=vec4(c,1.);
    }`
  })

@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto'
 import {chromium} from 'playwright'
 import * as esbuild from 'esbuild'
 import {buildBrava} from './brava.mjs'
+import {motion,checkMotion,segments,samples} from './brava-motion.mjs'
 import {drive} from './brava-cases.mjs'
 
 const [base='HEAD',name='serie-'+Date.now()]=process.argv.slice(2)
@@ -109,9 +110,10 @@ try{
      }))
    }
  }
+ for(const run of runs)run.motion=await motion(run,dir)
 }finally{await browser.close()}
 const median95=run=>run.timings.map(t=>t.p95).sort((a,b)=>a-b)[1]
-const report={ref,errors,runs:runs.map(({id,traces,timings,replay})=>({id,traces,timings,replay}))}
+const report={ref,errors,runs:runs.map(({id,traces,timings,replay,motion})=>({id,traces,timings,replay,motion}))}
 writeFileSync(dir+'serie.json',JSON.stringify(report,null,2))
 writeFileSync(dir+'comparar.html',`<!doctype html><html lang="es"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -122,22 +124,49 @@ header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header
 h1{font:bold italic clamp(1.6rem,4vw,3rem) system-ui;margin:0}nav{margin:15px 0;gap:5px}
 button{border:1px solid #76939966;color:inherit;background:#0a282f;border-radius:7px;padding:10px;font:bold 14px system-ui;cursor:pointer}
 button[aria-pressed=true]{background:#9ef2d8;color:#07242c}figure{position:relative;margin:0;aspect-ratio:16/9;overflow:hidden}
-img,input{width:100%;position:absolute;inset:0}input{margin:0;height:100%;opacity:0;cursor:ew-resize}
+img,figure input{width:100%;position:absolute;inset:0}figure input{margin:0;height:100%;opacity:0;cursor:ew-resize}
 figure:focus-within{outline:3px solid #ff7648}#line{position:absolute;height:100%;width:2px;background:white;pointer-events:none}
 figcaption{position:absolute;top:10px;background:#00171fbb;padding:6px 10px;font-weight:bold}
 footer{margin-top:10px;justify-content:space-between;color:#c2d5d7;font-size:14px}
+section{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:15px}#timeline{flex:1;min-width:130px;accent-color:#ff7452}
+section button[hidden],section input[hidden]{display:none}
 </style><header><h1>BRAVA</h1><div><button id="third">Tercera persona</button> <button id="first">POV</button></div></header>
 <nav></nav><figure><img id="after" alt="Versión actual"><img id="before" alt="Versión anterior"><figcaption style="left:10px">Antes</figcaption>
 <figcaption style="right:10px">Ahora</figcaption><div id="line"></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
-<footer><strong></strong><span>Arrastrá para comparar · Controles simulados · 1280 × 720</span></footer>
+<section><button id="mode" aria-pressed="false">En movimiento</button><span id="shots"></span><button id="play" hidden>Reproducir</button>
+<input id="timeline" aria-label="Fotograma" type="range" value="0" min="0" max="${samples-1}" hidden></section>
+<footer><strong></strong><span>Arrastrá para comparar · Controles simulados</span></footer>
 <script>
 const frames=${JSON.stringify(cases)},nav=document.querySelector('nav'),slider=document.querySelector('input')
-let view=0,frame=2
+const clips=${JSON.stringify(segments)},total=${samples}
+const mode=document.querySelector('#mode'),timeline=document.querySelector('#timeline')
+const play=document.querySelector('#play'),shots=document.querySelector('#shots')
+let view=0,frame=2,timer=null,moving=false,shot=1
+const stop=()=>{clearInterval(timer);timer=null;play.textContent='Reproducir'}
+clips.forEach(([,title],j)=>{
+ const button=document.createElement('button')
+ button.textContent=title
+ button.onclick=()=>{shot=j;timeline.value=0;show()}
+ shots.append(button)
+})
+mode.onclick=()=>{stop();moving=!moving;show()}
+play.onclick=()=>{
+ if(timer){stop();return}
+ play.textContent='Pausa'
+ timer=setInterval(()=>{timeline.value=(+timeline.value+1)%total;show()},1000/15)
+}
+timeline.oninput=()=>{stop();show()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
 function show(){
- const index=frame*2+view
+ const index=moving?'motion-'+(shot*2+view)+'-'+timeline.value:frame*2+view
+ mode.setAttribute('aria-pressed',moving)
+ nav.style.display=moving?'none':'flex'
+ shots.hidden=timeline.hidden=play.hidden=!moving
+ const [tick,title]=moving?clips[shot]:frames[frame]
+ Array.from(shots.children).forEach((b,j)=>b.setAttribute('aria-pressed',j===shot))
  document.querySelector('#after').src='ahora-'+index+'.jpg'
  document.querySelector('#before').src='antes-'+index+'.jpg'
- document.querySelector('strong').textContent=frames[frame][1]+'  ·  '+(frames[frame][0]/60).toFixed(2).replace('.',',')+' s'
+ document.querySelector('strong').textContent=title+'  ·  '+((tick+(moving?4*timeline.value:0))/60).toFixed(2).replace('.',',')+' s'
  Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===frame))
  for(const [i,b] of document.querySelectorAll('header button').entries())b.setAttribute('aria-pressed',i===view)
 }
@@ -154,9 +183,10 @@ for(const {replay} of runs){
    assert.ok(sample.mean<.005&&sample.large<250,'La imagen de la repetición no es estable')
  }
 }
+checkMotion(runs.map(r=>r.motion))
 assert.deepEqual(runs[0].traces,runs[1].traces,'Cambió la trayectoria o el puntaje')
 assert.ok(median95(runs[1])<=1.15*median95(runs[0]),'Revisar coste de renderizado')
-for(const test of ['test-brava.mjs','test-brava-agua.mjs','test-brava-grab.mjs','test-brava-realismo.mjs']){
+for(const test of ['test-brava.mjs','test-brava-agua.mjs','test-brava-grab.mjs','test-brava-realismo.mjs','test-brava-ola.mjs']){
  execFileSync(process.execPath,['tools/'+test,'--unit'],{stdio:'inherit'})
 }
 console.log('Controles críticos aprobados. Revisá ambas cámaras antes de integrar la ronda.')

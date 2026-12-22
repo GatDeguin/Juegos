@@ -4,7 +4,7 @@ import {run} from './brava-cases.mjs'
 import {spray} from '../src/brava/spray.js'
 import {rider} from '../src/brava/rider.js'
 import {shape,wallAt,dt} from '../src/brava/surf.mjs'
-import {lipPoint} from '../src/brava/break.mjs'
+import {lipPoint,reef} from '../src/brava/break.mjs'
 
 const median=v=>v.sort((a,b)=>a-b)[Math.floor(v.length/2)]
 const normal=run('grab')
@@ -32,7 +32,7 @@ assert.deepEqual(plume(normal[121],'Y'),at,'El rocío cambió al buscar en la re
 const profile=[]
 for(let z=-3;z<=-1;z+=.04){
  const s=normal[540]
- profile.push(lipPoint(shape(s.t,z),s.d-z,s.t))
+ profile.push(lipPoint(reef(s.t,z,s.d-z,shape(s.t,z)),s.d-z,s.t))
 }
 const roughness=median(profile.slice(2).map(([x,y],i)=>Math.hypot(x-2*profile[i+1][0]+profile[i][0],y-2*profile[i+1][1]+profile[i][1])))
 const readings={advection,roughness,falling}

@@ -1,4 +1,5 @@
-// Uso: node tools/brava-clip.mjs [ruta-a-ffmpeg] [--ola]. No usa la webcam.
+// node tools/brava-clip.mjs [ruta-a-ffmpeg] [--ola] [--limpio]. Pose simulada y mezcla del juego.
+import {soundtrack} from './brava-audio.mjs'
 import {chromium} from 'playwright'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -50,7 +51,7 @@ try{
  const page=await browser.newPage({viewport:{width:1920,height:1080},offline:true})
  await page.goto(pathToFileURL(process.env.BRAVA_HTML||'Brava-Offline.html').href+'#qa')
  await page.waitForFunction(()=>window.brava)
- await page.evaluate(async()=>{
+ await page.evaluate(async(clean)=>{
   await document.fonts.load('italic 900 78px Race')
   await document.fonts.load('800 18px Archivo')
   document.querySelector('main').hidden=true
@@ -59,6 +60,7 @@ try{
   window.renderSample=({s,p,pov})=>{
     brava.draw(s,pov,true)
     c.drawImage(game,0,0)
+    if(clean)return output.toDataURL('image/jpeg',.961).split(',')[1]
     c.save()
     const shade=c.createLinearGradient(0,0,0,227)
     shade.addColorStop(0,'rgba(0,19,27,.55)');shade.addColorStop(1,'rgba(0,19,27,0)')
@@ -89,9 +91,11 @@ try{
     c.restore()
     return output.toDataURL('image/jpeg',.961).split(',')[1]
   }
- })
+ },process.argv.includes('--limpio'))
  const file=dir+(process.env.BRAVA_CLIP||(extended?'BRAVA-Ola-12s.mp4':'BRAVA-X.mp4'))
- const ff=spawn(process.argv.slice(2).find(s=>s!=='--ola')||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-an','-c:v','libx264','-threads','4','-preset','medium','-crf','18','-maxrate','16M','-bufsize','20M','-pix_fmt','yuv420p','-movflags','+faststart',file],{windowsHide:true,stdio:['pipe','ignore','inherit']})
+ const wav=file.slice(0,-4)+'.wav'
+ await soundtrack(page,samples,wav)
+ const ff=spawn(process.argv.slice(2).find(s=>s!=='--ola')||'ffmpeg',['-loglevel','error','-y','-f','image2pipe','-framerate','30','-vcodec','mjpeg','-i','pipe:0','-i',wav,'-c:a','aac','-b:a','192k','-c:v','libx264','-threads','4','-preset','medium','-crf','18','-maxrate','16M','-bufsize','20M','-pix_fmt','yuv420p','-movflags','+faststart',file],{windowsHide:true,stdio:['pipe','ignore','inherit']})
  const done=once(ff,'close')
  for(let i=0;i<samples.length;i++){
    const buf=Buffer.from(await page.evaluate(data=>renderSample(data),samples[i]),'base64')

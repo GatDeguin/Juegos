@@ -51,7 +51,7 @@ export function wallAt(w,y){
 export function create(){
   return {tick:0,t:0,x:-.24,dx:0,speed:8.4,d:0,turn:0,low:0,reach:0,air:0,up:0,peak:0,
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
-    label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
+    label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,trim:0,pressure:0,rollLag:0,graze:0,handY:0,near:0,
     grip:0,grabTicks:0,held:false,grabs:0,wake:[],distances:[],
     heading:0,compress:0,lean:0,shift:0,swing:0,load:0,heave:0,bounce:0,vertical:0,lensWet:0,runoff:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
@@ -138,6 +138,12 @@ export function step(s,input={}){
   const flight=smooth(.04,1.12,s.air)
   s.compress=mix(s.compress,Math.max(s.low,flight*.91),.15)
   s.heading=mix(s.heading,s.dx,.158)
+  // A small swell reaches the nose before the rider's weight shifts.
+  // Integrate at the physics rate so replay and slow motion have the same lag.
+  const lift=Math.sin((s.d+.85)*.94+s.x*1.48-t*1.94)+.31*Math.sin((s.d+.85)*1.71-s.x*2.03+t*1.2)
+  s.trim=mix(s.trim,lift*(1-flight),.115)
+  s.pressure=mix(s.pressure,s.trim,.146)
+  s.rollLag=mix(s.rollLag,s.lean,.059)
   s.lean=mix(s.lean,s.turn,.117)
   s.shift=mix(s.shift,s.lean,.105)
   s.swing=mix(s.swing,s.reach,.139)

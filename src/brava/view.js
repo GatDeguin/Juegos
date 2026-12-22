@@ -50,19 +50,20 @@ export function view(canvas){
    const portrait=clamp((1-camera.aspect)/.54)
    const {spin,water:surface}=boardMotion(s)
    const motion=reduced?0:1
+   const drift=(s.lean-s.rollLag)*motion,follow=s.pressure*motion
    const height=floor(s.x)+(surface-floor(s.x))*.36*motion
-   const z=wide?3.87:2.94-.018*c+.17*spin+.06*s.load
+   const z=wide?3.87:2.94-.018*c+.17*spin+.06*s.load+.057*follow
    if(pov){
      camera.position.copy(face)
-     camera.position.x=s.x-.074+(.121+.138*portrait)*s.reach+.08*s.lean*motion
-     camera.position.y+=.058-.023*s.load*motion
+     camera.position.x=s.x-.074+(.121+.138*portrait)*s.reach+.08*s.lean*motion+.026*drift
+     camera.position.y+=.058-.023*s.load*motion+.009*follow
      camera.position.z=.245+.17*portrait-.115*s.reach*(1-portrait)*motion
      camera.fov=wide?107:81+motion*(1.3*s.compress+2*spin)
      camera.lookAt(s.x-.055+.28*s.heading+(.335+.51*portrait)*s.reach+.18*spin,camera.position.y-(.576+.67*(1-s.compress)+.45*spin), -2.85)
    }else{
      const escape=smooth(-.32,-1.75,s.x)*c
-     const side=1.27-.28*c-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape
-     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.12+.56*s.air-.199*c+.16*s.load,z)
+     const side=1.27-.28*c-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape+.135*drift+.065*follow
+     camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+.56*s.air-.193*c+.16*s.load+.048*follow,z)
      camera.fov=wide?68:47+1.8*c
      camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.69*s.air-.12*c,-1.44)
    }
@@ -80,7 +81,7 @@ export function view(canvas){
      camera.lookAt(s.x-.48+.21*portrait+.16*arc,height+.755+.63*s.air-.17*c,-1.06+.82*arc)
      camera.fov+=.81*tracking+1.37*arc
    }
-   if(!reduced)camera.rotateZ(-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
+   if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    camera.updateProjectionMatrix()
    light.intensity=1.44-.49*c;key.intensity=4.35-2.61*c
    edge.intensity=1.16-.35*c

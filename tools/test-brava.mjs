@@ -122,6 +122,14 @@ try{
    p.on('request',r=>{if(r.url().startsWith('http')&&!r.url().startsWith(url))errors.push(r.url())})
    await p.addInitScript(source=>{
      window.streams=[]
+     if(window.MediaRecorder){
+       window.MediaRecorder=class extends MediaRecorder {
+         constructor(media,settings){
+           super(media,settings)
+           window.recorded=media.getTracks()
+         }
+       }
+     }
      navigator.mediaDevices.getUserMedia=async c=>{
        if(c.audio!==false||window.deny)throw Error('Denegado')
        const canvas=document.createElement('canvas'),im=new Image()
@@ -145,6 +153,8 @@ try{
    await screen('home');await p.evaluate(()=>document.fonts.ready)
    assert.equal(await p.evaluate(()=>streams.length),0)
    await snap('inicio')
+   // Keep the offline recording silent. Verify game-only sound on the web build.
+   if(!offline)await p.click('#sound')
    await p.click('#keyboard');await snap('guia')
    await p.click('#start');await screen('ride')
    await p.keyboard.down('ArrowRight');await p.waitForFunction(()=>brava.state.dx>.8);await p.keyboard.up('ArrowRight')
@@ -224,7 +234,10 @@ try{
      await clip.saveAs(dest)
      assert.ok(readFileSync(dest).length>100000)
      assert.equal(await p.evaluate(()=>streams.length),0)
-     console.log('Video guardado en',dest)
+     const recording=await p.evaluate(()=>recorded.map(track=>[track.kind,track.readyState]))
+     assert.deepEqual(recording.filter(([type])=>type==='audio'),offline?[]:[['audio','ended']])
+     assert.deepEqual(recording.filter(([type])=>type==='video'),[['video','ended']])
+     console.log('Video guardado en',dest,recording)
    }
    await p.click('#exit')
    await p.click('#replay');await p.click('#play')

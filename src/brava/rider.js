@@ -1,7 +1,8 @@
 import {boardMotion,swell} from './break.mjs'
 import {hair as wetHair} from './hair.js'
 import {hand} from './hands.js'
-import {suit} from './suit.js'
+import {plant} from './stance.js'
+import {suit,sleeve} from './suit.js'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
 const V=(...v)=>new T.Vector3(...v)
@@ -21,7 +22,7 @@ function mat(color,shine=35){
      vec3 keyDir=mat3(viewMatrix)*normalize(vec3(-.39,.19,-1.));
      float stripe=pow(max(0.,dot(refl,keyDir)),24.);
      float sky=pow(max(0.,dot(refl,mat3(viewMatrix)*vec3(0.,1.,0.))),5.);
-     outgoingLight+=rim*mix(vec3(.022,.126,.135),vec3(1.,.43,.16),sun)*.49;
+     outgoingLight+=rim*mix(vec3(.025,.096,.122),vec3(.92,.417,.163),sun)*.37;
      outgoingLight+=vec3(1.,.46,.21)*stripe*(.21+rim*.84);
      outgoingLight+=vec3(.19,.31,.36)*sky*(.19+.51*rim);
      vec3 grain=fract(localSurface*vec3(189.27,134.21,231.13));
@@ -33,28 +34,36 @@ function mat(color,shine=35){
  return material
 }
 const skin=mat(0xb36b48,24),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
-const hot=mat(0xce2813,39),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
+const hot=mat(0xc22c19,38),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
 // Narrow folds and beads propagate down the sleeves in the local bone frame.
 const coat=hot.onBeforeCompile
 hot.customProgramCacheKey=()=>'brava-neoprene'
 hot.onBeforeCompile=program=>{
  coat(program)
- program.fragmentShader=program.fragmentShader.replace('#include <normal_fragment_maps>', `
-   float line=localSurface.y;
-   float around=atan(localSurface.z,localSurface.x);
+ program.vertexShader='varying vec3 sleeveUV;\n'+program.vertexShader.replace('localSurface=position;',`
+   float around=6.2831853*uv.y;
+   sleeveUV=vec3(cos(around),uv.x,sin(around));
+   localSurface=sleeveUV;
+ `)
+ program.fragmentShader='varying vec3 sleeveUV;\n'+program.fragmentShader.replace('#include <normal_fragment_maps>', `
+   float line=sleeveUV.y;
+   float around=atan(sleeveUV.z,sleeveUV.x);
+   float band=smoothstep(1.838,1.852,line);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.003,.011,.016),band);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.661,.47),smoothstep(1.852,1.858,line)*(1.-smoothstep(1.881,1.887,line)));
    float seam=1.-smoothstep(.005,.04,abs(around+.49+.09*cos(line*5.)));
-   float flex=smoothstep(.53,.98,abs(line-.51)*2.);
+   float flex=exp(-39.*(line-1.)*(line-1.));
    vec2 weave=vec2(around*12.,line*82.);
    vec2 seed=floor(weave);
    float salt=fract(dot(fract(seed*.107),fract(seed.yx*.067))*39.3);
    vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
-   float bead=(1.-smoothstep(.077,.248,length(drop)))*smoothstep(.61,.93,salt);
+   float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt);
    float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
    diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.046*pleat;
    normal=normalize(normal+vec3(.6,1.,.32)*(.043*pleat*(.3+2.*flex)+.015*seam)+bead*vec3(drop*2.3,.08));
    #include <normal_fragment_maps>
  `).replace('#include <opaque_fragment>', `
-   outgoingLight+=vec3(.71,.91,1.)*bead*(.046+.53*smoothstep(.032,.13,drop.y));
+   outgoingLight+=vec3(.71,.91,1.)*bead*(.032+.38*smoothstep(.032,.13,drop.y));
    #include <opaque_fragment>
  `)
 }
@@ -172,57 +181,21 @@ function deck(parent){
  }
  return obj
 }
-// Una sola manga de neoprene desde la cadera hasta el tobillo.
-// Los aros intermedios siguen la bisectriz para cubrir la rótula al flexionar.
-function trouser(parent){
- const profile=[[-.11,.065],[-.04,.104],[.075,.116],[.26,.112],[.45,.105],[.69,.09],
-   [.8,.076],[.9,.072],[1,.072],[1.1,.068],[1.2,.065],[1.34,.072],[1.49,.069],
-   [1.62,.058],[1.79,.045],[1.92,.039],[2.02,.037]]
- const n=18,geo=new T.BufferGeometry(),idx=[]
- const pos=new T.BufferAttribute(new Float32Array(profile.length*n*3),3).setUsage(T.DynamicDrawUsage)
- for(let j=1;j<profile.length;j++)for(let i=0;i<n;i++){
-   const a=(j-1)*n+i,b=(j-1)*n+(i+1)%n
-   idx.push(a,a+n,b,b,a+n,b+n)
- }
- geo.setAttribute('position',pos);geo.setIndex(idx)
- const mesh=add(parent,geo,rubber)
- mesh.frustumCulled=false
- const u=V(),v=V(),side=V(),dir=V(),front=V(),p=V(),vertex=V()
- const ring=Array.from({length:n},(_,i)=>[Math.cos(i*tau/n),Math.sin(i*tau/n)])
- return (hip,knee,ankle)=>{
-   u.subVectors(knee,hip).normalize();v.subVectors(ankle,knee).normalize()
-   side.crossVectors(u,v)
-   if(side.lengthSq()<1e-6)side.crossVectors(u,Math.abs(u.x)<.9?side.set(1,0,0):side.set(0,0,1))
-   side.normalize()
-   const bend=clamp(1-u.dot(v),0,1)
-   for(let j=0;j<profile.length;j++){
-     const [t,r]=profile[j],k=clamp((t-.79)/.42)
-     dir.copy(u).lerp(v,k).normalize();front.crossVectors(side,dir)
-     if(t<1)p.lerpVectors(hip,knee,t);else p.lerpVectors(knee,ankle,t-1)
-     const fold=Math.max(0,1-Math.abs(1-t)*5)
-     for(let i=0;i<n;i++){
-       const [x,z]=ring[i]
-       vertex.copy(p).addScaledVector(side,x*r).addScaledVector(front,z*r*(1.04+.085*fold-.24*bend*fold*Math.max(0,z)))
-       pos.setXYZ(j*n+i,vertex.x,vertex.y,vertex.z)
-     }
-   }
-   pos.needsUpdate=true;geo.computeVertexNormals()
- }
-}
-
 // Solve a two-segment chain in the plane defined by the pole vector.
 function hinge(start,end,pole,a,b){
  const axis=end.clone().sub(start),len=Math.max(.001,axis.length())
  axis.multiplyScalar(1/len)
  const along=clamp((a*a-b*b+len*len)/(2*len),.02,Math.max(.02,len-.02))
  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
- return start.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(.0007,a*a-along*along)))
+ // A small, compliant bend through full extension avoids a locked elbow.
+ const square=a*a-along*along
+ const bend=Math.sqrt(.00064+.5*(square+Math.hypot(square,.004)))
+ return start.clone().addScaledVector(axis,along).addScaledVector(pole,bend)
 }
 export function rider(scene){
  const body=new T.Group();scene.add(body)
  const board=deck(scene);board.name='deck'
  const trunk=suit(body,mat)
- const pelvis=ball(body,rubber,0,0,0,.164,.135,.18)
  const neck=bone(body,skin,[[0,.076],[1,.07]])
  const head=new T.Group();body.add(head);head.name='head'
  ball(head,skin,0,0,0,.115,.142,.12)
@@ -236,23 +209,11 @@ export function rider(scene){
  for(const sign of [-1,1]){
    const arm=new T.Group();scene.add(arm);arm.name=sign>0?'right':'left'
    const fingers=hand(arm,sign,mat);fingers.group.name=sign>0?'touch':'lead'
-   arms.push({group:arm,hand:fingers,
-    shoulder:ball(arm,hot,0,0,0,.101,.10,.096),
-    upper:bone(arm,hot,[[-.05,.088],[.17,.091],[.31,.084],[.55,.073],[.68,.071],[.86,.058],[1,.054]]),
-    sleeve:bone(arm,carbon,[[0,.044],[.64,.039],[.94,.034],[1,.032],[1.03,.029],[1.038,.021]]),
-    trim:bone(arm,wax,[[0,.045],[1,.044]]),
-    elbow:ball(arm,hot,0,0,0,.058,.058,.058),
-    lower:bone(arm,hot,[[0,.055],[.11,.06],[.26,.062],[.48,.054],[.75,.041],[.99,.033],[1.014,.029]])})
-   const foot=new T.Group();board.add(foot)
-   foot.position.set(.013*sign,sign>0?.064:.058,sign*.37+.057)
-   foot.rotation.y=sign>0?-1.37:-.77
-   ball(foot,skin,0,.018,-.018,.054,.034,.127)
-   ball(foot,carbon,0,-.003,-.027,.059,.008,.141)
-   ball(foot,skin,0,.039,.043,.042,.061,.058)
-   for(let i=0;i<5;i++)ball(foot,skin,(i-2)*.02,.008,-.142+.009*Math.abs(i-1),.012,.014,.03)
+   arms.push({group:arm,hand:fingers,pose:sleeve(arm,hot)})
+   const foot=plant(board,sign,mat)
    legs.push({foot,
-    suit:trouser(body),
-    band:bone(body,sign>0?carbon:rubber,[[0,.05],[1,.051]])})
+    socket:V(),knee:V(),ankle:V(),
+    band:bone(body,sign>0?carbon:rubber,[[0,.043],[.12,.046],[.91,.047],[1,.044]])})
  }
  return (s,pov,portrait,trace)=>{
    const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
@@ -261,18 +222,19 @@ export function rider(scene){
    board.position.set(x,base,0);board.rotation.set(pitch,yaw,bank,'YXZ')
    board.updateMatrixWorld()
    const drive=lean-shift,rhythm=Math.sin(s.d*.63+s.t*1.7)
+   const catchUp=lean-s.rollLag,pump=s.pressure
    const hip=board.localToWorld(V(-.026,.0,.033+.055*low-.086*spin))
    hip.x+=.153*shift-.075*low-.079*swing-.038*drive
    hip.y+=.746-.256*low-.098*load-.058*spin-.149*Math.abs(lean)+rhythm*.008+s.heave+.52*(floor(x)-water)+.012*Math.sin(3.87*s.t)
-   hip.x+=.071*grip;hip.y-=.048*grip
-   const heading=.73+.34*grip+.39*shift-.69*swing-.63*spin+.066*rhythm
-   const tilt=-.46*grip-.54*lean-.30*swing+.16*spin
+   hip.x+=.071*grip-.032*catchUp;hip.y-=.048*grip+.028*pump
+   hip.z+=.042*pump+.05*load
+   const heading=.73+.34*grip+.39*shift-.69*swing-.63*spin+.066*rhythm+.192*catchUp+.058*pump
+   const tilt=-.46*grip-.54*lean-.30*swing+.16*spin-.123*catchUp
    const top=hip.clone().add(V(.082+.177*lean+.086*drive-.074*swing,.501-.169*low-.085*spin-.094*Math.abs(shift),-.18-.211*low+.018*swing+.053*drive))
-   top.y-=.121*grip;top.z+=.111*grip
+   top.y-=.121*grip-.014*pump;top.z+=.111*grip-.037*s.trim
+   top.x+=.078*catchUp-.024*s.trim
    const face=top.clone().add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
-   trunk(hip,top,1.03-yaw*.86,heading,tilt,low)
-   pelvis.position.copy(hip);pelvis.position.y-=.018;pelvis.rotation.y=yaw
-   head.position.copy(face);head.rotation.set(-.083-.14*low-.10*load,-.25-.46*s.turn-.29*swing-.08*rhythm,-.15*lean)
+   head.position.copy(face);head.rotation.set(-.069-.112*low-.21*load-.36*spin+.071*pump,-.22-.48*s.turn-.21*swing-.08*rhythm-.28*catchUp,-.15*lean-.084*catchUp)
    locks.rotation.set(.06*s.heave+.032*spin+.026*load,.027*drive,.031*lean)
    neck(top,face)
    body.visible=!pov
@@ -280,12 +242,12 @@ export function rider(scene){
    for(let i=0;i<2;i++){
      const sign=i*2-1,leg=legs[i],arm=arms[i]
      leg.foot.visible=!pov
-     const ankle=leg.foot.localToWorld(V(0,.064,.035))
+     const ankle=leg.foot.localToWorld(V(0,.067,.049))
      const socket=hip.clone().add(V(.088*Math.cos(1.03-yaw*.86)*sign,-.017,.114*Math.sin(1.03-yaw*.86)*sign))
      const pole=V(i?.84:1,.095,i?-.57-.75*low:-.68-.18*lean)
      const knee=hinge(socket,ankle,pole,.433,.43)
-     if(!pov)leg.suit(socket,knee,ankle)
-     leg.band(mix(ankle,knee,-.037),mix(ankle,knee,.135))
+     leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
+     leg.band(mix(ankle,knee,-.019),mix(ankle,knee,.109))
      if(i){
        const end=board.localToWorld(V(.07,.086,.94))
        // La holgura depende de los anclajes. El cabo flota en la estela
@@ -308,8 +270,8 @@ export function rider(scene){
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
      const sweep=Math.sin(.74*s.d+.8)*.028
      const rest=shoulder.clone().add(i?
-       V(.316+.079*lean,-.35-.13*lean+.041*rhythm+.216*spin,.26-.12*low+.105*shift):
-       V(-.416+.05*lean-.035*swing,-.203-.102*low+.322*shift-.089*spin+sweep,-.341-.079*shift+.112*swing))
+       V(.316+.079*lean,-.35-.13*lean+.041*rhythm+.216*spin+.105*catchUp-.046*pump,.26-.12*low+.105*shift):
+       V(-.416+.05*lean-.035*swing,-.183-.102*low+.322*shift-.089*spin+sweep-.102*catchUp+.074*pump,-.341-.079*shift+.112*swing))
      const w=shape(s.t,hit.z)
      const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
      // Tip stays at contact. Aim into the local normal so the palm and cuff
@@ -332,8 +294,8 @@ export function rider(scene){
        const loose=V(x+.43+.09*portrait,base+.14+.031*lean,.15)
        if(i)palm=mix(loose,guide,stretch)
        else {
-         palm.set(x-.775+.09*lean-.089*low,face.y-.484+.093*lean+.035*rhythm-.15*spin,-.363+.079*shift)
-         hand.rotation.set(-.006+.091*rhythm+.142*lean,-.514-.126*lean,-.755+.14*lean)
+         palm.set(x-.775+.09*lean-.089*low,face.y-.484+.093*lean+.035*rhythm-.15*spin+.051*pump-.072*catchUp,-.363+.079*shift+.026*s.trim)
+         hand.rotation.set(-.006+.091*rhythm+.142*lean,-.514-.126*lean,-.755+.14*lean-.133*pump)
        }
      }
      if(grip>0){
@@ -349,7 +311,7 @@ export function rider(scene){
      }
      const wrist=palm.clone().add(V(0,0,.048).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
-       hinge(shoulder,wrist,V(.09*sign,-.44,.99+.44*swing),.315,.29)
+       hinge(shoulder,wrist,V((.09+.47*grip)*sign,-.44+.24*grip,.99+.44*swing),.315,.29)
      if(pov&&i&&stretch>0)elbow.lerp(V(Math.min(1.447,x+.66-.09*portrait),base+.529,.244+.22*portrait),stretch)
      if(pov&&i&&grip>0)elbow.lerp(V(x+.547,base+.364,-.049+.10*portrait),grip)
      if(!pov&&i){
@@ -357,18 +319,15 @@ export function rider(scene){
        elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
      }
      arm.group.visible=!pov||!i||reach>.022||grip>0
-     arm.shoulder.position.copy(shoulder);arm.elbow.position.copy(elbow)
-     const showElbow=pov&&i===1
-     // Continue the sleeve out of frame even at the widest head-camera angle.
-     const socketView=showElbow?mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.59,base+.565,.395+.24*portrait),grip):shoulder
-     arm.shoulder.visible=!pov
-     arm.upper(socketView,elbow).visible=arm.elbow.visible=!pov||showElbow
-     arm.lower(elbow,wrist)
-     arm.sleeve(mix(elbow,wrist,.835),mix(elbow,wrist,pov&&i?1.004:1.023))
-     arm.trim(mix(elbow,wrist,.85),mix(elbow,wrist,.88))
+     // In the head camera both upper arms leave the field of view.
+     const socketView=pov?(i?
+       mix(V(x+.234,base+.42,.594+.24*portrait),V(x+.59,base+.565,.395+.24*portrait),grip):
+       mix(wrist,elbow,1.57)):shoulder
+     arm.pose(socketView,elbow,wrist)
      hand.position.copy(palm)
      if(i&&s.touch)arm.hand.graze(s,trace)
    }
+   if(!pov)trunk(hip,top,1.03-yaw*.86,heading,tilt,low,legs)
    return face
  }
 }

@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import {writeFileSync} from 'node:fs'
+
+// Capture after timing so JPEG readbacks cannot inflate the frame timings.
+// Every sample comes from an actual game draw and a tick of the same input trace.
+export const segments=[[396,'Entrada'],[516,'Roce'],[884,'Salto y recepción']]
+export const samples=24
+export async function motion(run,dir){
+ const metrics=[]
+ for(const [start,label] of segments)for(const pov of [false,true]){
+   const images=await run.p.evaluate(({start,pov,samples})=>{
+     const c=document.createElement('canvas'),canvas=document.querySelector('#world')
+     c.width=640;c.height=360
+     const g=c.getContext('2d',{willReadFrequently:true}),out=[]
+     let last
+     for(let i=0;i<samples;i++){
+       const tick=start+i*4
+       brava.draw(brava.history[tick],pov)
+       g.drawImage(canvas,0,0,c.width,c.height)
+       const pixels=g.getImageData(0,0,c.width,c.height).data
+       let y=0,clipped=0,detail=0,delta=0
+       const total=c.width*c.height
+       for(let j=0;j<pixels.length;j+=4){
+         const r=pixels[j],b=pixels[j+2],green=pixels[j+1]
+         y+=.213*r+.715*green+.072*b
+         if(Math.max(r,green,b)>=253)clipped++
+         if((j/4)%c.width!==0)detail+=Math.abs(green-pixels[j-3])
+         if(last)delta+=(Math.abs(r-last[j])+Math.abs(green-last[j+1])+Math.abs(b-last[j+2]))/3
+       }
+       last=pixels
+       out.push({tick,y:y/total,clipped:clipped/total,detail:detail/total,delta:delta/total,
+         jpg:c.toDataURL('image/jpeg',.91).split(',')[1]})
+     }
+     return out
+   },{start,pov,samples})
+   const series=images.map(({jpg,...stats},i)=>{
+     writeFileSync(dir+run.id+'-motion-'+metrics.length+'-'+i+'.jpg',Buffer.from(jpg,'base64'))
+     return stats
+   })
+   const mean=key=>series.reduce((a,f)=>a+f[key],0)/series.length
+   const worst=series.reduce((a,f)=>f.delta>a.delta?f:a)
+   metrics.push({label,pov,brightness:mean('y'),clip:mean('clipped'),detail:mean('detail'),
+     peak:worst.delta,peakTick:worst.tick,series})
+ }
+ return metrics
+}
+
+export function checkMotion([before,after]){
+ for(const [i,b] of before.entries()){
+   const a=after[i],id=a.label+(a.pov?' POV':' 3P')
+   assert.ok(a.brightness>.72*b.brightness&&a.brightness<1.28*b.brightness,id+' · Cambio excesivo de exposición')
+   assert.ok(a.clip<b.clip+.008,id+' · Luces quemadas')
+   assert.ok(a.detail>.64*b.detail,id+' · Se perdió detalle')
+   assert.ok(a.peak<b.peak*1.45+4,id+' · Revisar el salto en '+a.peakTick)
+   for(const frame of a.series){
+     assert.ok(frame.y>28&&frame.y<220&&frame.detail>1.5,id+' · Revisar cuadro '+frame.tick)
+   }
+ }
+}
