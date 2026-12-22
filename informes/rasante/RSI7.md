@@ -51,3 +51,23 @@ Dos evaluaciones visuales independientes con agentes dieron 8/10 al conjunto fin
 El banco alterna tres pasadas de cada versión a 1280 × 720, calidad alta, con un rival fantasma. Cada pasada incluye una serie sin seguimiento y otra con un flujo simulado de 30 Hz. Se midió en Chrome 159 y una GeForce RTX 3060 Ti. La demora va desde la muestra de video hasta el envío de la imagen del juego al motor. Quedan fuera la cámara física, la exposición y la pantalla.
 
 Antes de corregir la cadencia, la mediana de las tres pasadas con seguimiento bajó de 19,4 a 16,7 lecturas por segundo. La mediana de las demoras centrales pasó de 71,8 a 87,4 ms. La carga varió entre pasadas. Esos resultados motivaron una nueva prueba de la cola y otra comparación completa.
+
+
+La tabla compara la referencia A y la versión corregida B. Los tiempos de cuadro y de pose de las últimas cuatro columnas corresponden a la serie con seguimiento.
+
+| Pasada | FPS sin pose | FPS con pose | Cuadro p95 (ms) | Poses/s | Demora p50 (ms) | Demora p95 (ms) |
+|---|---:|---:|---:|---:|---:|---:|
+| A1 | 60 | 59 | 16,8 | 10,4 | 104,2 | 144,3 |
+| B1 | 56,5 | 60 | 16,8 | 12,2 | 94,1 | 154,3 |
+| A2 | 57,2 | 59,7 | 16,9 | 5,8 | 106,5 | 186,2 |
+| B2 | 59,7 | 60 | 16,8 | 14,9 | 88,9 | 156,1 |
+| A3 | 58 | 60 | 16,9 | 13,5 | 90,8 | 141,4 |
+| B3 | 55,8 | 60 | 16,8 | 12,7 | 90,2 | 155,2 |
+
+Las medianas de las pasadas con seguimiento fueron 59,7 y 60 fps. La frecuencia de pose fue de 10,4 y 12,7 lecturas/s y las demoras centrales fueron 104,2 y 90,2 ms. El equipo comparte recursos con otros procesos. La dispersión entre pasadas impide atribuir esos cambios de tiempo exclusivamente al código.
+
+## Cómo repetirlo
+
+1. La geometría ya está incluida. Para regenerarla con Blender 5.3 ejecutá `blender -b --factory-startup --python-exit-code 1 -P tools/rasante-blender/build.py`. Genera las mallas y una escena editable en `.work/rasante/blender/RASANTE.blend`.
+2. Antes de hacer cambios ejecutá `node tools/rasante-rsi.mjs --baseline prueba8`. Cada referencia necesita un nombre nuevo. Después, `node tools/rasante-rsi.mjs --compare prueba8` alterna las mediciones y genera el comparador.
+3. Usá `node tools/rasante.mjs` para generar las dos ediciones, `node tools/rasante-portada.mjs` para las vistas de biblioteca y `node tools/test-menu.mjs` para recorrer los enlaces. El clip se obtiene con `node tools/rasante-clip.mjs --tour --sound`.
