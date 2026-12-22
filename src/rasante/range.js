@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {path,blend,clamp,rng} from './flight.mjs'
+import {path,blend,clamp,rng,valley} from './flight.mjs'
 
 // Ridged multifractal relief in metres. Each chunk samples the same field,
 // including an extra row at both ends for normals and curvature.
@@ -32,7 +32,14 @@ function rangeHeight(x,s){
  const prom=blend(s,-250,-30)*(1-blend(s,50,630))
  const scar=blend(d,54,155)*(1-blend(d,162,452))
  const relief=(22+131*h)*crest+(45+95*h)*inner+outer*(94+217*h)+scar*(21+46*h)
- const low=1-blend(d,26+227*bay,107+339*bay+prom*(57+83*noise(x/130,s/100)))
+ let low=1-blend(d,26+227*bay,107+339*bay+prom*(57+83*noise(x/130,s/100)))
+ // Keep the foothills behind the near walls during the second plunge.
+ // Otherwise they cut across both banks as two straight, untextured ramps.
+ if(s>1990&&s<2750){
+  const fall=blend(s,1990,2100)*(1-blend(s,2500,2750))
+  const shore=abs(valley(s)[bank<0?0:1])
+  low=max(low,1.36*fall*(1-blend(d,shore+17,shore+131)))
+ }
  const scale=(.69+.23*cos(s*.009+bank))*(1-.38*prom)
  return regional-(203+32*prom)*low-31-36*bay+relief*scale*(1-bay*(bank<0?.89:.73))-.2*max(0,-s-160)
 }

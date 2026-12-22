@@ -39,7 +39,7 @@ async function verify(p,file){
     return img.naturalWidth===2*img.naturalHeight
   })
   assert.ok(loaded)
-  for(const tag of ['surf','bike','sword']){
+  for(const tag of ['surf','bike','sword','wings']){
     const selector='nav a[data-'+tag+']'
     const card=p.locator(selector)
     await card.focus()
@@ -117,6 +117,8 @@ async function verify(p,file){
   assert.equal(await active(p),'Liza')
   await p.keyboard.press('ArrowLeft')
   assert.equal(await active(p),'Rasante')
+  assert.ok(await p.locator('nav a[data-wings] .art').evaluate(el=>
+    ['::before','::after'].every(pseudo=>getComputedStyle(el,pseudo).animationName==='none')))
   await p.keyboard.press('Enter')
   await p.waitForURL(file==='Jugar.html'?'**/Rasante-Offline.html':'**/Rasante.html')
   await p.click('a.brand')

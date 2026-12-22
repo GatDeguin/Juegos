@@ -19,6 +19,16 @@ const b=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 try{
 const p=await b.newPage({viewport:{width:1280,height:720}})
 p.on('pageerror',e=>console.error(e));p.on('console',m=>{if(['error','warning'].includes(m.type()))console.log(m.text().slice(0,230))})
+const bitmap=process.argv.includes('--bitmap')
+await p.addInitScript(fallback=>{
+ if(fallback)Object.defineProperty(window,'VideoFrame',{value:undefined})
+ window.transport={direct:0,bitmap:0}
+ const post=Worker.prototype.postMessage
+ Worker.prototype.postMessage=function(data,...rest){
+  if(data?.image)window.transport[data.direct?'direct':'bitmap']++
+  return post.call(this,data,...rest)
+ }
+},bitmap)
 await p.addInitScript(images=>{
  const c=document.createElement('canvas');c.width=640;c.height=360
  const ctx=c.getContext('2d'),pics=images.map(s=>Object.assign(new Image(),{src:s}))
@@ -73,5 +83,9 @@ await p.waitForTimeout(1000)
 assert(await p.evaluate(()=>__flight.current.state==='flight'&&performance.now()-__flight.current.pose.time<220))
 await p.keyboard.press('p');await p.click('[data-do=switch]')
 assert(await p.evaluate(()=>!__flight.current.web&&window.feed.getTracks().every(t=>t.readyState==='ended')))
+const transport=await p.evaluate(()=>window.transport)
+console.log('Cuadros enviados',transport)
+if(bitmap)assert(transport.bitmap>30&&!transport.direct)
+else assert(transport.direct>30||transport.bitmap>30)
 console.log('OK · 3 imágenes generadas en un stream local, inferencia MediaPipe y pérdida de seguimiento')
 }finally{if(web)server.close();await b.close()}

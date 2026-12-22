@@ -63,7 +63,7 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
 
-[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-despegue/Rasante-Offline.html) · [Salto, capturas y mediciones](informes/rasante/20261221-1559/salto.md)
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-rsi7/Rasante-Offline.html) · [Comparar nueve escenas y ver el vuelo](https://github.com/GatDeguin/Juegos/releases/tag/rasante-rsi7) · [Capturas y mediciones](informes/rasante/RSI7.md)
 
 Elegí **Ojo de Hielo** para probar el arco. Cuando aparezca la bifurcación, inclinate a la derecha para atravesarlo o a la izquierda para rodearlo. Volvé al centro antes del espejo. En **Vuelo completo**, esquivá también la aguja del bosque. El paracaídas se abre al cruzar la meta.
 
@@ -75,7 +75,7 @@ Elegí **Ojo de Hielo** para probar el arco. Cuando aparezca la bifurcación, in
 - En la repetición, **O** o **Órbita** pausa el vuelo. Arrastrá para girar y usá la rueda o dos dedos para cambiar el zoom. Usá ← → para avanzar de a un cuadro, **Mejor paso** para volver al punto más cercano y **Foto** para descargar el PNG sin indicadores ni webcam.
 - **E** graba hasta 12 segundos de juego sin cámara ni audio. Para incluir la webcam, elegí **Grabar 12 s con mi imagen** en la pausa. Descargá el WebM en la pausa o al terminar. La repetición guarda solo el vuelo y permite ver la mejor pasada en cámara lenta.
 
-Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Consultá el [registro de pruebas y capturas](informes/rasante/RSI4.md).
+Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Consultá el [registro de pruebas y capturas](informes/rasante/RSI7.md). Las dos vistas de la biblioteca se generan con `node tools/rasante-portada.mjs` desde el mismo instante del vuelo.
 
 ## FILO
 

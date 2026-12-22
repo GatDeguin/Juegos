@@ -25,7 +25,7 @@ export function wake(body,j){
   const load=blend(f.speed,32,59)*(.42+.43*Math.abs(f.roll)+.22*blend(f.s,900,1110)*(1-blend(f.s,2130,2370)))
   ribbon.visible=load>.01&&!f.reset
   if(!ribbon.visible)return
-  material.uniforms.strength.value=load*(1-.8*f.tuck)
+  material.uniforms.strength.value=load*(1-.8*f.tuck)*.46
   for(let i=0;i<=segments;i++){
    const t=i/segments,angle=t*12-f.t*14+j*2
    const x=hand.x+j*t*(.65+.105*Math.sin(angle))

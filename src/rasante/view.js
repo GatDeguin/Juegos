@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {flightLens} from './lens.js'
 import {makePilot,V,equipment} from './pilot.js'
 import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
@@ -9,6 +10,7 @@ export async function makeView(canvas){
  engine.shadowMap.enabled=true
  engine.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
+ const lens=flightLens(engine)
  const maps=await textures(),draw=terrain(scene,maps)
  scene.background=new T.Color(0x9dbbd9)
  scene.fog=new T.Fog(0x82a6c1,27,267)
@@ -46,6 +48,7 @@ export async function makeView(canvas){
   const scale=Math.min(devicePixelRatio,Math.sqrt((mode==='lite'?750000:2180000)/Math.max(1,w*h)))
   engine.setSize(Math.max(1,w*scale),Math.max(1,h*scale),false)
   cam.aspect=w/h
+  lens?.resize(!lite)
  }
  function render(f,mode,stable=false,fin=0,options={}){
   const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
@@ -85,14 +88,16 @@ export async function makeView(canvas){
    const lead=options.ghost&&!options.centered?options.ghost.s-f.s:0
    const room=blend(lead,1.5,7)*(1-blend(lead,58,90))*blend(cam.aspect,.54,1.35)
    const side=clamp((f.yaw+(options.ghost?.yaw||0))*3,-1,1)*room
-   offset.set(pov?0:1.53*side,pov?.105:.87-.35*low,pov?-.82:2.91+1.11*low+.45*bank+.57*side*side).applyEuler(orient)
+   const lift=(1-low)*(.315-.15*bank)
+   const arc=dynamic?(.137+.31*f.roll)*(1-low)*blend(cam.aspect,.65,1.4)*(1-q):0
+   offset.set(pov?0:1.53*side+arc*(1-room),pov?.105:.87-.35*low+lift,pov?-.82:2.94+1.11*low+.45*bank+.57*side*side).applyEuler(orient)
    cam.position.copy(pos).add(offset)
    if(!pov){
     for(let i=0;i<5&&gap(cam.position.x,cam.position.y,-cam.position.z)<.21;i++){
      offset.multiplyScalar(.85);cam.position.copy(pos).add(offset)
     }
    }
-   cam.rotation.set(pitch,-f.yaw*.61,stable||reduced.matches?0:-f.roll*.096,'YXZ')
+   cam.rotation.set(pitch-lift*.19,arc*.23-f.yaw*.61,stable||reduced.matches?0:-f.roll*.096,'YXZ')
   }
   if(launch){
    const {t,blend:weight,pitch:body,crouch,breath}=launch
@@ -142,7 +147,8 @@ export async function makeView(canvas){
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
   pilot(f,mode,q);draw(f,cam,dynamic&&!lite)
-  engine.render(scene,cam)
+  if(lens&&!lite)lens.render(scene,cam,f,dynamic)
+  else engine.render(scene,cam)
  }
  resize('high')
  return {engine,cam,render,resize}

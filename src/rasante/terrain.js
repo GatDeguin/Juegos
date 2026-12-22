@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {schist} from './schist.js'
+import {fractureMap} from './fractures.js'
 import {promontory} from './ledge.js'
 import {noise as field} from './range.js'
 import {horizon} from './horizon.js'
@@ -37,8 +39,8 @@ function place(scene,geometry,material,x=0,y=0,z=0){
  const mesh=new T.Mesh(geometry,material)
  mesh.position.set(x,y,z);scene.add(mesh);return mesh
 }
-function canyon(scene,maps,flow,anchors){
- const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow),bed=stone(cliff,false,flow,true)
+function canyon(scene,maps,flow,anchors,cracks){
+ const [ice,cliff]=maps,rock=stone(cliff,false,flow),glacier=stone(ice,true,flow,false,cracks),bed=stone(cliff,false,flow,true)
  const random=rng()
  const pieces=[]
  const add=(start,end,geo,mat)=>{
@@ -47,14 +49,17 @@ function canyon(scene,maps,flow,anchors){
   return m
  }
  const levels=[-355,-238,-180,-130,-94,-65,-44,-32,-23,-16,-12,-9,-6,-4,-2,0,2,4,6,9,12,16,21,27,35,46,58,76,110,161,233]
+ // Use the same contour everywhere between the first buttress and the lake.
+ // Extra midpoints let the skyline break up without opening seams between chunks.
+ const strata=levels.flatMap((h,i)=>i&&h>=-65&&h<=161?[(levels[i-1]+h)*.5,h]:[h])
  const detailed=[-355,-250,-210,...Array.from({length:30},(_,i)=>-193+i*6),...levels.slice(9,20),...Array.from({length:56},(_,i)=>15+i*4)]
  for(let s0=-100;s0<4200;s0+=50){
   const s1=s0+50
   for(let j=0;j<2;j++){
    const blue=s0>=900&&s0<(j?1550:2050)||s0>=1750&&s0<2050
-   const rows=s0<300?detailed:levels
+   const rows=s0<300?detailed:strata
    const geo=surface(52,rows.length-1,(u,v,k,i)=>{
-    const s=s0+50*u,b=valley(s),h=s0===250&&k===52?levels.reduce((a,b)=>abs(a-rows[i])<abs(b-rows[i])?a:b):rows[i],d=j?1:-1
+    const s=s0+50*u,b=valley(s),h=s0===250&&k===52?strata.reduce((a,b)=>abs(a-rows[i])<abs(b-rows[i])?a:b):rows[i],d=j?1:-1
     const q=wave(s,j),iceTop=blue?1:0
     let top=24+q*23+32*sin(.013*s+j)+12*cos(.055*s)
     top+=70*(1-blend(s,630,780))
@@ -91,29 +96,60 @@ function canyon(scene,maps,flow,anchors){
      if(s>=0&&s<78&&h>=9&&h<=43&&abs(granite)>12)anchors.push(g.slice(0,3))
      if(exit===1)return g
     }
-    const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085)
+    // Open fractures in the high seracs and gullies in the scree. Relief
+    // cuts away from the collision surface, leaving the flying line intact.
+    const reach=blend(s,300,455)*(1-blend(s,3570,3760))
+    const height=path(s)+y,axis=s+61*j+.26*height+1.9*sin(.077*height+.13*s)
+    const crack=field(axis*.087,height*.027)
+    const flake=field(axis*.39,height*.179)
+    const slab=field(axis*.029,height*.047)
+    const split=(1-Math.abs(crack*2-1))**6
+    const incision=blend(Math.abs(y),2.1,17)*reach
+    const plane=field(.063*axis+.012*h,.033*height)
+    const joint=(1-abs(2*plane-1))**5
+    const step=blend(plane,.44,.56)
+    // Recess the irregular vertical joints behind the collision envelope.
+    const gully=(.42+2.2*flake+8*split+3.8*slab+7*joint+5*step)*incision
+      +(.09*flake+.23*joint+.15*split)*reach
+    const rim=blend(h,16,84)*reach
+    const horn=8*slab+5*crack+1.4*flake-7*split
+    const x=wall(s,j,y,b)+d*(rough+crest*117+Math.max(h-4,0)*.085+gully)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
-    const shadow=clamp(.53+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
+    const shadow=clamp(.56-(.39*split+.29*joint)*incision-.17*joint*reach+.21*(slab-.5)*reach+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
     const warp=.11*sin(.14*s+.13*h)+.053*cos(.34*s-.18*h)
     const t=blue?s*.031+sin(h*.064)*.24+warp*.53:s*.044+y*.009+warp
     const snow=iceTop*blend(y,11,25)
-    const coords=[x,path(s)+y+ridge,-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
+    const coords=[x,height+ridge+rim*(horn*2.73+13*step-6*joint),-s,t,(path(s)+y+ridge+crest*90)*.04+.084*sin(s*.2+y*.08),shadow+snow,shadow*1.08+snow,shadow*1.18+snow]
     return g?coords.map((c,i)=>lerp(c,g[i],exit)):coords
    })
    add(s0,s1,geo,blue?glacier:rock)
   }
   const geo=surface(20,32,(u,v)=>{
    const s=s0+50*v,b=valley(s),edge=23+37*(1-blend(s,160,320)),x=lerp(b[0]-edge,b[1]+edge,u)
-   const l=.19+random()*.25
-   return [x,floor(Math.max(s,0),x,b)-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
+   const d=Math.min(x-b[0],b[1]-x)
+   const gorge=blend(b[2],76,153)*(1-blend(s,2600,2730))
+   const apron=gorge*(1-blend(d,-9,Math.min(53,b[2]*.25)))
+   const rock=field(x*.056,s*.04)+.46*field(x*.21,s*.13)
+   const scree=apron*apron*(21+31*rock)+gorge*blend(abs(x),15,51)*(rock-.6)*8
+   const l=(.19+random()*.25)*(1-.57*apron)
+   return [x,floor(Math.max(s,0),x,b)+scree-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47),l*.87,l*1.2,l*1.55]
   })
   add(s0,s1,geo,s0>=850&&s0<2050?glacier:bed)
  }
  function wave(s,j){return sin(s*.11+4*j)*.54+.21*cos(s*.7)+sin(s*.038+j)*.73}
  for(const [s,x,r,H] of needles){
-  const g=surface(30,30,(u,v,i,k)=>{
-   const a=2*PI*u,h=lerp(-65,H,v),w=widthAt(r,H,h)*(1-.082*random()+.025*cos(a*9))
-   return [x+w*sin(a),path(s)+h,-s+w*cos(a),u*2,v*4,.48+v*.68,.55+v*.61,.66+v*.5]
+  const g=surface(49,64,(u,v)=>{
+   const a=2*PI*u,h=lerp(-65,H,v)
+   // Broaden and split the summit above the flight path. The obstacle at
+   // wing level retains the radius used by the collision code.
+   const summit=blend(h,3,H*.87)
+   const crag=field(sin(a)*4+h*.083,cos(a)*4+s*.17)
+   const strata=field(sin(a)*9+h*.17,cos(a)*9+s*.41)
+   const profile=widthAt(r,H,h)*(1-.058*crag+.025*cos(a*9))
+   const w=profile*(1+summit*(.63*crag+.24*strata-.36))
+   const y=h-(1-blend(h,H-7,H))*summit*(.88*crag+strata*.61)
+   const l=.39+v*.37+.29*crag+.29*strata
+   return [x+w*sin(a)+summit*r*.45,path(s)+y,-s+w*cos(a)-summit*1.73,u*2,v*4,l,l*1.03,l*1.1]
   })
   const m=add(s-10,s+10,g,s>=900&&s<1500?glacier:rock);m.castShadow=true
  }
@@ -122,41 +158,83 @@ function canyon(scene,maps,flow,anchors){
  const sample=t=>{
   const i=Math.min(n-1,Math.floor(clamp(t,0,n))),f=clamp(t-i)
   const [x,h,r]=arch[i].map((p,j)=>lerp(p,arch[i+1][j],f))
-  return [V(x,path(eye)+h,-archZ(x,h)),r]
+  const foot=blend(t,n-1,n)
+  return [V(x,path(eye)+h-63*foot,-archZ(x,h)),r+6*foot]
  }
- const geo=surface(54,n*9,(u,v,i,k)=>{
+ const geo=surface(104,n*16,(u,v,i,k)=>{
   const t=v*n,[o,r]=sample(t)
   const tangent=sample(t+.44)[0].sub(sample(t-.44)[0]).normalize()
   const side=tangent.clone().cross(V(0,0,1)).normalize(),cross=tangent.clone().cross(side)
-  const a=2*PI*u,rad=r*(.975+.026*sin(a*10+t)+.042*random()+.032*cos(t*6+a*4))
+  const a=2*PI*u
+  const k1=field(3*cos(a)+.8*t,3*sin(a)+t*.91)
+  const k2=field(11*cos(a)-t*2,11*sin(a)+t*3)
+  const above=blend(o.y-path(eye),3,14)
+  const rad=r*(.997+(.018+above*.19)*(k1-.5)+(.012+.10*above)*(k2-.5)+above*.042*sin(21*a+2*t))
   o.addScaledVector(side,cos(a)*rad).addScaledVector(cross,sin(a)*rad)
-  const l=.62+.32*random()
+  const l=.29+.44*k1+.44*k2+.21*above-.18*(1-cos(a))*.5
   return [...o.toArray(),u*1.5,t*.255,l,l*1.25,l*1.32]
  })
- const crystal=stone(ice,true,flow);crystal.flatShading=true
- const gate=add(1640,1710,geo,crystal);gate.castShadow=true
+ // The U wrap splits the UV vertices. Share normals across that join.
+ const normals=geo.attributes.normal
+ for(let first=0;first<normals.count;first+=105){
+  const last=first+104
+  const normal=V().fromBufferAttribute(normals,first).add(V().fromBufferAttribute(normals,last)).normalize()
+  for(const k of [first,last])normals.setXYZ(k,normal.x,normal.y,normal.z)
+ }
+ const crystal=stone(ice,true,flow,false,cracks)
+ add(1640,1710,geo,crystal)
+ // Broken roof of the ice shelf, high above both playable passages. Each
+ // column wraps front to back, leaving the inner arch as the collision edge.
+ const overhang=x=>blend(x,-13,7)*(1-blend(x,23,34))
+ const shelf=surface(238,68,(u,v)=>{
+  const x=-77+u*122,angle=2*PI*v
+  const broad=field(x*.061,11),cut=field(x*.23,33),chip=field(x*.83,13)
+  const crest=5+14*broad+6*cut+3*chip+8*overhang(x)
+  const over=overhang(x)
+  const lip=9.2+5.6*over+3.6*cut+2.2*chip
+  const size=(.5-.5*cos(angle))**.82
+  const y=lip+size*crest
+  const crack=field(x*.29+y*.028,y*.094)
+  const fold=field(x*.072+y*.012,y*.05)
+  const z=(4.6+4.5*fold+2.7*cut+1.5*crack)*sin(angle)+2.5*crack+2.1*broad-1.7
+  const shade=.46+.37*cut+.25*crack+.23*size
+  return [x+.08*y+1.5*fold-.67,path(eye)+y,-eye+z,
+    x*.039+y*.011,y*.04-z*.028,shade,shade*1.14,shade*1.17]
+ })
+ add(1657,1700,shelf,crystal)
+ // Short frozen rivulets under the shelf. Batch the spikes as a single mesh.
+ const tips=[],tint=[],coord=[],indices=[]
+ const frozen=rng(125)
+ for(let k=0;k<164;k++){
+  const x=frozen()*81-47
+  const y=16.7+5.2*overhang(x)+frozen()*1.3
+  const r=.07+.41*frozen()**3,z=1+frozen()*2.2
+  const len=5.2+5.3*frozen()**2+.83*r
+  const base=tips.length/3
+  for(let row=0;row<3;row++)for(let side=0;side<6;side++){
+   const a=side*PI/3,rad=r*(1-row*.49)*(.88+.24*frozen())
+   tips.push(x+rad*cos(a)+.12*row,path(eye)+y-row*len*.5,-eye+z+rad*sin(a))
+   coord.push(.11*x+side*.01,y*.18-.09*len*row)
+   tint.push(.77,.94,1.)
+   const i=base+row*6+side,j=base+row*6+(side+1)%6
+   if(row)indices.push(i-6,j-6,i,i,j-6,j)
+  }
+ }
+ const curtains=new T.BufferGeometry()
+ for(const [key,data,n] of [['position',tips,3],['uv',coord,2],['color',tint,3]])curtains.setAttribute(key,new T.Float32BufferAttribute(data,n))
+ curtains.setIndex(indices);curtains.computeVertexNormals()
+ add(1668,1690,curtains,crystal)
  return (f,reverse)=>{
   for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-(reverse?285:64)
  }
 }
-function water(scene,ice){
- const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.83,side:T.DoubleSide})
- const ribbon=surface(12,320,(u,v)=>{
-  const s=2310+v*1210,b=valley(s),w=lerp(4.8,1.8,blend(s,2900,3460))
-  const x=sin(s*.018)*b[1]*.2+sin(s*.058)*1.6+(u-.5)*w*(1+.28*sin(s*.14)+.09*cos(s*.61))
-  const rapids=.64+.26*sin(s*.64+u*5)+.16*cos(s*1.62-u*8)
-  const foam=blend(abs(u-.5),.21,.51)*rapids
-  return [x,path(s)-b[2]+2.4,-s,u,v,.035+.52*foam,.41+.22*rapids+.32*foam,.5+.19*rapids+.28*foam]
- })
- const lake=place(scene,ribbon,mat)
+function water(scene,ice,cracks){
  const refl=new Reflector(new T.PlaneGeometry(71,207),{textureWidth:848,textureHeight:480,color:0x83b8cd,clipBias:.001})
  refl.position.set(0,path(1944)-1.58,-1944)
  refl.rotation.x=-PI/2+Math.atan(grade(1944))
  scene.add(refl)
- mirrorFinish(refl,ice)
+ mirrorFinish(refl,ice,cracks)
  return f=>{
-  lake.visible=f.s>2420&&f.s<3340
-  mat.opacity=.78*blend(f.s,2420,2620)*(1-blend(f.s,3150,3340))
   refl.visible=f.s>1710&&f.s<2055
  }
 }
@@ -169,6 +247,8 @@ function forestLayer(scene,map){
   `)
   shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
    #include <fog_fragment>
+   float lit=smoothstep(.0,.81,vMapUv.y+.29*(.5-vMapUv.x));
+   gl_FragColor.rgb*=mix(vec3(.35,.46,.61),vec3(1.08,1.,.91),lit);
    gl_FragColor.a*=1.-smoothstep(108.,220.,vFogDepth);
   `)
  }
@@ -185,7 +265,7 @@ function forestLayer(scene,map){
  const p=new T.Object3D()
  trees.forEach(([s,x,l,y],i)=>{
   p.position.set(x,y+l*.5,-s)
-  const tint=new T.Color().setHSL(.058+rand()*.05,.71,.52+rand()*.33)
+  const tint=new T.Color().setHSL(.034+rand()*.105,.53,.37+rand()*.45)
   p.scale.set(l*.96,l,1)
   for(let k=0;k<2;k++){
    p.rotation.y=rand()*.53+k*1.57
@@ -196,11 +276,12 @@ function forestLayer(scene,map){
 }
 export function terrain(scene,maps){
  const distant=horizon(scene,maps),anchors=[]
- const flow={value:V()}
- const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors),river=water(scene,maps[0]),trees=forestLayer(scene,maps[3])
+ const flow={value:V(),clock:{value:0},stone:{value:schist()}},cracks=fractureMap()
+ const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3])
  const ledge=promontory(scene,maps[1],anchors)
  return (f,cam,motion)=>{
   const v=motion?f.speed/78:0
+  flow.clock.value=f.t
   flow.value.set(v*Math.tan(f.yaw),v*Math.tan(f.pitch),-v)
   ledge(f);distant(f,cam);fx(f,flow.value);draw(f,cam.matrixWorld.elements[10]<.7);river(f);trees(f)
  }

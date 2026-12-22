@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {attach} from './gear.js'
 import {support,membrane} from './stance.js'
 import {launchPose} from './exit.mjs'
 import {wake} from './wake.js'
@@ -15,10 +16,10 @@ function mesh(parent,geo,mat,x=0,y=0,z=0){
  m.position.set(x,y,z);parent.add(m);return m
 }
 const paint=(color,roughness=.62,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
-const gold=paint(0xffa700,.58),yellow=paint(0xffd22a),trim=paint(0x353741),boot=paint(0x141621),carbon=paint(0x0c1220,.3,.45),white=paint(0xbac1c7)
+const gold=paint(0xf59b08,.64),yellow=paint(0xffd22a),trim=paint(0x353741),boot=paint(0x141621),carbon=paint(0x0c1220,.3,.45)
 // Use the panel coordinates for seams so they flex with the wing and the tuck.
-function ripstop(mat,cells){
- mat.defines={...mat.defines,USE_UV:'',CELLS:cells}
+function ripstop(mat,cells,style=0){
+ mat.defines={...mat.defines,USE_UV:'',CELLS:cells,CUT:style}
  mat.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
@@ -30,10 +31,52 @@ function ripstop(mat,cells){
    float piping=sin(6.28318*along);
    float folds=sin(48.*cloth.y+sin(12.*along)+7.*cloth.x);
    float hem=1.-smoothstep(.006,.017+fwidth(cloth.y),min(cloth.y,1.-cloth.y));
-   float shade=.86-.33*thread-.39*hem+.046*folds+.055*piping;
+   float field=cloth.y*12.+cloth.x*2.;
+   float pinch=sin(7.*field+1.7*sin(19.*cloth.x+cloth.y));
+   float panel=pow(max(0.,1.-2.*seam),4.);
+   float crease=pow(max(0.,pinch),6.)*(1.-smoothstep(.03,.1,fwidth(field)));
+   float shade=.82-.34*thread-.46*hem+.064*folds+.068*piping-.19*panel-.16*crease;
+   shade+=.08*sin(2.*field+along*.73);
    float grain=sin(440.*cloth.x)*sin(385.*cloth.y);
    shade+=.052*grain*(1.-smoothstep(.003,.009,fwidth(cloth.y)));
-   diffuseColor.rgb*=vec3(.995,1.045,.92)*shade;
+   diffuseColor.rgb*=vec3(1.,1.07,.92)*max(.08,shade);
+   float pipingLight=smoothstep(.25,.92,seam*2.);
+   diffuseColor.rgb+=diffuseColor.rgb*.21*pipingLight;
+   // Bias-cut reinforcement follows the stitched panel UVs through the
+   // launch pose and the loaded wing. Resolve the piping at subpixel widths.
+   float line=1.;
+   float shadow=1.;
+   #if CUT == 1
+    line=cloth.x-(.149+.095*cloth.y-.051*sin(4.2*cloth.y));
+    shadow=.57+.43*smoothstep(.03,.49,cloth.y);
+   #elif CUT == 2
+    line=.041+cloth.x-.113*cloth.y;
+    shadow=.62+.38*smoothstep(.0,.31,cloth.x);
+   #elif CUT == 3
+    line=.17-.24*abs(cloth.x-.5)-cloth.y;
+    shadow=.48+.52*smoothstep(.0,.18,min(cloth.x,1.-cloth.x))*(1.-smoothstep(.64,1.,cloth.y));
+   #endif
+   float delta=max(.003,fwidth(line)*.63);
+   float border=abs(line)-.057;
+   float black=1.-smoothstep(-delta,delta,border);
+   float silver=1.-smoothstep(.003,.006+delta,abs(border-.014));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.010,.015,.022)*shade,black);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.76,.59)*shade,silver*min(1.,.007/delta));
+   diffuseColor.rgb*=shadow;
+  `).replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   // Gradient of the fabric height in the current tangent plane.
+   vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+   vec3 a=cross(dy,normal),b=cross(normal,dx);
+   float det=dot(dx,a);
+   float h=.0017*(folds-crease)+.0021*(shade-thread);
+   vec3 slope=sign(det)*(dFdx(h)*a+dFdy(h)*b);
+   normal=normalize(normal-slope/max(abs(det),.000002));
+  `)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float sheen=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   outgoingLight+=vec3(.096,.109,.13)*sheen*(.64+shade);
+   #include <opaque_fragment>
   `)
  }
  mat.roughness=.47
@@ -57,11 +100,11 @@ function batch(root){
  for(const [mat,a] of mats)mesh(root,mergeGeometries(a),mat)
 }
 // Tailored fabric with oval sections, an inflated top and a flatter underside.
-function panels(g,m,rows,alongX=false){
+function panels(g,m,rows,alongX=false,reinforced=false){
  const p=[],uv=[],idx=[],N=24
  rows.forEach(([z,x,y,a,b],i)=>{
   for(let j=0;j<=N;j++){
-   const t=2*PI*j/N,r=1+.022*cos(t*10+i*.9),u=x+a*cos(t)*r
+   const t=2*PI*j/N,r=1+.022*cos(t*10+i*.9)+(m===gold?.036*sin(7*t-i*.74):0),u=x+a*cos(t)*r
    p.push(alongX?z:u,y+b*sin(t)*r,alongX?u:z);uv.push(j/N,i/(rows.length-1))
    const k=i*(N+1)+j
    if(i&&j)idx.push(k-N-2,k-N-1,k,k-N-2,k,k-1)
@@ -71,39 +114,40 @@ function panels(g,m,rows,alongX=false){
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(idx);geo.computeVertexNormals()
  const mat=m.clone();mat.side=T.DoubleSide
- if(m===gold)ripstop(mat,4)
+ if(m===gold)ripstop(mat,4,reinforced?1:0)
  return mesh(g,geo,mat)
 }
-function glove(root){
+// Mirror the same shaped glove at the wrist in both views.
+function glove(root,pov){
  const g=group(root)
- box(g,boot,.06,0,0,.16,.065,.124,.03)
- box(g,trim,.07,.028,0,.088,.024,.101,.01)
- for(let j=0;j<3;j++)box(g,carbon,.079,.041,-.031+j*.031,.061,.009,.019,.004).rotation.y=-.22
- box(g,yellow,.106,.039,.002,.009,.007,.084,.003)
- for(let i=0;i<4;i++){
-  const l=[.09,.096,.085,.069][i],z=-.046+i*.03
-  box(g,boot,.118+l/2,-.015,z,l+.026,.033,.029,.014).rotation.z=-.19
-  box(g,carbon,.126,.015,z,.042,.023,.025,.01)
-  box(g,trim,.12+l,-.03,z,.03,.022,.026,.01).rotation.z=-.39
+ if(pov)g.scale.z=-1
+ const {morphTargetInfluences:bend}=attach(g,'30_glove')
+ g.grip=(t,load,roll,j)=>{
+  bend[0]=.17+.41*load+.12*sin(4.7*t+j)+.092*j*roll
+  bend[1]=.37+.32*load+.16*cos(3.4*t-j)-.08*j*roll
  }
- box(g,boot,.075,-.018,-.066,.104,.035,.048,.017).rotation.y=.48
- box(g,trim,.008,0,0,.04,.081,.127)
- box(g,yellow,.01,.042,.002,.013,.002,.049,0)
- batch(g);return g
-}
-function arm(root,stripe){
- const g=group(root)
- panels(g,gold,[[.03,0,0,.09,.065],[.1,0,0,.143,.096],[.19,.012,0,.131,.098],[.27,.02,0,.122,.083],[.4,.027,0,.109,.077],[.49,.039,0,.096,.07],[.58,.044,0,.084,.066],[.696,.05,0,.058,.048]],true)
- for(const x of stripe?[.39,.515]:[]){
-  const r=.168-x*.13
-  panels(g,carbon,[[x,x*.075,0,r,r*.72],[x+.065,(x+.065)*.075,0,r-.009,r*.72-.006]],true)
- }
- glove(g).position.set(.677,0,.051)
- batch(g)
  return g
 }
+function arm(root,stripe,pov=false){
+ const g=group(root)
+ const rows=[[.03,0,0,.09,.065],[.1,0,0,.143,.096],[.19,.012,0,.131,.098],[.27,.02,0,.122,.083],
+  [.365,.025,0,.119,.081],[.389,.026,.002,.111,.077],[.42,.028,0,.114,.078],[.49,.039,0,.098,.071],
+  [.55,.043,0,.084,.067],[.57,.045,0,.088,.066],[.59,.047,0,.078,.056],[.61,.05,0,.068,.054],
+  [.625,.05,0,.063,.051],[.632,.05,.001,.059,.048],[.653,.05,0,.058,.046]]
+ panels(g,gold,rows,true)
+ for(const x of stripe?[.391,.505]:[]){
+  const r=.165-x*.125
+  panels(g,carbon,[[x,x*.075,0,r,r*.735],[x+.042,x*.075+.004,0,r-.004,r*.715],[x+.061,x*.075+.006,0,r-.007,r*.69]],true)
+ }
+ if(pov)panels(g,boot,[[.571,.045,0,.093,.072],[.582,.046,0,.091,.07],[.604,.049,0,.079,.065],[.628,.05,0,.077,.059]],true)
+ const hand=glove(g,pov)
+ hand.position.set(.677,0,.051)
+ // Rigid pieces on the wrist stay grouped while the wrist rotates.
+ batch(g)
+ return {joint:g,hand}
+}
 function wing(root,j){
- const material=ripstop(gold.clone(),8);material.side=T.DoubleSide;material.vertexColors=true
+ const material=ripstop(gold.clone(),8,2);material.side=T.DoubleSide;material.vertexColors=true
  const nx=50,ny=18,geo=new T.PlaneGeometry(1,1,nx,ny),pos=geo.attributes.position
  const cols=[]
  for(let r=0;r<=ny;r++)for(let c=0;c<=nx;c++){
@@ -121,7 +165,7 @@ function wing(root,j){
    const u=c/nx,v=r/ny
    const lead=-.429+.208*u+.395*u*tuck,end=.77-.969*Math.sqrt(u)+.41*u*tuck
    const rib=u+.013*sin(u*14+v*3)*v
-   const puff=(.05+.021*sin(rib*8*PI)**2)*Math.sqrt(Math.max(0,sin(v*PI)))
+   const puff=(.052+.028*sin(rib*8*PI)**2)*Math.sqrt(Math.max(0,sin(v*PI)))
    const ripple=(.006*sin(time*19+u*32)+.0035*cos(time*27-u*48+v*7))*v**4*(1-.61*tuck)
    const normal=.143+.711*u-.373*tuck*u+v*.124*(1-u)-.09*v*sin(PI*u)
    const folded=.145+.70*u*cos(sweep)+.057*v*(1-u)
@@ -136,31 +180,19 @@ function wing(root,j){
 export function makePilot(scene,cam,env){
  const root=group(scene),body=group(root),helmet=group(body,0,.169,-.736)
  panels(body,gold,[[-.66,0,0,.09,.08],[-.53,0,.014,.213,.129],[-.4,0,.014,.254,.151],[-.21,0,0,.22,.138],[0,0,0,.165,.126],[.14,0,0,.185,.139],[.23,0,0,.12,.081]])
- oval(body,carbon,0,.043,-.612,.13,.117,.129)
- box(body,boot,0,.148,-.19,.347,.167,.658,.081)
- box(body,trim,0,.229,-.214,.302,.046,.471,.019)
- box(body,boot,0,.244,-.175,.28,.026,.266,.01)
- box(body,carbon,0,.248,-.386,.283,.022,.076)
- // Reflective harness piping, stitched seams and side buckles.
- for(const side of [-1,1]){
-  box(body,trim,.118*side,.246,-.185,.024,.021,.375,.005)
-  box(body,carbon,.108*side,.22,.059,.033,.034,.216,.008).rotation.y=-.43*side
-  box(body,yellow,.095*side,.245,.078,.01,.01,.073,.004).rotation.y=-.43*side
-  for(let k=0;k<3;k++)box(body,carbon,.148*side,.189,-.32+.115*k,.038,.052,.022,.004)
-  box(body,trim,.178*side,.071,-.23,.047,.171,.078,.012).rotation.z=.32*side
-  box(body,yellow,.119*side,.259,-.185,.008,.004,.27,.002)
-  box(body,carbon,.102*side,.252,-.02,.061,.019,.064,.005)
-  box(body,trim,.102*side,.263,-.019,.035,.009,.031,.003)
-  box(body,yellow,.03*side,.264,-.18,.014,.006,.104,.002).rotation.y=-side*.52
+ // The collar sits between the shell and the shoulders. Run the load
+ // straps from shoulder to hip so the container follows the torso.
+ panels(body,boot,[[-.715,0,.092,.074,.068],[-.671,0,.077,.095,.074],
+  [-.632,0,.048,.114,.079],[-.61,0,.041,.123,.093],[-.566,0,.021,.153,.1],[-.51,0,.013,.18,.107]])
+ panels(body,trim,[[-.637,0,.05,.116,.083],[-.629,0,.05,.124,.086],[-.62,0,.046,.124,.09]])
+ for(const j of [-1,1]){
+  box(body,boot,j*.174,.108,-.405,.061,.075,.235,.026).rotation.y=-j*.25
+  box(body,carbon,j*.148,.144,-.466,.049,.043,.157,.017).rotation.x=.38
+  box(body,yellow,j*.148,.166,-.456,.013,.006,.109,.002).rotation.x=.38
+  box(body,boot,j*.151,.13,.129,.049,.04,.196,.012).rotation.y=j*.31
+  box(body,trim,j*.15,.152,.113,.055,.018,.036,.004).rotation.y=j*.31
  }
- for(let i=0;i<4;i++)box(body,i===1?yellow:white,0,.261,-.39+i*.015,.086-i*.018,.004,.006,.002)
- oval(helmet,carbon,0,0,0,.159,.166,.179)
- for(const sign of [-1,1]){
-  box(helmet,trim,.059*sign,.097,.12,.041,.021,.064,.009).rotation.x=-.66
-  box(helmet,boot,.059*sign,.106,.121,.025,.015,.042,.004).rotation.x=-.66
-  box(helmet,yellow,.094*sign,.013,.132,.045,.012,.021,.004).rotation.y=.7*sign
- }
- oval(helmet,boot,0,.008,-.09,.155,.125,.123)
+ // The rig and helmet attach after batching, preserving their indexed meshes.
  const visor=paint(0x9e521e,.19,.51)
  if(env){
   visor.onBeforeCompile=shader=>{
@@ -175,29 +207,27 @@ export function makePilot(scene,cam,env){
    `)
   }
  }
- oval(helmet,visor,0,.012,-.106,.152,.115,.117)
- oval(helmet,yellow,0,.004,.001,.022,.166,.18)
- box(helmet,carbon,0,-.074,-.152,.212,.059,.076,.027)
  const stance=[],feet=[],wings=[],arms=[],pov=[],trails=[],hand=V()
  for(const j of [-1,1]){
-  box(body,carbon,j*.136,.247,-.195,.017,.019,.479)
-  box(body,boot,j*.166,.073,-.419,.067,.114,.172,.024)
-  box(body,trim,j*.151,.212,-.065,.06,.035,.052)
-  oval(helmet,trim,j*.154,-.01,-.022,.012,.036,.038)
   const leg=group(body)
   leg.scale.x=j
-  panels(leg,gold,[[.035,.082,0,.09,.089],[.16,.106,0,.123,.124],[.33,.156,0,.125,.113],[.49,.211,0,.108,.102],[.55,.229,.004,.104,.101],[.64,.25,.01,.113,.105],[.87,.296,.01,.084,.08],[1,.323,.01,.061,.059]])
+  panels(leg,gold,[[.035,.082,0,.09,.089],[.16,.106,0,.123,.124],[.33,.156,0,.125,.113],[.49,.211,0,.108,.102],[.55,.229,.004,.104,.101],[.64,.25,.01,.113,.105],[.87,.296,.01,.084,.08],[1,.323,.01,.061,.059]],false,true)
+  panels(leg,boot,[[.196,.116,.002,.132,.13],[.231,.128,.002,.133,.128],[.245,.131,.002,.132,.127]])
+  box(leg,trim,.172,.122,.218,.042,.013,.051,.005).rotation.z=-.37
+  box(leg,carbon,.173,.129,.218,.023,.005,.032,.002).rotation.z=-.37
   panels(leg,carbon,[[.905,.307,.006,.084,.083],[.93,.311,.006,.079,.081],[.976,.319,.002,.073,.073]])
   const foot=group(leg,.319,0,.971)
   foot.rotation.y=.145
-  box(foot,boot,0,-.047,.028,.142,.235,.162,.048)
-  box(foot,trim,0,-.045,.105,.15,.257,.044,.021)
+  oval(foot,boot,0,-.047,.028,.073,.137,.094)
+  oval(foot,trim,0,-.066,.097,.072,.127,.039)
+  oval(foot,boot,0,-.122,.1,.075,.073,.037)
+  oval(foot,boot,0,.024,.099,.064,.076,.038)
   for(let k=0;k<3;k++)box(foot,trim,0,.023-k*.037,-.054,.13,.017,.028,.006)
   for(const side of [-1,1])box(foot,yellow,.071*side,-.04,.07,.008,.165,.013,.004).rotation.x=.18
   for(let i=0;i<6;i++)for(const side of [-1,1])
-   box(foot,boot,.033*side,.051-i*.039,.13,.055,.027,.014,.004).rotation.z=.26*side
+   box(foot,boot,(i===0||i===5?.022:.031)*side,.057-i*.042,.132,i===0||i===5?.04:.054,.029,.018,.005).rotation.z=(i<2?-.33:.43)*side
   box(foot,yellow,0,-.043,.133,.012,.04,.007,.003)
-  for(const x of [-.046,.046])box(foot,carbon,x,-.044,.14,.014,.182,.014,.004)
+  for(const x of [-.037,.037])box(foot,carbon,x,-.044,.127,.014,.152,.014,.004)
   batch(foot);batch(leg)
   feet.push(foot);stance.push(support(leg,foot,j))
   const side=group(body,j*.145,0,-.445);side.scale.x=j
@@ -205,18 +235,23 @@ export function makePilot(scene,cam,env){
   if(cam){
    trails.push(wake(body,j))
    const pivot=group(cam);pivot.scale.x=j
-   pov.push(arm(pivot,j>0))
+   pov.push(arm(pivot,j>0,true))
   }
  }
  const tail=new T.PlaneGeometry(1,1,42,20),p=tail.attributes.position
  for(let i=0;i<p.count;i++){
   const v=.5-p.getY(i),u=p.getX(i)
-  p.setXYZ(i,u*(.22+.416*v),.031+.018*sin(u*7*PI)**2*(1-v*.89),.143+.884*v-.02*cos(PI*u)*v)
+  p.setXYZ(i,u*(.22+.416*v),.022+(.037*sin(u*7*PI+.31*v)**2+.026*cos(PI*u))*(1-v*.64)+.004*cos(33*v+18*u),.143+.884*v-.02*cos(PI*u)*v)
  }
- tail.computeVertexNormals();const fabric=ripstop(gold.clone(),7);fabric.side=T.DoubleSide;mesh(body,tail,fabric)
+ tail.computeVertexNormals();const fabric=ripstop(gold.clone(),7,3);fabric.side=T.DoubleSide;mesh(body,tail,fabric)
  const adjustTail=membrane(tail,feet)
  body.children.find(o=>o.geometry===tail).frustumCulled=false
- batch(body);batch(helmet)
+ batch(body)
+ const pack=attach(body,'20_container')
+ pack.position.set(0,-.014,.031)
+ pack.rotation.x=.052
+ attach(helmet,'10_shell')
+ attach(helmet,'10_shell',visor)
  if(cam)root.traverse(part=>{if(part.isMesh&&!part.material.transparent){part.castShadow=true;part.receiveShadow=true}})
  return (f,mode,deploy=0)=>{
   const a=launchPose(f),fold=a?1-a.open:0
@@ -224,7 +259,7 @@ export function makePilot(scene,cam,env){
   root.position.set(f.x,f.y,-f.s)
   root.rotation.set(a?.pitch??(f.pitch+incidence(f.tuck)),-f.yaw,-f.roll,'YXZ')
   helmet.position.y=.169-.224*fold
-  helmet.rotation.set(.14-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.24+.083*(a?.breath||0),f.roll*.41)
+  helmet.rotation.set(.14-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.24-.22*f.yaw+.083*(a?.breath||0),f.roll*.41)
   body.position.y=(a?.breath||0)*.006
   for(let k=0;k<2;k++)stance[k](f,a)
   adjustTail(a)
@@ -232,20 +267,29 @@ export function makePilot(scene,cam,env){
    const j=k*2-1
    const spread=armSweep(f.tuck)*(1-deploy)-.86*deploy
    const sweep=spread+fold*(1.39-.31*(a?.push||0)+.045*j-spread)
-   arms[k].rotation.y=-sweep
+   const load=(1-fold)*(1-deploy)
+   const flex=load*(.019*sin(f.t*9+j*.4)+.032*sin(f.t*3.9+j)+j*.088*f.roll)
+   arms[k].joint.rotation.y=-sweep
+   arms[k].hand.rotation.x=flex
+   const tension=Math.max(fold,f.tuck,deploy)
+   arms[k].hand.grip(f.t,tension,f.roll,j)
    wings[k](f.tuck,f.t,deploy,fold,sweep)
    if(!cam)continue
    if(root.visible&&deploy<.08){
-    hand.set(.806,0,.096).applyQuaternion(arms[k].quaternion)
+    hand.set(.806,0,.096).applyQuaternion(arms[k].joint.quaternion)
     hand.x=j*(.145+hand.x);hand.z-=.445
     trails[k](f,hand)
    }else if(deploy)trails[k]({...f,speed:0},hand)
-   const armView=pov[k];armView.visible=mode==='pov'
+   const armView=pov[k].joint;armView.visible=mode==='pov'
    if(armView.visible){
+    pov[k].hand.grip(f.t,tension,f.roll,j)
     const a=armView
     const half=Math.tan(cam.fov*Math.PI/360)
-    a.position.set(-half*cam.aspect*.49-.44,-.395+j*f.roll*.27-.245*fold,-.165)
-    a.rotation.order='YXZ';a.rotation.y=1.24+f.tuck*.19-.43*fold
+    const bend=flex+.017*cos(f.t*6.3+j*1.1)
+    a.position.set(-half*cam.aspect*.468-.39,-.41+j*f.roll*.245-.245*fold+.16*bend,-.109)
+    pov[k].hand.rotation.set(.26+flex,-.085+j*.07*f.roll,-.068+1.12*bend)
+    a.rotation.order='YXZ';a.rotation.y=1.229+f.tuck*.23-.43*fold
+    a.rotation.x=-.045+bend*.18
     a.rotation.z=.23+.1*j*f.roll
    }
   }

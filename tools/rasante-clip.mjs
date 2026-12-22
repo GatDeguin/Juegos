@@ -4,13 +4,16 @@ import fs from 'node:fs'
 import {seed,dt,start} from '../src/rasante/flight.mjs'
 import {atTime} from '../src/rasante/ghost.mjs'
 import {run} from './rasante-flight.mjs'
+import {soundtrack,audioTrack} from './rasante-audio.mjs'
+import {exitFrame} from '../src/rasante/exit.mjs'
+const sound=process.argv.includes('--sound')
 const tour=process.argv.includes('--tour')
 const duel=process.argv.includes('--duel')
 const revision=process.argv.includes('--rsi4')
 const replay=tour||duel||revision||process.argv.includes('--replay')
-const folder=tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
+const folder=sound?(process.env.RASANTE_CLIP_DIR||'qa/rasante/rsi7/'):tour?'qa/rasante/rsi5/':revision?'qa/rasante/rsi4/':duel?'qa/rasante/rsi3/':replay?'qa/rasante/rsi2/':'qa/rasante/'
 fs.mkdirSync(folder,{recursive:true})
-const name=folder+'Rasante.mp4'
+const name=folder+(sound&&!tour?'Ojo-de-Hielo.mp4':'Rasante.mp4')
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
@@ -72,11 +75,12 @@ try{
  if(tour){
   const {frames,f}=run('valley')
   if(!f.done||f.crashes)throw Error('Revisar recorrido completo')
-  await p.evaluate(frames=>{window.longRun=frames},frames)
+  const leap=Array.from({length:66},(_,i)=>exitFrame(frames[0],i-66))
+  await p.evaluate(frames=>{window.longRun=frames},leap.concat(frames))
  }
  await p.evaluate(async()=>{
   const b64=b=>{let s=''; for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
-  window.writes=[]
+  window.writes=[];window.mix=[]
   const enc=window.enc=new VideoEncoder({output(chunk,meta){
      const out=new Uint8Array(chunk.byteLength);chunk.copyTo(out)
      const desc=meta.decoderConfig?.description
@@ -98,8 +102,8 @@ try{
   await stillAt(1930,'front','ras')
   const k=h.length-1441
   // A 12 second cut of the long route. Keep 1:1 simulation speed within each shot.
-  const cuts=[[0,0,'pov'],[24,230,'chase'],[54,1576,'chase'],[100,1648,'pov'],
-   [131,1860,'chase'],[166,1906,'front'],[190,2090,'pov'],[221,3050,'chase'],[250,3968,'chase']]
+  const cuts=[[0,-10,'chase'],[31,1098,'pov'],[52,1578,'chase'],[96,1653,'pov'],
+   [124,1862,'chase'],[160,1910,'front'],[181,2084,'pov'],[219,3050,'chase'],[253,3980,'chase']]
   const tour=window.longRun
   const shots=tour&&cuts.map(([start,s,mode])=>({start,mode,index:tour.findIndex(a=>a.s>=s)}))
   let prev
@@ -108,9 +112,12 @@ try{
    if(tour){
     shot=shots.findLast(a=>a.start<=i)
     const index=shot.index+(i-shot.start)*4,last=tour.length-1
-    view.render(tour[Math.min(index,last)],shot.mode,false,Math.max(0,index-last)*__flight.dt)
+    const f=tour[Math.min(index,last)]
+    view.render(f,shot.mode,false,Math.max(0,index-last)*__flight.dt)
+    window.mix.push({f,landed:index>last})
    }else{
     const f=h[k+4*i]
+    window.mix.push({f,landed:false})
     shot=__flight.highlight(f.s,i/30,true)
     view.render(f,shot.mode,false,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
    }
@@ -124,6 +131,7 @@ try{
   await enc.flush();await Promise.all(writes);enc.close()
  })
  if(!avc||data.length!==360)throw Error('Faltan cuadros en la exportación')
+ const audio=sound?await soundtrack(p):null
  // Same 30 fps AVC container layout as the Desnivel QA utility.
  const cat=(...xs)=>Buffer.concat(xs.map(x=>Buffer.isBuffer(x)?x:Buffer.from(x)))
  const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b}
@@ -134,7 +142,7 @@ try{
  const M=cat(u32(65536),z(12),u32(65536),z(12),u32(1073741824))
  const n=data.length
  const ftyp=box('ftyp','isom',u32(512),'isomiso2avc1mp41')
- const mvhd=full('mvhd',z(8),u32(30),u32(n),u32(65536),u16(256),z(10),M,z(24),u32(2))
+ const mvhd=full('mvhd',z(8),u32(30),u32(n),u32(65536),u16(256),z(10),M,z(24),u32(audio?3:2))
  const tkhd=box('tkhd',u32(7),z(8),u32(1),z(4),u32(n),z(16),M,u32(1280*65536),u32(720*65536))
  const mdhd=full('mdhd',z(8),u32(30000),u32(n*1000),u16(0x55c4),z(2))
  const hdlr=full('hdlr',z(4),'vide',z(12),'Rasante',z(1))
@@ -144,9 +152,18 @@ try{
    const table=box('stbl',full('stsd',u32(1),desc),full('stts',u32(1),u32(n),u32(1000)),
      full('stss',u32(sync.length),...sync.map(u32)),full('stsc',u32(1),u32(1),u32(n),u32(1)),
      full('stsz',z(4),u32(n),...data.map(b=>u32(b.length))),full('stco',u32(1),u32(offset)))
-   return box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,box('minf',vmhd,dinf,table))))
+   const track=audio?audioTrack(audio,offset+data.reduce((sum,d)=>sum+d.length,0),{cat,box,full,u32,u16,z,M,dinf,n}):z(0)
+   return box('moov',mvhd,box('trak',tkhd,box('mdia',mdhd,hdlr,box('minf',vmhd,dinf,table))),track)
  }
- fs.writeFileSync(name,cat(ftyp,movie(ftyp.length+movie(0).length+8),box('mdat',...data)))
+ fs.writeFileSync(name,cat(ftyp,movie(ftyp.length+movie(0).length+8),box('mdat',...data,...(audio?.packets||[]))))
+ if(audio){
+  const bytes=fs.readFileSync(name)
+  await p.evaluate(async src=>{
+   const ctx=new OfflineAudioContext(2,1,48000)
+   const audio=await ctx.decodeAudioData(Uint8Array.from(atob(src),ch=>ch.charCodeAt(0)).buffer)
+   if(audio.numberOfChannels!==2||Math.abs(audio.duration-12)>.1||!audio.getChannelData(0).some(x=>Math.abs(x)>.015))throw Error('Falló la comprobación del audio')
+  },bytes.toString('base64'))
+ }
  await p.goto(pathToFileURL(name).href)
  console.log(await p.evaluate(async()=>{
   const v=document.querySelector('video');v.muted=true

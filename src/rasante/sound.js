@@ -1,9 +1,9 @@
 import {wall,path,clamp,blend,gap} from './flight.mjs'
-export function air(){
+export function air(createContext=()=>new AudioContext()){
  let ctx,out,wind,echo,pan,near,water,buf,whistle,pressure,sweep
  function start(){
   if(ctx){ctx.resume();return}
-  ctx=new AudioContext()
+  ctx=createContext()
   out=ctx.createGain();out.gain.value=0;out.connect(ctx.destination)
   buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate)
   const samples=buf.getChannelData(0)
@@ -22,9 +22,8 @@ export function air(){
   src.connect(mist).connect(water).connect(cliff).connect(out)
   src.connect(wind).connect(out);src.connect(echo).connect(near).connect(pan).connect(out);src.start()
  }
- function update(f,play){
+ function update(f,play,t=ctx?.currentTime){
   if(!ctx)return
-  const t=ctx.currentTime
   out.gain.setTargetAtTime(play?.52:0,t,.09)
   if(!play)return
   const h=f.y-path(f.s),L=f.x-wall(f.s,0,h),R=wall(f.s,1,h)-f.x
@@ -36,7 +35,9 @@ export function air(){
   whistle.frequency.setTargetAtTime(1140+1480*rush+pass*(515*closing+270),t,.036)
   pressure.gain.setTargetAtTime(rush*(.085+.13*f.tuck+.49*pass),t,.039)
   sweep.pan.setTargetAtTime(side,t,.044)
-  water.gain.setTargetAtTime(1.16*blend(f.s,2020,2160)*(1-blend(f.s,2180,2350)),t,.14)
+  const gate=blend(f.s,1610,1668)*(1-blend(f.s,1678,1725))
+  const falls=blend(f.s,2020,2160)*(1-blend(f.s,2180,2350))
+  water.gain.setTargetAtTime(.53*gate+1.16*falls,t,.14)
   const gust=f.t<0?(164+69*Math.sin((f.idle+f.t)*2.7))*(1-blend(f.t,-.59,0)):0
   wind.frequency.setTargetAtTime(95+gust+f.speed**2*.18,t,.08)
   echo.frequency.setTargetAtTime(720+f.speed*22,t,.09)
@@ -64,9 +65,8 @@ export function air(){
    s.connect(b).connect(a).connect(out);s.start(at,delay+.35,len)
   }
  }
- function deploy(){
+ function deploy(t=ctx?.currentTime){
   if(!ctx)return
-  const t=ctx.currentTime
   const src=ctx.createBufferSource(),sail=ctx.createBiquadFilter(),gain=ctx.createGain()
   src.buffer=buf;sail.type='lowpass';sail.frequency.value=270
   sail.frequency.exponentialRampToValueAtTime(2450,t+.34)

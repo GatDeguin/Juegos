@@ -1,0 +1,427 @@
+{
+  "name": "RASANTE. Three detachable units for the flying rig",
+  "version": "v2. Corrected joint convention and specified external fingertip extents",
+  "units": "metres",
+  "axis": "Z",
+  "root": "RASANTE",
+  "origin_height": 0.3,
+  "tolerance": 0.0015,
+  "source": "Original yellow suit and dark technical gear from the playable RSI6 and its existing joint measurements in src/rasante/pilot.js. These dimensions win.",
+  "bounds": {
+    "min": [
+      -0.22,
+      -0.19,
+      -0.11
+    ],
+    "max": [
+      1.09,
+      1,
+      0.37
+    ]
+  },
+  "conventions": {
+    "root_space": "Blender X right, Y forward, Z up. Blender to game (X,Z,-Y). Game to Blender (X,-Z,Y). Parts are at separate bind positions, not attached to one another. Each moves with its own live joint.",
+    "symmetry": "Helmet, rig bilateral except buckles/vents. One right hand built once and mirrored using game bones.",
+    "angles": "radians"
+  },
+  "stations": {
+    "harness": 0.14,
+    "visor": 0.169,
+    "hand": 0
+  },
+  "interfaces": {
+    "body": "Game owns all surrounding pilot, wings and animation. No cross attachment. Origin for each unit (pivot) is subtracted on export. Each replaces the whole unit, including fittings.",
+    "palette": "Object name must START with material token plus underscore. Allowed shell (graphite lacquer), glass (copper mirror), rubber (near black), nylon (charcoal), leather (espresso black), plate (slate grey), steel (satin), amber (gold), chalk (off-white). No external textures. No lettering. Budget per unit <= 4800 evaluated triangles. Provide vertex normals.",
+    "head": "Joint at [0,.736,.169], original shell radii .159,.179,.166. Raised visor faces +Y. Back edge y >=.556 at rest. Rotation around X +.14 at cruise in Blender. Launch pulls head down (Z=.169-.224*fold), rotation -1.58 or -1.11 on crouch. Visor turns to -Z, inboard pack edge Y <=.498.",
+    "wrist": "Hand joint temporarily laid out at [.84,0,0]. Rim of sleeve X=.84-.055 centre Y=0 Z=0 radii .078,.058. Hand long axis +X, knuckles up. Thumb on +Y side, palm down. Rendered hand offsets driven by joint only.",
+    "pack": "Backpack lower face embedded in torso, Z=.10 to .15 near Y=.21, body width .4 at shoulders."
+  },
+  "parts": {
+    "10_shell": {
+      "what": "Aerodynamic full-face wingsuit helmet, sculpted crown, flared chin, smoked copper visor, gasket, two pivots, vents, yellow centre stripe. Rear/top silhouette matters from chase cam.",
+      "pivot": [
+        0,
+        0.736,
+        0.169
+      ],
+      "envelope": {
+        "min": [
+          -0.168,
+          0.556,
+          -0.002
+        ],
+        "max": [
+          0.168,
+          0.966,
+          0.345
+        ]
+      },
+      "attaches_to": [],
+      "items": [
+        {
+          "id": "shell",
+          "centre": [
+            0,
+            0.736,
+            0.169
+          ],
+          "radii": [
+            0.156,
+            0.172,
+            0.162
+          ]
+        },
+        {
+          "id": "visor",
+          "centre": [
+            0,
+            0.83,
+            0.181
+          ],
+          "radii": [
+            0.153,
+            0.122,
+            0.116
+          ],
+          "note": "wrapped outside the shell, thick seal, front only"
+        },
+        {
+          "id": "chin",
+          "centre": [
+            0,
+            0.87,
+            0.087
+          ],
+          "size": [
+            0.236,
+            0.135,
+            0.081
+          ]
+        },
+        {
+          "id": "hinge",
+          "count": 2,
+          "centres": [
+            [
+              0.154,
+              0.762,
+              0.16
+            ],
+            [
+              -0.154,
+              0.762,
+              0.16
+            ]
+          ],
+          "radius": 0.025,
+          "thickness": 0.013
+        },
+        {
+          "id": "stripe",
+          "width": 0.018,
+          "note": "crown and rear only"
+        },
+        {
+          "id": "vents",
+          "count": 2,
+          "centre": [
+            0.06,
+            0.602,
+            0.247
+          ],
+          "mirrorX": true,
+          "width": 0.032
+        }
+      ]
+    },
+    "20_container": {
+      "what": "Parachute container on back. Shaped pack in charcoal ballistic fabric, overlapping flaps, stitching, yellow V, side compression webbing and two metal clips. Avoid the old square block look.",
+      "pivot": [
+        0,
+        0,
+        0
+      ],
+      "envelope": {
+        "min": [
+          -0.201,
+          -0.139,
+          0.054
+        ],
+        "max": [
+          0.201,
+          0.498,
+          0.283
+        ]
+      },
+      "attaches_to": [],
+      "items": [
+        {
+          "id": "casing",
+          "centre": [
+            0,
+            0.18,
+            0.16
+          ],
+          "size": [
+            0.347,
+            0.618,
+            0.184
+          ],
+          "note": "taper waist towards negative Y"
+        },
+        {
+          "id": "flaps",
+          "count": 3,
+          "z": [
+            0.216,
+            0.268
+          ],
+          "width": 0.279,
+          "y": [
+            -0.062,
+            0.427
+          ]
+        },
+        {
+          "id": "webbing",
+          "count": 2,
+          "x": [
+            -0.127,
+            0.127
+          ],
+          "y": [
+            -0.03,
+            0.433
+          ],
+          "width": 0.029,
+          "z": [
+            0.204,
+            0.271
+          ]
+        },
+        {
+          "id": "clips",
+          "count": 2,
+          "x": [
+            -0.117,
+            0.117
+          ],
+          "y": 0.024,
+          "z": 0.258,
+          "size": [
+            0.049,
+            0.047,
+            0.023
+          ]
+        },
+        {
+          "id": "V",
+          "width": 0.107,
+          "centre": [
+            0,
+            0.198,
+            0.269
+          ],
+          "height": 0.076
+        },
+        {
+          "id": "mounts",
+          "count": 2,
+          "x": [
+            -0.165,
+            0.165
+          ],
+          "width": 0.054,
+          "y": 0.335,
+          "length": 0.16,
+          "z": [
+            0.081,
+            0.187
+          ]
+        }
+      ]
+    },
+    "30_glove": {
+      "what": "Fitted black technical flight glove with relaxed, slightly separated, curved fingers, articulated thumb, compression cuff, amber band, leather gussets and raised protective knuckle details. Hero POV.",
+      "pivot": [
+        0.84,
+        0,
+        0
+      ],
+      "envelope": {
+        "min": [
+          0.764,
+          -0.092,
+          -0.079
+        ],
+        "max": [
+          1.066,
+          0.095,
+          0.077
+        ]
+      },
+      "attaches_to": [],
+      "items": [
+        {
+          "id": "cuff",
+          "x": [
+            0.77,
+            0.854
+          ],
+          "centreYZ": [
+            0,
+            0
+          ],
+          "radiiYZ": [
+            0.086,
+            0.07
+          ],
+          "bandX": 0.802,
+          "bandWidth": 0.006
+        },
+        {
+          "id": "hand",
+          "x": [
+            0.831,
+            0.969
+          ],
+          "centreYZ": [
+            0.002,
+            0
+          ],
+          "radiiYZ": [
+            0.061,
+            0.035
+          ]
+        },
+        {
+          "id": "fingers",
+          "count": 4,
+          "rootsX": [
+            0.945,
+            0.951,
+            0.948,
+            0.94
+          ],
+          "rootsY": [
+            0.044,
+            0.014,
+            -0.016,
+            -0.044
+          ],
+          "z": -0.002,
+          "lengths": [
+            0.095,
+            0.104,
+            0.094,
+            0.076
+          ],
+          "splayY": [
+            0.009,
+            0.003,
+            -0.004,
+            -0.008
+          ],
+          "radii": [
+            0.016,
+            0.016,
+            0.015,
+            0.0135
+          ],
+          "endZ": -0.038,
+          "note": "lengths = external X spans to tip. Pad tops with seams. Taper to 80% radius by palm exit at x=.969 then round tips."
+        },
+        {
+          "id": "thumb",
+          "from": [
+            0.86,
+            0.032,
+            -0.009
+          ],
+          "via": [
+            0.908,
+            0.056,
+            -0.022
+          ],
+          "to": [
+            0.951,
+            0.066,
+            -0.044
+          ],
+          "radii": [
+            0.026,
+            0.022,
+            0.014
+          ]
+        },
+        {
+          "id": "protector",
+          "centre": [
+            0.916,
+            0,
+            0.031
+          ],
+          "size": [
+            0.075,
+            0.104,
+            0.022
+          ]
+        },
+        {
+          "id": "closure",
+          "centre": [
+            0.848,
+            0,
+            0.048
+          ],
+          "size": [
+            0.042,
+            0.061,
+            0.018
+          ]
+        }
+      ]
+    }
+  },
+  "views": {
+    "cap": {
+      "dir": [
+        0.58,
+        -1,
+        0.88
+      ],
+      "focus": [
+        0,
+        0.736,
+        0.169
+      ],
+      "zoom": 2.6
+    },
+    "rig": {
+      "dir": [
+        0.33,
+        -0.3,
+        1
+      ],
+      "focus": [
+        0,
+        0.18,
+        0.16
+      ],
+      "zoom": 1.75
+    },
+    "palm": {
+      "dir": [
+        -0.64,
+        -0.5,
+        0.95
+      ],
+      "focus": [
+        0.912,
+        0,
+        0
+      ],
+      "zoom": 4
+    }
+  }
+}

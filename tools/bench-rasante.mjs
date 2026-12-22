@@ -90,7 +90,7 @@ try{
   for(const [a,b] of [[1600,1720],[1800,2010],[2010,2141]])console.log(a,b,stats(list.filter(f=>f.s>=a&&f.s<b)))
  }
  fs.mkdirSync('qa/rasante',{recursive:true})
- fs.writeFileSync('qa/rasante/'+channel+(duel?'-ghost':'')+'.json',JSON.stringify({info,rows,duel}))
+ fs.writeFileSync(process.env.RASANTE_BENCH_OUT||'qa/rasante/'+channel+(duel?'-ghost':'')+'.json',JSON.stringify({info,rows,duel}))
 }finally{await b.close()}
 function stats(list){
  const vals=list.map(a=>a.delta).sort((a,b)=>a-b)

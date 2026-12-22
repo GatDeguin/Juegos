@@ -4,15 +4,16 @@ const ctx=canvas.getContext('2d'),tip=document.querySelector('#angle')
 export function tracker(onError){
  let session=0,stream,worker,url,busy=false,model=false,last=0,assist=false
  let control=new Wings(),callback=null,fresh=false,changed=0
+ let direct=typeof VideoFrame!=='undefined',queuedAt=0
  function frameAvailable(now){
-  fresh=true
+  fresh=true;queuedAt=now||0
   if(now!=null)pump(now)
   callback=video.requestVideoFrameCallback(frameAvailable)
  }
  function stop(){
   session++;model=false
   if(callback!=null)video.cancelVideoFrameCallback(callback)
-  callback=null;fresh=false;last=0
+  callback=null;fresh=false;queuedAt=0;last=0
   worker?.terminate();worker=null
   if(url)URL.revokeObjectURL(url)
   url=null;busy=false
@@ -36,9 +37,13 @@ export function tracker(onError){
    worker.onerror=()=>onError('No se pudo iniciar la lectura de postura.')
    worker.onmessage=({data})=>{
     if(session!==id)return
+    if(data.retryBitmap){direct=false;busy=false;return}
     if(data.error){onError('No se pudo cargar el detector local. Probá la versión offline.');return}
     if(data.ready){model=true;return}
     busy=false
+    // When inference outlasts the camera interval, submit only the newest
+    // frame. Its timestamp stays tied to acquisition, even after a stall.
+    if(fresh&&callback!=null)pump(performance.now())
     const points=data.points,aspect=video.videoWidth/video.videoHeight
     // Do not apply an old steering command after recalibration or a stalled inference.
     if(data.time<changed||performance.now()-data.time>190)return
@@ -82,13 +87,28 @@ export function tracker(onError){
    !assist&&!control.open?'ABRÍ ALAS':Math.abs(control.turn)<.08?'CENTRO':Math.abs(a)+'° '+(a>0?'DER':'IZQ')
  }
  function pump(now){
-  if(!model||busy||video.readyState<2||now-last<30||callback!=null&&!fresh)return
+  if(!model||busy||video.readyState<2||callback!=null&&!fresh)return
+  // Rate-limit the capture clock, not the instant the worker became free.
+  // Otherwise a late packet can suppress an entire subsequent frame.
+  const id=session,time=queuedAt||now
+  if(time-last<30)return
   fresh=false
-  last=now;busy=true
-  const id=session
+  if(time<changed||now-time>190)return
+  last=time;busy=true
+  if(direct){
+   let image
+   try{
+    image=new VideoFrame(video,{timestamp:Math.round(time*1000)})
+    worker.postMessage({image,time,direct:true},[image])
+    return
+   }catch{
+    image?.close()
+    direct=false
+   }
+  }
   createImageBitmap(video).then(image=>{
    if(session!==id)return image.close()
-   worker.postMessage({image,time:now},[image])
+   worker.postMessage({image,time},[image])
   }).catch(()=>{if(session===id)busy=false})
  }
  function recalibrate(){

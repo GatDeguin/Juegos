@@ -13,7 +13,7 @@ async function init(pack,base){
     numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.44,minTrackingConfidence:.5})
 }
 let detector
-self.onmessage=async({data:{base,pack,image,time}})=>{
+self.onmessage=async({data:{base,pack,image,time,direct}})=>{
   try{
     if(!image){
       detector=await init(pack,base)
@@ -21,6 +21,6 @@ self.onmessage=async({data:{base,pack,image,time}})=>{
     }
     const p=detector.detectForVideo(image,time)
     postMessage({points:p.landmarks[0]?.slice(0,17),time})
-  }catch(e){postMessage({error:String(e)})}
+  }catch(e){postMessage(direct?{retryBitmap:true}:{error:String(e)})}
   finally{image?.close()}
 }

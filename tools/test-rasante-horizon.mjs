@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import assert from 'node:assert/strict'
 import {run} from './rasante-flight.mjs'
 
-const out='qa/rasante/rsi5/'
+const out=process.env.RASANTE_FRAMES||'qa/rasante/rsi5/'
 fs.mkdirSync(out,{recursive:true})
 const before=process.argv.includes('--before'),opening=process.argv.includes('--canopy')
 const tag=opening?'brake':before?'A':'B'
@@ -33,6 +33,30 @@ try{
    const url=canvas.toDataURL('image/jpeg',.95)
    return {url}
   },{f,mode,fin})
+  // The old river looked like a solid stripe despite passing the full-frame
+  // exposure checks. Measure local variation below the boots, away from HUD,
+  // silhouette and cliff. Ignore the strongest edges of the river itself.
+  if(s===2270&&!opening&&mode==='chase'){
+   const detail=await p.evaluate(async url=>{
+    const img=new Image();img.src=url;await img.decode()
+    const c=document.createElement('canvas');c.width=192;c.height=104
+    const g=c.getContext('2d')
+    g.drawImage(img,-544,-600)
+    const data=g.getImageData(0,0,192,104).data,tiles=[]
+    for(let y=0;y<104;y+=8)for(let x=0;x<192;x+=8){
+     let sum=0,sq=0
+     for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      const l=data[4*((y+j)*192+x+i)+1]
+      sum+=l;sq+=l*l
+     }
+     tiles.push(Math.sqrt(Math.max(0,sq/64-(sum/64)**2)))
+    }
+    return tiles.sort((a,b)=>a-b)[tiles.length/2]
+   },result.url)
+   console.log('Contraste local del río',tag,detail.toFixed(2))
+   // Control at 720p measured 2.61 with flat water, 8.47 with scree.
+   if(!before)assert(detail>4,'El lecho bajo el piloto perdió el relieve')
+  }
   const jpg=Buffer.from(result.url.split(',')[1],'base64')
   assert(jpg.length>30000,'Captura sin detalle en '+s+' '+mode)
   fs.writeFileSync(out+tag+'-'+s+'-'+mode+'.jpg',jpg)
