@@ -1,0 +1,78 @@
+{
+  "ref": "f025924e149b6528812690f2d901ffde03bd00c5",
+  "errors": [],
+  "runs": [
+    {
+      "id": "antes",
+      "traces": {
+        "normal": "ec252d300e807914bb50a07caf01aae106c181bf0f55c5c73f14fefd9fbd754f",
+        "dificil": "0dbbd37ac46c20e41026f80a07ad7ec3c4a531b2520374ac051abd171108ddea",
+        "reserva": "1d6d5496ccda2c8f3be682530f44355c785ac8cf1540187b1de01285a6aaf77d",
+        "grab": "1beaa4441e0d145977d395a3e964e2426f3ff370c48a30b2cdf5c9db127c7cf3"
+      },
+      "replay": {
+        "consecutive": {
+          "mean": 0.000014377170138888888,
+          "large": 0
+        },
+        "afterSeek": {
+          "mean": 0.00001193576388888889,
+          "large": 0
+        }
+      },
+      "timings": [
+        {
+          "p50": 16.7,
+          "p95": 16.8,
+          "over33": 0
+        },
+        {
+          "p50": 16.7,
+          "p95": 16.8,
+          "over33": 0
+        },
+        {
+          "p50": 16.7,
+          "p95": 16.7,
+          "over33": 0
+        }
+      ]
+    },
+    {
+      "id": "ahora",
+      "traces": {
+        "normal": "ec252d300e807914bb50a07caf01aae106c181bf0f55c5c73f14fefd9fbd754f",
+        "dificil": "0dbbd37ac46c20e41026f80a07ad7ec3c4a531b2520374ac051abd171108ddea",
+        "reserva": "1d6d5496ccda2c8f3be682530f44355c785ac8cf1540187b1de01285a6aaf77d",
+        "grab": "1beaa4441e0d145977d395a3e964e2426f3ff370c48a30b2cdf5c9db127c7cf3"
+      },
+      "replay": {
+        "consecutive": {
+          "mean": 0.00001220703125,
+          "large": 0
+        },
+        "afterSeek": {
+          "mean": 0.000011393229166666667,
+          "large": 0
+        }
+      },
+      "timings": [
+        {
+          "p50": 16.7,
+          "p95": 16.8,
+          "over33": 0
+        },
+        {
+          "p50": 16.7,
+          "p95": 16.8,
+          "over33": 0
+        },
+        {
+          "p50": 16.7,
+          "p95": 16.7,
+          "over33": 0
+        }
+      ]
+    }
+  ]
+}

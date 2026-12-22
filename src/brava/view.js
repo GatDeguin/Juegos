@@ -87,6 +87,8 @@ export function view(canvas){
      const escape=smooth(-.32,-1.75,s.x)*c
      const side=1.27-.28*c+.32*second-.26*final-.42*portrait+.36*spin+.25*s.shift*motion-1.91*escape+.135*drift+.065*follow
      camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+(.56-.437*motion)*s.air-.193*c+.135*second-.117*final+.16*s.load+.048*follow,z)
+     camera.position.y+=.57*spin*motion
+     camera.position.x-=.27*spin*motion
      camera.fov=wide?68:47+1.8*c+2.65*second-1.91*final
      camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.674*s.air-.12*c,-1.44)
    }
@@ -104,6 +106,15 @@ export function view(canvas){
      camera.position.z+=.04*tracking-.33*arc
      camera.lookAt(s.x-.48+.21*portrait+.16*arc,height+.755+.63*s.air-.17*c,-1.06+.82*arc)
      camera.fov+=.81*tracking+1.37*arc
+     // Follow the leading shoulder from outside the break for the exit.
+     // Use the recorded tick for a clean cut, even during a shutter sample.
+     const exit=(s.tick+78)%780
+     if(s.tick>=702&&exit<115&&!s.origin){
+       const track=exit/115
+       camera.position.set(face.x-1.04-.74*track,face.y-.29-.11*track,face.z-1.54+.84*track)
+       camera.lookAt(face.x-.086+.12*track,face.y-.348-.042*track,face.z+.09)
+       camera.fov=43+3*track+20*portrait
+     }
    }
    if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    if(fall)followFall(camera,s,fall,pov,reduced,portrait)

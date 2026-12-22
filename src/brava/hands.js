@@ -36,7 +36,7 @@ export function hand(parent,sign,material){
      face(row[j],next[i],next[j])
    }
  }
- const nails=new T.MeshPhongMaterial({color:0xd8987a,specular:0x806b5a,shininess:68})
+ const nails=new T.MeshPhongMaterial({color:0xbe7965,specular:0x74564c,shininess:57})
  function nail(parent,w,l){
    const plate=[],ix=[]
    for(let j=0;j<=6;j++){
@@ -129,7 +129,7 @@ export function hand(parent,sign,material){
  g.setAttribute('skinIndex',new T.Uint16BufferAttribute(indices,4))
  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
  g.setIndex(triangles);g.computeVertexNormals()
- const wet=material(0xb56b47,31)
+ const wet=material(0xaa6343,26)
  wet.vertexColors=true
  const finish=wet.onBeforeCompile
  wet.customProgramCacheKey=()=>'brava-hand'
@@ -143,13 +143,18 @@ export function hand(parent,sign,material){
      float joint=1.-smoothstep(1.,6.,abs(mm.z+35.+4.*cos(.265*mm.x)));
      outgoingLight*=1.+.065*dorsal*tendons-.092*joint;
      outgoingLight*=mix(vec3(1.),vec3(.83,.99,.96),dorsal*(1.-smoothstep(.0,1.29,tendril)));
-     outgoingLight+=vec3(.036,.009,.004)*joint;
+     float folds=abs(mm.z+80.+2.1*sin(mm.x*.3));
+     float crease=(1.-smoothstep(.35,2.2,folds))*smoothstep(44.,83.,-mm.z);
+     float palmEdge=smoothstep(31.,54.,mm.z);
+     outgoingLight*=1.-.24*crease-.25*palmEdge;
+     outgoingLight+=vec3(.029,.009,.004)*joint;
+     outgoingLight+=vec3(.034,.021,.009)*dorsal*max(0.,tendons);
      vec3 cell=localSurface*359.;
      vec3 salt=fract(cell);
      float distribution=fract(sin(dot(floor(cell),vec3(17.,39.,73.)))*1731.);
      float drop=(1.-smoothstep(.14,.33,length(salt-.5)))*smoothstep(.74,.95,distribution);
      outgoingLight+=vec3(.63,.71,.74)*drop*(.12+.55*rim);
-     outgoingLight+=vec3(.23,.057,.016)*rim;
+     outgoingLight+=vec3(.12,.043,.012)*rim;
      #include <opaque_fragment>
    `)
  }
@@ -192,7 +197,8 @@ export function hand(parent,sign,material){
    for(let i=0;i<4;i++){
      const {root,mid,tip}=digits[i]
      const wave=(1-grip)*Math.sin(phase+i*1.49)
-     const k=clamp(bend+.101*wave+.097*(i-1)*(1-grip),0,1.2)
+     const rest=(1-grip)*(1-clamp(fan))
+     const k=clamp(bend+.101*wave+.097*(i-1)*(1-grip)+rest*(.104*wave+.075*(i-1)),0,1.2)
      root.rotation.x=-.052-k*(.26+.064*i)
      const spread=mix(.133+.017*fan,.095+.015*Math.abs(1-i),grip)
      root.rotation.y=((1.5-i)*spread*(1-.63*k)+.022*wave)*sign

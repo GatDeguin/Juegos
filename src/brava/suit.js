@@ -5,10 +5,12 @@ import {clamp,smooth} from './surf.mjs'
 // A single surface runs from the collar through the hips to both ankles.
 // Each thigh shares 24 edges of the waist and eight edges of the inseam.
 const torso=[
- [0,.193,.153],[.07,.186,.147],[.16,.163,.134],[.24,.149,.121],
- [.32,.148,.12],[.4,.158,.123],[.51,.175,.132],[.64,.19,.139],
- [.75,.207,.142],[.83,.222,.142],[.9,.233,.136],[.97,.219,.122],
- [1.03,.184,.099],[1.08,.106,.085],[1.12,.077,.071]
+ [0,.189,.147],[.07,.181,.139],[.16,.162,.125],[.24,.155,.117],
+ [.32,.149,.116],[.4,.158,.12],[.47,.17,.127],[.54,.181,.131],
+ [.61,.194,.135],[.67,.203,.135],[.72,.212,.134],[.77,.22,.136],
+ [.82,.226,.136],[.87,.234,.132],[.92,.239,.126],[.96,.235,.117],
+ [1,.217,.109],[1.045,.168,.094],[1.08,.098,.079],[1.095,.079,.073],
+ [1.128,.069,.069],[1.135,.056,.056]
 ]
 // Cross sections exported by tools/brava-leg/10_leg.py, Blender +Y is back.
 const {stations:leg,profile}=anatomy
@@ -60,21 +62,37 @@ export function suit(parent,mat){
  fabric.customProgramCacheKey=()=>'brava-suit'
  fabric.onBeforeCompile=shader=>{
    shade(shader)
-   shader.vertexShader='varying vec2 tailoring;\n'+shader.vertexShader.replace('localSurface=position;','localSurface=position;tailoring=uv;')
+   shader.vertexShader='varying vec2 tailoring;\n'+shader.vertexShader.replace('localSurface=position;','localSurface=vec3(uv,0.);tailoring=uv;')
    shader.fragmentShader='varying vec2 tailoring;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
      float seam=tailoring.x;
      float h=tailoring.y;
-     float panel=h+.145*smoothstep(.0,.21,seam);
+     // Raglan panels follow the shoulder blades. Cut the zipper and printed
+     // mark in pattern space, filtering the narrow edges as the rider recedes.
+     float flank=min(seam,.5-seam);
+     float panel=h+.16*smoothstep(.01,.2,flank);
      float stitchLine=abs(seam-.21+.028*sin(h*5.));
-     if(panel>.86&&h<1.05)diffuseColor.rgb=vec3(.012,.034,.041);
-     if(abs(panel-.86)<.008)diffuseColor.rgb=vec3(.37,.032,.009);
-     if(stitchLine<.0035)diffuseColor.rgb*=1.77;
-     if(seam<.014&&h>.2)diffuseColor.rgb=vec3(.002,.005,.007);
-     if(seam<.003&&h>.22)diffuseColor.rgb=vec3(.045,.064,.068)*(.67+.26*cos(h*256.));
-     if(seam<.012&&h>.92&&h<1.01)diffuseColor.rgb=vec3(.31,.34,.28);
-     if(seam<.046&&abs(seam-.33*(.78-h))<.0055&&h<.78&&h>.59)
-       diffuseColor.rgb=vec3(.62,.62,.51);
-     if(h>1.015)diffuseColor.rgb=vec3(.003,.01,.012);
+     float px=max(.003,.55*fwidth(h));
+     float joint=max(.002,.55*fwidth(seam));
+     float mantle=smoothstep(.82-px,.82+px,panel);
+     vec3 blue=vec3(.012,.058,.081);
+     vec3 ember=vec3(.62,.031,.009);
+     vec3 ivory=vec3(.81,.718,.53);
+     float raglan=smoothstep(.092,.099,flank+.076*(h-.9))*smoothstep(.76,.81,h);
+     diffuseColor.rgb=mix(diffuseColor.rgb,blue,mantle);
+     diffuseColor.rgb=mix(diffuseColor.rgb,ember,raglan);
+     float stripe=abs(panel-.82);
+     diffuseColor.rgb=mix(diffuseColor.rgb,ember,1.-smoothstep(.009-px,.009+px,stripe));
+     float zip=(1.-smoothstep(.01-joint,.01+joint,seam))*smoothstep(.29,.34,h);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.002,.004,.006),zip);
+     diffuseColor.rgb+=vec3(.047,.061,.066)*zip*(1.-smoothstep(.001,.004,seam))*(.7+.29*cos(h*260.));
+     float pull=abs(h-.983);
+     if(seam<.011&&pull<.042)diffuseColor.rgb=vec3(.16,.17,.16);
+     if(seam<.006&&pull<.022)diffuseColor.rgb=vec3(.01);
+     float chevron=h+seam*1.82;
+     float mark=min(abs(chevron-.74),abs(chevron-.684)+.5*max(0.,seam-.04));
+     float ink=(1.-smoothstep(.012-px,.012+px,mark))*(1.-smoothstep(.054-joint,.054+joint,seam));
+     diffuseColor.rgb=mix(diffuseColor.rgb,ivory,ink);
+     if(h>1.034)diffuseColor.rgb=vec3(.003,.009,.012);
      float flex=exp(-18.*(h-.22)*(h-.22))+.84*exp(-23.*(h+1.)*(h+1.));
      float ridge=sin(h*67.+6.*sin(8.*seam+h*2.7)+1.04*cos(29.*seam-h*5.));
      float fold=ridge*flex*(.58+.42*cos(h*31.+seam*16.));
@@ -103,7 +121,10 @@ export function suit(parent,mat){
      #include <normal_fragment_maps>
    `).replace('#include <opaque_fragment>',`
      // Broad, broken reflections on stretched rubber, a duller knee patch.
-     outgoingLight*=.94-.25*kneepad+.04*ridge;
+     float film=pow(max(0.,dot(R,normalize(vec3(.61,.75,.22)))),15.);
+     outgoingLight+=vec3(.07,.155,.19)*film*(.36+.21*fold+.34*mantle);
+     outgoingLight*=.94-.25*kneepad+.04*ridge-.31*zip;
+     outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.17,.235,.26)),.48*lowerPanel);
      outgoingLight+=vec3(.029,.054,.057)*lowerPanel*(.19+.24*tape+.44*yoke+.12*wet+.17*tuck);
      #include <opaque_fragment>
    `)
@@ -111,7 +132,15 @@ export function suit(parent,mat){
  const obj=new T.Mesh(geo,fabric);obj.frustumCulled=false;obj.name='neoprene';parent.add(obj)
  const centre=vector(),lateral=vector(),back=vector(),axis=vector(),point=vector()
  const down=vector(),shin=vector(),side=vector(),prev=vector(),edge=vector()
- return (hip,top,hipAngle,angle,tilt,compress,stance)=>{
+ const slide=[vector(),vector()]
+ return (hip,top,hipAngle,angle,tilt,compress,stance,shoulders,nape)=>{
+   // Each scapula slides beneath the back panel. Warp the armholes to
+   // meet the actual upper-arm roots, including the reaching shoulder.
+   axis.subVectors(top,hip).normalize()
+   lateral.set(Math.cos(angle),tilt,Math.sin(angle))
+   back.crossVectors(lateral,axis).normalize();lateral.crossVectors(axis,back).normalize()
+   for(let i=0;i<2;i++)slide[i].copy(shoulders[i]).sub(top)
+     .addScaledVector(axis,.048).addScaledVector(lateral,i?-.188:.188)
    const arc=.028+.023*compress
    for(let i=0;i<torso.length;i++){
      const [u,rad,depth]=torso[i]
@@ -123,15 +152,23 @@ export function suit(parent,mat){
      axis.normalize()
      // The base of the trunk follows the pelvis, not the leaning shoulders.
      axis.lerp(edge.set(0,1,0),.46*(1-smooth(.015,.69,u))).normalize()
+     // Shape the collar around the moving base of the neck.
+     if(u>1){
+       const wrap=smooth(1,1.11,u)
+       edge.subVectors(nape,top).normalize()
+       axis.lerp(edge,wrap).normalize()
+       centre.lerp(point.copy(top).addScaledVector(edge,(u-1)*.48),wrap)
+     }
      lateral.set(Math.cos(orientation),tilt*clamp(u),Math.sin(orientation))
      back.crossVectors(lateral,axis).normalize();lateral.crossVectors(axis,back).normalize()
      for(let j=0;j<48;j++){
        const a=j*Math.PI/24,x=Math.sin(a),z=Math.cos(a)
-       const blades=.014*Math.sin(2*a)**2*Math.exp(-((u-.76)**2)/.042)
-       const spine=.008*Math.exp(-x*x*27)*smooth(.13,.61,u)
+       const blades=.023*Math.sin(2*a)**2*Math.exp(-((u-.772)**2)/.028)
+       const spine=.011*Math.exp(-x*x*33)*smooth(.13,.61,u)
        const ribs=.005*compress*Math.cos(46*u+3*x)*Math.exp(-((u-.31)**2)/.033)
        point.copy(centre).addScaledVector(lateral,x*(rad+ribs))
        point.addScaledVector(back,z*(depth+(z>0?blades-spine:0)+ribs))
+       point.addScaledVector(slide[x<0?0:1],x*x*smooth(.54,.91,u)*(1-smooth(.96,1.09,u)))
        pos.setXYZ(bands[i][j],point.x,point.y,point.z)
      }
    }
@@ -197,10 +234,10 @@ export function suit(parent,mat){
 // One bent sleeve. Transport the shoulder frame to the wrist by the shortest
 // rotation, so that the longitudinal seam stays on the same side of the arm.
 export function sleeve(parent,material){
- const loft=[[-.25,.016],[-.20,.055],[-.1,.08],[0,.089],[.13,.09],[.24,.084],
- [.36,.078],[.49,.073],[.63,.069],[.76,.061],[.84,.059],[.91,.058],[.965,.058],
- [1,.059],[1.05,.058],[1.11,.059],[1.19,.062],[1.28,.061],[1.43,.056],
- [1.58,.05],[1.72,.045],[1.84,.043],[1.89,.043],[1.96,.038],[2,.033],[2.02,.028],[2.025,.021]]
+ const loft=[[-.27,.017],[-.2,.048],[-.1,.074],[0,.083],[.13,.083],[.24,.078],
+ [.36,.073],[.49,.07],[.63,.066],[.76,.06],[.84,.059],[.91,.058],[.965,.058],
+ [1,.059],[1.05,.058],[1.11,.059],[1.19,.064],[1.28,.063],[1.43,.057],
+ [1.58,.05],[1.72,.045],[1.84,.042],[1.89,.042],[1.96,.039],[2,.035],[2.02,.032],[2.05,.028]]
  const count=24,geo=new T.BufferGeometry(),index=[],uv=[]
  const pos=new T.BufferAttribute(new Float32Array(loft.length*count*3),3).setUsage(T.DynamicDrawUsage)
  const circle=Array.from({length:count},(_,j)=>[Math.cos(j*Math.PI/12),Math.sin(j*Math.PI/12)])
@@ -233,13 +270,18 @@ export function sleeve(parent,material){
      if(t<=1)p.lerpVectors(socket,elbow,t)
      else p.lerpVectors(elbow,wrist,t-1)
      const flex=Math.exp(-51*(t-1)**2)*bend
+     const deltoid=Math.exp(-21*(t-.11)**2)
+     const biceps=Math.exp(-31*(t-.55)**2)
+     const forearm=Math.exp(-39*(t-1.36)**2)
      if(t>.74&&t<1.26){
        const soften=.022*(1-Math.abs(t-1)/.26)**2
        p.addScaledVector(upper,-soften).addScaledVector(lower,soften)
      }
      for(let j=0;j<count;j++){
        const [x,z]=circle[j]
-       const R=r*(1+.038*x+.032*z*x+.041*flex*(x*x-.5)+.027*flex*Math.sin(64*t+2*x))
+       const muscle=deltoid*(.084*x*z-.068*z)+biceps*(.065*z-.047*x*x+.074*bend*z*z)
+         +forearm*(.062*x-.036*z*z)
+       const R=r*(1+muscle+.038*x+.032*z*x+.041*flex*(x*x-.5)+.027*flex*Math.sin(64*t+2*x))
        const at=k*count+j
        pos.setXYZ(at,p.x+R*(x*out.x+z*point.x),p.y+R*(x*out.y+z*point.y),p.z+R*(x*out.z+z*point.z))
      }

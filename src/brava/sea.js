@@ -20,6 +20,10 @@ vec3 skyline(vec3 d){
  float over=max(.0,uv.x-1.);
  uv.x-=over*1.58;
  uv.y+=over*(.065+.12*sin(az*4.));
+ // Reverse-angle replay looks past the panorama seam. Use a single
+ // continuous band of clouds on both sides of the rear meridian.
+ vec2 rear=vec2(.827+.126*d.x,.121+1.525*asin(clamp(d.y,-.999,.999)));
+ uv=mix(uv,rear,smoothstep(-.14,.31,d.z));
  vec3 c=texture2D(sky,clamp(uv,.002,.998)).rgb;
  float y=dot(c,vec3(.23,.59,.18));
  vec3 cloud=mix(vec3(.026,.084,.17),vec3(.75,.89,.96),pow(y,1.37));

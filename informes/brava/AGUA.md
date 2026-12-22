@@ -1,6 +1,6 @@
 # BRAVA · Cómo responde el agua
 
-[Jugar](https://gatdeguin.github.io/Juegos/Brava.html) · [Caídas](CAIDAS.md) · [Iluminación](RSI12.md) · [Versión anterior](https://github.com/GatDeguin/Juegos/commit/5a51614d6ba3b32cfa5e9e259fe374a8256fce40)
+[Jugar](https://gatdeguin.github.io/Juegos/Brava.html) · [Avatar](AVATAR.md) · [Caídas](CAIDAS.md) · [Iluminación](RSI12.md) · [Versión anterior](https://github.com/GatDeguin/Juegos/commit/5a51614d6ba3b32cfa5e9e259fe374a8256fce40)
 
 ## Tres maniobras para probar
 

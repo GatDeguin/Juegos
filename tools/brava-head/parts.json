@@ -1,0 +1,19 @@
+{
+ "version":"1.0 · BRAVA, original adult surfer. Neutral expression, looking forward, tanned face, dark stubble.",
+ "coordinates":"Millimetres, Blender X right, Y back, Z up, facing -Y, origin between ears. Export in same axes. Three.js converts (x,z,y) and reverses winding.",
+ "sections":{
+   "10_head":{
+     "envelope":{"x":[-101,101],"y":[-133,113],"z":[-123,129]},
+     "columns":["z","halfWidth","frontY","rearY","widestY"],
+     "rings":[[-119,7,-88,-70,-79],[-115,26,-96,-45,-66],[-107,39,-99,-13,-61],[-92,56,-94,16,-40],[-78,65,-95,31,-24],[-67,68,-97,45,-17],[-48,71,-96,65,-8],[-30,75,-95,82,-2],[-17,77,-96,94,0],[0,76,-90,101,0],[12,77,-97,104,1],[25,79,-97,105,4],[46,80,-94,101,5],[67,77,-86,94,5],[87,68,-72,82,5],[102,54,-54,67,6],[115,33,-31,45,7],[121,8,-3,18,8]],
+     "samples":88,
+     "features":"Closed smooth loft, extra samples as needed. Sculpt offsets into base surface including nose bridge to tip (x0, y -121, z -31, sigma X 8, Z 21), alae X +/-12 Z-36, nostrils, lips at Z -64 width 47, cheekbones X +/-43 Z -21, sockets +/-32 Z 1, ridge Z 14, chin, temples, nape. Shape flattened front. Dark brows, focused eyes under lids, light dark-brown stubble and warm lips with vertex colours. Additional attached shells allowed for fine details.",
+     "ears":"Both sculpted ears centered at abs(x)=78 y=6 z=-13, half extents (14,18,33), attached medially. Shape lobe, rim and concha.",
+     "limits":"Maximum 10000 vertices, 20000 triangles, one mesh, opaque, outward normals. All feature proportions can be refined within 5 mm inside envelope."
+   }
+ },
+ "interfaces":{
+   "neck":"Game neck joins inside skull at (0,14,-32) with 54 mm radius. Neck built in engine. Hair is a separate animated runtime mesh over the scalp. Keep brow and ears exposed.",
+   "export":"Like tools/brava-leg. Blender headless script at tools/brava-head/10_head.py, directory argument after --. Save head.blend and head.bin. Little-endian unsigned 32 bit vertexCount then triangleCount. Interleaved per vertex 3 signed Int16 in tenths of mm then 3 Uint8 sRGB diffuse colour bytes e.g. skin (178,105,71), followed by triangles of 3 Uint16 indices per triangle. No padding. Mesh smooth normals calculated from winding in game."
+ }
+}

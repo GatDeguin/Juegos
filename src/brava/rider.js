@@ -1,7 +1,7 @@
 import {tumble,kick,brace} from './tumble.js'
 import {leash} from './leash.js'
 import {boardMotion} from './break.mjs'
-import {hair as wetHair} from './hair.js'
+import {makeHead} from './head.js'
 import {hand} from './hands.js'
 import {rocker,radius,poseMatrix} from './planing.mjs'
 import {traction} from './traction.js'
@@ -70,7 +70,7 @@ function mat(color,shine=35){
  return material
 }
 const skin=mat(0xb36b48,24),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
-const hot=mat(0xc22c19,38),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
+const hot=mat(0xc22c19,38),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
 // Narrow folds and beads propagate down the sleeves in the local bone frame.
 const coat=hot.onBeforeCompile
 hot.customProgramCacheKey=()=>'brava-neoprene'
@@ -84,6 +84,15 @@ hot.onBeforeCompile=program=>{
  program.fragmentShader='varying vec3 sleeveUV;\n'+program.fragmentShader.replace('#include <normal_fragment_maps>', `
    float line=sleeveUV.y;
    float around=atan(sleeveUV.z,sleeveUV.x);
+   float piping=line+.094*cos(around-.5);
+   float fade=max(.006,fwidth(piping)*.58);
+   vec3 shoulderBlue=vec3(.006,.024,.033);
+   vec3 sand=vec3(.87,.686,.425);
+   diffuseColor.rgb=mix(diffuseColor.rgb,shoulderBlue,smoothstep(-fade,fade,piping-.423));
+   float bands=min(abs(piping-.404),abs(piping-.49)+.014);
+   diffuseColor.rgb=mix(diffuseColor.rgb,sand,1.-smoothstep(.024-fade,.024+fade,bands));
+   float forearm=line-.074*cos(around-.86);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.026,.009),smoothstep(1.26,1.28,forearm));
    float band=smoothstep(1.838,1.852,line);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.003,.011,.016),band);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.661,.47),smoothstep(1.852,1.858,line)*(1.-smoothstep(1.881,1.887,line)));
@@ -95,13 +104,15 @@ hot.onBeforeCompile=program=>{
    vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
    float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt);
    float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
+   roughnessFactor=clamp(.412+.07*flex+.062*pleat-.21*bead,.14,.56);
    diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.081*pleat;
    float wrinkle=sin(around*11.+line*7.+1.3*pleat)*cos(around*3.-line*16.);
    normal=normalize(normal+vec3(.6,1.,.32)*(.084*pleat*(.37+2.45*flex)+.04*seam+.026*wrinkle)+bead*vec3(drop*2.3,.08));
    #include <normal_fragment_maps>
  `).replace('#include <opaque_fragment>', `
    outgoingLight+=vec3(.71,.91,1.)*bead*(.03+.27*smoothstep(.032,.13,drop.y));
-   outgoingLight*=.88+.079*wrinkle;
+   outgoingLight*=.8+.093*wrinkle;
+   outgoingLight*=1.-.18*exp(-10.*line*line);
    outgoingLight+=vec3(.44,.67,.74)*pow(max(0.,dot(refl,mat3(viewMatrix)*normalize(vec3(.49,.76,-.48)))),22.)*(.061+.35*rim);
    #include <opaque_fragment>
  `)
@@ -249,14 +260,11 @@ export function rider(scene){
  const body=new T.Group();swimmer.add(body)
  const board=deck(scene);board.name='deck'
  const trunk=suit(body,mat)
- const neck=bone(body,skin,[[0,.076],[1,.07]])
+ const neck=bone(body,skin,[[-.08,.073],[.16,.069],[.38,.059],[.59,.055],[.87,.056],[1,.054],[1.04,.033]],1.08)
  const head=new T.Group();body.add(head);head.name='head'
- ball(head,skin,0,0,0,.115,.142,.12)
- ball(head,skin,0,-.038,-.116,.023,.035,.03)
- for(const e of [-1,1])ball(head,skin,.107*e,-.023,0,.019,.041,.024)
- ball(head,hair,0,.046,.013,.119,.131,.127)
- const locks=wetHair(head)
- const arms=[],legs=[]
+ const {locks,face:portraitMesh}=makeHead(head,mat)
+ const arms=[],legs=[],shoulders=[V(),V()]
+ body.userData.shoulders=shoulders
  const tether=new T.Group();scene.add(tether)
  const cord=leash(tether,board)
  body.name='athlete'
@@ -319,20 +327,78 @@ export function rider(scene){
    top.z+=.026*low+.023*spin
    top.y+=.074*low+.066*spin+.067*grip
    top.z-=.041*grip
-   const face=top.clone().add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
-   head.position.copy(face);head.rotation.set(-.069-.112*low-.21*load-.36*spin+.071*pump,-.22-.48*s.turn-.21*swing-.08*rhythm-.28*catchUp,-.15*lean-.084*catchUp)
-   locks.morphTargetInfluences[0]=.27+.16*Math.sin(s.t*6.2)+.37*spin-.96*s.heave+.31*load
-   locks.morphTargetInfluences[1]=.71*catchUp-.56*lean+.13*rhythm
+   // Align the clavicles with the tilted chest. The shoulder blades travel
+   // over the rib cage as the trailing hand reaches down for the rail.
+   const spine=top.clone().sub(hip)
+   spine.z-=Math.PI*(.028+.023*low)
+   spine.normalize()
+   const lateral=V(Math.cos(heading),tilt,Math.sin(heading))
+   lateral.addScaledVector(spine,-.77*lateral.dot(spine)).normalize()
+   for(let i=0;i<2;i++){
+     shoulders[i].copy(top).addScaledVector(spine,-.048).addScaledVector(lateral,i?.188:-.188)
+   }
+   const hit=contact(s)
+   const w=shape(s.t,hit.z)
+   const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
+   // Tip stays at contact. Aim into the local normal so the palm and cuff
+   // stay clear of the concave part of the barrel even near the apex.
+   const aim=V(.38+.075*(1-reach)+.19*slope,.543+.12*s.handY+.096*rhythm,-1).normalize()
+   const across=V(slope+.45,1,-.065+.048*rhythm)
+   across.addScaledVector(aim,-aim.dot(across)).normalize()
+   const back=aim.clone().negate(),normal=back.clone().cross(across)
+   const extend=clamp(reach/.48)
+   const stretch=extend*(.55+.45*extend*(3-2*extend))
+   const guide=V(hit.x-.012,hit.y,hit.z).addScaledVector(back,.145)
+   const rail=board.localToWorld(V(.286,.043,-.084))
+   const pinch=board.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(.008,1.472,-.163,'ZYX')))
+   const settle=V()
+   if(grip>0){
+     // Lower the chest before the fingers close. Keep the palm in deck
+     // space and take up the reach with the trunk, not a telescoping arm.
+     const draw=V(0,0,.048).applyQuaternion(pinch).add(rail).sub(shoulders[1])
+     const deficit=Math.max(0,draw.length()-.531)
+     draw.setLength(deficit*smooth(.04,.98,grip))
+     top.addScaledVector(draw,.515)
+     settle.copy(draw).multiplyScalar(-.162)
+     shoulders[0].addScaledVector(draw,.30)
+     shoulders[1].add(draw)
+   }else if(stretch>0){
+     // When the wall recedes, reach with the scapula, then transfer the
+     // chest. Anticipate contact while the hand is still opening.
+     const draw=guide.clone().addScaledVector(back,.048).sub(shoulders[1])
+     const delta=draw.length()-.574
+     draw.setLength(.5*(delta+Math.hypot(delta,.035))*smooth(.01,.58,reach))
+     top.addScaledVector(draw,.69)
+     settle.copy(draw).multiplyScalar(-.21)
+     shoulders[0].addScaledVector(draw,.48)
+     shoulders[1].add(draw)
+   }
+   const face=top.clone().add(settle).add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
+   // Eyes lead the board on turn entry and pick up the landing before
+   // the shoulders unwind. Keep the horizon steadier than the rail.
+   const spot=spin*smooth(.6,-1.6,s.up)
+   const gaze=-.11-.093*Math.sin(s.t*2.45+s.swing)-.61*s.turn-.17*swing-.052*rhythm-.28*catchUp+.47*spot+.07*drive
+   head.position.copy(face)
+   head.rotation.set(-.058+.052*Math.sin(3.72*s.t)-.089*low-.19*load-.31*spin-.18*grip+.066*pump,
+     gaze,-.16*lean-.084*catchUp-.05*transfer,'YXZ')
+   // Close the lids against the spray. A short blink has a quicker
+   // closing than opening phase, independent of the rendering frame rate.
+   const blink=(s.t+.81+.19*Math.sin(1.8*s.t))%4.37
+   const close=smooth(0,.052,blink)*(1-smooth(.073,.19,blink))
+   portraitMesh.morphTargetInfluences[0]=Math.max(close,.16*load)
+   locks.morphTargetInfluences[0]=.23+.22*Math.sin(s.t*6.2)+.14*Math.sin(s.d*1.54)+.37*spin-.96*s.heave+.31*load
+   locks.morphTargetInfluences[1]=.71*catchUp-.56*lean+.25*rhythm
    locks.rotation.set(.06*s.heave+.032*spin+.026*load,.027*drive,.031*lean)
-   neck(top,face)
    body.visible=tether.visible=!pov
    const fall=state.origin?tumble(state,swimmer,hip,face):null
    if(fall){
      fall.toDeck=poseMatrix(state).invert().multiply(swimmer.matrixWorld)
      deckContact.value.y*=1-fall.release
      head.rotation.x-=.32*fall.brace-.55*fall.drag
+     portraitMesh.morphTargetInfluences[0]=Math.max(close,fall.brace*(1-fall.rise))
    }
-   const hit=contact(s)
+   const nape=face.clone().add(V(0,-.032,.014).applyQuaternion(head.quaternion))
+   neck(top,nape)
    for(let i=0;i<2;i++){
      const sign=i*2-1,leg=legs[i],arm=arms[i]
      leg.foot.visible=!pov
@@ -346,48 +412,37 @@ export function rider(scene){
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
      leg.band(mix(ankle,knee,-.044),mix(ankle,knee,.14))
-     const shoulder=top.clone().add(V(.174*Math.cos(heading)*sign,-.06+.156*tilt*sign,.174*Math.sin(heading)*sign))
+     const shoulder=shoulders[i]
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
      const sweep=Math.sin(.74*s.d+.8)*.028
+     const recover=Math.sin(s.d*.38+.41)*.079*(1-low)*(1-grip)
      const rest=shoulder.clone().add(i?
        V(.316+.079*lean+.064*drive,-.35-.097*lean+.041*rhythm+.216*spin+.173*catchUp-.046*pump,.24-.12*low+.16*shift+.079*transfer):
-       V(-.381+.043*lean-.028*swing,-.221-.123*low+.402*shift-.089*spin+sweep-.145*catchUp+.074*pump,-.293-.079*shift+.088*swing-.078*drive))
+       V(-.381+.043*lean-.028*swing,-.198-.123*low+.402*shift-.089*spin+sweep+recover-.145*catchUp+.074*pump,-.293-.079*shift+.088*swing-.078*drive-.64*recover))
      if(i&&guard>0){
        const tuck=shoulder.clone().add(V(.014,-.24+.045*low,.508-.091*low))
        rest.lerp(tuck,guard)
      }
-     const w=shape(s.t,hit.z)
-     const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
-     // Tip stays at contact. Aim into the local normal so the palm and cuff
-     // stay clear of the concave part of the barrel even near the apex.
-     const aim=V(.38+.075*(1-reach)+.19*slope,.543+.12*s.handY+.096*rhythm,-1).normalize()
-     const across=V(slope+.45,1,-.065+.048*rhythm)
-     across.addScaledVector(aim,-aim.dot(across)).normalize()
-     const back=aim.clone().negate(),normal=back.clone().cross(across)
-     const extend=clamp(reach/.48)
-     const stretch=extend*(.55+.45*extend*(3-2*extend))
-     const guide=V(hit.x-.012,hit.y,hit.z).addScaledVector(back,.145)
      let palm=i?mix(rest,guide,stretch):rest
      const hand=arm.hand.group
-     const rot=new T.Quaternion().setFromEuler(new T.Euler(-.33+.14*lean,i?-1.83+low*.71:.64-.35*lean,i?-.36:.32))
+     const rot=new T.Quaternion().setFromEuler(new T.Euler(-.33+.14*lean,i?-1.83+low*.71:.64-.35*lean,i?-.36:.41+.16*rhythm-.28*grip))
      if(i&&guard>0)rot.slerp(new T.Quaternion().setFromEuler(new T.Euler(.16,-3.055,-.41)),guard)
      if(i)rot.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,normal,back)),stretch)
      hand.quaternion.copy(rot)
-     arm.hand.flex((i?.523:.695)-.36*stretch+.081*rhythm,stretch+.26*spin,0,s.t*4.8+sign)
+     arm.hand.flex((i?.523:.642)-.36*stretch+.081*rhythm+(i?0:.14*shift-.13*pump+1.05*recover),stretch+.26*spin,0,s.t*4.8+sign)
      if(pov){
        // The head camera is set back to show the nose. Keep both forearms below the sight line.
        const loose=V(x+.43+.09*portrait,base+.14+.031*lean,.15)
        if(i)palm=mix(loose,guide,stretch)
        else {
          palm.set(x-.775+.09*lean-.089*low,face.y-.484+.093*lean+.035*rhythm-.15*spin+.051*pump-.072*catchUp,-.363+.079*shift+.026*s.trim)
-         hand.rotation.set(-.006+.091*rhythm+.142*lean,-.514-.126*lean,-.755+.14*lean-.133*pump)
+         hand.rotation.set(-.006+.091*rhythm+.142*lean-.73*recover,-.514-.126*lean-.064*rhythm,-.755+.14*lean-.133*pump+1.33*recover)
        }
      }
      if(grip>0){
        if(i){
          // The palm locks to the rail in board space, including pitch, roll and yaw.
-         palm.lerp(board.localToWorld(V(.286,.043,-.084)),grip)
-         const pinch=board.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(.008,1.472,-.163,'ZYX')))
+         palm.lerp(rail,grip)
          hand.quaternion.slerp(pinch,grip)
          arm.hand.flex(.25-.15*grip,.15*(1-grip),grip)
        }else if(!pov){
@@ -396,22 +451,21 @@ export function rider(scene){
      }
      if(fall)brace(fall,pov,i,portrait,shoulder,palm,arm.hand)
      const wrist=palm.clone().add(V(0,0,.048).applyQuaternion(hand.quaternion))
+     // The right elbow moves out over the rail to keep the wrist from
+     // folding back on itself. The free arm stays slightly bent.
+     const poleArm=i?V(-.19*guard,-.64+.3*guard,1+.42*swing):V(-.31,-.56,.93)
+     if(i&&grip>0)poleArm.lerp(V(1,.06,.25).applyQuaternion(board.quaternion),smooth(0,.86,grip))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
-       hinge(shoulder,wrist,V((.09+.47*grip)*sign,-.44+.24*grip,.99+.44*swing),.315,.29)
+       hinge(shoulder,wrist,poleArm,.315,.29)
      if(pov&&i&&stretch>0)elbow.lerp(V(Math.min(1.447,x+.66-.09*portrait),base+.529,.244+.22*portrait),stretch)
      if(pov&&i&&grip>0)elbow.lerp(V(x+.601-.064*portrait,base+.236+.024*spin,.099+.18*portrait),grip)
-     if(!pov&&i){
-       elbow.x-=.088*guard*(1-stretch)
-       // When water pressure pulls on the hand, lift the elbow away from the rail.
-       elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
-     }
      // Keep the relaxed wrist in the forearm line. Blend out before
      // solving either fingertip contact or a grab on the rail.
      const free=pov?0:(1-grip)*(i?1-stretch:1)
      if(free>.001){
        const direction=V(0,0,-1).applyQuaternion(hand.quaternion)
        const follow=palm.clone().sub(elbow).normalize()
-       follow.y-=.18
+       follow.y-=.047+.097*low+.063*rhythm-.08*grip
        const target=direction.clone().lerp(follow.normalize(),.77*free).normalize()
        hand.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(direction,target))
        wrist.set(0,0,.048).applyQuaternion(hand.quaternion).add(palm)
@@ -427,11 +481,24 @@ export function rider(scene){
        socketView.lerp(swimmer.worldToLocal(target),fall.brace)
        elbow.lerp(mix(socketView,wrist,.58).add(V(.064*sign,-.073,0)),fall.brace)
      }
+     // Resolve the small change in wrist location after relaxing the hand.
+     if(!pov){
+       if(!grip&&!s.touch){
+         const delta=wrist.clone().sub(shoulder)
+         const over=delta.length()-.591
+         if(over>0){
+           delta.setLength(over)
+           wrist.sub(delta);palm.sub(delta)
+         }
+       }
+       poleArm.copy(elbow).sub(shoulder)
+       elbow.copy(hinge(shoulder,wrist,poleArm,.315,.29))
+     }
      arm.pose(socketView,elbow,wrist)
      hand.position.copy(palm)
      if(i&&s.touch)arm.hand.graze(s,trace)
    }
-   if(!pov)trunk(hip,top,pelvis,heading,tilt,low,legs)
+   if(!pov)trunk(hip,top,pelvis,heading,tilt,low,legs,shoulders,nape)
    if(fall){
      // Keep the soles with the ankles as the unweighted board springs free.
      const world=swimmer.matrixWorld.clone().multiply(board.matrixWorld)
