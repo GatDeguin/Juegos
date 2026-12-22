@@ -4,6 +4,20 @@ La [propuesta original](../../propuestas/desnivel/Prompt.md) conserva la direcci
 
 La bicicleta, el ciclista, el circuito, las casas, los puentes y el tranvía son geometría 3D construida en `city.js` y `bike.js`. La madera, las tejas, los indicadores y el reloj se dibujan en Canvas. La interfaz y las cifras de la carrera se generan con HTML y CSS. Three.js renderiza la partida y la repetición.
 
+## Dirección y mandos
+
+La potencia, las abrazaderas, la corona y los reguladores se editan en `arte/desnivel/potencia.blend`. Las cotas, materiales y puntos de unión están en `arte/desnivel/potencia.json`. Para volver a generar `src/desnivel/potencia.bin`, ejecutar desde la raíz del proyecto con Blender 5.3.
+
+```sh
+blender -b arte/desnivel/potencia.blend --python-exit-code 1 -P tools/desnivel-potencia.py
+node tools/desnivel.mjs
+node tools/test-desnivel-manubrio.mjs
+```
+
+`hardware.js` lee la malla compacta y los acabados por vértice. El exportador convierte las coordenadas de Blender a los ejes de Three.js y hornea la oclusión de las ranuras. El origen está en el centro del manubrio. La dirección gira en torno al eje de la tapa, a 54 mm del origen.
+
+`controls.js` genera el perfil variable del manubrio, la fibra de carbono, los frenos y los latiguillos. `gloves.js` define la forma y la textura del guante. Las manijas y los índices se mueven con la presión del freno en `bike.js`. Para grabar el montaje sin interfaz en primera persona, usar `node tools/desnivel-clip.mjs --pov --1080`.
+
 ## Luz y materiales de Praga
 
 La luz de entorno usa [Belfast Sunset Pure Sky](https://polyhaven.com/a/belfast_sunset_puresky) de Poly Haven, bajo CC0. El empaquetador de Desnivel incluye la copia de `docs/tenis/belfast_sunset_puresky_1k.hdr` dentro de los dos HTML. El horizonte visible sigue siendo `sky.webp`. No hay consultas remotas durante la carrera.

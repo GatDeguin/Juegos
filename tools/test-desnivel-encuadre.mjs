@@ -15,7 +15,7 @@ view.engine.render=(scene,cam)=>{
   if(!cam.isPerspectiveCamera)return
   camera=cam
   if(!helmet)scene.traverse(o=>{
-    if(o.geometry?.attributes.finish&&o.parent.parent?.parent)helmet=o
+    if(o.name==='casco'&&o.parent.parent?.parent)helmet=o
     if(o.material?.userData?.foliage)tree=o
   })
 }

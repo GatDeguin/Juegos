@@ -8,7 +8,9 @@ import {brace,ease,graze} from './fall.mjs'
 import {riderPose,wheelAngle} from './rider.mjs'
 import posture from './postura.json'
 import {sleeve as jerseyArm} from './sleeve.js'
-import {makeHelmet} from './helmet.js'
+import {makeHelmet,makeSteering} from './hardware.js'
+import {controls,forkFinish} from './controls.js'
+import {dorsal,fabric} from './gloves.js'
 import {sunDirection} from './lighting.js'
 import {tyreSpray} from './spray.js'
 import shutter from './obturador.json'
@@ -44,9 +46,6 @@ function tube(g,c,r,a,b,end=r,n=12){
   const o=obj(g,new T.CylinderGeometry(end,r,1,n),c)
   setBone(o,V(...a),V(...b))
   return o
-}
-function cable(g,points,r=.005){
-  obj(g,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(p=>V(...p))),24,r,6,false),black)
 }
 function batch(g){
   const byColor=new Map()
@@ -114,77 +113,27 @@ function handle(g,person){
   const h=group(g);h.position.set(0,1.02,-.435)
   const brakes=[]
   h.userData.gloves=[]
-  const twill=paint(512,128,(c,w,h)=>{
-    c.fillStyle='#363638';c.fillRect(0,0,w,h)
-    for(let i=-h;i<w;i+=5){
-      c.strokeStyle='#191b1f';c.lineWidth=2
-      c.beginPath();c.moveTo(i,0);c.lineTo(i+h,h);c.stroke()
-    }
-    c.font='italic 900 46px Race,Impact';c.fillStyle='#b0afa4';c.textAlign='center';c.fillText('DN  /  17',256,80,223)
-    for(const y of [5,121]){c.fillStyle='#d1c3a1';c.fillRect(0,y,w,2)}
-  })
-  const strap=new T.MeshStandardMaterial({map:twill,roughness:.71,metalness:.05})
-  const carbonMap=paint(512,128,(c,w,h)=>{
-    c.fillStyle='#25252b';c.fillRect(0,0,w,h)
-    for(let i=0;i<w;i+=4)for(let j=0;j<h;j+=4){
-      c.fillStyle=((i+j)%16)<8?'#48494b':'#2f3034'
-      c.fillRect(i,j,3,4)
-    }
-    for(const x of [98,410]){
-      c.fillStyle='#c2b79e';c.fillRect(x,0,2,h)
-      for(let j=0;j<h;j+=8)c.fillRect(x+3,j,j%32?4:9,1)
-    }
-  })
-  const composite=new T.MeshStandardMaterial({map:carbonMap,bumpMap:carbonMap,bumpScale:.0003,metalness:.26,roughness:.38})
-
-  tube(h,composite,.023,[-.44,0,0],[.44,0,0],.023,24)
-  tube(h,carbon,.043,[0,0,.08],[0,0,-.041],.036,32)
-  tube(h,black,.036,[0,0,.08],[0,0,.083],.035,32)
-  for(const side of [-1,1]){
-    tube(h,chrome,.004,[.021*side,0,.082],[.021*side,0,.085],.004,6)
-    tube(h,black,.002,[.021*side,0,.085],[.021*side,0,.086],.002,6)
-    tube(h,0xc3b6a0,.0016,[0,-.006,.084],[.01*side,.006,.084])
-  }
-  tube(h,carbon,.037,[0,-.05,.04],[0,.038,.04])
-  tube(h,chrome,.015,[0,.038,.04],[0,.042,.04])
-  tube(h,black,.009,[0,.042,.04],[0,.043,.04])
-  for(const [r,y,c] of [[.036,.038,0x525150],[.031,.04,0x1d2125],[.018,.041,0xa5a299]]){
-    obj(h,new T.TorusGeometry(r,.0017,6,48),c,0,y,.04).rotation.x=pi/2
-  }
-  tube(h,chrome,.007,[0,.043,.04],[0,.047,.04],.007,6)
-  tube(h,black,.004,[0,.047,.04],[0,.048,.04],.004,6)
-  for(const side of [-1,1]){
-    const a=side
-    for(const x of [.03,.15,.255,.295,.32,.446]){
-      const r=x<.05?.032:.026
-      tube(h,x===.255||x===.446?gold:carbon,r,[a*(x-.005),0,0],[a*(x+.005),0,0])
-    }
-    cube(h,carbon,a*.268,-.004,-.032,.05,.046,.098)
-    tube(h,chrome,.009,[a*.268,.016,-.055],[a*.268,.022,-.055])
+  const leather=fabric(paint)
+  const {levers,update}=controls(h,{paint,obj,tube,blob,batch,group})
+  h.add(makeSteering())
+  for(const a of [-1,1]){
     const palm=group(person),skin=group(palm)
     skin.position.set(-a*.41,-.03,-.103)
     h.userData.gloves.push(palm)
-    const blade=group(h),finger=group(skin)
-    blade.position.set(a*.268,.004,-.055)
+    const blade=levers[a<0?0:1],finger=group(skin),distal=group(finger)
     finger.position.set(a*.34,.043,-.013)
-    brakes.push({a,blade,finger})
-    tube(blade,chrome,.008,[0,0,0],[a*.036,-.018,-.03],.006)
-    tube(blade,0x505155,.008,[a*.036,-.018,-.03],[a*.115,-.026,-.029],.006)
-    tube(blade,black,.007,[a*.115,-.026,-.029],[a*.13,-.027,-.04])
-    blob(blade,chrome,a*.13,-.027,-.04,.008,.007,.007)
-    batch(blade)
-    cable(h,[[a*.257,0,-.063],[a*.14,.024,-.121],[-a*.06,.013,-.103],[-a*.11,-.158,-.09],[a*.06,-.39,-.12]],.0039)
-    tube(h,black,.028,[a*.32,0,0],[a*.444,0,0])
-    for(let j=0;j<6;j++)tube(h,0x464955,.024,[a*(.089+j*.01),0,0],[a*(.092+j*.01),0,0])
-    const bolt=.021*a
-    tube(h,chrome,.007,[bolt,.035,.036],[bolt,.046,.036],.007,6)
-    tube(h,black,.0035,[bolt,.046,.036],[bolt,.047,.036],.0035,6)
-    blob(skin,glove,a*.386,.016,.024,.061,.041,.052)
-    tube(finger,glove,.015,[0,.007,.037],[0,-.007,-.06],.013)
-    blob(finger,0x44444b,0,-.006,-.058,.014,.015,.016)
-    tube(finger,black,.013,[0,-.007,-.06],[0,-.053,-.08],.012)
-    tube(finger,glove,.012,[0,-.053,-.08],[0,-.078,-.064],.011)
-    blob(finger,0x424448,0,.013,.008,.014,.008,.028)
+    distal.position.set(0,-.022,-.058)
+    brakes.push({a,blade,finger,distal})
+    obj(skin,dorsal(a),leather)
+    blob(skin,glove,a*.417,.027,.119,.053,.047,.04)
+    tube(finger,glove,.015,[0,.007,.037],distal.position.toArray(),.013)
+    blob(finger,0x373b44,0,-.021,-.057,.014,.014,.015)
+    const phalanx=new T.CatmullRomCurve3([V(0,0,0),V(0,-.014,-.023),
+      V(0,-.031,-.031),V(0,-.049,-.025),V(0,-.061,-.009)])
+    obj(distal,new T.TubeGeometry(phalanx,15,.012,14,false),glove)
+    blob(distal,glove,0,-.061,-.009,.011,.011,.011)
+    batch(distal)
+    blob(finger,0x424448,0,.011,.008,.014,.008,.028).rotation.x=-.28
     for(const z of [.003,.011])cube(finger,red,0,.021,z,.018,.002,.003)
     batch(finger)
     for(let j=1;j<4;j++){
@@ -197,41 +146,25 @@ function handle(g,person){
       blob(skin,0x28282d,x,y-.006,-reach*.67,.012,.01,.013)
       tube(skin,black,.0125,joint,tip,.011)
       blob(skin,0x3e4047,...joint,.012,.013,.013)
-      tube(skin,glove,.011,tip,[x,-.021,j===0?-.049:-.018],.009)
-      const patch=cube(skin,0x363941,x,y+.011,.006,.021,.007,.025)
-      patch.rotation.x=-.21
-      for(const mark of [.003,.011])cube(skin,j===0?red:0x949187,x,y+.014+mark*.23,mark,.014,.002,.002)
+      tube(skin,glove,.011,tip,[x,-.025,-.02],.009)
+      for(const mark of [.003,.011])cube(skin,0x92918b,x,y+.014+mark*.22,mark,.014,.002,.002)
     }
-    blob(skin,black,a*.337,-.017,.028,.029,.03,.047)
-    tube(skin,strap,.058,[a*.391,.02,.05],[a*.408,.031,.12],.061,28)
-    for(let i=0;i<3;i++)cube(skin,0xd3c4ac,a*(.386+i*.013),.084,.077,.006,.006,.024)
-    for(let i=0;i<3;i++)tube(skin,0x2b2b2e,.061,[a*.404,.03,.096+i*.008],[a*.404,.03,.099+i*.008],.061,24)
-    for(let i=0;i<4;i++){
-      const x=a*(.415+i*.006)
-      cube(skin,i===0?red:0xbdb6aa,x,.08-.001*i,.065,.003,.003,.016).rotation.x=.16
-    }
+    // Pulgar en oposición, doblado bajo el puño.
+    tube(skin,glove,.021,[a*.358,.016,.058],[a*.329,-.004,.026],.018,18)
+    blob(skin,glove,a*.33,-.011,.023,.019,.02,.021)
+    tube(skin,black,.017,[a*.33,-.009,.023],[a*.331,-.031,-.007],.014,18)
+    blob(skin,glove,a*.331,-.031,-.007,.014,.014,.014)
     batch(skin)
   }
-  // Estriado antideslizante, tornillería y la serigrafía de la potencia.
-  for(const a of [-1,1]){
-    for(let i=0;i<7;i++){
-      const x=(.179+.009*i)*a
-      tube(h,0x41434a,.0236,[x,0,0],[x+a*.001,0,0],.0236,20)
-    }
-    for(const z of [-.015,.014]){
-      tube(h,chrome,.0051,[a*.026,.027,z],[a*.026,.035,z],.0051,12)
-      tube(h,black,.0028,[a*.026,.035,z],[a*.026,.036,z],.0028,6)
-    }
-    tube(h,chrome,.0018,[a*.057,0,-.023],[a*.057,.023,0])
-    tube(h,0x888888,.0028,[a*.009,.045,.033],[0,.045,.046])
-  }
+  h.userData.flex=update
   h.userData.pull=pressure=>{
-    for(const {a,blade,finger} of brakes){
+    for(const {a,blade,finger,distal} of brakes){
       blade.rotation.y=-a*.245*pressure
-      finger.rotation.x=-.237*pressure
+      finger.rotation.x=-.168*pressure
+      distal.rotation.x=-.151*pressure
     }
   }
-  batch(h);return h
+  return h
 }
 export function makeBike(scene,footprint){
   const weave=paint(256,256,(c,w)=>{
@@ -264,20 +197,15 @@ export function makeBike(scene,footprint){
   for(const [a,b,r,c] of [
     [[0,.34,.1],[0,.84,-.395],.052,black],
     [[0,.85,-.395],[0,.69,.19],.035,carbon],[[0,.34,.1],[0,.813,.221],.031,black],
-    [[0,.64,.19],[0,.44,-.048],.04,gold],[[0,.77,-.42],[0,1,-.39],.049,carbon],
-    [[-.103,.945,-.42],[.103,.945,-.42],.032,black],
-    [[-.103,.78,-.476],[.103,.78,-.476],.032,black],
+    [[0,.64,.19],[0,.44,-.048],.04,gold],
+    [[-.103,.78,-.476],[.103,.78,-.476],.032,0x424955],
     [[-.15,.35,.1],[.15,.35,.1],.025,black]
   ])tube(frame,c,r,a,b)
-  const links=[]
-  const link=(color,r)=>tube(root,color,r,[0,0,0],[0,1,0],r,12)
+  const links=[],hardcoat=forkFinish(frame,paint,tube)
+  const link=(color,r,n=12)=>tube(root,color,r,[0,0,0],[0,1,0],r,n)
   for(const a of [-1,1]){
-    links.push({a,seat:link(black,.023),stay:link(carbon,.021),stanchion:link(gold,.028),
+    links.push({a,seat:link(black,.023),stay:link(carbon,.021),stanchion:link(hardcoat,.022,32),
       slider:link(carbon,.036),seal:link(black,.041),chain:link(0x817569,.0045)})
-    const ax=a*.086
-    tube(frame,0x126998,.022,[ax,.972,-.407],[ax,.991,-.402],.022,28)
-    tube(frame,chrome,.013,[ax,.991,-.402],[ax,.994,-.401],.013,24)
-    tube(frame,black,.007,[ax,.994,-.401],[ax,.996,-.40],.007,6)
   }
   blob(frame,black,0,.815,.21,.087,.025,.138)
   for(const [x,y,z,r,t] of [[.09,.35,.1,.079,.006],[.09,.35,.1,.057,.006],[.09,.35,.1,.081,.003]]){
@@ -305,18 +233,18 @@ export function makeBike(scene,footprint){
       c.fillStyle='#151419';c.fillRect(0,y,w,5)
       c.fillStyle='#b8aa98';for(let x=0;x<w;x+=11)c.fillRect(x,y,7,2)
     }
-    for(let x=0;x<w;x+=128){
+    for(let x=0;x<w;x+=256){
       c.fillStyle='#17161b';c.fillRect(x+13,34,89,52)
       c.fillStyle='#e0dace';c.font='italic 900 36px Race,Impact'
       c.fillText('DN',x+29,74,48);c.fillStyle='#f5481a';c.fillRect(x+79,47,7,26)
     }
   })
-  const knit=new T.MeshStandardMaterial({map:cuffMap,bumpMap:cuffMap,bumpScale:.002,roughness:.87})
+  const knit=new T.MeshStandardMaterial({map:cuffMap,bumpMap:cuffMap,bumpScale:.00055,roughness:.87})
   const limbs=[]
   for(const a of [-1,1]){
     function limb(parent,c,r,end){return tube(parent,c,r,[0,0,0],[0,1,0],end,18)}
     limbs.push({a,upper:obj(person,jerseyArm(),kit.fabric),lower:obj(person,kit.sleeve(.08,.062),kit.fabric),
-      cuff:obj(person,kit.sleeve(.069,.064),knit),band:limb(person,0xffeedb,.072,.071),
+      cuff:obj(person,kit.sleeve(.065,.062,true),knit),band:limb(person,0xffeedb,.068,.067),
       thigh:obj(body,kit.shorts,pants),
       shin:obj(body,kit.calf,kit.guards),knee:blob(body,black,0,0,0,.096,.102,.102),
       shoe:group(body),sole:cube(body,0x635448,0,0,0,.139,.034,.264),
@@ -452,14 +380,18 @@ export function makeBike(scene,footprint){
     // la horquilla, la rueda libre en el aire la deja extenderse.
     const dive=r.air?0:r.brake*clamp(r.v/11)
     const release=clamp(r.shock-1.75*r.impact)*.052
-    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-.034*dive+release-(pov?.081+.089*manual:0)
+    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-.034*dive+release-(pov?.016+.076*manual:0)
     // La horquilla filtra el golpe de los escalones antes de llegar a los puños.
     if(fit&&!fall&&stairs(r.s)){
       root.position.y+=(r.y+.074-fit.y)*.78
       root.rotation.x+=(pitch-fit.pitch)*.81
     }
-    frame.position.z=pov?.108+.044*manual:0
-    bar.scale.set(1,pov?.84:1,pov?.86:1)
+    frame.position.z=pov?.086+.044*manual:0
+    bar.rotation.set(0,-r.steer*(pov?.16:.27)+graze(r)*.31+(fall?fall.side*.47*fall.release:0),-r.steer*.08,'YXZ')
+    // Mantener el eje de dirección y los extremos de la corona en la
+    // misma referencia al girar, incluso con la suspensión comprimida.
+    bar.position.set(0,1.02,-.381).sub(V(0,0,.054).applyQuaternion(bar.quaternion))
+    bar.userData.pull(r.brake*(fall?1-fall.release:1))
     front.rotation.x=back.rotation.x=wheelAngle(r.s)-(fall?.spin||0)
     spin.value=r.v*.001*shutter.ms/.37*27/(2*pi)*(fall?1-fall.land:1)
     person.position.copy(root.position)
@@ -474,19 +406,19 @@ export function makeBike(scene,footprint){
     const hub=(x,w)=>V(x,.37,w.position.z).applyQuaternion(relative).add(delta)
     const node=(x,y,z)=>V(x,y,z).add(frame.position)
     for(const {a,seat,stay,stanchion,slider,seal,chain} of links){
-      const rear=hub(a*.075,back),lower=hub(a*.086,front),top=node(a*.086,.975,-.407)
+      const rear=hub(a*.075,back),lower=hub(a*.086,front)
+      const top=V(a*.086,-.084,.028).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
       setBone(seat,rear,node(a*.039,.61,.19))
       setBone(stay,rear,node(a*.036,.34,.1))
       setBone(stanchion,lower,top)
       const cap=lower.clone().lerp(top,Math.min(.84,.294/lower.distanceTo(top)))
+      if(a<0)bar.userData.flex(r,fall?.release??0,cap.clone().sub(frame.position))
       setBone(slider,lower,cap)
       setBone(seal,cap,cap.clone().lerp(top,.055))
       const cog=hub(.084,back)
       cog.y+=a*.075
       setBone(chain,cog,node(.09,.35+a*.08,.1))
     }
-    bar.rotation.set(0,-r.steer*(pov?.16:.27)+graze(r)*.31+(fall?fall.side*.47*fall.release:0),-r.steer*.08,'YXZ')
-    bar.userData.pull(r.brake*(fall?1-fall.release:1))
     const pose=riderPose(r,whip,frame.position,posture)
     if(fall)brace(pose,fall)
     const {hip,spine,limbs:joints}=pose
@@ -498,8 +430,8 @@ export function makeBike(scene,footprint){
     for(const {a,upper,lower,cuff,band,knee,thigh,shin,shoe,sole,pedal,crank,guard,boot} of limbs){
       const joint=joints[a<0?0:1]
       const palm=bar.userData.gloves[a<0?0:1]
-      const hand=V(.41*a,.03,.103).multiply(bar.scale).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
-      palm.quaternion.copy(bar.quaternion);palm.scale.copy(bar.scale)
+      const hand=V(.41*a,.03,.103).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
+      palm.quaternion.copy(bar.quaternion)
       const elbow=pov?V((.92+.09*r.shock)*a,.845-.07*r.shock,.29):joint.elbow
       if(fall){
         if(pov)elbow.lerp(joint.elbow,fall.release)
@@ -511,9 +443,9 @@ export function makeBike(scene,footprint){
       // entre los hombros. Mostrar la manga completa al liberar el brazo.
       lower.visible=pov&&(!fall||fall.t<.17)
       upper.visible=!lower.visible
-      if(lower.visible)setBone(lower,elbow,hand)
-      if(upper.visible||!upper.geometry.attributes.normal)upper.geometry.bend(joint.shoulder,elbow,hand,a)
       const sleeve=t=>hand.clone().lerp(elbow,t)
+      if(lower.visible)setBone(lower,elbow,sleeve(.078))
+      if(upper.visible||!upper.geometry.attributes.normal)upper.geometry.bend(joint.shoulder,elbow,hand,a)
       setBone(cuff,sleeve(.116),hand);setBone(band,sleeve(.154),sleeve(.137))
       const angle=r.crank
       pedal.position.copy(joint.pedal)

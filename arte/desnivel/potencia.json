@@ -1,0 +1,121 @@
+{
+  "name": "Desnivel DN17 · potencia y corona",
+  "version": "1.1 · clearance at bar and adjustment axes",
+  "axis": "Z",
+  "root": "Direccion",
+  "origin_height": 0,
+  "units": "m",
+  "tolerance": 0.001,
+  "conventions": {
+    "space": "X lateral, Y hacia rueda delantera, Z arriba. El piloto mira desde (0,-.48,.43) al origen. Web (x,z,-y). La parte visible es ARRIBA y ATRAS (-Y). Mallas estáticas, caras visibles con bisel real, material.diffuse_color lineal, roughness y metallic. Sin texturas, sin objetos de texto vivos.",
+    "finish": "Graphite satin anodized alloy #262d38, machined steel #aeb2b7, highlights champagne #e6a644, rubber #10121a, vermilion #f04016. Edges catch warm sunset, cool ambient."
+  },
+  "bounds": {
+    "min": [
+      -0.12,
+      -0.095,
+      -0.091
+    ],
+    "max": [
+      0.12,
+      0.04,
+      0.05
+    ]
+  },
+  "stations": {
+    "barY": 0,
+    "barZ": 0,
+    "headY": -0.054,
+    "capZ": 0.032,
+    "crownZ": -0.052
+  },
+  "parts": {
+    "10_stem": {
+      "what": "One short DH machined stem, skeletonized, stem faceplate, recessed hex screws and steerer cap",
+      "envelope": {
+        "min": [
+          -0.049,
+          -0.091,
+          -0.042
+        ],
+        "max": [
+          0.049,
+          0.039,
+          0.048
+        ]
+      },
+      "attaches_to": [
+        "20_crown"
+      ],
+      "budget": 10500,
+      "items": [
+        {
+          "id": "clamps",
+          "spec": "Two separated split collars along X, center x= ±.030, width .021, outside radius .027, inside .020. Split along z=0. Bar passes through. 4 vertical socket-head stainless fasteners visible from above at x= ±.030, y=±.026, pads to .034 in Y; head r=.0058, recessed hex, z top .023-.029. Bevel lip. Keep central 39 mm open to show carbon. All four fastener pads must leave clearance r=.0202 about X through y=z=0 (e.g. start pads at ±.0203)."
+        },
+        {
+          "id": "bridge",
+          "spec": "Two CNC flanks from collars at (±.030,-.021,-.010) to post sides (±.022,-.054,-.008), half-width .009, height .028. Precision bevels .0015. Designed pad overlap to attach. Cross relief sculpted, hollow or recessed."
+        },
+        {
+          "id": "steerer",
+          "spec": "Short round post at x0 y=-.054, outer r=.028, z=-.039 to +.021. Fill core. Seat on crown. Stem cap annular stepped profile radius .026 down to .009, z=.021 to .032, central titanium socket r=.008, leading edge slight gold chamfer, black hex insert. Add small fine raised geometric DN chevron, indexing or off-white witness mark. No letter textures. Support central screw on solid floor at z=.024, head to .032."
+        }
+      ]
+    },
+    "20_crown": {
+      "what": "Sculpted fork upper triple clamp, two real ridged adjustment dials with witness marks and two outer stanchion sleeves",
+      "envelope": {
+        "min": [
+          -0.119,
+          -0.085,
+          -0.09
+        ],
+        "max": [
+          0.119,
+          0.009,
+          0.006
+        ]
+      },
+      "attaches_to": [
+        "10_stem"
+      ],
+      "budget": 13600,
+      "items": [
+        {
+          "id": "plate",
+          "spec": "CNC dark graphite one bridge, top z=-.039, bottom=-.065. Steerer seat x=0 y=-.054 outer radius .029, arms to both ±.086 y=-.028 centerline 32mm wide, beveled .002, relief ribs or recesses. Outer sockets body r=.029. Connect solids intentionally. Bore through each outer housing r=.022 for sleeves, avoid coincident faces."
+        },
+        {
+          "id": "sleeves",
+          "spec": "At x=±.086, y=-.028, hard anodized gold stanchion r=.022 through bridge z=-.088 to -.032, shoulders .026, rubber seal. Stanchion ends continue via runtime fork."
+        },
+        {
+          "id": "dials",
+          "spec": "Two distinct top adjusters, concentric at sockets. Base ring r=.025, exposed brushed alloy hex socket/bushing trim z=-.032 to -.024. Circular fine white tick scale on dark annulus, 14-22 ticks. Knurled metallic blue #1877c9 left, warm red #ed4216 right r=.018, z=-.023 to -.006. Machined lobes/ridges around outside, silver socket head with recessed dark center r=.006 extends to -.003, alignment dot or contrasting line. Top face finely beveled. Intentional overlaps only. Tie each dial to bushing via r=.012 shaft z=-.025..-.022."
+        }
+      ]
+    }
+  },
+  "interfaces": {
+    "bar": "Runtime carbon r=.020 at x ±.046, through X. No bar mesh in Blender.",
+    "post": "Post and yoke seat touch at z=-.039 on headY. Collar backs at z>=-.027. Single rigid unit in game. Runtime head tube continues below seat.",
+    "fork": "Game stanchions continue below z=-.088 with radius .022. Dial nearest x=.061. Brake bodies beyond ±.225 built in game."
+  },
+  "views": {
+    "rider": {
+      "dir": [
+        0,
+        -1,
+        0.92
+      ],
+      "ortho": false,
+      "zoom": 1,
+      "focus": [
+        0,
+        -0.025,
+        -0.023
+      ]
+    }
+  }
+}

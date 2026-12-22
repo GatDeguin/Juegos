@@ -1,9 +1,12 @@
 import * as T from 'three'
-import bytes from './casco.bin'
+import helmet from './casco.bin'
+import steering from './potencia.bin'
 
 // Una sola llamada de dibujo. Conservar por vértice los acabados de cada
 // sección de Blender, también en el paquete sin conexión.
-export function makeHelmet(){
+export const makeHelmet=()=>hardware(helmet,'casco',1.15)
+export const makeSteering=()=>hardware(steering,'potencia',1.92)
+function hardware(bytes,name,envMapIntensity){
   const buf=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
   const count=buf.getUint32(0,true),indices=buf.getUint32(4,true)
   const pos=new Float32Array(count*3),normal=new Int8Array(count*3)
@@ -24,8 +27,8 @@ export function makeHelmet(){
   geometry.setAttribute('color',new T.BufferAttribute(rgb,3))
   geometry.setAttribute('finish',new T.BufferAttribute(surface,2,true))
   geometry.setIndex(new T.BufferAttribute(new Uint16Array(bytes.buffer,bytes.byteOffset+8+count*14,indices),1))
-  const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,envMapIntensity:1.15})
-  material.customProgramCacheKey=()=>'D17-casco'
+  const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,envMapIntensity})
+  material.customProgramCacheKey=()=>'D17-'+name
   material.onBeforeCompile=s=>{
     s.vertexShader='attribute vec2 finish;varying vec2 vFinish;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nvFinish=finish;')
@@ -33,6 +36,7 @@ export function makeHelmet(){
       '#include <metalnessmap_fragment>\nroughnessFactor=vFinish.x;metalnessFactor=vFinish.y;')
   }
   const mesh=new T.Mesh(geometry,material)
+  mesh.name=name
   mesh.castShadow=mesh.receiveShadow=true
   return mesh
 }

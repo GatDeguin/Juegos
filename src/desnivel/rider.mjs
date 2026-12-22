@@ -26,7 +26,7 @@ export function riderPose(r,whip,frame,profile){
   const q=new Quaternion().setFromEuler(spine)
   const grip=new Euler(0,-steer*.27,-steer*.08,'YXZ')
   const limbs=[-1,1].map(side=>{
-    const hand=V(.41*side,.03,.103).applyEuler(grip).add(V(0,1.02,-.435)).add(frame)
+    const hand=V(.41*side,.03,.049).applyEuler(grip).add(V(0,1.02,-.381)).add(frame)
     const shoulder=V(.205*side,.444,0).applyQuaternion(q).add(hip)
     const pedal=V(side*.169,.35+.15*side*Math.sin(crank),.1+.15*side*Math.cos(crank)).add(frame)
     const ankle=pedal.clone().add(V(0,.088,.043))
