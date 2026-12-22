@@ -5,7 +5,7 @@ import {createRequire} from 'node:module'
 import {pathToFileURL} from 'node:url'
 const read=f=>fs.readFileSync(f,'utf8')
 const escapeScript=s=>s.replace(/<\/script/gi,'<\\/script')
-export function buildBrava({esbuild,modules,pack}){
+export function buildBrava({esbuild,modules,pack,webFile='docs/Brava.html'}){
   const opts={bundle:true,minify:true,write:false,target:'es2022',nodePaths:[path.resolve(modules)],loader:{'.webp':'dataurl','.woff2':'dataurl'}}
   const build=file=>esbuild.buildSync({...opts,entryPoints:['src/brava/'+file]}).outputFiles[0].text
   const js=build('main.js'),css=build('style.css'),worker=read('docs/vision/tasks.js')+'\n'+read('src/brava/worker.js')
@@ -18,7 +18,7 @@ export function buildBrava({esbuild,modules,pack}){
 <script id="assets" type="application/json">${JSON.stringify(models)}</script>
 <script>const libraryPath='${home}';${escapeScript(js)}</script></body></html>`)
   }
-  write('docs/Brava.html',null,'index.html')
+  write(webFile,null,'index.html')
   if(pack)write('Brava-Offline.html',Object.fromEntries(Object.entries(pack).filter(([k])=>/pose\.task|vision_wasm_internal/.test(k))),'Jugar.html')
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){

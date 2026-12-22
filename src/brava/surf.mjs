@@ -24,11 +24,11 @@ export function section(w,u){
   const q=u-1,a=q*2.74
   // A steepening shoulder, a forward-pitching lip, then a falling sheet of water.
   const lip=smooth(.43,1,q)
-  const shoulder=.77*q*q-(1-kick)*(1.04+.29*w.rise)*lip*lip
-  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*(Math.cos(a)-1),c)
+  const shoulder=.77*q*q-(1-kick)*((1.25+.36*w.rise)*lip*lip-.87*q*q*(1-lip))
+  const x=toe+r*(1+kick*.35)+mix(shoulder,w.throwWidth*(Math.cos(a)-1),c)-.54*Math.sin(Math.PI*c)*lip
   const open=mix((2.72*q-.64*q**4)*w.rise,-.64*q,kick)
   const crest=1.32*w.rise*Math.sin(a)-(1.61+.18*w.rise)*q**5
-  const y=base-.25*kick+mix(open,crest,c)+3.55*c*(1-c)*q*q
+  const y=base-.25*kick+mix(open,crest,c)+4.47*c*(1-c)*q*q
   return [x,y]
 }
 export function wallAt(w,y){
@@ -53,7 +53,7 @@ export function create(){
     charged:false,released:-5,failed:'',done:false,score:0,chain:1,best:0,inside:0,touch:false,
     label:'',until:0,carve:0,lastSide:0,landed:0,jumps:0,pumps:0,bank:0,graze:0,handY:0,near:0,
     grip:0,grabTicks:0,held:false,grabs:0,wake:[],
-    heading:0,compress:0,lean:0,shift:0,swing:0,load:0,
+    heading:0,compress:0,lean:0,shift:0,swing:0,load:0,heave:0,bounce:0,vertical:0,lensWet:0,runoff:0,
     set:1,tubes:0,drags:0,lines:0,streak:0,longest:0,goals:0,splash:0}
 }
 export function contact(s){
@@ -90,6 +90,7 @@ export function step(s,input={}){
       s.up=5.4;s.jumps++;s.peak=0;s.held=false;s.grabTicks=0
     }else{s.speed+=1.5;s.pumps++}
   }
+  const previousAir=s.air
   if(s.up||s.air){
     s.up-=10*dt;s.air+=s.up*dt;s.peak=Math.max(s.peak,s.air)
     // Bring the hand back before impact, even when the key or pose is still held.
@@ -111,6 +112,12 @@ export function step(s,input={}){
       }
     }
   }
+  // A damped knee spring receives the CHANGE of vertical velocity of the deck.
+  // Integrate at 60 Hz so the landing and a paused replay share exactly the same pose.
+  const vertical=s.air-previousAir
+  s.bounce=.645*(s.bounce-vertical+s.vertical)-.153*s.heave
+  s.heave=clamp(s.heave+s.bounce,-.112,.112)
+  s.vertical=vertical
   const target=s.turn*1.7-.155*s.x
   s.dx=mix(s.dx,target,s.air?.014:.087)
   s.x+=s.dx*dt
@@ -138,6 +145,8 @@ export function step(s,input={}){
   const hit=contact(s)
   s.touch=s.reach>.48&&hit.gap<=0&&s.air===0&&!s.failed
   if(s.touch)s.graze+=dt
+  s.lensWet=clamp(s.lensWet+(s.touch?.088:-.023))
+  s.runoff=s.lensWet||s.splash||Math.abs(s.lean)>.27?s.runoff+dt:0
   s.near=hit.gap
   const inside=c>.63&&inLine&&s.low>.45&&!s.failed
   s.streak=inside&&s.touch?s.streak+1:0

@@ -1,0 +1,162 @@
+// node tools/brava-loop.mjs [commit de referencia] [nombre de la ronda]
+// The candidate stays in QA until the developer reviews both views and promotes it.
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdirSync,writeFileSync} from 'node:fs'
+import {pathToFileURL} from 'node:url'
+import {createHash} from 'node:crypto'
+import {chromium} from 'playwright'
+import * as esbuild from 'esbuild'
+import {buildBrava} from './brava.mjs'
+import {drive} from './brava-cases.mjs'
+
+const [base='HEAD',name='serie-'+Date.now()]=process.argv.slice(2)
+assert.match(base,/^(?:HEAD|[a-f0-9]{7,40})$/i)
+assert.match(name,/^[\w-]+$/)
+const dir='qa/brava/'+name+'/'
+const git=(...args)=>execFileSync('git',args,{maxBuffer:24*1024*1024})
+const ref=git('rev-parse','--verify',base+'^{commit}').toString().trim()
+const old=git('show',ref+':docs/Brava.html')
+mkdirSync('qa/brava',{recursive:true})
+mkdirSync(dir)
+writeFileSync(dir+'antes.html',old)
+buildBrava({esbuild,modules:process.env.GAMES_DEPS||'node_modules',webFile:dir+'ahora.html'})
+const routeNames=['normal','dificil','reserva','grab']
+const cases=[[360,'Giro'],[450,'Entrada'],[540,'Tubo'],[690,'Salida'],[901,'Despegue'],[923,'Grab'],[960,'Recepción'],[1320,'Segundo tubo'],[2100,'Último tubo']]
+const errors=[],runs=[]
+const browser=await chromium.launch({channel:'chrome'})
+try{
+ for(const id of ['antes','ahora']){
+   const p=await browser.newPage({viewport:{width:1280,height:720},offline:true})
+   p.on('pageerror',e=>errors.push(e.message))
+   p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
+   await p.goto(pathToFileURL(dir+id+'.html').href+'#qa')
+   await p.waitForFunction(()=>window.brava)
+   const traces={}
+   for(const mode of routeNames){
+     const route=await p.evaluate(([source,mode])=>{
+       const sample=eval('('+source+')')
+       if(brava.mode==='home'){
+         document.querySelector('#keyboard').click()
+         document.querySelector('#start').click()
+       }else document.querySelector('#restart').click()
+       for(let n=0;n<2700&&brava.mode==='ride';n++)brava.advance(sample(brava.state,mode))
+       // Only compare the physical trajectory and scoring. Rendering may add pose fields.
+       return brava.history.map(s=>[s.tick,s.x,s.d,s.speed,s.air,s.touch,s.landed,s.grabs,s.score,s.failed,s.done])
+     },[String(drive),mode])
+     assert.equal(route.length,2701,mode)
+     assert.equal(route.at(-1).at(-1),true,mode)
+     traces[mode]=createHash('sha256').update(JSON.stringify(route)).digest('hex')
+   }
+   const {pictures,replay}=await p.evaluate(cases=>{
+     const canvas=document.querySelector('#world')
+     const gl=canvas.getContext('webgl2')
+     const read=()=>{
+       const rgba=new Uint8Array(canvas.width*canvas.height*4)
+       gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+       return rgba
+     }
+     const grab=(tick,pov)=>{
+       brava.draw(brava.history[tick],pov)
+       return canvas.toDataURL('image/jpeg',.94).split(',')[1]
+     }
+     const shots=cases.flatMap(([tick])=>[grab(tick,false),grab(tick,true)])
+     // Hardware MSAA and alpha blending vary slightly even between consecutive
+     // draws of the same state. Compare the raw samples before JPEG compression.
+     grab(540,true)
+     const first=read()
+     grab(540,true)
+     const control=read()
+     grab(923,false)
+     grab(540,true)
+     const replay=read()
+     function error(rgba){
+       let sum=0,large=0
+       for(let i=0;i<first.length;i++){
+         const d=Math.abs(first[i]-rgba[i])
+         sum+=d
+         if(d>8)large++
+       }
+       return {mean:sum/first.length,large}
+     }
+     return {pictures:shots,replay:{consecutive:error(control),afterSeek:error(replay)}}
+   },cases)
+   pictures.forEach((jpg,i)=>{
+     const bytes=Buffer.from(jpg,'base64')
+     assert.ok(bytes.length>50000,'Imagen vacía')
+     writeFileSync(dir+id+'-'+i+'.jpg',bytes)
+   })
+   runs.push({id,p,traces,replay,timings:[]})
+ }
+ // Alternate which build runs first to avoid always measuring the same one cold.
+ for(const order of [[0,1],[1,0],[0,1]]){
+   for(const index of order){
+     const {p,timings}=runs[index]
+     await p.bringToFront()
+     timings.push(await p.evaluate(async()=>{
+       const next=()=>new Promise(requestAnimationFrame)
+       const dt=[]
+       let previous=await next()
+       for(let i=-45;i<135;i++){
+         const n=i+45
+         brava.draw(brava.history[336+n*2],n%60>=30)
+         const t=await next()
+         if(i>=0)dt.push(t-previous)
+         previous=t
+       }
+       dt.sort((a,b)=>a-b)
+       return {p50:+dt[67].toFixed(1),p95:+dt[128].toFixed(1),over33:dt.filter(t=>t>33.3).length}
+     }))
+   }
+ }
+}finally{await browser.close()}
+const median95=run=>run.timings.map(t=>t.p95).sort((a,b)=>a-b)[1]
+const report={ref,errors,runs:runs.map(({id,traces,timings,replay})=>({id,traces,timings,replay}))}
+writeFileSync(dir+'serie.json',JSON.stringify(report,null,2))
+writeFileSync(dir+'comparar.html',`<!doctype html><html lang="es"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BRAVA · Comparación de cámaras</title>
+<style>
+*{box-sizing:border-box}body{background:#071b21;color:#f8f4e9;font:16px system-ui;margin:2.4vw auto;width:min(95vw,1280px)}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{justify-content:space-between}
+h1{font:bold italic clamp(1.6rem,4vw,3rem) system-ui;margin:0}nav{margin:15px 0;gap:5px}
+button{border:1px solid #76939966;color:inherit;background:#0a282f;border-radius:7px;padding:10px;font:bold 14px system-ui;cursor:pointer}
+button[aria-pressed=true]{background:#9ef2d8;color:#07242c}figure{position:relative;margin:0;aspect-ratio:16/9;overflow:hidden}
+img,input{width:100%;position:absolute;inset:0}input{margin:0;height:100%;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:3px solid #ff7648}#line{position:absolute;height:100%;width:2px;background:white;pointer-events:none}
+figcaption{position:absolute;top:10px;background:#00171fbb;padding:6px 10px;font-weight:bold}
+footer{margin-top:10px;justify-content:space-between;color:#c2d5d7;font-size:14px}
+</style><header><h1>BRAVA</h1><div><button id="third">Tercera persona</button> <button id="first">POV</button></div></header>
+<nav></nav><figure><img id="after" alt="Versión actual"><img id="before" alt="Versión anterior"><figcaption style="left:10px">Antes</figcaption>
+<figcaption style="right:10px">Ahora</figcaption><div id="line"></div><input aria-label="Porcentaje de imagen anterior" type="range" value="50"></figure>
+<footer><strong></strong><span>Arrastrá para comparar · Controles simulados · 1280 × 720</span></footer>
+<script>
+const frames=${JSON.stringify(cases)},nav=document.querySelector('nav'),slider=document.querySelector('input')
+let view=0,frame=2
+function show(){
+ const index=frame*2+view
+ document.querySelector('#after').src='ahora-'+index+'.jpg'
+ document.querySelector('#before').src='antes-'+index+'.jpg'
+ document.querySelector('strong').textContent=frames[frame][1]+'  ·  '+(frames[frame][0]/60).toFixed(2).replace('.',',')+' s'
+ Array.from(nav.children).forEach((b,i)=>b.setAttribute('aria-pressed',i===frame))
+ for(const [i,b] of document.querySelectorAll('header button').entries())b.setAttribute('aria-pressed',i===view)
+}
+frames.forEach(([,label],i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>{frame=i;show()};nav.append(b)})
+document.querySelector('#first').onclick=()=>{view=1;show()}
+document.querySelector('#third').onclick=()=>{view=0;show()}
+slider.oninput=()=>{document.querySelector('#before').style.clipPath='inset(0 '+(100-slider.value)+'% 0 0)';document.querySelector('#line').style.left=slider.value+'%'}
+show();slider.oninput()
+</script></html>`)
+console.log(dir+'comparar.html',runs.map(r=>[r.id,r.timings,median95(r)]))
+assert.deepEqual(errors,[])
+for(const {replay} of runs){
+ for(const sample of Object.values(replay)){
+   assert.ok(sample.mean<.005&&sample.large<250,'La imagen de la repetición no es estable')
+ }
+}
+assert.deepEqual(runs[0].traces,runs[1].traces,'Cambió la trayectoria o el puntaje')
+assert.ok(median95(runs[1])<=1.15*median95(runs[0]),'Revisar coste de renderizado')
+for(const test of ['test-brava.mjs','test-brava-agua.mjs','test-brava-grab.mjs','test-brava-realismo.mjs']){
+ execFileSync(process.execPath,['tools/'+test,'--unit'],{stdio:'inherit'})
+}
+console.log('Controles críticos aprobados. Revisá ambas cámaras antes de integrar la ronda.')

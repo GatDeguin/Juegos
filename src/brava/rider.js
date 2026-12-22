@@ -1,4 +1,5 @@
 import {boardMotion,swell} from './break.mjs'
+import {hair as wetHair} from './hair.js'
 import {suit} from './suit.js'
 import * as T from 'three'
 import {floor,contact,clamp,wallAt,shape} from './surf.mjs'
@@ -7,24 +8,55 @@ const tau=Math.PI*2
 const down=V(0,1,0)
 const mix=(a,b,k)=>a.clone().lerp(b,k)
 function mat(color,shine=35){
- const material=new T.MeshPhongMaterial({color,specular:0x252f32,shininess:shine})
+ const material=new T.MeshPhongMaterial({color,specular:0x494a49,shininess:shine*1.7})
  material.onBeforeCompile=program=>{
    program.vertexShader='varying vec3 localSurface;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalSurface=position;')
    program.fragmentShader='varying vec3 localSurface;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 n=normalize(normal);
      float rim=pow(1.-max(0.,dot(n,normalize(vViewPosition))),3.);
      float sun=smoothstep(-.4,.65,dot(n,normalize(vec3(-.7,.3,-.25))));
-     outgoingLight+=rim*mix(vec3(.022,.126,.135),vec3(1.,.43,.16),sun)*.55;
+     vec3 look=normalize(vViewPosition);
+     vec3 refl=reflect(-look,n);
+     vec3 keyDir=mat3(viewMatrix)*normalize(vec3(-.39,.19,-1.));
+     float stripe=pow(max(0.,dot(refl,keyDir)),24.);
+     float sky=pow(max(0.,dot(refl,mat3(viewMatrix)*vec3(0.,1.,0.))),5.);
+     outgoingLight+=rim*mix(vec3(.022,.126,.135),vec3(1.,.43,.16),sun)*.49;
+     outgoingLight+=vec3(1.,.46,.21)*stripe*(.21+rim*.84);
+     outgoingLight+=vec3(.19,.31,.36)*sky*(.19+.51*rim);
      vec3 grain=fract(localSurface*vec3(189.27,134.21,231.13));
      float dew=fract(dot(grain,grain.yzx)*36.5);
-     outgoingLight*=.93+.11*dew;
-     outgoingLight+=smoothstep(.979,1.,dew)*(.01+.25*rim);
+     outgoingLight*=.934+.094*dew;
+     outgoingLight+=smoothstep(.974,1.,dew)*(.0015+.034*rim);
      #include <opaque_fragment>`)
  }
  return material
 }
-const skin=mat(0xa35b36,28),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
-const hot=mat(0xf94316,27),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xe52a0a,78)
+const skin=mat(0xb36b48,24),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
+const hot=mat(0xce2813,39),hair=mat(0x1b1210,18),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
+// Narrow folds and beads propagate down the sleeves in the local bone frame.
+const coat=hot.onBeforeCompile
+hot.customProgramCacheKey=()=>'brava-neoprene'
+hot.onBeforeCompile=program=>{
+ coat(program)
+ program.fragmentShader=program.fragmentShader.replace('#include <normal_fragment_maps>', `
+   float line=localSurface.y;
+   float around=atan(localSurface.z,localSurface.x);
+   float seam=1.-smoothstep(.005,.04,abs(around+.49+.09*cos(line*5.)));
+   float flex=smoothstep(.53,.98,abs(line-.51)*2.);
+   vec2 weave=vec2(around*12.,line*82.);
+   vec2 seed=floor(weave);
+   float salt=fract(dot(fract(seed*.107),fract(seed.yx*.067))*39.3);
+   vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
+   float bead=(1.-smoothstep(.077,.248,length(drop)))*smoothstep(.61,.93,salt);
+   float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
+   diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.046*pleat;
+   normal=normalize(normal+vec3(.6,1.,.32)*(.043*pleat*(.3+2.*flex)+.015*seam)+bead*vec3(drop*2.3,.08));
+   #include <normal_fragment_maps>
+ `).replace('#include <opaque_fragment>', `
+   outgoingLight+=vec3(.71,.91,1.)*bead*(.046+.53*smoothstep(.032,.13,drop.y));
+   #include <opaque_fragment>
+ `)
+}
 const deckContact={value:new T.Vector2(0,1)}
 // Clear wet resin with salt spray concentrated towards the rails.
 for(const finish of [boardMat,wax]){
@@ -57,7 +89,10 @@ for(const finish of [boardMat,wax]){
      }
      outgoingLight*=1.-max(footShade,grasp*deckContact.x)*smoothstep(.0,.029,localSurface.y);`:''}
 
-     outgoingLight+=vec3(.59,.76,.81)*bead*smoothstep(.51,.92,seed.x);
+     float dropLight=smoothstep(.56,.95,seed.x)*smoothstep(.52,.97,seed.y);
+     outgoingLight+=vec3(.27,.32,.34)*bead*dropLight;
+     float gleam=dot(reflect(-normalize(vViewPosition),n),normalize(vec3(-.34,.14,-1.)));
+     outgoingLight+=vec3(1.,.54,.26)*pow(max(0.,gleam),48.)*(.48+.25*dew);
      outgoingLight+=vec3(.31,.19,.14)*smoothstep(.55,1.,rim);
      #include <opaque_fragment>
    `)
@@ -185,7 +220,8 @@ function hand(parent,sign){
    const knuckle=new T.Group();group.add(knuckle)
    knuckle.position.set((i-1.5)*.022*sign,0,-.042+.006*Math.abs(1-i))
    const l=[.092,.101,.093,.078][i]
-   ball(knuckle,skin,0,0,-l*.218,.010,.0104,l*.294)
+   ball(knuckle,skin,0,0,-l*.218,.011,.0104,l*.294)
+   ball(knuckle,skin,0,.002,-.004,.0107,.011,.014)
    const middle=new T.Group(),tip=new T.Group()
    knuckle.add(middle);middle.add(tip)
    middle.position.z=-l*.455;tip.position.z=-l*.296
@@ -226,13 +262,8 @@ export function rider(scene){
  ball(head,skin,0,0,0,.115,.142,.12)
  ball(head,skin,0,-.038,-.116,.023,.035,.03)
  for(const e of [-1,1])ball(head,skin,.107*e,-.023,0,.019,.041,.024)
- ball(head,hair,0,.058,.024,.128,.131,.128)
- for(let j=0;j<62;j++){
-   const a=j*2.399,b=.5+(j%15)*.078
-   const r=.029+.013*Math.cos(7*j)**2
-   const lock=ball(head,hair,.103*Math.sin(a)*Math.sin(b),.04+.113*Math.cos(b)-.053*Math.max(0,Math.cos(a)),.026+.108*Math.cos(a)*Math.sin(b),r,.043,r*1.33)
-   lock.rotation.z=.51*Math.sin(a);lock.rotation.x=.48+.29*Math.cos(j)
- }
+ ball(head,hair,0,.046,.013,.119,.131,.127)
+ const locks=wetHair(head)
  const arms=[],legs=[]
  const lineGeo=new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array(31*3),3))
  const leash=new T.Line(lineGeo,new T.LineBasicMaterial({color:0x121717}));leash.frustumCulled=false;body.add(leash)
@@ -249,33 +280,34 @@ export function rider(scene){
    const foot=new T.Group();board.add(foot)
    foot.position.set(.013*sign,sign>0?.064:.058,sign*.37+.057)
    foot.rotation.y=sign>0?-1.37:-.77
-   ball(foot,skin,0,.018,-.018,.058,.042,.135)
+   ball(foot,skin,0,.018,-.018,.054,.034,.127)
    ball(foot,carbon,0,-.003,-.027,.059,.008,.141)
-   ball(foot,skin,0,.039,.043,.043,.065,.067)
+   ball(foot,skin,0,.039,.043,.042,.061,.058)
    for(let i=0;i<5;i++)ball(foot,skin,(i-2)*.02,.008,-.142+.009*Math.abs(i-1),.012,.014,.03)
    legs.push({foot,
     suit:trouser(body),
     band:bone(body,sign>0?carbon:rubber,[[0,.05],[1,.051]])})
  }
  return (s,pov,portrait)=>{
-   const {deck:base,bank,pitch,yaw,spin,flying}=boardMotion(s)
+   const {deck:base,bank,pitch,yaw,spin,flying,water}=boardMotion(s)
    const {x,reach,lean,shift,compress:low,load,swing,grip}=s
    deckContact.value.set(grip*grip,pov?0:1)
    board.position.set(x,base,0);board.rotation.set(pitch,yaw,bank,'YXZ')
    board.updateMatrixWorld()
    const drive=lean-shift,rhythm=Math.sin(s.d*.63+s.t*1.7)
    const hip=board.localToWorld(V(-.026,.0,.033+.055*low-.086*spin))
-   hip.x+=.125*shift-.051*low-.084*swing
-   hip.y+=.805-.276*low-.108*load-.096*spin-.071*Math.abs(lean)+rhythm*.015
+   hip.x+=.153*shift-.075*low-.079*swing-.038*drive
+   hip.y+=.746-.256*low-.098*load-.058*spin-.149*Math.abs(lean)+rhythm*.008+s.heave+.52*(floor(x)-water)+.012*Math.sin(3.87*s.t)
    hip.x+=.071*grip;hip.y-=.048*grip
-   const heading=.48+.55*grip+.29*shift-.55*swing-.70*spin+.095*rhythm
-   const tilt=-.57*grip-.40*lean-.18*swing+.15*spin
-   const top=hip.clone().add(V(.102+.12*lean+.11*drive-.032*swing,.518-.19*low-.095*spin,-.136-.236*low+.02*swing+.03*drive))
+   const heading=.73+.34*grip+.39*shift-.69*swing-.63*spin+.066*rhythm
+   const tilt=-.46*grip-.54*lean-.30*swing+.16*spin
+   const top=hip.clone().add(V(.082+.177*lean+.086*drive-.074*swing,.501-.169*low-.085*spin-.094*Math.abs(shift),-.18-.211*low+.018*swing+.053*drive))
    top.y-=.121*grip;top.z+=.111*grip
    const face=top.clone().add(V(-.022+.041*lean,.166-.044*low,-.094-.067*low))
    trunk(hip,top,1.03-yaw*.86,heading,tilt,low)
    pelvis.position.copy(hip);pelvis.position.y-=.018;pelvis.rotation.y=yaw
    head.position.copy(face);head.rotation.set(-.083-.14*low-.10*load,-.25-.46*s.turn-.29*swing-.08*rhythm,-.15*lean)
+   locks.rotation.set(.06*s.heave+.032*spin+.026*load,.027*drive,.031*lean)
    neck(top,face)
    body.visible=!pov
    const hit=contact(s)
@@ -284,10 +316,10 @@ export function rider(scene){
      leg.foot.visible=!pov
      const ankle=leg.foot.localToWorld(V(0,.064,.035))
      const socket=hip.clone().add(V(.088*Math.cos(1.03-yaw*.86)*sign,-.017,.114*Math.sin(1.03-yaw*.86)*sign))
-     const pole=V(i?.88:1,.04,i?-.41-.57*low:-.83)
+     const pole=V(i?.84:1,.095,i?-.57-.75*low:-.68-.18*lean)
      const knee=hinge(socket,ankle,pole,.433,.43)
      if(!pov)leg.suit(socket,knee,ankle)
-     leg.band(mix(ankle,knee,.04),mix(ankle,knee,.15))
+     leg.band(mix(ankle,knee,-.037),mix(ankle,knee,.135))
      if(i){
        const end=board.localToWorld(V(.07,.086,.94))
        // La holgura depende de los anclajes. El cabo flota en la estela
@@ -310,11 +342,13 @@ export function rider(scene){
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
      const sweep=Math.sin(.74*s.d+.8)*.028
      const rest=shoulder.clone().add(i?
-       V(.35+.07*lean,-.30-.09*lean+.074*rhythm+.38*spin,.30-.22*low+.10*shift):
-       V(-.41+.09*lean-.10*swing,-.23-.14*low+.11*lean-.17*spin+sweep,-.401-.069*shift+.124*swing))
+       V(.316+.079*lean,-.35-.13*lean+.041*rhythm+.216*spin,.26-.12*low+.105*shift):
+       V(-.416+.05*lean-.035*swing,-.203-.102*low+.322*shift-.089*spin+sweep,-.341-.079*shift+.112*swing))
      const w=shape(s.t,hit.z)
      const slope=clamp((wallAt(w,hit.y+.02)-wallAt(w,hit.y-.02))/.04,-.8,.8)
-     const aim=V(.13+.19*(1-reach),-.65+.14*s.handY,-1).normalize()
+     // Tip stays at contact. Aim into the local normal so the palm and cuff
+     // stay clear of the concave part of the barrel even near the apex.
+     const aim=V(.578+.08*(1-reach)-1.14*slope,-1.05+.13*s.handY,-1.21).normalize()
      const across=V(slope,1,0)
      across.addScaledVector(aim,-aim.dot(across)).normalize()
      const back=aim.clone().negate(),normal=back.clone().cross(across)
@@ -350,10 +384,11 @@ export function rider(scene){
      const wrist=palm.clone().add(V(0,0,.051).applyQuaternion(hand.quaternion))
      const elbow=pov?(i?V(x+.506-.144*portrait,base+.523,.161+.25*portrait):V(x-1.19,face.y-.89,-.061)):
        hinge(shoulder,wrist,V(.09*sign,-.44,.99+.44*swing),.315,.29)
+     if(pov&&i&&stretch>0)elbow.lerp(V(x+.642-.145*portrait,base+.732,.088+.235*portrait),stretch)
      if(pov&&i&&grip>0)elbow.lerp(V(x+.54,base+.385,-.035+.10*portrait),grip)
      if(!pov&&i){
        // When water pressure pulls on the hand, lift the elbow away from the rail.
-       elbow.lerp(mix(shoulder,wrist,.54).add(V(.035,-.068,.064)),stretch*.84)
+       elbow.lerp(mix(shoulder,wrist,.54).add(V(-.053,-.058,.064)),stretch*.84)
      }
      arm.group.visible=!pov||!i||reach>.022||grip>0
      arm.shoulder.position.copy(shoulder);arm.elbow.position.copy(elbow)

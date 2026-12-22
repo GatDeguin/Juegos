@@ -26,9 +26,15 @@ export function rideHeight(s,z=0){
 }
 export function lipPoint(w,d,t,detail=1){
   const [x,y]=section(w,2)
-  const ripple=detail*(1-.42*w.curl)
-  return [x+ripple*(.043*Math.cos(d*2.45+1.4*t)+.009*Math.sin(4.11*d-t)),
-    y+ripple*(.051*Math.sin(d*2.15-2.13*t)+.012*Math.cos(d*4.28+t))]
+  const curl=w.curl
+  // Long creases travel down the face. Wind breaks up their tips near the opening.
+  const drift=d*.91-t*.83
+  const gust=Math.sin(1.72*drift+.5*Math.sin(.92*d))
+  const fingers=.059*Math.sin(5.3*d-3.6*t)+.019*Math.sin(11.7*d+1.85*t)
+  const ripple=detail*(1-.74*w.kick)
+  return [x+ripple*(.108*gust+fingers+.017*Math.cos(16.3*d-t)),
+    y+ripple*(.105*Math.sin(2.46*d-2.8*t)+.045*gust+.86*fingers+.023*Math.cos(17.9*d+2.1*t))
+     -.18*curl*(1-curl)*4]
 }
 export function boardMotion(s){
   const water=rideHeight(s),flying=smooth(0,1.17,s.air)
