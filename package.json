@@ -11,8 +11,12 @@
     "@fontsource-variable/archivo": "5.3.1",
     "@fontsource/barlow": "5.3.1",
     "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/grenze": "5.3.1",
+    "@fontsource/grenze-gotisch": "5.3.1",
     "@fontsource/rye": "5.3.1",
+    "@mediapipe/tasks-vision": "1.5.0",
     "three": "0.180.0",
+    "three-liza": "npm:three@0.170.0",
     "three-tenis": "npm:three@0.160.0"
   },
   "devDependencies": {

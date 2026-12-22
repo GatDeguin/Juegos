@@ -10,6 +10,7 @@ import {buildGolf} from './golf.mjs'
 import {buildRasante} from './rasante.mjs'
 import {buildBrava} from './brava.mjs'
 import {buildFilo} from './filo.mjs'
+import {buildLiza} from './liza.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 import {buildDesnivel,localMenu} from './desnivel.mjs'
 
@@ -44,7 +45,7 @@ const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
 if(portable){
-  fs.writeFileSync('Jugar.html',localMenu().replace('href="FILO.html"','href="FILO-Offline.html"'))
+  fs.writeFileSync('Jugar.html',localMenu())
   for(const f of ['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/hand.task','models/face.task','models/pose.task']){
     pack[f]=gzipSync(fs.readFileSync('docs/'+f),{level:7}).toString('base64')
   }
@@ -72,6 +73,7 @@ buildFilo({esbuild,modules,pack})
 buildBrava({esbuild,modules,pack})
 buildRasante({esbuild,modules,pack})
 buildDesnivel({modules,esbuild,pack})
+buildLiza({modules,esbuild,pack})
 }
 for(const [k,name] of Object.entries(games)){
   if(pulsoOnly&&k!=='pu')continue

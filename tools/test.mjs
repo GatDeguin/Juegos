@@ -130,6 +130,7 @@ async function testMenu(){
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
   const wings=offline?'Rasante-Offline.html':'Rasante.html'
+  const sword=offline?'Liza-Offline.html':'Liza.html'
   const surf=offline?'Brava-Offline.html':'Brava.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'
   const foil=offline?'Esgrima-Offline.html':'esgrima.html'
@@ -144,16 +145,52 @@ async function testMenu(){
   try{
     const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
     await p.goto(menu)
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,bike,snow,surf,wings])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,bike,snow,surf,wings,sword])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
     for(const [width,height] of [[390,844],[844,390],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',wings],['ArrowRight',games[0][1]],['ArrowDown',fair],['ArrowUp',games[0][1]],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
+    for(const [key,expected] of [['ArrowLeft',sword],['ArrowRight',games[0][1]],['ArrowDown',foil],['ArrowUp',games[0][1]],['ArrowLeft',sword],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
+    }
+    if(!process.env.ONLY||process.env.ONLY==='li'){
+      const checkCamera=process.env.LIZA_CAMERA
+      if(checkCamera&&!fixture)await p.addInitScript(()=>{
+        navigator.mediaDevices.getUserMedia=async()=>{
+          const canvas=document.createElement('canvas')
+          canvas.width=640;canvas.height=480
+          const ctx=canvas.getContext('2d')
+          const timer=setInterval(()=>ctx.fillRect(0,0,640,480),100)
+          const stream=canvas.captureStream(10)
+          stream.oninactive=()=>clearInterval(timer)
+          return stream
+        }
+      })
+      await p.locator('nav a[data-sword]').click()
+      await p.waitForURL('**/'+sword)
+      await p.waitForFunction(()=>window.LISTO,null,{timeout:60000})
+      if(checkCamera){
+        await p.click('[data-modo="maestro"]')
+        await p.click('[data-mode="mano"]')
+        await p.waitForFunction(()=>Cam.n>0||!document.querySelector('#serr').hidden,null,{timeout:100000})
+        assert.equal(await p.isVisible('#serr'),false,await p.textContent('#serr'))
+        assert.ok(await p.evaluate(()=>Cam.ready&&Cam.dots!==undefined))
+        await p.click('#sback')
+        assert.ok(await p.evaluate(()=>!document.querySelector('#vid').srcObject))
+        console.log(sword,'inicio y cierre del seguimiento con cámara simulada OK')
+      }
+      await p.click('[data-modo="torneo"]')
+      await p.click('[data-mode="mouse"]')
+      await p.waitForSelector('#hud')
+      await p.keyboard.press('Escape')
+      await p.click('#quit')
+      await p.click('#menu a.lnk')
+      await p.waitForURL(menu)
+      console.log(sword,'torneo con mouse y vuelta a la biblioteca OK')
+      if(process.env.ONLY)return
     }
     if(!process.env.ONLY||['fe','es','arcade'].includes(process.env.ONLY)){
       await testArcade(p,{menu,fair,foil,fixture})

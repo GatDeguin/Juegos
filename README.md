@@ -6,11 +6,11 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las doce guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las trece guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-[Descargá la biblioteca completa para jugar sin conexión](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip). Extraé la carpeta y abrí `Jugar.html` con los archivos juntos.
+Para jugar con Liza sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los doce juegos
+## Novedades de los trece juegos
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -36,6 +36,15 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [BRAVA](https://gatdeguin.github.io/Juegos/Brava.html) | Surf en Punta Aguja. Una ola de 45 segundos con tres tubos, aéreos y repetición. | Inclinate, agachate y extendé la mano derecha. Con teclado usá ← →, Espacio y M. C alterna POV y tercera persona. Esc pausa. |
 | [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
 | [RASANTE](https://gatdeguin.github.io/Juegos/Rasante.html) | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
+| [Liza](https://gatdeguin.github.io/Juegos/Liza.html) | Duelo medieval en primera persona contra siete rivales. Elegí Torneo, Maestro, Hasta caer o Por turnos. | Mové la espada con el mouse. Clic para estocar, clic derecho para media espada y W A S D para moverte. También podés usar la mano, un objeto de color o un mando. |
+
+## Liza
+
+Elegí la portada **13** con la tecla **Fin**. Para practicar sin cámara, entrá en **Maestro** y elegí **Mouse o mando**. Llevá la hoja atrás antes de cada tajo y cambiá de lado para que el rival no anticipe el golpe.
+
+Con **Tu mano**, cerrá el puño como si agarraras la empuñadura. Acercalo a la cámara para la estocada y mostrá la otra mano para la media espada. Con **Un objeto**, usá un fibrón de color vivo y seguí la calibración. Para volver a elegir juego, tocá **Biblioteca** en el menú de Liza.
+
+[Ver las mejoras y pruebas de la versión original](informes/liza/20261221-2010/RSI.md).
 
 ## BRAVA
 
@@ -268,7 +277,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. También podés abrir **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La descarga actual incluye los doce juegos. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los trece juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -277,6 +286,8 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 ## Compilar y verificar
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los HTML autónomos del menú y los juegos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+
+`node tools/liza.mjs` recompila las dos ediciones de Liza desde `src/liza/`. La web carga el detector de manos y rostro desde el sitio al elegir **Tu mano**. La edición portátil lo lleva incorporado. Para probar la entrada al torneo y el regreso a la biblioteca, ejecutá `npm test` con `ONLY=li`. Agregá `OFFLINE=1` para probar sin red y `LIZA_CAMERA=1` para verificar el inicio y el cierre del seguimiento con video simulado.
 
 `node tools/desnivel.mjs` recompila Desnivel y el menú portátil. `node tools/test-desnivel.mjs` prueba las dos rutas, la física, los gestos, la repetición y las ediciones web y sin conexión con video simulado. Agregá `--physics` para ejecutar solo la simulación y las pruebas de gestos. El código y las [fuentes del arte](src/desnivel/Arte.md) están en `src/desnivel/`.
 
@@ -321,6 +332,8 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 Para compilar solo FILO usá `node tools/filo.mjs`. Ejecutá `node tools/test-filo.mjs` para recorrer las pistas y probar la interfaz en Chrome. Con `OFFLINE=1` se prueba el HTML autónomo. Con `CAM_FIXTURE` podés indicar una imagen de cuerpo entero para simular el video de calibración.
 
 ## Créditos
+
+Liza usa cuerpos de MakeHuman, escenarios de Poly Haven, Three.js r170, MediaPipe Tasks Vision y las fuentes Grenze y Grenze Gotisch. [Créditos de Liza](docs/licencias/liza.txt).
 
 Feria Nocturna usa las tipografías [Rye](docs/licencias/rye.txt) y [Archivo](docs/licencias/archivo.txt) distribuidas por Fontsource.
 

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Liza: duelo a media espada</title>
+<link rel="icon" href="data:,">
+<style>
+@font-face{font-family:"Grenze Gotisch";font-weight:700;src:url(data:font/woff2;base64,__F1__) format("woff2")}
+@font-face{font-family:Grenze;font-weight:400;src:url(data:font/woff2;base64,__F2__) format("woff2")}
+@font-face{font-family:Grenze;font-weight:600;src:url(data:font/woff2;base64,__F3__) format("woff2")}
+:root{--sebo:#f0dcae;--hueso:#e4dac6;--barro:#241e18;--barro2:#372e25;--rubia:#8c2a22;--rubia2:#a63a2f;--pastel:#8fa9bd;--px:0;--py:0}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;font-variant-numeric:lining-nums;background:#1c1712;color:var(--hueso);font:400 1.125rem/1.4 Grenze,Georgia,serif;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}.playing #c{cursor:none}
+h1,h2,.black{font-family:"Grenze Gotisch",Grenze,serif;font-weight:700;margin:0;line-height:.86;color:var(--sebo);letter-spacing:-.01em}
+p{margin:0;max-width:34em}button,select,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;text-align:left}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sebo);outline-offset:2px}
+.panel{position:fixed;inset:0 auto 0 0;width:min(34rem,100%);padding:clamp(1.25rem,4vh,3rem) clamp(1.25rem,3.4vw,3rem);display:flex;flex-direction:column;gap:1.05rem;overflow-y:auto;z-index:5;background:linear-gradient(90deg,rgba(28,23,18,.92) 0,rgba(28,23,18,.86) 62%,rgba(28,23,18,0) 100%)}
+.panel>:first-child{margin-top:auto}.panel>*{max-width:29rem}
+#menu h1{font-size:clamp(7rem,27vh,14.5rem);margin-left:-.03em;text-shadow:calc(var(--px)*-14px) calc(var(--py)*-10px) 0 rgba(140,42,34,.85);transform:translate(calc(var(--px)*6px),calc(var(--py)*4px))}
+.panel h2{font-size:clamp(2.6rem,7vh,4rem)}
+.rows{display:flex;flex-direction:column;gap:2px}
+.row{display:grid;grid-template-columns:9.2rem 1fr;gap:1rem;align-items:baseline;width:100%;padding:.72rem 1rem;background:rgba(64,54,43,.72);transition:background .16s,padding .16s}
+.row strong{font-weight:600;font-size:1.28rem;line-height:1.1;color:var(--sebo)}.row span{font-size:1.02rem;line-height:1.22}
+.row:hover,.row:focus-visible{background:var(--rubia);padding-left:1.35rem}.row:active{background:var(--rubia2)}
+.row:first-child{border-radius:3px 3px 0 0}.row:last-child{border-radius:0 0 3px 3px}
+.acts{display:flex;flex-wrap:wrap;gap:.6rem 1.4rem;align-items:center}
+.go{background:var(--rubia);color:#fbeed2;font-weight:600;font-size:1.25rem;padding:.6rem 1.3rem;border-radius:3px}.go:hover{background:var(--rubia2)}.go:disabled{opacity:.7;cursor:default}
+.lnk{padding:.35rem 0;text-decoration:underline;text-decoration-color:var(--pastel);text-underline-offset:.2em}.lnk:hover{color:var(--sebo)}
+a.lnk{color:inherit}a.lnk:focus-visible{outline:2px solid var(--sebo);outline-offset:2px}
+.fine{font-size:1rem;color:#c9bea9}
+dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-size:1.05rem;line-height:1.25}dt{font-weight:600;color:var(--sebo)}dd{margin:0}
+.set{display:grid;grid-template-columns:1fr 13rem;gap:.7rem 1rem;align-items:center}.set select{background:var(--barro2);border:0;padding:.45rem .6rem;border-radius:3px}input[type=range]{accent-color:var(--sebo);width:100%}input[type=checkbox]{width:1.2rem;height:1.2rem;accent-color:var(--rubia);justify-self:start}
+.lista{display:flex;flex-direction:column;gap:.5rem}.lista div{display:grid;grid-template-columns:9.2rem 1fr;gap:1rem;align-items:baseline}.lista strong{color:var(--sebo);font-size:1.15rem;font-weight:600}.lista .no{opacity:.5}
+#nombres{display:grid;gap:.5rem}#nombres input{background:rgba(64,54,43,.8);border:0;border-radius:3px;padding:.6rem .8rem;-webkit-user-select:text;user-select:text}
+#big{width:100%;aspect-ratio:4/3;display:block;background:#14110d;border-radius:3px 3px 0 0}.bar{height:8px;background:#14110d;border-radius:0 0 3px 3px;overflow:hidden}#setup .bar{margin-top:-1.05rem}.bar>div,.bar>i{display:block;height:100%;background:var(--sebo);transform:scaleX(0);transform-origin:left}
+#serr,#terr{background:var(--rubia);padding:.8rem 1rem;border-radius:3px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:3;text-shadow:0 1px 3px rgba(20,16,12,.9)}
+.fig svg{height:clamp(4.6rem,14vh,7.6rem);display:block;overflow:visible;filter:drop-shadow(0 1px 2px rgba(10,8,6,.6))}.fig path{stroke:rgba(24,20,16,.8);stroke-width:1.4;transition:fill .25s}
+#he{position:absolute;top:1.1rem;left:1.3rem;display:flex;gap:.9rem;align-items:flex-start}#he .black{font-size:2.2rem}#he p{line-height:1.1}
+#me{position:absolute;bottom:1.2rem;left:1.3rem;display:flex;gap:.9rem;align-items:flex-end}
+#breath{width:8.5rem}#breath div{height:6px;background:rgba(24,20,16,.65);border-radius:2px;overflow:hidden;margin-top:.2rem}#breath i{display:block;height:100%;background:var(--pastel);transform-origin:left}#breath.low i{background:var(--rubia2)}
+#marca{position:absolute;top:1.1rem;right:1.3rem;text-align:right}#pts{font-size:2.2rem}#feed div{animation:sube 2.6s both;font-size:1.1rem;line-height:1.25}@keyframes sube{0%{opacity:0;transform:translateY(.5rem)}8%,70%{opacity:1;transform:none}100%{opacity:0}}
+#say{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:1.5rem;font-weight:600;text-align:center;opacity:0;transition:opacity .2s;width:90%;color:#fbf0d6}#say.big{font-family:"Grenze Gotisch";font-size:3.4rem;line-height:1}
+#intro{position:absolute;left:0;right:0;top:13%;text-align:center}#intro .black{font-size:clamp(2.6rem,8vw,5.8rem)}#intro p{margin:.8rem auto 0;font-size:1.5rem}
+#obj{position:absolute;left:50%;top:1.2rem;transform:translateX(-50%);width:min(30rem,88%);text-align:center;font-size:1.25rem;line-height:1.25}#obj p{margin:0 auto .5rem}#obj .bar{border-radius:3px;height:5px}
+#cam{position:absolute;right:1.2rem;bottom:1.2rem;width:clamp(7rem,13vw,12rem)}#cam canvas{width:100%;display:block;border-radius:3px}#camwarn{background:var(--rubia);padding:.25rem .6rem;font-size:1rem;line-height:1.2;border-radius:3px;margin-bottom:.4rem;text-shadow:none}
+#pain{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(96,6,5,.80) 108%);background-size:140% 140%}
+#visor{position:fixed;inset:-2%;pointer-events:none;z-index:1}#visor svg{width:100%;height:100%;display:block}
+#touch{position:absolute;right:1rem;bottom:1rem;display:flex;gap:.6rem;pointer-events:auto}#touch button{background:rgba(61,53,43,.85);padding:1rem 1.1rem;border-radius:3px;touch-action:none}
+#vid{position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;right:0}
+#logro{position:fixed;z-index:6;left:50%;top:0;transform:translate(-50%,-110%);background:var(--sebo);color:#2b2118;font-family:"Grenze Gotisch";font-size:1.9rem;line-height:1;padding:.7rem 1.4rem .8rem;border-radius:0 0 4px 4px;transition:transform .45s cubic-bezier(.2,.9,.2,1);pointer-events:none}#logro.on{transform:translate(-50%,0)}
+.tira{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:1rem 1.4rem;display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;align-items:center;background:linear-gradient(0deg,rgba(20,16,12,.86),rgba(20,16,12,0))}.tira label{display:flex;gap:.6rem;align-items:center}.tira input{width:8rem}#repe .bar{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
+#dbg{position:fixed;z-index:7;right:1rem;top:5.2rem;margin:0;font:400 .95rem/1.35 Grenze,serif;white-space:pre;background:rgba(20,16,12,.78);padding:.5rem .8rem;border-radius:3px;pointer-events:none;font-variant-numeric:tabular-nums lining-nums}
+#carga{position:fixed;inset:0;z-index:9;background:#1c1712;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 clamp(1.5rem,8vw,8rem);gap:1rem}#carga h1{font-size:clamp(7rem,30vh,16rem)}#carga .bar{width:min(26rem,80vw);height:5px;border-radius:3px;background:#3a3027}
+@media(max-width:560px){#breath{width:5.5rem}#touch{flex-direction:column;text-align:center}.row,dl,.lista div,.set{grid-template-columns:1fr;gap:.15rem}#say{font-size:1.3rem}#he .black,#pts{font-size:1.7rem}.panel{background:linear-gradient(0deg,rgba(28,23,18,.94) 60%,rgba(28,23,18,.2))}}
+@media(max-height:640px){#menu h1{font-size:4.6rem}.panel{gap:.6rem}.row{padding:.42rem .8rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Arena del duelo en primera persona"></canvas>
+<div id="visor" aria-hidden="true"></div><div id="pain"></div><video id="vid" playsinline muted></video>
+<div id="hud" hidden>
+  <div id="he"><div class="fig" id="figHe"></div><div><div class="black" id="rname"></div><p id="rtitle"></p></div></div>
+  <div id="marca"><div class="black" id="pts"></div><div id="feed"></div></div>
+  <div id="me"><div class="fig" id="figMe"></div><div id="breath">Aliento<div><i></i></div></div></div>
+  <div id="intro" hidden><div class="black" id="iname"></div><p id="isay"></p></div>
+  <div id="obj" hidden><p></p><div class="bar"><i></i></div></div>
+  <div id="say" role="status"></div>
+  <div id="cam" hidden><div id="camwarn" hidden></div><canvas width="320" height="240"></canvas></div>
+  <div id="touch" hidden><button id="thalf">Media espada</button><button id="tthrust">Estocada</button></div>
+</div>
+<div id="logro" role="status"></div><pre id="dbg" hidden></pre>
+
+<section class="panel" id="menu" hidden>
+  <h1>Liza</h1>
+  <p>Siete rivales, un corral de barro y la espada que tengas en la mano. El que gana saquea al que pierde.</p>
+  <div class="rows">
+    <button class="row" data-modo="torneo" data-first><strong>Torneo</strong><span>Del porquero a la Condestable. Ganás, saqueás, seguís.</span></button>
+    <button class="row" data-modo="maestro"><strong>Maestro</strong><span>Cuatro lecciones cortas con la espada en la mano.</span></button>
+    <button class="row" data-modo="caer"><strong>Hasta caer</strong><span>Un rival tras otro, sin curarte del todo.</span></button>
+    <button class="row" data-modo="turnos"><strong>Por turnos</strong><span>De dos a cuatro personas, los mismos rivales.</span></button>
+  </div>
+  <p id="resume" hidden><span></span><button class="lnk" id="fresh">Empezar de cero</button></p>
+  <div class="acts"><button class="lnk" id="how">Cómo se pelea</button><button class="lnk" id="opt">Opciones</button><button class="lnk" id="log">Logros</button><a class="lnk" href="__HOME__">Biblioteca</a></div>
+  <p class="fine" id="records"></p>
+</section>
+<section class="panel" id="control" hidden>
+  <h2>¿Con qué peleás?</h2>
+  <div class="rows">
+    <button class="row" data-mode="mano" data-first><strong>Tu mano</strong><span>La webcam sigue tu puño. La espada copia lo que hace tu brazo.</span></button>
+    <button class="row" data-mode="color"><strong>Un objeto</strong><span>Empuñá un fibrón o una regla de color vivo. Más preciso en tajos rápidos.</span></button>
+    <button class="row" data-mode="mouse"><strong>Mouse o mando</strong><span>Sin cámara. También sirve el dedo en pantallas táctiles.</span></button>
+  </div>
+  <p class="fine">El video se procesa en tu navegador; el juego no lo guarda ni lo envía. Dejá libre un brazo de distancia a cada lado.</p>
+  <button class="lnk" data-volver>Volver</button>
+</section>
+<section class="panel" id="setup" hidden><h2 id="stitle"></h2><canvas id="big" width="640" height="480"></canvas><div class="bar"><div id="ring"></div></div><p id="smsg" role="status"></p><div id="serr" role="alert" hidden><p></p></div><div class="acts"><button class="go" id="sgo" hidden>Capturar color</button><button class="lnk" id="smouse">Jugar con mouse</button><button class="lnk" id="sback">Volver</button></div></section>
+<section class="panel" id="ayuda" hidden><h2>Cómo se pelea</h2><dl>
+  <dt>Tajo</dt><dd>Llevá la hoja atrás, esperá un instante y soltala de corrido. Agitarla sin parar deja el golpe sin envión. Los rivales aprenden: si repetís el mismo tajo, lo ven venir.</dd>
+  <dt>Estocada</dt><dd>Llevá el puño hacia la cámara. Con mouse, clic izquierdo o espacio. Con mando, gatillo derecho.</dd>
+  <dt>Media espada</dt><dd>Mostrá la otra mano, como si agarraras la hoja. La punta entra donde el filo no. Clic derecho o gatillo izquierdo.</dd>
+  <dt>Parada</dt><dd>Poné tu hoja en el camino de la suya. Si pegás enseguida, vale doble.</dd>
+  <dt>Moverte</dt><dd>Inclinate a los costados, agachate o acercate a la cámara. También W A S D, Q y E para inclinarte, C para agacharte.</dd>
+  <dt>Atajos</dt><dd>Esc pausa, V foto, R recalibra, M silencia, F muestra el rendimiento.</dd></dl><button class="lnk" data-volver>Volver</button></section>
+<section class="panel" id="opciones" hidden><h2>Opciones</h2><div class="set">
+  <label for="o1">Gráficos</label><select id="o1" data-op="perfil"><option value="auto">Automático</option><option value="eco">Eco, 30 cuadros</option><option value="medio">Medio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select>
+  <label for="o2">Cámara estable</label><input id="o2" type="checkbox" data-op="estable">
+  <label for="o3">Sangre</label><input id="o3" type="checkbox" data-op="sangre" checked>
+  <label for="o4">Soy zurdo</label><input id="o4" type="checkbox" data-op="lefty">
+  <label for="o5">Volumen</label><input id="o5" type="range" min="0" max="100" value="80" data-op="vol">
+  <label for="o6">Campo de visión</label><input id="o6" type="range" min="60" max="90" value="70" data-op="fov">
+  <label for="o7">Sensibilidad del mouse</label><input id="o7" type="range" min="60" max="160" value="100" data-op="sens"></div><button class="lnk" data-volver>Volver</button></section>
+<section class="panel" id="logros" hidden><h2>Logros</h2><div class="lista" id="llist"></div><button class="lnk" data-volver>Volver</button></section>
+<section class="panel" id="turnos" hidden><h2>Por turnos</h2><p>Tres rondas. Gana quien pelea más limpio, no quien pega más fuerte.</p><div id="nombres"><input type="text" maxlength="16" placeholder="Nombre" aria-label="Jugador 1"><input type="text" maxlength="16" placeholder="Nombre" aria-label="Jugador 2"><input type="text" maxlength="16" placeholder="Nombre, si son tres" aria-label="Jugador 3"><input type="text" maxlength="16" placeholder="Nombre, si son cuatro" aria-label="Jugador 4"></div><p id="terr" hidden>Escribí al menos dos nombres para empezar.</p><div class="acts"><button class="go" id="tstart">Elegir control</button><button class="lnk" data-volver>Volver</button></div></section>
+<section class="panel" id="turno" hidden><h2 id="ttitle"></h2><p id="ttext"></p><div class="lista" id="ttabla"></div><div class="acts"><button class="go" id="tgo" data-first>Listo</button><button class="lnk" data-volver>Terminar</button></div></section>
+<section class="panel" id="loot" hidden><h2 id="lhead"></h2><p id="lstats"></p><div class="rows" id="items"></div><div class="acts"><button class="lnk" data-repe="loot">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
+<section class="panel" id="dead" hidden><h2>Quedaste en el barro</h2><p id="dtext"></p><p id="dtip"></p><div class="acts"><button class="go" id="rematch" data-first>Revancha</button><button class="lnk" data-repe="dead">Ver la repetición</button><button class="lnk" id="dmenu">Volver al inicio</button></div></section>
+<section class="panel" id="champ" hidden><h2>La liza es tuya</h2><p id="ctext"></p><div class="acts"><button class="go" id="cmenu" data-first>Volver al inicio</button><button class="lnk" data-repe="champ">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
+<section class="panel" id="pause" hidden><h2>Pausa</h2><div class="acts"><button class="go" id="cont" data-first>Seguir</button><button class="lnk" data-foto>Foto</button><button class="lnk" id="popt">Opciones</button><button class="lnk" id="recal">Recalibrar cámara</button><button class="lnk" id="mute">Silenciar</button><button class="lnk" id="quit">Abandonar</button></div></section>
+<div class="tira" id="repe" hidden><button class="go" id="rexit">Listo</button><button class="lnk" id="rcam">Otra cámara</button><button class="lnk" id="rpin">Pausar</button><button class="lnk" id="rslow">Velocidad automática</button><button class="lnk" id="rfoto">Foto</button><button class="lnk" id="rrec">Guardar video</button><div class="bar"><div id="rbar"></div></div></div>
+<div class="tira" id="foto" hidden><button class="go" id="fsave">Guardar foto</button><label>Lente<input id="ffov" type="range" min="14" max="80"></label><label>Desenfoque<input id="ffoc" type="range" min="0" max="150"></label><span class="fine">Arrastrá para girar, rueda para acercarte.</span><button class="lnk" id="fexit">Volver</button></div>
+<div id="carga"><h1>Liza</h1><div class="bar"><div id="cbar"></div></div><p id="ctx">Abriendo el arcón</p></div>
+<!-- three.js r170 (MIT). Cuerpos derivados de MakeHuman (CC0). Cielos, texturas y objetos de Poly Haven (CC0). Tipografías Grenze (OFL). -->
+__RECURSOS__
+<script>__THREE__</script>
+<script>
+__GAME__
+</script>
+</body>
+</html>

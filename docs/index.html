@@ -336,15 +336,18 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
 
 nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp);background-size:cover;background-position:48% 62%}
 nav a[data-surf] .art,#spot[data-surf] .art{background-image:url(brava.webp);background-size:cover;background-position:58% 40%}
+nav a[data-sword] .art,#spot[data-sword] .art{background-image:url(liza.webp);background-size:cover;background-position:50% 40%}
 /* Stills captured in the same instant of the ride. Keep the illustrated cover at rest. */
 @keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
-html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike]) .art::before,
-html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike]) .art::after{
+html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike],[data-sword]) .art::before,
+html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike],[data-sword]) .art::after{
  content:"";position:absolute;inset:0;background-size:cover;background-position:50% 45%;opacity:0;
  animation:gamePreview 9s .65s infinite;
 }
 :is(nav a,#spot)[data-surf] .art::before{background-image:url(brava-tubo.webp)}
 html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{background-image:url(brava-pov.webp);animation-delay:4.35s}
+:is(nav a,#spot)[data-sword] .art::before{background-image:url(liza-noche.webp)}
+html:not(.still) :is(nav a.active,#spot)[data-sword] .art::after{background-image:url(liza-pov.webp);animation-delay:4.35s}
 :is(nav a,#spot)[data-bike] .art::before{background-image:url(desnivel-salto.webp)}
 html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image:url(desnivel-pov.webp);animation-delay:4.35s}
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
@@ -356,7 +359,25 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
  [data-style=orbit] nav:has(a:nth-child(11)){grid-template-rows:repeat(6,1fr)}
  [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
  [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)){grid-template-columns:repeat(14,minmax(0,1fr))}
+ html:not([data-style=orbit]) nav a:nth-child(8):nth-last-child(6){grid-column:2/span 2}
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)) .play{position:absolute;top:7%;right:6%;width:19%}
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)) h2{font-size:min(1.46vw,2.56svh,34px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)) a:nth-child(7) h2{font-size:min(1.29vw,2.25svh,30px)}
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)) .copy p{font-size:min(.81vw,1.42svh,19px)}
+ [data-style=orbit] nav:has(a:nth-child(13)){grid-template-rows:repeat(7,1fr)}
+ [data-style=orbit] nav:has(a:nth-child(13)) a:not(:only-child){aspect-ratio:5.9}
+ [data-style=orbit] nav:has(a:nth-child(13)) a:nth-child(odd):last-child{aspect-ratio:auto;padding:0 2.5% 1.9%}
+ [data-style=orbit] nav:has(a:nth-child(13)) a .num{display:none}
+ [data-style=orbit] nav a[data-sword] .art{height:118%;background-position:50% 22%}
 }
+@media(min-height:601px) and (min-aspect-ratio:6/5) and (orientation:landscape){
+ html:not([data-style=orbit]) nav:has(a:nth-child(13)) a{aspect-ratio:1.02}
+}
+@media(max-aspect-ratio:6/5){
+ nav a:nth-child(13):last-child{grid-column:1/-1;width:calc((100% - var(--gap))/2);justify-self:center}
+}
+@media(max-height:600px) and (min-aspect-ratio:6/5) and (orientation:landscape){[data-style=orbit] nav:has(a:nth-child(13)) a:not(:only-child){aspect-ratio:6.6}}
 
 #how{margin:auto;width:min(92vw,880px);max-height:92svh;overflow:auto;border:1px solid #a4baff55;border-radius:20px;padding:0;background:#090e23;color:#f4f6ff;box-shadow:0 18px 80px #040113b0;text-align:left;font:500 clamp(14px,1.45vw,17px)/1.44 Space,sans-serif;overscroll-behavior:contain}
 #how::backdrop{background:#010417ce;backdrop-filter:blur(8px)}
@@ -522,6 +543,12 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
    <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Liza.html" data-sword style="--tone:#e8b04a;--i:12" data-story="Subí a la liza con una espada mellada, ganale la armadura a cada rival y llegá a La Condestable.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">13</span>
+   <div class="copy"><h2>Liza</h2><p>Espada <span>•</span> 7 rivales</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -626,6 +653,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
+ spot.toggleAttribute('data-sword',card.hasAttribute('data-sword'))
  spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
  spot.toggleAttribute('data-surf',card.hasAttribute('data-surf'))
  spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
@@ -743,7 +771,8 @@ const lessons={
  "Desnivel":["jugando-de.jpg","Alineá la rueda antes de la primera escalera y soltá el freno al salir.","Girá con ← →, acelerá con ↑, frená con ↓ y saltá con Espacio.","Girá los puños como un manubrio. Bajá el torso para acelerar y echalo atrás para frenar."],
  "Brava":["jugando-br.jpg","Entrá al tubo, sostené el roce y buscá un aéreo con recepción limpia.","Girá con ← →. Usá Espacio y M para las maniobras. Cambiá de cámara con C.","Inclinate para girar, bajá la cadera en el tubo y extendé la mano derecha hacia la pared."],
  "FILO":["jugando-fi.jpg","Enlazá dos curvas en Escuela. Al terminar, buscá Mejor curva en la repetición.","Girá con ← →, saltá con Espacio y cambiá de cámara con V. En el aire, mantené G para el Indy.","Inclinate a los costados para cargar el canto. Levantá las dos manos para frenar."],
- "Rasante":["jugando-ra.jpg","Probá el Ojo de Hielo. Encadená metros a menos de dos metros del suelo.","Saltá con Espacio. Girá con ← →, picá con ↑ y cambiá de vista con C.","Bajá el hombro del lado al que querés girar. Acercá los codos al torso para picar."]
+ "Rasante":["jugando-ra.jpg","Probá el Ojo de Hielo. Encadená metros a menos de dos metros del suelo.","Saltá con Espacio. Girá con ← →, picá con ↑ y cambiá de vista con C.","Bajá el hombro del lado al que querés girar. Acercá los codos al torso para picar."],
+ "Liza":["jugando-li.jpg","Prepará el tajo antes de soltarlo y cambiá de lado. El rival aprende si repetís.","Mové la espada con el mouse. Clic para estocar, clic derecho para media espada, W A S D para los pies y Q E para el torso.","Cerrá el puño como si agarraras la empuñadura, o mostrale a la cámara un objeto alargado y de color. La espada copia tu gesto."]
 }
 $('#playShot').src=lessons.Pulso[0]
 function showGuide(step=0){
@@ -841,8 +870,8 @@ function signature(){
   const w=width,h=height
   if(game===0){
    sparks(w*.2,h*.64,t,w*.34,'#ffb33b',21)
-  }else if(game===1||game===7){
-   const blade=game===7,angle=blade?-.68:-.33
+  }else if(game===1||game===7||cards[game].hasAttribute('data-sword')){
+   const blade=game!==1,angle=blade?-.68:-.33
    const x=w*(blade?.32:.28),y=w*(blade?.47:.31)
    const dx=Math.cos(angle)*w,dy=Math.sin(angle)*w,lead=t*2.1-.8
    b.shadowColor=blade?'#ae50ff':'#ff152e';b.shadowBlur=16

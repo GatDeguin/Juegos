@@ -1,0 +1,7 @@
+Liza
+
+Cuerpos: MakeHuman base mesh y targets, CC0 1.0. https://github.com/makehumancommunity/makehuman
+Cielos, texturas y modelos: Poly Haven, CC0 1.0. https://polyhaven.com
+three.js r170: licencia MIT. Ver three-liza.txt.
+MediaPipe Tasks Vision 1.5.0: Apache 2.0. Ver Apache-2.0.txt.
+Grenze y Grenze Gotisch, Omnibus-Type: SIL Open Font License 1.1. Ver grenze.txt y grenze-gotisch.txt.
