@@ -32,11 +32,11 @@ const theme=async(p,s)=>{
 const active=p=>p.locator('nav .active h2').textContent()
 async function verify(p,file){
   const names=await p.locator('nav a').evaluateAll(links=>links.map(a=>a.getAttribute('href')))
-  assert.equal(names.length,17)
-  assert.equal(new Set(names).size,17)
-  assert.deepEqual(names.slice(-4),file==='Jugar.html'
-    ?['Chuza.html','Ultima-Ronda-Offline.html','Pique-Offline.html','Tercer-Toque.html']
-    :['Chuza.html','Ultima-Ronda.html','Pique.html','Tercer-Toque.html'])
+  assert.equal(names.length,18)
+  assert.equal(new Set(names).size,18)
+  assert.deepEqual(names.slice(-5),file==='Jugar.html'
+    ?['Chuza.html','Ultima-Ronda-Offline.html','Pique-Offline.html','Tercer-Toque.html','Polvareda.html']
+    :['Chuza.html','Ultima-Ronda.html','Pique.html','Tercer-Toque.html','Polvareda.html'])
   assert.deepEqual(await p.locator('nav a .num').allTextContents(),names.map((_,i)=>String(i+1).padStart(2,'0')))
   for(const name of names)assert.ok(existsSync(new URL(name,pathToFileURL(file))),name)
   const loaded=await p.evaluate(async()=>{
@@ -45,7 +45,7 @@ async function verify(p,file){
     return img.naturalWidth===2*img.naturalHeight
   })
   assert.ok(loaded)
-  for(const tag of ['surf','bike','sword','wings','pins','darts','hoop','net']){
+  for(const tag of ['surf','bike','sword','wings','pins','darts','hoop','net','moto']){
     const selector='nav a[data-'+tag+']'
     const card=p.locator(selector)
     await card.focus()
@@ -61,13 +61,13 @@ async function verify(p,file){
       }
       return images
     })
-    const size=tag==='wings'?[1280,720]:[912,756]
+    const size=tag==='moto'?[1600,900]:tag==='wings'?[1280,720]:[912,756]
     assert.deepEqual(views,[['gamePreview',...size],['gamePreview',...size]],tag)
     assert.ok(await p.locator('#spot[data-'+tag+']').count(),tag)
   }
   await p.keyboard.press('Home')
   await p.keyboard.press('ArrowLeft')
-  assert.equal(await active(p),'Tercer Toque')
+  assert.equal(await active(p),'Polvareda')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowDown')
   assert.equal(await active(p),'Feria Nocturna')
@@ -121,7 +121,7 @@ async function verify(p,file){
   assert.equal(await p.getAttribute('#motion','aria-checked'),'false')
   assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
   assert.ok(await p.evaluate(()=>document.getAnimations().length===0))
-  for(const [i,id] of ['chuza','ultima-ronda','pique','tercer-toque'].entries()){
+  for(const [i,id] of ['chuza','ultima-ronda','pique','tercer-toque','polvareda'].entries()){
     await p.mouse.move(0,0)
     await p.keyboard.press('1')
     await p.keyboard.press(String(i+4))
@@ -134,7 +134,7 @@ async function verify(p,file){
     assert.equal(await p.getAttribute('html','data-style'),'orbit')
   }
   await p.keyboard.press('End')
-  for(const title of ['Tercer Toque','Pique','La Última Ronda','Chuza','Liza']){
+  for(const title of ['Polvareda','Tercer Toque','Pique','La Última Ronda','Chuza','Liza']){
     assert.equal(await active(p),title)
     await p.keyboard.press('ArrowLeft')
   }
@@ -177,5 +177,5 @@ try{
   await mobile.waitForURL('**/Pulso.html')
   await mobile.close()
   assert.deepEqual(failures,[])
-  console.log('Biblioteca, 17 enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
+  console.log('Biblioteca, 18 enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
 }finally{await browser.close()}

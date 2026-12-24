@@ -6,13 +6,13 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 17 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 18 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
 Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los 17 juegos
+## Novedades de los 18 juegos
 
-Las últimas cuatro portadas son **14 Chuza**, **15 La Última Ronda**, **16 Pique** y **17 Tercer Toque**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter. En la pantalla de inicio de cada juego nuevo, **← Biblioteca** te devuelve a esa portada.
+Las últimas cinco portadas son **14 Chuza**, **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque** y **18 Polvareda**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter. En la pantalla de inicio de cada juego nuevo, **← Biblioteca** te devuelve a esa portada.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -43,6 +43,7 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [La Última Ronda](docs/Ultima-Ronda.html) | Dardos en un bar. Desafiá a cuatro rivales o jugá por turnos con hasta cuatro personas. | Apuntá con el mouse y soltá el clic cuando se cierre el aro. Con webcam, juntá el pulgar y el índice y abrilos al lanzar. |
 | [Pique](docs/Pique.html) | Básquet en primera persona en tres canchas. Practicá triples y jugá uno contra uno. | Movete con W A S D, cambiá de mano con E y soltá Espacio en lo alto del salto. Con webcam, extendé los brazos para tirar. |
 | [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
+| [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
 
 ## Liza
 
@@ -295,7 +296,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 17 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 18 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -305,7 +306,7 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los HTML autónomos del menú y los juegos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
 
-La compilación general arma Pique y La Última Ronda desde sus fuentes. Para Chuza y Tercer Toque usa los HTML autónomos de `docs/` y ajusta el enlace de vuelta al menú portátil. Si modificás las fuentes de uno de estos dos juegos, ejecutá `npm install` y `npm run build` en `src/chuza/` o `src/tercer-toque/` antes de compilar la colección desde la raíz.
+La compilación general arma Pique, La Última Ronda y Polvareda desde sus fuentes. Para Chuza y Tercer Toque usa los HTML autónomos de `docs/` y ajusta el enlace de vuelta al menú portátil. Si modificás las fuentes de uno de estos dos juegos, ejecutá `npm install` y `npm run build` en `src/chuza/` o `src/tercer-toque/` antes de compilar la colección desde la raíz.
 
 `node tools/liza.mjs` recompila las dos ediciones de Liza desde `src/liza/`. La web carga el detector de manos y rostro desde el sitio al elegir **Tu mano**. La edición portátil lo lleva incorporado. Para probar la entrada al torneo y el regreso a la biblioteca, ejecutá `npm test` con `ONLY=li`. Agregá `OFFLINE=1` para probar sin red y `LIZA_CAMERA=1` para verificar el inicio y el cierre del seguimiento con video simulado.
 
@@ -324,6 +325,8 @@ La exportación original de Golf Serrano se conserva en `src/base/golf.html`. `s
 Usá `ONLY=arcade` para comprobar las ocho casetas de Feria Nocturna y un asalto de Esgrima. También se pueden probar por separado con `ONLY=fe` y `ONLY=es`. Agregá `ARCADE_CAMERA=1` para probar el inicio y cierre del seguimiento con video simulado y `OFFLINE=1` para probar sin red. En Esgrima se comprueban las seis componentes del movimiento para diestros y zurdos, la alineación del botón con la punta física y la recuperación del seguimiento a 12, 24, 30 y 60 cuadros por segundo.
 
 Después de compilar, ejecutá `node tools/test-menu.mjs` para verificar sin red los enlaces de la biblioteca, las tres vistas, los tamaños de pantalla, las preferencias y la navegación con teclado, tacto y mando simulado.
+
+Con `node tools/test-polvareda.mjs` probás las dos versiones de Polvareda sin conexión. La prueba abre la guía, verifica la cámara con video simulado, arranca una carrera, acelera, pausa y vuelve a la biblioteca.
 
 Para probar el menú y Golf usá `ONLY=gf`. Se verifican 805 posturas del avatar con cinco tipos de palo, la orientación y el contacto de los once palos en tres direcciones, 96 secuencias de swing y putt, los controles manuales, una partida de dos personas con cambio de turno y la navegación. Agregá `GOLF_CAMERA=1` para probar MediaPipe con video simulado, la pérdida y recuperación del seguimiento, el impacto único, los controles táctiles y el reintento tras un permiso denegado. Podés combinar estas opciones con `OFFLINE=1`. Después de compilar la edición local, ejecutá `node tools/test-golf-vision.mjs` para pasar una animación 3D del golfista por el modelo de MediaPipe incluido en el juego. Estas pruebas funcionan sin abrir una cámara física.
 
@@ -352,6 +355,8 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 Para compilar solo FILO usá `node tools/filo.mjs`. Ejecutá `node tools/test-filo.mjs` para recorrer las pistas y probar la interfaz en Chrome. Con `OFFLINE=1` se prueba el HTML autónomo. Con `CAM_FIXTURE` podés indicar una imagen de cuerpo entero para simular el video de calibración.
 
 ## Créditos
+
+Polvareda incluye los modelos y circuitos del juego original, Three.js, MediaPipe y las fuentes Saira Extra Condensed y Saira Semi Condensed. [Créditos de Polvareda](docs/licencias/polvareda.txt).
 
 Liza usa cuerpos de MakeHuman, escenarios de Poly Haven, Three.js r170, MediaPipe Tasks Vision y las fuentes Grenze y Grenze Gotisch. [Créditos de Liza](docs/licencias/liza.txt).
 

@@ -5,7 +5,8 @@ const portadas={
   chuza:'#pant[data-id="menu"]',
   'ultima-ronda':'#menu.on',
   pique:'#portada:not([hidden])',
-  'tercer-toque':'#p-portada.ve'
+  'tercer-toque':'#p-portada.ve',
+  polvareda:'#ui .menu'
 }
 
 export function conBiblioteca(html,id,offline=false){
@@ -19,7 +20,7 @@ export function conBiblioteca(html,id,offline=false){
   return html.replace('</head>',css+'</head>').replace('</body>',link+'</body>')
 }
 
-// Chuza y Tercer Toque ya contienen todos sus recursos. Sólo cambia el destino de retorno.
+// En los juegos autónomos sólo cambia el destino de retorno.
 export function copiarPortatil(file){
   const html=fs.readFileSync('docs/'+file,'utf8')
   const link='class="library" href="index.html#'

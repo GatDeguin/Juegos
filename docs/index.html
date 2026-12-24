@@ -325,6 +325,7 @@ nav a[data-pins] .art,#spot[data-pins] .art{background-image:url(chuza.webp);bac
 nav a[data-darts] .art,#spot[data-darts] .art{background-image:url(ultima-ronda.webp);background-size:cover;background-position:16% 55%}
 nav a[data-hoop] .art,#spot[data-hoop] .art{background-image:url(pique.webp);background-size:cover;background-position:58% 40%}
 nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp);background-size:cover;background-position:62% 40%}
+nav a[data-moto] .art,#spot[data-moto] .art{background-image:url(polvareda.webp);background-size:cover;background-position:50% 10%}
 
 /* Las dos vistas de cada juego se alternan sólo sobre la portada seleccionada. */
 @keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
@@ -336,6 +337,7 @@ nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp
 [data-darts]{--view1:url(ultima-ronda-linea.webp);--view2:url(ultima-ronda-pov.webp)}
 [data-hoop]{--view1:url(pique-red.webp);--view2:url(pique-pov.webp)}
 [data-net]{--view1:url(tercer-toque-pov.webp);--view2:url(tercer-toque-estadio.webp)}
+[data-moto]{--view1:url(polvareda-carrera.jpg);--view2:url(polvareda-pov.jpg)}
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::before,
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{
  content:"";position:absolute;inset:0;background:var(--view1) 50% 45%/cover;opacity:0;
@@ -344,10 +346,8 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-image:var(--view2);animation-delay:4.35s}
 
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
- /* Seis por fila. La última fila de cinco queda centrada. */
- html:not([data-style=orbit]) nav{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
- html:not([data-style=orbit]) nav a{grid-column:span 2;aspect-ratio:1.33}
- html:not([data-style=orbit]) nav a:nth-child(13):nth-last-child(5){grid-column:2/span 2}
+ html:not([data-style=orbit]) nav{grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
+ html:not([data-style=orbit]) nav a{aspect-ratio:1.33}
  html:not([data-style=orbit]) nav .play{position:absolute;top:7%;right:6%;width:17%}
  html:not([data-style=orbit]) nav h2{font-size:min(1.64vw,2.8svh,38px)}
  html:not([data-style=orbit]) nav :is(a:nth-child(7),a[data-darts]) h2{font-size:min(1.45vw,2.48svh,34px)}
@@ -361,6 +361,7 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
  [data-style=orbit] nav a[data-bike] .art{background-position:90% 22%}
  [data-style=orbit] nav a:is([data-pins],[data-darts]) .art{background-position:50% 18%}
  [data-style=orbit] nav a:is([data-hoop],[data-net]) .art{background-position:50% 23%}
+ [data-style=orbit] nav a[data-moto] .art{background-position:50% 9%}
 }
 @media(max-height:600px) and (min-aspect-ratio:6/5) and (orientation:landscape){
  html:not([data-style=orbit]) nav a{aspect-ratio:1.55}
@@ -566,6 +567,12 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
    <div class="copy"><h2>Tercer Toque</h2><p>Vóley <span>•</span> 4 sedes</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Polvareda.html" id="polvareda" data-moto data-preview style="--tone:#ff773f;--i:17" data-story="Largá con el pelotón, buscá la mejor línea en las curvas y saltá el abismo de El Tajo.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">18</span>
+   <div class="copy"><h2>Polvareda</h2><p>Motocross <span>•</span> 3 circuitos</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -670,7 +677,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net']){
+ for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto']){
   spot.toggleAttribute('data-'+tag,card.hasAttribute('data-'+tag))
  }
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -793,7 +800,8 @@ const lessons={
  "Chuza":["jugando-ch.jpg","Hacé tres chuzas seguidas. Apuntá un poco al costado del palo de adelante.","Mantené el clic, llevá la bola atrás y dale un envión. También podés mantener Espacio y soltar. Usá ← → para moverte y ↑ ↓ para cambiar el efecto.","Llevá la mano vacía al pecho. Dejá que el brazo vaya atrás y vuelva como un péndulo. La bola sale sola al pasar por abajo."],
  "Ultima-Ronda":["jugando-ur.jpg","Buscá el triple 20 para sumar 60 puntos. El primer triple de la sesión se ve en cámara lenta.","Apuntá con el mouse. Mantené el clic hasta que se cierre el aro y soltá. También podés usar las flechas y Espacio.","Juntá el pulgar y el índice como si agarraras un dardo. Mové la mano para apuntar, acercala a la cámara y abrí los dedos."],
  "Pique":["jugando-pi.jpg","Buscá un tiro limpio. Soltá la pelota en lo más alto del salto y dejá la mano arriba.","Movete con W A S D. Mantené Espacio y soltá para tirar. Un toque corto amaga. Usá E para cambiar de mano y C para cambiar la cámara.","Levantá las dos manos, extendé los brazos y quebrá la muñeca para tirar. Cruzá la mano por abajo para cambiar de lado."],
- "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."]
+ "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."],
+ "Polvareda":["jugando-po.jpg","En El Cañadón, saltá los 27 metros de El Tajo y aterrizá con las ruedas alineadas.","Acelerá con ↑, frená con ↓ y doblá con ← →. Mantené Espacio al subir la rampa y soltalo en el borde. C cambia la cámara y R te devuelve a la pista.","Agarrá un manubrio imaginario por tres segundos. Incliná los puños para doblar y el torso hacia adelante para acelerar o atrás para frenar. Agachate y estirate sin saltar."]
 }
 $('#playShot').src=lessons.Pulso[0]
 function showGuide(step=0){
@@ -923,7 +931,7 @@ function signature(){
    b.save();b.translate(x,y);b.scale(1+ap*.5,1-ap);b.rotate(-7*t);dot(0,0,r,'#d9691f');b.beginPath();b.arc(0,0,r,0,7);b.clip();b.strokeStyle='#1c110b';b.lineWidth=r*.09
    b.beginPath();b.moveTo(-r,0);b.lineTo(r,0);b.moveTo(0,-r);b.lineTo(0,r);b.stroke();for(const d of [-1,1]){b.beginPath();b.arc(d*r*1.28,0,r*.86,0,7);b.stroke()}
    b.restore();for(let i=0;i<=k;i++){const a=u-i;if(a<.5&&i)line(w*(.12+.27*i)-r*(.6+a*2),h*.93,w*(.12+.27*i)+r*(.6+a*2),h*.93,'#efe6d2'+Math.round((1-a*2)*160).toString(16).padStart(2,'0'),2)}
-  }else if(cards[game].hasAttribute('data-bike')){
+  }else if(cards[game].matches('[data-bike],[data-moto]')){
    const px=u=>w*(.05+.9*u),py=u=>h*(.61-.28*4*u*(1-u))
    for(let i=1;i<20&&t>i*.012;i++){
     const u=t-i*.012

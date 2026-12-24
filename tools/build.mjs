@@ -13,6 +13,7 @@ import {buildFilo} from './filo.mjs'
 import {buildLiza} from './liza.mjs'
 import {buildDardos} from './dardos.mjs'
 import {buildPique} from './pique.mjs'
+import {buildPolvareda} from './polvareda.mjs'
 import {buildTercerToque} from './tercer-toque.mjs'
 import {copiarPortatil} from './biblioteca.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
@@ -82,6 +83,7 @@ buildLiza({modules,esbuild,pack})
 buildDardos({modules,esbuild,pack:portable?{}:null})
 buildPique({modules,esbuild,pack})
 buildTercerToque({pack})
+buildPolvareda({modules,esbuild,pack})
 if(portable)copiarPortatil('Chuza.html')
 }
 for(const [k,name] of Object.entries(games)){

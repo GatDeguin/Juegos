@@ -130,7 +130,7 @@ async function testMenu(){
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
   const wings=offline?'Rasante-Offline.html':'Rasante.html'
-  const additions=['Chuza.html',offline?'Ultima-Ronda-Offline.html':'Ultima-Ronda.html',offline?'Pique-Offline.html':'Pique.html','Tercer-Toque.html']
+  const additions=['Chuza.html',offline?'Ultima-Ronda-Offline.html':'Ultima-Ronda.html',offline?'Pique-Offline.html':'Pique.html','Tercer-Toque.html','Polvareda.html']
   const sword=offline?'Liza-Offline.html':'Liza.html'
   const surf=offline?'Brava-Offline.html':'Brava.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'

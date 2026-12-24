@@ -1,0 +1,14 @@
+POLVAREDA
+
+El juego y las capturas de partida provienen del paquete original de Polvareda.
+Los modelos de motos y pilotos, el público, la utilería, el terreno, los cielos
+y las texturas se crearon para este juego con Blender y Python. Los equipos,
+los circuitos y los nombres de los rivales son ficticios. El juego sintetiza
+en vivo el motor, los golpes, el viento, el público y el bombo.
+
+Portada ilustrada de la biblioteca generada con ImageGen.
+
+Three.js 0.180, MIT (three.txt).
+MediaPipe Tasks Vision y modelo de postura, Apache 2.0 (Apache-2.0.txt).
+Saira Extra Condensed y Saira Semi Condensed, Omnibus-Type, SIL OFL 1.1
+(saira-extra-condensed.txt y saira-semi-condensed.txt).
