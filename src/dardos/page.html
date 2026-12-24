@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>La Última Ronda · Dardos en el bar</title>
+<meta name="description" content="Dardos en primera persona en un bar notable de Buenos Aires. Con webcam, mouse, pantalla táctil, teclado o mando.">
+<style>
+/*FONTS*/
+:root{--crema:#f3e4bf;--oro:#e6ae45;--rojo:#c83a2b;--cel:#6cc3e0;--noche:#0a1512;--ver:#0d2b27;--s:max(.72rem,min(1rem,1.55vmin + .28rem))}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#050302;color:var(--crema);font:500 var(--s)/1.42 Barlow,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible,input:focus-visible{outline:2px solid var(--cel);outline-offset:3px;border-radius:3px}
+.capa{position:fixed;inset:0;opacity:0;visibility:hidden;transition:opacity .45s,visibility .45s;pointer-events:none}
+.capa.on{opacity:1;visibility:visible}.capa.on>*{pointer-events:auto}
+/* carga */
+#carga{background:#050302;display:grid;place-content:center;text-align:center;z-index:30;gap:1.1em}
+#carga .luz{width:min(56vw,21em);height:2px;background:#2a1c10;margin:auto}#carga .luz i{display:block;height:100%;width:0;background:linear-gradient(90deg,#7a4b12,#ffd98a);box-shadow:0 0 18px #ffb347;transition:width .3s}
+.marca{font:400 3.3em/1 OleoS;color:var(--oro);letter-spacing:.005em}
+#carga p{color:#a88f66;font-size:1.05em}
+/* menú */
+#menu{background:linear-gradient(90deg,rgba(5,8,6,.96) 0,rgba(5,8,6,.80) 26%,rgba(5,8,6,0) 56%)}
+#menu .col{position:absolute;left:max(4.5vw,env(safe-area-inset-left));top:50%;transform:translateY(-50%);width:min(27em,88vw)}
+#menu h1{font:400 clamp(2.9rem,8.4vmin,6.4rem)/.86 OleoS;color:var(--oro);text-shadow:0 2px 0 #6d1710,0 4px 22px rgba(0,0,0,.65);margin-left:-.04em}
+#menu .baj{margin:1em 0 1.6em;color:#d9c79f;max-width:23em;font-size:1.12em}
+.ops{display:grid;gap:.1em}
+.op{position:relative;padding:.42em 0 .42em 1.5em;font-size:1.5em;font-weight:700;line-height:1.15;color:#e9d8b0;transition:color .15s,transform .2s}
+.op small{display:block;font-weight:500;font-size:.62em;color:#a8976f;transition:color .15s}
+.op::before{content:"";position:absolute;left:0;top:.86em;width:.95em;height:2px;background:var(--rojo);transform:scaleX(.45);transform-origin:left;transition:transform .22s,background .2s}
+.op:hover,.op:focus-visible,.op.sel{color:#fff6dc;transform:translateX(.3em)}.op:hover::before,.op:focus-visible::before,.op.sel::before{transform:scaleX(1);background:var(--oro)}.op:hover small,.op.sel small{color:#dcc48d}
+.pie{display:flex;gap:1.6em;margin-top:1.7em;flex-wrap:wrap}.lk{color:#cdb988;border-bottom:1px solid rgba(230,174,69,.35);padding:.25em 0}.lk:hover{color:#fff;border-color:var(--oro)}
+/* tarjetas y paneles */
+.panel{position:absolute;background:rgba(8,20,18,.94);border:1px solid rgba(230,174,69,.42);box-shadow:0 0 0 5px rgba(8,20,18,.94),0 0 0 6px rgba(200,58,43,.65),0 24px 70px rgba(0,0,0,.6);padding:1.5em 1.7em}
+.panel h2{font:400 2.1em/1.05 Oleo;color:var(--oro);margin-bottom:.45em}
+#rival .panel{left:max(4.5vw,1rem);top:50%;transform:translateY(-50%);width:min(25em,90vw)}
+#rival .of{color:var(--cel);font-weight:700;margin-bottom:.5em}#rival .cita{font:400 1.4em/1.28 Oleo;color:#fbeecb;margin:.5em 0 .7em}
+#rival dl{align-items:center;display:grid;grid-template-columns:auto 1fr;gap:.22em 1em;margin-bottom:1.1em;color:#d5c59c}#rival dt{color:#94875f}
+.punt{display:flex;gap:.35em;align-items:center}.punt i{width:1.5em;height:3px;background:#2b4640}.punt i.x{background:var(--oro)}
+.fila{display:flex;gap:.8em;align-items:center;flex-wrap:wrap}
+.bt{padding:.62em 1.25em;background:var(--rojo);color:#fff5de;font-weight:700;font-size:1.12em;transition:background .15s,transform .1s}.bt:hover{background:#de4a38}.bt:active{transform:translateY(1px)}.bt.s{background:transparent;box-shadow:inset 0 0 0 1px rgba(243,228,191,.4)}.bt.s:hover{background:rgba(243,228,191,.1)}
+.nav{font-size:1.7em;padding:.1em .5em;color:var(--oro)}
+#ajustes,#ayuda,#amigos,#cam,#pausa,#fin{background:rgba(4,7,6,.55)}
+.centro{left:50%;top:50%;transform:translate(-50%,-50%);width:min(44em,94vw);max-height:92vh;overflow:auto;touch-action:pan-y;scrollbar-color:#806030 transparent}
+.aj{display:grid;grid-template-columns:minmax(8em,1fr) 2fr;gap:.75em 1.4em;align-items:center}.aj label,.aj .l{color:#d9c79f}
+.seg{display:flex;flex-wrap:wrap;gap:.35em}.seg button{padding:.32em .8em;box-shadow:inset 0 0 0 1px rgba(243,228,191,.26);color:#cdbd95}.seg button.x{background:var(--oro);color:#1b1206;box-shadow:none;font-weight:700}
+input[type=range]{accent-color:var(--oro);width:100%;height:1.6em}input[type=text]{font:inherit;color:var(--crema);background:#06110f;border:1px solid rgba(243,228,191,.3);padding:.4em .6em;width:100%;user-select:text;-webkit-user-select:text}
+.dos{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:1.3em 2em}.dos h3{color:var(--cel);font-size:1.08em;margin-bottom:.3em}.dos p,.dos li{color:#d9cba6}.dos ol{padding-left:1.2em}.dos li{margin:.28em 0}
+kbd{font:700 .86em Barlow;background:#16322d;padding:.06em .45em;border-bottom:2px solid #050b0a;color:#fff1cc}
+.sk{display:flex;gap:.5em;flex-wrap:wrap}.sk button{padding:.35em .7em;display:flex;align-items:center;gap:.5em;box-shadow:inset 0 0 0 1px rgba(243,228,191,.22)}.sk button.x{box-shadow:inset 0 0 0 2px var(--oro)}.sk button[disabled]{opacity:.42;cursor:default}.sk i{width:1.1em;height:1.1em;border-radius:50%}
+#ajustes,#ayuda,#cam{z-index:12}#pausa{z-index:10}#fin{z-index:9}
+/* juego */
+#hud.on>*{pointer-events:none}#hud.on #esq button{pointer-events:auto}
+#hud{z-index:5;background:linear-gradient(rgba(3,4,3,.62),rgba(3,4,3,0) 15%)}
+#marc{position:absolute;left:max(1.1rem,env(safe-area-inset-left));top:max(.9rem,env(safe-area-inset-top));display:grid;gap:.15em;text-shadow:0 1px 4px #000;background:linear-gradient(90deg,rgba(5,10,8,.72),rgba(5,10,8,.45) 70%,rgba(5,10,8,0));padding:.45em 2.2em .5em .7em}
+#marc .j{display:flex;align-items:baseline;gap:.6em;opacity:.62}#marc .j.x{opacity:1}#marc .j b{font-size:1.95em;line-height:1;color:#fff3d2;min-width:1.7em;font-variant-numeric:tabular-nums}#marc .j.x span{color:var(--oro);font-weight:700}#marc .j em{font-style:normal;color:#c9b88e}
+#dardos{position:absolute;right:max(1.2rem,env(safe-area-inset-right));top:max(1rem,env(safe-area-inset-top));display:flex;gap:.5em;align-items:center;text-shadow:0 1px 5px #000}
+#dardos .t{min-width:2.5em;text-align:center;font-weight:700;font-size:1.25em;color:#fff3d2;border-bottom:2px solid rgba(243,228,191,.35)}#dardos .t.v{color:transparent;text-shadow:none;border-color:rgba(243,228,191,.18)}#dardos .t.a{border-color:var(--oro)}
+#plan{position:absolute;left:50%;top:max(1rem,env(safe-area-inset-top));transform:translateX(-50%);text-align:center;text-shadow:0 1px 6px #000,0 0 2px #000;color:#f2dca6;font-size:1.12em}#plan b{color:#fff3d2;margin:0 .25em;font-size:1.12em}
+#grito{position:absolute;left:0;right:0;top:19%;text-align:center;font:400 clamp(2.6rem,10vmin,7rem)/1 Oleo;color:#ffe3a0;text-shadow:0 3px 0 #7c1710,0 8px 40px rgba(0,0,0,.8);opacity:0;transform:scale(.8) rotate(-2deg)}
+#grito small{display:block;font:700 .27em/1.3 Barlow;color:#fff1cf;text-shadow:0 1px 8px #000;margin-top:.4em}
+#grito.v{animation:gr 1.5s cubic-bezier(.15,1.5,.4,1) both}#grito.l{animation-duration:2.6s}@keyframes gr{0%{opacity:0;transform:scale(.72) rotate(-4deg)}14%{opacity:1;transform:scale(1.03) rotate(-2deg)}22%,72%{opacity:1;transform:scale(1) rotate(-2deg)}100%{opacity:0;transform:scale(1.04) translateY(-14px) rotate(-2deg)}}
+#tip{position:absolute;left:50%;bottom:max(1.6rem,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:min(40em,88vw);text-align:center;background:rgba(6,15,13,.80);padding:.55em 1.1em;color:#fbeecb;transition:opacity .35s;opacity:0;border-left:3px solid var(--rojo)}#tip.v{opacity:1}
+#tec{position:absolute;left:50%;top:max(3.2rem,8%);transform:translateX(-50%);color:#e9d5a3;opacity:0;transition:opacity .3s;text-shadow:0 1px 5px #000}#tec.v{opacity:1}
+#esq{position:absolute;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));display:flex;gap:.45em;align-items:flex-end;flex-direction:column}
+#esq .ic{display:flex;gap:.4em}#esq .ic button{width:2.5em;height:2.5em;display:grid;place-items:center;background:rgba(6,15,13,.6);color:#e9d8b0}#esq .ic button:hover{background:rgba(20,48,42,.9)}#esq svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#vis{width:clamp(120px,17vmin,210px);aspect-ratio:4/3;display:none;box-shadow:0 0 0 1px rgba(230,174,69,.5)}#vis.v{display:block}#vist{display:none;font-size:.92em;color:#f2dca6;text-shadow:0 1px 4px #000;text-align:right;max-width:15em}#vist.v{display:block}
+#cam .lat{display:grid;grid-template-columns:1.05fr 1fr;gap:1.5em;align-items:start}#cam canvas{width:100%;aspect-ratio:4/3;background:#040908;box-shadow:0 0 0 1px rgba(230,174,69,.35)}#cam .pas{display:grid;gap:.55em;margin:.7em 0 1em}#cam .pas div{padding-left:1.9em;position:relative;color:#b8a982}#cam .pas div::before{content:"";position:absolute;left:0;top:.22em;width:1.05em;height:1.05em;border:2px solid #5d6f5f;border-radius:50%}#cam .pas div.a{color:#fff3d2}#cam .pas div.a::before{border-color:var(--oro)}#cam .pas div.ok{color:#cfe8c0}#cam .pas div.ok::before{background:#5fb37a;border-color:#5fb37a}
+#cam .err{color:#ffb3a3;margin:.5em 0}
+#fin .panel{text-align:left}#fin h2{font-size:3.1em}#fin table{border-collapse:collapse;width:100%;margin:.6em 0 1.2em}#fin td,#fin th{padding:.32em .5em;text-align:right;border-bottom:1px solid rgba(243,228,191,.14);font-variant-numeric:tabular-nums}#fin th{color:#94875f;font-weight:500}#fin td:first-child,#fin th:first-child{text-align:left}#fin .rel{color:#e8d8ae;font-size:1.13em;max-width:36em;margin-bottom:.4em}
+.fps{position:fixed;left:.6rem;bottom:.5rem;color:#bfe7c4;font-size:.86em;text-shadow:0 1px 3px #000;z-index:20;pointer-events:none;white-space:pre}
+@media (min-width:900px){#fin.r .centro{left:4.5vw;transform:translateY(-50%)}#fin.r{background:linear-gradient(90deg,rgba(4,7,6,.7),rgba(4,7,6,0) 70%)}}
+@media (max-width:700px){:root{--s:.95rem}#cam .lat{grid-template-columns:1fr}#menu{background:linear-gradient(0deg,rgba(6,9,7,.93) 25%,rgba(6,9,7,.35) 78%)}#menu .col{top:auto;bottom:4vh;transform:none}#rival .panel{top:auto;bottom:3vh;transform:none}.aj{grid-template-columns:1fr;gap:.3em}.aj>.l,.aj>label{margin-top:.5em}#plan{top:auto;bottom:22%}.panel{padding:1.1em 1.2em}}
+@media (max-height:520px){#menu .baj{display:none}.op{font-size:1.2em;padding:.25em 0 .25em 1.5em}.op small{display:none}.pie{margin-top:.6em}}
+@media (prefers-reduced-motion:reduce){.capa,.op,#grito.v{transition:none}}
+</style></head><body><canvas id="c"></canvas>
+<div id="hud" class="capa"><div id="marc"></div><div id="plan"></div><div id="dardos"></div><div id="tec"></div><div id="grito" role="status"></div><div id="tip" role="status"></div>
+<div id="esq"><div id="vist"></div><canvas id="vis" width="240" height="180"></canvas><div class="ic"><button id="bcam" title="Jugar con webcam" aria-label="Jugar con webcam"><svg viewBox="0 0 24 24"><path d="M3 7h12v10H3zM15 10.5l6-3.5v10l-6-3.5"/></svg></button><button id="bfot" title="Guardar foto (P)" aria-label="Guardar foto"><svg viewBox="0 0 24 24"><path d="M4 8h4l1.5-3h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg></button><button id="bpau" title="Pausa (Esc)" aria-label="Pausa"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div></div></div>
+<div id="menu" class="capa"><div class="col"><h1>La Última<br>Ronda</h1><p class="baj">Nando cierra a las dos. Quedan cuatro habitués, tres dardos y una sola regla: el que pierde, paga.</p><div class="ops" id="ops"></div><div class="pie"><button class="lk" data-a="cam">Jugar con webcam</button><button class="lk" data-a="ayuda">Cómo se tira</button><button class="lk" data-a="ajustes">Ajustes</button></div></div></div>
+<div id="rival" class="capa"><div class="panel"><div id="rv"></div><div class="fila"><button class="nav" data-a="rprev" aria-label="Rival anterior">‹</button><button class="bt" id="rgo">Desafiar</button><button class="nav" data-a="rnext" aria-label="Rival siguiente">›</button><button class="lk" data-a="menu">Volver</button></div></div></div>
+<div id="amigos" class="capa"><div class="panel centro"><h2>Entre amigos</h2><div class="aj" id="am"></div><div class="fila" style="margin-top:1.3em"><button class="bt" id="amgo">A la línea</button><button class="lk" data-a="menu">Volver</button></div></div></div>
+<div id="ajustes" class="capa"><div class="panel centro"><h2>Ajustes</h2><div class="aj" id="aj"></div><div class="fila" style="margin-top:1.3em"><button class="bt" data-a="cerrar">Listo</button></div></div></div>
+<div id="ayuda" class="capa"><div class="panel centro"><h2>Cómo se tira</h2><div class="dos"><div><h3>Con webcam</h3><ol><li>Juntá el pulgar y el índice como si agarraras un dardo.</li><li>Mové la mano para llevar el aro de luz al blanco.</li><li>Acercá la mano a la cámara con decisión y abrí los dedos al estirar el brazo.</li></ol><p>Alcanza con mover el antebrazo; también podés jugar sentado. Si abrís tarde, el dardo baja. Si el brazo se va al costado, el dardo también.</p></div><div><h3>Con mouse</h3><p>Mové para apuntar. Mantené apretado: el aro se cierra. Soltá cuando esté chico y sobre el blanco.</p><p style="margin-top:.5em"><b>Técnica:</b> mientras mantenés, llevá el mouse hacia abajo y tirá con un golpe hacia arriba. Es más preciso, pero depende de tu velocidad y de que salga derecho.</p></div><div><h3>Teclado, mando y táctil</h3><p><kbd>↑ ↓ ← →</kbd> apuntan y <kbd>Espacio</kbd> se mantiene y se suelta. En el mando, palanca izquierda y <kbd>A</kbd>. En pantalla táctil, arrastrá para apuntar y levantá el dedo para tirar.</p><p style="margin-top:.5em"><kbd>P</kbd> foto, <kbd>V</kbd> graba un video, <kbd>C</kbd> cámara, <kbd>F</kbd> pantalla completa, <kbd>M</kbd> silencio.</p></div><div><h3>La diana</h3><p>El anillo de afuera vale doble; el del medio, triple. El centro rojo vale 50 y el verde, 25. En 501 se arranca de 501 y hay que llegar justo a cero con un doble.</p></div></div><div class="fila" style="margin-top:1.3em"><button class="bt" data-a="cerrar">Entendido</button></div></div></div>
+<div id="cam" class="capa"><div class="panel centro"><h2>Jugar con webcam</h2><div class="lat"><canvas id="camv" width="480" height="360"></canvas><div><p id="cams">La imagen se procesa en tu computadora y no se guarda ni se envía.</p><div class="pas" id="pasos"><div>Mostrá la mano con la que tirás</div><div>Juntá pulgar e índice</div><div>Hacé un tiro de prueba: hacia adelante y abrí</div></div><p class="err" id="came"></p><div class="fila"><button class="bt" id="camgo">Encender la cámara</button><button class="lk" id="camno">Seguir sin cámara</button></div></div></div></div></div>
+<div id="pausa" class="capa"><div class="panel centro" style="width:min(22em,92vw)"><h2>Pausa</h2><div class="ops"><button class="op" data-a="seguir">Seguir</button><button class="op" data-a="reiniciar">Empezar de nuevo</button><button class="op" data-a="ayuda">Cómo se tira</button><button class="op" data-a="ajustes">Ajustes</button><button class="op" data-a="salir">Dejar la partida</button></div></div></div>
+<div id="fin" class="capa"><div class="panel centro" id="finp" style="width:min(38em,94vw)"></div></div>
+<div id="carga" class="capa on"><div class="marca">La Última Ronda</div><div class="luz"><i id="cb"></i></div><p id="ct">Abriendo el bar</p></div>
+<!--ASSETS--><!--JS--></body></html>

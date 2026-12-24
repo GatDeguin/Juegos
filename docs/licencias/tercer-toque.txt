@@ -1,0 +1,15 @@
+Tercer Toque
+
+Cuerpos: MakeHuman base mesh, targets y esqueleto, CC0 1.0. https://github.com/makehumancommunity/makehuman
+Texturas y cielos: Poly Haven, CC0 1.0. https://polyhaven.com
+  brick_wall_006, brick_wall_10, brown_planks_05, coast_sand_01, concrete_floor_worn_001, corrugated_iron_02 y otras
+  del mismo sitio usadas en el horneado, y los cielos puresky de cada sede.
+three.js r180: licencia MIT. Ver three-tercer-toque.txt.
+MediaPipe Tasks Vision 1.5.0 y modelo Pose Landmarker: Apache 2.0. Ver Apache-2.0.txt.
+Truculenta: SIL Open Font License 1.1. Ver truculenta.txt.
+Archivo Narrow: SIL Open Font License 1.1. Ver archivo-narrow.txt.
+Caveat Brush: SIL Open Font License 1.1. Ver caveat-brush.txt.
+Saira Extra Condensed: SIL Open Font License 1.1. Ver saira-extra-condensed.txt.
+
+Sedes, vestuario, camisetas, carteles, pelota, sonidos y música: hechos para este juego. El sonido se genera en el navegador.
+Los clubes, jugadores y sedes son inventados.

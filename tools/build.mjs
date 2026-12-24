@@ -11,6 +11,10 @@ import {buildRasante} from './rasante.mjs'
 import {buildBrava} from './brava.mjs'
 import {buildFilo} from './filo.mjs'
 import {buildLiza} from './liza.mjs'
+import {buildDardos} from './dardos.mjs'
+import {buildPique} from './pique.mjs'
+import {buildTercerToque} from './tercer-toque.mjs'
+import {copiarPortatil} from './biblioteca.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 import {buildDesnivel,localMenu} from './desnivel.mjs'
 
@@ -75,6 +79,10 @@ buildBrava({esbuild,modules,pack})
 buildRasante({esbuild,modules,pack})
 buildDesnivel({modules,esbuild,pack})
 buildLiza({modules,esbuild,pack})
+buildDardos({modules,esbuild,pack:portable?{}:null})
+buildPique({modules,esbuild,pack})
+buildTercerToque({pack})
+if(portable)copiarPortatil('Chuza.html')
 }
 for(const [k,name] of Object.entries(games)){
   if(pulsoOnly&&k!=='pu')continue

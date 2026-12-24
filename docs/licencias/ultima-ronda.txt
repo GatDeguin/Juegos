@@ -1,0 +1,10 @@
+La Última Ronda
+
+Personas, ropa, pelo y mano: MakeHuman system assets, CC0 1.0, modificados. https://github.com/makehumancommunity/makehuman
+Mobiliario y texturas: Poly Haven, CC0 1.0. https://polyhaven.com
+Diana, dardos, fileteado, carteles, damero, vista de la calle, sonidos y música: originales de este juego.
+three.js r188: licencia MIT. Ver three.txt.
+MediaPipe Tasks Vision 1.5.0 y Hand Landmarker: Apache 2.0. Ver Apache-2.0.txt.
+Barlow Condensed: SIL Open Font License 1.1. Ver barlow-condensed.txt.
+Oleo Script, Oleo Script Swash Caps, Gochi Hand y Limelight: SIL Open Font License 1.1. Ver ultima-ronda-fuentes.txt.
+Mr Dafoe, usada en el cartel de neón: SIL Open Font License 1.1. Ver ultima-ronda-fuentes.txt.

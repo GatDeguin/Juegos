@@ -1,0 +1,2 @@
+import {juega} from './equilibrio.mjs';
+for(const fps of [30,60,120,144]){let g=0,a=0,b=0,e=0,t=0,n=0;for(let s=1;s<=40;s++){const q=juega({sede:'galpon',nivel:0,hasta:11,semilla:s,fps},{t:.08,x:.2,no:.03});g+=q.P.sets[0]>q.P.sets[1];a+=q.P.pts[0];b+=q.P.pts[1];e+=!!q.err;t+=q.dur.reduce((x,y)=>x+y,0);n+=q.dur.length}console.log(fps,'Hz gana',g+'/40','puntos',(a/40).toFixed(1),(b/40).toFixed(1),'jugada media',(t/n).toFixed(2),'s errores',e)}

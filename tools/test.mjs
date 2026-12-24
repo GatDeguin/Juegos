@@ -130,6 +130,7 @@ async function testMenu(){
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
   const wings=offline?'Rasante-Offline.html':'Rasante.html'
+  const additions=['Chuza.html',offline?'Ultima-Ronda-Offline.html':'Ultima-Ronda.html',offline?'Pique-Offline.html':'Pique.html','Tercer-Toque.html']
   const sword=offline?'Liza-Offline.html':'Liza.html'
   const surf=offline?'Brava-Offline.html':'Brava.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'
@@ -145,14 +146,14 @@ async function testMenu(){
   try{
     const menu=offline?pathToFileURL('Jugar.html').href:url+'index.html'
     await p.goto(menu)
-    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,bike,snow,surf,wings,sword])
+    assert.deepEqual(await p.locator('nav a').evaluateAll(as=>as.map(a=>a.getAttribute('href'))),[...games.map(g=>g[1]),tennis,football,golf,fair,foil,bike,snow,surf,wings,sword,...additions])
     assert.ok(await p.evaluate(()=>[...document.images].every(i=>i.naturalWidth>0)))
     for(const [width,height] of [[390,844],[844,390],[1280,720]]){
       await p.setViewportSize({width,height})
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',sword],['ArrowRight',games[0][1]],['ArrowDown',foil],['ArrowUp',games[0][1]],['ArrowLeft',sword],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
+    for(const [key,expected] of [['ArrowLeft',additions.at(-1)],['ArrowRight',games[0][1]],['ArrowDown',fair],['ArrowUp',games[0][1]],...additions.slice().reverse().map(name=>['ArrowLeft',name]),['ArrowLeft',sword],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
     }

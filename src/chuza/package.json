@@ -1,0 +1,1 @@
+{"name":"chuza","private":true,"type":"module","scripts":{"build":"node armar.mjs ../../docs/Chuza.html","test":"node test/nucleo.mjs && node test/gesto.mjs && node test/marcas.mjs"},"dependencies":{"@dimforge/rapier3d-compat":"0.21.0","three":"0.185.1"},"devDependencies":{"esbuild":"0.28.2"}}

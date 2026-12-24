@@ -6,11 +6,13 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las trece guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 17 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-Para jugar con Liza sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
+Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los trece juegos
+## Novedades de los 17 juegos
+
+Las últimas cuatro portadas son **14 Chuza**, **15 La Última Ronda**, **16 Pique** y **17 Tercer Toque**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter. En la pantalla de inicio de cada juego nuevo, **← Biblioteca** te devuelve a esa portada.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -37,10 +39,14 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
 | [RASANTE](https://gatdeguin.github.io/Juegos/Rasante.html) | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
 | [Liza](https://gatdeguin.github.io/Juegos/Liza.html) | Duelo medieval en primera persona contra siete rivales. Elegí Torneo, Maestro, Hasta caer o Por turnos. | Mové la espada con el mouse. Clic para estocar, clic derecho para media espada y W A S D para moverte. También podés usar la mano, un objeto de color o un mando. |
+| [Chuza](docs/Chuza.html) | Bowling para 1 a 6 jugadores. Jugá la historia, practicá remates o competí por turnos. | Movete con ← → y elegí el efecto con ↑ ↓. Mantené Espacio y soltá para tirar. Con webcam, balanceá el brazo con la mano vacía. |
+| [La Última Ronda](docs/Ultima-Ronda.html) | Dardos en un bar. Desafiá a cuatro rivales o jugá por turnos con hasta cuatro personas. | Apuntá con el mouse y soltá el clic cuando se cierre el aro. Con webcam, juntá el pulgar y el índice y abrilos al lanzar. |
+| [Pique](docs/Pique.html) | Básquet en primera persona en tres canchas. Practicá triples y jugá uno contra uno. | Movete con W A S D, cambiá de mano con E y soltá Espacio en lo alto del salto. Con webcam, extendé los brazos para tirar. |
+| [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
 
 ## Liza
 
-Elegí la portada **13** con la tecla **Fin**. Para practicar sin cámara, entrá en **Maestro** y elegí **Mouse o mando**. Llevá la hoja atrás antes de cada tajo y cambiá de lado para que el rival no anticipe el golpe.
+Elegí la portada **13** de Liza. Para practicar sin cámara, entrá en **Maestro** y elegí **Mouse o mando**. Llevá la hoja atrás antes de cada tajo y cambiá de lado para que el rival no anticipe el golpe.
 
 Con **Tu mano**, cerrá el puño como si agarraras la empuñadura. Acercalo a la cámara para la estocada y mostrá la otra mano para la media espada. Con **Un objeto**, usá un fibrón de color vivo y seguí la calibración. Para volver a elegir juego, tocá **Biblioteca** en el menú de Liza.
 
@@ -289,7 +295,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los trece juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 17 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
@@ -298,6 +304,8 @@ El navegador solicita solo video. Los cálculos de manos, rostro y postura se ej
 ## Compilar y verificar
 
 Con Node.js 24, ejecutá `npm ci` y `npm run build`. El sitio está en `docs/` y los HTML autónomos del menú y los juegos quedan en la raíz. `npm run web` actualiza solo el sitio. GitHub Pages sirve la carpeta `docs/` de la rama `main`.
+
+La compilación general arma Pique y La Última Ronda desde sus fuentes. Para Chuza y Tercer Toque usa los HTML autónomos de `docs/` y ajusta el enlace de vuelta al menú portátil. Si modificás las fuentes de uno de estos dos juegos, ejecutá `npm install` y `npm run build` en `src/chuza/` o `src/tercer-toque/` antes de compilar la colección desde la raíz.
 
 `node tools/liza.mjs` recompila las dos ediciones de Liza desde `src/liza/`. La web carga el detector de manos y rostro desde el sitio al elegir **Tu mano**. La edición portátil lo lleva incorporado. Para probar la entrada al torneo y el regreso a la biblioteca, ejecutá `npm test` con `ONLY=li`. Agregá `OFFLINE=1` para probar sin red y `LIZA_CAMERA=1` para verificar el inicio y el cierre del seguimiento con video simulado.
 

@@ -312,22 +312,6 @@ html.still *,html.still *:before,html.still *:after{animation:none!important;tra
 html.still nav a{transform:none}
 html.still .glint{opacity:0}
 nav a[data-bike] .art,#spot[data-bike] .art{background-image:url(desnivel.webp);background-size:cover;background-position:86% 50%}
-@media(min-aspect-ratio:6/5) and (orientation:landscape){
- html:not([data-style=orbit]) nav{grid-template-columns:repeat(10,minmax(0,1fr))}
- html:not([data-style=orbit]) nav a{grid-column:span 2;aspect-ratio:1.14}
- html:not([data-style=orbit]) nav a:nth-child(6):nth-last-child(4){grid-column:2 / span 2}
- html:not([data-style=orbit]) nav h2{font-size:min(2.02vw,3.4svh,46px)}
- html:not([data-style=orbit]) nav a:nth-child(7) h2{font-size:min(1.76vw,2.94svh,40px)}
- html:not([data-style=orbit]) nav .copy p{font-size:min(.9vw,1.51svh,20px)}
- [data-style=orbit] nav{grid-template-rows:repeat(5,1fr)}
- [data-style=orbit] nav a{aspect-ratio:3.55}
- [data-style=orbit] nav a:nth-child(odd):last-child{grid-column:1/-1;aspect-ratio:auto}
- [data-style=orbit] nav a[data-bike] .art{height:118%;background-position:90% 22%}
-}
-@media(max-height:600px) and (orientation:landscape){
- html:not([data-style=orbit]) nav a{aspect-ratio:1.32}
- [data-style=orbit] nav a{aspect-ratio:4.15}
-}
 nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);background-size:cover;background-position:50% 30%}
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
  [data-style=orbit] nav a[data-snow] .art{height:118%;background-position:50% 25%}
@@ -337,49 +321,56 @@ nav a[data-snow] .art,#spot[data-snow] .art{background-image:url(filo-card.jpg);
 nav a[data-wings] .art,#spot[data-wings] .art{background-image:url(rasante.webp);background-size:cover;background-position:48% 62%}
 nav a[data-surf] .art,#spot[data-surf] .art{background-image:url(brava.webp);background-size:cover;background-position:58% 40%}
 nav a[data-sword] .art,#spot[data-sword] .art{background-image:url(liza.webp);background-size:cover;background-position:50% 40%}
-/* Stills captured in the same instant of the ride. Keep the illustrated cover at rest. */
+nav a[data-pins] .art,#spot[data-pins] .art{background-image:url(chuza.webp);background-size:cover;background-position:50% 50%}
+nav a[data-darts] .art,#spot[data-darts] .art{background-image:url(ultima-ronda.webp);background-size:cover;background-position:16% 55%}
+nav a[data-hoop] .art,#spot[data-hoop] .art{background-image:url(pique.webp);background-size:cover;background-position:58% 40%}
+nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp);background-size:cover;background-position:62% 40%}
+
+/* Las dos vistas de cada juego se alternan sólo sobre la portada seleccionada. */
 @keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
-html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike],[data-sword],[data-wings]) .art::before,
-html:not(.still) :is(nav a.active,#spot):is([data-surf],[data-bike],[data-sword],[data-wings]) .art::after{
- content:"";position:absolute;inset:0;background-size:cover;background-position:50% 45%;opacity:0;
+[data-wings]{--view1:url(rasante-arco.webp);--view2:url(rasante-pov.webp)}
+[data-surf]{--view1:url(brava-tubo.webp);--view2:url(brava-pov.webp)}
+[data-sword]{--view1:url(liza-noche.webp);--view2:url(liza-pov.webp)}
+[data-bike]{--view1:url(desnivel-salto.webp);--view2:url(desnivel-pov.webp)}
+[data-pins]{--view1:url(chuza-foso.webp);--view2:url(chuza-pov.webp)}
+[data-darts]{--view1:url(ultima-ronda-linea.webp);--view2:url(ultima-ronda-pov.webp)}
+[data-hoop]{--view1:url(pique-red.webp);--view2:url(pique-pov.webp)}
+[data-net]{--view1:url(tercer-toque-pov.webp);--view2:url(tercer-toque-estadio.webp)}
+html:not(.still) :is(nav a.active,#spot)[data-preview] .art::before,
+html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{
+ content:"";position:absolute;inset:0;background:var(--view1) 50% 45%/cover;opacity:0;
  animation:gamePreview 9s .65s infinite;
 }
-:is(nav a,#spot)[data-wings] .art::before{background-image:url(rasante-arco.webp)}
-html:not(.still) :is(nav a.active,#spot)[data-wings] .art::after{background-image:url(rasante-pov.webp);animation-delay:4.35s}
-:is(nav a,#spot)[data-surf] .art::before{background-image:url(brava-tubo.webp)}
-html:not(.still) :is(nav a.active,#spot)[data-surf] .art::after{background-image:url(brava-pov.webp);animation-delay:4.35s}
-:is(nav a,#spot)[data-sword] .art::before{background-image:url(liza-noche.webp)}
-html:not(.still) :is(nav a.active,#spot)[data-sword] .art::after{background-image:url(liza-pov.webp);animation-delay:4.35s}
-:is(nav a,#spot)[data-bike] .art::before{background-image:url(desnivel-salto.webp)}
-html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image:url(desnivel-pov.webp);animation-delay:4.35s}
+html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-image:var(--view2);animation-delay:4.35s}
+
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
- html:not([data-style=orbit]) nav:has(a:nth-child(11)){grid-template-columns:repeat(12,minmax(0,1fr))}
- html:not([data-style=orbit]) nav a:first-child:nth-last-child(11){grid-column:2/span 2}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) h2{font-size:min(1.72vw,2.78svh,40px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) a:nth-child(7) h2{font-size:min(1.45vw,2.36svh,34px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(11)) .copy p{font-size:min(.75vw,1.26svh,18px)}
- [data-style=orbit] nav:has(a:nth-child(11)){grid-template-rows:repeat(6,1fr)}
- [data-style=orbit] nav:has(a:nth-child(11)) a:not(:only-child){aspect-ratio:5.05}
- [data-style=orbit] nav:has(a:nth-child(11)) a:nth-child(odd):last-child{aspect-ratio:auto}
- html:not([data-style=orbit]) nav:has(a:nth-child(13)){grid-template-columns:repeat(14,minmax(0,1fr))}
- html:not([data-style=orbit]) nav a:nth-child(8):nth-last-child(6){grid-column:2/span 2}
- html:not([data-style=orbit]) nav:has(a:nth-child(13)) .play{position:absolute;top:7%;right:6%;width:19%}
- html:not([data-style=orbit]) nav:has(a:nth-child(13)) h2{font-size:min(1.46vw,2.56svh,34px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(13)) a:nth-child(7) h2{font-size:min(1.29vw,2.25svh,30px)}
- html:not([data-style=orbit]) nav:has(a:nth-child(13)) .copy p{font-size:min(.81vw,1.42svh,19px)}
- [data-style=orbit] nav:has(a:nth-child(13)){grid-template-rows:repeat(7,1fr)}
- [data-style=orbit] nav:has(a:nth-child(13)) a:not(:only-child){aspect-ratio:5.9}
- [data-style=orbit] nav:has(a:nth-child(13)) a:nth-child(odd):last-child{aspect-ratio:auto;padding:0 2.5% 1.9%}
- [data-style=orbit] nav:has(a:nth-child(13)) a .num{display:none}
- [data-style=orbit] nav a[data-sword] .art{height:118%;background-position:50% 22%}
+ /* Seis por fila. La última fila de cinco queda centrada. */
+ html:not([data-style=orbit]) nav{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
+ html:not([data-style=orbit]) nav a{grid-column:span 2;aspect-ratio:1.33}
+ html:not([data-style=orbit]) nav a:nth-child(13):nth-last-child(5){grid-column:2/span 2}
+ html:not([data-style=orbit]) nav .play{position:absolute;top:7%;right:6%;width:17%}
+ html:not([data-style=orbit]) nav h2{font-size:min(1.64vw,2.8svh,38px)}
+ html:not([data-style=orbit]) nav :is(a:nth-child(7),a[data-darts]) h2{font-size:min(1.45vw,2.48svh,34px)}
+ html:not([data-style=orbit]) nav .copy p{font-size:min(.88vw,1.5svh,20px)}
+ [data-style=orbit] nav{grid-template-rows:repeat(9,1fr);gap:calc(var(--gap)*.55)}
+ [data-style=orbit] nav a{aspect-ratio:7.25;padding:0 4%;align-items:center}
+ [data-style=orbit] nav h2{font-size:min(1.78vw,3.04svh,44px)}
+ [data-style=orbit] nav a:nth-child(odd):last-child{grid-column:1/-1;aspect-ratio:auto;padding:0 2%}
+ [data-style=orbit] nav a .num{display:none}
+ [data-style=orbit] nav a[data-preview] .art{height:120%;background-position-y:35%}
+ [data-style=orbit] nav a[data-bike] .art{background-position:90% 22%}
+ [data-style=orbit] nav a:is([data-pins],[data-darts]) .art{background-position:50% 18%}
+ [data-style=orbit] nav a:is([data-hoop],[data-net]) .art{background-position:50% 23%}
 }
-@media(min-height:601px) and (min-aspect-ratio:6/5) and (orientation:landscape){
- html:not([data-style=orbit]) nav:has(a:nth-child(13)) a{aspect-ratio:1.02}
+@media(max-height:600px) and (min-aspect-ratio:6/5) and (orientation:landscape){
+ html:not([data-style=orbit]) nav a{aspect-ratio:1.55}
+ [data-style=orbit] nav a{aspect-ratio:8.25}
 }
 @media(max-aspect-ratio:6/5){
- nav a:nth-child(13):last-child{grid-column:1/-1;width:calc((100% - var(--gap))/2);justify-self:center}
+ nav a:nth-child(odd):last-child{grid-column:1/-1;width:calc((100% - var(--gap))/2);justify-self:center}
+ nav a[data-darts] h2{font-size:min(4.16vw,28px)}
+ html:not([data-style=orbit]) nav a[data-darts] .play{position:absolute;right:6%;top:7%}
 }
-@media(max-height:600px) and (min-aspect-ratio:6/5) and (orientation:landscape){[data-style=orbit] nav:has(a:nth-child(13)) a:not(:only-child){aspect-ratio:6.6}}
 
 #how{margin:auto;width:min(92vw,880px);max-height:92svh;overflow:auto;border:1px solid #a4baff55;border-radius:20px;padding:0;background:#090e23;color:#f4f6ff;box-shadow:0 18px 80px #040113b0;text-align:left;font:500 clamp(14px,1.45vw,17px)/1.44 Space,sans-serif;overscroll-behavior:contain}
 #how::backdrop{background:#010417ce;backdrop-filter:blur(8px)}
@@ -521,7 +512,7 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
    <div class="copy"><h2>Esgrima</h2><p>Florete <span>•</span> 3 dificultades</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Desnivel.html" data-bike style="--tone:#d5ff21;--i:8" data-story="Bajá entre tilos y tejados de Praga. Saltá el tranvía y corré hasta el río.">
+  <a href="Desnivel.html" data-bike data-preview style="--tone:#d5ff21;--i:8" data-story="Bajá entre tilos y tejados de Praga. Saltá el tranvía y corré hasta el río.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">09</span>
    <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>
@@ -533,22 +524,46 @@ html:not(.still) :is(nav a.active,#spot)[data-bike] .art::after{background-image
    <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Brava.html" data-surf style="--tone:#ff7454;--i:10" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
+  <a href="Brava.html" data-surf data-preview style="--tone:#ff7454;--i:10" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">11</span>
    <div class="copy"><h2>BRAVA</h2><p>Surf <span>•</span> Punta Aguja</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Rasante.html" data-wings style="--tone:#ffce23;--i:11" data-story="Cruzá el arco, rozá el hielo y abrí el paracaídas sobre el lago. Volá solo o desafiá a otro piloto por turnos.">
+  <a href="Rasante.html" data-wings data-preview style="--tone:#ffce23;--i:11" data-story="Cruzá el arco, rozá el hielo y abrí el paracaídas sobre el lago. Volá solo o desafiá a otro piloto por turnos.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">12</span>
    <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Liza.html" data-sword style="--tone:#e8b04a;--i:12" data-story="Subí a la liza con una espada mellada, ganale la armadura a cada rival y llegá a La Condestable.">
+  <a href="Liza.html" data-sword data-preview style="--tone:#e8b04a;--i:12" data-story="Subí a la liza con una espada mellada, ganale la armadura a cada rival y llegá a La Condestable.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">13</span>
    <div class="copy"><h2>Liza</h2><p>Espada <span>•</span> 7 rivales</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Chuza.html" id="chuza" data-pins data-preview style="--tone:#ff7a3d;--i:13" data-story="Es la última noche del bowling de Corrientes. Tirá con efecto y ganales a la Zurda, el Inspector y Aldo.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">14</span>
+   <div class="copy"><h2>Chuza</h2><p>Bowling <span>•</span> 1 a 6</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Ultima-Ronda.html" id="ultima-ronda" data-darts data-preview style="--tone:#ff654a;--i:14" data-story="Nando cierra a las dos. Enfrentate a cuatro habitués del bar con tres dardos. El que pierde paga la ronda.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">15</span>
+   <div class="copy"><h2>La Última Ronda</h2><p>Dardos <span>•</span> 1 a 4</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Pique.html" id="pique" data-hoop data-preview style="--tone:#ff983d;--i:15" data-story="Del club del barrio a la final, picá la pelota, amagá y dejá atrás al defensor con un cambio de mano.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">16</span>
+   <div class="copy"><h2>Pique</h2><p>Básquet <span>•</span> 3 canchas</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
+  <a href="Tercer-Toque.html" id="tercer-toque" data-net data-preview style="--tone:#56eada;--i:16" data-story="Recibí, armá y rematá. Ganá la gira desde el galpón del barrio hasta el Estadio Federal.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">17</span>
+   <div class="copy"><h2>Tercer Toque</h2><p>Vóley <span>•</span> 4 sedes</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
  </nav>
@@ -655,11 +670,9 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- spot.toggleAttribute('data-sword',card.hasAttribute('data-sword'))
- spot.toggleAttribute('data-wings',card.hasAttribute('data-wings'))
- spot.toggleAttribute('data-surf',card.hasAttribute('data-surf'))
- spot.toggleAttribute('data-snow',card.hasAttribute('data-snow'))
- spot.toggleAttribute('data-bike',card.hasAttribute('data-bike'))
+ for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net']){
+  spot.toggleAttribute('data-'+tag,card.hasAttribute('data-'+tag))
+ }
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
  $('#meta').textContent=card.querySelector('p').textContent
  spot.querySelector('p').textContent=card.dataset.story
@@ -745,7 +758,9 @@ cards.forEach((card,i)=>{
   e.preventDefault();launch(i)
  }
 })
-select(0,false,true)
+const returned=cards.findIndex(card=>card.id&&'#'+card.id===location.hash)
+select(Math.max(0,returned),false,true)
+if(returned>=0)cards[returned].scrollIntoView({block:'nearest'})
 function preview(step){
  stopRoll();select(index+step)
  live.textContent=cards[index].querySelector('h2').textContent
@@ -774,7 +789,11 @@ const lessons={
  "Brava":["jugando-br.jpg","Entrá al tubo, sostené el roce y buscá un aéreo con recepción limpia.","Girá con ← →. Usá Espacio y M para las maniobras. Cambiá de cámara con C.","Inclinate para girar, bajá la cadera en el tubo y extendé la mano derecha hacia la pared."],
  "FILO":["jugando-fi.jpg","Enlazá dos curvas en Escuela. Al terminar, buscá Mejor curva en la repetición.","Girá con ← →, saltá con Espacio y cambiá de cámara con V. En el aire, mantené G para el Indy.","Inclinate a los costados para cargar el canto. Levantá las dos manos para frenar."],
  "Rasante":["jugando-ra.jpg","En el Ojo de Hielo, girá a la derecha para cruzar el arco. Sumá metros volando a menos de dos del suelo.","Saltá con Espacio. Girá con ← →, picá con ↑ y cambiá de vista con C.","Bajá el hombro del lado al que querés girar. Acercá los codos al torso para picar."],
- "Liza":["jugando-li.jpg","Prepará el tajo antes de soltarlo y cambiá de lado. El rival aprende si repetís.","Mové la espada con el mouse. Clic para estocar, clic derecho para media espada, W A S D para los pies y Q E para el torso.","Cerrá el puño como si agarraras la empuñadura, o mostrale a la cámara un objeto alargado y de color. La espada copia tu gesto."]
+ "Liza":["jugando-li.jpg","Prepará el tajo antes de soltarlo y cambiá de lado. El rival aprende si repetís.","Mové la espada con el mouse. Clic para estocar, clic derecho para media espada, W A S D para los pies y Q E para el torso.","Cerrá el puño como si agarraras la empuñadura, o mostrale a la cámara un objeto alargado y de color. La espada copia tu gesto."],
+ "Chuza":["jugando-ch.jpg","Hacé tres chuzas seguidas. Apuntá un poco al costado del palo de adelante.","Mantené el clic, llevá la bola atrás y dale un envión. También podés mantener Espacio y soltar. Usá ← → para moverte y ↑ ↓ para cambiar el efecto.","Llevá la mano vacía al pecho. Dejá que el brazo vaya atrás y vuelva como un péndulo. La bola sale sola al pasar por abajo."],
+ "Ultima-Ronda":["jugando-ur.jpg","Buscá el triple 20 para sumar 60 puntos. El primer triple de la sesión se ve en cámara lenta.","Apuntá con el mouse. Mantené el clic hasta que se cierre el aro y soltá. También podés usar las flechas y Espacio.","Juntá el pulgar y el índice como si agarraras un dardo. Mové la mano para apuntar, acercala a la cámara y abrí los dedos."],
+ "Pique":["jugando-pi.jpg","Buscá un tiro limpio. Soltá la pelota en lo más alto del salto y dejá la mano arriba.","Movete con W A S D. Mantené Espacio y soltá para tirar. Un toque corto amaga. Usá E para cambiar de mano y C para cambiar la cámara.","Levantá las dos manos, extendé los brazos y quebrá la muñeca para tirar. Cruzá la mano por abajo para cambiar de lado."],
+ "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."]
 }
 $('#playShot').src=lessons.Pulso[0]
 function showGuide(step=0){
@@ -806,8 +825,10 @@ function move(key){
  const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-cols,ArrowDown:cols}[key]
  stopRoll();select(index+delta,true)
 }
+let secondDigitUntil=0
 addEventListener('keydown',e=>{
  if(launching||e.metaKey||e.ctrlKey||e.altKey)return
+ if(!/^[0-9]$/.test(e.key))secondDigitUntil=0
  if(guide.open){
   if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();showGuide(e.key==='ArrowLeft'?-1:1)}
   return
@@ -829,7 +850,13 @@ addEventListener('keydown',e=>{
  else if(e.key==='Enter'&&!e.target.closest('button')){
    e.preventDefault();if(!e.repeat&&!timer)launch(index)
  }else if(!e.repeat&&e.key.toLowerCase()==='r')shuffle()
- else if(/^[0-9]$/.test(e.key)&&(+e.key||10)<=cards.length){stopRoll();select((+e.key||10)-1,true)}
+ else if(!e.repeat&&/^[0-9]$/.test(e.key)){
+  const now=performance.now(),digit=Number(e.key)
+  const twoDigits=now<secondDigitUntil&&index===0&&10+digit<=cards.length
+  secondDigitUntil=!twoDigits&&digit===1?now+900:0
+  stopRoll()
+  select((twoDigits?10+digit:digit||10)-1,true)
+ }
 })
 
 // Una animación breve por juego, dibujada sobre la portada seleccionada.
@@ -881,6 +908,21 @@ function signature(){
     line(x+dx*lead,y+dy*lead,x+dx*(lead+.48),y+dy*(lead+.48),thickness<2?'#fff':b.shadowColor,thickness)
    }
    sparks(x,y,t,w*.16,b.shadowColor,10)
+  }else if(cards[game].hasAttribute('data-darts')){
+   // Un dardo cruza la portada y se clava en el centro de la diana.
+   const u=Math.min(1,t/.42),x=w*(1.02-.52*u),y=h*(.86-.44*u-.10*4*u*(1-u))
+   const a=Math.atan2(-.44*h-.4*h*(1-2*u),-.52*w)+(u===1?Math.sin(t*70)*.12*Math.exp(-(t-.42)*9):0),r=w*.085
+   const c=Math.cos(a),s=Math.sin(a)
+   if(u<1)line(x-c*r*1.3,y-s*r*1.3,x-c*r*3.2,y-s*r*3.2,'#fff5',2)
+   line(x,y,x-c*r*.45,y-s*r*.45,'#e8e4da',1.4);line(x-c*r*.45,y-s*r*.45,x-c*r*.95,y-s*r*.95,'#e6ae45',4)
+   for(const q of [-.5,.5])line(x-c*r*.95,y-s*r*.95,x-Math.cos(a+q*.7)*r*1.5,y-Math.sin(a+q*.7)*r*1.5,accent,3)
+   if(u===1)sparks(x,y,(t-.42)/.58,w*.2,'#ffcf6b',16)
+  }else if(cards[game].hasAttribute('data-hoop')){
+   // La pelota pica tres veces, cada una más baja.
+   const u=t*3,k=Math.min(2,Math.floor(u)),q=u-k,alto=h*[.52,.34,.2][k],x=w*(.12+.27*u),y=h*.86-alto*4*q*(1-q),r=w*.062,ap=Math.max(0,1-Math.min(q,1-q)*16)*.22
+   b.save();b.translate(x,y);b.scale(1+ap*.5,1-ap);b.rotate(-7*t);dot(0,0,r,'#d9691f');b.beginPath();b.arc(0,0,r,0,7);b.clip();b.strokeStyle='#1c110b';b.lineWidth=r*.09
+   b.beginPath();b.moveTo(-r,0);b.lineTo(r,0);b.moveTo(0,-r);b.lineTo(0,r);b.stroke();for(const d of [-1,1]){b.beginPath();b.arc(d*r*1.28,0,r*.86,0,7);b.stroke()}
+   b.restore();for(let i=0;i<=k;i++){const a=u-i;if(a<.5&&i)line(w*(.12+.27*i)-r*(.6+a*2),h*.93,w*(.12+.27*i)+r*(.6+a*2),h*.93,'#efe6d2'+Math.round((1-a*2)*160).toString(16).padStart(2,'0'),2)}
   }else if(cards[game].hasAttribute('data-bike')){
    const px=u=>w*(.05+.9*u),py=u=>h*(.61-.28*4*u*(1-u))
    for(let i=1;i<20&&t>i*.012;i++){

@@ -1,0 +1,36 @@
+// Esqueletos: brazo del jugador con cinemática inversa y personas con clips.
+import * as T from 'three';import {ver,geoQ} from './recursos.js';import {mBrazo,mGente,mPelo} from './pintura.js';
+const V=(a)=>new T.Vector3(...a),q1=new T.Quaternion,q2=new T.Quaternion,v1=new T.Vector3,v2=new T.Vector3,v3=new T.Vector3;
+function malla(buf,m,material){const g=geoQ(buf,m);g.setAttribute('nq',new T.BufferAttribute(ver(buf,m.nor),4,true));g.setAttribute('aux',new T.BufferAttribute(ver(buf,m.aux),4,true));g.setAttribute('skinIndex',new T.BufferAttribute(ver(buf,m.ji),4));g.setAttribute('skinWeight',new T.BufferAttribute(ver(buf,m.jw),4,true));
+  const bones=m.bones.map(()=>{const b=new T.Bone;b.matrixAutoUpdate=false;b.matrixWorldAutoUpdate=false;return b}),inv=m.head.map(h=>new T.Matrix4().makeTranslation(-h[0],-h[1],-h[2]));const s=new T.SkinnedMesh(g,material);s.frustumCulled=false;s.bind(new T.Skeleton(bones,inv),new T.Matrix4);s.bindMode='detached';return s}
+export class Hueso{ // cinemática directa: posición y giro global por hueso
+  constructor(m){this.m=m;this.ix=Object.fromEntries(m.bones.map((b,i)=>[b,i]));this.h=m.head.map(V);this.t=m.tail.map(V);this.par=m.par.map(p=>p===''?-1:this.ix[p]);this.r=m.bones.map(()=>new T.Quaternion);this.g=m.bones.map(()=>new T.Quaternion);this.p=m.bones.map(()=>new T.Vector3);this.raiz=new T.Vector3}
+  resolver(){for(let i=0;i<this.r.length;i++){const a=this.par[i];if(a<0){this.g[i].copy(this.r[i]);this.p[i].copy(this.h[i]).add(this.raiz)}else{this.g[i].multiplyQuaternions(this.g[a],this.r[i]);this.p[i].subVectors(this.h[i],this.h[a]).applyQuaternion(this.g[a]).add(this.p[a])}}}
+  global(n,G){const i=this.ix[n],a=this.par[i];if(a<0)this.r[i].copy(G);else this.r[i].copy(this.g[a]).invert().multiply(G);this.resolver()}
+  apuntar(n,d,hijo){const i=this.ix[n],a=this.par[i];v1.subVectors(this.h[this.ix[hijo]],this.h[i]);const pg=a<0?q1.identity():q1.copy(this.g[a]);v1.applyQuaternion(pg).normalize();v2.copy(d).normalize();q2.setFromUnitVectors(v1,v2).multiply(pg);this.global(n,q2.clone())}
+  aplicar(sk){const M=sk.skeleton.bones;for(let i=0;i<M.length;i++)M[i].matrixWorld.makeRotationFromQuaternion(this.g[i]).setPosition(this.p[i])}}
+export class Brazo{
+  constructor(buf,D,lado){const L=lado,s=L==='R'?'Right':'Left';this.s=s;this.lado=L;this.m=D['brazo'+L];this.H=new Hueso(this.m);this.mat=mBrazo();this.malla=malla(buf,this.m,this.mat);
+    const h=k=>this.H.h[this.H.ix[s+k]];this.palma=V(D.agarre['palma'+L]);const f=h('HandMiddle1').clone().sub(h('Hand')).normalize(),n=this.palma.clone();f.addScaledVector(n,-f.dot(n)).normalize();this.B=new T.Matrix4().makeBasis(f,n,f.clone().cross(n));this.Bi=this.B.clone().transpose();
+    this.largo=h('ForeArm').distanceTo(h('Arm'))+h('Hand').distanceTo(h('ForeArm'));this.l1=h('ForeArm').distanceTo(h('Arm'));this.l2=h('Hand').distanceTo(h('ForeArm'));this.dedos={};
+    for(const k in D.dedos){this.dedos[k]=Object.entries(D.dedos[k]).filter(e=>e[0].startsWith(s)).map(([b,q])=>[this.H.ix[b],new T.Quaternion(...q)])}
+    this.Cw={bola:V(D.agarre[L==='R'?'R':'L']),chica:V(D.agarre.D)}}
+  orientar(f,n,out=new T.Quaternion){const a=v1.copy(f).normalize().clone(),b=new T.Vector3().copy(n);b.addScaledVector(a,-b.dot(a)).normalize();const M=new T.Matrix4().makeBasis(a,b,a.clone().cross(b)).multiply(this.Bi);return out.setFromRotationMatrix(M)}
+  poner(muñeca,G,polo,hombro,mezcla,alcance=.955){const H=this.H,s=this.s,A=H.ix[s+'Arm'],F=H.ix[s+'ForeArm'],W=H.ix[s+'Hand'];for(const r of H.r)r.identity();
+    H.raiz.copy(hombro).sub(H.h[A]);const d=muñeca.clone().sub(hombro),L=d.length(),mx=this.largo*alcance;if(L>mx)H.raiz.addScaledVector(d.normalize(),L-mx);H.resolver();
+    const P=H.p[A].clone(),t=muñeca.clone().sub(P),l=Math.min(t.length(),this.largo*.9995);const u=t.normalize(),c=(this.l1**2+l*l-this.l2**2)/(2*this.l1*l),p=polo.clone();p.addScaledVector(u,-p.dot(u)).normalize();const k=P.clone().addScaledVector(u,this.l1*c).addScaledVector(p,this.l1*Math.sqrt(Math.max(0,1-c*c)));
+    H.apuntar(s+'Arm',k.clone().sub(P),s+'ForeArm');H.apuntar(s+'ForeArm',muñeca.clone().sub(k),s+'Hand');
+    // la torsión se reparte en el antebrazo
+    const ax=H.p[W].clone().sub(H.p[F]).normalize(),rel=G.clone().multiply(H.g[F].clone().invert());if(rel.w<0)rel.set(-rel.x,-rel.y,-rel.z,-rel.w);const tw=2*Math.atan2(rel.x*ax.x+rel.y*ax.y+rel.z*ax.z,rel.w);H.global(s+'ForeArm',new T.Quaternion().setFromAxisAngle(ax,tw*.62).multiply(H.g[F]));H.global(s+'Hand',G);
+    let first=true;for(const k in mezcla){const w=mezcla[k];if(!w)continue;for(const [i,q] of this.dedos[k]||[]){if(first)H.r[i].copy(q);else H.r[i].slerp(q,w)}first=false}
+    H.resolver();H.aplicar(this.malla)}}
+export class Persona{
+  constructor(buf,D,id,ropa={}){const m=this.m=D[id];this.id=id;this.mano=m.mano==='Left'?-1:1;this.H=new Hueso(m);this.mat=mGente();const U=this.mat.uniforms;for(const k in ropa)if(U[k])U[k].value.set(...ropa[k]);this.malla=malla(buf,m,this.mat);this.grupo=new T.Group;this.grupo.add(this.malla);this.clips={};for(const c in m.clips){const q=ver(buf,m.clips[c].q),r=ver(buf,m.clips[c].r);this.clips[c]={n:m.clips[c].n,q,r}}
+    this.Cw=V(m.Cw);this.w=this.H.ix[(this.mano<0?'Left':'Right')+'Hand'];this.pelo=[];const g=this.malla.geometry,ax=ver(buf,m.aux),id2=ver(buf,m.idx),I=[];for(let i=0;i<id2.length;i+=3)if(ax[id2[i]*4]===5)I.push(id2[i],id2[i+1],id2[i+2]);const pg=g.clone();pg.setIndex(I);const N=11;for(let k=0;k<N;k++){const mt=mPelo();mt.uniforms.uCapa.value=k/(N-1);mt.uniforms.uLargo.value=ropa.largo||.03;mt.uniforms.uPelo.value.set(...(ropa.uPelo||[.02,.011,.006]));const s=new T.SkinnedMesh(pg,mt);s.frustumCulled=false;s.bind(this.malla.skeleton,new T.Matrix4);s.bindMode='detached';this.pelo.push(s);this.grupo.add(s)}
+    this.mats=[this.mat,...this.pelo.map(p=>p.material)];this.qa=new T.Quaternion;this.previo=null}
+  muestra(c,t,out){const C=this.clips[c],f=Math.max(0,Math.min(C.n-1.001,t*24)),i=f|0,u=f-i,nb=this.H.r.length;for(let b=0;b<nb;b++){const o=(i*nb+b)*4,p=o+nb*4;const r=out.r[b];r.set(C.q[o],C.q[o+1],C.q[o+2],C.q[o+3]);this.qa.set(C.q[p],C.q[p+1],C.q[p+2],C.q[p+3]);r.x+=(this.qa.x-r.x)*u;r.y+=(this.qa.y-r.y)*u;r.z+=(this.qa.z-r.z)*u;r.w+=(this.qa.w-r.w)*u;r.normalize()}out.raiz.set(0,1,2).fromArray(C.r,i*3);v3.fromArray(C.r,(i+1)*3);out.raiz.lerp(v3,u)}
+  poner(clip,t,mezcla){const H=this.H,C=this.clips[clip],D=C.n/24;if(clip==='espera'||clip==='cruzado')t%=(D-.05);this.muestra(clip,t,H);
+    if(mezcla&&mezcla.w>0){const A={r:H.r.map(q=>q.clone()),raiz:H.raiz.clone()};this.muestra(mezcla.clip,mezcla.t,H);for(let i=0;i<H.r.length;i++)H.r[i].slerp(A.r[i],1-mezcla.w);const z=H.raiz.clone();H.raiz.lerp(A.raiz,1-mezcla.w)}
+    H.resolver();H.aplicar(this.malla)}
+  bola(pos,quat){pos.copy(this.Cw).applyQuaternion(this.H.g[this.w]).add(this.H.p[this.w]).applyMatrix4(this.grupo.matrix);quat.copy(this.grupo.quaternion).multiply(this.H.g[this.w])}
+  pies(){return ['LeftFoot','RightFoot'].map(b=>this.H.p[this.H.ix[b]].clone().applyMatrix4(this.grupo.matrix))}}

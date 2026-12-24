@@ -19,7 +19,7 @@ try{
    const menu=await p.goto(site+'?check='+Date.now(),{timeout:60000})
    assert.ok(menu.ok())
    const links=await p.locator('nav a').evaluateAll(list=>list.map(a=>a.href))
-   assert.equal(new Set(links).size,13)
+   assert.equal(new Set(links).size,17)
    for(const url of links){
      assert.ok(url.startsWith(site))
      const response=await p.request.head(url)

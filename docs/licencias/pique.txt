@@ -1,0 +1,11 @@
+Pique
+
+Cuerpos: MakeHuman base mesh y targets, distribuidos con MPFB2, CC0 1.0. https://github.com/makehumancommunity/mpfb2
+Cielo de la terraza: Belfast Sunset (Pure Sky), Poly Haven, CC0 1.0. https://polyhaven.com
+Canchas, pelota, aro, red, ropa, texturas, luz horneada y animaciones: originales, hechos con código en Blender 5.3.
+Sonido: sintetizado en tiempo real, sin grabaciones.
+Clubes, marcas y jugadores: ficticios.
+three.js r180: licencia MIT. Ver three.txt.
+MediaPipe Tasks Vision 1.5.0 y Pose Landmarker: Apache 2.0. Ver Apache-2.0.txt.
+Archivo, Omnibus-Type: SIL Open Font License 1.1. Ver archivo.txt.
+Big Shoulders Display: SIL Open Font License 1.1. Ver big-shoulders.txt.

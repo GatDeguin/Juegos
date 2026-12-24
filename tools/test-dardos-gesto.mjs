@@ -1,0 +1,18 @@
+import test from'node:test';import A from'node:assert/strict';import{Gesture,scaleOf,pinchOf}from'../src/dardos/gesture.js';
+// mano sintética: 21 puntos en metros; z hacia la cámara cambia la escala (perspectiva débil)
+const base=[[0,0,0],[-.03,-.02,0],[-.045,-.045,0],[-.05,-.07,-.01],[-.04,-.10,-.02],[-.025,-.09,0],[-.03,-.115,-.01],[-.035,-.12,-.02],[-.035,-.105,-.025],[0,-.092,0],[0,-.12,0],[0,-.125,-.02],[-.01,-.11,-.03],[.02,-.085,0],[.02,-.10,0],[.02,-.09,-.02],[.018,-.075,-.02],[.04,-.075,0],[.04,-.09,0],[.04,-.08,-.02],[.038,-.07,-.02]];
+function hand(x,y,z,open,asp=1.333,noise=0,rnd=Math.random){const w=base.map(p=>[...p]);for(const i of[8,12]){w[i][0]+=open*.05;w[i][1]-=open*.045}const S=.95/z;return{wl:w.map(p=>p.map(v=>v+(rnd()-.5)*noise*.004)),lm:w.map(p=>[(.5*asp+(x+p[0])*S)/asp+(rnd()-.5)*noise*.004,.5+(y+p[1])*S+(rnd()-.5)*noise*.004,0])}}
+let seed=1;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+function run(fps,fn,dur,g=new Gesture,noise=1){seed=7;const ev=[];for(let t=0;t<dur;t+=1/fps){const h=fn(t);const e=g.push(1000+t*1000,h?.lm??null,h?.wl??null);for(const q of e)ev.push({...q,t})}return{ev,g}}
+const sw=(t,t0,z0=.70,ext=.30,T=.20)=>{const k=Math.min(1,Math.max(0,(t-t0)/T));return z0-ext*(k*k*(3-2*k))};
+// caso real medido con MediaPipe a 8 Hz: la mano se abre y avanza en el mismo cuadro
+test('cámara lenta (8 y 12 Hz) también lanza',()=>{for(const f of[8,12])for(const o of[0,.03,.06,.09]){const{ev}=run(f,t=>hand(0,0,sw(t+o,1,.7,.32,.22),t+o>1.13?1:0,1.333,1,rnd),2.2);A.equal(ev.filter(e=>e.k==='tiro').length,1,f+' '+o+' '+JSON.stringify(ev))}});
+test('escala: sigue la distancia real',()=>{const a=hand(0,0,.7,0,1.333,0),b=hand(0,0,.5,0,1.333,0);A.ok(Math.abs(scaleOf(b.lm,b.wl,1.333)/scaleOf(a.lm,a.wl,1.333)-1.4)<.01);A.ok(pinchOf(a.wl)<.3&&pinchOf(hand(0,0,.7,1,1.333,0).wl)>.75,'pinza '+pinchOf(hand(0,0,.7,1,1.333,0).wl))});
+for(const fps of[24,30,60])test(`tiro con suelta de pinza a ${fps} fps`,()=>{const{ev}=run(fps,t=>hand(0,0,sw(t,1),t>1.13?1:0,1.333,1,rnd),2);const s=ev.filter(e=>e.k==='tiro');A.equal(s.length,1,JSON.stringify(ev));A.ok(s[0].t>1.02&&s[0].t<1.3,'t='+s[0].t);A.ok(Math.abs(s[0].x)<.012&&Math.abs(s[0].y)<.012,`${s[0].x} ${s[0].y}`)});
+test('olvidó abrir los dedos: la extensión completa igual lanza',()=>{const{ev}=run(30,t=>hand(0,0,sw(t,1),0,1.333,1,rnd),2);A.equal(ev.filter(e=>e.k==='tiro').length,1)});
+test('se pierde el seguimiento en pleno impulso: lanza igual',()=>{const{ev}=run(30,t=>t>1.13&&t<1.5?null:hand(0,0,sw(t,1),0,1.333,1,rnd),2);A.equal(ev.filter(e=>e.k==='tiro').length,1)});
+test('en reposo con temblor no hay falsos tiros durante 60 s',()=>{const{ev,g}=run(30,t=>hand(Math.sin(t*2)*.004,Math.sin(t*3)*.004,.7+Math.sin(t*.7)*.02,0,1.333,1.5,rnd),60);A.equal(ev.filter(e=>e.k==='tiro').length,0);A.ok(Math.hypot(...g.aim)<.03)});
+test('apuntar moviendo la mano despacio no dispara',()=>{const{ev,g}=run(30,t=>hand(Math.min(.08,Math.max(0,t-.5)*.08),0,.7,0,1.333,1,rnd),2.5);A.equal(ev.filter(e=>e.k==='tiro').length,0);A.ok(g.aim[0]<-.07&&g.aim[0]>-.14,'espejo: '+g.aim[0])});
+test('abrir la mano sin impulso no lanza',()=>{const{ev}=run(30,t=>hand(0,0,.7,t>1?1:0,1.333,1,rnd),2);A.equal(ev.filter(e=>e.k==='tiro').length,0);A.ok(ev.some(e=>e.k==='suelta'))});
+test('llevar el brazo atrás (preparación) no lanza y después sí',()=>{const{ev}=run(30,t=>hand(0,0,t<1?.7+Math.min(.08,Math.max(0,t-.5)*.2):sw(t,1.2,.78,.36),t>1.34?1:0,1.333,1,rnd),2.2);const s=ev.filter(e=>e.k==='tiro');A.equal(s.length,1);A.ok(s[0].t>1.2)});
+test('más velocidad de brazo → más potencia',()=>{const p=T=>run(60,t=>hand(0,0,sw(t,1,.7,.3,T),t>1+T*.7?1:0,1.333,1,rnd),2).ev.find(e=>e.k==='tiro').pow;const a=p(.32),b=p(.16);A.ok(b>a,`${a} ${b}`)});

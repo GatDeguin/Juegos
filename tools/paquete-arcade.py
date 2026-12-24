@@ -10,8 +10,8 @@ parser.add_argument('--archivo', type=Path, default=Path('Juegos-Arcade-Offline.
 args=parser.parse_args()
 menu=Path('Jugar.html')
 titles=re.findall(r'href="([\w-]+\.html)"',menu.read_text(encoding='utf-8'))
-if len(titles)!=13 or len(set(titles))!=13:
- raise ValueError('Se esperaban trece enlaces de juego en Jugar.html')
+if len(titles)!=17 or len(set(titles))!=17:
+ raise ValueError('Se esperaban 17 enlaces de juego únicos en Jugar.html')
 for name in titles:
  f=Path(name)
  if args.comparar and f.read_bytes()!=(args.comparar/name).read_bytes():
