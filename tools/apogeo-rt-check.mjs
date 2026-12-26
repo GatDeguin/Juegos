@@ -123,7 +123,7 @@ try{
  await touch.tap('#explore')
  await touch.locator('#scenes').waitFor()
  await touch.waitForTimeout(1200);await check(touch,false)
- await touch.tap('#scenes button:last-child');await settled(touch);await touch.waitForTimeout(950)
+ await touch.tap('#scenes button:nth-child(6)');await settled(touch);await touch.waitForTimeout(950)
  await touch.screenshot({path:out+'/tactil.jpg',quality:94})
  await touch.tap('#ray');await check(touch,true)
  await touch.waitForTimeout(1100)

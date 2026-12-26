@@ -6,7 +6,7 @@ import {limb} from './limb.js'
 const fragmentShader=`
 uniform sampler2D landMap, cloudMap, cityMap, lightsMap, skyMap, moonMap;
 uniform highp sampler3D weather;
-uniform float time, day, aurora, dawn, course, angle, attitude, totality;
+uniform float time, day, aurora, dawn, course, angle, attitude, totality, nadir;
 uniform vec3 sunAxis;
 ${limb}
 varying vec3 direction;
@@ -238,7 +238,7 @@ void main(){
   vec3 norm=normalize(depth*d-earth);
   // Place the orbit over the Atlantic and southern Europe.
   vec3 surface=norm;surface.yz=rot(.65)*surface.yz;
-  vec2 uv=uvSphere(surface)+vec2(course+time*.000095,.0);
+  vec2 uv=uvSphere(surface)+vec2(course+time*(.000095+.00009*nadir),.0);
   vec3 base=texture2D(landMap,uv).rgb;
   float water=smoothstep(.025,.145,base.b-base.r);
   vec2 cuv=uv+vec2(.032+time*.00002,-.009);
@@ -264,6 +264,16 @@ void main(){
   night+=vec3(.034,.14,.32)*pow(1.-steep,5.);
   float k=clamp(day+dawn*smoothstep(-.3,.12,h+.12-.34*abs(d.x-.181)),0.,1.);
   sunny*=mix(vec3(1.),vec3(.86,.55,.41)+.19*event,dawn);
+  if(nadir>.5){
+   float glint=exp(-6.*pow(length(d-normalize(earth+vec3(-.14,.0,-.42))),2.));
+   vec3 sea=mix(vec3(.218,.415,.696),vec3(.409,.548,.768),glint)+base*.13;
+   vec3 ground=mix(terrain,sea,water);
+   vec3 vapor=vec3(.78,.86,1.)*(.74+.56*volume.y);
+   float fine=texture2D(cloudMap,cuv*vec2(58.,38.)+vec2(.32,-24.4)).r;
+   float wisps=coverage+(fine-.3)*.17;
+   float deck=smoothstep(.218,.87,wisps)*(.61+.39*volume.x);
+   sunny=mix(ground*(1.-shade*.23),vapor,deck)+vec3(.09,.081,.075)*glint;
+  }
   col=mix(night,sunny,k);
   col+=event*(.19+.61*clouds)*vec3(1.04,.47,.134)*exp(7.*h);
  }
@@ -296,7 +306,7 @@ export function createSky(maps,compact){
    map.anisotropy=name==='skyMap'?1:4
    uniforms[name]={value:map}
  }
- for(const key of ['day','time','aurora','dawn','course','angle','attitude','totality'])uniforms[key]={value:0}
+ for(const key of ['day','time','aurora','dawn','course','angle','attitude','totality','nadir'])uniforms[key]={value:0}
  uniforms.weather={value:weatherField()}
  uniforms.sunAxis={value:new T.Vector3()}
  const material=new T.ShaderMaterial({uniforms,defines:{SAMPLES:compact?4:9},fragmentShader,depthWrite:false,depthTest:false,side:T.BackSide,

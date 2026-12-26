@@ -47,6 +47,10 @@ export class LifeSupport{
   }
   this.hull=noise(115,.64)
   this.hiss=noise(1500,.7)
+  this.turbulence=noise(345,.54)
+  this.engine=this.ctx.createStereoPanner()
+  this.engine.connect(fx)
+  this.prop=noise(87,4.5,this.engine)
   const voice=window.orbitPack.assets['control.wav']
   const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(voice):Uint8Array.from(atob(voice),c=>c.charCodeAt(0))
   a.decodeAudioData(bytes.buffer).then(b=>this.speech=b).catch(()=>console.warn('Locución no disponible'))
@@ -152,12 +156,25 @@ export class LifeSupport{
    if(['enter','pressure','station','cross','out','depart','aboard'].includes(k))this.latch(.9)
    this.chapter=k
   }
-  const hot=k==='entry'?Math.sin(Math.PI*f)**2:0
+  const hot=k==='entry'?q.flight.heat:0
+  const load=k==='entry'?q.flight.load:k==='canopy'?q.descent.load:0
+  const wind=k==='canopy'?q.descent.speed:0
+  const inside=q?.inside?.56:1
+  if(k==='canopy'&&load>1.52&&!q.inflated){
+   q.inflated=true
+   this.pulse(135,58,.286,.67,0,this.fxBus)
+   this.pulse(1720,370,.53,.94,.023,this.fxBus,true)
+  }
   const approach=k==='wait'?f**3:k==='retrieve'||k==='aboard'?.58:0
   const hiss=k==='pressure'?Math.sin(Math.PI*f):k==='canopy'?.28:k==='splash'?1-f:0
-  level(this.hull.amp,hot*.865+approach*.41+(k==='depart'?.3*(1-f):0),t,.09)
+  level(this.hull.amp,hot*.44+load*.076+(k==='depart'?.3*(1-f):0),t,.09)
+  level(this.turbulence.hz,220+148*hot+wind*22,t,.06)
+  level(this.turbulence.amp,inside*(wind*.014+hot*.18),t,.08)
+  level(this.engine.pan,-.71*(1-approach),t,.21)
+  level(this.prop.hz,117-approach*42+Math.sin(t*4)*2,t,.1)
+  level(this.prop.amp,approach*(.34+.11*Math.sin(t*29)),t,.15)
   level(this.hull.hz,86+hot*96+Math.cos(33*t)*12,t)
-  level(this.hiss.amp,.27*hiss+.14*hot+(q?.grab?.067:0),t,.08)
+  level(this.hiss.amp,inside*.27*hiss+.14*hot+(q?.grab?.067:0),t,.08)
   if(q?.grab&&t>(this.clack||0)){this.latch(.24);this.clack=t+.205}
  }
  update(playing,q,x=0,coast=false,y=0){
@@ -166,21 +183,21 @@ export class LifeSupport{
   if(!playing)this.transmit(null)
   const eva=playing&&!!q&&!coast,work=eva&&q.phase==='work',touch=work&&q.grab
   const arc=touch&&q.index===3&&!q.step&&q.working
-  const flight=eva&&q.phase==='flight',thrust=flight?limit(q.speed/.19):0
+  const flight=eva&&q.phase==='flight',thrust=flight?Math.abs(q.pack.thrust):0
   if(dt<.027&&playing&&this.live&&touch===this.held&&arc===this.hot)return
   this.last=t;this.live=playing
   this.voyage(playing&&q?.segment?q:null,t)
-  const sea=playing&&coast,low=eva&&q.air<.25
+  const sea=playing&&coast,low=eva&&q.air<.25,cabin=q?.segment==='cupola'
   const strain=eva?limit(Math.hypot(x-this.x,y-this.y)/Math.max(.016,dt)*.44):0
   this.x=x;this.y=y
   level(this.pan.pan,x*.76,t,.027)
-  level(this.vent.amp,eva?.032+.015*Math.sin(.69*t)**2:0,t,.13)
-  level(this.air.amp,eva?(low?.52:.31):0,t,.15)
+  level(this.vent.amp,playing&&cabin?.083:eva?.032+.015*Math.sin(.69*t)**2:0,t,.13)
+  level(this.air.amp,eva?(cabin?.079:low?.52:.31):0,t,.15)
   level(this.air.speed,low?1.24:touch?1.055:1,t,.78)
-  level(this.score.amp,!playing?0:this.speaking!=null?.038:q?.segment==='wait'?.016:sea?.105:!q?.31:q.phase==='done'?.28:low?.053:work?.073:.18+.067*thrust,t,playing?.55:.095)
+  level(this.score.amp,!playing?0:this.speaking!=null?.038:cabin?.068:q?.segment==='wait'?.016:sea?.105:!q?.31:q.phase==='done'?.28:low?.053:work?.073:.18+.067*thrust,t,playing?.55:.095)
   level(this.jet.amp,.74*thrust,t,.094);level(this.jet.hz,165+92*thrust,t)
-  if(flight&&q.grab&&!this.boost)this.pulse(1400,170,.58,.32,0,this.fxBus,true)
-  this.boost=flight&&q.grab
+  if(flight&&thrust>.12&&!this.boost)this.pulse(q.pack.thrust>0?1400:820,170,.58,.32,0,this.fxBus,true)
+  this.boost=flight&&thrust>.12
   // Different mechanisms use separate resonances, contact pressures and tails.
   const k=touch?q.index:0,force=touch?limit(Math.abs(q.drive)*.24):0
   const motor=touch&&(k===1||arc||k===0&&q.working)
@@ -208,7 +225,7 @@ export class LifeSupport{
   if(low&&q.air<.12&&t>this.nextLow)this.cue('low')
   const wash=(.5+.5*Math.sin(t*.93+.74*Math.sin(t*.3)))**2
   level(this.shore.pan,.56*Math.sin(t*.53),t,.45)
-  level(this.surf.amp,sea?.146+.26*wash:0,t,playing?.37:.072)
+  level(this.surf.amp,sea?(.146+.26*wash)*(q?.inside||q?.segment==='escape'?.44:1):0,t,playing?.37:.072)
   level(this.foam.amp,sea?.013+.12*wash:0,t,.17)
   level(this.wind.amp,sea?.055+.034*Math.sin(.47*t):0,t,.37)
  }

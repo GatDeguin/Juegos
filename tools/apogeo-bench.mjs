@@ -136,9 +136,13 @@ try{
  await benchmark('Aurora')
  await page.keyboard.press('Digit5')
  await benchmark('Amerizaje')
- if(await page.locator('#scenes button').count()===6){
+ if(await page.locator('#scenes button').count()>=6){
   await page.keyboard.press('Digit6')
   await benchmark('Eclipse')
+ }
+ if(await page.locator('#scenes button').count()>=7){
+  await page.keyboard.press('Digit7')
+  await benchmark('Cúpula')
  }
  if(data.errors.length)throw Error(JSON.stringify(data.errors))
 }finally{save();await browser.close()}

@@ -10,7 +10,7 @@ const waves=[[.48,.88,7.4,.107,1.5],[-.8,.6,4.1,.067,1.48],[.98,.2,2.3,.045,1.54
 })
 
 // Invert horizontal offsets before sampling the surface at a fixed hull point.
-function surfaceY(x,z,t){
+export function surfaceY(x,z,t){
  let u=x,v=z,y=0
  for(let pass=0;pass<3;pass++){
   let dx=0,dz=0;y=0
@@ -24,21 +24,75 @@ function surfaceY(x,z,t){
  }
  return y
 }
-export function buoyancy(body){
- const samples=Array.from({length:12},(_,i)=>[Math.sin(i*Math.PI/6)*2.12,Math.cos(i*Math.PI/6)*2.12])
- let heave=0,roll=0,pitch=0,vy=0,vx=0,vz=0
- return (t,dt)=>{
-  const x=.084*Math.sin(t*.69),z=.099*Math.cos(t*.83)
-  let lift=0,mx=0,mz=0
-  for(const [u,v] of samples){
-   const depth=surfaceY(x+u,z+v,t)-heave-u*roll+v*pitch
-   lift+=depth;mx-=v*depth;mz+=u*depth
+// Sample the actual Gerstner field at the waterline. The slope of the
+// best-fitting plane gives the pitch and roll equilibrium, with damping
+// relative to the moving water instead of a stationary horizontal plane.
+export class Waterline{
+ constructor(beam,length,stiffness=32,drag=7){
+  this.sites=Array.from({length:8},(_,i)=>[beam*Math.cos(i*Math.PI/4),length*Math.sin(i*Math.PI/4)])
+  this.beam=beam;this.length=length;this.k=stiffness;this.drag=drag
+  this.acc=this.y=this.v=this.roll=this.w=this.pitch=this.r=0
+  this.initial=true
+ }
+ step(t,dt,x,z,yaw=0,impact=null){
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  let y=0,roll=0,pitch=0
+  for(const [u,v] of this.sites){
+   const wave=surfaceY(x+u*c+v*s,z+v*c-u*s,t)
+   y+=wave;roll+=u*wave;pitch-=v*wave
   }
-  const h=Math.min(.05,dt)
-  vy+=(lift*3.8-7*vy)*h;vx+=(mx*1.42-5*vx)*h;vz+=(mz*1.42-5*vz)*h
-  heave+=vy*h;pitch+=vx*h;roll+=vz*h
-  body.position.set(x,heave-.032,z)
-  body.rotation.set(pitch,-.31+.052*Math.sin(.51*t),roll,'ZXY')
+  y/=8;roll/=4*this.beam**2;pitch/=4*this.length**2
+  if(impact||this.initial){
+   this.initial=false
+   this.y=y+(impact?.height||0);this.v=-(impact?.speed||0)
+   this.pitch=impact?.pitch??pitch;this.roll=impact?.roll??roll
+   this.w=impact?.spin||0;this.r=0
+   this.lastY=y;this.acc=0
+  }
+  const h=1/120,waterSpeed=dt?Math.max(-.72,Math.min(.72,(y-this.lastY)/dt)):0
+  this.acc+=dt
+  while(this.acc>=h-1e-9){
+   this.acc-=h
+   const dv=this.v-waterSpeed
+   const depth=y-this.y
+   const contact=Math.min(1,Math.max(0,1+depth*2.1))
+   const lift=Math.max(-9.81,depth*this.k-dv*contact*(this.drag+Math.abs(dv)*.9))
+   this.load=1+lift/9.81
+   this.v+=h*lift
+   this.y+=h*this.v
+   this.w+=h*((roll-this.roll)*this.k*.86-this.drag*.59*this.w)
+   this.r+=h*((pitch-this.pitch)*this.k*.86-this.drag*.59*this.r)
+   this.roll+=this.w*h;this.pitch+=this.r*h
+  }
+  this.lastY=y
+  return this
+ }
+}
+export function buoyancy(body){
+ const water=new Waterline(2.12,2.12,44,6.6)
+ let last=null,runout=0,drift=0
+ return (t,dt,q)=>{
+  const k=q?.segment,d=q?.descent
+  if(k==='canopy'){
+   body.position.set(d.drift,d.height+.55,0)
+   body.rotation.set(.035*d.wind,-.31,.62*d.swing,'YXZ')
+   last=q;return
+  }
+  let impulse=null
+  if(k==='splash'&&last!==q){
+   runout=d.drift;drift=.35*d.wind
+   impulse={height:.55,speed:d.speed,pitch:.035*d.wind,roll:.62*d.swing,spin:d.swingRate*.62+.39*d.swing}
+  }
+  if(!q||k==='escape'&&last?.segment!=='splash')runout=drift=0
+  last=q
+  drift+=dt*(-1.88*runout-2.55*drift)
+  runout+=dt*drift
+  const x=runout+.084*Math.sin(t*.69),z=.099*Math.cos(t*.83)
+  const yaw=-.31+.052*Math.sin(.51*t)
+  water.step(t,dt,x,z,yaw,impulse)
+  if(q)q.load=water.load??1
+  body.position.set(x,water.y-.032,z)
+  body.rotation.set(water.pitch,yaw,water.roll,'YXZ')
  }
 }
 const vs=`
@@ -70,7 +124,7 @@ const vs=`
   vec2 rel=p.xz-center.xz;
   float dist=length(rel),edge=dist-2.35;
   float phase=8.6*edge-3.82*time+.5*sin(dot(rel,vec2(.97,1.72))+time);
-  float amp=.052*exp(-1.69*abs(edge));
+  float amp=.052*exp(-1.69*abs(edge))*(1.-smoothstep(.24,1.25,center.y));
   p.y+=amp*(.61+sin(phase));
   vec2 grad=amp*(8.6*cos(phase)-1.69*sign(edge)*(.61+sin(phase)))*rel/max(.01,dist);
   tx.y+=dot(grad,tx.xz);tz.y+=dot(grad,tz.xz);
@@ -83,6 +137,9 @@ const vs=`
   }
   n=normalize(cross(tz,tx));
   jac=tx.x*tz.z-tx.z*tz.x;
+  // Compress the final offshore strip to meet the sky exactly, even
+  // viewed from under the canopies at the top of the descent.
+  p.y+=cameraPosition.y*smoothstep(540.,940.,r);
   proj=mirrorView*vec4(p.x,0.,p.z,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  }`
@@ -221,8 +278,8 @@ const fs=waterInputs+`
    float shine=pow(max(dot(normalize(-V.xz),normalize(sun.xz)),0.),46.);
    vec3 distant=mix(vec3(.015,.074,.125),vec3(.36,.53,.60),wind*(.35+fleck*.51));
    distant+=vec3(1.,.62,.28)*shine*pow(max(0.,wind+.39*fleck),5.)*2.1;
-   float air=exp(-.0011*max(0.,r-44.))*smoothstep(.009,.14,V.y);
-   color=mix(color,mix(vec3(.49,.46,.435),distant,air),smoothstep(5.,27.,cameraPosition.y));
+   float air=exp(-.0013*max(0.,r-44.))*smoothstep(.0,.135,V.y);
+   color=mix(color,mix(vec3(.47,.44,.405),distant,air),smoothstep(5.,27.,cameraPosition.y));
   }
   gl_FragColor=vec4(color,1.);
  }`

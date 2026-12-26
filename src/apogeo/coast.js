@@ -225,7 +225,7 @@ export function createCoast(renderer,compact,environment){
    return finish.prepare(scene,camera,null,render,trace?[reflect.rays]:[])
   },
   update(t,dt,orbit,aspect,q,input,look,calm){
-   time.value=t;float(t,dt);craft.update(t,dt)
+   time.value=t;float(t,dt,q);craft.update(t,dt)
    yaw=orbit.yaw
    const r=4.95+orbit.radius*.051
    const elevation=1.86+(orbit.pitch>0?orbit.pitch*3.6:orbit.pitch*.52)
@@ -234,7 +234,7 @@ export function createCoast(renderer,compact,environment){
    camera.updateProjectionMatrix()
    if(q&&!storyPose)storyPose=rescue(scene,craft.body)
    uniforms.impact.value=q?.segment==='splash'?q.age:-1
-   const point=storyPose?.(camera,q,t,look,calm)
+   const point=storyPose?.(camera,q,t,look,calm,dt)
    if(q){
     camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(.57,.61/aspect)))
     camera.updateProjectionMatrix()

@@ -208,3 +208,25 @@ h2{font-size:clamp(27px,3.2vw,43px);margin:.4em 0 .48em;letter-spacing:-.035em}
 
 #clearView{position:absolute;bottom:var(--top);left:var(--edge)}
 #play[data-segment="retrieve"] #clearView{left:calc(var(--edge) + 60px)}
+
+.helmet #mission,.helmet #tools,.helmet #capture,.helmet #air:not(.low),.helmet #look,.helmet #track:empty{display:none}
+.helmet #hint{background:none;font-size:clamp(14px,1.16vw,21px);font-weight:500;padding:0}
+.helmet #action{display:none}
+.helmet #play:not([data-segment]) #radio{bottom:calc(var(--top) + 64px)}
+.helmet #play[data-segment=canopy] #hint{display:none}
+.helmet #target span{font-size:13px}
+.helmet #visor{opacity:.63}
+
+#target.above span{top:auto;bottom:calc(100% + 13px)}
+#play[data-segment=entry] #track:not(:empty){left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--top) + 123px);white-space:nowrap;letter-spacing:.06em}
+
+#stay{position:absolute;left:50%;bottom:var(--top);transform:translateX(-50%);background:#041122c9;padding:.78em 1.32em;border:1px solid #cff1ff6e;font-size:clamp(13px,1vw,18px);white-space:nowrap}
+#stay:hover{background:#1a405b}
+#play[data-segment=cupola] #hint{bottom:calc(var(--top) + 58px)}
+@media(max-width:470px){
+ #scenes{grid-template-columns:repeat(4,1fr)}
+ #scenes button:last-child{grid-column:span 2}
+ #scenes button{padding:10px .7vw}
+ .tourbar{padding:9px}
+}
+@media(max-width:360px){#stay{padding:.7em}}

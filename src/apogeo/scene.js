@@ -2,6 +2,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {makeBay,v,batch,surface} from './hardware.js'
 import {stationReturn,transit,cockpit,starts} from './homeward.js'
+import {cupola} from './cupola.js'
 import {sight} from './voyage.js'
 import {suit} from './gloves.js'
 import {createSky} from './sky.js'
@@ -48,7 +49,8 @@ const environments=[
  {day:0,aurora:1,dawn:0,course:.056,angle:-.36},
  {day:0,aurora:0,dawn:1,course:.081,angle:.04},
  null,
- {day:0,aurora:.03,dawn:.18,course:.061,angle:.02}
+ {day:0,aurora:.03,dawn:.18,course:.061,angle:.02},
+ {day:1,aurora:0,dawn:0,course:-.14,angle:0}
 ]
 function environment(renderer,scene){
  const t=surface(512,256,(c,w,h)=>{
@@ -72,7 +74,7 @@ function lighting(scene){
  scene.add(sun,rim,hemi,sun.target)
  const stationLight=v(-.77,.68,.51).normalize()
  let close=false
- function illuminate(env,solarDir,portrait){
+ function illuminate(env,solarDir,subject){
    const {day,dawn,aurora}=env,light=day+dawn
    sun.position.copy(stationLight).lerp(solarDir,light).normalize().multiplyScalar(86)
    sun.intensity=1.85+5.25*day+6.8*dawn
@@ -83,16 +85,16 @@ function lighting(scene){
    hemi.intensity=.45+day*.58-.071*aurora-.117*dawn
    hemi.groundColor.setRGB(.14+.18*dawn,.28+.32*aurora,.79-.36*dawn)
    scene.environmentIntensity=.271+day*.38-.057*aurora-.067*dawn
-   if(close!==!!portrait){
-    close=!!portrait
+   if(close!==!!subject){
+    close=!!subject
     const x=close?1.65:42,y=close?1.65:36
     Object.assign(sun.shadow.camera,{left:-x,right:x,top:y,bottom:-y})
     sun.shadow.normalBias=close?.0011:.015
     sun.shadow.bias=close?-.000009:-.00013
     sun.shadow.camera.updateProjectionMatrix()
    }
-   if(portrait){
-    sun.target.position.copy(portrait.position)
+   if(subject){
+    sun.target.position.copy(subject.position)
     sun.position.copy(solarDir).multiplyScalar(86).add(sun.target.position)
     sun.intensity=8.1;sun.color.setRGB(1,.715,.392)
     rim.position.set(-.97,.39,-.26)
@@ -122,11 +124,35 @@ export async function createScene(root,onLost){
  const bays=sites.map((s,i)=>makeBay(scene,i))
  const hands=suit(cam)
  const rays=raytracing(renderer,scene,cam,sky,iss,bays,lights,compact)
+ // Parameterise the tether path by arc length. A released thruster
+ // then leaves the astronaut moving at constant speed through the bend.
+ const approaches=new Map()
+ function route(index,side){
+  const key=(index+1)*side
+  if(approaches.has(key))return approaches.get(key)
+  const s=sites[index],c=bays[index].g.position
+  const a=v(...starts[index]),b=bays[index].g.localToWorld(v(.102*side,.135,1.36))
+  const from=Math.atan2(a.x-c.x,a.z-c.z),to=Math.atan2(b.x-c.x,b.z-c.z)
+  const turn=Math.atan2(Math.sin(to-from),Math.cos(to-from))
+  const path=new T.CatmullRomCurve3(Array.from({length:61},(_,i)=>{
+   const u=i/60,lift=Math.sin(u*Math.PI)
+   const p=a.clone().lerp(b,u)
+   p.y+=lift*(index===0?2:3.5);p.z+=lift*(index===0?2.4:4.8)
+   const az=from+turn*smooth(clamp((u-.08)/.81))
+   const range=Math.hypot(p.x-c.x,p.z-c.z)
+   const radius=mix(range,Math.max(range,Math.hypot(b.x-c.x,b.z-c.z)+(1-u)*7),smooth(u))
+   p.x=c.x+Math.sin(az)*radius;p.z=c.z+Math.cos(az)*radius
+   return p
+  }))
+  approaches.set(key,path)
+  return path
+ }
  const ray=new T.Raycaster(),plane=new T.Plane(),at=v()
  const env={...environments[0]}
  const prevLight=v(1e3,0,0)
  let prevIndex=-1,ratio=1,moving=0,quality='auto',side=1,band=0xb32116
  let portrait,portraitView=false,loadStep=0,samples=0,elapsedSample=0,headroom=0
+ let dome,domeView=false,domeTime=0
  function project(){
   const half=portraitView?Math.max(.125,.152/cam.aspect):Math.max(.55,.572/cam.aspect)
   cam.fov=T.MathUtils.radToDeg(2*Math.atan(half))
@@ -143,6 +169,7 @@ export async function createScene(root,onLost){
  window.addEventListener('resize',resize);resize()
  const orbit={yaw:-.48,pitch:.23,radius:103,view:2,idle:true}
  orbit.shore={yaw:0,pitch:0,radius:91}
+ orbit.dome={yaw:0,pitch:0,radius:91}
  orbit.portrait={yaw:0,pitch:0,radius:91}
  let coast,lock,pod,atSea=false,inside=false
  const look={yaw:0,pitch:0}
@@ -194,6 +221,16 @@ export async function createScene(root,onLost){
    portrait.visible=portraitView
    project()
   }
+  if((idx===6)!==domeView){
+   domeView=idx===6
+   if(!dome){
+    dome=cupola()
+    scene.add(dome.root);rays.register(dome.root)
+   }
+   dome.root.visible=domeView
+   iss.visible=!domeView
+   domeTime=0
+  }
   atSea=idx===4
   if(atSea){
    coast??=createCoast(renderer,compact,scene.environment)
@@ -201,14 +238,17 @@ export async function createScene(root,onLost){
    return coast.update(t,dt,orbit.shore,cam.aspect,story,input,look,calm)
   }
   if(idx!==prevIndex)prevLight.x=1e3
-  const target=environments[idx],jump=prevIndex===-1||portraitView||prevIndex===5
+  const target=environments[idx],jump=prevIndex===-1||portraitView||prevIndex===5||domeView||prevIndex===6
   prevIndex=idx
   for(const k in env)env[k]=mix(env[k],target[k],jump?1:1-Math.exp(-dt*1.64))
   for(const z of bays){
    z.g.visible=!free&&z===bay
    z.light.visible=!free&&z===bay
   }
-  if(portraitView){
+  if(domeView){
+   domeTime+=dt
+   dome.pose(cam,story?look:orbit.dome,domeTime,dt,calm,story)
+  }else if(portraitView){
    const {yaw,pitch,radius}=story?{yaw:0,pitch:0,radius:calm?91:111-23*story.u}:orbit.portrait
    const sway=calm?0:t*.17
    const d=3.68*(radius/91)**1.72
@@ -235,23 +275,12 @@ export async function createScene(root,onLost){
    cam.lookAt(0,3,4)
    cam.rotateZ(-.13)
   }else{
-   const s=q.site,center=bay.g.position
+   const center=bay.g.position
    bay.update(q)
-   const flight=q.phase==='flight'
-   const u=flight?smooth(q.travel):1
-   const start=starts[idx]
-   const end=bay.g.localToWorld(v(.102*side,.135,1.36))
-   const p=v(...start).lerp(end,u)
-   p.y+=Math.sin(u*Math.PI)*(idx===0?2:3.5)
-   p.z+=Math.sin(u*Math.PI)*(idx===0?2.4:4.8)
-   // Sweep around the bay on the tether, approaching its working side.
-   const delta=p.clone().sub(center)
-   const startAz=Math.atan2(start[0]-center.x,start[2]-center.z)
-   const az=mix(startAz,s.yaw+.077*side,smooth(clamp((u-.12)/.83)))
-   const range=Math.hypot(delta.x,delta.z)
-   const radius=mix(range,Math.max(range,Math.hypot(end.x-center.x,end.z-center.z)+(1-u)*7),smooth(u))
-   p.x=center.x+Math.sin(az)*radius
-   p.z=center.z+Math.cos(az)*radius
+   const flight=q.phase==='flight',arc=route(idx,side)
+   const u=flight?arc.getUtoTmapping(q.travel):1
+   const p=arc.getPoint(u)
+   q.velocity=q.speed*arc.getLength()
    const breath=calm?0:Math.sin(t*1.31)*.006
    if(!calm)p.add(v(input.x*.024,breath+input.y*.014,.012*Math.sin(t*.7)).multiplyScalar(u))
    cam.position.copy(p)
@@ -259,16 +288,28 @@ export async function createScene(root,onLost){
    lookAt.y+=u*.126
    cam.lookAt(lookAt)
    cam.rotateY(look.yaw);cam.rotateX(look.pitch)
-   if(!calm)cam.rotateZ((1-u)*(-.176+.016*Math.sin(t*.6))+Math.sin(t*.48)*.008)
+   if(!calm){
+    const turn=arc.getTangentAt(q.travel)
+    cam.translateZ(q.pack.lean)
+    cam.rotateX(q.pack.pitch)
+    cam.rotateZ((1-u)*(-.176+.016*Math.sin(t*.6))+Math.sin(t*.48)*.008+q.speed*turn.x*.25)
+   }
   }
   orbiting=free
   attitude=portraitView?Math.PI:free?0:q.site.yaw*smooth(clamp((smooth(q.travel)-.14)/.82))
   sunAxis.set(.578-.39*env.dawn,.126-.109*env.dawn,-.814-.168*env.dawn).normalize()
   if(portraitView)sunAxis.set(-.105,.108,-.989).normalize()
-  sky.update(t,{...env,attitude,sunAxis,totality:+portraitView})
+  sky.update(domeView?domeTime:t,{...env,attitude,sunAxis,totality:+portraitView,nadir:+domeView})
   solarDir.copy(sunAxis).applyAxisAngle(up,attitude)
-  lights.illuminate(env,solarDir,portraitView?portrait:null)
-  if(inside){
+  lights.illuminate(env,solarDir,portraitView?portrait:domeView?dome.root:null)
+  if(domeView){
+   lights.hemi.intensity=1.54
+   scene.environmentIntensity=.68
+   lights.sun.target.position.copy(dome.root.position)
+   lights.sun.position.copy(v(.48,.48,.93).normalize().applyQuaternion(dome.root.quaternion)).multiplyScalar(86).add(dome.root.position)
+   lights.sun.color.setRGB(1,.854,.788)
+   lights.sun.intensity=2.47
+  }else if(inside){
    lights.hemi.intensity=1.9;scene.environmentIntensity=.86
    lights.sun.intensity=1.3
    renderer.shadowMap.needsUpdate=true
@@ -324,11 +365,11 @@ export async function createScene(root,onLost){
     if(!orbiting)bays[prevIndex].g.updateMatrixWorld(true)
     rays.update(env,attitude,prevIndex,orbiting,portraitView?portrait:null,loadStep)
    }
-   finish(scene,cam,solarDir,portraitView||inside?0:env.day*1.55+env.dawn*1.68,1.03,rays.active?rays:null,env.dawn,portraitView)
+   finish(scene,cam,solarDir,portraitView||inside||domeView?0:env.day*1.55+env.dawn*1.68,1.03,rays.active?rays:null,env.dawn,portraitView)
   }
  }
  const warmed=new Set()
- const view=q=>q?q.area||'work':orbit.view===4?'coast':orbit.view===5?'portrait':'orbit'
+ const view=q=>q?q.area||'work':orbit.view===4?'coast':orbit.view===5?'portrait':orbit.view===6?'cupola':'orbit'
  const needs=q=>!warmed.has(view(q)+Number(rays.active))
  async function prepare(q,input={x:0,y:0,down:false}){
   const key=view(q),active=rays.active

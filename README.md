@@ -91,7 +91,7 @@ En **Modos y ajustes** podés jugar un duelo de dos personas, practicar la llega
 
 [Jugá en órbita](https://gatdeguin.github.io/Juegos/Apogeo.html) · [Descargá el juego completo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Apogeo.html) · [Manual y créditos](src/apogeo/README.md)
 
-En **Historia completa** recibís un aviso de impacto durante el eclipse. Repará la estación, entrá por la esclusa y abordá la cápsula. Después del amerizaje, podés quedarte en la balsa hasta que quieras subir a la lancha. El progreso se guarda en el navegador.
+En **Historia completa** recibís un aviso de impacto durante el eclipse. Repará la estación, entrá por la esclusa y contemplá la Tierra desde la Cúpula antes de abordar la cápsula. Con **V** podés detenerte allí o continuar. También podés entrar desde **Paseo orbital** con **7**. Durante el descenso podés alternar la cámara exterior y la cabina con **V**. Desplazá la pinza a los lados para compensar el balanceo. Después del amerizaje, podés quedarte en la balsa hasta que quieras subir a la lancha. El progreso se guarda en el navegador.
 
 En **Plan de vuelo** podés practicar la soldadura de P3 al amanecer o competir de a dos por turnos. Con auriculares se distingue de qué lado se encastra cada conector.
 

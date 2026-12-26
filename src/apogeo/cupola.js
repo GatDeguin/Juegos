@@ -1,0 +1,216 @@
+import * as T from 'three'
+import {group,box,add,disk,rod,metal,v,surface,batch} from './hardware.js'
+import {finishSurface} from './finishes.js'
+import {clamp,smooth} from './game.js'
+
+// The hatch frame lies in the local XY plane. All seven apertures are
+// open to the same planetary sky. The observer can lean past a mullion.
+const pi=Math.PI,tau=pi*2
+const material=(color,m=.36,r=.53,finish='panel')=>{
+ const mat=metal(color,m,r,{side:T.DoubleSide})
+ if(finish)finishSurface(mat,finish)
+ if(finish==='panel'){
+  mat.normalScale.setScalar(.038)
+  mat.roughnessMap=null
+ }
+ if(finish==='fabric')mat.normalScale.setScalar(.17)
+ return mat
+}
+const tube=(parent,mat,points,r)=>add(parent,new T.TubeGeometry(
+ new T.CatmullRomCurve3(points.map(a=>v(...a))),34,r,10),mat)
+// A rounded fabric cover with a stitched edge and a recessed snap.
+// Keep the vertices at the creases shared for smooth diffuse shading.
+function cushion(){
+ const lines=32,rows=20,g=new T.SphereGeometry(1,lines*2,rows*2)
+ const p=g.attributes.position
+ const shape=(a,n)=>Math.sign(a)*Math.abs(a)**n
+ for(let i=0;i<p.count;i++){
+  let x=.247*shape(p.getX(i),.29),y=.154*shape(p.getY(i),.29)
+  let z=.077*shape(p.getZ(i),.58)
+  const sag=Math.exp(-235*((x-.086)**2+(y-.07)**2))
+  z+=.009*Math.sin(24*x+4*y)+.005*Math.sin(48*y+7*x)
+  z+=.007*Math.sin(103*x+29*y)*Math.abs(y/.154)**5
+  if(z>0)z-=.045*sag
+  p.setXYZ(i,x+.006*Math.sin(y*32),y+.009*Math.cos(x*18),z)
+ }
+ g.computeVertexNormals()
+ return g
+}
+function plate(parent,m,outer,hole,z){
+ const sheet=new T.Shape(outer)
+ sheet.holes.push(hole)
+ add(parent,new T.ShapeGeometry(sheet,12),m,0,0,z)
+}
+function porthole(d){
+ const p=new T.Path()
+ const a=.332+d,b=.69+d,r=.097+d*.55,y=.202-d,h=.967+d
+ p.moveTo(-a+r,y)
+ p.lineTo(a-r,y);p.quadraticCurveTo(a,y,a+r*.38,y+r*.8)
+ p.lineTo(b-r*.2,h-r*1.4);p.quadraticCurveTo(b+r*.5,h,b-r,h)
+ p.lineTo(-b+r,h);p.quadraticCurveTo(-b-r*.5,h,-b+r*.2,h-r*1.4)
+ p.lineTo(-a-r*.38,y+r*.8);p.quadraticCurveTo(-a,y,-a+r,y)
+ return p
+}
+function decals(){
+ const labels=['CUP 1  M3','CUP 2  M3','CUP 3  M3','CUP 4  M3','CUP 5  M3','CUP 6  M3','CUP 7 • FRM','WTR  /  15','LOCK','UP   ↑','CAUTION','S/N   101']
+ const map=surface(512,labels.length*96,(c,w)=>{
+  c.textAlign='center';c.textBaseline='middle'
+  labels.forEach((s,i)=>{
+   c.fillStyle=i===10?'#ec8990':'#efeee7';c.fillRect(0,i*96,w,96)
+   c.font='bold 66px monospace';c.fillStyle='#16161b';c.fillText(s,w*.5,i*96+50)
+  })
+ })
+ const m=metal(0xffffff,.08,.69,{map})
+ return (g,k,x,y,z,w=.105,rot=0)=>{
+  const geo=new T.PlaneGeometry(w,w*.195),uv=geo.attributes.uv
+  for(let j=0;j<uv.count;j++)uv.setY(j,1-(k+.947-.894*uv.getY(j))/labels.length)
+  add(g,geo,m,x,y,z).rotation.z=rot
+ }
+}
+export function cupola(){
+ const root=new T.Group(),shell=group(root),label=decals()
+ const iron=material(0x2e2c31,.25,.74),ink=material(0x232127,.24,.63)
+ const gasket=material(0x0b0a0f,.05,.86,null),oxblood=material(0x833726,.14,.58)
+ const edge=material(0x767179,.72,.36),nickel=material(0xc3b9ad,.65,.29,'metal')
+ const pewter=material(0x48474f,.64,.41),blue=material(0x0b568b,.52,.39)
+ const nylon=material(0x69cfff,.1,.46),copper=material(0x9b4618,.4,.48)
+ const ivory=material(0xe4ddd1,.13,.68),velour=material(0x685752,.04,.9,'fabric')
+ const thread=material(0xa98878,.02,.77),bolts=group(shell)
+ // One geometry per fastener type, merged by finish after placement.
+ const forms=new Map()
+ function screw(g,x,y,z,r=.012,lock=false){
+  for(const [mat,k,h,n] of [[gasket,1.46,0,10],[lock?nickel:edge,1.2,.003,10],[nickel,.89,.008,6],[pewter,.43,.011,6]]){
+   const key=r+'-'+k
+   if(!forms.has(key))forms.set(key,new T.CylinderGeometry(r*k,r*k,.005,n).rotateX(pi/2))
+   add(g,forms.get(key),mat,x,y,z+h)
+  }
+ }
+ function hoop(m,r,z,w){
+  add(shell,new T.TorusGeometry(r,w,9,180),m,0,0,z)
+ }
+ const circum=.938/Math.cos(pi/6)
+ const hex=Array.from({length:6},(_,j)=>new T.Vector2(circum*Math.cos(j*pi/3),circum*Math.sin(j*pi/3)))
+ const hole=new T.Path();hole.absarc(0,0,.664,0,tau)
+ plate(shell,ink,hex,hole,0)
+ for(const [m,r,z,w] of [[nickel,.67,-.034,.011],[gasket,.684,-.016,.014],[oxblood,.701,.003,.016],
+  [edge,.72,.021,.009],[nickel,.731,.026,.005],[pewter,.742,.036,.012],[gasket,.761,.035,.01],
+  [pewter,.832,.024,.006],[ink,.844,.016,.011]]){
+  hoop(m,r,z,w)
+ }
+ for(const [m,r,h,z] of [[edge,.668,.088,-.033],[pewter,.743,.047,.014],[ink,.83,.032,.012]]){
+  add(shell,new T.CylinderGeometry(r,r,h,176,1,true),m,0,0,z).rotation.x=pi/2
+ }
+ add(shell,new T.RingGeometry(.748,.833,180),iron,0,0,.029)
+ for(let j=0;j<84;j++){
+  const a=j*tau/84,g=group(bolts,.794*Math.sin(a),.794*Math.cos(a),.031)
+  g.rotation.z=-a
+  if(j%7===0)box(g,edge,0,0,.004,.046,.056,.01,.004)
+  screw(g,0,0,j%7===0?.009:0,j%7===0?.014:.0095,j%7===0)
+  if(j%3===0)disk(g,iron,0,.077,-.029,.008,.005,8)
+  if(j%14===3)label(g,6,0,-.024,.004,.094)
+  if(j%7===2)label(g,8,.03,-.01,.004,.027,pi/2)
+  if(j%28===5){
+   box(g,copper,0,-.1,.026,.014,.088,.01)
+   box(g,copper,0,-.133,.026,.043,.022,.016)
+  }
+ }
+ // Adjacent trapezoids share the two sloping edges of the frustum.
+ const tilt=.63,span=1.16,a=.938/Math.sqrt(3),b=a+span*Math.cos(tilt)/Math.sqrt(3)
+ const frame=[[-a,0],[a,0],[b,span],[-b,span]].map(p=>new T.Vector2(...p))
+ for(let i=0;i<6;i++){
+  const base=group(shell);base.rotation.z=i*pi/3
+  const pane=group(base,0,.938)
+  pane.rotation.x=tilt
+  plate(pane,iron,frame,porthole(.014),0)
+  for(const [m,d,z,r] of [[nickel,0,-.043,.015],[pewter,.009,-.022,.013],[oxblood,.018,-.005,.012],
+   [edge,.027,.007,.009],[nickel,.037,.009,.006],[gasket,.062,.003,.022],[pewter,.083,.003,.006]]){
+    const curve=new T.CatmullRomCurve3(porthole(d).getSpacedPoints(90).slice(0,-1).map(p=>v(p.x,p.y,z)),true)
+    add(pane,new T.TubeGeometry(curve,120,r,8,true),m)
+  }
+  for(const [j,p] of porthole(.124).getSpacedPoints(58).slice(0,-1).entries()){
+   if(j%10===2)box(pane,pewter,p.x,p.y,.006,.043,.043,.01)
+   screw(pane,p.x,p.y,j%10===2?.011:.002,j%10===2?.012:.0085,true)
+  }
+  for(const s of [-1,1]){
+   rod(pane,ink,[s*a,0,0],[s*b,span,0],.021)
+   box(pane,ink,s*.432,.071,.006,.089,.114,.018,.012).rotation.z=s*.55
+   screw(pane,s*.432,.071,.018,.015)
+   label(pane,11,s*.55,.43,.012,.096,-s*1.13)
+  }
+  box(pane,gasket,0,1.14,.022,b*2,.078,.084)
+  box(pane,ink,0,1.31,.01,b*2.5,.31,.13)
+  label(pane,i,0,.117,.011,.121,pi)
+  box(pane,copper,0,.194,.025,.012,.094,.014)
+  box(pane,copper,0,.235,.025,.04,.018,.018)
+  const mount=group(base,.52,.895,.023)
+  disk(mount,ink,0,0,0,.065,.038)
+  screw(mount,0,0,.021,.019,true)
+  label(mount,i===3?10:9,-.064,0,.024,.087,pi/2)
+  if(i===1||i===4||i===5){
+   const handle=group(base,.54,.938,.01);handle.rotation.z=-pi/6
+   handle.rotation.x=.57
+   for(const y of [.052,.63]){
+    rod(handle,nickel,[0,y,0],[0,y,.109],.018)
+    disk(handle,pewter,0,y,.01,.044,.026)
+   }
+   tube(handle,blue,[[0,.052,.083],[0,.09,.119],[0,.31,.128],[0,.59,.119],[0,.63,.083]],.026)
+  }
+ }
+ for(const angle of [1.24,2.53,4.73]){
+  const g=group(shell,.836*Math.cos(angle),.836*Math.sin(angle),.028)
+  disk(g,pewter,0,0,0,.045,.045)
+  disk(g,nickel,0,0,.029,.033,.016,12)
+  screw(g,0,0,.045,.016,true)
+  tube(g,blue,[[0,.026,.035],[.066,.049,.018],[.083,.024,0]],.003)
+ }
+ // Coolant hose, swaged ferrules, clips and ID sleeves.
+ const valve=group(shell,.774,-.284,.058)
+ disk(valve,edge,0,0,0,.049,.071,10)
+ rod(valve,nickel,[0,0,.036],[0,.074,.036],.023,10)
+ tube(valve,nylon,[[0,.059,.036],[.004,.182,.038],[.025,.262,.035],[.103,.31,.041],[.252,.293,.083],[.358,.259,.115]],.013)
+ for(const [x,y,z,r] of [[0,.158,.037,0],[.317,.273,.104,-1.86]]){
+  const tag=group(valve,x,y,z);tag.rotation.z=r
+  box(tag,ivory,0,0,0,.046,.076,.037,.008);label(tag,7,0,0,.021,.067,pi/2)
+ }
+ for(const [x,y,r] of [[-.139,.797,-.23],[-.618,.6,.53],[.336,.887,-.29]]){
+  const pad=group(shell,x,y,.114);pad.rotation.z=r
+  add(pad,cushion(),velour)
+  tube(pad,thread,[[-.24,.092,.029],[-.236,-.104,.03],[-.196,-.141,.027],[0,-.142,.038],[.189,-.142,.026],[.23,-.11,.038]],.0021)
+  disk(pad,edge,.086,.07,.035,.012,.017,12)
+  disk(pad,ink,.086,.07,.045,.006,.004,12)
+ }
+ rod(valve,nickel,[.36,.26,.115],[.372,.26,.033],.022,12)
+ disk(valve,pewter,.376,.259,.039,.029,.041,10)
+ // A radiator and a docking collar pass behind the peripheral panes.
+ const wing=group(root,3.19,-1.63,-2.45);wing.rotation.set(-.24,.31,.55)
+ box(wing,ivory,.88,0,0,2.03,1.02,.35,.114)
+ box(wing,edge,.88,-.47,.135,1.99,.082,.091)
+ box(wing,edge,.88,.269,.175,1.96,.006,.004)
+ box(wing,pewter,.013,-.318,.179,.043,.125,.014)
+ for(let i=0;i<7;i++)screw(wing,.12+.25*i,-.4,.18)
+ const collar=group(root,0,-3.74,-2.98)
+ rod(collar,ivory,[0,-2,0],[0,0,0],.66,48)
+ rod(collar,pewter,[0,-.215,0],[0,-.125,0],.675,48)
+ shell.rotation.z=.302
+ // Enclose the observer beyond the six tilted panes even at full zoom.
+ add(shell,new T.CylinderGeometry(2.16,2.16,3.2,6,1,true).rotateY(pi/6),ink,0,0,2.27).rotation.x=pi/2
+ batch(root)
+ // The tall inner liner shouldn't block bounced cabin light.
+ for(const part of root.children)if(part.material===ink)part.castShadow=false
+ root.quaternion.setFromUnitVectors(v(0,0,-1),v(-.115,-.905,-.414).normalize())
+ root.position.set(0,14,53)
+ let yaw=0,pitch=0
+ function pose(cam,control,t,dt,calm,story){
+  const damp=calm||!dt?1:1-Math.exp(-dt*12)
+  yaw+=(clamp(control.yaw,-.68,.68)-yaw)*damp
+  pitch+=(clamp(control.pitch,-.58,.58)-pitch)*damp
+  const gaze=story?0:clamp((control.radius-91)*.009,-.52,.38)
+  const entry=story&&!calm?1-smooth(clamp(story.age/4.6)):0
+  const sway=calm?0:1
+  cam.position.set(-.081-yaw*.185+sway*.039*Math.sin(.41*t),-.191+pitch*.151+sway*.028*Math.sin(.31*t),1.79+gaze+.21*entry+sway*.035*Math.cos(.261*t))
+  cam.position.applyQuaternion(root.quaternion).add(root.position)
+  cam.quaternion.copy(root.quaternion)
+  cam.rotateY(yaw);cam.rotateX(pitch);cam.rotateZ(-.08*entry+sway*.022*Math.sin(.234*t))
+ }
+ return {root,pose}
+}

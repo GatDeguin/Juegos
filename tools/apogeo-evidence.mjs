@@ -109,7 +109,7 @@ try{
  await capture()
  let clip='esclusa'
  await returnToEarth(p,shot,async key=>{
-  if(['undock','chute','escape','retrieve'].includes(key)){
+  if(['cupola','undock','chute','escape','retrieve'].includes(key)){
    await stop(clip);clip=key
    await capture()
   }
@@ -124,8 +124,8 @@ try{
  fs.writeFileSync(out+'/cadencia.json',JSON.stringify(metrics,null,2))
  await shot('final')
  await click('#options button:first-child')
- const hasEclipse=await p.locator('#scenes button').count()===6
- for(let i of [2,3,1,0,4,...hasEclipse?[5]:[]]){
+ const views=await p.locator('#scenes button').count(),hasEclipse=views>=6
+ for(let i of [2,3,1,0,4,...views>=7?[6]:[],...hasEclipse?[5]:[]]){
   await click('#scenes button:nth-child('+(i+1)+')')
   await p.locator('#world[aria-busy]').waitFor({state:'detached'})
   await wait(2400);await shot('paseo'+i)

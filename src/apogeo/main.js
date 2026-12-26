@@ -54,10 +54,15 @@ function stageHUD(key){
  setQuiet(false)
  for(const id of ['air','dots'])hide(id,scripted)
  for(const id of ['target','aim','radio'])hide(id)
- hide('look',scripted&&key!=='retrieve')
- hide('clearView',!['wait','retrieve'].includes(key))
+ $('target').classList.remove('above')
+ hide('stay',key!=='cupola')
+ if(key==='cupola')setText('stay','Quedarme')
+ hide('look',scripted&&!['retrieve','canopy','splash'].includes(key))
+ const view=key==='canopy'||key==='splash'?'Alternar cabina y exterior (V)':'Mirar alrededor (V)'
+ $('look').title=view;$('look').setAttribute('aria-label',view)
+ hide('clearView',!['wait','retrieve','cupola'].includes(key))
  hide('hint',scripted)
- hide('visor',scripted&&game.area==='rescue')
+ hide('visor',scripted&&(game.area==='rescue'||key==='cupola'))
  $('play').classList.remove('welding')
  $('stage').classList.remove('alarm')
  if(key)$('play').dataset.segment=key
@@ -65,17 +70,17 @@ function stageHUD(key){
  for(const id of ['task','action','track'])setText(id,'')
 }
 function beginSegment(key){
- game=new Segment(key)
+ game=new Segment(key,game)
  stageHUD(key)
- pausedLook=key==='wait'
+ pausedLook=key==='wait'||key==='cupola'
  resetInput();sc.look.yaw=sc.look.pitch=0;cursor.x=cursor.y=0
- $('look').classList.remove('active')
+ $('look').classList.toggle('active',!!game.inside)
  sc.canvas.style.cursor=pausedLook?'grab':'none'
  setText('stage',game.label);setText('goal',game.title)
  if(afterEVA.includes(key)||checkpoints.includes(key)){
   try{localStorage.setItem(saveSlot(),JSON.stringify({key,points,scores,misses}))}catch{}
  }
- if(!plan.stable&&['undock','escape','canopy'].includes(key))
+ if(!plan.stable&&['undock','escape','canopy','cupola','board'].includes(key))
   $('world').animate([{opacity:.05},{opacity:1}],{duration:770,easing:'ease-out'})
  dismiss()
 }
@@ -97,18 +102,32 @@ function storyFrame(dt,lost){
  const q=game,key=q.segment,waiting=key==='wait'
  const spot=sc.update(dt,q,cursor,false)
  const blocked=camUse&&webcam.closed&&webcam.block
- const end=q.tick(dt,!lost&&!blocked&&!pausedLook&&cursor.down,spot?.near)
+ const trim=!lost&&cursor.down?cursor.x:Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
+ const end=q.tick(dt,!lost&&!blocked&&!pausedLook&&cursor.down,spot?.near,trim)
  transmission(q,dt)
  if(key==='pressure')setText('goal',q.title+' · '+Math.round(101*clamp((q.progress-.23)/.49))+' kPa')
  if(key==='entry'){
-  const f=q.progress
-  setText('stage',f>.26&&f<.73?'04   /   SIN SEÑAL':'04   /   ENLACE ACTIVO')
-  setText('goal',q.title+' · '+(3.2+116.8*(1-f)**2).toFixed(1)+' km')
+  const {heat,altitude}=q.flight
+  setText('stage',heat>.24?'04   /   SIN SEÑAL':'04   /   ENLACE ACTIVO')
+  setText('goal',q.title+' · '+(altitude/1000).toFixed(1)+' km')
+  setText('track',innerWidth<innerHeight?Math.round(q.flight.speed)+' m/s   ·   '+q.flight.load.toFixed(1)+' g':'')
  }
- if(key==='canopy')setText('goal','Descenso · '+Math.ceil(58*(1-q.progress))+' m')
+ if(key==='canopy'){
+  setText('goal','Descenso · '+Math.ceil(q.descent.height)+' m')
+  setText('stage',(q.inside?'CABINA':'EXTERIOR')+'   /   '+q.descent.speed.toFixed(1)+' m/s')
+  if(q.age<3){
+   setText('task','V o el ojo para cambiar de cámara')
+   setText('action',camUse?'Pinza lateral para compensar el balanceo':'Arrastrá a los lados para compensar el balanceo')
+  }
+ }
+ if(key==='cupola'){
+  setText('stage',q.stay?'03   /   ESTACIÓN':'03   /   A LA CÁPSULA EN '+Math.ceil(q.seconds-q.age)+' s')
+  setText('task',camUse?'Mové la mano en pinza para mirar':'Arrastrá para mirar la Tierra')
+  setText('action','V para quedarte · H para ocultar el visor')
+ }
  hide('target',!q.manual||pausedLook)
  hide('aim',!q.manual||lost||pausedLook)
- hide('hint',!q.manual&&!(waiting&&q.age<2))
+ hide('hint',!q.manual&&!(key==='cupola'&&q.age<3&&!q.stay)&&!(waiting&&q.age<2)&&!(key==='canopy'&&q.age<3))
  if(waiting){
   setText('task',camUse?'Mirá alrededor con la pinza':'Arrastrá para mirar el mar')
   setText('action','H para ocultar el visor')
@@ -116,12 +135,14 @@ function storyFrame(dt,lost){
  if(q.manual){
   position($('target'),spot.x,spot.y)
   dom('#target span').textContent=''
-  $('target').classList.toggle('in',spot.near)
-  position($('aim'),(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
+  const attached=key==='retrieve'&&q.grab
+  $('target').classList.toggle('in',spot.near||attached)
+  if(attached)position($('aim'),spot.x,spot.y)
+  else position($('aim'),(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
   $('aim').classList.toggle('held',cursor.down)
   dom('#aim circle').style.strokeDashoffset=100-100*q.progress
   setText('task',pausedLook?'Vista libre':lost?'Mostrá una mano a la cámara':blocked?'Abrí la mano':q.task)
-  setText('action',pausedLook?'V o el ojo para volver':lost?'Pausa para cambiar de control':blocked?'Separá índice y pulgar':
+  setText('action',pausedLook?'V o el ojo para volver a la maniobra':lost?'Pausa para cambiar de control':blocked?'Separá índice y pulgar':
    q.grab?'Mantené · '+Math.round(q.progress*100)+' %':'Apuntá al aro y mantené '+(camUse?'la pinza':navigator.maxTouchPoints?'el dedo':'el clic o Espacio'))
  }
  sc.render()
@@ -164,14 +185,15 @@ function dismiss(){
 }
 function guide(){
  dialog('guide','EVA   /   MANUAL DE VUELO','Cómo jugar',
- '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, abrí la esclusa, abordá la cápsula y regresá al mar. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
+ '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, cruzá la esclusa y observá la Tierra en la Cúpula. Usá <b>V</b> para quedarte y otra vez para ir a la cápsula. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
  '<p>En la balsa arrastrá para mirar. Al llegar la lancha, usá <b>V</b> para seguir mirando o apuntá al salvavidas para subir.</p>'+
  '<p>Seguí el aro naranja para llegar a cada puesto. Mantené el gesto hasta acoplarte y soltá. El aro se pone verde al apuntar bien.</p>'+
  '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Si perdés la señal, el oxígeno queda en pausa.</p>'+
  '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
- '<p><b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada reparación empieza con una reserva de oxígeno nueva.</p>'+
+ '<p>En la aproximación, soltá para seguir por inercia y volvé a impulsar para acelerar. El traje frena al llegar. En el descenso usá <b>V</b> o el ojo para entrar a la cabina. Arrastrá o hacé pinza a los lados para inclinar la cápsula.</p>'+
+ '<p><b>H</b> reduce el visor durante la historia. <b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada reparación empieza con una reserva de oxígeno nueva.</p>'+
  '<p><b>T</b> alterna el trazado de rayos. Mirá el reflejo del casco en el tablero, las sombras bajo los cables y la cápsula en el agua. Podés guardar tu preferencia en Plan de vuelo.</p>'+
- '<p>En <b>Paseo orbital</b>, elegí la vista con <b>1–6</b>. Acercate con la rueda o con dos dedos. <b>6</b> vuelve a encuadrar el eclipse y <b>H</b> oculta el visor.</p>'+
+ '<p>En <b>Paseo orbital</b>, elegí la vista con <b>1–7</b>. Acercate con la rueda o con dos dedos. <b>6</b> encuadra el eclipse, <b>7</b> abre la Cúpula y <b>H</b> oculta el visor.</p>'+
  '<p><b>C</b> guarda una foto. <b>R</b> inicia o guarda un clip de hasta 30 segundos. Se captura la escena 3D con el sonido del juego. La webcam queda fuera.</p>'+
  '<small>Simulación recreativa. <a href="https://science.nasa.gov/resource/international-space-station-3d-model/" target="_blank" rel="noopener">ISS · NASA / VTAD</a>, <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">Luna</a> y <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener">cielo · NASA / SVS</a>, Black Marble · NASA Earth Observatory. Superficie y nubes de <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> con iluminación adaptada, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small>',
  [['Entendido',dismiss]],dismiss)
@@ -184,6 +206,7 @@ function home(){
  media.stop();player=0;first=null
  stopCam();dismiss();hide('toast')
  mode='home';game=null;pausedLook=false;resume=null;checkSave()
+ document.body.classList.remove('helmet')
  hide('home',false);hide('tools',false)
  for(const k of ['play','world','visor','tour','suspend','capture','ray'])hide(k)
  sound.update(false,null)
@@ -224,13 +247,14 @@ async function prepare(target,useCam,keep=false){
   else newMission(Number(plan.station))
   resume=null
  }
+ if(target==='tour')document.body.classList.remove('helmet')
  hide('capture',false)
  mode=target
  camUse=useCam
  cursor.hand=useCam
  hide('home');hide('world',false);hide('tools',false)
  hide('suspend',mode!=='play');hide('play',mode!=='play')
- hide('visor',mode!=='play'||game?.area==='rescue');hide('tour',mode!=='tour')
+ hide('visor',mode!=='play'||game?.area==='rescue'||game?.segment==='cupola');hide('tour',mode!=='tour')
  if(mode==='tour'){
   setText('tourCam',camUse?'Apagar cámara':'Webcam')
   if(!keep)setView(2)
@@ -283,6 +307,7 @@ function cameraFailed(error){
 function pause(){
  if(mode!=='play'||overlay)return
  if(quiet)setQuiet(false)
+ document.body.classList.remove('helmet')
  const story=game.segment
  const buttons=[['Continuar',dismiss],story?['Reiniciar tramo',()=>beginSegment(story)]:['Reiniciar puesto',()=>newMission(game.index)]]
  if(camUse)buttons.push(['Sin cámara',()=>{stopCam();dismiss()}],['Recalibrar',()=>startCamera()])
@@ -345,7 +370,7 @@ async function warmView(){
  const q=mode==='tour'?null:game
  if(!sc.needs(q))return
  const ticket=cancelPending
- const name=q?.segment?'el siguiente tramo':q?'el trazado de rayos':sc.orbit.view===5?'el eclipse':sc.orbit.view===4?'el amerizaje':'la estación'
+ const name=q?.segment?'el siguiente tramo':q?'el trazado de rayos':sc.orbit.view===6?'la Cúpula':sc.orbit.view===5?'el eclipse':sc.orbit.view===4?'el amerizaje':'la estación'
  setText('viewLabel','Preparando '+name+'…')
  $('world').setAttribute('aria-busy','true')
  $('ray').disabled=$('photo').disabled=true
@@ -364,9 +389,9 @@ async function warmView(){
 function setView(i){
  sc.orbit.view=i
  hide('ray',!sc.rays.available)
- if(i===5)Object.assign(sc.orbit.portrait,{yaw:0,pitch:0,radius:91})
+ if(i===5||i===6)Object.assign(i===5?sc.orbit.portrait:sc.orbit.dome,{yaw:0,pitch:0,radius:91})
  warmView()
- setText('tourName',i===4?'REGRESO A LA TIERRA':i===5?'ECLIPSE SOLAR':'PASEO ORBITAL')
+ setText('tourName',i===6?'CÚPULA   /   ISS':i===4?'REGRESO A LA TIERRA':i===5?'ECLIPSE SOLAR':'PASEO ORBITAL')
  Array.from($('scenes').children).forEach((el,n)=>{el.classList.toggle('active',n===i);el.setAttribute('aria-pressed',n===i)})
 }
 function toggleTour(){
@@ -375,7 +400,21 @@ function toggleTour(){
  if(!show)toast('Tocá la pantalla o usá H para volver',1600)
 }
 function toggleLook(){
- if(mode!=='play'||overlay||game?.segment&&game.segment!=='retrieve')return
+ if(mode!=='play'||overlay)return
+ if(game.segment==='cupola'){
+  if(game.stay)beginSegment(game.next)
+  else{
+   game.stay=true
+   setText('stay','Ir a la cápsula  →')
+  }
+  return
+ }
+ if(game.segment==='canopy'||game.segment==='splash'){
+  game.inside=!game.inside
+  $('look').classList.toggle('active',game.inside)
+  return
+ }
+ if(game.segment&&game.segment!=='retrieve')return
  pausedLook=!pausedLook;resetInput()
  if(!pausedLook)sc.look.yaw=sc.look.pitch=0
  $('look').classList.toggle('active',pausedLook)
@@ -417,7 +456,7 @@ on('tourCam',()=>camUse?stopCam():startCamera('tour'))
 on('guide',guide);on('audio',toggleSound);on('expand',fullscreen)
 on('ray',toggleRay)
 on('clearView',()=>setQuiet(true))
-on('look',toggleLook);on('suspend',pause)
+on('look',toggleLook);on('stay',toggleLook);on('suspend',pause)
 Array.from($('scenes').children).forEach((b,i)=>b.onclick=()=>setView(i))
 
 function move(x,y){
@@ -425,6 +464,12 @@ function move(x,y){
  cursor.y=clamp(1-2*y/innerHeight,-1,1)
 }
 function rotate(dx,dy){
+ if((mode==='tour'&&sc.orbit.view===6)||(mode==='play'&&game?.segment==='cupola')){
+  const gaze=mode==='tour'?sc.orbit.dome:sc.look
+  gaze.yaw=clamp(gaze.yaw+dx,-.68,.68)
+  gaze.pitch=clamp(gaze.pitch+dy,-.58,.58)
+  return
+ }
  if(mode==='tour'){
    const o=tourControl();o.idle=false
    o.yaw-=dx;o.pitch=clamp(o.pitch+dy,-1.4,1.4)
@@ -433,7 +478,7 @@ function rotate(dx,dy){
  }
 }
 const world=$('world')
-const tourControl=()=>sc.orbit.view===4?sc.orbit.shore:sc.orbit.view===5?sc.orbit.portrait:sc.orbit
+const tourControl=()=>sc.orbit.view===6?sc.orbit.dome:sc.orbit.view===4?sc.orbit.shore:sc.orbit.view===5?sc.orbit.portrait:sc.orbit
 let pinchSize=0
 function zoomTouch(e){
  if(mode!=='tour'||overlay||e.touches.length!==2){pinchSize=0;return}
@@ -473,7 +518,7 @@ window.addEventListener('keydown',e=>{
   if(overlay)returnAction?.()
   else if(mode==='tour')home()
   else if(quiet)setQuiet(false)
-  else if(pausedLook&&game.segment!=='wait')toggleLook()
+  else if(pausedLook&&!['wait','cupola'].includes(game.segment))toggleLook()
   else pause()
   return
  }
@@ -486,10 +531,13 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyV')toggleLook()
  if(k==='KeyT')toggleRay()
  if(k==='KeyP')pause()
- if(k==='KeyH'&&mode==='play'&&['wait','retrieve'].includes(game?.segment))setQuiet(!quiet)
+ if(k==='KeyH'&&mode==='play'){
+  if(['wait','retrieve','cupola'].includes(game?.segment))setQuiet(!quiet)
+  else document.body.classList.toggle('helmet')
+ }
  if(mode==='tour'){
   if(k==='KeyH')toggleTour()
-  if(/^Digit[1-6]$/.test(k))setView(Number(k.at(-1))-1)
+  if(/^Digit[1-7]$/.test(k))setView(Number(k.at(-1))-1)
  }
  if(k.startsWith('Arrow')||k==='Space'){
   e.preventDefault();keys.add(k)
@@ -530,9 +578,11 @@ function hud(spot,lost){
  const aim=$('aim'),target=$('target')
  hide('aim',pausedLook||done||lost);hide('target',pausedLook||done)
  position(target,spot.x,spot.y)
+ const aimY=(1-cursor.y)*innerHeight*.5
+ target.classList.toggle('above',flight&&spot.y>130&&aimY>spot.y+12)
  target.classList.toggle('in',spot.near||(flight&&q.grab))
  $('play').classList.toggle('welding',!flight&&q.index===3&&!q.step&&q.working)
- dom('#target span').textContent=flight?spot.dist.toFixed(1)+' m':''
+ dom('#target span').textContent=flight?spot.dist.toFixed(1)+' m'+(q.speed>.001?'  ·  '+q.velocity.toFixed(1)+' m/s':''):''
  position(aim,(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
  aim.classList.toggle('held',cursor.down)
  dom('#aim circle').style.strokeDashoffset=100-100*q.progress

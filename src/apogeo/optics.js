@@ -123,7 +123,7 @@ float occlusion(){
   sum+=max(0.,dot(n,v)/max(.00001,l)-.095)*(1.-smoothstep(.02,1.,l/reach));
   axis=mat2(-.7374,.6755,-.6755,-.7374)*axis;
  }
- return max(.46,1.-.162*sum);
+ return mix(max(.46,1.-.162*sum),1.,smoothstep(87.,230.,-p.z));
 }
 // At long range a narrow antenna or handrail can cover only a fraction
 // of a pixel. Limit high-contrast glints and follow the local edge in

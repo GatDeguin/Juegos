@@ -146,7 +146,35 @@ function frame(g,index){
 // Reuse the braid's topology. Only positions and normals change as it flexes.
 function lead(g,col,a,i,links){
  const start=v(...a,.069),bridge=v(),knee=v(),head=v()
- const path=new T.CatmullRomCurve3([start,knee,bridge,head])
+ const shape=new T.CatmullRomCurve3([start,knee,bridge,head])
+ const make=()=>Array.from({length:15},()=>v())
+ const braid=make(),prev=make(),guide=make(),delta=v()
+ const path=new T.CatmullRomCurve3(braid)
+ // The socket pays out cable. A weak bending force restores its coiled
+ // shape and the length constraints transfer pulls along the braid.
+ function solve(h){
+  const last=braid.length-1
+  for(let j=1;j<last;j++){
+   const p=braid[j]
+   delta.subVectors(p,prev[j]).multiplyScalar(.944)
+   prev[j].copy(p)
+   p.add(delta).lerp(guide[j],90*h*h)
+  }
+  braid[0].copy(start);braid[last].copy(head)
+  for(let pass=0;pass<8;pass++){
+   for(let k=0;k<last;k++){
+    const j=pass%2?k:last-1-k
+    const a=braid[j],b=braid[j+1]
+    delta.subVectors(b,a)
+    const length=delta.length()
+    const rest=guide[j].distanceTo(guide[j+1])
+    const pull=(1-rest/Math.max(length,.00001))*(j&&j+1<last?.5:1)
+    if(j)a.addScaledVector(delta,pull)
+    if(j+1<last)b.addScaledVector(delta,-pull)
+   }
+   for(let j=1;j<last;j++)braid[j].z=Math.max(.059,braid[j].z)
+  }
+ }
  const line=Array.from({length:8},()=>v())
  links.push({line,col})
  const geo=new T.TubeGeometry(new T.LineCurve3(start,v(...a,.21)),28,.015,10)
@@ -154,15 +182,23 @@ function lead(g,col,a,i,links){
  const {position,normal}=geo.attributes
  position.setUsage(T.DynamicDrawUsage);normal.setUsage(T.DynamicDrawUsage)
  const t=v(),p=v(),up=v(),u=v(),n=v()
- let prevX,prevY,prevZ
- return (x,y,z)=>{
-  if(x===prevX&&y===prevY&&z===prevZ)return
-  prevX=x;prevY=y;prevZ=z
+ let lastTime=-1,sleepAt=0
+ return (x,y,z,time)=>{
+  const fresh=lastTime<0||time<lastTime
+  if(fresh||head.x!==x||head.y!==y||head.z!==z+.116)sleepAt=time+1.3
+  else if(time>sleepAt){lastTime=time;return}
   const span=Math.hypot(x-a[0],y-a[1]),free=clamp(1-span*1.55)
   knee.set(a[0]+.101+.054*free,a[1]+.042*free-.03,.134)
   bridge.set((a[0]+x)*.5+.121*free,(a[1]+y)*.5-.046-.007*free,.142+i*.026)
   head.set(x,y,z+.116)
-  for(let k=0;k<8;k++)path.getPoint(k/7,line[k])
+  for(let j=0;j<15;j++){
+   shape.getPoint(j/14,guide[j])
+   if(fresh){braid[j].copy(guide[j]);prev[j].copy(guide[j])}
+  }
+  const count=fresh?0:Math.min(12,Math.round((time-lastTime)*120))
+  lastTime=time
+  for(let j=0;j<count;j++)solve(1/120)
+  for(let k=0;k<8;k++)line[k].copy(braid[k*2])
   up.set(0,1,0)
   for(let j=0;j<=28;j++){
    path.getPoint(j/28,p);path.getTangent(j/28,t)
@@ -247,7 +283,7 @@ export function makeBay(scene,index){
    const end=q.step>i?b:active&&q.cableEnd?q.cableEnd:a
    const lift=active?.068*(1-q.fraction):0
    connector.position.set(...end,lift)
-   flex(...end,lift)
+   flex(...end,lift,q.elapsed)
   })
  }
  if(index===3){

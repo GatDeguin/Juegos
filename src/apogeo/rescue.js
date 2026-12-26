@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {group,v,add,surface,box,ring,rod,disk,metal,lit,orange,dark,steel,black,ivory,silver,batch} from './hardware.js'
 import {smooth,clamp,mix} from './game.js'
+import {Waterline} from './ocean.js'
 import {cockpit} from './homeward.js'
 const pi=Math.PI
 const range=(x,a,b)=>smooth(clamp((x-a)/(b-a)))
@@ -8,10 +9,17 @@ const fabric=metal(0xf34c0a,.015,.81,{side:T.DoubleSide})
 const silk=metal(0xfff5db,.02,.71,{side:T.DoubleSide})
 const foam=new T.MeshBasicMaterial({color:0xfff8e1,transparent:true,opacity:.72,depthWrite:false})
 function parachutes(scene){
- const root=group(scene)
+ const root=group(scene),rigs=[]
+ const cables=new T.InstancedMesh(new T.CylinderGeometry(.012,.012,1,5),ivory,72)
+ cables.frustumCulled=false;root.add(cables)
  for(let j=0;j<3;j++){
-  const s=group(root);s.rotation.y=j*2*pi/3+.3
-  const crown=group(s,0,13.9+(j===2?2.51:0),5.288);crown.rotation.x=.34
+  const az=j*2*pi/3+.3,turn=group(root)
+  turn.rotation.y=az
+  const anchor=group(turn,0,2.81,.536)
+  const swing=group(anchor)
+  const pivot=group(swing,0,11.09+(j===2?2.51:0),4.752)
+  const crown=group(pivot)
+  const tips=[]
   for(let i=0;i<24;i++){
    const a=pi*i/12
    const geo=new T.SphereGeometry(4.43,7,12,a,pi/12,.115,1.4)
@@ -22,13 +30,45 @@ function parachutes(scene){
    }
    geo.computeVertexNormals()
    add(crown,geo,i%6<3?fabric:silk)
-   const end=crown.localToWorld(v(p.getX(96),p.getY(96),p.getZ(96)))
-   rod(s,ivory,[0,2.81,.536],s.worldToLocal(end).toArray(),.014,5)
+   tips.push(v().fromBufferAttribute(p,96))
   }
   ring(crown,ivory,0,3.28,0,.48,.044).rotation.x=pi/2
+  batch(crown)
+  rigs.push({anchor,swing,pivot,crown,tips,az})
  }
- batch(root)
- return root
+ const line=new T.Object3D(),up=v(0,1,0),start=v(),end=v(),axis=v()
+ return (body,q)=>{
+  const d=q?.descent,age=q?.segment==='splash'?q.age:0
+  root.visible=!!d&&!q.inside&&age<2.62
+  if(!root.visible)return
+  root.position.copy(body.position)
+  root.rotation.y=body.rotation.y
+  root.updateMatrixWorld(true)
+  const local=new T.Matrix4().copy(root.matrixWorld).invert()
+  const collapsed=range(age,.11,2.58)
+  let index=0
+  for(const [j,{anchor,swing,pivot,crown,tips,az}] of rigs.entries()){
+   const fill=d.fills[j],opening=range(fill,.16,.9)
+   swing.rotation.z=d.swing*Math.cos(az)
+   swing.rotation.x=.12*(opening-1)+d.swing*Math.sin(az)+.033*d.wind+age*.36
+   pivot.position.y=11.09+(j===2?2.51:0)-Math.min(age*age*4.905,13.41)
+   pivot.position.z=4.752*(.55+.45*opening)+age*2.41
+   crown.rotation.set(.34+.026*Math.sin(4*(d.age+age)+az)+collapsed*.61,.03*d.wind,.035*Math.cos(az+(d.age+age)*2))
+   crown.scale.set(fill*(1-.44*collapsed),(.46+.54*opening)*(1-.86*collapsed),fill*(1-.46*collapsed))
+   anchor.updateWorldMatrix(true,true)
+   start.setFromMatrixPosition(anchor.matrixWorld).applyMatrix4(local)
+   for(const p of tips){
+    end.copy(p).applyMatrix4(crown.matrixWorld).applyMatrix4(local)
+    axis.subVectors(end,start)
+    line.position.lerpVectors(start,end,.5)
+    line.scale.y=axis.length()
+    line.quaternion.setFromUnitVectors(up,axis.normalize())
+    line.updateMatrix()
+    cables.setMatrixAt(index++,line.matrix)
+   }
+  }
+  cables.instanceMatrix.needsUpdate=true
+ }
 }
 function skiff(scene){
  const root=group(scene),boat=group(root)
@@ -120,11 +160,14 @@ function skiff(scene){
   add(wake,new T.SphereGeometry(.108+.113*Math.sin(i*3)**2,6,5),foam,side*(1.2+l*.24+.26*Math.sin(i*8)),.025,1.17-l).scale.set(1.81,.68,2.62)
  }
  batch(wake)
- return {root,update(t,u){
-  root.position.set(-4.45-26*(1-u),.049*Math.cos(t*2.237),-2.31-128*(1-u))
-  root.rotation.set(.028*Math.cos(t*1.81),.179*(1-u),.033*Math.sin(t*2.15))
+ const support=new Waterline(.96,2.29,23,6.95)
+ return {root,update(t,u,dt){
+  const x=-4.45-26*(1-u),z=-2.31-128*(1-u),yaw=.19*(1-u)
+  support.step(t,dt,x,z,yaw)
+  root.position.set(x,support.y,z)
+  root.rotation.set(support.pitch+.074*(1-u),yaw,support.roll,'YXZ')
   beacon.color.setRGB(.021,.19,Math.sin(t*12)>0?12:.41)
-  wake.visible=u<.9999
+  wake.visible=u<.9999;wake.scale.z=.4+1.6*(1-u)**.25
   return root.localToWorld(v(0,1.014,3.221))
  }}
 }
@@ -152,9 +195,10 @@ function spray(scene){
 }
 export function rescue(scene,body){
  const chute=parachutes(scene),boat=skiff(scene),raft=group(scene),cabin=cockpit(scene,true),splash=spray(scene)
- const base=v(-4.45,1.14,3)
+ const base=v(-4.45,1.14,3),support=new Waterline(1.1,1.1,38,7.2)
  for(const y of [.14,.418])ring(raft,fabric,0,y,0,1.128,.181).rotation.x=pi/2
- disk(raft,dark,0,.123,0,1.012,.156).rotation.x=pi/2
+ // The raft floor is a horizontal cylinder beneath the seated camera.
+ rod(raft,dark,[0,.045,0],[0,.201,0],1.012,48)
  for(let j=0;j<10;j++){
   const g=group(raft);g.rotation.y=j*pi/5
   box(g,black,0,.298,1.13,.106,.632,.368,.028)
@@ -162,50 +206,50 @@ export function rescue(scene,body){
  }
  batch(raft)
  const path=new T.CatmullRomCurve3([v(-.77,1.31,-1.44).add(v(0,0,-1.49).applyAxisAngle(v(0,1,0),.48)),v(-3.65,1.62,-2.28),v(-4.56,1.72,.25),base])
- return function pose(camera,q,t,look,calm){
+ return function pose(camera,q,t,look,calm,dt){
   const k=q?.segment,f=q?.progress||0
   const falling=k==='canopy',impact=k==='splash',exit=k==='out',aboard=k==='aboard'
-  const close=k==='escape'||exit&&f<.62
-  const bob=calm?0:Math.sin(1.69*t)*.054
+  const close=k==='escape'||exit&&f<.62||!!q?.inside
+  support.step(t,dt,base.x,base.z)
+  const bob=calm?0:support.y*.91
+  const horizon=calm?0:support.roll*.52
   body.visible=!close
   cabin.root.visible=close
   raft.visible=exit||k==='wait'||k==='retrieve'||aboard
   boat.root.visible=raft.visible
-  chute.visible=falling||impact&&q.age<2
+  chute(body,q)
   splash(impact?q.age:-1)
   if(!q)return
-  if(falling||impact){
-   const a=impact?q.age:0
-   const y=falling?58*(1-f):-Math.sin(7*a)*Math.exp(-a*2.4)*.68
-   body.position.y+=y
-   chute.position.copy(body.position);chute.position.y-=a*a*4
-   chute.rotation.set(.073*Math.sin(t*.93),-.44+.09*Math.cos(t*.84),.041*Math.sin(t*1.21)+a*.73)
-   chute.scale.y=(falling?.66+.34*range(f,0,.21):1)*(1-range(a,.13,1.72))
-   const zoom=falling?range(f,.35,1):1
-   camera.position.set(mix(12,-6,zoom),y+mix(11.1,1.81,zoom)+bob,26-18*zoom)
-   camera.lookAt(0,y+mix(8.7,1.28,zoom),0)
-   if(impact&&!calm)camera.rotateZ(.047*Math.exp(-a*3)*Math.sin(32*a))
-   return
-  }
   if(close){
-   cabin.root.position.set(-.77,1.31+bob,-1.44)
-   cabin.root.rotation.set(0,.48,.32*bob,'YXZ')
+   const tilt=calm?0:body.rotation.z
+   const altitude=body.position.y
+   cabin.root.position.set(body.position.x-.77,1.31+altitude,-1.44)
+   cabin.root.rotation.set((calm?0:body.rotation.x*.74)-(falling?.32*range(altitude,0,49):0),.48,tilt*.81,'YXZ')
    return cabin.pose(camera,q,t,calm)
   }
+  if(falling||impact){
+   const a=impact?q.age:0,y=falling?q.descent.height:0
+   const zoom=falling?1-range(y,1,52):1
+   const x=body.position.x
+   camera.position.set(mix(12,-6,zoom)+x*.35,y+mix(11.1,1.81,zoom)+bob,26-18*zoom)
+   camera.lookAt(x*.84,y+mix(8.7,1.28,zoom),0)
+   if(impact&&!calm)camera.rotateZ(.032*Math.exp(-a*3)*Math.sin(32*a))
+   return
+  }
   const approach=k==='wait'?1-(1-f)**2.4:exit?0:1
-  const point=boat.update(t,approach)
-  raft.position.set(base.x,bob,base.z);raft.rotation.z=.53*bob
+  const point=boat.update(t,approach,dt)
+  raft.position.set(base.x,support.y,base.z);raft.rotation.set(support.pitch,0,support.roll)
   camera.position.copy(base);camera.position.y+=bob
   if(exit){
    const u=range(f,.62,1)
    camera.position.copy(path.getPoint(u));camera.position.y+=bob
-   camera.rotation.set(-.045*u,mix(.48,-.453,u),bob*.35,'YXZ')
+   camera.rotation.set(-.045*u,mix(.48,-.453,u),horizon*u,'YXZ')
   }else if(aboard){
-   camera.position.lerp(v(-4.25,2.46,-1.22),q.u);camera.position.y+=Math.sin(q.u*pi)*.65
+   camera.position.lerp(v(-4.25,2.46+(calm?0:boat.root.position.y),-1.22),q.u);camera.position.y+=Math.sin(q.u*pi)*.65
    camera.rotation.set(-.04-.179*q.u,-.02-1.82*q.u,bob*.23,'YXZ')
   }else{
    const yaw=k==='wait'?-.453+.435*range(f,.75,1):-.018
-   camera.rotation.set(-.045+look.pitch,yaw+look.yaw,.23*bob,'YXZ')
+   camera.rotation.set(-.045+look.pitch+(calm?0:support.pitch*.42),yaw+look.yaw,horizon,'YXZ')
   }
   if(k==='retrieve')return point
  }

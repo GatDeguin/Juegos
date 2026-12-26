@@ -1,3 +1,4 @@
+import {Backpack} from './dynamics.js'
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const mix=(a,b,x)=>a+(b-a)*x
 export const smooth=t=>t*t*(3-2*t)
@@ -38,6 +39,7 @@ export class EVA{
   this.elapsed=0
   this.travel=0
   this.speed=0
+  this.pack=new Backpack(index)
   this.working=false
   this.grab=false
   this.release=false
@@ -47,11 +49,11 @@ export class EVA{
  get air(){return clamp(1-this.elapsed/this.reserve)}
  get score(){return Math.max(0,Math.round((600+400*this.air-this.misses*35)*this.precision))}
  get advice(){
-  if(this.phase==='flight')return 'El aro cambia a verde cuando estás en posición.'
+  if(this.phase==='flight')return 'Soltá para seguir por inercia. Los retropropulsores frenan al llegar.'
   return ['Sostené hasta que trabe. Soltá entre palancas.','Mantené el centro naranja entre las marcas verdes.','Seguí el número del cable hasta el lado derecho.',this.step?'Sostené TEST hasta confirmar la presión.':'Si perdés el arco, retomá desde la marca.'][this.index]
  }
  get instructions(){
-  if(this.phase==='flight')return ['Avanzá hasta '+this.site.zone,this.grab?'Mantené % para impulsar':'Apuntá al aro y mantené %']
+  if(this.phase==='flight')return ['Avanzá hasta '+this.site.zone,this.pack.docking?'Frenado de aproximación':this.grab?'Mantené % para impulsar':this.speed>0?'En deriva · Volvé a apuntar para impulsar':'Apuntá al aro y mantené %']
   if(this.phase==='done')return ['Sistema en línea','Preparando traslado']
   if(this.release&&this.step>0)return ['Paso completado','Soltá para continuar']
   const i=this.step
@@ -111,10 +113,12 @@ export class EVA{
   }else if(!this.release)this.attempt=true
   this.idle=this.working?0:this.idle+dt
   this.working=false
-  if(this.phase==='flight'){
-   if(down&&near)this.grab=true
-   this.speed=mix(this.speed,this.grab?[.19,.165,.165,.19][this.index]:0,1-Math.exp(-5*dt))
-   this.travel=clamp(this.travel+this.speed*dt)
+  const flying=this.phase==='flight'
+  if(flying&&down&&near)this.grab=true
+  this.pack.step(dt,flying&&this.grab,!flying)
+  if(flying){
+   this.speed=this.pack.speed
+   this.travel=this.pack.distance
    this.working=this.grab
    if(this.travel>=1){
     this.phase='work';this.release=down;this.clear()

@@ -1,3 +1,4 @@
+import {trajectory,Descent} from './dynamics.js'
 import {clamp,smooth} from './game.js'
 
 export const lines=[
@@ -33,7 +34,8 @@ export const chapters={
  enter:auto(lock,3,'Ingreso a la esclusa',6.8,'seal'),
  seal:hold(lock,'Esclusa Quest','Cerrá la escotilla exterior',1.2,'pressure'),
  pressure:auto(lock,3,'Presurización',7.4,'station'),
- station:auto(lock,3,'De vuelta en la ISS',9,'board',[[1.6,8]]),
+ station:auto(lock,3,'De vuelta en la ISS',9,'cupola',[[1.6,8]]),
+ cupola:auto('cupola',6,'Cúpula de la ISS',16,'board'),
  board:hold(lock,'Puerto de atraque','Abrí el paso a la cápsula',1.35,'cross'),
  cross:auto(lock,3,'Embarque',4.5,'undock'),
  undock:hold(pod,'Cápsula Apogeo','Liberá los anclajes',1.3,'depart'),
@@ -53,24 +55,41 @@ chapters.enter.radio=[[2.6,7]]
 chapters.splash.radio=[[1,12]]
 chapters.wait.radio.push([23.5,14])
 export const afterEVA=['cooling','antenna','leak','return']
-export const checkpoints=['return','undock','canopy','escape','wait']
+export const checkpoints=['return','cupola','undock','canopy','escape','wait']
 export class Segment{
- constructor(key){
+ constructor(key,previous=null){
   Object.assign(this,chapters[key])
   this.segment=key
   this.phase='story';this.air=1
-  this.age=this.progress=this.line=0
+  this.age=this.progress=0
+  if(key==='entry'||key==='chute')this.flight=trajectory(key==='chute'?1:0)
+  if(key==='canopy')this.descent=new Descent()
+  if(key==='splash'){
+   this.descent=previous?.descent||new Descent()
+   if(this.descent.height)this.descent.update(15)
+   this.inside=previous?.inside||false
+  }
  }
  get u(){return smooth(this.progress)}
  get label(){
   return this.segment==='eclipse'?'01   /   ÓRBITA':this.area==='transfer'?'02   /   EVA':
-   this.area===lock?'03   /   ESTACIÓN':this.area===pod?'04   /   REGRESO':
+   (this.area===lock||this.area==='cupola')?'03   /   ESTACIÓN':this.area===pod?'04   /   REGRESO':
    ['canopy','splash'].includes(this.segment)?'05   /   DESCENSO':'06   /   RECUPERACIÓN'
  }
- tick(dt,pressed,near){
+ tick(dt,pressed,near,trim=0){
+  if(this.stay)return false
   this.age+=dt
-  this.grab=this.manual&&pressed&&near
+  // After contact, the hand travels with the lifebuoy on the moving boat.
+  // Releasing the button or losing the tracked hand still lets go.
+  const attached=this.segment==='retrieve'&&this.grab
+  this.grab=this.manual&&pressed&&(near||attached)
   this.progress=clamp(this.manual?this.progress+(this.grab?dt/this.seconds:-dt*1.75):this.age/this.seconds)
+  if(this.segment==='entry')this.flight=trajectory(this.progress)
+  if(this.segment==='canopy'){
+   this.descent.update(dt,clamp(trim,-1,1))
+   this.progress=clamp(this.descent.age/this.seconds)
+   return this.descent.height===0
+  }
   return this.progress>=1
  }
 }

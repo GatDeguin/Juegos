@@ -155,13 +155,81 @@ export function stationReturn(scene){
  }}
 }
 
+// Instrument faces are geometry in the pod. They remain visible with
+// the visor hidden, in helmet photographs and in recorded gameplay.
+function instruments(frame,side){
+ const bank=group(frame,.974*side,.061,.283)
+ bank.rotation.y=-side*.41
+ box(bank,black,0,0,.008,.407,.675,.066,.029)
+ for(const x of [-.178,.178])for(const y of [-.309,.309])disk(bank,steel,x,y,.048,.009,.011,6)
+ const map=surface(448,768,()=>{})
+ map.generateMipmaps=false;map.minFilter=T.LinearFilter
+ const c=map.image.getContext('2d')
+ add(bank,new T.PlaneGeometry(.362,.582),new T.MeshBasicMaterial({map}),0,0,.049)
+ const ink='#dcf8ff',cyan='#78d7f9',amber='#ff9751'
+ function text(s,x,y,size,color=ink,align='left'){
+  c.fillStyle=color;c.font='600 '+size+'px Consolas,monospace';c.textAlign=align
+  c.fillText(s,x,y)
+ }
+ function meter(label,y,value,unit,frac,color){
+  text(label,32,y,28,cyan)
+  text(value,27,y+68,64,ink)
+  text(unit,416,y+64,28,color,'right')
+  for(let i=0;i<28;i++){
+   c.fillStyle=i<frac*28?color:'#273b4a'
+   c.fillRect(32+i*13.9,y+94,10,14)
+  }
+ }
+ let last=-1
+ return (q,t)=>{
+  if(t>=last&&t-last<.085)return
+  last=t
+  const flight=q.flight,k=q.segment,d=q.descent
+  const landing=!!d||['escape','out'].includes(k)
+  const drop=k==='canopy'
+  const h=drop?d.height:landing?0:flight?.altitude??408000
+  const speed=drop?d.speed:landing?0:flight?.speed??7650
+  const heat=flight?.heat||0
+  c.fillStyle='#04121d';c.fillRect(0,0,448,768)
+  c.fillStyle='#18344a';c.fillRect(0,0,448,75)
+  text(side<0?'APG   /   NAV':'APG   /   SYS',29,51,36)
+  const lit=heat>.24?amber:cyan
+  if(side<0){
+   meter('ALTITUD',138,h<1000?h.toFixed(1):(h/1000).toFixed(1),h<1000?'M':'KM',Math.sqrt(h/(flight?120000:landing?99:408000)),cyan)
+   meter('VELOCIDAD',327,speed>150?speed.toFixed(0):speed.toFixed(1),'M/S',Math.sqrt(speed/(landing?24:7650)),lit)
+   const angle=drop?d.swing:flight?.load*.021||0
+   c.save();c.translate(219,577)
+   c.beginPath();c.arc(0,0,101,0,Math.PI*2);c.clip()
+   c.rotate(angle);c.fillStyle='#21608a';c.fillRect(-141,-125,285,128)
+   c.fillStyle='#884729';c.fillRect(-135,3,280,135)
+   c.fillStyle=ink;c.fillRect(-120,-1,240,4)
+   for(let j=-4;j<=4;j++)if(j)c.fillRect(-24,j*20,48,2)
+   c.restore()
+   c.fillStyle='#ffbe63'
+   for(const s of [-1,1])c.fillRect(219+40*s,574,s*47,7)
+   text(drop?'PARACAÍDAS':landing?'A FLOTE':flight?'REENTRADA':'ÓRBITA',224,738,34,ink,'center')
+  }else{
+   const load=drop?d.load:landing?q.load??1:flight?.load||0
+   meter('CARGA',138,load.toFixed(2),'G',load/6,load>3?amber:cyan)
+   meter(landing?'VELAS':'FLUJO TÉRMICO',327,String(Math.round(100*(drop?d.fills.reduce((x,y)=>x+y)/3:heat))),'%',drop?.98:heat,lit)
+   text('RADIO',32,513,28,cyan)
+   const radio=heat<=.24
+   for(let j=0;j<42;j++){
+    const n=radio?(.21+.76*Math.sin(j*5+t*13)**2)*(.5+.5*Math.sin(j*.45+t*7)):.018
+    c.fillStyle=lit;c.fillRect(32+9.3*j,588-49*n,5,5+98*n)
+   }
+   text(radio?'ENLACE ACTIVO':'SIN SEÑAL',224,733,34,lit,'center')
+  }
+  map.needsUpdate=true
+ }
+}
 function atmosphere(){
  return new T.ShaderMaterial({
-  uniforms:{time:{value:0},descent:{value:0}},
+  uniforms:{time:{value:0},descent:{value:0},heating:{value:0}},
   vertexShader:`varying vec2 st;
    void main(){st=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
   fragmentShader:noiseGLSL+`
-   uniform float time,descent;
+   uniform float time,descent,heating;
    varying vec2 st;
    void main(){
     float d=descent;
@@ -181,7 +249,7 @@ function atmosphere(){
     float r=length(p);
     vec2 stream=vec2(wind.x*3.1+.78*wind.y*wind.y,wind.y*1.53-time*1.77);
     stream.x+=.63*fbm(stream*1.45+time*.51)+.197*sin(3.*wind.y+time);
-    float burn=smoothstep(.10,.36,d)*(1.-smoothstep(.57,.8,d));
+    float burn=heating;
     float eddy=fbm(stream+fbm(stream*1.77+time*.42)*1.48);
     float trails=pow(noise2(stream*vec2(9.,1.)+eddy),5.);
     float flame=burn*max(0.,r*.72+eddy*1.85+trails*.56-.68-.21*p.y);
@@ -192,6 +260,51 @@ function atmosphere(){
     gl_FragColor=vec4(col,1.);
    }`
  })
+}
+// Water retained on the outside of the porthole. Smaller beads cling,
+// while larger drops break free and leave short trails under gravity.
+function wetGlass(door){
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{age:{value:0}},
+  vertexShader:`varying vec2 st;
+   void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:noiseGLSL+`
+   varying vec2 st;
+   uniform float age;
+   vec4 drops(vec2 uv, float grid,float drift){
+    vec2 p=uv*grid;
+    float offset=rand2(vec2(floor(p.x),15.))*8.;
+    float slip=max(0.,age-.3-offset*.17);
+    p.y+=offset+drift*slip*slip*(.22+offset*.086);
+    vec2 id=floor(p);
+    float seed=rand2(id+.17);
+    vec2 q=fract(p)-.5;
+    q.x+=.39*(rand2(id)-.5)+.055*sin(p.y*2.8+offset);
+    q.y+=.39*(rand2(id+8.)-.5);
+    float radius=mix(.04,.185,seed);
+    q.y*=1.-.25*drift;
+    float r=length(q)/radius;
+    float feather=clamp(fwidth(r),.07,.66);
+    float d=1.-smoothstep(1.-feather,1.+feather,r);
+    float sparkle=exp(-59.*dot(q/radius+vec2(.33,-.44),q/radius+vec2(.33,-.44)));
+    float edge=smoothstep(.51,.93,r);
+    float glint=smoothstep(-.025,.04,q.y)*edge;
+    vec3 c=mix(vec3(.033,.083,.108),vec3(.9,.72,.48),glint)+vec3(2.8,2.55,2.)*sparkle;
+    return vec4(c,d*(.21+.55*edge+.69*sparkle)*smoothstep(.24,.61,seed));
+   }
+   void main(){
+    vec4 a=drops(st,13.,.74),b=drops(st,36.,.11);
+    float w=smoothstep(0.,.34,age)*(1.-smoothstep(3.6,7.9,age));
+    gl_FragColor=vec4(mix(b.rgb,a.rgb,smoothstep(.01,.21,a.a)),max(a.a,b.a)*w);
+   }`
+ })
+ const glass=add(door,new T.CircleGeometry(.474,72),material,0,0,-.022)
+ glass.castShadow=glass.receiveShadow=false
+ return q=>{
+  const age=q.segment==='splash'?q.age:q.segment==='escape'?q.age+4.6:10
+  glass.visible=age<8
+  material.uniforms.age.value=age
+ }
 }
 // The same porthole, switch guards and emergency handle survive splashdown.
 export function cockpit(scene,afloat=false){
@@ -214,7 +327,7 @@ export function cockpit(scene,afloat=false){
   const bank=group(frame,.992*sign,-.063,.18)
   bank.rotation.y=-sign*.46
   box(bank,black,0,0,0,.384,1.22,.17,.044)
-  for(let j=0;j<4;j++){
+  for(const j of [0,3]){
    const y=-.43+j*.298
    box(bank,steel,0,y,.085,.341,.254,.014)
    for(let i=-1;i<=1;i++){
@@ -238,6 +351,8 @@ export function cockpit(scene,afloat=false){
   for(const s of [-1,1])box(door,orange,x+s*.084,y+.022,.22,.015,.122,.076)
  }
  batch(door);batch(frame)
+ const water=afloat?wetGlass(door):null
+ const nav=instruments(root,-1),systems=instruments(root,1)
  const plasma=afloat?null:atmosphere()
  const shield=afloat?null:add(root,new T.PlaneGeometry(2.2,2.2),plasma,0,0,-.11)
  const heat=new T.PointLight(0xff3706,0,3.9)
@@ -250,11 +365,16 @@ export function cockpit(scene,afloat=false){
   const open=exit?range(f,0,.235):0
   hinge.rotation.y=1.82*open
   const away=k==='undock'?0:depart?q.u:1
-  const burn=entry?range(f,.1,.36)*(1-range(f,.57,.8)):0
-  const wobble=calm?0:burn*.012
+  const burn=entry?Math.sqrt(q.flight.heat):0
+  const load=entry?q.flight.load:0
+  const contact=k==='splash'?Math.exp(-4*q.age):0
+  const jolt=calm?0:contact*Math.sin(q.age*23)
+  const wobble=calm?0:Math.min(.016,.0022*load+.002*burn+.017*contact)
+  nav(q,t);systems(q,t);water?.(q)
   if(shield){
    shield.visible=entry||k==='chute'
    plasma.uniforms.time.value=t;plasma.uniforms.descent.value=entry?f:1
+   plasma.uniforms.heating.value=burn
    heat.intensity=burn*(2.3+.46*Math.sin(19*t))
    root.position.set(0,6+away*22,66+away*139)
    root.rotation.set(-.07-.045*away,.018+.068*away,-.08+.192*away,'YXZ')
@@ -266,9 +386,14 @@ export function cockpit(scene,afloat=false){
   }
   root.updateMatrixWorld(true)
   cam.position.set(wobble*Math.sin(43*t),-.1+wobble*Math.sin(57*t),1.65-(exit?range(f,.195,.62)*3.14:0))
+  if(!calm){
+   cam.position.z+=load*.009+jolt*.068
+   cam.position.y+=.006*Math.sin(t*1.43)-.071*jolt
+   cam.position.x+=.007*Math.sin(t*.73)+.012*burn*Math.sin(t*3.14)
+  }
   root.localToWorld(cam.position)
   cam.quaternion.copy(root.quaternion)
-  if(entry)cam.rotateZ(wobble*1.52*Math.cos(38*t))
+  if(entry||contact)cam.rotateZ(wobble*1.13*Math.cos(38*t)+jolt*.039)
   if(active>=0)return controls[active].getWorldPosition(v())
  }}
 }

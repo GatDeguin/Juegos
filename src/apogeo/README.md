@@ -4,19 +4,23 @@
 
 ## Del eclipse al rescate
 
-En **Plan de vuelo** elegí **Historia completa**. Durante el eclipse un impacto deja cuatro sistemas fuera de servicio. Las comunicaciones de Control, con voz en español y subtítulos, te guían durante el viaje. Hay planos exteriores al inicio y durante el descenso con paracaídas.
+En **Plan de vuelo** elegí **Historia completa**. Durante el eclipse un impacto deja cuatro sistemas fuera de servicio. Las comunicaciones de Control, con voz en español y subtítulos, te guían durante el viaje. Durante el vuelo podés apretar **H** para reducir el visor. Quedan la mira, las indicaciones de maniobra, los subtítulos y los avisos de poco oxígeno. Volvé a apretar **H** para recuperar los controles.
 
-Después de reparar P3, girá el volante de la esclusa. Al cruzar, buscá el pulsador de cierre a la izquierda. Esperá a que se iguale la presión. Atravesá la estación, abrí la última escotilla y liberá los anclajes de la cápsula. Activá el frenado. La radio vuelve después del paso por el plasma. Desplegá los paracaídas y esperá el amerizaje.
+Después de reparar P3, girá el volante de la esclusa. Al cruzar, buscá el pulsador de cierre a la izquierda. Esperá a que se iguale la presión. Después de atravesar la estación, llegás a la **Cúpula**. Tenés 16 segundos antes de seguir hacia la cápsula. Con **Quedarme** o **V** podés mirar el planeta sin límite. Mové la mano en pinza, arrastrá o usá las flechas para mirar por los siete ventanales. **H** oculta el visor.
+
+Para continuar, pulsá **Ir a la cápsula** o **V**. Abrí la última escotilla y liberá los anclajes de la cápsula. Activá el frenado. La radio vuelve después del paso por el plasma. Fijate en los instrumentos de la cápsula. A la izquierda se leen la altitud y la velocidad. A la derecha se ven la carga en g, el flujo térmico relativo y el estado de la radio.
+
+Desplegá los paracaídas. Mantené la pinza, el clic o el dedo a un lado del centro o usá las flechas izquierda y derecha para compensar el balanceo. **V** o el ojo alternan la cámara exterior y el interior de la cápsula durante el descenso y el amerizaje. Desde adentro se ve el agua en la ventanilla. Podés dejar que el descenso siga solo.
 
 Destrabá la salida y pasá a la balsa. Para mirar alrededor usá la pinza, arrastrá la pantalla o usá las flechas. **H** oculta los controles. Cuando llegue la lancha podés seguir contemplando el mar con **V** o el botón del ojo. Volvé a pulsarlo y sostené el aro sobre el salvavidas para terminar la historia. No hay límite de tiempo para subir a bordo.
 
-La opción **Continuar** aparece en la portada tras la primera reparación completada. El avance queda en el almacenamiento local de ese navegador para cada nombre y dificultad. Se actualiza al completar cada puesto, entrar en la cápsula, desplegar los paracaídas, amerizar y subir a la balsa. La puntuación y el reloj de reparación excluyen los traslados y el rescate.
+La opción **Continuar** aparece en la portada tras la primera reparación completada. El avance queda en el almacenamiento local de ese navegador para cada nombre y dificultad. Se actualiza al completar cada puesto, visitar la Cúpula, entrar en la cápsula, desplegar los paracaídas, amerizar y subir a la balsa. La puntuación y el reloj de reparación excluyen los traslados y el rescate.
 
 ## El primer vuelo
 
 En **Jugar con webcam**, aceptá el permiso de video. Poné una mano abierta en el centro de la imagen. Juntá el pulgar y el índice medio segundo y abrí la mano cuando aparezca la estación. Movela como si te miraras al espejo. La mira sigue la base del índice para que puedas cerrar la pinza sin que salte. Con poca luz, apoyá el brazo y mantené la mano entera dentro del cuadro.
 
-Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar. Soltá al llegar. En cada puesto hay una reserva nueva de oxígeno. Si te quedás sin oxígeno, podés reintentar ese puesto. La pérdida de la mano y el modo de vista libre detienen el consumo.
+Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar. Si soltás en vuelo, seguís por inercia un instante y el sistema frena. Apuntá al aro para retomar el impulso. Si mantenés la pinza, el traje frena automáticamente al llegar. Soltá para operar el panel. En cada puesto hay una reserva nueva de oxígeno. Si te quedás sin oxígeno, podés reintentar ese puesto. La pérdida de la mano y el modo de vista libre detienen el consumo.
 
 | Puesto | Maniobra |
 | --- | --- |
@@ -27,7 +31,7 @@ Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar
 
 **Sin cámara** permite hacer las mismas maniobras con clic, toque o flechas y Espacio. **Esc** abre la pausa para cambiar de control o recalibrar la cámara. **V** activa y desactiva la vista libre. Usá **M** para el sonido y **F** para la pantalla completa.
 
-El **Paseo orbital** permite girar alrededor de la estación sin límite de tiempo. Arrastrá con el mouse o el dedo, usá las flechas o activá la webcam y arrastrá con la pinza. La rueda y el gesto de pellizcar la pantalla acercan la vista. Las teclas **1 a 4** cambian la iluminación, **5** abre **Amerizaje** y **6** encuadra **Eclipse**. Con **H** ocultás los controles y con **Esc** volvés a la portada.
+El **Paseo orbital** permite girar alrededor de la estación sin límite de tiempo. Arrastrá con el mouse o el dedo, usá las flechas o activá la webcam y arrastrá con la pinza. La rueda y el gesto de pellizcar la pantalla acercan la vista. Las teclas **1 a 4** cambian la iluminación, **5** abre **Amerizaje**, **6** encuadra **Eclipse** y **7** te lleva a la **Cúpula**. Con **H** ocultás los controles y con **Esc** volvés a la portada.
 
 En **Amerizaje** podés rodear la cápsula de regreso, verla flotar desde la costa o mirar el agua desde arriba. El paseo alrededor de la ISS y la costa conservan sus encuadres por separado.
 
@@ -71,7 +75,7 @@ Hay límites de recorrido y resolución para sostener la interacción. Pueden pe
 
 MediaPipe procesa el video en un Worker local. La vista de calibración muestra la imagen espejada. El juego cierra el flujo al salir, cambiar a control manual o finalizar la misión. Los nombres, los ajustes y los récords se guardan en este navegador si permite el almacenamiento local. Las fotos y videos usan exclusivamente la vista 3D y el audio del juego. No se pide acceso al micrófono.
 
-El recorrido de aproximación es guiado. La configuración de la estación corresponde al modelo artístico de la NASA. Los tiempos, el oxígeno, los procedimientos, la escala aparente de la Luna, la órbita y la intensidad de las auroras se adaptaron al juego. Las lecturas de la portada son ilustrativas.
+El recorrido de aproximación es guiado. La velocidad se integra a 120 Hz a lo largo de un arco. La entrada aproxima la resistencia del aire según la densidad y la velocidad. El tiempo se comprime entre la órbita y la apertura de las velas. El péndulo bajo los tres paracaídas responde al viento y a la maniobra lateral. La cápsula transmite la velocidad al agua y se balancea según las alturas del mar bajo el casco. La balsa y la lancha muestrean el mismo oleaje en sus propias posiciones. Las lecturas son de una simulación de juego. La configuración de la estación corresponde al modelo artístico de la NASA. Los tiempos, el oxígeno, los procedimientos, la escala aparente de la Luna, la órbita y la intensidad de las auroras se adaptaron al juego. Las lecturas de la portada son ilustrativas.
 
 ## Reconstrucción y pruebas
 
@@ -80,6 +84,7 @@ Con las dependencias de este repositorio instaladas, ejecutá desde la raíz
 ```sh
 node tools/apogeo.mjs
 node tools/apogeo-sim.mjs
+node tools/apogeo-dynamics.mjs
 node tools/apogeo-rays.mjs
 node tools/test-apogeo.mjs
 node tools/apogeo-rt-check.mjs
