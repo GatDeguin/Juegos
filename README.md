@@ -8,7 +8,7 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 22 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-Para jugar sin conexión, [descargá los 22 juegos en un ZIP de 462 MB](https://github.com/GatDeguin/Juegos/releases/download/nacar-lustre/Arcade-22-Nacar.zip), extraé la carpeta completa y abrí **Jugar.html**. También podés [compilar la colección](#compilar-y-verificar).
+Para jugar sin conexión, [descargá los 22 juegos en un ZIP de 462 MB](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Arcade-22-Nacar.zip), extraé la carpeta completa y abrí **Jugar.html**. También podés [compilar la colección](#compilar-y-verificar).
 
 ## Novedades de los 22 juegos
 
@@ -47,11 +47,13 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Del eclipse al rescate en el mar. Cuatro reparaciones, viaje de regreso y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
 | [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
 | [Torrente](https://gatdeguin.github.io/Juegos/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
-| [Nácar](https://gatdeguin.github.io/Juegos/Nacar.html) | Buceo en primera persona. Reuní nueve perlas en tres zonas del arrecife, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
+| [Nácar](https://gatdeguin.github.io/Juegos/Nacar.html) | Buceo en primera persona. Juntá nueve perlas y abrí el cofre del fondo, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
 
 ## Nácar
 
-[Abrí la portada 22 en la biblioteca](https://gatdeguin.github.io/Juegos/#nacar) · [Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá solo Nácar](https://github.com/GatDeguin/Juegos/releases/download/nacar-lustre/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
+[Abrí la portada 22 en la biblioteca](https://gatdeguin.github.io/Juegos/#nacar) · [Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá solo Nácar](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
+
+Cuando juntás la novena perla, el reloj y el oxígeno se detienen. Para soltar el candado oxidado, arrastrá tres veces hacia abajo. Después deslizá hacia arriba para levantar la tapa. Con webcam, bajá la cabeza y volvé al centro entre tirones. Levantala para abrir. También podés hacer un clic, tocar la pantalla o pulsar **Espacio** o **A** en cada paso.
 
 Con auriculares, abrí **Ajustes → Sonido** y probá la mezcla. La respiración sigue el esfuerzo, los arcos devuelven un eco corto y los avisos cambian de lado cuando pasás junto a las medusas. En **Partida** elegí una de tres rutas o jugá por turnos. La webcam se calibra para cada persona y se procesa en el dispositivo. También podés jugar con el mouse, el teclado o la pantalla táctil.
 

@@ -92,7 +92,7 @@ export function items(scene,make,uniforms){
   scene.add(sparks)
   return g=>{
     const {pickup}=g
-    const age=pickup?(g.time-pickup.time)/.52:1
+    const age=pickup?(g.time+(g.chest?.time||0)-pickup.time)/.52:1
     pieces(pickup,age)
     sparks.visible=age<1
     if(sparks.visible){
@@ -112,6 +112,7 @@ export function items(scene,make,uniforms){
     const goal=g.objects.find(o=>!o.done&&o.kind==='pearl')
     for(const l of lamps)l.w=0
     for(const o of g.objects){
+      if(g.chest)break
       const z=g.distance-o.z
       if(o.done||z< -29||z>0)continue
       if(o.kind==='pearl'&&o!==goal)continue

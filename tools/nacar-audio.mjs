@@ -63,6 +63,20 @@ try{
      log.push([Date.now()-initial,game.time,game.pearls,game.air,game.x,game.y,game.zone])
    }
    if(game.time>2&&audioReady!==undefined)assert.equal(audioReady,4)
+   if(game.chest){
+     const c=game.chest
+     if(c.phase==='pry'&&!c.stroke&&!c.queued&&c.age>.53&&c.time-c.hit>.64){
+       await p.mouse.up()
+       await p.keyboard.press('ArrowDown')
+       log.push([Date.now()-initial,'palanca',c.strokes+1])
+     }
+     if(c.phase==='lift'&&c.age>.75&&!c.stroke){
+       await p.keyboard.press('ArrowUp')
+       log.push([Date.now()-initial,'tapa'])
+     }
+     await p.waitForTimeout(80)
+     continue
+   }
    const target=game.objects.find(o=>o.kind==='pearl'&&!o.done)
    if(target){
     let {x,y}=target

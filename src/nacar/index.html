@@ -21,6 +21,8 @@
  <symbol id="collapse" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
  <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
  <symbol id="bars" viewBox="0 0 24 24"><path stroke-width="3.6" d="M8.5 6v12m7-12v12"/></symbol>
+ <symbol id="padlock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+ <symbol id="pull" viewBox="0 0 24 24"><path d="M5 6l7 7 7-7M5 13l7 7 7-7" stroke-width="2.7"/></symbol>
  <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20Z"/></symbol>
  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
  <symbol id="still" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></symbol>
@@ -55,7 +57,7 @@
     <use href="#letters" fill="url(#porcelain)" stroke="#fffef2" stroke-width="1.25"/>
    </svg>
   </h1>
-  <p class="mission">Recolectá <strong>9 perlas</strong> en el arrecife<br>antes de quedarte sin aire.</p>
+  <p class="mission">Juntá <strong>9 perlas</strong> antes de quedarte<br>sin aire y abrí el tesoro.</p>
   <div class="choices">
    <button class="primary" id="webcam"><svg><use href="#camera"/></svg>Jugar con webcam</button>
    <button class="outline" id="manual"><svg><use href="#pad"/></svg>Jugar sin cámara</button>
@@ -77,6 +79,13 @@
  <div id="hint"></div>
  <div id="rec" hidden>REC</div>
  <div id="pace" hidden>Impulso</div>
+ <div id="lockMeter" hidden>
+  <svg aria-hidden="true"><use href="#padlock"/></svg>
+  <div>Candado oxidado<div id="notches" aria-hidden="true"><i></i><i></i><i></i></div></div>
+  <b id="strokeCount" role="status"></b>
+ </div>
+ <button id="lever" hidden aria-live="polite"><svg aria-hidden="true"><use href="#pull"/></svg><span><b id="task"></b><span id="gesture"></span></span></button>
+ <button id="result" class="outline" hidden>Ver resultado<svg aria-hidden="true"><use href="#play"/></svg></button>
  <button id="pause" class="round" aria-label="Pausar" title="Pausar (Esc)"><svg><use href="#bars"/></svg></button>
 </section>
 <div class="utilities">

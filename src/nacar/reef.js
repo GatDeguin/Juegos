@@ -3,7 +3,7 @@ import {TAU,Sculpt,random,tint,mul} from './geometry.js'
 import {sponge,plates,antlers,arch,gorgonian} from './colonies.js'
 const {sin,cos,abs}=Math
 const span=14
-function bed(x,z){
+export function bed(x,z){
   const u=z*TAU/(8*span)
   const ripple=.046*cos(196*u+2*sin(x*1.63)+sin(9*u))
   return -4.48+Math.max(0,abs(x)-3)*.16+sin(u*16+x*.78)*.14+sin(u*7-x*.58)*.32+ripple

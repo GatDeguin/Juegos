@@ -131,6 +131,22 @@ export function effects(){
     const s=sound(noise,f,false,rand(.88,1.12),t)
     s.stop(t+seconds+.02)
   }
+  // Stick-slip friction under load. The two hinges have different resonances
+  // and move together in short, irregular bursts as the lid gains momentum.
+  function friction(hz,seconds,amp,pan,delay=0){
+    const t=ctx.currentTime+delay
+    const body=filter('lowpass',1150,.67,envelope(send,amp,pan,t,.07*seconds,seconds))
+    const o=ctx.createOscillator()
+    o.type='triangle'
+    const scratch=filter('bandpass',hz*3,4.2,gain(.86,body))
+    const grit=sound(noise,scratch,false,1,t)
+    for(const [a,p] of [[0,.76],[.07,.91],[.13,1.14],[.22,1.04],[.36,1.21],[.59,.87],[.71,.98],[1,.65]]){
+      const f=hz*p*rand(.91,1.09)
+      o.frequency.linearRampToValueAtTime(f,t+a*seconds)
+      scratch.frequency.linearRampToValueAtTime(f*3.27,t+a*seconds)
+    }
+    o.connect(body);o.start(t);o.stop(t+seconds);grit.stop(t+seconds)
+  }
   function bubbles(count,pan,amp,delay=0){
     for(let i=0;i<count;i++){
       const hz=rand(202,810)*(1+.42*i/count)
@@ -171,6 +187,50 @@ export function effects(){
         bubbles(9,-.16,.032,.12)
         decay=.52
       }
+    }
+    if(event==='wedge'||event==='give'||event==='snap'){
+      // Damped, inharmonic modes of iron. The last break throws the sound to the left.
+      const snap=event==='snap',insert=event==='wedge'
+      const amp=snap?1:insert?.52:.73,side=snap?-.16:.12
+      const body=(insert?424:337-23*(g.chest.strokes-1))*rand(.97,1.03)
+      for(const [ratio,a,d] of [[1,.11,.65],[1.58,.073,.54],[2.76,.051,.58],[4.43,.027,.27]]){
+        tone(body*ratio,body*ratio*.963,d*amp,a*amp,side,0,.0018)
+      }
+      swish(2470,450,.56*amp,side,.091)
+      swish(463,81,.71*amp,side,.26,.028)
+      if(snap){
+        tone(159,43,.46,.21,side)
+        swish(3100,245,.45,-.28,.35,.079)
+        bubbles(10,-.28,.029,.12)
+        swish(330,84,.57,-.41,.36,.68)
+        tone(167,80,.25,.058,-.41,.686)
+        duck=now+.68
+      }
+    }
+    if(event==='strain'||event==='creak'){
+      const lid=event==='creak'
+      const hz=lid?154:284+g.chest.strokes*36
+      swish(595,1477,.34,.23,.23)
+      for(let i=0;i<7;i++){
+        const a=hz*(1+.062*i)*rand(.89,1.1)
+        const t=.024*i+rand(0,.012)
+        tone(a,.86*a,.077,rand(.019,.044),.19,t,.003)
+        swish(1870,321,.22,.13,.052,t)
+      }
+    }
+    if(event==='hinges'){
+      duck=now+.94
+      friction(132,.84,.138,-.32)
+      friction(179,.68,.071,.38,.116)
+      friction(103,.74,.109,.2,.41)
+      for(const t of [.04,.105,.238,.26,.29,.478,.591,.82]){
+        swish(rand(380,870),163,rand(.09,.23),.2,.21,t)
+      }
+      swish(116,358,.67,0,1.07)
+      bubbles(13,-.4,.027,.16);bubbles(9,.39,.019,.47)
+      tone(147,56,.42,.14,0,1.2)
+      swish(605,95,.56,-.14,.32,1.21)
+      for(let i=0;i<7;i++)touch(2,rand(.075,.15),rand(-.7,.7),rand(.8,1.5),1.24+rand(0,.43))
     }
     if(event==='start'||event==='air'){
       swish(300,70,.66,pan,.78)
@@ -213,10 +273,10 @@ export function effects(){
     nextUpdate=now+.032
     const dt=lastTime==null?0:clamp(t-lastTime,0,.22)
     lastTime=t
-    const deep=clamp((g.depth-6)/16,0,1),tension=1-clamp(g.air/(.34*maxAir),0,1)
-    const effort=clamp((g.speed-3.15)/2.6,0,1)
+    const deep=clamp((g.depth-6)/16,0,1),tension=g.chest?0:1-clamp(g.air/(.34*maxAir),0,1)
+    const effort=g.chest?0:clamp((g.speed-3.15)/2.6,0,1)
     const rate=1+effort*.18+tension*.27
-    const moving=Math.min(1,Math.hypot(g.vx,g.vy)/10)
+    const moving=g.chest?0:Math.min(1,Math.hypot(g.vx,g.vy)/10)
     breath+=dt*rate/4.9
     const phase=breath%1,inhale=Math.sin(Math.PI*clamp(phase/.416,0,1))**1.28
     const flutter=1+.064*Math.sin(t*30)+.083*Math.sin(t*16)
@@ -242,6 +302,7 @@ export function effects(){
     if(!boosted&&fast&&g.speed>lastSpeed)swish(210,481,.32,0,.69)
     boosted=fast
     lastSpeed=g.speed
+    if(g.chest)return
     cycle+=dt*(.78+.31*effort)
     if(Math.floor(cycle)>stroke){
       stroke=Math.floor(cycle)

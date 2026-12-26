@@ -6,6 +6,7 @@ import {preload} from './preload.js'
 import {logbook} from './capture.js'
 import {ocean} from './ocean.js'
 import {effects} from './effects.js'
+import {activeLock,findChest,workLock,leverInput,pulls} from './lock.js'
 
 const $=id=>document.getElementById(id)
 const display=(id,show)=>$(id).hidden=!show
@@ -28,7 +29,8 @@ const loading=preload().then(async assets=>{
 let filterFace,results=[],quality=prefs.quality,stopPreview
 const tracking={frames:0,gap:0,age:0}
 const pad=controller(()=>state,pause,resume)
-const touches=new Set()
+const touches=new Set(),lever=leverInput()
+const activeTime=()=>(game?.time||0)+(game?.chest?.time||0)
 for(const key of ['music','sea','fx'])sound.balance(key,prefs[key])
 try{
   muted=localStorage.getItem('nacar.muted')==='yes'
@@ -87,7 +89,7 @@ function screen(next){
   display('preview',next==='calibrate')
   display('progress',next==='loading')
   pressed=false
-  keys.clear();touches.clear()
+  keys.clear();touches.clear();lever.reset()
   if(next!=='play')sound.ambient(null)
   document.activeElement?.blur()
 }
@@ -124,6 +126,7 @@ function help(){
     row('keys','Mové el mouse, arrastrá el dedo o usá las flechas. Acelerá con el clic, Espacio o dos dedos en pantalla.')+
     row('pad','Con mando, apuntá con la palanca izquierda. A acelera y Start pausa.')+
     '<p>Esquivá las medusas rosas (−8 s). Las burbujas con un <strong>+</strong> te dan hasta 7 s de aire.</p>'+
+    row('padlock','Al juntar 9 perlas, el reloj se detiene. Hacé palanca tres veces hacia abajo y levantá la tapa. Usá la cabeza, el dedo o el mouse. También podés pulsar Espacio o A para cada movimiento.')+
     '<small>Sumás 100 puntos por perla, 35 extra al centro y 15 más por cada acierto seguido. En Ajustes podés elegir rutas y turnos.</small>',
     [[icon('camera')+'Jugar con webcam',()=>calibrate(false)],[icon('pad')+'Jugar sin cámara',()=>start('manual'),'outline']])
 }
@@ -142,6 +145,8 @@ function start(input){
   enableAudio()
   if(!prepare(()=>start(input)))return
   game=newDive(prefs.route)
+  delete document.body.dataset.chest
+  for(const id of ['lockMeter','lever','result'])display(id,false)
   lastFaceTime=0
   mode=input
   if(mode==='manual'){stop?.();stop=null}
@@ -230,7 +235,7 @@ function again(){
 function finish(){
   stop?.();stop=null
   const won=game.result==='won',team=prefs.players>1
-  sound.play(game.result,game)
+  if(!won)sound.play(game.result,game)
   book.finish()
   const entry=resultFor(game,prefs.names[results.length])
   results.push(entry)
@@ -326,14 +331,14 @@ function calibrate(keepGame){
         center=previous
         filterFace=faceControl(center)
         reading=filterFace(point,now,prefs.sensitivity)
-        lastFaceTime=game?.time??0
+        lastFaceTime=activeTime()
         mode='webcam'
         if(keepGame)resume()
         else start(mode)
       }
     }else if(center&&point&&age<420){
       const check=filterFace(point,now,prefs.sensitivity)
-      if(check){reading=check;lastFaceTime=game?.time??0}
+      if(check){reading=check;lastFaceTime=activeTime()}
     }
   },cameraError)
 }
@@ -351,9 +356,10 @@ function announce(label,color='#fff'){
   el.className='popup'
 }
 function event(kind,object){
-  if(kind!=='pearl'||game.pearls!==goal)sound.play(kind,game,object)
+  sound.play(kind,game,object)
   if(kind==='pearl'){
-    announce((object.perfect?'¡Al centro!':'Perla')+'  +'+object.value+(game.chain>=2?'  ·  Racha '+game.chain:''),'#ffe177')
+    const label=game.pearls===goal?'¡9 de 9 perlas!':object.perfect?'¡Al centro!':'Perla'
+    announce(label+'  +'+object.value+(game.chain>=2?'  ·  Racha '+game.chain:''),'#ffe177')
     world.grab(game.time)
   }
   if(kind==='zone')announce(zones[game.zone])
@@ -394,6 +400,34 @@ function hud(view){
   else if(game.time>15&&game.time<18&&mode==='manual'&&matchMedia('(pointer:coarse)').matches)hint='Mantené dos dedos para acelerar'
   if($('hint').textContent!==hint)$('hint').textContent=hint
 }
+function chestHud(c){
+  const pry=c.phase==='pry',lift=c.phase==='lift'
+  if(document.body.dataset.chest!==c.phase){
+    document.body.dataset.chest=c.phase
+    display('lockMeter',pry)
+    display('lever',pry||lift)
+    $('task').textContent=pry?'Hacé palanca':'Levantá la tapa'
+    if(c.phase==='free')announce('¡Cedió el candado!','#ffe48a')
+    if(c.phase==='treasure'){stop?.();stop=null}
+  }
+  display('result',c.phase==='treasure'&&c.age>.8)
+  if(!pry&&!lift)return
+  if(pry){
+    const count=c.strokes+' / '+pulls
+    if($('strokeCount').textContent!==count)$('strokeCount').textContent=count
+    const bars=$('notches').children
+    for(let i=0;i<bars.length;i++){
+      const level=i<c.strokes?1:i===c.strokes?c.force:0
+      bars[i].style.setProperty('--load',level.toFixed(3))
+    }
+  }
+  const direction=pry?'abajo':'arriba'
+  const hint=mode==='webcam'?(pry?'Bajá la cabeza y volvé al centro':'Levantá la cabeza'):
+    pad.active?'Mové la palanca hacia '+direction+' o pulsá A':
+    matchMedia('(pointer:coarse)').matches?'Deslizá hacia '+direction+' o tocá acá':
+    'Arrastrá hacia '+direction+' o pulsá Espacio'
+  if($('gesture').textContent!==hint)$('gesture').textContent=hint
+}
 function inputs(dt){
   const key=(a,b)=>Number(keys.has(a)||keys.has(b))
   const x=key('ArrowRight','KeyD')-key('ArrowLeft','KeyA')
@@ -405,37 +439,66 @@ let raf=0
 function frame(now){
   if(state!=='play')return
   // Shader compilation and pauses can block camera callbacks. Count only active dive time.
-  if(mode==='webcam'&&game.time-lastFaceTime>1.45){lost();return}
+  if(mode==='webcam'&&stop&&activeTime()-lastFaceTime>1.45){lost();return}
   const delta=clamp((now-last)/1000,0,.12)
   last=now
-  if(mode==='webcam'&&reading)Object.assign(control,reading)
-  else if(pad.active){control.x=pad.x;control.y=pad.y}
-  control.fast=!!(pressed||touches.size>1||pad.fast||keys.has('Space')||(mode==='webcam'&&reading?.fast&&game.time-lastFaceTime<.22))
-  advance(game,delta,control,event,inputs)
-  hud(world.draw(game,control.fast))
-  sound.ambient(game.time,game,control.fast)
-  if(game.air<14&&game.time>noticeUntil){sound.play('low');noticeUntil=game.time+2.45}
-  if(game.result){finish();return}
+  if(!game.chest){
+    if(mode==='webcam'&&reading)Object.assign(control,reading)
+    else if(pad.active){control.x=pad.x;control.y=pad.y}
+    control.fast=!!(pressed||touches.size>1||pad.fast||keys.has('Space')||(mode==='webcam'&&reading?.fast&&game.time-lastFaceTime<.22))
+    advance(game,delta,control,event,inputs)
+    if(game.result==='won'){
+      $('score').querySelector('b').textContent=game.pearls
+      game.chest=findChest()
+      control.fast=false
+    }else if(game.air<14&&game.time>noticeUntil){sound.play('low');noticeUntil=game.time+2.45}
+  }else{
+    const c=game.chest,face=mode==='webcam'&&activeTime()-lastFaceTime<.25?reading?.y:null
+    const input=lever.sample(c,face,pad)
+    const phase=c.phase
+    workLock(c,delta,input.force,input.tap,event)
+    if(phase!==c.phase){
+      lever.reset()
+      if(activeLock(c))lever.sample(c,face,pad)
+    }
+  }
+  const view=world.draw(game,control.fast)
+  if(game.chest)chestHud(game.chest)
+  else hud(view)
+  sound.ambient(activeTime(),game,control.fast)
+  if(game.result==='lost'||game.chest?.phase==='done'){finish();return}
   raf=requestAnimationFrame(frame)
 }
 
 function pointer(event){
-  if(mode!=='manual'||state!=='play'||!event.isPrimary)return
+  if(state!=='play'||!event.isPrimary)return
+  if(game.chest){lever.move(event,game.chest);return}
+  if(mode!=='manual')return
   pad.active=false
   control.x=clamp((event.clientX/innerWidth-.5)*2.5,-1,1)
   control.y=clamp((.5-event.clientY/innerHeight)*2.5,-1,1)
 }
 canvas.onpointermove=pointer
-canvas.onpointerdown=e=>{
-  canvas.setPointerCapture(e.pointerId)
+$('lever').onpointermove=pointer
+$('lever').onpointerdown=canvas.onpointerdown=e=>{
+  if(state!=='play')return
+  e.currentTarget.setPointerCapture(e.pointerId)
+  if(game.chest){lever.down(e,game.chest);return}
   if(e.pointerType==='touch')touches.add(e.pointerId)
   else pressed=e.button===0
   pointer(e)
 }
-canvas.onpointerup=canvas.onlostpointercapture=canvas.onpointercancel=e=>{
-  touches.delete(e.pointerId)
-  if(e.pointerType!=='touch')pressed=false
+for(const target of [canvas,$('lever')]){
+  target.onpointerup=target.onlostpointercapture=target.onpointercancel=e=>{
+    if(game?.chest)lever.up(e,game.chest)
+    touches.delete(e.pointerId)
+    if(e.pointerType!=='touch')pressed=false
+  }
 }
+$('lever').onclick=e=>{
+  if(!e.detail&&activeLock(game?.chest))lever.key('Space',game.chest)
+}
+$('result').onclick=()=>lever.key('Space',game.chest)
 window.addEventListener('keydown',e=>{
   if(e.altKey||e.ctrlKey||e.metaKey)return
   if(e.code==='KeyP'&&!e.repeat&&state==='pause'){resume();return}
@@ -450,6 +513,11 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyR'&&!e.repeat&&book.enabled){if(book.active())book.finish();else book.start();return}
   if(e.code==='KeyC'&&mode==='webcam'&&!e.repeat){calibrate(true);return}
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()
+  if(game.chest){
+    if(e.code==='Enter')e.preventDefault()
+    if(!e.repeat)lever.key(e.code,game.chest)
+    return
+  }
   if(e.code!=='Space')pad.active=false
   keys.add(e.code)
 })

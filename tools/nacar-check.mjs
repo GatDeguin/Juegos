@@ -129,8 +129,15 @@ async function team(){
     window.playSlice=()=>{
       for(let i=0;i<18&&diveState().state==='play';i++){
         const g=diveState().game
+        const c=g.chest
         const t=g.objects.find(o=>o.kind==='pearl'&&!o.done)
-        if(t){
+        if(c){
+          if(!c.stroke&&!c.queued&&c.time-c.hit>.36&&(c.phase==='pry'||c.phase==='lift')){
+            const code=c.phase==='pry'?'ArrowDown':'ArrowUp'
+            window.dispatchEvent(new KeyboardEvent('keydown',{code}))
+            window.dispatchEvent(new KeyboardEvent('keyup',{code}))
+          }
+        }else if(t){
           document.getElementById('ocean').dispatchEvent(new PointerEvent('pointermove',{
             isPrimary:true,pointerId:1,clientX:1280*(.5+t.x/3.8*.4),clientY:720*(.5-t.y/2.35*.4)}))
         }
@@ -160,11 +167,13 @@ async function team(){
     await p.keyboard.up('Space')
     const result=await p.evaluate(()=>{
       const {game:g}=diveState()
-      return {end:g.result,points:g.points,pearls:g.pearls,route:g.route,name:document.getElementById('playerResult')?.textContent}
+      return {end:g.result,lock:g.chest?.phase,strokes:g.chest?.strokes,points:g.points,pearls:g.pearls,route:g.route,name:document.getElementById('playerResult')?.textContent}
     })
     report.players.push(result)
     assert.equal(result.route,'current')
     assert.equal(result.end,'won')
+    assert.equal(result.lock,'done')
+    assert.equal(result.strokes,3)
     assert.ok(result.points>1000)
     await shot(p,'meta-'+(i+1))
     if(!i){
