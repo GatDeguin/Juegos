@@ -6930,6 +6930,95 @@ function limitarHoja(blade, hip, chest, radius, dt) {
 }
 
 /* ---------- Jugador en primera persona ---------- */
+/* El guante de la espada se ajusta una vez en la pose de reposo.
+   Las marcas de cuero viajan con la malla al rotar la muñeca. */
+function guanteDeEspada(C,cap){
+  const geo=C.geo('guantes')
+  const cuero={t:'cuero',esc:6,tono:0x9c7a58,tipo:'cuero',pliegue:1,g:C.un}
+  // En el modelo jugador, el pulgar tiene 122 vértices y seis aros de
+  // transición hacia la palma. No aplicar estos índices a otro modelo.
+  const p=geo.attributes.position
+  if(p.count!==3421)return C.add('guantes',pbr(cuero),{...cap,geo})
+  const base=C.R[HI.haR],inv=base.clone().invert()
+  const marcas=new THREE.BufferAttribute(new Float32Array(p.count*4),4)
+  const v=V(),original=geo.attributes.normal.clone()
+  const eje=V(1,0,0)
+  const curva=(y,a,b,c,d)=>lerp(lerp(d,c,smooth((y+34)/22)),lerp(b,a,smooth((y-10)/22)),smooth((y+12)/22))
+  for(let i=0;i<p.count;i++){
+    v.fromBufferAttribute(p,i).multiplyScalar(C.S).applyMatrix4(inv).multiplyScalar(1000/C.S)
+    const {x,y,z}=v
+    if(v.lengthSq()>130*130)continue
+    const pulgar=(i>=768&&i<890)||(i>=1490&&i<1550)
+    marcas.setXYZW(i,x,y,z,pulgar?2:1)
+    if(pulgar){
+      // Oposición del pulgar. La falange distal cruza por encima del
+      // índice y el mayor, mientras la base queda anclada al carpo.
+      const raiz=smooth((z+26)/22),punta=smooth((z+8)/39)
+      v.y-=22;v.z+=8
+      v.applyAxisAngle(eje,(.48+.24*punta)*raiz)
+      v.y+=22;v.z-=8
+      v.x+=raiz*(2+3.8*Math.exp(-((z-8)**2)/280))
+      v.z+=5.2*punta
+    }else if(z>-34){
+      // Gradiente continuo también en los puentes entre las falanges.
+      const lado=smooth((x+5)/20)*smooth((z+34)/21)
+      const presion=smooth((z+22)/33)*lado
+      v.y+=presion*curva(y,3.4,1.1,-1,.9)
+      v.z+=lado*curva(y,1.9,.15,1.1,2.3)
+      v.x+=presion*curva(y,1.3,.3,-.5,-.95)
+    }else continue
+    v.multiplyScalar(.001*C.S).applyMatrix4(base).multiplyScalar(1/C.S)
+    p.setXYZ(i,v.x,v.y,v.z)
+  }
+  geo.computeVertexNormals()
+  const normal=geo.attributes.normal
+  for(let i=0;i<p.count;i++)if(!marcas.getW(i)||marcas.getZ(i)<-34){
+    normal.setXYZ(i,original.getX(i),original.getY(i),original.getZ(i))
+  }
+  geo.setAttribute('corte',marcas)
+  const mat=pbr({...cuero,key:'guanteEspada',
+    vert:s=>s.replace('#include <common>','#include <common>\nattribute vec4 corte; varying vec4 vCorte;')
+      .replace('vR=position;', 'vCorte=corte; vR=position;'),
+    frag:s=>s.replace('#include <common>','#include <common>\nvarying vec4 vCorte;')
+      .replace('float moj=',`
+        // Medidas del patrón de cuero en mm. Costura curva del refuerzo
+        // del pulgar, pliegues de flexión y sombra bajo el apoyo.
+        vec3 h=vCorte.xyz;
+        float der=step(.5,vCorte.w);
+        float pulgar=smoothstep(1.02,1.89,vCorte.w);
+        float palma=der*(1.-pulgar);
+        float fino=1.-smoothstep(.75,2.1,length(fwidth(h)));
+        float cara=smoothstep(7.,18.,h.x);
+        float curva=h.y-12.-.19*h.z-.006*h.z*h.z;
+        float parche=length((h.yz-vec2(20.,-3.))*vec2(1.05,.66))-30.;
+        float d=mix(parche,curva,pulgar)+.25*sin(.77*h.z);
+        float tramo=mix(.96*h.y-.28*h.z,h.z,pulgar);
+        float tapado=mix(smoothstep(21.,47.,-h.z),smoothstep(-7.,7.,h.z),pulgar);
+        float borde=tapado*cara*der*(1.-smoothstep(28.,34.,h.z));
+        float surco=borde*exp(-d*d*.62);
+        float labio=borde*exp(-pow(abs(d-1.5),2.)*2.3);
+        float hilo=labio*smoothstep(-.65,.03,sin(tramo*1.78))*(.15+.85*fino);
+        float techo=palma*cara*(1.-smoothstep(13.,27.,abs(h.y-9.+h.z*.56)))*(1.-smoothstep(20.,36.,abs(h.z)));
+        float pinza=pulgar*smoothstep(-11.,7.,h.z)*(1.-smoothstep(16.,29.,h.x));
+        float junta=h.z-10.+.24*(h.y-20.)+.18*(h.x-34.);
+        float arruga=pulgar*cara*exp(-.018*junta*junta)*(.5+.5*cos(junta*1.48+.36*sin(h.y*.41)));
+        float doblez=h.z-14.+.15*h.y+1.6*sin(h.y*.255)+1.2*sin(h.x*.28);
+        float falange=palma*cara*smoothstep(-24.,4.,h.z);
+        float raya=exp(-.054*doblez*doblez)*pow(.5+.5*cos(doblez*1.56),3.);
+        arruga=arruga*.58+falange*raya*.65;
+        float ocl=1.-.41*techo-.40*pinza;
+        cav*=ocl;
+        diffuseColor.rgb*=ocl*(1.-.05*der+.15*pulgar-.47*surco-.22*arruga+.27*labio);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.22,.098),hilo*.64);
+        gRug=mix(gRug,clamp(gRug+surco*.18-.085*pulgar*cara,.22,.86),der);
+        float moj=`)
+      .replace('float desgaste=fb(vR*85.);',`
+        normal=mix(normal,bmp(normal,.00032*labio+.00019*hilo-.00045*surco-.00036*arruga),der);
+        float desgaste=fb(vR*85.);`)
+  })
+  return C.add('guantes',mat,{...cap,geo})
+}
+
 class Player {
   constructor(gear, weapon) {
     this.gear = gear; this.body = new Body(gear); this.blade = new Blade(weapon, { mh: 2.4 }); this.x = 0; this.zz = 2.9; this.yaw = Math.PI; this.eye = V(0, 1.64, 2.9); this.alive = true; this.breath = 100; this.Ht = V(); this.Tt = V(); this.H0 = V(); this.T0 = V(); this.lunge = 0; this.kick = V(); this.kv = V(); this.fall = 0; this.t = 0; this.fwd = V(0, 0, -1); this.right = V(1, 0, 0); this.pitch = -.06; this.apoyos = new Apoyos(); this.pa = Array.from({ length: 16 }, () => V()); this.group = new THREE.Group(); this.build(); this.group.add(this.blade.model); scene.add(this.group); this.targets(); this.blade.h.copy(this.Ht); this.blade.t.copy(this.Tt); this.H0.copy(this.Ht); this.T0.copy(this.Tt);
@@ -6937,7 +7026,10 @@ class Player {
   dispose() { scene.remove(this.group); this.cu.dispose(); }
   build() { // brazos con anatomía real, manga y guante según el equipo
     const g = this.gear, C = this.cu = new Cuerpo('jugador', 1.03, { sucio: .55 }), cap = { sombra: false }, G = C.un; if (g.body === 'camisa') { C.piel(cap); } const t = { camisa: 'camisa', gambeson: 'gambeson', coraza: 'gambeson', malla: 'malla' }[g.body];
-    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1 }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G, doble:true }), cap); if (g.body !== 'camisa') C.add('guantes', pbr({ t: 'cuero', esc: 6, tono: 0x9c7a58, tipo: 'cuero', pliegue: 1, g: G }), cap);
+    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1 }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G, doble:true }), cap); if(g.body!=='camisa'){
+      if(g.arms==='guanteletes')C.add('guantes',pbr({t:'cuero',esc:6,tono:0x9c7a58,tipo:'cuero',pliegue:1,g:G}),cap)
+      else guanteDeEspada(C,cap)
+    }
     if (g.arms === 'guanteletes') { const f = { cu: C, spec: { gear: g } }, Rg = (b, ...o) => { const q = new THREE.Group(); q.add(...o); q.traverse(m => { m.frustumCulled = false; m.castShadow = false; }); return C.rigido(HI[b], q); }; for (const s of ['L','R']) Enemy.prototype.manopla.call(f,s,Rg); }
     if(g.arms!=='guanteletes')C.punos(g.body==='camisa')
     C.g.traverse(o => { o.castShadow = false; }); this.group.add(C.g); // sombra propia: un cuerpo simple que sólo se ve en el suelo
