@@ -3,10 +3,11 @@ import {Sculpt,tint,TAU,random} from './geometry.js'
 import {height} from './game.js'
 import {fragments} from './fracture.js'
 import {jellyfish} from './jelly.js'
+import {pearl} from './pearl.js'
 
-function pearl(air){
-  return new T.Mesh(new T.SphereGeometry(air?.61:.49,42,28),new T.ShaderMaterial({
-    uniforms:{time:{value:0}},transparent:true,depthWrite:!air,defines:air?{AIR:1}:{},
+function refill(){
+  return new T.Mesh(new T.SphereGeometry(.61,42,28),new T.ShaderMaterial({
+    uniforms:{time:{value:0}},transparent:true,depthWrite:false,
     vertexShader:`varying vec3 N;
       void main(){N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec3 N;uniform float time;
@@ -19,20 +20,9 @@ function pearl(air){
         float shine=1.6*pow(light,70.)+.26*pow(light,11.)+.36*pow(secondary,57.);
         float ripple=sin(r.x*19.+sin(6.*r.z+time*.75)+1.8*sin(r.y*8.));
         float sky=smoothstep(.22,.78,r.y+.036*ripple);
-        #ifdef AIR
-          float film=rim*rim;
-          vec3 c=mix(vec3(.025,.44,.54),vec3(.47,1.,.85),film+sky*.21)+shine;
-          gl_FragColor=vec4(c,.195+.72*film+.36*sky+shine);
-        #else
-          // Fine colour shifts follow the shell layers. Only the reflected sun clips.
-          float rings=5.2*rim+1.67*n.x+1.5*n.y+.24*sin(9.*n.y+2.*n.x)+.32*sin(.89*time);
-          vec3 sheen=.5+.5*cos(rings+vec3(.7,2.65,4.2));
-          vec3 c=vec3(.64,.584,.565)+.183*(sheen-.46);
-          c*=.9+.225*n.y-.15*smoothstep(.02,.38,abs(r.y))+.014*ripple;
-          c+=vec3(.24,.4,.48)*sky+vec3(.3,.19,.09)*smoothstep(.48,.97,-r.y);
-          c+=vec3(.9,.72,.41)*pow(rim,3.)+shine;
-          gl_FragColor=vec4(c,1.);
-        #endif
+        float film=rim*rim;
+        vec3 c=mix(vec3(.025,.44,.54),vec3(.47,1.,.85),film+sky*.21)+shine;
+        gl_FragColor=vec4(c,.195+.72*film+.36*sky+shine);
       }`
   }))
 }
@@ -49,7 +39,8 @@ function bloom(){
   return new T.CanvasTexture(c)
 }
 
-export function items(scene,make,lamps){
+export function items(scene,make,uniforms){
+  const lamps=uniforms.lamps.value
   const pieces=fragments(scene),medusa=jellyfish(make)
   const glow=bloom()
   const gold=new T.MeshBasicMaterial({color:0xffe383})
@@ -58,7 +49,7 @@ export function items(scene,make,lamps){
   const shard=new T.OctahedronGeometry(.105)
   function create(kind){
     const jelly=kind==='jelly',air=kind==='air'
-    const group=new T.Group(),body=jelly?medusa():pearl(air)
+    const group=new T.Group(),body=jelly?medusa():air?refill():pearl(uniforms)
     const light=new T.Sprite(new T.SpriteMaterial({
       map:glow,color:jelly?0xff1044:air?0x45fffc:0xffcb52,transparent:true,
       blending:T.AdditiveBlending,depthWrite:false,opacity:jelly?.032:air?.067:.157
@@ -145,7 +136,7 @@ export function items(scene,make,lamps){
         body.userData.phase.value=o.phase
         body.scale.set(1+.116*seed,1-.13*seed,1+.08*seed)
         body.rotation.set(.105*Math.sin(t*.93),.22*t,.115*Math.cos(1.21*t))
-      }else body.material.uniforms.time.value=t
+      }else if(o.kind==='air')body.material.uniforms.time.value=t
       if(o.kind==='pearl'){
         spinner.rotation.z=t*.76
         light.scale.setScalar(4.1+Math.sin(t*3.2)*.5)

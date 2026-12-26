@@ -14,7 +14,7 @@ export function ocean(canvas,prefs,assets){
   const {uniforms,make,sky}=lighting(assets.maps)
   scene.add(camera,sky)
   const terrain=reef(scene,make,assets.tiles)
-  const animals=shoals(scene,make),targets=items(scene,make,uniforms.lamps.value),motes=particles(scene)
+  const animals=shoals(scene,make),targets=items(scene,make,uniforms),motes=particles(scene)
   const hands=diver(camera),point=new T.Vector3()
   const safety=markers(scene,make)
   const pipeline=optics(renderer,scene,camera,uniforms,motes.seeds)
