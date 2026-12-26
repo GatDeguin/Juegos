@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {flightLens} from './lens.js'
+import {weather} from './weather.js'
 import {makePilot,V,equipment} from './pilot.js'
 import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
@@ -12,8 +13,8 @@ export async function makeView(canvas){
  engine.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
  const sunField={value:null}
- const lens=flightLens(engine,sunField)
- const maps=await textures(),draw=terrain(scene,maps,sunField)
+ const vapour=weather(),lens=flightLens(engine,sunField,vapour)
+ const maps=await textures(),draw=terrain(scene,maps,sunField,vapour)
  scene.background=new T.Color(0x9dbbd9)
  scene.fog=new T.Fog(0x82a6c1,27,267)
  const sky=new T.HemisphereLight(0xfff6e8,0x819dcd,1.58)
@@ -23,6 +24,7 @@ export async function makeView(canvas){
  rim.position.set(2,2,3)
  sun.castShadow=true
  sun.shadow.mapSize.set(1024,1024)
+ sun.shadow.radius=1.7
  Object.assign(sun.shadow.camera,{left:-36,right:36,top:38,bottom:-38,near:.8,far:191})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.067
@@ -177,11 +179,11 @@ export async function makeView(canvas){
    cam.rotateX(gain*((pov?.29:.17)*gaze.pitch+.047*gaze.y))
   }
   rival(f,options.hideRival?null:options.ghost)
-  gear(f,launch,pov,q,options.sail?.brake||0)
   // Blue bounce light at the bottom of the crevasse and a warm rim at its exit.
   const ice=blend(f.s,900,1130)*(1-blend(f.s,2010,2160))
   const shade=ice*(.48+.28*Math.cos(f.s*.041)+.24*Math.sin(f.s*.075))
   sky.color.setRGB(.99-.37*shade,.916-.12*shade,.81+.26*shade)
+  sunField.bounce(f.s,sky.groundColor)
   const dawn=blend(f.s,3430,3870)
   sun.intensity=3.36-1.26*shade+.47*dawn
   rim.intensity=1.20+.58*ice
@@ -189,7 +191,10 @@ export async function makeView(canvas){
   sun.target.position.set(f.x,f.y+Math.sin(f.pitch)*14,-f.s-14)
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
-  pilot(f,mode,q,pov?gaze:null);draw(f,cam,dynamic&&!lite,lite||!lens)
+  const brake=options.sail?.brake||0
+  const grips=pilot(f,mode,q,pov?gaze:null,brake)
+  gear(f,launch,pov,q,brake,grips)
+  draw(f,cam,dynamic&&!lite,lite||!lens)
   if(lens&&!lite)lens.render(scene,cam,f,dynamic)
   else engine.render(scene,cam)
  }

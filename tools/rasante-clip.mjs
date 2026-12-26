@@ -133,11 +133,12 @@ try{
     const f=tour[Math.min(index,last)]
     view.render(f,shot.mode,false,Math.max(0,index-last)*__flight.dt,{sail:window.brakes[index-last]})
     if(window.descent&&[169,304,358].includes(i))await still('planeo-'+i,world.toDataURL('image/jpeg',.96))
-    window.mix.push({f,landed:index>last,bank:window.brakes[index-last]?.bank})
+    const sail=window.brakes[index-last]
+    window.mix.push({f,mode:shot.mode,landed:index>last,bank:sail?.bank,brake:sail?.brake})
    }else{
     const f=h[k+4*i]
-    window.mix.push({f,landed:false})
     shot=__flight.highlight(f.s,i/30,true)
+    window.mix.push({f,mode:shot.mode,landed:false})
     view.render(f,shot.mode,false,0,{ghost:window.rival?.[k+4*i],orbit:shot.orbit})
    }
    const frame=new VideoFrame(world,{timestamp:Math.round(i*1e6/30),duration:33333})

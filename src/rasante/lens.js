@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {sunMist} from './sunlight.js'
+import {path} from './flight.mjs'
 
 // Resolve a short virtual shutter from camera-space velocity and scene depth.
 // No history textures: orbit, replays, camera cuts and seeking stay deterministic.
-export function flightLens(engine,sunField){
+export function flightLens(engine,sunField,vapour){
  const gl=engine.getContext()
  const hdr=engine.extensions.has('EXT_color_buffer_float')
  if(!hdr)return null
@@ -51,12 +52,15 @@ export function flightLens(engine,sunField){
     gl_FragColor=vec4(c,1.);
    }`
  })
- const shafts=sunMist({sunField,eyeToWorld:{value:null},distanceMap:uniforms.distanceMap,optics:uniforms.optics},vertexShader)
+ const airTime={value:0},baseHeight={value:0}
+ const shafts=sunMist({sunField,vapour,airTime,baseHeight,eyeToWorld:{value:null},distanceMap:uniforms.distanceMap,optics:uniforms.optics},vertexShader)
+ uniforms.toneMappingExposure={value:.80}
  uniforms.bloom={value:null}
  uniforms.mist={value:null}
  const resolve=new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:`
+   #include <tonemapping_pars_fragment>
    uniform sampler2D image,distanceMap,bloom,mist;
    uniform vec2 pixel;
    uniform vec3 velocity;
@@ -109,20 +113,17 @@ export function flightLens(engine,sunField){
     vec4 shaft=texture2D(mist,tc);
     float hz=min(136.,z);
     float edge=abs(hz-shaft.w)/max(3.,hz);
-    rgb+=shaft.rgb*(1.-smoothstep(.04,.43,edge))*smoothstep(2.,7.,hz);
+    float cover=(1.-smoothstep(.04,.43,edge))*smoothstep(2.,7.,hz);
+    rgb+=cover*(shaft.rgb-rgb*min(.14,shaft.b*.51));
     vec3 scatter=halo(vec2(2.,1.))+halo(vec2(-1.,2.))+halo(vec2(-2.,-1.))+halo(vec2(1.,-2.));
     vec3 broad=texture2D(bloom,tc).rgb;
     rgb+=scatter*vec3(.009,.008,.007)+broad*vec3(.27,.205,.168);
     rgb*=1.-.48*dot(p,p);
-    // Soft shoulder for the highlights on ice, with a neutral grey pivot.
-    rgb=max(vec3(0.),rgb-.0015);
-    vec3 mapped=rgb*(1.06+1.04*rgb)/(1.+.65*rgb+.93*rgb*rgb);
+    // One RRT/ODT fit after all HDR effects, never on the reflection pass.
+    rgb=max(vec3(0.),rgb);
+    vec3 mapped=ACESFilmicToneMapping(rgb+.012*exp(-rgb*11.));
     float lum=brightness(mapped);
-    // A luminance curve keeps saturated blues intact in the toe. Roll off
-    // warm highlights together so ice and clouds retain their colour.
-    float toe=smoothstep(.01,.34,lum);
-    mapped*=.77+.31*toe-.084*smoothstep(.38,.95,lum);
-    vec3 col=mix(vec3(brightness(mapped)),mapped,.96);
+    vec3 col=mix(vec3(lum),mapped,.98);
     col*=mix(vec3(.97,.996,1.036),vec3(1.05,1.,.957),smoothstep(.08,.68,lum));
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
@@ -166,6 +167,8 @@ export function flightLens(engine,sunField){
   try{
    engine.setRenderTarget(target);engine.render(world,cam)
    shafts.uniforms.eyeToWorld.value=cam.matrixWorld
+   airTime.value=f.t
+   baseHeight.value=path(f.s)
    quad.material=shafts
    engine.setRenderTarget(mist);engine.render(scene,camera)
    quad.material=bright

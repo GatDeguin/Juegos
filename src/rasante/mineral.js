@@ -95,6 +95,12 @@ export function stone(map,ice,flow,bed=false,cracks=null){
     float quartz=smoothstep(.42,.77,strata.g+.18*grit.g);
     diffuseColor.rgb+=vec3(.087,.079,.071)*quartz;
    #endif
+  `).replace('#include <roughnessmap_fragment>',`
+   #ifdef GLACIER
+    float roughnessFactor=clamp(.076+.39*frostMap.b+.18*incision-.11*seams.r,.08,.68);
+   #else
+    float roughnessFactor=clamp(.28+.49*plates.b+.14*grit.g,.28,.87);
+   #endif
   `).replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
    vec2 tilt=rock.rg-.5+.46*(plates.gr-.5);
@@ -168,7 +174,7 @@ export function stone(map,ice,flow,bed=false,cracks=null){
     ice*=mix(vec3(.60,.78,.96),vec3(1.),smoothstep(.12,.76,light+.08*top));
     vec2 skyUv=vec2(.48+.43*atan(bounce.x,-bounce.z),.73+.84*asin(clamp(bounce.y,-1.,1.)));
     // A rough ice reflection has a finite cone even at grazing angles.
-    vec3 sky=textureLod(summits,clamp(skyUv,.005,.995),2.3+2.*powder).rgb;
+    vec3 sky=textureLod(summits,clamp(skyUv,.005,.995),1.54+roughnessFactor*2.7+2.*powder).rgb;
     vec3 reflection=mix(vec3(.025,.079,.13),sky,smoothstep(-.48,.17,bounce.y));
     float rim=pow(max(0.,dot(bounce,normalize(vec3(-.64,.29,-.72)))),67.);
     float reflected=clamp(opticalIce.z*(.029+.067*clear+.64*fresnel)*(.98-.56*powder),.0,.94);
@@ -229,6 +235,16 @@ export function stone(map,ice,flow,bed=false,cracks=null){
      vec3 litEdge=vec3(.39,.83,.89)*(.04+.87*direct)+vec3(1.,.51,.16)*direct*faceLight;
      crystalTone+=litEdge*pow(fresnelGlow,2.)*(.13+.39*flake.g);
      outgoingLight=mix(outgoingLight,crystalTone,.89*glassBand);
+     // Diffusion through ridges of translucent ice. Sample neighbouring
+     // irradiance at two footprint radii, attenuating red most strongly.
+     float opticalDepth=.18+2.75*bright+1.4*grooves;
+     vec3 transmission=exp(-opticalDepth*vec3(2.61,.53,.29));
+     vec2 sunStep=vec2(.008,.019);
+     vec2 lightUV=mix(southUV*vec2(.056,.047),eastUV*vec2(.049,.041),eastFace)+offsetUV;
+     float diffusion=.48*flake.b+.32*texture2D(seracMap,lightUV+sunStep).b
+                    +.20*texture2D(seracMap,lightUV+sunStep*2.8).b;
+     float backlit=max(0.,dot(-viewWorld,normalize(vec3(-.71,.68,-.38))));
+     outgoingLight+=transmission*(.12+.28*backlit)*diffusion*(.16*aperture+.84*direct)*(1.-.68*faceLight);
      outgoingLight+=vec3(.024,.068,.076)*capWeight*passage*(1.-grooves);
      // Unlit inclusions stay blue-green at the base of the glacier.
      float under=1.-smoothstep(.04,.56,aperture+.19*vColor.r+.27*direct+.13*(flake.b-.5));

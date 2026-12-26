@@ -1,5 +1,8 @@
 import * as T from 'three'
-import {glacialLake} from './lake.js'
+import {glacialLake,lakeDepth} from './lake.js'
+import {floatingIce} from './floes.js'
+import {nearIslet} from './islet.js'
+import {cloudLayer,lightning} from './weather.js'
 import {noise} from './range.js'
 import {massifSky} from './fitz.js'
 import {ranges} from './range.js'
@@ -9,10 +12,11 @@ import {path,blend,rng} from './flight.mjs'
 // separate world geometry. Beyond them, depth from 22 to 39 km separates
 // granite, foothills and sky. Compress only the projected depth so that
 // the camera retains centimetre precision at the lip of the jump.
-export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
+export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour){
  massifSky(scene,summit)
  const ridges=ranges(scene,rock)
- const lake={value:0},time={value:0}
+ const lake={value:0},time={value:0},coarse={value:false},storm={value:0}
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)')
  const shell=new T.SphereGeometry(1,256,128)
  const p=shell.attributes.position
  const distance=new Float32Array(p.count)
@@ -26,7 +30,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
  }
  shell.setAttribute('parallax',new T.BufferAttribute(distance,1))
  const dome=new T.Mesh(shell,new T.ShaderMaterial({
-  uniforms:{sky:{value:sky},lake},side:T.BackSide,depthWrite:false,
+  uniforms:{sky:{value:sky},lake,time,coarse,storm,vapour,forks:lightning()},side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 ray;
    attribute float parallax;
    void main(){
@@ -34,7 +38,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
     vec3 fromEye=normalize(position-cameraPosition*parallax);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(2060.*fromEye,1.);
    }`,
-  fragmentShader:`
+  fragmentShader:cloudLayer+`
    uniform sampler2D sky;
    varying vec3 ray;
    uniform float lake;
@@ -70,6 +74,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
     // The sunset sits behind the near ridges. Only light passing through
     // luminous cloud gaps reaches the HDR bloom and the reflected sky.
     vec3 sun=normalize(vec3(-.77,.064,-.67));
+    col=atmosphere(col,d,sun,yaw,e);
     float angle=length(d-sun);
     float gap=smoothstep(.33,.76,col.r)*smoothstep(.16,.59,col.g);
     float aureole=.42*exp(-angle*9.)+1.19*exp(-angle*42.);
@@ -85,7 +90,8 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
  const basin=new T.Group()
  scene.add(basin)
  const level=path(4000)-139
- const surface=glacialLake(ice,sky,time)
+ const depth=lakeDepth(level),floes=floatingIce(basin,level,ice)
+ const surface=glacialLake(ice,sky,time,depth.map)
  surface.position.set(0,level,-4440);surface.rotation.x=-Math.PI/2
  surface.renderOrder=-4;basin.add(surface)
  // Low cloud banks have their own depth so their silhouettes move against
@@ -144,6 +150,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
  // bank, so there is real parallax during deployment, even on a side approach.
  const trees=[],tree=new T.Object3D()
  function bank(sign,islet=0){
+  const first=trees.length
   const w=islet?58:88,h=islet?76:340
   const geo=new T.PlaneGeometry(1,1,w,h),p=geo.attributes.position,uv=geo.attributes.uv,tint=[]
   for(let i=0;i<p.count;i++){
@@ -166,8 +173,10 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
    uv.setXY(i,(x+.94*y)/36,(s+.38*y)/33)
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(tint,3))
-  geo.computeVertexNormals()
-  const obj=new T.Mesh(geo,land)
+  const near=islet===4210
+  if(!near)geo.computeVertexNormals()
+  const obj=near?nearIslet(geo,level,rock,basin,trees,first):new T.Mesh(geo,land)
+  depth.record(obj.geometry)
   obj.renderOrder=-3;basin.add(obj)
  }
  bank(1);bank(-1);bank(-1,4210);bank(1,4500)
@@ -180,18 +189,23 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit]){
  }
  const foliage=new T.InstancedMesh(new T.PlaneGeometry(),branches,trees.length)
  foliage.renderOrder=-2
- trees.forEach(([x,y,z,h],i)=>{
+ trees.forEach(([x,y,z,h,grove],i)=>{
   tree.position.set(x,y+h*.43,z)
   tree.scale.set(h*(.82+.59*random()),h,1);tree.rotation.y=random()*1.2-.6
   tree.updateMatrix();foliage.setMatrixAt(i,tree.matrix)
-  foliage.setColorAt(i,new T.Color().setHSL(.027+random()*.147,.53,.18+random()*.43))
+  const tint=new T.Color().setHSL(.027+random()*.147,.53,.18+random()*.43)
+  if(grove!==undefined)tint.multiply(new T.Color().setRGB(.65+.58*grove,.55+2.9*grove,.43+.52*grove))
+  foliage.setColorAt(i,tint)
  })
  basin.add(foliage)
  return (f,cam,lite)=>{
   ridges(f,cam)
   dome.position.copy(cam.position);lake.value=blend(f.s,2750,4000)
   time.value=f.t
+  coarse.value=lite
+  storm.value=reduce.matches?0:1-blend(Math.abs(f.s-3880),0,18)
   basin.visible=f.s>3000
-  surface.userData.planar=!lite&&basin.visible
+  if(basin.visible)floes(f.t)
+  surface.setQuality(!lite&&basin.visible)
  }
 }

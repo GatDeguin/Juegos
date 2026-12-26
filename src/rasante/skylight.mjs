@@ -42,7 +42,7 @@ export function skylight(pieces){
  }
 }
 
-function rasterize(q,ix,z,width,height){
+export function rasterize(q,ix,z,width,height){
  for(let i=0;i<ix.length;i+=3){
   const a=3*ix[i],b=3*ix[i+1],c=3*ix[i+2],x=q[a],y=q[a+1]
   const l=Math.max(0,Math.ceil(Math.min(x,q[b],q[c]))),r=Math.min(width-1,Math.floor(Math.max(x,q[b],q[c])))

@@ -87,7 +87,7 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
 
-[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-Offline.html) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip) · [Mirá el vuelo de 12 segundos](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Guantes-POV.mp4)
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
 
 Pulsá **C** para ver desde el casco cómo se flexionan los dedos durante los giros y cómo cambia la luz sobre los guantes al entrar al arco. [Modelo y pruebas de la cámara de casco](informes/rasante/Guantes-POV/Revision.md) · [Historial de la edición RSI 13](informes/rasante/RSI13/Memoria.md)
 
@@ -101,7 +101,8 @@ En **Traje y duelo local** elegí tu color o competí por turnos en la misma pan
 - Volá a menos de dos metros de la superficie para encadenar metros rasantes. Cada recorrido guarda tus récords de tiempo, cercanía y distancia continua.
 - **G** muestra u oculta el fantasma de tu vuelo limpio más rápido desde esta actualización. Completá una ruta sin choques ni reinicios para guardarlo. La diferencia se calcula en el mismo punto del recorrido. Un valor negativo indica que vas ganando. Solo se guarda la trayectoria del traje en este navegador.
 - En la repetición, **O** o **Órbita** pausa el vuelo. Arrastrá para girar y usá la rueda o dos dedos para cambiar el zoom. Usá ← → para avanzar de a un cuadro, **Mejor paso** para volver al punto más cercano y **Foto** para descargar el PNG sin indicadores ni webcam.
-- **E** graba hasta 12 segundos de juego sin cámara ni audio. Para incluir la webcam, elegí **Grabar 12 s con mi imagen** en la pausa. Descargá el WebM en la pausa o al terminar. La repetición guarda solo el vuelo y permite ver la mejor pasada en cámara lenta.
+- **M** activa o silencia el sonido. Con auriculares podés ubicar las paredes, escuchar el roce del aire sobre el hielo y sentir cómo se tensa la vela al abrirse. La mezcla cambia entre la cámara de casco y la tercera persona.
+- **E** graba hasta 12 segundos de juego sin webcam. Si activaste el sonido antes de grabar, el WebM incluye el audio del juego en navegadores compatibles. El micrófono queda fuera de la grabación. Para incluir la webcam, elegí **Grabar 12 s con mi imagen** en la pausa. Descargá el clip en la pausa o al terminar.
 
 Para generar las dos versiones ejecutá `node tools/rasante.mjs`. El archivo `Rasante-Offline.html` incluye el detector de pose. Las dos vistas de la biblioteca se generan con `node tools/test-rasante-horizon.mjs --library` desde el mismo instante del vuelo.
 

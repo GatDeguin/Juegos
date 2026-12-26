@@ -56,7 +56,7 @@ const record=recorder(canvas,msg=>{
  main.querySelector('.download')?.remove()
  if(state==='paused')main.querySelector('[data-do=resume]').insertAdjacentHTML('beforebegin',downloads())
  if(state==='finish')main.querySelector('.footButtons').insertAdjacentHTML('beforeend',downloads())
-})
+},()=>muted?null:audio.recording())
 const camera=tracker(msg=>{
  const active=ending()||state==='flight'||state==='lost'||state==='paused'||state==='calibrate'&&hasStarted()
  unhook()
@@ -77,7 +77,8 @@ function page(name,html=''){
  state=name;main.className=name;main.innerHTML=html;document.body.dataset.state=name
  ui.hidden=!['flight','ready','replay'].includes(name)
  aside.hidden=!web||!(name==='calibrate'||preview&&show&&(name==='flight'||name==='ready'))
- if(name!=='flight'){audio.update(null,false);touch=null}
+ if(name!=='flight')touch=null
+ if(name!=='flight'&&name!=='pull'&&name!=='canopy')audio.silence()
 }
 function home(){
  match=null;profile()
@@ -115,7 +116,7 @@ function help(){
  <p>Mantené el vuelo a menos de 2 m del terreno para sumar metros rasantes. Al tocarlo, perdés la racha. Tus mejores marcas se guardan por recorrido.</p>
  <dl><dt>Girar</dt><dd>Bajá un hombro o usá ← →</dd><dt>Picar</dt><dd>Recogé los dos codos o mantené ↑</dd>
  <dt>Planear</dt><dd>Abrí los brazos o soltá ↑</dd><dt>Cámara</dt><dd>C para cambiar · H para ocultar el HUD</dd>
- <dt>Vuelo</dt><dd>P para pausar · R para volver al control</dd><dt>Fantasma</dt><dd>G activa tu vuelo limpio más rápido. Un tiempo en verde indica ventaja.</dd><dt>Clip</dt><dd>E guarda hasta 12 s de vuelo sin webcam</dd></dl>
+ <dt>Vuelo</dt><dd>P para pausar · R para volver al control</dd><dt>Fantasma</dt><dd>G activa tu vuelo limpio más rápido. Un tiempo en verde indica ventaja.</dd><dt>Clip</dt><dd>M activa el sonido. E guarda 12 s sin webcam, con el audio del juego si está activo.</dd></dl>
  <p>Al final, llevá una mano a cualquier hombro, pulsá Espacio o tocá Abrir. Al abrirse la vela se ocultan los indicadores. Incliná los hombros, usá ← → o arrastrá para girar. Mové la cabeza para mirar. Con la vela abierta, recogé los dos codos, pulsá ↓ o arrastrá hacia abajo para frenar. Tocá una vez o pulsá P para pausar.</p>
  <p>Los tres desafíos de cada ruta se ganan sin reinicios. Primero completá el vuelo, después encadená 80 m rasantes y, por último, combiná 130 m con un paso a menos de 60 cm en la misma partida.</p>
  <p>En pantalla táctil arrastrá a los lados para girar y hacia arriba para picar. Cada reinicio suma 2 s.</p>
@@ -176,7 +177,7 @@ function ready(){
 function fly(){
  if(f.done){if(!pullAt)pullAt=performance.now();finalHUD();return}
  page('flight');hud();keys.clear();last=performance.now();acc=0;countdown=0
- if(!muted&&departure===0)audio.note()
+ if(!muted&&departure===0&&!f.ticks)audio.note()
 }
 function pause(){
  if(!f||!view)return
@@ -267,6 +268,20 @@ function updateReplay(delta){
   if(!record.active||!replay.running){record.stop();replay.cut=false;replay.running=false;finish();return}
  }
  replayFrame(a)
+ if(!muted&&replay.running){
+  const previous=replay.soundTick
+  if(a.brake){
+   const {ticks,bank,brake}=a.brake
+   if(previous!=null&&previous<=history.length-1)audio.deploy()
+   audio.glide(ticks*dt,(finalTick-ticks)*dt,bank,f.s,undefined,brake)
+  }else{
+   if(previous*dt< -free&&replay.at*dt>=-free)audio.pushOff()
+   audio.update(a,!a.reset,undefined,replay.mode)
+  }
+  replay.soundTick=replay.at
+ }else if(replay.soundTick!=null){
+  audio.silence();replay.soundTick=null
+ }
  if(!replay.cut){
   $('#orbitHint').hidden=replay.mode!=='orbit'
   $('[data-do=orbit]').setAttribute('aria-pressed',replay.mode==='orbit')
@@ -332,8 +347,12 @@ function act(k){
  if(k==='help'){help();return}
  if(k==='ghost'){toggleGhost();return}
  if(k==='sound'){
-  muted=!muted;if(!muted)audio.start()
-  if(state==='home')home();else pause()
+  muted=!muted
+  if(muted)audio.silence()
+  else audio.start()
+  if(state==='home')home()
+  else if(state==='paused')pause()
+  else if(!ending()&&!replay.cut)toast(muted?'Sonido apagado':'Sonido activo')
   return
  }
  if(k==='full'){if(!document.fullscreenEnabled){toast('Pantalla completa no disponible.');return}(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Pantalla completa no disponible.'));return}
@@ -407,6 +426,7 @@ window.addEventListener('keydown',e=>{
  if(code.startsWith('Arrow')||code==='Space')e.preventDefault()
  keys.add(code)
  if(e.repeat)return
+ if(code==='KeyM'&&['flight','ready','paused','replay','home','pull','canopy'].includes(state)){act('sound');return}
  if(ending()&&code==='Space'){openChute();return}
  if(code==='Escape'){
   if(state==='replay')finish()
@@ -429,7 +449,12 @@ window.addEventListener('keydown',e=>{
 })
 window.addEventListener('keyup',e=>keys.delete(e.code))
 window.addEventListener('blur',()=>{keys.clear();touch=null;if(state==='flight'||ending())pause()})
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&(state==='flight'||ending()))pause()})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden)return
+ if(state==='flight'||ending())pause()
+ if(state==='replay')replay.running=false
+ audio.silence()
+})
 window.addEventListener('pagehide',()=>{record.stop();unhook()})
 window.addEventListener('resize',()=>view?.resize(adaptive?'lite':quality))
 let drag,pinch
@@ -523,6 +548,7 @@ function finalFlight(delta,now){
   const progress=pose?.since!=null&&pose.since>=pullAt-1050?pose.pull:0
   $('.pullCord i').style.transform='scaleX('+progress+')'
   view.render(f,mode,stable,0,{gaze:gaze()})
+  if(!muted)audio.update(f,true,undefined,mode)
   record.frame(now)
   if(progress>=1)openChute()
   return
@@ -537,7 +563,7 @@ function finalFlight(delta,now){
  const time=sail.ticks*dt
  view.render(f,'chase',stable,time,{sail,gaze:gaze()})
  record.frame(now)
- if(!muted)audio.glide(time,(finalTick-sail.ticks)*dt,sail.bank,f.s)
+ if(!muted)audio.glide(time,(finalTick-sail.ticks)*dt,sail.bank,f.s,undefined,sail.brake)
  if(sail.ticks===finalTick)finish()
 }
 function animate(now){
@@ -549,7 +575,7 @@ function animate(now){
  if(state==='replay'){updateReplay(delta);record.frame(now);return}
  if(!['flight','ready','lost'].includes(state))return
  const control=read()
- if(state==='ready'&&departure<0){summitTime+=delta;audio.update(posed(),!muted)}
+ if(state==='ready'&&departure<0){summitTime+=delta;audio.update(posed(),!muted&&!document.hidden,undefined,mode)}
  if(state==='ready'||state==='lost'){
   if(web){
    countdown=control.ready?countdown+delta:0
@@ -575,7 +601,7 @@ function animate(now){
    view.render(f,mode,stable,0,{gaze:gaze()})
    return
   }
-  audio.update(posed(),!muted&&!f.reset)
+  audio.update(posed(),!muted&&!f.reset,undefined,mode)
   lag=delta>.023?lag+1:Math.max(0,lag-1)
   if(quality==='auto'&&!adaptive&&lag>65){adaptive=true;view.resize('lite')}
   syncHUD()

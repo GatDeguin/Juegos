@@ -13,6 +13,7 @@ import {noise as field} from './range.js'
 import {horizon} from './horizon.js'
 import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
+import {grass} from './grass.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {path,grade,wall,rockZone,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
 import {V} from './pilot.js'
@@ -297,7 +298,8 @@ function canyon(scene,maps,flow,anchors,cracks){
  curtains.setIndex(indices);curtains.computeVertexNormals()
  add(1668,1690,curtains,glacier)
  skylight(pieces)
- flow.sun.value=bakeSun(pieces)
+ flow.sun.value=bakeSun(pieces,flow.sun)
+ const meadow=grass(scene,pieces,flow)
  // Soften direct and diffuse light where glacial ice meets the darker bed.
  for(const {m} of pieces)if(m.material.defines?.GLACIER&&!m.material.defines.ICEBED){
   const {position,color}=m.geometry.attributes
@@ -308,6 +310,7 @@ function canyon(scene,maps,flow,anchors,cracks){
   }
  }
  return (f,reverse)=>{
+  meadow(f.s,flow.directScreen.value)
   for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-(reverse?285:64)
  }
 }
@@ -383,8 +386,8 @@ function forestLayer(scene,map,flow){
  })
  obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
 }
-export function terrain(scene,maps,sun){
- const distant=horizon(scene,maps),anchors=[]
+export function terrain(scene,maps,sun,vapour){
+ const distant=horizon(scene,maps,vapour),anchors=[]
  const flow={value:V(),sun,directScreen:{value:false},clock:{value:0},stone:{value:schist()},ice:iceOptics(maps[2],maps[7])},cracks=fractureMap()
  const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3],flow)
  const ledge=promontory(scene,maps[1],anchors)

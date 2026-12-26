@@ -10,11 +10,12 @@ export async function soundtrack(page){
   const wind=RasanteAudio.air(()=>ctx)
   wind.start()
   let opened
-  window.mix.forEach(({f,landed,bank=0},i)=>{
+  window.mix.forEach(({f,landed,bank=0,brake=0,mode},i)=>{
    const time=i/30
+   if(f.t<0&&!i)wind.pushOff(time)
    if(landed&&opened==null){wind.deploy(time);opened=time}
-   if(landed)wind.glide(time-opened,12-time,bank,f.s,time)
-   else wind.update(f,i<354,time)
+   if(landed)wind.glide(time-opened,12-time,bank,f.s,time,brake)
+   else wind.update(f,i<354,time,mode)
   })
   const sound=await ctx.startRendering()
   const left=sound.getChannelData(0),right=sound.getChannelData(1)

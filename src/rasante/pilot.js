@@ -6,6 +6,8 @@ import {support,membrane} from './stance.js'
 import {launchPose} from './exit.mjs'
 import {wake} from './wake.js'
 import {armSweep,incidence} from './flight.mjs'
+import {brakeArm,canopyFabric} from './harness.js'
+import {membraneGrid} from './fabric.mjs'
 import {RoundedBoxGeometry} from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const {cos,sin,PI}=Math
@@ -91,12 +93,12 @@ function oval(g,m,x,y,z,w,h,l){
  const b=mesh(g,new T.SphereGeometry(1,24,16),m,x,y,z);b.scale.set(w,h,l);return b
 }
 // Merge the rigid parts on each joint by material.
-function batch(root){
+function batch(root,keepIndex=false){
  const mats=new Map()
  for(const o of [...root.children])if(o.isMesh&&o.frustumCulled){
   o.updateMatrix()
   const a=mats.get(o.material)||[]
-  a.push((o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix))
+  a.push((!keepIndex&&o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone()).applyMatrix4(o.matrix))
   mats.set(o.material,a);root.remove(o)
  }
  for(const [mat,a] of mats)mesh(root,mergeGeometries(a),mat)
@@ -147,7 +149,7 @@ function arm(root,stripe,sunField=null){
  const hand=glove(g,false)
  // Rigid pieces on the wrist stay grouped while the wrist rotates.
  batch(g)
- return {joint:g,hand}
+ return {joint:g,hand,solve:brakeArm(g,hand)}
 }
 function wing(root,j){
  const material=ripstop(gold.clone(),8,2);material.side=T.DoubleSide;material.vertexColors=true
@@ -162,14 +164,16 @@ function wing(root,j){
  }
  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
  const m=mesh(root,geo,material);m.frustumCulled=false
- return (tuck,time,deploy,load=0,sweep=0)=>{
+ const cloth=membraneGrid(10,5,false)
+ return (tuck,time,deploy,load=0,sweep=0,pressure=0)=>{
+  cloth.solve(time+j*.059,pressure*(1-.67*tuck),0,0)
   m.scale.x=1-.49*deploy
   for(let r=0,i=0;r<=ny;r++)for(let c=0;c<=nx;c++,i++){
    const u=c/nx,v=r/ny
    const lead=-.429+.208*u+.395*u*tuck,end=.77-.969*Math.sqrt(u)+.41*u*tuck
    const rib=u+.013*sin(u*14+v*3)*v
    const puff=(.052+.028*sin(rib*8*PI)**2)*Math.sqrt(Math.max(0,sin(v*PI)))
-   const ripple=(.006*sin(time*19+u*32)+.0035*cos(time*27-u*48+v*7))*v**4*(1-.61*tuck)
+   const ripple=cloth.sample(u,v)*v*(1-u**4)
    const normal=.143+.711*u-.373*tuck*u+v*.124*(1-u)-.09*v*sin(PI*u)
    const folded=.145+.70*u*cos(sweep)+.057*v*(1-u)
    const z=lead+(end-lead)*v
@@ -289,7 +293,8 @@ export function makePilot(scene,cam,env,sunField){
  attach(helmet,'10_shell')
  attach(helmet,'10_shell',visor)
  if(cam)lightSuit(root,sunField)
- return (f,mode,deploy=0,gaze=null)=>{
+ const grips=[V(),V()]
+ return (f,mode,deploy=0,gaze=null,brake=0)=>{
   const a=launchPose(f),fold=a?1-a.open:0
   root.visible=mode!=='pov'
   root.position.set(f.x,f.y,-f.s)
@@ -308,10 +313,17 @@ export function makePilot(scene,cam,env,sunField){
    const trim=pressure*(j*.135*f.roll+.028*sin(4*f.t+1.4*j)+.017*sin(11*f.t-.7*j))
    const flex=load*(.019*sin(f.t*9+j*.4)+.032*sin(f.t*3.9+j)+j*.088*f.roll)
    arms[k].joint.rotation.y=-sweep
-   arms[k].hand.rotation.x=flex+trim
+   const pull=T.MathUtils.clamp(brake+j*f.roll*1.42,0,1)
+   arms[k].solve(deploy,pull,grips[k])
+   if(deploy<=.25)arms[k].hand.rotation.set(flex+trim,0,0)
+   else{
+    grips[k].x=j*(.145+grips[k].x)
+    grips[k].z-=.445
+    grips[k].applyQuaternion(root.quaternion)
+   }
    const tension=Math.max(fold,f.tuck,deploy)
    arms[k].hand.grip(f.t,tension,f.roll,j)
-   wings[k](f.tuck,f.t,deploy,fold,sweep)
+   wings[k](f.tuck,f.t,deploy,fold,sweep,pressure)
    if(!cam)continue
    if(root.visible&&deploy<.08){
     hand.set(.806,0,.096).applyQuaternion(arms[k].joint.quaternion)
@@ -349,108 +361,235 @@ export function makePilot(scene,cam,env,sunField){
     pov[k].hand.tension(f.t,pressure,side,j)
    }
   }
+  return deploy>.25?grips:null
  }
+}
+
+// Both skins meet at v=1. The UVs wrap from the nose to the trailing edge
+// and back underneath. Vertical ribs occupy a separate strip from 3 to 4.
+function sailcloth(){
+ const silk=gold.clone()
+ silk.side=T.DoubleSide
+ silk.defines={USE_UV:''}
+ silk.roughness=.87
+ silk.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`
+   #include <common>
+   float threadHash(vec2 p){
+    vec3 a=fract(p.xyx*vec3(.1031,.1030,.0973));
+    a+=dot(a,a.yzx+33.33);
+    return fract((a.x+a.y)*a.z);
+   }
+   float fibre(vec2 p){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(threadHash(i),threadHash(i+vec2(1,0)),f.x),
+               mix(threadHash(i+vec2(0,1)),threadHash(i+1.),f.x),f.y)-.5;
+   }
+   float tapeEdge(float d){
+    float w=max(.0001,.58*fwidth(d));
+    return 1.-smoothstep(-w,w,d);
+   }
+  `).replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float panel=vUv.x,wing=(panel-8.)*.125;
+   float wall=step(2.5,vUv.y);
+   float chord=1.-abs(vUv.y-3.*wall-1.);
+   float top=1.-step(1.,vUv.y);
+   float dist=abs(fract(panel+.5)-.5);
+   float loaded=.5-.5*cos(3.14159*panel);
+   float edge=1.-chord;
+   float tip=wing*wing;
+   // Dyed bands, a bias-cut trailing reinforcement and its narrow binding.
+   float stripe=tapeEdge(abs(panel-2.5)-1.5)*(1.-tapeEdge(abs(panel-2.5)-.5));
+   float cut=edge-.023-.31*tip*tip;
+   float binding=tapeEdge(cut);
+   float accent=tapeEdge(abs(cut-.033)-(.006+.035*tip))*smoothstep(.045,.59,tip);
+   float dark=max(max(stripe,binding),wall);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.019,.033,.061),dark);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.95,.88,.71),accent);
+  `).replace('#include <opaque_fragment>',`
+   // Wrinkles converge on the load tapes. Keep their scale in fabric
+   // coordinates, and retire the finest creases as they become subpixel.
+   vec2 p=vec2(panel,chord*4.6);
+   float irregular=fibre(p*vec2(2.4,1.8));
+   float tuck=1.-smoothstep(.0,.35,dist);
+   float bias=panel+.026*irregular+.22*edge*sin(3.14159*panel)+.023*sin(p.y*6.+panel*11.);
+   float fold=sin(bias*36.+1.6*sin(16.*panel+p.y));
+   float crinkle=fibre(vec2(31.*bias,p.y*4.));
+   float crease=fold*(1.-smoothstep(.055,.14,fwidth(bias)));
+   float grain=crinkle*(1.-smoothstep(.025,.079,fwidth(bias)));
+   float wrinkle=(.105*crease+.46*grain)*(.15+tuck+.73*chord*chord)+.11*irregular;
+   float rib=tapeEdge(dist-.012-.009*loaded);
+   float joint=tapeEdge(abs(chord-.795)-.004);
+   float hem=tapeEdge(edge-.009);
+   float thread=tapeEdge(abs(dist-.039)-.005)*(1.-smoothstep(.017,.05,fwidth(panel)));
+   float bindingThread=tapeEdge(abs(cut+.011)-.0025)*(1.-smoothstep(.01,.035,fwidth(cut)));
+   float seam=(1.-.55*rib)*(1.-.22*joint)*(1.-.56*hem)*(1.+.42*thread);
+   float tension=1.-tuck*(.15+.13*loaded)-.11*smoothstep(.84,1.,chord);
+   // A single layer transmits the warm sky. The doubled seams and
+   // graphite reinforcements block most of the transmitted light.
+   float through=top*(1.-.92*dark)*(1.-.8*accent)*(1.-.82*tuck);
+   float backlight=(1.-.49*wing)*(.26+1.1*(1.-smoothstep(.27,.89,chord)));
+   vec3 lit=outgoingLight*mix(vec3(.69,.50,.46),vec3(.92,.91,.97),dark);
+   lit+=diffuseColor.rgb*vec3(1.,1.15,.62)*through*backlight;
+   lit+=vec3(.19,.13,.08)*bindingThread;
+   outgoingLight=lit*max(.23,1.+wrinkle)*tension*seam*(1.-.36*wall);
+   #include <opaque_fragment>
+  `)
+ }
+ return silk
 }
 
 // Bridle lines share the canopy's inflation transform and follow the harness.
 export function equipment(scene){
- const canopy=group(scene),silk=gold.clone()
- silk.side=T.DoubleSide
- // Backlit nylon is darker at the stitched ribs and along the trailing hem.
- silk.defines={USE_UV:''}
- silk.roughness=.53
- silk.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-   float stitch=min(vUv.x,1.-vUv.x);
-   float width=max(.006,fwidth(vUv.x));
-   float rib=1.-smoothstep(.012,.018+.58*width,stitch);
-   float hem=1.-smoothstep(.0,.014+fwidth(vUv.y),abs(.5-vUv.y));
-   float ripple=sin(23.*vUv.x+sin(38.*vUv.y)*1.7);
-   float crease=sin(39.*vUv.x-27.*vUv.y+.79*ripple);
-   float cell=smoothstep(.02,.36,stitch);
-   float fabric=1.+(.052*crease+.042*ripple)*(1.-cell*.62);
-   vec3 nylon=outgoingLight*vec3(.84,.69,.54)*fabric;
-   nylon+=vec3(.21,.098,.013)*cell;
-   outgoingLight=nylon*(1.-.46*rib-.28*hem);
-   #include <opaque_fragment>
-  `)
- }
- const span=8.5,lines=[],tape=carbon.clone()
- tape.side=T.DoubleSide
- // Ram-air cells share the arched span. A rounded leading edge joins the
- // upper and lower skins and both surfaces taper to the trailing seam.
- const profile=(u,v,layer,i)=>{
-  const x=((i+u)/16-.5)*span
+ const canopy=group(scene),silk=sailcloth(),span=8.5
+ // Alternating load-bearing ribs and floating ribs give the pressurised
+ // wing its scalloped edge. The two skins meet at the same trailing hem.
+ function profile(panel,v,layer){
+  const w=panel/8-1,x=w*span*.5,tip=w**4
   const chord=2.57-.035*x*x,z=(v-.5)*chord
-  const height=Math.sqrt(Math.max(0,1-(v*2-1)**2))*(1.34-.83*v)
-  const y=5.63-.075*x*x+.20*Math.sin(PI*v)-.16*v
-  return V(x,y+layer*height*(.178+.114*sin(PI*u)),z)
+  const loaded=.5-.5*cos(PI*panel),puff=Math.abs(sin(PI*panel))
+  const height=2*Math.sqrt(v*(1-v))*(1.45-1.02*v)*(1-.18*tip)
+  const arch=5.67-.84*w*w-.74*tip
+  const camber=.215*sin(PI*v)-.20*v-.06*tip*v
+  const scallop=.036*puff-.054*loaded
+  const tuck=.014*puff*sin(5*panel+v*22)*v*v
+  const y=arch+camber+scallop*(.34+.66*v*v)+tuck
+  return V(x,y+layer*height*(.203+.077*puff),z)
  }
+ // The outboard line pulls on a stabiliser below each tip. Its upper
+ // edge uses exactly the same samples as the bottom skin.
+ function stabiliser(panel,v,depth){
+  const point=profile(panel,v,-1)
+  const flap=depth*(1-Math.abs(2*v-1))**.72
+  point.x-=(panel/8-1)*.24*flap
+  point.y-=.39*flap
+  return point
+ }
+ const station=row=>.5-.5*cos(PI*row/16)
  for(let i=0;i<16;i++){
-  const cloth=i===1||i===3?tape:silk
   const geo=new T.PlaneGeometry(1,1,8,32),p=geo.attributes.position
   for(let k=0;k<p.count;k++){
    const u=p.getX(k)+.5,a=(.5-p.getY(k))*2*PI
-   const point=profile(u,.5-.5*cos(a),a<PI?1:-1,i)
+   const v=.5-.5*cos(a),layer=a<=PI?1:-1
+   const point=profile(i+u,v,layer)
+   geo.attributes.uv.setXY(k,i+u,layer>0?v:2-v)
    p.setXYZ(k,point.x,point.y,point.z)
   }
   geo.computeVertexNormals()
-  mesh(canopy,geo,cloth)
+  mesh(canopy,geo,silk)
   for(const u of i===15?[0,1]:[0]){
    const rib=new T.PlaneGeometry(1,1,16,1),pos=rib.attributes.position
    for(let k=0;k<pos.count;k++){
-    const point=profile(u,.5-.5*cos(PI*(pos.getX(k)+.5)),2*pos.getY(k),i)
+    const v=.5-.5*cos(PI*(pos.getX(k)+.5))
+    const point=profile(i+u,v,2*pos.getY(k))
+    rib.attributes.uv.setXY(k,i+u,3+v)
     pos.setXYZ(k,point.x,point.y,point.z)
    }
-   rib.computeVertexNormals();mesh(canopy,rib,cloth)
-  }
-  if(i%2===0||i===15){
-   const j=i<8?-1:1
-   for(const v of [.24,.76]){
-    const end=profile(.5,v,-1,i),join=V(.26*j+end.x*.1,1.48,(v-.5)*.91)
-    lines.push(V(.18*j,.39,.04),join,join,end)
-   }
+   rib.computeVertexNormals();mesh(canopy,rib,silk)
   }
  }
- batch(canopy)
+ for(const panel of [0,16]){
+  const fin=new T.PlaneGeometry(1,1,16,2),p=fin.attributes.position
+  for(let k=0;k<p.count;k++){
+   const v=station(k%17),point=stabiliser(panel,v,.5-p.getY(k))
+   p.setXYZ(k,point.x,point.y,point.z)
+   fin.attributes.uv.setXY(k,panel,3+v)
+  }
+  fin.computeVertexNormals();mesh(canopy,fin,silk)
+ }
+ // All skins and ribs are indexed planes. Keep shared vertices so the
+ // cloth solver updates each point once instead of once per triangle.
+ batch(canopy,true)
+ canopy.name='RS-Vela'
+ const cloth=canopyFabric(canopy,span)
+ // Build the line tree once. Each junction is shared by the parent and
+ // its branches so the cascade stays connected as the wing flexes.
+ const lines=[],pins=[],junctions=[],harness=new T.Euler()
+ function pin(rest){
+  const point=V()
+  pins.push({point,rest})
+  return point
+ }
+ function cascade(from,ends,fraction){
+  const point=V()
+  junctions.push({from,ends,fraction,point})
+  return point
+ }
+ function line(a,b,kind){lines.push({a,b,kind})}
+ const sides=[-1,1].map(side=>{
+  const shoulder=V(),hand=V()
+  for(const row of [5,10]){
+   const ends=[1,3,5,7].map(n=>pin(profile(8+side*n,station(row),-1)))
+   if(row===10)ends.push(pin(stabiliser(8+side*8,.5,1)))
+   const riser=cascade(shoulder,ends,.125)
+   line(shoulder,riser,0)
+   for(const branch of [ends.slice(0,2),ends.slice(2)]){
+    const split=cascade(riser,branch,.48)
+    line(riser,split,1)
+    for(const tab of branch)line(split,tab,2)
+   }
+  }
+  const brakes=[3,5,7].map(n=>pin(profile(8+side*n,1,-1)))
+  const guide=cascade(hand,brakes,.56)
+  return {side,shoulder,hand,guide,brakes}
+ })
+ const mainCount=lines.length
+ // Hide both parts of the brake cascade until the pilot grips the toggles.
+ for(const {guide,brakes} of sides)for(const tab of brakes)line(guide,tab,3)
+ for(const {hand,guide} of sides)line(hand,guide,3)
  // Screen coverage of a narrow cord, with a smooth edge even below one pixel.
  const webbing=new T.InstancedBufferGeometry()
- const data=new T.InstancedInterleavedBuffer(new Float32Array(lines.length*3),6)
+ const data=new T.InstancedInterleavedBuffer(new Float32Array(lines.length*6),6)
  webbing.setAttribute('position',new T.Float32BufferAttribute([0,-1,0,0,1,0,1,-1,0,1,1,0],3))
  webbing.setIndex([0,1,2,2,1,3])
+ webbing.setAttribute('kind',new T.InstancedBufferAttribute(Float32Array.from(lines,l=>l.kind),1))
  webbing.setAttribute('fromPoint',new T.InterleavedBufferAttribute(data,3,0))
  webbing.setAttribute('toPoint',new T.InterleavedBufferAttribute(data,3,3))
- webbing.instanceCount=lines.length/2
+ webbing.instanceCount=lines.length
  const viewport=new T.Vector4()
  const cords=new T.Mesh(webbing,new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:{viewport:{value:viewport}},
   vertexShader:`
    attribute vec3 fromPoint,toPoint;
+   attribute float kind;
    uniform vec4 viewport;
-   varying float axis,shade;
+   varying float axis,shade,strap;
+   varying vec3 dye;
    void main(){
     vec4 a=projectionMatrix*modelViewMatrix*vec4(fromPoint,1.);
     vec4 b=projectionMatrix*modelViewMatrix*vec4(toPoint,1.);
     vec2 d=(a.xy/max(a.w,.001)-b.xy/max(b.w,.001))*viewport.zw;
     vec2 across=vec2(-d.y,d.x)/max(.001,length(d));
     vec4 p=mix(a,b,position.x);
-    p.xy+=across*(2.65*position.y*p.w)/viewport.zw;
+    float scale=clamp(viewport.w*projectionMatrix[1][1]/(100.*max(.1,p.w)),.4,1.65);
+    strap=1.-step(.5,kind);
+    float radius=mix(1.1+.19*scale,.8+.93*scale,strap);
+    p.xy+=across*(2.*radius*position.y*p.w)/viewport.zw;
     axis=position.y;
-    shade=clamp(8./max(.1,p.w),.32,.75);
+    float glint=clamp(.72+.29*across.y+.12*position.x,.2,1.);
+    dye=mix(vec3(.24,.183,.13),vec3(.96,.82,.62),glint);
+    if(kind>2.5)dye=vec3(.95,.57,.18);
+    if(kind<.5)dye=vec3(.019,.022,.033);
+    shade=strap>.5?.98:clamp((kind<1.5?.55:.42)*scale,.23,.66);
     gl_Position=p;
    }`,
-  fragmentShader:`varying float axis,shade;
+  fragmentShader:`varying float axis,shade,strap;
+   varying vec3 dye;
    void main(){
-    gl_FragColor=vec4(.86,.684,.46,shade*exp(-4.6*axis*axis));
+    float alpha=mix(exp(-4.6*axis*axis),1.-smoothstep(.45,1.,abs(axis)),strap);
+    vec3 colour=dye+strap*smoothstep(.25,.73,axis)*vec3(.33,.21,.083);
+    gl_FragColor=vec4(colour,shade*alpha);
     #include <colorspace_fragment>
    }`
  }))
  cords.onBeforeRender=renderer=>renderer.getCurrentViewport(viewport)
  const points=new T.BufferAttribute(data.array,3)
  cords.frustumCulled=false
+ cords.name='RS-Suspentes'
  scene.add(cords)
- const harness=new T.Euler(),anchor=V(),end=V(),joint=V()
-  const boots=group(scene)
+ const boots=group(scene)
  for(const j of [-1,1]){
   const limb=group(boots,.207*j,0,.008)
   limb.rotation.y=-j*.14
@@ -467,7 +606,7 @@ export function equipment(scene){
   box(limb,trim,0,.59,-.012,.123,.139,.063,.027)
   batch(limb)
  }
- return (f,a,pov,q,brake=0)=>{
+ return (f,a,pov,q,brake=0,grips=null)=>{
   boots.visible=!!a&&pov&&a.t<-.18
   if(boots.visible){
    boots.position.set(0,-.217,1.96+Math.max(0,a.t+.55)**2*3)
@@ -481,24 +620,36 @@ export function equipment(scene){
   }
   cords.visible=canopy.visible=q>0
   if(q>0){
+   cloth.update(f.t,q,brake,f.roll*1.42)
    // The bag lifts out of the pack before the span opens. Anchor both
    // risers to the shoulders, independently of the inflating cell geometry.
-   const lift=.066+.934*Math.pow(q,.77)
+   const lift=.066+.934*Math.pow(q,.63)
+   const spread=q*(.55+.45*T.MathUtils.smoothstep(q,.12,.74))
    const trail=.59*sin(PI*q)-.12*(1-q)
    canopy.position.set(f.x,f.y,-f.s+trail)
-   canopy.scale.set(.02+.98*q,lift,.044+.956*q)
+   canopy.scale.set(.02+.98*spread,lift,.044+.956*q)
    canopy.rotation.set(.15*(1-q)+.157*brake,-f.yaw*q,-f.roll*.8,'YXZ')
    cords.position.set(f.x,f.y,-f.s)
    harness.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
-   for(let i=0;i<lines.length;i+=4){
-    anchor.set(lines[i].x,.141,-.41).applyEuler(harness)
-    end.copy(lines[i+3]).multiply(canopy.scale).applyQuaternion(canopy.quaternion)
-    end.z+=trail
-    joint.copy(anchor).lerp(end,.23)
-    joint.x+=q*(lines[i+1].x-.23*end.x-.77*anchor.x)
-    points.setXYZ(i,anchor.x,anchor.y,anchor.z)
-    for(let k=1;k<=2;k++)points.setXYZ(i+k,joint.x,joint.y,joint.z)
-    points.setXYZ(i+3,end.x,end.y,end.z)
+   for(const {point,rest} of pins){
+    cloth.pin(point.copy(rest)).multiply(canopy.scale).applyQuaternion(canopy.quaternion)
+    point.z+=trail
+   }
+   for(let i=0;i<sides.length;i++){
+    const {side,shoulder,hand}=sides[i]
+    shoulder.set(.18*side,.141,-.41).applyEuler(harness)
+    hand.copy(grips?.[i]||shoulder)
+   }
+   for(const {from,ends,fraction,point} of junctions){
+    point.set(0,0,0)
+    for(const end of ends)point.add(end)
+    point.multiplyScalar(1/ends.length).lerp(from,1-fraction)
+   }
+   webbing.instanceCount=grips?lines.length:mainCount
+   for(let i=0;i<webbing.instanceCount;i++){
+    const {a,b}=lines[i]
+    points.setXYZ(2*i,a.x,a.y,a.z)
+    points.setXYZ(2*i+1,b.x,b.y,b.z)
    }
    data.needsUpdate=true
   }
