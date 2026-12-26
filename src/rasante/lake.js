@@ -3,6 +3,7 @@ import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {waves} from './swell.mjs'
 import {rasterize} from './skylight.mjs'
 import {rng} from './flight.mjs'
+import {iceRays} from './ice-rays.js'
 
 // Periodic capillary spectrum in lake coordinates. Integer wave numbers
 // match at the tile edges. RG store signed slopes, B the crest curvature
@@ -68,7 +69,7 @@ function waterGrid(cols,rows){
 
 // The screen projection is recomputed from the reflected camera, including
 // head parallax. Only wave slopes move through the world-space shoreline.
-export function glacialLake(ice,sky,time,bed){
+export function glacialLake(ice,sky,time,bed,floes,trace){
  const spectrum=waves.map(w=>new T.Vector4(w.x,w.z,w.k,w.omega))
  const amplitudes=waves.map(w=>new T.Vector2(w.height,w.travel))
  const high=waterGrid(284,256),low=waterGrid(84,78)
@@ -108,18 +109,54 @@ export function glacialLake(ice,sky,time,bed){
     }`,
    fragmentShader:`
     uniform sampler2D ripples,sky,tDiffuse,bed,ice;
+    uniform bool traceEnabled;
+    ${iceRays}
     uniform mat4 textureMatrix;
     uniform float time;
     uniform bool planar;
     varying vec3 world,swellField;
     varying float elevation;
     varying vec4 projected;
+    vec2 bedUV(vec2 xz){
+     return (vec2(256.5,.5)+vec2(xz.x,-xz.y-3530.)*.5)/vec2(512.,896.);
+    }
+    // Intersect the bent transmission ray with the rasterised lake floor.
+    // Both the caustics and wavelength-dependent absorption use this hit.
+    float traceBed(vec3 origin,vec3 ray){
+     float a=.0,b=0.;
+     for(int i=0;i<10;i++){
+      b+=.46+.37*float(i);
+      vec3 q=origin+b*ray;
+      if(q.y+textureLod(bed,bedUV(q.xz),0.).r<=.0){
+       for(int j=0;j<4;j++){
+        float m=(a+b)*.5;
+        vec3 s=origin+m*ray;
+        if(s.y+textureLod(bed,bedUV(s.xz),0.).r>0.)a=m;
+        else b=m;
+       }
+       return .5*(a+b);
+      }
+      a=b;
+     }
+     return 36.;
+    }
+    float shoreLight(vec3 origin,vec3 sun){
+     float light=1.;
+     for(int i=0;i<14;i++){
+      float d=1.+float(i)*(.56+.43*float(i));
+      vec3 q=origin+d*sun;
+      float h=q.y+textureLod(bed,bedUV(q.xz),0.).r;
+      light=min(light,smoothstep(-.029,.053,(h+.17)/d));
+      if(light<.001)break;
+     }
+     return light;
+    }
     void main(){
      vec3 sight=world-cameraPosition;
      float dist=length(sight);
      vec3 ray=sight/dist;
      vec2 p=world.xz;
-     vec2 address=(vec2(256.5,.5)+vec2(p.x,-p.y-3530.)*.5)/vec2(512.,896.);
+     vec2 address=bedUV(p);
      float column=texture2D(bed,address).r+elevation;
      float offshore=smoothstep(.1,13.,column);
      // Crosswind ripples advect at different speeds. Wind patches break up
@@ -166,20 +203,64 @@ export function glacialLake(ice,sky,time,bed){
      deep*=.72+.38*incidence+.27*gust.b+.19*wind+.1*chop.b;
      // Beer-Lambert attenuation along the refracted path. In the shallows
      // the intersecting capillary trains focus light onto the lake bed.
-     vec3 transmission=exp(-vec3(.49,.185,.139)*max(.0,column)/sqrt(.435+.565*incidence*incidence));
+     vec3 sun=normalize(vec3(-.77,.064,-.67));
+     float sunVisibility=1.;
+     float travel=max(.0,column)/sqrt(.435+.565*incidence*incidence);
      vec2 lens=p*.84-normal.xz*clamp(column,0.,6.);
+     vec3 submerged=vec3(0.);
+     float iceHit=0.;
+     if(traceEnabled){
+      // Local sea level is zero in both the moving BVH and the bed atlas.
+      vec3 origin=vec3(p.x,elevation,p.y);
+      vec3 bent=refract(ray,normal,.7502);
+      if(abs(p.x)<405.&&abs(lake.y)<490.){
+       sunVisibility=shoreLight(origin,sun);
+       if(column<24.){
+        travel=traceBed(origin,bent);
+        lens=(p+bent.xz*travel)*.84;
+       }
+      }
+      if(abs(p.x)<244.&&abs(lake.y)<340.){
+       int face;
+       float t=traceIce(origin,bounce,132.,false,face);
+       if(face>=0){
+        vec3 hit=origin+t*bounce;
+        reflected=iceReturn(face,hit,bounce);
+       }
+       t=traceIce(origin,bent,min(10.,travel),false,face);
+       if(face>=0){
+        travel=t;
+        submerged=iceReturn(face,origin+t*bent,bent);
+        iceHit=1.;
+       }
+       // Spread the low sun over a small disc. A fixed quadrature avoids
+       // temporal noise and the penumbra grows with blocker distance.
+       vec3 tangent=normalize(vec3(-sun.z,0.,sun.x));
+       vec3 vertical=cross(sun,tangent);
+       float blocked=0.;
+       for(int i=0;i<4;i++){
+        float phi=1.570796*float(i)+.37;
+        vec3 lightDir=normalize(sun+.012*(cos(phi)*tangent+sin(phi)*vertical));
+        float d=traceIce(origin,lightDir,88.,true,face);
+        blocked+=1.-smoothstep(3.,56.,d);
+       }
+       sunVisibility*=1.-.25*blocked;
+      }
+     }
+     vec3 transmission=exp(-vec3(.49,.185,.139)*travel);
      float folds=sin(lens.x+1.51*sin(lens.y+.87*time)+.49*time)+sin(lens.y-.8*time+1.43*sin(lens.x*.61));
      float caustic=1.-smoothstep(.01,.23+fwidth(folds),abs(folds+.29));
      vec3 bedrock=texture2D(ice,lens*.037).rgb;
      vec3 bottom=vec3(.063,.168,.164)*(.68+.56*bedrock+.37*caustic);
+     bottom=mix(bottom,vec3(.032,.20,.24)+submerged*vec3(.13,.39,.52),iceHit);
      deep=mix(deep,bottom,transmission*(1.-.61*smoothstep(260.,580.,dist)));
+     deep*=mix(vec3(.54,.67,.83),vec3(1.),sunVisibility);
      float reflection=clamp(.087+.90*fresnel+.27*(1.-smoothstep(.18,.66,incidence)),.04,.91);
      vec3 color=mix(deep,reflected*vec3(.93,.977,1.),reflection);
-     vec3 sun=normalize(vec3(-.77,.064,-.67));
      float align=max(0.,dot(sun,bounce));
      float shine=.17*pow(align,16.)+3.6*pow(align,146.);
      float sparkle=smoothstep(.20,.64,chop.b+fine.b+.55*cap.b);
-     color+=vec3(1.,.59,.28)*shine*(.36+.64*wind+10.*sparkle);
+     color+=vec3(1.,.59,.28)*shine*(.36+.64*wind+10.*sparkle)*sunVisibility;
      float crest=1.-smoothstep(.48,.70,swellField.z-.15*chop.b);
      float wash=1.-smoothstep(.09,1.24,abs(column-.25*chop.g));
      float bubbles=smoothstep(.093,.44,chop.b+fine.b+.66*cap.b);
@@ -193,6 +274,7 @@ export function glacialLake(ice,sky,time,bed){
  })
  const planar={value:false}
  Object.assign(surface.material.uniforms,{ripples:{value:rippleMap()},ice:{value:ice},sky:{value:sky},time,planar,
+  traceEnabled:trace,iceBVH:{value:floes.tree.texture},iceEnd:{value:floes.tree.first},
   spectrum:{value:spectrum},amplitudes:{value:amplitudes},bed:{value:bed}})
  surface.name='RS-Lago'
  surface.setQuality=full=>{
@@ -203,7 +285,12 @@ export function glacialLake(ice,sky,time,bed){
  const reflect=surface.onBeforeRender
  surface.onBeforeRender=function(renderer,scene,camera){
   planar.value=surface.userData.planar
-  if(planar.value)reflect.call(this,renderer,scene,camera)
+  if(!planar.value)return
+  // Don't leave a second, flat reflection behind a ray-traced floe.
+  const visible=floes.obj.visible
+  if(trace.value)floes.obj.visible=false
+  try{reflect.call(this,renderer,scene,camera)}
+  finally{floes.obj.visible=visible}
  }
  return surface
 }

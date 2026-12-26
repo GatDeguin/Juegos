@@ -14,7 +14,8 @@ export async function makeView(canvas){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
  const sunField={value:null}
  const vapour=weather(),lens=flightLens(engine,sunField,vapour)
- const maps=await textures(),draw=terrain(scene,maps,sunField,vapour)
+ const trace={value:false}
+ const maps=await textures(),draw=terrain(scene,maps,sunField,vapour,trace)
  scene.background=new T.Color(0x9dbbd9)
  scene.fog=new T.Fog(0x82a6c1,27,267)
  const sky=new T.HemisphereLight(0xfff6e8,0x819dcd,1.58)
@@ -57,11 +58,16 @@ export async function makeView(canvas){
   if(o.isMesh&&o.material?.color?.getHex()===0xf59b08)cloth.add(o.material.color)
  })
  function suit(color){for(const c of cloth)c.setHex(color)}
- let lite=false
+ let lite=false,requested=true
+ function setRayTracing(on){
+  requested=!!on
+  trace.value=requested&&!lite&&!!lens
+ }
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-66,65,-36)
  function resize(mode){
   lite=mode==='lite'
+  setRayTracing(requested)
   sun.castShadow=!lite
   const w=canvas.clientWidth,h=canvas.clientHeight
   const scale=Math.min(devicePixelRatio,Math.sqrt((mode==='lite'?750000:2180000)/Math.max(1,w*h)))
@@ -195,9 +201,9 @@ export async function makeView(canvas){
   const grips=pilot(f,mode,q,pov?gaze:null,brake)
   gear(f,launch,pov,q,brake,grips)
   draw(f,cam,dynamic&&!lite,lite||!lens)
-  if(lens&&!lite)lens.render(scene,cam,f,dynamic)
+  if(lens&&!lite)lens.render(scene,cam,f,dynamic,trace.value)
   else engine.render(scene,cam)
  }
  resize('high')
- return {engine,cam,render,resize,suit}
+ return {engine,cam,render,resize,suit,setRayTracing,get rayTracing(){return trace.value},canTrace:!!lens}
 }

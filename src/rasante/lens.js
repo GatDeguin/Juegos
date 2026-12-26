@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sunMist} from './sunlight.js'
 import {path} from './flight.mjs'
+import {bouncePass,rayResolve} from './raytrace.js'
 
 // Resolve a short virtual shutter from camera-space velocity and scene depth.
 // No history textures: orbit, replays, camera cuts and seeking stay deterministic.
@@ -10,7 +11,7 @@ export function flightLens(engine,sunField,vapour){
  if(!hdr)return null
  const msaa=gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA16F,gl.SAMPLES)
  const size=new T.Vector2(),velocity=new T.Vector3(),optics=new T.Vector4()
- let target,glow,buffer,mist
+ let target,glow,buffer,mist,bounce
  const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const uniforms={image:{value:null},distanceMap:{value:null},pixel:{value:new T.Vector2()},
   velocity:{value:velocity},optics:{value:optics}}
@@ -57,6 +58,9 @@ export function flightLens(engine,sunField,vapour){
  uniforms.toneMappingExposure={value:.80}
  uniforms.bloom={value:null}
  uniforms.mist={value:null}
+ uniforms.traceEnabled={value:false}
+ uniforms.rayLight={value:null}
+ const rays=bouncePass(uniforms,vertexShader)
  const resolve=new T.ShaderMaterial({
   uniforms,depthTest:false,depthWrite:false,vertexShader,
   fragmentShader:`
@@ -66,6 +70,7 @@ export function flightLens(engine,sunField,vapour){
    uniform vec3 velocity;
    uniform vec4 optics;
    varying vec2 tc;
+   ${rayResolve}
    float brightness(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
    vec3 halo(vec2 offset){
     vec3 c=texture2D(image,tc+pixel*offset).rgb;
@@ -109,7 +114,7 @@ export function flightLens(engine,sunField,vapour){
      }
      rgb=mix(rgb,sum/7.,.83);
     }
-    rgb*=contact(z);
+    rgb*=contact(z)*secondaryLight(z);
     vec4 shaft=texture2D(mist,tc);
     float hz=min(136.,z);
     float edge=abs(hz-shaft.w)/max(3.,hz);
@@ -135,7 +140,8 @@ export function flightLens(engine,sunField,vapour){
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),resolve)
  scene.add(quad)
  function release(){
-  target?.dispose();glow?.dispose();buffer?.dispose();mist?.dispose()
+  target?.dispose();glow?.dispose();buffer?.dispose();mist?.dispose();bounce?.dispose()
+  bounce=uniforms.rayLight.value=null
   target=glow=buffer=mist=source.value=uniforms.bloom.value=uniforms.mist.value=null
   uniforms.image.value=uniforms.distanceMap.value=null
  }
@@ -157,7 +163,7 @@ export function flightLens(engine,sunField,vapour){
   uniforms.image.value=target.texture;uniforms.distanceMap.value=target.depthTexture
   uniforms.pixel.value.set(1/size.x,1/size.y)
  }
- function render(world,cam,f,shutter){
+ function render(world,cam,f,shutter,trace){
   const c=Math.cos(f.pitch)
   velocity.set(c*Math.sin(f.yaw),Math.sin(f.pitch),-c*Math.cos(f.yaw))
   // A short daylight shutter retains small joints in the rock when the
@@ -166,6 +172,16 @@ export function flightLens(engine,sunField,vapour){
   optics.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5],cam.near,cam.far)
   try{
    engine.setRenderTarget(target);engine.render(world,cam)
+   uniforms.traceEnabled.value=trace
+   if(trace){
+    if(!bounce){
+     bounce=new T.WebGLRenderTarget(Math.ceil(size.x/2),Math.ceil(size.y/2),{type:T.HalfFloatType,depthBuffer:false})
+     uniforms.rayLight.value=bounce.texture
+    }
+    rays.orient(cam)
+    quad.material=rays.material
+    engine.setRenderTarget(bounce);engine.render(scene,camera)
+   }
    shafts.uniforms.eyeToWorld.value=cam.matrixWorld
    airTime.value=f.t
    baseHeight.value=path(f.s)

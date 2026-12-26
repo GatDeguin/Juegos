@@ -49,6 +49,7 @@ function toggleGhost(){
 let pass,coach=true
 let state='home',mode='chase',id='valley',f,view,loading,web=false,stable=false,assist=false,show=true,preview=true,muted=true,quality='auto',timer,session=0
 let countdown=0,last=0,acc=0,history=[],inputs=[],replay={at:0},recap,adaptive=false
+let raysWanted=true
 const toast=text=>{const el=$('#toast');el.textContent=text;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3250)}
 const record=recorder(canvas,msg=>{
  toast(msg)
@@ -116,7 +117,7 @@ function help(){
  <p>Mantené el vuelo a menos de 2 m del terreno para sumar metros rasantes. Al tocarlo, perdés la racha. Tus mejores marcas se guardan por recorrido.</p>
  <dl><dt>Girar</dt><dd>Bajá un hombro o usá ← →</dd><dt>Picar</dt><dd>Recogé los dos codos o mantené ↑</dd>
  <dt>Planear</dt><dd>Abrí los brazos o soltá ↑</dd><dt>Cámara</dt><dd>C para cambiar · H para ocultar el HUD</dd>
- <dt>Vuelo</dt><dd>P para pausar · R para volver al control</dd><dt>Fantasma</dt><dd>G activa tu vuelo limpio más rápido. Un tiempo en verde indica ventaja.</dd><dt>Clip</dt><dd>M activa el sonido. E guarda 12 s sin webcam, con el audio del juego si está activo.</dd></dl>
+ <dt>Vuelo</dt><dd>P para pausar · R para volver al control</dd><dt>Luz</dt><dd>T alterna el trazado de rayos en calidad Auto o Alta. También podés cambiarlo en la pausa.</dd><dt>Fantasma</dt><dd>G activa tu vuelo limpio más rápido. Un tiempo en verde indica ventaja.</dd><dt>Clip</dt><dd>M activa el sonido. E guarda 12 s sin webcam, con el audio del juego si está activo.</dd></dl>
  <p>Al final, llevá una mano a cualquier hombro, pulsá Espacio o tocá Abrir. Al abrirse la vela se ocultan los indicadores. Incliná los hombros, usá ← → o arrastrá para girar. Mové la cabeza para mirar. Con la vela abierta, recogé los dos codos, pulsá ↓ o arrastrá hacia abajo para frenar. Tocá una vez o pulsá P para pausar.</p>
  <p>Los tres desafíos de cada ruta se ganan sin reinicios. Primero completá el vuelo, después encadená 80 m rasantes y, por último, combiná 130 m con un paso a menos de 60 cm en la misma partida.</p>
  <p>En pantalla táctil arrastrá a los lados para girar y hacia arriba para picar. Cada reinicio suma 2 s.</p>
@@ -182,9 +183,12 @@ function fly(){
 function pause(){
  if(!f||!view)return
  record.stop();keys.clear()
+ const rtAvailable=view.canTrace&&quality!=='lite'&&!adaptive
+ const rtLabel=!view.canTrace?'No disponible':!rtAvailable?'Requiere Auto o Alta':view.rayTracing?'Sí':'No'
  page('paused',`<div class="sheet"><div class="tag">${flag} ${routes[id].name}</div><h2>En pausa</h2>
  <div class="settings">${btn('mode',mode==='pov'?'POV':'3.ª persona')}${btn('stable',stable?'Horizonte fijo':'Horizonte libre')}
  ${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado'):''}${btn('quality','Calidad · '+({auto:'Auto',high:'Alta',lite:'Baja'})[quality])}${btn('sound',muted?'Sonido apagado':'Sonido activo')}
+ <button data-do="rays" aria-pressed="${view.rayTracing}" ${rtAvailable?'':'disabled'}>Ray tracing · ${rtLabel}</button>
  ${web?btn('recalibrate','Recalibrar')+btn('look',tracking?'Mirada activa':'Mirada fija')+btn('preview',preview?'Ocultar webcam':'Ver webcam')+btn('switch','Usar teclado')+btn('assist',assist?'Usar brazos':'Solo hombros')+btn('personal','Grabar 12 s con mi imagen'):''}
  ${btn('coach',coach?'Guía activa':'Guía apagada')}${btn('record','Grabar 12 s sin webcam')}${btn('full','Pantalla completa')}</div>
  <p class="hint">${sail?'Girá con los hombros o ← →. Para frenar, recogé los codos, pulsá ↓ o arrastrá hacia abajo.':'← → Giro · ↑ Picada · C Cámara · H Indicadores'}</p>${downloads()}
@@ -384,7 +388,17 @@ function act(k){
  if(k==='look')tracking=!tracking
  if(k==='preview')preview=!preview
  if(k==='stable')stable=!stable
- if(k==='quality'){quality={auto:'high',high:'lite',lite:'auto'}[quality];adaptive=false;view.resize(quality)}
+ if(k==='quality'){
+  quality={auto:'high',high:'lite',lite:'auto'}[quality]
+  adaptive=false;lag=0
+  view.setRayTracing(raysWanted);view.resize(quality)
+ }
+ if(k==='rays'&&view?.canTrace&&!adaptive&&quality!=='lite'){
+  raysWanted=!view.rayTracing
+  view.setRayTracing(raysWanted);lag=0
+  if(state==='paused'){pause();$('[data-do=rays]').focus()}
+  return
+ }
  if(k==='record'||k==='personal'){if(record.begin(k==='personal'))fly();return}
  if(state==='paused'){pause();return}
  if(k==='end')finish()
@@ -427,6 +441,7 @@ window.addEventListener('keydown',e=>{
  keys.add(code)
  if(e.repeat)return
  if(code==='KeyM'&&['flight','ready','paused','replay','home','pull','canopy'].includes(state)){act('sound');return}
+ if(code==='KeyT'&&['flight','ready','paused','replay','pull','canopy'].includes(state)){act('rays');return}
  if(ending()&&code==='Space'){openChute();return}
  if(code==='Escape'){
   if(state==='replay')finish()
@@ -603,7 +618,11 @@ function animate(now){
   }
   audio.update(posed(),!muted&&!f.reset,undefined,mode)
   lag=delta>.023?lag+1:Math.max(0,lag-1)
-  if(quality==='auto'&&!adaptive&&lag>65){adaptive=true;view.resize('lite')}
+  if(quality==='auto'&&!adaptive&&lag>65){
+   lag=0
+   if(view.rayTracing)view.setRayTracing(false)
+   else{adaptive=true;view.resize('lite')}
+  }
   syncHUD()
  }
  const ghost=state==='flight'&&departure===0&&show&&duel?atTime(opponent,f.t+f.penalty):null

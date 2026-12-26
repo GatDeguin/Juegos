@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {rng} from './flight.mjs'
 import {buoyancy,fracture} from './swell.mjs'
+import {iceTree,iceLighting} from './ice-rays.js'
 
 // Small bergs occupy a few windrows off the islands. One dynamic buffer for
 // the whole group. Independent pieces share the waves of the planar reflector.
@@ -44,7 +45,7 @@ export function floatingIce(basin,level,ice){
     face(a,b,foot(a),[.25,.71,.87])
     face(foot(a),b,foot(b),[.14,.49,.67])
    }
-   parts.push({first,end:vertices.length/3,move:buoyancy(rootX,rootZ,radius,Math.min(3.2,height*2.2))})
+   parts.push({first,end:vertices.length/3,rootX,rootZ,move:buoyancy(rootX,rootZ,radius,Math.min(3.2,height*2.2))})
   }
  }
  const g=new T.BufferGeometry()
@@ -59,17 +60,14 @@ export function floatingIce(basin,level,ice){
     point=position;albedo=color;
     gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }`,
-  fragmentShader:`
+  fragmentShader:iceLighting+`
    varying vec3 point,albedo;
    uniform mat4 modelMatrix;
    uniform sampler2D ice;
    void main(){
     vec3 n=normalize(cross(dFdx(point),dFdy(point)));
     vec3 detail=texture2D(ice,point.xz*.11+point.y*.12).rgb;
-    float sun=max(0.,dot(n,normalize(vec3(-.8,.65,-.43))));
-    float wet=smoothstep(-.15,.53,point.y+.16*detail.g);
-    vec3 tint=albedo*(vec3(.18,.33,.51)+sun*vec3(1.,.57,.29))*(.68+.51*detail.b);
-    tint*=.46+.54*wet;
+    vec3 tint=iceLight(n,albedo,point.y,detail);
     float farFog=smoothstep(234.,572.,length(cameraPosition-(modelMatrix*vec4(point,1.)).xyz));
     gl_FragColor=vec4(mix(tint,vec3(.16,.24,.39),farFog*.73),1.);
     #include <colorspace_fragment>
@@ -77,8 +75,8 @@ export function floatingIce(basin,level,ice){
  })
  const obj=new T.Mesh(g,mat)
  obj.name='RS-Tempano';obj.frustumCulled=false;obj.position.y=level;basin.add(obj)
- const pose={}
- return time=>{
+ const pose={},tree=iceTree(parts,p,colors)
+ function update(time,trace){
   for(const {move,first,end} of parts){
    const {x,y,z,dx,dz}=move(time,pose)
    for(let i=first;i<end;i++){
@@ -87,5 +85,7 @@ export function floatingIce(basin,level,ice){
    }
   }
   p.needsUpdate=true
+  if(trace)tree.refit()
  }
+ return {update,tree,obj}
 }

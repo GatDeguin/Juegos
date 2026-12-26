@@ -386,8 +386,8 @@ function forestLayer(scene,map,flow){
  })
  obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
 }
-export function terrain(scene,maps,sun,vapour){
- const distant=horizon(scene,maps,vapour),anchors=[]
+export function terrain(scene,maps,sun,vapour,trace){
+ const distant=horizon(scene,maps,vapour,trace),anchors=[]
  const flow={value:V(),sun,directScreen:{value:false},clock:{value:0},stone:{value:schist()},ice:iceOptics(maps[2],maps[7])},cracks=fractureMap()
  const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3],flow)
  const ledge=promontory(scene,maps[1],anchors)

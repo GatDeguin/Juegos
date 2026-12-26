@@ -12,7 +12,7 @@ import {path,blend,rng} from './flight.mjs'
 // separate world geometry. Beyond them, depth from 22 to 39 km separates
 // granite, foothills and sky. Compress only the projected depth so that
 // the camera retains centimetre precision at the lip of the jump.
-export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour){
+export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
  massifSky(scene,summit)
  const ridges=ranges(scene,rock)
  const lake={value:0},time={value:0},coarse={value:false},storm={value:0}
@@ -91,7 +91,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour){
  scene.add(basin)
  const level=path(4000)-139
  const depth=lakeDepth(level),floes=floatingIce(basin,level,ice)
- const surface=glacialLake(ice,sky,time,depth.map)
+ const surface=glacialLake(ice,sky,time,depth.map,floes,trace)
  surface.position.set(0,level,-4440);surface.rotation.x=-Math.PI/2
  surface.renderOrder=-4;basin.add(surface)
  // Low cloud banks have their own depth so their silhouettes move against
@@ -205,7 +205,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour){
   coarse.value=lite
   storm.value=reduce.matches?0:1-blend(Math.abs(f.s-3880),0,18)
   basin.visible=f.s>3000
-  if(basin.visible)floes(f.t)
+  if(basin.visible)floes.update(f.t,trace.value)
   surface.setQuality(!lite&&basin.visible)
  }
 }

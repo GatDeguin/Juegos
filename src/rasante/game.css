@@ -55,6 +55,8 @@ p,dl{line-height:1.48;color:var(--muted);font-weight:495}
 dl{display:grid;grid-template-columns:auto 1fr;gap:.5em 1em;margin:1.4em 0}dt{color:white;font-weight:770}dd{margin:0}
 .settings{display:grid;grid-template-columns:1fr 1fr}
 .settings button{font-size:.92em;padding:.85em .42em;min-height:3em}
+.settings [aria-pressed=true]{color:var(--y);border-color:var(--y)}
+.settings :disabled{opacity:.66;cursor:default}
 .hint{margin:.9em 0}.sheet .plain{margin:auto}
 .finish{background-image:linear-gradient(90deg,#06111ed9,transparent 67%),url(./end.webp)}
 .result{width:clamp(310px,30vw,640px)}.result h2{font-size:min(10vw,18vh);margin:2vh 0 4vh}
