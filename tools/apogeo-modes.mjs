@@ -14,7 +14,7 @@ const wait=n=>p.waitForTimeout(n)
 const click=t=>p.getByRole('button',{name:t,exact:true}).click()
 const heading=t=>p.getByRole('heading',{name:t}).waitFor()
 const shot=t=>p.screenshot({path:dest+'/'+t+'.jpg',quality:94})
-const until=t=>p.waitForFunction(t=>document.getElementById('task').textContent.includes(t),t)
+const until=t=>p.waitForFunction(t=>document.getElementById('modal').hidden&&document.getElementById('task').getClientRects().length&&document.getElementById('task').textContent.includes(t),t)
 const aim=async()=>{
  const r=await p.locator('#target').boundingBox()
  await p.mouse.move(r.x+r.width*.5,r.y+r.height*.5)
