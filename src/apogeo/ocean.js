@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {acceleration} from './bvh.js'
+import {intersections} from './intersections.js'
 
 // Direction, wavelength in metres, vertical amplitude, horizontal choppiness.
 const waves=[[.48,.88,7.4,.107,1.5],[-.8,.6,4.1,.067,1.48],[.98,.2,2.3,.045,1.54],
@@ -41,6 +43,7 @@ export function buoyancy(body){
 }
 const vs=`
  uniform float time,heading;
+ uniform vec3 center;
  uniform vec4 wave[6];
  uniform mat4 mirrorView;
  varying vec3 p,n;
@@ -63,6 +66,14 @@ const vs=`
    vec3 grad=vec3(-d.x*w.w*s,c,-d.y*w.w*s);
    tx+=grad*w.x;tz+=grad*w.y;
   }
+  // Rebounded waves run out from the moving flotation collar.
+  vec2 rel=p.xz-center.xz;
+  float dist=length(rel),edge=dist-2.35;
+  float phase=8.6*edge-3.82*time+.5*sin(dot(rel,vec2(.97,1.72))+time);
+  float amp=.052*exp(-1.69*abs(edge));
+  p.y+=amp*(.61+sin(phase));
+  vec2 grad=amp*(8.6*cos(phase)-1.69*sign(edge)*(.61+sin(phase)))*rel/max(.01,dist);
+  tx.y+=dot(grad,tx.xz);tz.y+=dot(grad,tz.xz);
   n=normalize(cross(tz,tx));
   jac=tx.x*tz.z-tx.z*tz.x;
   proj=mirrorView*vec4(p.x,0.,p.z,1.);
@@ -86,13 +97,24 @@ export const noiseGLSL=`
   }
   return s;
  }`
-const fs=noiseGLSL+`
+const waterInputs=noiseGLSL+intersections+`
+ uniform mat4 hullLocal;
+ uniform bool traceHull;
  uniform sampler2D mirror;
  uniform float time;
  uniform vec3 sun,center;
  varying vec3 p,n;
  varying float jac;
  varying vec4 proj;
+ uniform sampler2D bouncedLight;
+ uniform vec2 screen;
+ `
+const fs=waterInputs+`
+ float shelf(vec2 point){
+  float x=point.x;
+  float beach=7.62-min(2.95,.356*x*x)+.44*sin(x*1.24)+.22*sin(x*2.77);
+  return .255*(beach-point.y);
+ }
  float caustic(vec2 st){
   vec2 p=st*3.1+vec2(noise2(st*4.+time*.23),noise2(st*5.-time*.15))*.52;
   vec2 cell=floor(p);
@@ -122,24 +144,57 @@ const fs=noiseGLSL+`
   vec3 reflected=textureLod(mirror,clamp(st,.002,.998),1.43+.85*swell).rgb;
   // Optical path to the sloping sand shelf, including refraction.
   float d=length(coord-center.xz);
-  float beach=7.62-min(2.95,.356*p.x*p.x)+.44*sin(p.x*1.24)+.22*sin(p.x*2.77);
-  float depth=max(.06,(beach-p.z)*.255+.13*swell+p.y);
-  float path=depth/max(.2,-refract(-V,N,.75).y);
+  float depth=max(.06,shelf(coord)+.13*swell+p.y);
+  vec3 transmission=refract(-V,N,.75);
+  float path=depth/max(.2,-transmission.y);
+  vec2 sand=coord;
+  if(traceHull&&depth<4.){
+   for(int j=0;j<3;j++){
+    sand=coord+transmission.xz*path;
+    path=max(.026,(shelf(sand)+.12*noise2(3.*sand)+p.y)/max(.2,-transmission.y));
+   }
+  }
   vec3 absorb=exp(-path*vec3(1.8,.64,.5));
-  float lattice=depth<2.7?caustic(coord*.47+N.xz*.063):0.;
+  float lattice=depth<2.7?caustic(sand*.47+N.xz*.063):0.;
   vec3 bottom=vec3(.43,.44,.28)*(.54+.87*lattice*exp(-depth)+.26*swell);
   vec3 water=mix(vec3(.008,.082,.117),bottom,absorb);
-  float occluder=smoothstep(2.06,2.66,d);
+  float occluder=smoothstep(2.18,2.83,d);
   vec2 axis=normalize(sun.xz),rel=coord-center.xz;
   float shadow=1.-.75*(1.-smoothstep(1.3,2.52,abs(dot(vec2(-axis.y,axis.x),rel))))*
    smoothstep(-1.,1.,dot(-rel,axis))*(1.-smoothstep(4.,11.,d));
+  if(traceHull){
+   // Reconstruct the glossy component separately from foam and sun glints.
+   // Use a small footprint tied to the ripples, in screen pixels.
+   vec2 tile=gl_FragCoord.xy/screen;
+   vec2 stepUV=vec2(1.+.8*swell)/vec2(textureSize(bouncedLight,0));
+   vec4 light=textureLod(bouncedLight,tile,0.)*.32;
+   light+=textureLod(bouncedLight,tile+stepUV*vec2(.87,.49),0.)*.17;
+   light+=textureLod(bouncedLight,tile-stepUV*vec2(.87,.49),0.)*.17;
+   light+=textureLod(bouncedLight,tile+stepUV*vec2(-.49,.87),0.)*.17;
+   light+=textureLod(bouncedLight,tile-stepUV*vec2(-.49,.87),0.)*.17;
+   float range=1.-smoothstep(11.,32.,d);
+   reflected=mix(reflected,light.rgb,range);
+   // Sun and sky illuminate the sand through a finite patch of the
+   // moving surface. Expand that footprint away from the collar.
+   float blur=clamp((d-2.35)*.83,0.,3.96);
+   float diffuseShadow=textureLod(bouncedLight,tile,blur).a;
+   shadow=mix(1.,mix(light.a,diffuseShadow,.91),range);
+   if(d<3.98){
+    vec3 start=(hullLocal*vec4(p,1.)).xyz;
+    vec3 through=mat3(hullLocal)*transmission;
+    Hit wet=emptyHit(path);
+    if(walk(start,through,station,false,wet)){
+     water=mix(vec3(.008,.082,.117),baseColor(wet)*vec3(.28,.47,.53),exp(-wet.t*vec3(2.8,1.24,1.15)));
+    }
+   }
+  }
   water*=shadow*(.25+.75*occluder);
   vec3 color=mix(water,reflected,.19+.8*fresnel);
   float sunGlint=max(0.,dot(reflect(-V,N),sun));
   color+=vec3(1.,.54,.23)*shadow*(7.*pow(sunGlint,1150.)+.31*pow(sunGlint,42.));
   float churn=fbm(coord*12.+ripple*.55+shift*.35);
   float foam=1.-smoothstep(.4,.72,jac+.3*(churn-.5));
-  foam+=1.-smoothstep(.03,.33,abs(d-2.42+.12*swell));
+  foam+=1.-smoothstep(.055,.39,abs(d-2.42+.13*swell-.07*sin(4.*time+coord.x*3.)));
   foam+=1.-smoothstep(.01,.34,depth);
   foam=clamp(foam,0.,1.)*smoothstep(.29,.75,churn)*.92*(1.-smoothstep(16.,38.,r));
   color=mix(color,vec3(.77,.84,.81)*(.51+.49*shadow),foam);
@@ -147,18 +202,69 @@ const fs=noiseGLSL+`
   gl_FragColor=vec4(color,1.);
  }`
 
-export function ocean(renderer,scene,camera,uniforms,compact){
+// Reflected and solar rays share the buoyant craft frame. A broader
+// footprint reduces sparkle as a wave crosses the thin recovery collar.
+const castWater=waterInputs+`
+ void main(){
+  vec3 V=normalize(cameraPosition-p);
+  float r=distance(cameraPosition,p);
+  vec2 coord=p.xz;
+  float d=length(coord-center.xz);
+  if(d>32.)discard;
+  vec2 shift=vec2(time*.68,time*.42);
+  vec2 ripple=vec2(noise2(coord*12.+shift),noise2(coord*15.-shift))-.5;
+  vec3 N=normalize(n+vec3(ripple.x,0.,ripple.y)*.058*(1.-smoothstep(6.,23.,r)));
+  vec2 st=proj.xy/proj.w*.5+.5;
+  st+=vec2(dot(N.xz,vec2(-V.z,V.x)),dot(N.xz,V.xz))*vec2(.109,.105)*min(1.,6./r);
+  vec3 radiance=textureLod(mirror,clamp(st,.002,.998),1.84).rgb;
+  vec3 start=(hullLocal*vec4(p,1.)).xyz;
+  vec3 beam=mat3(hullLocal)*sun;
+  float shadow=1.;
+  if(d<29.&&dot(start.xz,beam.xz)<2.52){
+   Hit blocker=emptyHit(30.);
+   if(walk(start,beam,station,true,blocker))shadow=.46;
+  }
+  vec3 bounced=mat3(hullLocal)*reflect(-V,N);
+  if(dot(start.xz,bounced.xz)<0.){
+   Hit hit=emptyHit(36.);
+   if(walk(start,bounced,station,false,hit)){
+    vec3 base=baseColor(hit),normal=normalize(hit.normal);
+    float sunlit=max(dot(normal,beam),0.);
+    float rim=pow(max(0.,1.+dot(normal,bounced)),3.);
+    float glint=pow(max(0.,dot(reflect(bounced,normal),beam)),74.);
+    vec3 illum=vec3(.55,.48,.47)+vec3(1.31,.731,.32)*sunlit;
+    radiance=base*illum+vec3(1.,.43,.18)*glint*1.7+vec3(.094,.157,.21)*rim;
+   }
+  }
+  gl_FragColor=vec4(radiance,shadow);
+ }`
+export function ocean(renderer,scene,camera,uniforms,compact,craft){
  const target=new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,
   generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const mirror=new T.PerspectiveCamera(),matrix=new T.Matrix4(),size=new T.Vector2()
  const heading={value:0}
- const mat=new T.ShaderMaterial({uniforms:{...uniforms,wave:{value:waves},mirror:{value:target.texture},mirrorView:{value:matrix},heading},
+ const hullLocal=new T.Matrix4()
+ const returnPass=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,
+  generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+ const u={bouncedLight:{value:returnPass.texture},screen:{value:size},hullLocal:{value:hullLocal},traceHull:{value:false},bvh:{value:null},facets:{value:null},layers:{value:null},station:{value:new T.Vector2()}}
+ const mat=new T.ShaderMaterial({uniforms:{...uniforms,...u,wave:{value:waves},mirror:{value:target.texture},mirrorView:{value:matrix},heading},
   vertexShader:vs,fragmentShader:fs,side:T.DoubleSide})
+ const rays=new T.ShaderMaterial({uniforms:mat.uniforms,vertexShader:vs,fragmentShader:castWater,side:T.DoubleSide})
  const geo=new T.PlaneGeometry(1,1,compact?164:320,compact?162:294)
  const sea=new T.Mesh(geo,mat);sea.frustumCulled=false;scene.add(sea)
- const plane=new T.Plane(new T.Vector3(0,1,0),0)
+ const plane=new T.Plane(),clip=new T.Vector4(),far=new T.Vector4()
  const look=new T.Vector3()
- return yaw=>{
+ const reflect=(yaw,trace,loadStep)=>{
+  u.traceHull.value=trace
+  if(trace){
+   craft.body.updateMatrixWorld(true)
+   hullLocal.copy(craft.body.matrixWorld).invert()
+   if(!u.bvh.value){
+    const tree=acceleration([[craft.shell]],hullLocal)
+    u.bvh.value=tree.bounds;u.facets.value=tree.faces;u.layers.value=tree.albedo
+    u.station.value=tree.ranges[0]
+   }
+  }
   heading.value=yaw
   renderer.getDrawingBufferSize(size)
   target.setSize(Math.ceil(size.x/(compact?3:2)),Math.ceil(size.y/(compact?3:2)))
@@ -167,11 +273,30 @@ export function ocean(renderer,scene,camera,uniforms,compact){
   camera.getWorldDirection(look);look.y*=-1
   mirror.lookAt(look.add(mirror.position));mirror.updateMatrixWorld()
   matrix.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse)
-  // Render only the half-space above the mean sea surface.
+  // Use the sea plane as the reflected camera's oblique near plane.
+  // The reflected and direct views can then share their PBR programs.
+  plane.setComponents(0,1,0,0).applyMatrix4(mirror.matrixWorldInverse)
+  const p=mirror.projectionMatrix.elements,n=plane.normal
+  clip.set(n.x,n.y,n.z,plane.constant)
+  far.set((Math.sign(n.x)+p[8])/p[0],(Math.sign(n.y)+p[9])/p[5],-1,(1+p[10])/p[14])
+  clip.multiplyScalar(2/clip.dot(far))
+  p[2]=clip.x;p[6]=clip.y;p[10]=clip.z+1;p[14]=clip.w
+  mirror.projectionMatrixInverse.copy(mirror.projectionMatrix).invert()
   sea.visible=false
-  const prev=renderer.clippingPlanes
-  renderer.clippingPlanes=[plane]
+  craft.shell.visible=!trace
   renderer.setRenderTarget(target);renderer.render(scene,mirror)
-  renderer.clippingPlanes=prev;renderer.setRenderTarget(null);sea.visible=true
+  renderer.setRenderTarget(null);sea.visible=true;craft.shell.visible=true
+  if(trace){
+   const budget=compact?145000:qualityBudget(loadStep)
+   const scale=Math.min(.67,Math.sqrt(budget/(size.x*size.y)))
+   returnPass.setSize(Math.ceil(size.x*scale),Math.ceil(size.y*scale))
+   sea.material=rays
+   renderer.setRenderTarget(returnPass);renderer.render(sea,camera)
+   renderer.setRenderTarget(null);sea.material=mat
+   renderer.shadowMap.needsUpdate=true
+  }
  }
+ reflect.rays=rays
+ return reflect
 }
+const qualityBudget=step=>[510000,310000,224000,155000][step]

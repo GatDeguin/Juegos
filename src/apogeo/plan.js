@@ -7,6 +7,7 @@ const presets={
  difficulty:{guided:'Asistida',normal:'Normal',expert:'Experta'},
  station:sites.map(s=>s.zone+' · '+s.name),
  quality:{auto:'Automática',high:'Alta',eco:'Económica'},
+ rayTracing:{auto:'Automático',on:'Activado',off:'Desactivado'},
  hand:{right:'Derecha',left:'Izquierda'},
  color:{'#b32116':'Granate','#1363ad':'Azul','#d48a0c':'Ámbar','#159579':'Jade'}
 }
@@ -21,6 +22,7 @@ export const plan={
  music:level(old?.music,56),fx:level(old?.fx,84),
  mode:value(old?.mode,'mode','campaign'),station:value(old?.station,'station','0'),
  difficulty:value(old?.difficulty,'difficulty','normal'),quality:value(old?.quality,'quality','auto'),
+ rayTracing:value(old?.rayTracing,'rayTracing','auto'),
  stable:old?.stable??matchMedia('(prefers-reduced-motion: reduce)').matches,
  players:[0,1].map(i=>profile(old?.players?.[i],i))
 }
@@ -42,10 +44,11 @@ export function configure(dialog,close){
  dialog('plan','PROGRAMA EVA','Plan de vuelo',
  '<div class="plan">'+select('mode','Modalidad')+select('difficulty','Dificultad')+'</div>'+
  '<div id="location">'+select('station','Puesto')+'</div>'+card(0)+card(1)+
- '<div class="plan">'+select('quality','Calidad gráfica')+'<label class="calm"><input type="checkbox" id="stable"> Cámara estable</label></div>'+
+ '<div class="plan">'+select('quality','Calidad gráfica')+select('rayTracing','Trazado de rayos')+'</div>'+
+ '<label class="calm"><input type="checkbox" id="stable"> Cámara estable</label>'+
  mixer()+'<p id="rules"></p><div id="record"></div>',[['Guardar',save],['Cancelar',close]],close)
  listen()
- for(const id of ['mode','station','difficulty','quality'])get(id).value=plan[id]
+ for(const id of ['mode','station','difficulty','quality','rayTracing'])get(id).value=plan[id]
  for(const [i,p] of plan.players.entries())for(const id of ['hand','color','name'])get(id+i).value=p[id]
  get('stable').checked=plan.stable
  function refresh(){
@@ -63,7 +66,7 @@ export function configure(dialog,close){
  get('content').oninput=refresh
  refresh()
  function save(){
-  for(const id of ['mode','station','difficulty','quality'])plan[id]=get(id).value
+  for(const id of ['mode','station','difficulty','quality','rayTracing'])plan[id]=get(id).value
   plan.stable=get('stable').checked
   plan.music=Number(get('music').value);plan.fx=Number(get('fx').value)
   plan.players=plan.players.map((_,i)=>profile({name:get('name'+i).value,hand:get('hand'+i).value,color:get('color'+i).value},i))

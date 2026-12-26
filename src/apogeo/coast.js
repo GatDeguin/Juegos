@@ -6,45 +6,64 @@ import {clamp} from './game.js'
 import {noiseGLSL,ocean,buoyancy} from './ocean.js'
 import {recovery} from './recovery.js'
 
-function horizon(scene,uniforms){
- const material=new T.ShaderMaterial({side:T.BackSide,uniforms,depthWrite:false,depthTest:false,
-  vertexShader:`
-   varying vec3 dir;
-   void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}
-  `,fragmentShader:noiseGLSL+`
-   varying vec3 dir;
+// Share the same horizon between direct rays and the capsule windows.
+const marineSky=noiseGLSL+`
    uniform float time;
    uniform vec3 sun;
-   void main(){
-    vec3 d=normalize(dir);
+   vec3 seascape(vec3 d){
     float h=max(.0,d.y);
     float s=distance(d,sun);
     float halo=exp(-s*3.3);
     vec3 amber=vec3(1.,.404,.125);
-    vec3 mist=mix(vec3(.62,.54,.47),vec3(1.85,.78,.28),halo);
-    vec3 col=mix(mist,vec3(.058,.18,.385),1.-exp(-h*5.7));
+    vec3 mist=mix(vec3(.58,.532,.505),vec3(1.85,.78,.28),halo);
+    vec3 col=mix(mist,vec3(.04,.142,.328),1.-exp(-h*5.24));
     // Two turbulent layers of wind-sheared cloud.
     vec2 uv=d.xz/(h+.045);
     float w=fbm(uv*.59+time*.006);
-    float cloud=fbm(uv*.82+vec2(w*1.42,-time*.017));
-    float cover=smoothstep(.36,.76,cloud)*smoothstep(.0,.17,h);
-    vec3 vapor=mix(vec3(1.05,.68,.455),vec3(.165,.2,.315),smoothstep(.39,.67,cloud));
-    col=mix(col,vapor*(.61+.94*halo),cover);
-    col+=amber*(.57*halo+2.4*exp(-s*16.)+.041/(s+.01));
-    col+=vec3(16.,9.,3.5)*(1.-smoothstep(.026,.029,s));
+    vec2 advected=uv*.82+vec2(w*1.42,-time*.017);
+    float cloud=fbm(advected)+.106*(fbm(advected*8.)-.5);
+    float cover=smoothstep(.4,.746,cloud)*smoothstep(.0,.185,h);
+    vec3 vapor=mix(vec3(1.03,.59,.367),vec3(.13,.155,.248),smoothstep(.412,.69,cloud));
+    col=mix(col,vapor*(.67+.87*halo),cover);
+    col+=amber*(.49*halo+2.25*exp(-s*16.)+.03/(s+.01));
+    col+=vec3(13.,6.4,2.5)*(1.-smoothstep(.021,.023,s));
     float az=atan(d.x,-d.z);
     for(int i=0;i<3;i++){
      float k=float(i);
-     vec2 x=normalize(d.xz)*4.4+13.6*k;
-     float ridge=fbm(x)+.24*fbm(x*7.)+.032*noise2(x*119.);
-     float land=(ridge-.22)*(.29-.038*k)*smoothstep(.07+k*.12,1.18,abs(az+.4));
-     float fog=exp(-max(0.,h)*8.)*(.81-.22*k);
-     float fold=noise2(x*9.+d.y*vec2(36.,126.))*.63+.37*noise2(x*47.+d.y*vec2(206.,310.));
-     vec3 mountain=mix(vec3(.042,.063,.087)*(.73+.57*fold)+vec3(.023,.015,.01)*smoothstep(.5,.83,fold),mist*.73,fog*(.95+.08*fold));
+     vec2 x=normalize(d.xz)*(4.32-.18*k)+13.6*k;
+     float ridge=fbm(x)+.116*fbm(x*4.2)+.007*noise2(x*52.);
+     float land=(ridge-.159)*(.298-.045*k)*smoothstep(.07+k*.12,1.18,abs(az+.4));
+     float fog=exp(-h*6.42)*(.87-.22*k);
+     vec2 side=vec2(az*6.+4.7*k,h*6.);
+     float watershed=fbm(side*2.05);
+     float fold=fbm(side*vec2(4.,1.13)+1.48*watershed);
+     float rock=fbm(side*vec2(7.,4.)+.95*vec2(fold,watershed));
+     vec3 face=vec3(.026,.045,.062)*(.46+.98*rock)+vec3(.091,.061,.038)*smoothstep(.39,.79,fold);
+     vec3 mountain=mix(face,mist*.79,fog*(.98+.032*fold));
      col=mix(col,mountain,(1.-smoothstep(land-.001,land+.001,d.y))*smoothstep(.001,.007,land));
     }
-    gl_FragColor=vec4(mix(vec3(.47,.44,.405),col,smoothstep(-.001,.002,d.y)),1.);
-   }`})
+    return mix(vec3(.47,.44,.405),col,smoothstep(-.001,.002,d.y));
+   }`
+function horizon(scene,uniforms,glass){
+ const material=new T.ShaderMaterial({side:T.BackSide,uniforms,depthWrite:false,depthTest:false,
+  vertexShader:`
+   varying vec3 dir;
+   void main(){dir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);}
+  `,fragmentShader:marineSky+`
+   varying vec3 dir;
+   void main(){gl_FragColor=vec4(seascape(normalize(dir)),1.);}`})
+ glass.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,uniforms)
+  shader.fragmentShader=marineSky+'\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+    vec3 V=normalize(vViewPosition);
+    vec3 reflectedView=inverseTransformDirection(reflect(-V,normal),viewMatrix);
+    float edge=pow(1.-clamp(dot(normal,V),0.,1.),4.);
+    vec3 horizon=seascape(reflectedView);
+    vec3 blue=vec3(.035,.158,.257);
+    outgoingLight=.23*outgoingLight+mix(blue,vec3(.91),edge)*horizon;
+    #include <opaque_fragment>`)
+ }
+ glass.customProgramCacheKey=()=>'seascape'
  const dome=new T.Mesh(new T.SphereGeometry(100,48,26),material)
  dome.frustumCulled=false;dome.renderOrder=-1000;scene.add(dome)
 }
@@ -77,7 +96,22 @@ function shore(scene,time,compact){
    c.fillRect(256*sample(),256*sample(),1+2*sample(),1+sample())
   }
  })
- const rock=metal(0xc9c6bd,.016,.82,{map:mineral,bumpMap:mineral,bumpScale:.0016,vertexColors:true})
+ const rock=metal(0xc9c6bd,.016,.82,{map:mineral,bumpMap:mineral,bumpScale:.00085,vertexColors:true})
+ rock.onBeforeCompile=shader=>{
+  shader.uniforms.tide=time
+  shader.vertexShader='varying vec3 beachPoint;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   beachPoint=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
+   #include <project_vertex>`)
+  shader.fragmentShader='varying vec3 beachPoint;uniform float tide;\n'+noiseGLSL+'\n'+shader.fragmentShader
+   .replace('#include <map_fragment>',`
+    #include <map_fragment>
+    float edge=.066+.028*sin(tide*1.52+beachPoint.x*2.1)+.128*fbm(beachPoint.xz*8.);
+    float wet=1.-smoothstep(edge-.014,edge+.058,beachPoint.y);
+    float vein=fbm(beachPoint.xy*14.+beachPoint.z*vec2(7.,19.));
+    diffuseColor.rgb*=mix(.61,1.25,vein)*(1.-.54*wet);
+   `)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.23,wet);')
+ }
  function beach(x){return 7.62-Math.min(2.95,.356*x*x)+.44*Math.sin(x*1.24)+.22*Math.sin(x*2.77)}
  const field=new ImprovedNoise()
  function height(x,z){
@@ -100,11 +134,11 @@ function shore(scene,time,compact){
  terrain.computeVertexNormals();add(scene,terrain,sand)
  const plants=surface(192,256,(c,w,h)=>{
   for(let i=0;i<19;i++){
-   const x=w*(.4+rand()*.2),lean=(rand()-.5)*150,y=10+rand()*128
+   const x=w*(.4+rand()*.2),lean=(rand()-.51)*194,y=8+rand()*162
    const grad=c.createLinearGradient(0,y,0,h)
    grad.addColorStop(0,i%3===0?'#ecd07b':'#b8b567');grad.addColorStop(.7,'#7f8136');grad.addColorStop(1,'#312b13')
    c.fillStyle=grad;c.beginPath();c.moveTo(x,h)
-   const bend=Math.sin(8*i)*24
+   const bend=Math.sin(8*i)*47
    c.bezierCurveTo(x+bend,161,x+lean*.59,y-13,x+lean,y)
    c.bezierCurveTo(x+lean*.59+3,y-11,x+bend+5,161,x+2+rand()*3,h);c.fill()
    if(i%6===0){
@@ -146,14 +180,14 @@ function shore(scene,time,compact){
  const item=new T.Object3D()
  for(const sign of [-1,1]){
   for(let i=0;i<count/2;i++){
-   const x=sign*(1.55+rand()**2*11),z=beach(x)+.74+rand()**1.56*4.2
+   const x=sign*(1.55+rand()**2*11),z=beach(x)+.67+rand()**1.56*4.2
    item.position.set(x,height(x,z)-.064,z)
-   const size=(.38+rand()*.75)*(.77+.23*Math.sin(x*4.5+z*3))
-   item.scale.set(size*(.81+.28*Math.cos(x)),size*(.9+.25*Math.cos(z*8)),size)
-   item.rotation.set(.25*(rand()-.5),rand()*6.28,.31*(rand()-.5))
+   const size=(.27+rand()*.83)*(.77+.27*Math.sin(x*4.5+z*3))
+   item.scale.set(size*(1.42+.38*Math.cos(x)),size*(.8+.27*Math.cos(z*8)),size)
+   item.rotation.set(.45*(rand()-.5),rand()*6.28,.68*(rand()-.65))
    const id=i+(sign>0?count/2:0)
    item.updateMatrix();blades.setMatrixAt(id,item.matrix)
-   blades.setColorAt(id,new T.Color().setHSL(.115+rand()*.14,.32,.47+rand()*.45))
+   blades.setColorAt(id,new T.Color().setHSL(.138+rand()*.14,.34,.28+rand()*.53))
   }
   for(let i=0;i<92;i++){
    const x=sign*(1.64+rand()**1.6*11),z=beach(x)+rand()*1.81-.32
@@ -181,10 +215,13 @@ export function createCoast(renderer,compact,environment){
  bounce.position.set(6,5,7)
  scene.add(key,bounce,new T.HemisphereLight(0xc5d9f4,0x619099,1.04))
  scene.environment=environment;scene.environmentIntensity=.54
- horizon(scene,uniforms);shore(scene,time,compact)
- const reflect=ocean(renderer,scene,camera,uniforms,compact)
+ horizon(scene,uniforms,craft.glass);shore(scene,time,compact)
+ const reflect=ocean(renderer,scene,camera,uniforms,compact,craft)
  let yaw=0
  return {
+  prepare(finish,trace,render){
+   return finish.prepare(scene,camera,null,render,trace?[reflect.rays]:[])
+  },
   update(t,dt,orbit,aspect){
    time.value=t;float(t,dt);craft.update(t,dt)
    yaw=orbit.yaw
@@ -197,10 +234,10 @@ export function createCoast(renderer,compact,environment){
    camera.lookAt(0,1.29,0)
    camera.updateMatrixWorld()
   },
-  render(finish){
-   renderer.shadowMap.needsUpdate=true
-   reflect(yaw)
-   finish(scene,camera,sun,.89,.94)
+  render(finish,trace,loadStep){
+   renderer.shadowMap.needsUpdate=!trace
+   reflect(yaw,trace,loadStep)
+   finish(scene,camera,sun,.59,.94,null,.63)
   }
  }
 }

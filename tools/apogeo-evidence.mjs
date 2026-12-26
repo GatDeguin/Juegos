@@ -91,9 +91,15 @@ try{
  await p.getByRole('heading',{name:'Estación operativa'}).waitFor()
  await shot('final')
  await click('#options button:first-child')
- for(let i of [2,3,1,0,4]){
+ const hasEclipse=await p.locator('#scenes button').count()===6
+ for(let i of [2,3,1,0,4,...hasEclipse?[5]:[]]){
   await click('#scenes button:nth-child('+(i+1)+')')
+  await p.locator('#world[aria-busy]').waitFor({state:'detached'})
   await wait(2400);await shot('paseo'+i)
+ }
+ if(hasEclipse){
+  await click('#hideUI');await wait(1800);await shot('eclipse')
+  await p.keyboard.press('KeyH')
  }
  await click('#homeBtn')
  assert.deepEqual(errors,[])

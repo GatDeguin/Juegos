@@ -86,7 +86,10 @@ export class Webcam{
       this.cx=mix(this.cx,g.x,.24);this.cy=mix(this.cy,g.y,.24);this.neutral=mix(this.neutral,g.roll,.24)
       if(now-this.pinchAt>480){
        this.detected=true;this.block=true
-       onCalibrated()
+       // Don't queue a camera frame behind shader compilation. Require
+       // a new open hand when control passes to the first playable view.
+       busy=true;this.seen=0
+       Promise.resolve(onCalibrated()).then(()=>{if(alive())busy=false},fail)
       }
      }
      return
@@ -100,7 +103,7 @@ export class Webcam{
    const next=async now=>{
     if(!alive())return
     this.loop=requestAnimationFrame(next)
-    if(document.hidden||busy||!this.ready||video.readyState<2||now-last<32||lastFrame===video.currentTime)return
+    if(document.hidden||this.suspended||busy||!this.ready||video.readyState<2||now-last<32||lastFrame===video.currentTime)return
     lastFrame=video.currentTime;last=now;busy=true
     try{
      const frame=await createImageBitmap(video)

@@ -27,40 +27,38 @@ function photovoltaics(source){
     float x=vSheet.x, y=vSheet.y;
     float segment=floor(y)+vSheet.z;
     float flex=sin(segment*1.73)+.52*sin(segment*.57);
-    float bus=max(trace(x*5.,.016),trace(y*.5,.022));
-    float rim=trace(x,.028);
+    float cell=sin(floor(x*5.)*7.41+segment*13.57);
+    float bus=max(trace(x*5.,.019),trace(y*.5,.026));
+    float rim=trace(x,.037);
     float leads=max(trace(x*40.,.043),trace(y*6.,.048));
-    float copper=max(rim,bus*.76);
-    vec3 glass=vec3(.035,.042,.076)*(.95+.115*flex);
+    float copper=max(rim,bus*.79);
+    vec3 glass=vec3(.035,.042,.076)*(.95+.097*flex+.075*cell);
     vec3 cells=mix(glass,diffuseColor.rgb,.42)+leads*vec3(.043,.048,.061);
-    diffuseColor.rgb=mix(cells,vec3(.44,.253,.092),copper);
+    diffuseColor.rgb=mix(cells,vec3(.59,.325,.109),copper);
    `)
    .replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
-    roughnessFactor=mix(.275+.046*flex,.54,copper);
+    roughnessFactor=mix(.261+.042*flex+.036*cell,.515,copper);
    `)
    .replace('#include <normal_fragment_maps>',`
     #include <normal_fragment_maps>
     // The flexible blankets change slope slightly at each folding seam.
     vec3 along=normalize(cross(normal,mat3(viewMatrix)*vec3(1.,0.,0.)));
-    float tilt=.028*flex+.012*sin(y*3.14159265)+.034*sin(y*.35+vSheet.z);
+    float tilt=.012*flex+.006*sin(y*3.14159265)+.026*sin(y*.35+vSheet.z);
     vec3 across=normalize(cross(along,normal));
-    normal=normalize(normal+along*tilt+across*(.018*sin(6.28*x+y*.27)+.016*cos(segment)));
+    normal=normalize(normal+along*tilt+across*(.012*sin(6.28*x+y*.27)+.01*cos(segment)+.003*cell));
    `)
    .replace('#include <opaque_fragment>',`
-    // Broad glints in the cover glass. Use the reflected view vector so
-    // the highlight travels across the folds as the observer moves.
-    vec3 eye=normalize(vViewPosition);
-    vec3 reflected=reflect(-eye,normal);
-    vec3 worldRay=inverseTransformDirection(reflected,viewMatrix);
-    float skyBand=worldRay.y-.62+.12*worldRay.x;
-    float coat=exp(-skyBand*skyBand*88.);
-    vec3 glint=vec3(.016,.039,.077)*coat*envMapIntensity;
+    // Warm transmission through the copper buses on the unlit side.
     #if NUM_DIR_LIGHTS > 0
-     float spot=pow(max(0.,dot(reflected,directionalLights[0].direction)),13.);
-     glint+=vec3(.079,.056,.029)*directionalLights[0].color*spot;
+     vec3 key=directionalLights[0].direction;
+     float back=max(0.,-dot(normal,key));
+     float separation=length(normalize(vViewPosition)+key);
+     float glint=exp(-separation*3.44);
+     float warm=(.085+back)*(.232+1.83*glint);
+     outgoingLight+=vec3(.173,.072,.018)*(.015+.43*copper+.026*leads+.18*rim)*warm*directionalLights[0].color*(.84+.16*flex);
     #endif
-    outgoingLight+=glint*(1.-.85*copper);
+    outgoingLight+=copper*vec3(.037,.024,.019);
     #include <opaque_fragment>
    `)
  }
@@ -77,6 +75,15 @@ export function fitArrays(iss){
   if(box && box.max.z-box.min.z>30)wings.push(mesh)
  })
  let front,back
+ // Set the two rotary joints before batching. The full wings, booms
+ // and secondary mirrors must all see the same deployed attitude.
+ const pivots=new Set()
+ for(const wing of wings){
+  let p=wing.parent
+  while(p&&Math.abs(p.rotation.x-Math.PI/3)>.001)p=p.parent
+  if(p)pivots.add(p)
+ }
+ for(const p of pivots)p.rotation.x=Math.PI*.5+(p.position.x<0?.30:.405)
  for(const [i,wing] of wings.entries()){
   const support=wing.parent.children.find(o=>o.material?.name==='ISS_02_dull')
   if(!support)continue

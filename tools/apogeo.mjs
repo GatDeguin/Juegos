@@ -18,8 +18,10 @@ export function buildApogeo({pack=true}={}){
   const worker=read('docs/vision/tasks.js')+'\n'+read(dir+'tracking.js')
   const vision={worker, js:b64('docs/vision/wasm/vision_wasm_internal.js',true),
     wasm:b64('docs/vision/wasm/vision_wasm_internal.wasm',true), hand:b64('docs/models/hand.task',true)}
-  const script=buildSync({entryPoints:[dir+'main.js'],bundle:true,write:false,minify:true,legalComments:'inline',target:'es2022',format:'iife'}).outputFiles[0].text
-  const data=JSON.stringify({assets,vision}).replaceAll('<','\\u003c')
+  const bundle=file=>buildSync({entryPoints:[dir+file],bundle:true,write:false,minify:true,legalComments:'inline',target:'es2022',format:'iife'}).outputFiles[0].text
+  const script=bundle('main.js')
+  const partition=bundle('partitionWorker.js')
+  const data=JSON.stringify({assets,vision,partition}).replaceAll('<','\\u003c')
   const html=read(dir+'index.html')
     .replace('@font@',()=>b64('docs/archivo-latin-standard-normal.woff2'))
     .replace('@css@',()=>read(dir+'style.css'))

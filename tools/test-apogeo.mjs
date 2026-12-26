@@ -30,9 +30,10 @@ try{
   if(m.type()==='error'||/GL_INVALID|Shader Error|FRAMEBUFFER_INCOMPLETE/.test(m.text()))errors.push(m.text().slice(0,500))
   if(m.type()==='error'||m.type()==='warning')console.log(m.text().slice(0,500))
  })
- page.setDefaultTimeout(18000)
+ page.setDefaultTimeout(38000)
  await page.goto(pathToFileURL('Apogeo.html').href)
  const wait=ms=>page.waitForTimeout(ms)
+ const settled=()=>page.locator('#world[aria-busy]').waitFor({state:'detached'})
  const click=s=>page.locator(s).click()
  const until=async text=>page.waitForFunction(s=>document.querySelector('#task').textContent.includes(s),text)
  const title=async()=>page.locator('#task').textContent()
@@ -45,6 +46,14 @@ try{
  await click('#options button:first-child')
  await until('Avanzá')
  await shot('arrival')
+ const rt=page.locator('#ray')
+ const rayCheck=async active=>{await settled();assert.equal(await rt.getAttribute('aria-pressed'),String(active))}
+ const canTrace=await rt.isVisible()
+ if(canTrace){
+  const active=await rt.getAttribute('aria-pressed')==='true'
+  await page.keyboard.press('KeyT');await rayCheck(!active)
+  await click('#ray');await rayCheck(active)
+ }
  await page.keyboard.press('Escape');await shot('pause')
  await click('#options button:first-child')
  const aim=async()=>{
@@ -83,6 +92,7 @@ try{
  await click('#options button:first-child');await wait(1900)
  for(let i=0;i<5;i++){
   await click('#scenes button:nth-child('+(i+1)+')')
+  await settled()
   await wait(2300)
   if(i===4)await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
   await shot('tour'+i)
@@ -93,6 +103,15 @@ try{
  await page.mouse.wheel(0,-310);await wait(540);await shot('shore-zoom')
  await page.keyboard.press('Digit3');await wait(500)
  assert.equal(await page.locator('#scenes .active').textContent(),'Aurora')
+ await page.keyboard.press('Digit6');await settled();await wait(1100)
+ assert.equal(await page.locator('#scenes .active').textContent(),'Eclipse')
+ await shot('tour5')
+ if(canTrace){
+  const active=await rt.getAttribute('aria-pressed')==='true'
+  await click('#ray');await rayCheck(!active);await wait(1500);await shot('tour5-toggle')
+  await page.keyboard.press('KeyT');await rayCheck(active)
+ }
+ await page.mouse.wheel(0,-210);await wait(490);await shot('eclipse-zoom')
  await page.keyboard.press('Digit5');await wait(440)
  assert.equal(await page.locator('#scenes .active').textContent(),'Amerizaje')
  await click('#hideUI');await wait(200);await page.mouse.click(300,200)
@@ -100,6 +119,9 @@ try{
  await wait(500);await shot('mobile-shore')
  const lastTab=await page.locator('#scenes button:last-child').boundingBox()
  assert.ok(lastTab&&lastTab.x+lastTab.width<=390&&lastTab.y+lastTab.height<=844)
+ await click('#scenes button:last-child');await wait(560)
+ assert.equal(await page.locator('#scenes .active').textContent(),'Eclipse')
+ await shot('mobile-eclipse')
  await click('#homeBtn')
  await click('#startManual');await until('Avanzá')
  await shot('mobile-game')

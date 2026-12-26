@@ -27,6 +27,7 @@
 <symbol id="iss" viewBox="0 0 40 30"><path d="M1 15h38M20 7v17m-3-14h6v10h-6zM12 14V3H8v11m0 2v11h4V16M4 14V3H1v11m0 2v11h3V16m24-2V3h4v11m0 2v11h-4V16m8-2V3h3v11m0 2v11h-3V16"/></symbol>
 </svg>
 <main id="world"></main>
+<div id="viewLoad" role="status"><span id="viewLabel"></span><div class="orbitalLoad" aria-hidden="true"></div></div>
 <div id="home">
  <img id="cover" alt="" src="data:image/png;base64,@cover@">
  <div class="shade"></div>
@@ -70,7 +71,7 @@
  <div class="eyebrow"><i></i><span id="tourName">PASEO ORBITAL</span></div>
  <div class="tourbar">
   <small id="tourHelp"></small>
-  <div id="scenes"><button>Día</button><button>Noche</button><button>Aurora</button><button>Amanecer</button><button>Amerizaje</button></div>
+  <div id="scenes"><button>Día</button><button>Noche</button><button>Aurora</button><button>Amanecer</button><button>Amerizaje</button><button>Eclipse</button></div>
   <div class="tools"><button id="tourCam">Webcam</button><button id="hideUI">Ocultar visor</button><button id="homeBtn">Volver</button></div>
  </div>
 </div>
@@ -79,6 +80,7 @@
  <button class="circle" id="clip" aria-label="Grabar o guardar clip" title="Grabar o guardar clip (R)" aria-pressed="false"><svg><use href="#camera"/></svg></button>
 </div>
 <div id="tools">
+ <button id="ray" class="circle" title="Trazado de rayos (T)" aria-label="Trazado de rayos" aria-pressed="false" hidden>RT</button>
  <button id="audio" class="circle" title="Sonido (M)" aria-label="Sonido"><svg><use href="#sound"/></svg></button>
  <button id="expand" class="circle" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg><use href="#full"/></svg></button>
  <button id="suspend" class="circle" title="Pausa (Esc)" aria-label="Pausa" hidden><svg><use href="#pause"/></svg></button>

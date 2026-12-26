@@ -4,6 +4,8 @@ import {makeBay,v,batch,surface} from './hardware.js'
 import {suit} from './gloves.js'
 import {createSky} from './sky.js'
 import {optics} from './optics.js'
+import {raytracing} from './raytracing.js'
+import {exterior} from './explorer.js'
 import {finishSurface} from './finishes.js'
 import {fitArrays} from './arrays.js'
 import {createCoast} from './coast.js'
@@ -42,7 +44,9 @@ const environments=[
  {day:1,aurora:0,dawn:0,course:-.064,angle:-.17},
  {day:0,aurora:0,dawn:0,course:.029,angle:.17},
  {day:0,aurora:1,dawn:0,course:.056,angle:-.36},
- {day:0,aurora:0,dawn:1,course:.081,angle:.04}
+ {day:0,aurora:0,dawn:1,course:.081,angle:.04},
+ null,
+ {day:0,aurora:.03,dawn:.18,course:.061,angle:.02}
 ]
 function environment(renderer,scene){
  const t=surface(512,256,(c,w,h)=>{
@@ -61,19 +65,40 @@ function lighting(scene){
  Object.assign(sun.shadow.camera,{left:-42,right:42,top:36,bottom:-36,near:1,far:160})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.bias=-.00013;sun.shadow.normalBias=.015
- const rim=new T.DirectionalLight(0x91c9ff,1.75);rim.position.set(15,6,-20)
+ const rim=new T.DirectionalLight(0x91c9ff,1.75)
  const hemi=new T.HemisphereLight(0xbcd9ff,0x779fee,1.12)
- scene.add(sun,rim,hemi)
- return env=>{
-   sun.position.set(-44,53,27-env.dawn*60)
-   sun.intensity=1.34+3.32*env.day+2.93*env.dawn
-   sun.color.setRGB(1,.94-.27*env.dawn,.81-.39*env.dawn)
-   rim.intensity=1.32+.34*env.day+.82*env.aurora
-   rim.color.setRGB(.29,.58+.36*env.aurora,1-.18*env.aurora)
-   hemi.intensity=.44+env.day*.39
-   hemi.groundColor.setRGB(.16+.25*env.dawn,.27+.18*env.aurora,.64-.48*env.dawn)
-   scene.environmentIntensity=.32+env.day*.4
+ scene.add(sun,rim,hemi,sun.target)
+ const stationLight=v(-.77,.68,.51).normalize()
+ let close=false
+ function illuminate(env,solarDir,portrait){
+   const {day,dawn,aurora}=env,light=day+dawn
+   sun.position.copy(stationLight).lerp(solarDir,light).normalize().multiplyScalar(86)
+   sun.intensity=1.85+5.25*day+6.8*dawn
+   sun.color.setRGB(.68+.32*light,.79+.12*day-.34*dawn,1.-.26*day-.86*dawn)
+   rim.position.set(-.56+.91*aurora,.34-.37*dawn,.96-light*.28-1.78*aurora)
+   rim.intensity=1.08+.84*day+1.18*aurora-.38*dawn
+   rim.color.setRGB(.29+.13*day,.54+.57*aurora,1.-.36*aurora)
+   hemi.intensity=.45+day*.58-.071*aurora-.117*dawn
+   hemi.groundColor.setRGB(.14+.18*dawn,.28+.32*aurora,.79-.36*dawn)
+   scene.environmentIntensity=.271+day*.38-.057*aurora-.067*dawn
+   if(close!==!!portrait){
+    close=!!portrait
+    const x=close?1.65:42,y=close?1.65:36
+    Object.assign(sun.shadow.camera,{left:-x,right:x,top:y,bottom:-y})
+    sun.shadow.normalBias=close?.0011:.015
+    sun.shadow.bias=close?-.000009:-.00013
+    sun.shadow.camera.updateProjectionMatrix()
+   }
+   if(portrait){
+    sun.target.position.copy(portrait.position)
+    sun.position.copy(solarDir).multiplyScalar(86).add(sun.target.position)
+    sun.intensity=8.1;sun.color.setRGB(1,.715,.392)
+    rim.position.set(-.97,.39,-.26)
+    rim.color.setRGB(.38,.63,1.);rim.intensity=1.95
+    hemi.intensity=.32
+   }else sun.target.position.set(0,0,0)
  }
+ return {illuminate,sun}
 }
 export async function createScene(root,onLost){
  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false})
@@ -86,38 +111,77 @@ export async function createScene(root,onLost){
  scene.add(cam)
  const compact=renderer.capabilities.maxTextureSize<8192||navigator.deviceMemory<=4||matchMedia("(pointer: coarse)").matches
  const [landMap,cloudMap,cityMap,skyMap,moonMap,lightsMap,iss]=await Promise.all(['dia','nubes','noche','cielo','luna','luces'].map(n=>texture(n,compact)).concat(station()))
- const finish=optics(renderer,compact),solarDir=v()
+ const finish=optics(renderer,compact),solarDir=v(),sunAxis=v(),up=v(0,1,0)
  const sky=createSky({landMap,cloudMap,cityMap,skyMap,moonMap,lightsMap},compact)
  scene.add(sky.mesh,iss)
  environment(renderer,scene)
- const illuminate=lighting(scene)
+ await new Promise(resolve=>setTimeout(resolve,0))
+ const lights=lighting(scene)
  const bays=sites.map((s,i)=>makeBay(scene,i))
  const hands=suit(cam)
+ const rays=raytracing(renderer,scene,cam,sky,iss,bays,lights,compact)
  const ray=new T.Raycaster(),plane=new T.Plane(),at=v()
  const env={...environments[0]}
- let prevLight=-10,prevIndex=-1,ratio=1,moving=0,quality='auto',side=1,band=0xb32116
+ const prevLight=v(1e3,0,0)
+ let prevIndex=-1,ratio=1,moving=0,quality='auto',side=1,band=0xb32116
+ let portrait,portraitView=false,loadStep=0,samples=0,elapsedSample=0,headroom=0
+ function project(){
+  const half=portraitView?Math.max(.125,.152/cam.aspect):Math.max(.55,.572/cam.aspect)
+  cam.fov=T.MathUtils.radToDeg(2*Math.atan(half))
+  cam.updateProjectionMatrix()
+ }
  const resize=()=>{
   cam.aspect=innerWidth/innerHeight
-  cam.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(.55,.572/cam.aspect)))
-  cam.updateProjectionMatrix()
+  project()
   const budget=quality==='eco'?940000:quality==='high'?5200000:3500000
-  ratio=Math.min(devicePixelRatio*(quality==='high'?1.3:1),2,Math.sqrt(budget/(innerWidth*innerHeight)))
+  const load=loadStep<2?1:loadStep===2?.86:.73
+  ratio=Math.min(devicePixelRatio*(quality==='high'?1.3:1),2,Math.sqrt(budget/(innerWidth*innerHeight)))*load
   renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight,false)
  }
  window.addEventListener('resize',resize);resize()
- const orbit={yaw:-.48,pitch:.23,radius:91,view:2,idle:true}
+ const orbit={yaw:-.48,pitch:.23,radius:103,view:2,idle:true}
  orbit.shore={yaw:0,pitch:0,radius:91}
+ orbit.portrait={yaw:0,pitch:0,radius:91}
  let coast,atSea=false
  const look={yaw:0,pitch:0}
  let calm=matchMedia('(prefers-reduced-motion: reduce)').matches
  function configure(opt){
   calm=opt.stable;side=opt.hand==='left'?-1:1;band=opt.color
-  if(quality!==opt.quality){quality=opt.quality;resize()}
+  rays.configure(opt.rayTracing,opt.quality)
+  if(quality!==opt.quality||loadStep){
+   loadStep=0;samples=0;elapsedSample=0;headroom=0;quality=opt.quality;resize()
+  }
  }
- let elapsed=0
+ // Stabilise input latency on slower GPUs. Ignore backgrounding and
+ // first-frame compilation, lower only the secondary rays first and
+ // require sustained headroom before increasing resolution again.
+ function adapt(dt){
+  if(quality!=='auto'||dt<=0||dt>.25)return
+  samples++;elapsedSample+=dt
+  if(elapsedSample<2)return
+  const mean=elapsedSample/samples,prev=loadStep
+  samples=0;elapsedSample=0
+  if(mean>.0225){
+   loadStep=Math.min(3,loadStep+1);headroom=0
+  }else if(mean<.0176&&loadStep){
+   if(++headroom>=4){loadStep--;headroom=0}
+  }else headroom=0
+  if(prev!==loadStep&&(prev>=2||loadStep>=2))resize()
+ }
+ let elapsed=0,attitude=0,orbiting=false
  function update(dt,q,input,free){
+  adapt(dt)
   elapsed+=dt
   const t=elapsed,idx=free?orbit.view:q.index,bay=bays[idx]
+  if((idx===5)!==portraitView){
+   portraitView=idx===5
+   if(!portrait){
+    portrait=exterior()
+    scene.add(portrait);rays.register(portrait)
+   }
+   portrait.visible=portraitView
+   project()
+  }
   atSea=idx===4
   if(atSea){
    coast??=createCoast(renderer,compact,scene.environment)
@@ -125,17 +189,26 @@ export async function createScene(root,onLost){
    prevIndex=-1
    return
   }
-  if(idx!==prevIndex)prevLight=-10
-  const target=environments[idx],jump=prevIndex===-1
+  if(idx!==prevIndex)prevLight.x=1e3
+  const target=environments[idx],jump=prevIndex===-1||portraitView||prevIndex===5
   prevIndex=idx
   for(const k in env)env[k]=mix(env[k],target[k],jump?1:1-Math.exp(-dt*1.64))
-  illuminate(env)
-  if(Math.abs(env.dawn-prevLight)>.03){renderer.shadowMap.needsUpdate=true;prevLight=env.dawn}
   for(const z of bays){
    z.g.visible=!free&&z===bay
    z.light.visible=!free&&z===bay
   }
-  if(free){
+  if(portraitView){
+   const {yaw,pitch,radius}=orbit.portrait
+   const sway=calm?0:t*.17
+   const d=3.68*(radius/91)**1.72
+   const height=2*d/cam.projectionMatrix.elements[5]
+   portrait.position.set(0,9+.025*Math.sin(sway*1.6),46)
+   portrait.rotation.set(-.083+.033*Math.sin(sway),-.19+.093*Math.sin(sway*.71),-.164+.058*Math.sin(sway*.84),'YXZ')
+   portrait.updateMatrixWorld(true)
+   cam.rotation.set(.043+pitch,Math.PI+yaw,-.18,'YXZ')
+   const lift=.085+.093*smooth(clamp((radius-100)/70))
+   cam.position.set(-Math.min(.28,height*.16*cam.aspect),-lift*height,d).applyQuaternion(cam.quaternion).add(portrait.position)
+  }else if(free){
    if(orbit.idle&&!calm)orbit.yaw+=dt*.023
    const {yaw,pitch,radius}=orbit
    const c=Math.cos(pitch)
@@ -147,15 +220,15 @@ export async function createScene(root,onLost){
    bay.update(q)
    const flight=q.phase==='flight'
    const u=flight?smooth(q.travel):1
-   const start=[[-38,21,69],[-30,11,34],[0,10,42],[30,14,34]][idx]
-   const end=bay.g.localToWorld(v(0,.135,1.36))
+   const start=[[-34,21,88],[-30,11,34],[0,10,42],[30,14,34]][idx]
+   const end=bay.g.localToWorld(v(.102*side,.135,1.36))
    const p=v(...start).lerp(end,u)
    p.y+=Math.sin(u*Math.PI)*(idx===0?2:3.5)
    p.z+=Math.sin(u*Math.PI)*(idx===0?2.4:4.8)
    // Sweep around the bay on the tether, approaching its working side.
    const delta=p.clone().sub(center)
    const startAz=Math.atan2(start[0]-center.x,start[2]-center.z)
-   const az=mix(startAz,s.yaw,smooth(clamp((u-.12)/.83)))
+   const az=mix(startAz,s.yaw+.077*side,smooth(clamp((u-.12)/.83)))
    const range=Math.hypot(delta.x,delta.z)
    const radius=mix(range,Math.max(range,Math.hypot(end.x-center.x,end.z-center.z)+(1-u)*7),smooth(u))
    p.x=center.x+Math.sin(az)*radius
@@ -169,9 +242,16 @@ export async function createScene(root,onLost){
    cam.rotateY(look.yaw);cam.rotateX(look.pitch)
    if(!calm)cam.rotateZ((1-u)*(-.176+.016*Math.sin(t*.6))+Math.sin(t*.48)*.008)
   }
-  const attitude=free?0:q.site.yaw*smooth(clamp((smooth(q.travel)-.14)/.82))
-  sky.update(t,{...env,attitude})
-  solarDir.set(-.57+.21*env.dawn,.37-.355*env.dawn,-1).normalize().applyAxisAngle(v(0,1,0),attitude)
+  orbiting=free
+  attitude=portraitView?Math.PI:free?0:q.site.yaw*smooth(clamp((smooth(q.travel)-.14)/.82))
+  sunAxis.set(.578-.39*env.dawn,.126-.109*env.dawn,-.814-.168*env.dawn).normalize()
+  if(portraitView)sunAxis.set(-.105,.108,-.989).normalize()
+  sky.update(t,{...env,attitude,sunAxis,totality:+portraitView})
+  solarDir.copy(sunAxis).applyAxisAngle(up,attitude)
+  lights.illuminate(env,solarDir,portraitView?portrait:null)
+  if(prevLight.distanceToSquared(lights.sun.position)>1.7||portraitView&&!calm){
+   renderer.shadowMap.needsUpdate=true;prevLight.copy(lights.sun.position)
+  }
   cam.updateMatrixWorld(true)
   cam.children.forEach(o=>o.visible=!free)
   const work=!free&&q.phase==='work'&&!input.looking
@@ -189,7 +269,11 @@ export async function createScene(root,onLost){
    if(idx===2){point=q.cableEnd||point;z=.116+.068*(1-q.fraction)}
    aim=bay.g.localToWorld(v(...point,z)).project(cam)
   }
-  hands(t,moving,input,cam.aspect,Math.tan(T.MathUtils.degToRad(cam.fov*.5)),{aim,side,band,calm,weld,grip:tool,on:weld&&q.working,air:q.air})
+  const gripPoint=bay.g.localToWorld(v(-side*.79,-.067,-.038)).project(cam)
+  const edge=Math.max(Math.abs(gripPoint.x),Math.abs(gripPoint.y))
+  const brace=cam.aspect>.87&&gripPoint.z<1?smooth(clamp((q.travel-.86)/.14))*smooth(clamp((1.5-edge)/.39)):0
+  hands(t,moving,input,cam.aspect,Math.tan(T.MathUtils.degToRad(cam.fov*.5)),
+   {aim,side,band,calm,weld,grip:tool,on:weld&&q.working,air:q.air,gripPoint,brace})
   const x=(projected.x+1)*.5*innerWidth,y=(1-projected.y)*.5*innerHeight
   const dist=cam.position.distanceTo(world)
   const dx=x-(input.x+1)*innerWidth*.5,dy=y-(1-input.y)*innerHeight*.5
@@ -201,8 +285,26 @@ export async function createScene(root,onLost){
   return {x,y,dist,near,p:[local.x,local.y]}
  }
  function render(){
-  if(atSea)coast.render(finish)
-  else finish(scene,cam,solarDir,env.day*.45+env.dawn,1.03)
+  if(atSea)coast.render(finish,rays.active,loadStep)
+  else{
+   if(rays.active){
+    cam.updateMatrixWorld(true)
+    if(!orbiting)bays[prevIndex].g.updateMatrixWorld(true)
+    rays.update(env,attitude,prevIndex,orbiting,portraitView?portrait:null,loadStep)
+   }
+   finish(scene,cam,solarDir,portraitView?0:env.day*1.55+env.dawn*1.68,1.03,rays.active?rays:null,env.dawn,portraitView)
+  }
  }
- return {update,render,orbit,look,resize,configure,canvas,stats:renderer.info.render}
+ const warmed=new Set()
+ const view=q=>q?'work':orbit.view===4?'coast':orbit.view===5?'portrait':'orbit'
+ const needs=q=>!warmed.has(view(q)+Number(rays.active))
+ async function prepare(q,input={x:0,y:0,down:false}){
+  const key=view(q),active=rays.active
+  update(0,q,input,!q)
+  if(atSea)await coast.prepare(finish,active,render)
+  else await finish.prepare(scene,cam,active?rays:null,render)
+  warmed.add(key+'0')
+  if(active)warmed.add(key+'1')
+ }
+ return {update,render,orbit,look,resize,configure,needs,prepare,canvas,rays,stats:renderer.info.render}
 }

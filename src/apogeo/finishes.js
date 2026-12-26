@@ -42,7 +42,7 @@ export function finishSurface(m,kind='metal'){
   m.normalMap=maps.normal;m.normalScale.setScalar(woven?.55:kind==='panel'?.14:.35)
   m.roughnessMap=m.aoMap=maps.orm
  }
- const transmission=kind==='leaf'?'vec3(.38,.27,.042)':woven?'vec3(.19,.135,.093)':'vec3(0.)'
+ const transmission=kind==='leaf'?'vec3(.38,.27,.042)':woven?'vec3(.022,.017,.015)':'vec3(0.)'
  m.customProgramCacheKey=()=>kind
  m.onBeforeCompile=s=>{
   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`

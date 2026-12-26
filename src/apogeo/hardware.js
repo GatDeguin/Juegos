@@ -141,12 +141,14 @@ function frame(g,index){
  batch(fix)
  const light=new T.PointLight(0xd5efff,1.25,2.5,1.3)
  light.position.set(-.26,.37,.8);g.add(light)
- return {light,skin}
+ return {light,skin,chassis:fix}
 }
 // Reuse the braid's topology. Only positions and normals change as it flexes.
-function lead(g,col,a,i){
+function lead(g,col,a,i,links){
  const start=v(...a,.069),bridge=v(),knee=v(),head=v()
  const path=new T.CatmullRomCurve3([start,knee,bridge,head])
+ const line=Array.from({length:8},()=>v())
+ links.push({line,col})
  const geo=new T.TubeGeometry(new T.LineCurve3(start,v(...a,.21)),28,.015,10)
  const mesh=add(g,geo,col);mesh.frustumCulled=false
  const {position,normal}=geo.attributes
@@ -160,6 +162,7 @@ function lead(g,col,a,i){
   knee.set(a[0]+.101+.054*free,a[1]+.042*free-.03,.134)
   bridge.set((a[0]+x)*.5+.121*free,(a[1]+y)*.5-.046-.007*free,.142+i*.026)
   head.set(x,y,z+.116)
+  for(let k=0;k<8;k++)path.getPoint(k/7,line[k])
   up.set(0,1,0)
   for(let j=0;j<=28;j++){
    path.getPoint(j/28,p);path.getTangent(j/28,t)
@@ -177,8 +180,8 @@ function lead(g,col,a,i){
 export function makeBay(scene,index){
  const s=sites[index],g=group(scene,...s.pos)
  g.rotation.set([-.26,-.26,-.245,-.15][index],s.yaw,0,'YXZ');g.updateMatrixWorld()
- const {light,skin}=frame(g,index)
- const fix=group(g),updates=[]
+ const {light,skin,chassis}=frame(g,index)
+ const fix=group(g),updates=[],links=[],knobs=[]
  const led=(x,y,i)=>{
   disk(fix,black,x,y,.01,.022,.021)
   const l=disk(g,red,x,y,.022,.014,.009)
@@ -190,7 +193,13 @@ export function makeBay(scene,index){
    box(fix,silver,x,y,0,.173,.297,.037,.018)
    box(fix,black,x,y,.019,.153,.274,.032,.013)
    for(let j=-4;j<=4;j++)box(fix,steel,x,y+j*.026,.036,.11,.01,.015)
+   for(const side of [-1,1]){
+    const u=x+side*.048,z=y+.052-.026*side
+    box(fix,gold,u,z,.044,.024,.012,.007,.003)
+    disk(fix,silver,u,z,.048,.004,.004,8)
+   }
    const key=group(g,x,y,.042)
+   knobs.push(key)
    box(key,dark,0,0,0,.14,.089,.066,.014)
    box(key,orange,0,0,.023,.127,.066,.058,.009)
    for(let k=-2;k<=2;k++)box(key,black,k*.018,0,.053,.006,.043,.003)
@@ -202,6 +211,7 @@ export function makeBay(scene,index){
    box(fix,black,0,y,.005,.856,.033,.022,.01)
    for(const s of [-1,1])box(fix,mint,x+s*.05,y,.014,.006,.106,.009)
    const valve=group(g)
+   knobs.push(valve)
    disk(valve,black,0,0,.023,.073,.042)
    disk(valve,silver,0,0,.05,.061,.042,14)
    disk(valve,orange,0,0,.074,.053,.021,14)
@@ -222,6 +232,7 @@ export function makeBay(scene,index){
   }
   led(b[0]-.107,b[1],i)
   const connector=group(g)
+  knobs.push(connector)
   disk(connector,col,0,0,.075,.047,.056,18)
   disk(connector,steel,0,0,.106,.033,.017,12)
   for(let k=0;k<3;k++)ring(connector,k===1?silver:black,0,0,.061+k*.016,.047,.0034)
@@ -230,7 +241,7 @@ export function makeBay(scene,index){
    box(connector,steel,.048*Math.sin(r),.048*Math.cos(r),.084,.009,.006,.035).rotation.z=-r
   }
   batch(connector)
-  const flex=lead(g,col,a,i)
+  const flex=lead(g,col,a,i,links)
   updates.push(q=>{
    const active=q.phase==='work'&&q.grab&&i===q.step
    const end=q.step>i?b:active&&q.cableEnd?q.cableEnd:a
@@ -297,5 +308,5 @@ export function makeBay(scene,index){
   })
  }
  batch(fix)
- return {g,light,update(q){updates.forEach(fn=>fn(q))}}
+ return {g,light,structure:[chassis,fix],knobs,links,update(q){updates.forEach(fn=>fn(q))}}
 }

@@ -4,27 +4,41 @@ import {sampleSeam,clamp,sequence} from './game.js'
 // A pair of irregular arcs between terminals. Subdivide recursively at
 // displaced midpoints, splicing shorter branches into each discharge.
 export function discharge(parent,x,y,i){
- const spark=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:new T.Color(2,5,12)}))
+ const spark=new T.LineSegments(new T.BufferGeometry(),new T.LineBasicMaterial({color:new T.Color(1.25,3.18,7.46)}))
  const buf=new T.BufferAttribute(new Float32Array(900),3)
  spark.geometry.setAttribute('position',buf)
- spark.position.set(x,y,.052)
+ spark.position.set(x,y,.05)
  spark.frustumCulled=false
  parent.add(spark)
+ const halo=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`varying vec2 p;
+   void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 p;void main(){
+   float r=length(p);
+   gl_FragColor=vec4(vec3(.36,.67,1.)*(exp(-r*6.)*1.91+exp(-r*34.)*8.),1.);
+  }`})
+ const pad=new T.PlaneGeometry(.116,.116)
+ for(const s of [-1,1]){
+  const spot=new T.Mesh(pad,halo)
+  spot.position.set(.048*s,.052-.026*s,.002)
+  spark.add(spot)
+ }
  let prev=-1,head=0
  function bolt(a,b,depth){
   if(depth===0){
    buf.setXYZ(head++,...a);buf.setXYZ(head++,...b);return
   }
-  const m=a.map((v,j)=>(v+b[j])*.5+(Math.random()-.5)*.002*2**depth)
+  const m=a.map((v,j)=>(v+b[j])*.5+(Math.random()-.5)*.00134*2**depth)
+  m[2]=Math.max(.001,m[2])
   bolt(a,m,depth-1);bolt(m,b,depth-1)
-  if(depth===3)bolt(m,[m[0]+.015,m[1]-.034,m[2]+.012],2)
+  if(depth===3&&Math.random()>.6)bolt(m,[m[0]+.012,m[1]-.021,m[2]+.008],2)
  }
  return q=>{
   const tick=Math.floor(q.elapsed*23)
   spark.visible=q.step===sequence.indexOf(i)&&tick%36<7&&q.phase==='work'&&!q.working
   if(!spark.visible||tick===prev)return
   head=0;prev=tick
-  bolt([-.064,.087,0],[.064,.029,0],5)
+  bolt([-.048,.078,0],[.048,.026,0],5)
   spark.geometry.setDrawRange(0,head);buf.needsUpdate=true
  }
 }

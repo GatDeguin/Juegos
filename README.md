@@ -91,6 +91,8 @@ En **Modos y ajustes** podés jugar un duelo de dos personas, practicar la llega
 
 En **Plan de vuelo** podés practicar la soldadura de P3 al amanecer o competir de a dos por turnos. Con auriculares se distingue de qué lado se encastra cada conector.
 
+En **Paseo orbital**, apretá **6** para ver el eclipse. Acercate con la rueda y buscá la ISS reflejada en el casco. Alterná el trazado de rayos con **T** o el botón **RT**. En **Plan de vuelo** podés guardar la preferencia gráfica.
+
 ![Soldadura en Apogeo](docs/jugando-apogeo.jpg)
 
 ## Liza

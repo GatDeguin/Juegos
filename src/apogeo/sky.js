@@ -1,11 +1,14 @@
 import * as T from 'three'
+import {limb} from './limb.js'
 
 // Analytic intersections avoid a tessellated horizon and keep the stars at infinity.
 // Cloud positions use the same planet radius as the surface intersection.
 const fragmentShader=`
 uniform sampler2D landMap, cloudMap, cityMap, lightsMap, skyMap, moonMap;
 uniform highp sampler3D weather;
-uniform float time, day, aurora, dawn, course, angle, attitude;
+uniform float time, day, aurora, dawn, course, angle, attitude, totality;
+uniform vec3 sunAxis;
+${limb}
 varying vec3 direction;
 const float tau=6.2831853;
 vec2 uvSphere(vec3 p){return vec2(atan(p.x,p.z)/tau+.5,asin(clamp(p.y,-1.,1.))/3.14159265+.5);}
@@ -24,19 +27,21 @@ vec3 emission(float beta,float slope,float energy,float spread){
  beta=.125+.5*(beta-.125+sqrt((beta-.125)*(beta-.125)+.0012));
  float radius=1./(cos(beta)+slope*sin(beta));
  float height=radius-.9229165;
- float lower=.013+.0018*(1.-energy);
+ float lower=.0128+.0029*(1.-energy);
  float base=smoothstep(lower-spread,lower+.004+spread,height);
- float green=base*exp(-max(0.,height-lower-.004)/(.004+spread+.006*energy));
- float red=smoothstep(.02,.038,height)*(1.-smoothstep(.038,.062,height));
+ float green=base*exp(-max(0.,height-lower-.004)/(.0036+spread+.0055*energy));
+ float red=smoothstep(.018,.034,height)*(1.-smoothstep(.034,.063,height));
+ float violet=exp(-abs(height-lower-.0015)*610.)*energy;
  float upper=1.-smoothstep(.045,.06,height);
- return vec3(.112,.97,.54)*green*upper+vec3(.165,.036,.08)*red;
+ return mix(vec3(.052,1.,.58),vec3(.21,.88,.29),smoothstep(.018,.032,height))*green*upper
+  +vec3(.215,.03,.154)*red+vec3(.223,.026,.39)*violet;
 }
 vec3 polarLight(vec3 ray,vec3 earth,float mu){
  vec3 right=normalize(cross(earth,vec3(0.,0.,-1.)));
  vec2 bearing=normalize(vec2(dot(ray,right),dot(ray,cross(right,earth))));
  float slope=mu*inversesqrt(max(.0001,1.-mu*mu));
  // Slightly tilted field lines separate the tips from the brighter bases.
- bearing=rot(.082*(mu-.36))*bearing;
+ bearing=rot(.135*(mu-.36))*bearing;
  float t=time*.052;
  vec2 p=rot(.086*t)*bearing;
  // Map the folds around the globe using continuous Cartesian
@@ -47,19 +52,24 @@ vec3 polarLight(vec3 ray,vec3 earth,float mu){
  flow+=vec2(.025,-.047)*eddy;
  float curl=noise(flow*27.+t*.24)-.5;
  float fine=noise(flow*67.-t*.6)-.5;
- float beta=.248-.073*p.x+.18*(swell-.5)+.079*eddy+.037*curl+.013*fine;
+ float bend=sin(9.*p.x+7.*p.y+eddy*2.4+time*.041);
+ float beta=.229-.06*p.x+.19*(swell-.5)+.112*eddy+.031*curl+.009*fine+.032*bend;
  float activity=noise(flow*5.7+vec2(t*.5,12.1));
  float variation=noise(flow*17.6-t*.43);
- float energy=smoothstep(.28,.85,.78*activity+.22*variation+.28*curl);
- float threads=.31+.34*noise(flow*213.+t)+.18*noise(flow*512.-t)+.24*noise(flow*51.-t*.5);
- float fold=beta+.078*eddy-.049*curl+.033;
- float strength=(.115+.86*energy)*threads;
- vec3 light=emission(beta,slope,energy,.0014)*strength;
- light+=emission(fold,slope,variation,.0022)*(.11+.3*variation)*(.4+.85*swell);
- light+=emission(.32+.133*eddy+.025*fine,slope,swell,.008)*(.08+.21*variation);
- light+=emission(beta-.014-.034*curl,slope,energy,.006)*(.075+.18*energy);
+ float energy=smoothstep(.31,.867,.71*activity+.29*variation+.31*curl);
+ float threads=.24+.41*noise(flow*213.+t)+.19*noise(flow*512.-t)+.31*noise(flow*51.-t*.5);
+ float fold=beta+.069*eddy-.045*curl+.049-.035*bend;
+ float strength=(.085+1.06*energy)*threads*(.47+.82*variation);
+ float gap=smoothstep(.18,.592,noise(flow*4.63+vec2(3.99,t*.18)));
+ vec3 light=emission(beta,slope,energy,.00094)*strength;
+ light+=emission(fold,slope,variation,.0011)*(.052+.37*variation)*(.29+1.18*swell);
+ light+=emission(.306+.133*eddy+.016*fine,slope,swell,.006)*(.054+.19*variation);
+ // A second curtain, closer to the observer, cuts across the far arc.
+ float sweep=.192-.056*bend+.066*curl+.078*(activity-.5);
+ light+=emission(sweep,slope,variation,.00135)*(.13+.55*variation)*threads*smoothstep(.23,.81,1.-swell);
+ light+=emission(beta-.016-.03*curl,slope,energy,.0034)*(.057+.16*energy);
  // Fade nearby folds into the dark hemisphere, preserving fine streaks.
- return light*(1.-.48*smoothstep(.376,.502,mu));
+ return light*(.24+.81*gap)*(1.-.62*smoothstep(.376,.502,mu));
 }
 vec3 sky(vec3 d,vec3 moon,vec3 auroralLight){
  vec3 axis=d;axis.xz=rot(-1.33-time*.001)*axis.xz;axis.xy=rot(.51)*axis.xy;
@@ -78,15 +88,17 @@ vec3 sky(vec3 d,vec3 moon,vec3 auroralLight){
   float contrast=1./(1.+55.*glow*glow);
   stars-=max(stars-haze,vec3(0.))*(1.-contrast);
  }
- stars*=1.12-day*.43;
+ stars*=1.08-day*.884-.68*dawn;
+ stars*=1.-(.82*day+dawn)*exp(-length(sunAxis-d)*4.1);
+ if(totality>.5)stars=(stars*.213+stars*stars*.091)*smoothstep(.022,.084,length(d-sunAxis));
  stars+=vec3(.002,.006,.021);
  // Angular diameter on the unit sky. Keep the glow proportional to the disc.
  const float radius=radians(.52)*.5;
  float ds=length(d-moon);
  vec3 dx=dFdx(d),dy=dFdy(d);
  float pixel=max(length(dx),length(dy));
- stars+=vec3(.15,.19,.3)*exp(-ds/radius);
- if(ds<radius+pixel){
+ if(totality<.5)stars+=vec3(.15,.19,.3)*exp(-ds/radius);
+ if(totality<.5&&ds<radius+pixel){
   vec3 tangent=normalize(cross(moon,vec3(0,1,0)));
   vec3 up=cross(tangent,moon);
   // Sample only the few pixels around the Moon at subpixel resolution so
@@ -127,7 +139,7 @@ vec3 atmosphere(vec3 ray,vec3 centre,float mu,float dist,float coverage,float sh
  float enter=mu-sqrt(max(0.,mu*mu-1.+(r+H)*(r+H)));
  float stepSize=max(0.,dist-enter)/float(SAMPLES);
  float trans=1.,light=0.,haze=0.;
- vec3 toSun=normalize(vec3(-.6,.51,-.79));
+ vec3 toSun=sunAxis;
  vec3 flow=vec3(course*4.8+time*.00074,0.,time*.00016);
  for(int i=0;i<SAMPLES;i++){
   vec3 point=ray*(enter+(float(i)+.5)*stepSize)-centre;
@@ -171,21 +183,53 @@ vec3 cityLights(vec2 uv,vec3 map,float clouds){
  vec3 warm=mix(vec3(1.,.48,.12),vec3(1.,.80,.46),smoothstep(.35,1.,source));
  return warm*source*.98*(1.-clouds*.87)+vec3(.17,.075,.015)*spill*(1.-clouds*.34);
 }
+// The apparent lunar radius is the same as in the wide shot. A long
+// focal length resolves the corona, chromosphere and last bead of light.
+vec3 eclipse(vec3 ray,vec3 scene){
+ const float radius=.004649;
+ vec3 right=normalize(cross(sunAxis,vec3(0.,1.,0.)));
+ vec2 q=vec2(dot(ray,right),dot(ray,cross(right,sunAxis)))/radius;
+ float r=length(q);
+ float aa=clamp(fwidth(r),.012,.38);
+ if(dot(ray,sunAxis)<.95||r>32.)return scene;
+ vec2 radial=q/max(.001,r);
+ float x=max(0.,r-1.);
+ vec2 field=radial+.047*sin(3.*radial.yx+.15*time+.54*log(1.+x));
+ float streamer=.4+.85*noise(6.*field)+.49*noise(23.*field)+.18*noise(79.*field);
+ float lobe=.80+.76*pow(abs(dot(radial,vec2(.96,.28))),4.)+.43*noise(3.07*field);
+ float corona=exp(-1.48*x)*.91+exp(-.39*x/lobe)*.22+exp(-.16*x)*.069;
+ float spicules=pow(noise(radial*33.),2.)*.53;
+ vec3 light=vec3(.74,.86,1.)*streamer*corona*lobe*(.41+.89*noise(5.2*field+.38*log(1.+x)));
+ light+=vec3(1.42,.31,.082)*(1.48+spicules)*exp(-x*12.);
+ float contact=.4+.36*sin(.15*time);
+ vec2 knot=q-vec2(cos(contact),sin(contact));
+ float bead=length(knot);
+ light+=vec3(1.,.79,.43)*(.48/(bead+.11))*exp(-bead*1.5);
+ float disc=smoothstep(1.-.55*aa,1.+.55*aa,r);
+ scene=mix(vec3(.003,.006,.012),scene+light,disc);
+ scene+=vec3(1.,.76,.46)*(.067/(bead+.08)+.4*exp(-abs(knot.y)*8.)*exp(-bead*.92));
+ return scene;
+}
 void main(){
- vec3 d=normalize(direction);
- d.xz=rot(attitude)*d.xz;
+ #ifdef RADIANCE
+  vec2 angles=(direction.xy-.5)*vec2(tau,tau*.5);
+  vec3 d=vec3(sin(angles.x)*cos(angles.y),sin(angles.y),cos(angles.x)*cos(angles.y));
+ #else
+  vec3 d=normalize(direction);
+  d.xz=rot(attitude)*d.xz;
+ #endif
  vec3 earth=normalize(vec3(-.115,-.905,-.414));
  float mu=dot(earth,d);
  float horizon=.385;
  float h=horizon-mu;
  vec3 moon=normalize(vec3(.49,.175,-1.));moon.xz=rot(angle)*moon.xz;
- vec3 sun=normalize(mix(vec3(-.57,.37,-1.),vec3(-.36,.015,-1.),dawn));
+ vec3 sun=sunAxis;
  float solarDist=length(sun-d);
  float noon=day+.48*dawn;
  float event=dawn*exp(-solarDist*3.4);
  vec3 auroralLight=vec3(0.);
  if(aurora>.001 && mu>.166 && mu<.74){
-  float extinction=.12+.88*smoothstep(-.092,.023,h);
+  float extinction=.047+.953*smoothstep(-.106,.012,h);
   auroralLight=polarLight(d,earth,mu)*aurora*smoothstep(.166,.195,mu)*extinction*(1.-smoothstep(.59,.74,mu));
  }
  vec3 col=sky(d,moon,auroralLight);
@@ -199,16 +243,16 @@ void main(){
   float water=smoothstep(.025,.145,base.b-base.r);
   vec2 cuv=uv+vec2(.032+time*.00002,-.009);
   float coverage=cloud(cuv);
-  float shade=cloud(cuv+vec2(.00034,-.00046));
+  float shade=cloud(cuv+mix(vec2(-.00064,-.00045),vec2(-.00032,-.00145),dawn));
   vec3 volume=atmosphere(d,earth,mu,depth,coverage,shade);
   float clouds=volume.x;
   vec3 terrain=mix(base*vec3(.85,.96,1.08),vec3(.018,.165,.365)+base*.32,water);
   vec2 wind=uv*2400.+vec2(time*.11,time*.09);
   vec3 waves=normalize(norm+.018*(vec3(noise(wind),0.,noise(wind.yx+.65))-.5));
-  float shine=pow(max(0.,dot(reflect(d,waves),normalize(vec3(-.5,.7,-.6)))),35.);
-  terrain+=water*shine*vec3(.77,.7,.6);
-  terrain*=1.-.59*shade;
-  vec3 cloudsRGB=vec3(1.12,1.15,1.18)*volume.y+vec3(.018,.044,.083);
+  float shine=pow(max(0.,dot(reflect(d,waves),sun)),74.);
+  terrain+=water*shine*mix(vec3(1.08,.94,.74),vec3(2.4,.91,.16),dawn);
+  terrain*=1.-.66*shade;
+  vec3 cloudsRGB=vec3(1.064,1.084,1.103)*pow(volume.y,1.43)+vec3(.025,.055,.086);
   vec3 sunny=mix(terrain,cloudsRGB,clouds);
   sunny=mix(sunny,vec3(.36,.61,.96),volume.z*.63);
   float steep=clamp(dot(-norm,d),0.,1.);
@@ -218,25 +262,16 @@ void main(){
   vec3 lights=cityLights(uv,map,clouds)*(.42+.58*smoothstep(0.,.38,steep));
   vec3 night=vec3(.011,.025,.069)+map.b*vec3(.09,.18,.27)+clouds*volume.y*vec3(.115,.18,.27)+lights;
   night+=vec3(.034,.14,.32)*pow(1.-steep,5.);
-  float k=clamp(day+dawn*smoothstep(-.45,.31,h+.16-.42*abs(d.x+.45)),0.,1.);
+  float k=clamp(day+dawn*smoothstep(-.3,.12,h+.12-.34*abs(d.x-.181)),0.,1.);
+  sunny*=mix(vec3(1.),vec3(.86,.55,.41)+.19*event,dawn);
   col=mix(night,sunny,k);
-  col+=event*(.55+clouds)*vec3(1.,.48,.21)*exp(5.*h);
+  col+=event*(.19+.61*clouds)*vec3(1.04,.47,.134)*exp(7.*h);
  }
- // Two scale heights, with the lower atmosphere masking the faint night band.
- float localSun=clamp(.19+.89*noon+.64*event+.12*dot(d,sun),0.,1.);
- float altitude=abs(h)*(h>0.?1.32:.82);
- float scatter=exp(-altitude*98.)+.24*exp(-altitude*31.);
- col+=mix(vec3(.008,.056,.167),vec3(.18,.58,1.19),localSun)*scatter;
- col+=mix(vec3(.014,.089,.13),vec3(.84,.94,1.),localSun*localSun)*exp(-altitude*391.);
- col+=vec3(.033,.048,.028)*(1.-noon)*exp(-abs(h-.023)*191.)*(.74+.26*sin(d.x*14.));
- col+=vec3(1.,.41,.09)*dawn*exp(-abs(h)*53.)*(.14+1.8*event);
+ col=atmosphereEdge(col,d,earth,mu,h,solarDist);
  col+=auroralLight;
- float flare=(day+dawn)*smoothstep(-.028,.0,h);
- vec2 ds=(d-sun).xy;
- vec3 sunCol=mix(vec3(.78,.87,1.),vec3(1.,.68,.34),dawn);
- col+=sunCol*flare*(.033/(solarDist+.003)+.21*exp(-3.6*solarDist)+1.7*exp(-42.*solarDist));
- col+=vec3(1.,.94,.83)*flare*(exp(-abs(ds.y)*390.)*.43+exp(-abs(ds.x)*240.)*.22)*exp(-solarDist*5.);
- col+=vec3(.008)*(hash(gl_FragCoord.xy)-.5);
+ if(totality>.5)col=eclipse(d,col);
+ else col+=solarDisc(d,solarDist,h);
+ col+=vec3(.006)*(hash(gl_FragCoord.xy)-.5);
  col=max(col,vec3(0.));
  vec3 peak=max(vec3(0.),col-.53);
  gl_FragColor=vec4(min(vec3(18.),col*(.113+.68*col)+peak*peak*peak*2.8),1.);
@@ -261,14 +296,21 @@ export function createSky(maps,compact){
    map.anisotropy=name==='skyMap'?1:4
    uniforms[name]={value:map}
  }
- for(const key of ['day','time','aurora','dawn','course','angle','attitude'])uniforms[key]={value:0}
+ for(const key of ['day','time','aurora','dawn','course','angle','attitude','totality'])uniforms[key]={value:0}
  uniforms.weather={value:weatherField()}
+ uniforms.sunAxis={value:new T.Vector3()}
  const material=new T.ShaderMaterial({uniforms,defines:{SAMPLES:compact?4:9},fragmentShader,depthWrite:false,depthTest:false,side:T.BackSide,
    vertexShader:`varying vec3 direction;
    void main(){ direction=position; gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.); }`})
  const mesh=new T.Mesh(new T.SphereGeometry(40,32,24),material)
  mesh.frustumCulled=false;mesh.renderOrder=-10000
- return {mesh,update(t,values){
+ // Same world as the main camera, sampled from all directions for rays
+ // that leave the station. Rotation is applied at lookup, never baked in.
+ const radiance=new T.ShaderMaterial({uniforms,defines:{SAMPLES:4,RADIANCE:1},fragmentShader,
+  depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:`varying vec3 direction;
+   void main(){direction=vec3(uv,0.);gl_Position=vec4(position.xy,0.,1.);}`})
+ return {mesh,radiance,update(t,values){
   uniforms.time.value=t
   for(const k in values)uniforms[k].value=values[k]
  }}

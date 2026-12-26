@@ -17,7 +17,7 @@ const keys=new Set()
 const labels=['Energía restablecida','Temperatura estable','Enlace recuperado','Presión nominal']
 let mode='home',overlay='',sc,game,sceneRequest,points=[],timer=0,pausedLook=false
 let camUse=false,camIntent='play',handLast=null,drag=null,mutedToast=0,previous=performance.now(),warned=false
-let returnAction=null,cancelPending=0
+let returnAction=null,cancelPending=0,preparing=null
 
 let player=0,scores=[],misses=0,first=null
 const media=capture(sound,toast,$('clip'))
@@ -60,6 +60,8 @@ function guide(){
  '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Si perdés la señal, el oxígeno queda en pausa.</p>'+
  '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
  '<p><b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada reparación empieza con una reserva de oxígeno nueva.</p>'+
+ '<p><b>T</b> alterna el trazado de rayos. Mirá el reflejo del casco en el tablero, las sombras bajo los cables y la cápsula en el agua. Podés guardar tu preferencia en Plan de vuelo.</p>'+
+ '<p>En <b>Paseo orbital</b>, elegí la vista con <b>1–6</b>. Acercate con la rueda o con dos dedos. <b>6</b> vuelve a encuadrar el eclipse y <b>H</b> oculta el visor.</p>'+
  '<p><b>C</b> guarda una foto. <b>R</b> inicia o guarda un clip de hasta 30 segundos. Se captura la escena 3D con el sonido del juego. La webcam queda fuera.</p>'+
  '<small>Simulación recreativa. <a href="https://science.nasa.gov/resource/international-space-station-3d-model/" target="_blank" rel="noopener">ISS · NASA / VTAD</a>, <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">Luna</a> y <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener">cielo · NASA / SVS</a>, Black Marble · NASA Earth Observatory. Superficie y nubes de <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> con iluminación adaptada, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small>',
  [['Entendido',dismiss]],dismiss)
@@ -73,10 +75,11 @@ function home(){
  stopCam();dismiss();hide('toast')
  mode='home';game=null;pausedLook=false
  hide('home',false);hide('tools',false)
- for(const k of ['play','world','visor','tour','suspend','capture'])hide(k)
+ for(const k of ['play','world','visor','tour','suspend','capture','ray'])hide(k)
  sound.update(false,null)
 }
 function failGL(){
+ ++cancelPending
  stopCam()
  dialog('error','VÍDEO   /   WEBGL 2','No se pudo iniciar la vista 3D',
  '<p>Volvé a abrir el juego en Chrome o Edge con aceleración gráfica. Si la tarjeta gráfica se quedó sin memoria, cerrá otras pestañas 3D.</p>',
@@ -86,15 +89,25 @@ async function prepare(target,useCam,keep=false){
  const ticket=++cancelPending
  sound.start()
  if(!useCam)stopCam()
- if(!sc){
-  dialog('loading','APOGEO   /   EVA','Preparando la órbita','<p>Cargando los instrumentos, la estación y los mapas de la Tierra…</p>',[['Cancelar',home]],home)
-  try{
+ const loading=()=>dialog('loading','APOGEO   /   EVA','Preparando la órbita','<p id="phase" role="status">Cargando los instrumentos, la estación y los mapas de la Tierra…</p><div class="orbitalLoad" aria-hidden="true"></div>',[['Cancelar',home]],home)
+ try{
+  if(!sc||preparing){
+   loading()
    sc=await (sceneRequest??=createScene($('world'),failGL))
+   if(preparing)await preparing
    if(ticket!==cancelPending)return
-  }catch(err){console.error(err);failGL();return}
- }
- if(ticket!==cancelPending)return
- sc.configure({...plan,...plan.players[player]})
+  }
+  sc.configure({...plan,...plan.players[player]})
+  if(target==='tour'&&!keep)sc.orbit.view=2
+  const q=target==='play'?(keep?game:new EVA(plan.mode==='campaign'?0:Number(plan.station),plan.difficulty)):null
+  if(sc.needs(q)){
+   if(overlay!=='loading')loading()
+   setText('phase',sc.rays.active?'Preparando la iluminación y el trazado de rayos…':'Preparando la iluminación de la estación…')
+   await warm(q)
+   if(ticket!==cancelPending)return
+  }
+ }catch(err){if(ticket===cancelPending){console.error(err);failGL()};return}
+ showRayStatus()
  if(target==='play'&&!keep){
   points=[];scores=[];misses=0
   newMission(plan.mode==='campaign'?0:Number(plan.station))
@@ -146,6 +159,7 @@ function startCamera(intent='play'){
  webcam.start(t=>{if($('sensor'))setText('sensor',t)},()=>prepare(intent,true,keep))
 }
 function cameraFailed(error){
+ ++cancelPending
  const denied=error.name==='NotAllowedError'
  const why=denied?'El navegador no dio permiso para usar la cámara.':error.name==='NotFoundError'?'No encontramos una webcam.':'No pudimos leer la cámara o iniciar el detector de la mano.'
  const keep=mode!=='home'
@@ -203,9 +217,40 @@ function handle(event){
    break
  }
 }
+// Serialise first draws. The last selected camera wins if the player
+// changes scenes again while the driver is linking the previous one.
+function warm(q,input){
+ const pending=new Promise(resolve=>setTimeout(resolve,0)).then(()=>sc.prepare(q,input))
+ preparing=pending.finally(()=>{preparing=null})
+ return preparing
+}
+async function warmView(){
+ if(preparing||overlay||mode==='home')return
+ const q=mode==='tour'?null:game
+ if(!sc.needs(q))return
+ const ticket=cancelPending
+ const name=q?'el trazado de rayos':sc.orbit.view===5?'el eclipse':sc.orbit.view===4?'el amerizaje':'la estación'
+ setText('viewLabel','Preparando '+name+'…')
+ $('world').setAttribute('aria-busy','true')
+ $('ray').disabled=$('photo').disabled=true
+ webcam.suspended=true
+ sound.update(false,game)
+ try{await warm(q,cursor)}
+ catch(err){if(ticket===cancelPending){console.error(err);failGL()}}
+ finally{
+  webcam.suspended=false
+  $('ray').disabled=$('photo').disabled=false
+  $('world').removeAttribute('aria-busy')
+  previous=performance.now()
+ }
+ if(ticket===cancelPending)warmView()
+}
 function setView(i){
  sc.orbit.view=i
- setText('tourName',i===4?'REGRESO A LA TIERRA':'PASEO ORBITAL')
+ hide('ray',!sc.rays.available)
+ if(i===5)Object.assign(sc.orbit.portrait,{yaw:0,pitch:0,radius:91})
+ warmView()
+ setText('tourName',i===4?'REGRESO A LA TIERRA':i===5?'ECLIPSE SOLAR':'PASEO ORBITAL')
  Array.from($('scenes').children).forEach((el,n)=>{el.classList.toggle('active',n===i);el.setAttribute('aria-pressed',n===i)})
 }
 function toggleTour(){
@@ -219,6 +264,19 @@ function toggleLook(){
  if(!pausedLook)sc.look.yaw=sc.look.pitch=0
  $('look').classList.toggle('active',pausedLook)
  sc.canvas.style.cursor=pausedLook?'grab':camUse?'default':'none'
+}
+function showRayStatus(){
+ hide('ray',!sc.rays.available)
+ $('ray').classList.toggle('active',sc.rays.active)
+ $('ray').setAttribute('aria-pressed',String(sc.rays.active))
+}
+function toggleRay(){
+ if(!sc||preparing||overlay||mode==='home')return
+ if(!sc.rays.available){toast('Trazado de rayos no disponible en este equipo');return}
+ sc.rays.configure(sc.rays.active?'off':'on',plan.quality)
+ showRayStatus()
+ warmView()
+ toast('Trazado de rayos · '+(sc.rays.active?'Activado':'Desactivado'),1350)
 }
 function toggleSound(){
  sound.toggle()
@@ -241,6 +299,7 @@ on('explore',()=>prepare('tour',false))
 on('homeBtn',home);on('hideUI',toggleTour)
 on('tourCam',()=>camUse?stopCam():startCamera('tour'))
 on('guide',guide);on('audio',toggleSound);on('expand',fullscreen)
+on('ray',toggleRay)
 on('look',toggleLook);on('suspend',pause)
 Array.from($('scenes').children).forEach((b,i)=>b.onclick=()=>setView(i))
 
@@ -257,7 +316,7 @@ function rotate(dx,dy){
  }
 }
 const world=$('world')
-const tourControl=()=>sc.orbit.view===4?sc.orbit.shore:sc.orbit
+const tourControl=()=>sc.orbit.view===4?sc.orbit.shore:sc.orbit.view===5?sc.orbit.portrait:sc.orbit
 let pinchSize=0
 function zoomTouch(e){
  if(mode!=='tour'||overlay||e.touches.length!==2){pinchSize=0;return}
@@ -303,13 +362,14 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyM')toggleSound()
  if(k==='KeyF')fullscreen()
  if(mode==='home')return
- if(k==='KeyC')media.still(sc)
+ if(k==='KeyC'&&!preparing)media.still(sc)
  if(k==='KeyR')media.clip(sc)
  if(k==='KeyV')toggleLook()
+ if(k==='KeyT')toggleRay()
  if(k==='KeyP')pause()
  if(mode==='tour'){
   if(k==='KeyH')toggleTour()
-  if(/^Digit[1-5]$/.test(k))setView(Number(k.at(-1))-1)
+  if(/^Digit[1-6]$/.test(k))setView(Number(k.at(-1))-1)
  }
  if(k.startsWith('Arrow')||k==='Space'){
   e.preventDefault();keys.add(k)
@@ -375,7 +435,8 @@ function hud(spot,lost){
 function loop(now){
  requestAnimationFrame(loop)
  const dt=clamp((now-previous)/1000,0,.08);previous=now
- if(!sc||overlay||mode==='home'||document.hidden)return
+ if(!sc||preparing||overlay||mode==='home'||document.hidden)return
+ if(sc.needs(mode==='tour'?null:game)){warmView();return}
  readInput(dt)
  if(mode==='tour'){
   setText('tourHelp',camUse?webcam.visible?'Pinza y movimiento para girar':'Mostrá una mano a la cámara':navigator.maxTouchPoints?'Arrastrá para girar · Pellizcá para acercar':'Arrastrá para girar · Rueda para acercar')

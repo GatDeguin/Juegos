@@ -4,7 +4,7 @@ import {finishSurface} from './finishes.js'
 
 // Pinned signal pennant. Verlet integration, structural and shear constraints.
 function pennant(parent){
- const cols=16,rows=5,width=.87,height=.27
+ const cols=24,rows=7,width=.87,height=.27
  const geom=new T.PlaneGeometry(width,height,cols,rows).translate(width/2,-height/2,0)
  const attr=geom.attributes.position,now=[],prev=[],links=[]
  attr.setUsage(T.DynamicDrawUsage)
@@ -19,6 +19,17 @@ function pennant(parent){
   if(x<cols&&y)link(i-cols)
  }
  const cloth=finishSurface(metal(0xff4811,.015,.76,{side:T.DoubleSide}),'fabric')
+ const knit=cloth.onBeforeCompile
+ cloth.customProgramCacheKey=()=>'pennant'
+ cloth.onBeforeCompile=shader=>{
+  knit(shader)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   #if NUM_DIR_LIGHTS > 0
+    float backlight=max(0.,-dot(normal,directionalLights[0].direction));
+    outgoingLight+=vec3(.43,.104,.018)*backlight*directionalLights[0].color;
+   #endif
+   #include <opaque_fragment>`)
+ }
  const flag=add(parent,geom,cloth,.68,3.57,.2);flag.frustumCulled=false
  let carry=0
  const step=1/90,f=v(),vel=v()
@@ -27,7 +38,8 @@ function pennant(parent){
    if(i%(cols+1)===0)continue
    const p=now[i],q=prev[i]
    vel.subVectors(p,q).multiplyScalar(.971);q.copy(p)
-   f.set(26+6*Math.sin(t*5),-6.7+Math.sin(p.x*13-t*8)*4,19*Math.sin(p.x*8-t*9)+6*Math.sin(t*16))
+   const gust=Math.sin(t*5+p.y*6)
+   f.set(21+8*gust,-6.7+Math.sin(p.x*13-t*8)*6.6,31*Math.sin(p.x*12-t*10+p.y*4)+12*Math.sin(t*16+p.y*13))
    p.add(vel).addScaledVector(f,step**2)
   }
   for(let pass=0;pass<5;pass++)for(const [i,j,len] of links){
@@ -40,7 +52,10 @@ function pennant(parent){
  return (t,dt)=>{
   carry+=Math.min(.066,dt)
   while(carry>=step){integrate(t-carry);carry-=step}
-  for(let i=0;i<now.length;i++)attr.setXYZ(i,now[i].x,now[i].y,now[i].z)
+  for(let i=0;i<now.length;i++){
+   const p=now[i],fold=Math.min(1,4*p.x)*(.012+.011*Math.cos(25*p.y))
+   attr.setXYZ(i,p.x,p.y,p.z+fold*Math.sin(p.x*19-11*t-7*p.y))
+  }
   attr.needsUpdate=true;geom.computeVertexNormals()
  }
 }
@@ -119,7 +134,7 @@ export function recovery(scene){
  const pos=inflatable.attributes.position
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),y=pos.getY(i),a=Math.atan2(y,x)
-  const r=1-.072*Math.pow(Math.abs(Math.cos(12*a)),14)+.018*Math.sin(7*a)+.014*Math.cos(93*a+pos.getZ(i)*15)
+  const r=1-.111*Math.pow(Math.abs(Math.cos(12*a)),12)+.036*Math.sin(7*a)+.021*Math.cos(93*a+pos.getZ(i)*15+2*Math.sin(a*12))
   pos.setXYZ(i,x*r+2.17*(1-r)*Math.cos(a),y*r+2.17*(1-r)*Math.sin(a),pos.getZ(i)*r)
  }
  inflatable.computeVertexNormals()
@@ -144,7 +159,7 @@ export function recovery(scene){
  const blink=lit(0xff4824)
  add(body,new T.SphereGeometry(.077,20,12),blink,0,3.24,0)
  const wave=pennant(body)
- return {body,update(t,dt){
+ return {body,shell,glass,update(t,dt){
   wave(t,dt)
   blink.color.setRGB(Math.sin(t*4.7)>.84?12:.84,.041,.012)
  }}

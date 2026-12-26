@@ -17,9 +17,19 @@ Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar
 
 **Sin cámara** permite hacer las mismas maniobras con clic, toque o flechas y Espacio. **Esc** abre la pausa para cambiar de control o recalibrar la cámara. **V** activa y desactiva la vista libre. Usá **M** para el sonido y **F** para la pantalla completa.
 
-El **Paseo orbital** permite girar alrededor de la estación sin límite de tiempo. Arrastrá con el mouse o el dedo, usá las flechas o activá la webcam y arrastrá con la pinza. La rueda y el gesto de pellizcar la pantalla acercan la vista. Las teclas **1 a 4** cambian la iluminación, **5** abre **Amerizaje**, **H** oculta el visor y **Esc** vuelve a la portada.
+El **Paseo orbital** permite girar alrededor de la estación sin límite de tiempo. Arrastrá con el mouse o el dedo, usá las flechas o activá la webcam y arrastrá con la pinza. La rueda y el gesto de pellizcar la pantalla acercan la vista. Las teclas **1 a 4** cambian la iluminación, **5** abre **Amerizaje** y **6** encuadra **Eclipse**. Con **H** ocultás los controles y con **Esc** volvés a la portada.
 
-En **Amerizaje** podés rodear la cápsula de regreso, verla flotar desde la costa o mirar el agua desde arriba. Es una escena de exploración opcional. Cada entorno conserva su ángulo y distancia de cámara al alternar entre ellos.
+En **Amerizaje** podés rodear la cápsula de regreso, verla flotar desde la costa o mirar el agua desde arriba. El paseo alrededor de la ISS y la costa conservan sus encuadres por separado.
+
+## Cómo ver el trazado de rayos
+
+Entrá en **Paseo orbital** y elegí **Eclipse**. Acercate con la rueda y girá un poco. Mirá cómo la estación, que quedó detrás de la cámara, cruza el cristal dorado del casco. Para recuperar el encuadre, volvé a elegir **Eclipse**. Pulsá **T** o tocá **RT** para comparar la iluminación. La primera vez que se abre una vista o se activa el trazado, el navegador puede tardar unos segundos en preparar los materiales. El oxígeno queda en pausa durante la preparación. El botón celeste indica que el trazado está activo.
+
+En el puesto S3 fijate cómo se mueve tu reflejo sobre el tablero al accionar una palanca. En **Aurora**, seguí las franjas de luz sobre las celdas solares. En **Amerizaje**, mirá cómo el oleaje rompe la imagen del flotador y cómo se deforma su sombra.
+
+La opción **Plan de vuelo → Trazado de rayos** guarda tu preferencia. En **Automático** se activa en escritorio con calidad automática o alta. En equipos con perfil compacto se activa automáticamente solo en calidad alta. Con **Activado** también podés probarlo en calidad económica. El botón y la tecla cambian la sesión en curso. Volver a entrar desde la portada recupera la preferencia guardada. Si falta la extensión WebGL 2 `EXT_color_buffer_float`, el juego conserva la iluminación convencional y oculta el botón.
+
+![Eclipse y reflejo de la estación en la visera](capturas/eclipse.jpg)
 
 ## Plan de vuelo y sonido
 
@@ -37,13 +47,15 @@ Las capturas se tomaron directamente en el navegador. Podés ver la [aproximaci�
 | --- | --- |
 | Horizonte de la Tierra | El cielo combina cartas estelares con estrellas procedurales, auroras animadas y dispersión atmosférica. Un trazado por pasos a través de una capa esférica integra la densidad de nubes y la bruma volumétrica que disminuye con la altura. La cobertura satelital se modula con ruido tridimensional. |
 | Guantes y paneles | Materiales PBR con mapas procedurales de normales, rugosidad y oclusión. La luz rasante usa Fresnel. La transmisión de luz en la tela y las hojas se aproxima con iluminación envolvente y contraluz. El brazo usa cinemática inversa de dos segmentos y deforma la manga al alcanzar el objetivo. |
-| Iluminación | Sombras direccionales suavizadas por filtrado PCF. La iluminación indirecta se aproxima con un mapa de entorno prefiltrado y luz hemisférica según el lado iluminado de la Tierra. La oclusión ambiental se calcula en espacio de pantalla. |
-| Visor | El procesado combina brillo de fuentes emisivas a dos escalas, rayos solares en espacio de pantalla y mapeo tonal fílmico ACES. El texto y la mira se dibujan después de estos efectos. |
+| Iluminación | El primer impacto se obtiene por rasterización. Se trazan rayos secundarios para los reflejos y determinadas sombras. Se combinan con luz hemisférica, mapas de entorno, sombras direccionales PCF y oclusión ambiental en pantalla. |
+| Visor | El casco tiene una superficie curva y un recubrimiento dorado. Los rayos reflejados encuentran la estación y se comprueba qué zonas reciben Sol. El procesado suma difracción, brillo a dos escalas, dispersión y mapeo tonal ACES. El texto y la mira se dibujan después. |
 | Reparaciones | Arcos eléctricos por subdivisión fractal, rotura del revestimiento en celdas de Voronoi y partículas de soldadura animadas en la GPU. Las celdas se aplanan a medida que avanza el cordón. |
-| Mar | Seis ondas de Gerstner desplazan la superficie. Sus derivadas dan las normales animadas y la compresión del agua para la espuma, mediante el determinante del jacobiano. Una segunda cámara genera el reflejo planar. La profundidad estimada controla la absorción y las cáusticas procedurales sobre la arena. |
+| Mar | Seis ondas de Gerstner y el rebote contra el flotador desplazan la superficie. El determinante del jacobiano controla la espuma de las crestas. Se trazan rayos de reflexión, sombra y refracción contra la cápsula. Otra cámara aporta la costa al reflejo. La longitud del camino en el agua modifica la absorción de luz y las cáusticas sobre la arena. |
 | Cápsula y costa | Doce muestras de las olas calculan el empuje vertical, el cabeceo y el balanceo con amortiguación. El banderín se mueve con integración de Verlet y restricciones de longitud. El pasto y las piedras se dibujan por instancias en la GPU. Las hojas usan recorte alfa y viento animado. |
 
-Las aproximaciones están pensadas para tiempo real en el navegador. La iluminación indirecta y la dispersión subsuperficial son aproximadas. El reflejo usa el nivel medio del agua y las olas lo distorsionan. En equipos con pantalla táctil como puntero principal, poca memoria o texturas máximas pequeñas se reducen las muestras de nubes, la resolución de los mapas y la densidad de la escena costera. Ese perfil también desactiva la oclusión en pantalla y el suavizado multimuestreo. Cuando WebGL no ofrece un búfer de color de coma flotante, se usa uno de 8 bits.
+El trazador está escrito en GLSL para WebGL 2. Usa la GPU sin exigir núcleos específicos de ray tracing. [bvh.js](bvh.js) empaqueta los triángulos de la ISS, cada puesto, el traje y la cápsula. [partition.js](partition.js) los organiza en jerarquías de cajas envolventes. Durante la carga, un Worker prepara la geometría orbital en paralelo con los programas de iluminación. Si el navegador bloquea ese Worker, se usa el mismo cálculo en el hilo principal. [intersections.js](intersections.js) recorre las cajas y calcula impactos en triángulos o en volúmenes simples que acompañan a los guantes, mandos y cables. [raylight.js](raylight.js) resuelve un rebote geométrico, la iluminación de los impactos y el filtrado por material. El cielo se consulta en un mapa HDR actualizado durante el vuelo. [ocean.js](ocean.js) evalúa los rayos de la superficie en las coordenadas de la cápsula en movimiento.
+
+Hay límites de recorrido y resolución para sostener la interacción. Pueden perderse piezas finas en reflejos lejanos. La iluminación indirecta difusa y la dispersión subsuperficial son aproximaciones. Los dispositivos con puntero táctil principal, poca memoria o texturas pequeñas usan mapas y nubes de menor resolución, menos vegetación y un perfil sin oclusión ambiental en pantalla ni multimuestreo. La calidad automática reduce primero la cantidad de rayos y después la resolución de imagen cuando la carga se mantiene alta. Cuando WebGL no ofrece un búfer de color de coma flotante se usa uno de 8 bits.
 
 ## Privacidad y simulación
 
@@ -58,15 +70,18 @@ Con las dependencias de este repositorio instaladas, ejecutá desde la raíz
 ```sh
 node tools/apogeo.mjs
 node tools/apogeo-sim.mjs
+node tools/apogeo-rays.mjs
 node tools/test-apogeo.mjs
+node tools/apogeo-rt-check.mjs
 node tools/apogeo-modes.mjs
+node tools/apogeo-bench.mjs
 ```
 
-El primer comando escribe las ediciones autónomas de la raíz y de docs. Agregá --web para escribir solo docs. La prueba usa Chrome, una cámara virtual, Playwright y una sesión sin red. Las capturas quedan en .work/apogeo/qa. El código y los recursos son independientes de la portada general de la colección.
+El primer comando escribe las ediciones autónomas de la raíz y de docs. Agregá --web para escribir solo docs. Las pruebas del navegador usan Chrome, una cámara virtual, Playwright y una sesión sin red. Las capturas quedan en .work/apogeo/qa. Para registrar tiempos de GPU al ejecutar el último comando, asigná el valor 1 a la variable de entorno `APOGEO_GPU` en equipos con `EXT_disjoint_timer_query_webgl2`. La comparación del trazado requiere una GPU con la extensión de coma flotante. Exporta la misma toma con RT activado, desactivado y activado de nuevo. También prueba la ruta de compatibilidad al ocultar la extensión.
 
 ## Recursos y créditos
 
-- [ISS · NASA Visualization Technology Applications and Development](https://science.nasa.gov/resource/international-space-station-3d-model/). Se conservaron las mallas del GLB y se optimizaron las texturas. Los puestos, la instrumentación y los guantes se construyen con geometría propia.
+- [ISS · NASA Visualization Technology Applications and Development](https://science.nasa.gov/resource/international-space-station-3d-model/). Se adaptaron la orientación y los materiales de las alas solares del GLB y se optimizaron las texturas. El astronauta exterior, la instrumentación, los puestos y los guantes se construyen con geometría propia. La corona solar, el recubrimiento de la visera y la atmósfera se calculan en el juego.
 - [Black Marble 2016 · NASA Earth Observatory](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/). Joshua Stevens, datos VIIRS de Suomi NPP de Miguel Román, NASA GSFC. El mapa global se combina con la intensidad de la tesela C1 en escala de grises. El recorte de 0°–48° E y 20°–44° N se guarda en `luces.jpg` a 7680 × 3840. El juego atenúa las luces bajo nubes y cerca del horizonte, y modula los centros urbanos saturados para conservar textura.
 - [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) y [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851/) de NASA Scientific Visualization Studio, Ernie Wright. Se convirtió la carta estelar a JPEG para el navegador.
 - [Solar System Scope](https://www.solarsystemscope.com/textures/). Earth Day Map y Earth Clouds en 8K con iluminación, sombras y capas de detalle propias. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
