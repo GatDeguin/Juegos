@@ -14,6 +14,7 @@ En la primera inmersión, mirá hacia el borde superior para ver las olas desde 
 | Burbujas ambientales | Las burbujas grandes se aplanan y oscilan al subir. Cada píxel visible calcula la reflexión y la refracción en las dos caras de la burbuja a partir del color y la profundidad de la escena. Fuera del encuadre se aproxima el reflejo con la luz del agua. Las recargas de aire se dibujan por separado. | [bubbles.js](bubbles.js), [optics.js](optics.js), [treasure.js](treasure.js) |
 | Boyas y banderas | La altura del oleaje determina la fuerza de flotación. La corriente deforma una malla de tela con integración de Verlet y restricciones de longitud y flexión. | [markers.js](markers.js) |
 | Guantes | Cada dedo articulado resuelve dos ángulos por cinemática inversa a partir del objetivo de su punta. | [diver.js](diver.js) |
+| Perlas | El ángulo de la mirada y pequeñas variaciones de espesor cambian el color del nácar. El brillo recibe las sombras y cáusticas del arrecife. El reflejo de la arena se aproxima con el mapa de luz existente y el de la superficie con las olas. | [pearl.js](pearl.js) |
 | Perlas y medusas | Fractura de Voronoi en 3D al recoger una perla. Pulsos de luz sobre ramificaciones fractales en las medusas. El brillo emisivo se difumina antes del mapeo tonal fílmico ACES. | [fracture.js](fracture.js), [treasure.js](treasure.js), [optics.js](optics.js) |
 
 ## Sonido y gestos
