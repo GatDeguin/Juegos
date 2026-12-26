@@ -248,12 +248,30 @@ void main(){
  float flow=time*1.17;
  float curtain=breaking.y;
  float crumbling=breaking.x*smoothstep(3.5,5.96,u.y);
- vec2 st=vec2(u.x*.137+time*.017,u.y*.138-time*.15);
+ // Only the descending side of a folded barrel. The same few UV rows
+ // stretch over metres of falling water here. Keep the geometry and
+ // contact coordinates in u, and measure the film along its descent.
+ float falling=smoothstep(.46,.95,fold)*smoothstep(4.76,5.58,u.y)
+              *(1.-smoothstep(-1.35,-.23,wp.x));
+ vec2 film=u;
+ if(falling>.0){
+   float descent=2.82-wp.y-.19*(wp.x+1.1);
+   float drop=.5*(descent+sqrt(descent*descent+.0144));
+   // Age of a parcel entering the fall at 2.2 m/s under gravity.
+   float fallTime=(sqrt(2.2*2.2+19.62*drop)-2.2)/9.81;
+   // Advect two scales of crossflow in time. Filter the displacement
+   // itself so that the foam texture keeps its finer veins.
+   vec2 stream=vec2(u.x-.61*time,(fallTime-time)*3.7);
+   vec2 roll=textureLod(field,stream*vec2(.21,.16),3.3).rg-.5;
+   vec2 swirl=textureLod(field,stream*vec2(.7,.51)+.085*roll,2.5).gb-.5;
+   film+=falling*(vec2(.0,fallTime*3.46)+roll*vec2(.215,.23)+swirl*vec2(.057,.081));
+ }
+ vec2 st=vec2(film.x*.137+time*.017,film.y*.138-time*.15);
  vec3 a=texture2D(field,st*.64).rgb-.5;
  vec3 b=texture2D(field,st*vec2(2.32,.91)+a.rg*.083+vec2(.031,-.046)*time).rgb-.5;
  vec2 warp=(a.xy*.6+b.yz*.4);
- vec2 vein=texture2D(field,vec2(.232*u.x-.064*time,.111*(u.y-flow))+.023*warp).rg-.5;
- vec2 ribbon=vec2(u.x*.50+.12*warp.x+.04*time,(u.y-flow)*.19+.12*warp.y)+.19*rise*vein;
+ vec2 vein=texture2D(field,vec2(.232*film.x-.064*time,.111*(film.y-flow))+.023*warp).rg-.5;
+ vec2 ribbon=vec2(film.x*.50+.12*warp.x+.04*time,(film.y-flow)*.19+.12*warp.y)+.19*rise*vein;
  vec3 fine=texture2D(field,ribbon*vec2(1.75,1.03)).rgb-.5;
  vec3 micro=texture2D(field,ribbon*3.65+fine.xy*.09+vec2(.0,.45)*time).rgb-.5;
  vec3 noise=a*.45+b*.6+fine*.4+micro*.18;
@@ -264,7 +282,7 @@ void main(){
  vec3 tangent=normalize(cross(vec3(.001,.0,1.),N));
  // The thin capillary texture moves through the larger ridges.
  float chop=.224+.091*outside+.188*lip+.12*storm;
- vec2 d=vec2(u.x*.82+.022*time,u.y*1.22-.20*time);
+ vec2 d=vec2(film.x*.82+.022*time,film.y*1.22-.20*time);
  vec3 rill=texture2D(field,d+warp*.052).rgb-.5;
  vec3 swelllets=texture2D(field,d*vec2(2.37,1.66)+noise.xy*.05).rgb-.5;
  vec3 ripple=tangent*(noise.y*.7+fine.z*.16)+vec3(.0,.0,noise.x);
@@ -273,7 +291,7 @@ void main(){
  // different speeds. Reduce their high frequencies on the horizon.
  // A position-dependent time offset stretches normal maps without bound.
  // Let the slow ridges stay in the trough and stretch streams over them.
- vec2 plane=vec2(u.x,u.y);
+ vec2 plane=film;
  vec2 roughUV=plane*vec2(.088,.114)+vec2(-.114,.043)*time;
  vec2 ridges=texture2D(windField,roughUV+.029*warp).xy-.5;
  vec2 crossing=texture2D(windField,plane.yx*vec2(.21,.31)+vec2(.129,-.049)*time+.024*warp).zw-.5;
@@ -282,21 +300,21 @@ void main(){
  N=normalize(N+chop*ripple+micro*.043+tangent*slope.y+vec3(0.,0.,slope.x));
 
  // Short capillary ridges collect at the top of the moving sheet.
- vec2 jetUV=vec2(u.x*.93-.13*time+.056*noise.g,(u.y-flow)*.205+.037*warp.x)+vein*.23;
+ vec2 jetUV=vec2(film.x*.93-.13*time+.056*noise.g,(film.y-flow)*.205+.037*warp.x)+vein*.23;
  vec3 jets=texture2D(field,jetUV).rgb-.5;
  N=normalize(N+(tangent*jets.g+vec3(.0,.0,jets.x))*.18*rise);
  // Streams converge as the face steepens. Use a slower displacement for
  // their common direction and a faster one for the fine ribbons of air.
- float drag=u.y-.99*time;
- vec2 bands=vec2(.114*u.x-.054*time+.041*u.y,.055*drag);
+ float drag=film.y-.99*time;
+ vec2 bands=vec2(.114*film.x-.054*time+.041*film.y,.055*drag);
  vec2 current=texture2D(field,bands+vec2(.033*warp.x,.026*warp.y)).rg-.5;
- vec2 lines=vec2(u.x*1.71-.19*time+.31*current.r+.061*warp.x,.106*drag+.031*current.g);
+ vec2 lines=vec2(film.x*1.71-.19*time+.31*current.r+.061*warp.x,.106*drag+.031*current.g);
  vec2 filament=texture2D(windField,lines).rg-.5;
  float clearFace=rise*(1.-.72*lip)*(1.-.66*crumbling);
  vec3 swept=normalize(faceNormal)*sign(dot(faceNormal,eye));
  vec3 shear=swept+tangent*(.104*current.y+.021*rill.y)
            +vec3(.0,.0,.15*current.x+.106*filament.x+.068*vein.y);
- vec2 skinUV=vec2(1.14*u.x-.29*time,.43*(u.y-flow))+.071*current+.017*warp;
+ vec2 skinUV=vec2(1.14*film.x-.29*time,.43*(film.y-flow))+.071*current+.017*warp;
  vec2 skin=texture2D(windField,skinUV).zw-.5;
  N=normalize(mix(N,shear,.39*clearFace)+curtain*(.13*jets+.16*noise)+
            (tangent*skin.x+vec3(.0,.0,skin.y))*(.056+.115*rise+.046*outside));
@@ -337,7 +355,7 @@ void main(){
  float cover=arch*smoothstep(.0,.8,reflected.y+.42*reflected.x);
  float fres=.026+.974*pow(1.-sat(dot(N,eye)),4.);
  float sunlight=(1.-.73*arch)*(1.-.54*rise);
- float shaft=texture2D(field,vec2(u.x*.19+.09*u.y-.044*time,u.y*.022+.023*warp.x)+.061*vein).g;
+ float shaft=texture2D(field,vec2(film.x*.19+.09*film.y-.044*time,film.y*.022+.023*warp.x)+.061*vein).g;
  float thickness=smoothstep(.52,3.55,wp.y+noise.b*.42);
  float beam=sat(.28+shaft*.95+a.y*.6);
  float glass=sat(.04+.16*rise+.73*thickness+.18*noise.x)*(.32+.68*sunlight);
@@ -345,14 +363,14 @@ void main(){
  depth*=1.-.34*arch;
  vec3 marine=mix(vec3(.008,.178,.22),vec3(.038,.593,.535),sat(glass*beam*1.34));
  vec3 water=mix(depth,marine,sat(glass*1.2+.37*rise*beam));
- float stripe=texture2D(field,vec2(.34*u.x+warp.x*.076,(u.y-flow)*.044-.004*time)).g;
+ float stripe=texture2D(field,vec2(.34*film.x+warp.x*.076,(film.y-flow)*.044-.004*time)).g;
  float penetration=smoothstep(.27,.84,stripe*.58+shaft*.42+noise.r*.12);
  float rimLight=smoothstep(3.48,5.57,u.y+.28*noise.b)*rise;
  // Additional path through the rolled lip attenuates red first. Eddies
  // below it scatter light from the exit and the sunlit foam on the far side.
  float path=rise*max(.0,.27+.95*arch+.53*jets.x+.38*noise.g+.41*(1.-shaft));
  vec3 trans=exp(-vec3(.69,.275,.147)*path);
- float strand=texture2D(windField,vec2(.251*u.x+.083*a.x+.023*jets.y-.059*time,.056*(u.y-flow)+.028*warp.x)).x;
+ float strand=texture2D(windField,vec2(.251*film.x+.083*a.x+.023*jets.y-.059*time,.056*(film.y-flow)+.028*warp.x)).x;
  float shaftLight=pow(sat(.36+.45*stripe+.38*jets.y+.31*noise.z+.27*strand),3.);
  water*=1.+rise*(.19*ridges.x+.11*crossing.y+.18*(strand-.5));
  water*=trans*(1.-.16*rise+.23*penetration*rise);
@@ -420,7 +438,7 @@ void main(){
  vec3 pane=through*exp(-vec3(1.15,.44,.29)*density)+vec3(.005,.14,.152)*density;
  water=mix(water,pane,sat(window*(1.-.59*fres)*valid));
  // Light converges on the inside wall along the path refracted through the rim.
- vec2 source=vec2(u.x*.21+.017*time-.14*u.y,(u.y-flow)*.087);
+ vec2 source=vec2(film.x*.21+.017*time-.14*film.y,(film.y-flow)*.087);
  vec2 focus=texture2D(windField,source+.031*vein).rg-.5;
  float caustic=1.-smoothstep(.01,.112,abs(focus.x+.62*focus.y));
  float shafts=rise*(1.-thin)*(.20+.67*penetration)*(.36+.48*beam);
@@ -430,12 +448,12 @@ void main(){
  water+=vec3(.29,.49,.78)*arc*(.31+.8*fres);
  // Two differently sized advected foam fields break into islands and fine veins.
  float lace=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043).r;
- float lace2=texture2D(foam,vec2(.66*u.x+.025*time,u.y*.77-time*.93)+noise.xz*.083).r;
+ float lace2=texture2D(foam,vec2(.66*film.x+.025*time,film.y*.77-time*.93)+noise.xz*.083).r;
  float lather=.58*lace+.42*lace2;
  // The pitching sheet traps bubbles in narrow strands. Adjacent packets
  // can have a clear glass edge or a foaming lip at the same height.
- float jet=texture2D(foam,vec2(u.x*1.63+.032*time+.13*warp.x,
-    .32*(u.y-flow)+.053*fine.y+.014*micro.x)).r;
+ float jet=texture2D(foam,vec2(film.x*1.63+.032*time+.13*warp.x,
+    .32*(film.y-flow)+.053*fine.y+.014*micro.x)).r;
  float aeration=sat(.11+energy*.85+.52*b.x+.21*fine.g);
  float rim=smoothstep(5.48,6.15,u.y+.41*vein.x+.36*noise.x+.25*fine.g+.37*(jet-.48)+.32*(aeration-.5));
  float laceBand=smoothstep(.54,.81,lather+.24*noise.g);
@@ -568,6 +586,15 @@ void main(){
  white+=vec3(.21,.225,.235)*spit*(.17+.64*crestEdge);
  white=mix(white,mix(vec3(.322,.563,.593),vec3(1.1,1.05,.948),
        sat(.28+.57*curlFoam+.47*eddy.y+.31*bubble+.19*scatter)),sat(.37*curtain+.49*roller));
+ // The last metres of the fall carry islands of aerated water. Vary the
+ // optical depth to leave clear channels between the stretched strands.
+ if(falling>0.){
+   float air=smoothstep(.17,.68,.48*lace+.52*jet+.24*lace2+.14*eddy.y);
+   float bubbles=smoothstep(.28,.72,.47*fiber+.61*bubble+.31*micro.x);
+   float opacity=1.-exp(-max(.0,froth)*(.74+.97*air+.63*bubbles));
+   froth=mix(sat(froth),opacity,falling);
+   white*=1.+falling*(.14*(air-.39)+.23*(bubbles-.21));
+ }
  // Short, wind-stretched whitecaps concentrate where orbits converge.
  float fracture=smoothstep(.27,.77,.56*lace+.71*bubble+.92*noise.x+.29*micro.y);
  float foldFoam=squeeze*(.7+.58*storm)*(.1+.84*fracture);
@@ -613,7 +640,7 @@ void main(){
    float shaftMask=pow(sat(.32+.66*penetration+.29*current.x+.15*filament.x),3.);
    // Only gas-rich pockets light up. The two scales travel with different
    // layers of the sheet, the finer one accelerating over the falling lip.
-   vec2 bubbleFlow=vec2(.84*u.x+.13*time,.46*(u.y-flow))+.14*current+.014*warp;
+   vec2 bubbleFlow=vec2(.84*film.x+.13*time,.46*(film.y-flow))+.14*current+.014*warp;
    vec3 gas=texture2D(fizz,bubbleFlow).rgb;
    vec3 fines=texture2D(fizz,bubbleFlow*2.51+vec2(-.06,.23)*time+.09*vein).rgb;
    float oxygen=sat(.29*rise+1.19*froth+.42*curtain+.58*beach)*smoothstep(.03,.64,.38+noise.g+current.x);
