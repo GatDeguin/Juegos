@@ -1,3 +1,4 @@
+import {solveArm,shoulderAt} from './vision/arm.mjs'
 import {boxer} from './boxer.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const curve=x=>clamp(x)**2*(3-2*clamp(x))
@@ -77,6 +78,23 @@ export function fighters(scene){
       home.root.visible=away.root.visible=false
       if(shadows)for(const s of shadows)s.plane.visible=false
       return null
+    }
+    if(f.bag){
+      // No AI opponent in the gym. The very same fists that met the
+      // cylinder drive Vega's full rig in the ringside camera.
+      away.root.visible=false
+      const player=f.ring.player
+      const arms=f.bag.camera?player.arms:player.arms.map((arm,i)=>{
+        if(!arm)return arm
+        const side=i?1:-1
+        // Solve just the visual elbow. The pose that drives swept collision
+        // and the target point of the glove remain unchanged.
+        const {elbow}=solveArm(shoulderAt(player,side),arm.fist,arm.elbow,side)
+        return {...arm,elbow}
+      })
+      home.pose({...player,arms},f)
+      project(w)
+      return player
     }
     const spatial=f.state==='fight'&&f.ring
     const foe=spatial?.foe||f.duel.pose

@@ -32,3 +32,38 @@ export function hide(repeat=1){
   tex.repeat.set(repeat,repeat);tex.needsUpdate=true
   return tex
 }
+
+// Central differences on the periodic height field keep seams continuous.
+// The same valleys drive polish, occlusion and the direction of highlights.
+let normals,crevices
+export function leatherNormal(repeat=1){
+  if(!normals){
+    const source=hide(),{width:n,data}=source.image
+    const height=(x,y)=>data[4*((x+n)%n+n*((y+n)%n))]
+    const bytes=new Uint8ClampedArray(data.length),ao=new Uint8Array(data.length)
+    for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++,i+=4){
+      const u=height(x-1,y)-height(x+1,y),v=height(x,y-1)-height(x,y+1)
+      const k=127/Math.hypot(u,v,185)
+      bytes[i]=128+u*k;bytes[i+1]=128+v*k;bytes[i+2]=128+185*k;bytes[i+3]=255
+      ao[i]=Math.min(255,154+height(x,y)*.49);ao[i+3]=255
+    }
+    function tile(data){
+      const texture=new T.DataTexture(data,n,n)
+      texture.wrapS=texture.wrapT=T.RepeatWrapping
+      texture.magFilter=T.LinearFilter;texture.anisotropy=4
+      texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter
+      texture.needsUpdate=true
+      return texture
+    }
+    normals=tile(new Uint8Array(bytes.buffer));crevices=tile(ao)
+  }
+  if(repeat===1)return normals
+  const m=normals.clone();m.repeat.set(repeat,repeat);m.needsUpdate=true
+  return m
+}
+export function leatherAO(repeat=1){
+  if(!crevices)leatherNormal()
+  if(repeat===1)return crevices
+  const m=crevices.clone();m.repeat.set(repeat,repeat);m.needsUpdate=true
+  return m
+}

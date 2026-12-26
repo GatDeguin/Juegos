@@ -9,7 +9,7 @@ const vertexShader=`
 const fragmentShader=`
 uniform sampler2D frame;
 uniform vec2 px,focus;
-uniform float impact,t,film,habitat;
+uniform float impact,t,film,habitat,boxing;
 uniform vec3 cool,warm;
 varying vec2 q;
 float light(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
@@ -34,11 +34,12 @@ void main(){
     float a=float(j)*2.39996;
     vec2 k=vec2(cos(a),sin(a));
     vec3 s=texture2D(frame,uv+k*radiusPx*(1.+float(j)*.245)).rgb;
-    bloom+=s*s*smoothstep(.58,.96,light(s));
+    // Reserve the halo for hot lamps, signage and reflected sunlight.
+    bloom+=s*s*smoothstep(.58+.10*boxing,.96,max(light(s),boxing*.79*max(max(s.r,s.g),s.b)));
     blurred+=s;
   }
   rgb=mix(rgb,blurred*.1,bokeh*.64);
-  rgb+=bloom*.021*(1.-.54*rgb);
+  rgb+=bloom*(.021+.006*boxing)*(1.-.54*rgb);
   float lum=light(rgb);
   rgb*=mix(cool,warm,smoothstep(.02,.88,lum));
   if(habitat==9.||habitat==1.){
@@ -78,7 +79,7 @@ export class Lens {
     const warm=id==='pu'?[1.07,1.016,.95]:id==='ve'?[1.04,1.035,1]:[1.067,1.02,.96]
     const uniforms=this.u={
       frame:{value:null},px:{value:new T.Vector2()},focus:{value:new T.Vector2(.5,.5)},
-      impact:{value:0},film:{value:0},t:{value:0},habitat:{value:-1},cool:{value:new T.Vector3(...cool)},warm:{value:new T.Vector3(...warm)}
+      boxing:{value:id==='pu'?1:0},impact:{value:0},film:{value:0},t:{value:0},habitat:{value:-1},cool:{value:new T.Vector3(...cool)},warm:{value:new T.Vector3(...warm)}
     }
     this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false})))
   }
@@ -98,6 +99,7 @@ export class Lens {
         w.scene.background=this.bg
       }else w.scene.background=null
     }
+    if(w.inGym&&w.harbor)w.waterReflection?.()
     r.render(w.scene,w.camera)
     this.stats={calls:r.info.render.calls,triangles:r.info.render.triangles}
     if(!enabled)return

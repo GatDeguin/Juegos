@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {harbor} from './puerto/harbor.js'
 import {halo} from './atmosphere.js'
 import {ringWorld} from './vision/ring.mjs'
 
@@ -67,7 +68,7 @@ function bricks(c,rand){
   weather(c,rand,40)
 }
 
-function tiles(c,rand){
+function tiles(c,rand,open=false){
   // 12 x 10 metres, with the origin at the centre of the practice patch.
   for(let i=0;i<12;i++)for(let j=0;j<10;j++){
     const x=i*128,y=j*128,v=28+Math.round(rand()*12)
@@ -109,12 +110,23 @@ function tiles(c,rand){
   // Late light through the two rear sash windows, broken by their mullions.
   c.save()
   c.transform(1,0,-.63,1.18,80,-73)
-  for(const start of [890,1225])for(let col=0;col<4;col++)for(let row=0;row<3;row++){
+  if(open){
+    const shaft=c.createLinearGradient(0,37,0,905)
+    shaft.addColorStop(0,'#ffda8eb3');shaft.addColorStop(.59,'#ffa64164');shaft.addColorStop(1,'#ffab5300')
+    c.fillStyle=shaft;c.fillRect(822,49,639,867)
+  }else for(const start of [890,1225])for(let col=0;col<4;col++)for(let row=0;row<3;row++){
     const x=start+col*68,y=218+row*114
     c.shadowColor='#ffd08f91';c.shadowBlur=21;c.fillStyle='#ffaf5580'
     c.fillRect(x,y,62,105)
   }
   c.restore()
+  // Ground the bench and its pads even on the quality profile without shadows.
+  for(const x of [1.51,4.33]){
+    c.save();c.translate((x+6)*128,1.14*128);c.scale(.52,1)
+    const contact=c.createRadialGradient(0,0,10,0,0,88)
+    contact.addColorStop(0,'#0f0e15d9');contact.addColorStop(1,'#100d1600')
+    c.fillStyle=contact;c.fillRect(-90,-90,180,180);c.restore()
+  }
   const falloff=c.createRadialGradient(810,545,130,810,545,784)
   falloff.addColorStop(0,'#191d2600');falloff.addColorStop(1,'#080d19db')
   c.fillStyle=falloff;c.fillRect(0,0,1536,1280)
@@ -207,7 +219,8 @@ export function createTrainingRoom(w,model){
   const room=new T.Group()
   room.name='Club Pulso · Sala de entrenamiento'
   w.scene.add(room)
-  const instances=new Map()
+  const permanent=new Map(),shutter=new Map()
+  let instances=permanent
   const solids={
     box:new T.BoxGeometry(),bar:new T.CylinderGeometry(1,1,1,14),
     ball:new T.SphereGeometry(1,16,12),rim:new T.TorusGeometry(1,.084,7,26)
@@ -233,7 +246,10 @@ export function createTrainingRoom(w,model){
   const lit=(map,k=1)=>new T.MeshBasicMaterial({map,color:new T.Color().setScalar(k)})
   const wall=new T.MeshStandardMaterial({map:surface(1536,512,bricks),roughness:.94})
   wall.bumpMap=wall.map;wall.bumpScale=.014
-  panel(0,2.25,-5,12,4.5,wall)
+  const indoor=[panel(0,2.25,-5,12,4.5,wall)]
+  const left=panel(-2.55,2.25,-5,6.9,4.5,wall)
+  const uv=left.geometry.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*6.9/12)
   for(const s of [-1,1])panel(s*6,2.25,0,10,4.5,wall,-s*Math.PI/2)
   panel(0,2.25,5,12,4.5,wall,Math.PI)
   const floorMap=surface(1536,1280,tiles)
@@ -258,15 +274,18 @@ export function createTrainingRoom(w,model){
   box(0,3.504,anchor[2],.34,.06,.29,brass)
   bar(anchor,[0,3.51,anchor[2]],.037,chrome);rim(0,anchor[1],anchor[2],.071,brass)
   for(const x of [-.13,.13])for(const z of [-.10,.10])ball(x,3.475,anchor[2]+z,.023,steel)
+  instances=shutter
   for(const x of [1.79,4.41]){
     const windows=lit(surface(512,512,(c,r)=>daylight(c,r,x>3)),1.22)
-    panel(x,2.694,-4.922,2.24,2.48,windows)
+    indoor.push(panel(x,2.694,-4.922,2.24,2.48,windows))
     for(let i=-2;i<=2;i++)box(x+i*.56,2.694,-4.86,Math.abs(i)===2?.102:.042,2.56,.09,steel)
     for(let j=0;j<=3;j++)box(x,1.45+j*.827,-4.861,2.35,j%3===0?.089:.04,.09,steel)
     box(x,1.41,-4.82,2.49,.112,.31,0x6f645f)
     const sun=halo(room,0xffcd90,4.6)
+    indoor.push(sun)
     sun.position.set(x+.35,2.8,-4.61);sun.material.opacity=x<3?.66:.15
   }
+  instances=permanent
   const logo=new T.MeshStandardMaterial({map:surface(1024,448,club),roughness:.72})
   // Exposed conduit, isolation valves and an old print on the pillar.
   for(const x of [-5.52,-4.71,-.95,.37,5.7]){
@@ -274,6 +293,7 @@ export function createTrainingRoom(w,model){
     for(const y of [.1,1.36,3.35,3.97])bar([x,y,-4.77],[x,y+.052,-4.77],.058,brass)
   }
   for(const y of [1.25,3.57,3.73])bar([-5.99,y,-4.72],[.36,y,-4.72],.037,steel)
+  instances=shutter
   for(const y of [1.25,1.12])bar([.36,y,-4.71],[5.99,y,-4.71],.037,0x865239)
   const poster=new T.MeshStandardMaterial({map:surface(384,512,bill)})
   panel(-.28,2.44,-4.89,1,1.34,poster).rotation.z=-.041
@@ -306,6 +326,8 @@ export function createTrainingRoom(w,model){
     map:rays,transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:.58,side:T.DoubleSide
   }))
   light.rotation.order='YXZ';light.rotation.y=.76;light.rotation.z=.43
+  indoor.push(fan,light)
+  instances=permanent
   box(-2.82,2.51,-4.91,3.63,1.62,.129,steel)
   panel(-2.82,2.51,-4.83,3.53,1.54,logo)
   // The timer faces the training area from above the medicine balls.
@@ -428,11 +450,12 @@ export function createTrainingRoom(w,model){
     room.add(cord)
     for(const s of [-1,1])bar([x+.06*s,.82,-4.63],[x+.054*s,.61,-4.63],.024,steel)
   }
-  for(const [type,items] of instances){
+  for(const batch of [permanent,shutter])for(const [type,items] of batch){
     const m=new T.InstancedMesh(solids[type],new T.MeshStandardMaterial({roughness:.61,metalness:.15}),items.length)
     items.forEach(({matrix,color},i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,new T.Color(color))})
     m.receiveShadow=true
     room.add(m)
+    if(batch===shutter)indoor.push(m)
   }
   const lights=w.scene.children.filter(m=>m.isDirectionalLight)
   const normal=lights.map(m=>[m.position.clone(),m.color.clone(),m.intensity])
@@ -442,11 +465,20 @@ export function createTrainingRoom(w,model){
     [new T.Vector3(3,1.7,2),new T.Color(0xffd4ac),.71]
   ]
   room.visible=false
-  return (bag,reduced)=>{
+  let quay,last,quayFloor
+  return (bag,reduced,quality,dt,flash)=>{
     if(bag&&!reduced)fan.rotation.z=-.021*bag.frame
     const visible=!!bag
     if(visible)updateTimer(bag)
-    if(room.visible===visible)return
+    const open=visible&&w.harbor
+    if(open&&!quay)quay=harbor(w,room)
+    quay?.(open,bag,quality,reduced,dt,flash)
+    if(room.visible===visible&&last===open)return
+    last=open
+    indoor.forEach(item=>item.visible=!open)
+    left.visible=!!open
+    if(open&&!quayFloor)quayFloor=surface(1536,1280,(c,r)=>tiles(c,r,true))
+    floor.material.map=floor.material.bumpMap=open?quayFloor:floorMap
     room.visible=visible
     const rig=visible?sunlight:normal
     lights.forEach((light,i)=>{

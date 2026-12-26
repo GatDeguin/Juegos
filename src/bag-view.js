@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {hide} from './hide.js'
+import {hide,leatherNormal,leatherAO} from './hide.js'
 import {ringWorld} from './vision/ring.mjs'
 import {padHeight} from './vision/heavy-bag.mjs'
 
@@ -102,7 +102,7 @@ export function createBag(scene){
   const r=.31,h=.917
   const map=texture(leatherTexture)
   const grain=hide(11)
-  const leather=new T.MeshStandardMaterial({map,bumpMap:grain,bumpScale:.0018,roughnessMap:grain,roughness:.55})
+  const leather=new T.MeshStandardMaterial({map,aoMap:leatherAO(11),normalMap:leatherNormal(11),normalScale:new T.Vector2(.58,.58),roughnessMap:grain,roughness:.62})
   const skin=new T.CylinderGeometry(r,r,2*h,112,82,true)
   const mesh=add(bag,skin,leather,0,0,0)
   const surfaces=[dress(skin,r)]

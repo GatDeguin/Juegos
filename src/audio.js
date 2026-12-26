@@ -1,11 +1,20 @@
-// Extra near-field Foley layers, synthesized locally. All envelopes feed the
+// Near-field effects for each game. All envelopes feed the
 // existing effects preference, including mute, pause and reduced background mix.
 export class Foley {
-  constructor(id,volume){
+  constructor(id,volume,engine){
+    this.engine=engine
     this.id=id;this.volume=volume
     const wake=()=>{
       if(!window.AudioContext)return
       try{
+        if(engine){
+          const m=engine()
+          if(!m||this.ctx===m.ctx)return
+          // Share Pulso's interactive context, output limiter and effects slider.
+          this.ctx=m.ctx;this.club=m.club;this.out=m.bus(m.fx,0);this.gain=0
+          this.noise=m.samples.noise
+          return
+        }
         if(!this.ctx){
           const a=this.ctx=new AudioContext()
           this.noise=a.createBuffer(1,2*a.sampleRate,a.sampleRate)
@@ -26,7 +35,7 @@ export class Foley {
   }
   mix(active){
     if(!this.out)return
-    const value=active&&!document.hidden?this.volume():0
+    const value=active&&!document.hidden?(this.engine?1:this.volume()):0
     if(value!==this.gain){
       this.out.gain.setTargetAtTime(value,this.ctx.currentTime,.014)
       this.gain=value
@@ -35,6 +44,10 @@ export class Foley {
   play(kind,x=.5,amount=0,hit=null){
     const a=this.ctx
     if(!a||a.state!=='running'||document.hidden||!this.volume())return
+    if(hit&&this.club&&(kind==='leather'||kind==='boxing')){
+      this.club.contact(kind,x,amount,hit)
+      return
+    }
     const pan=a.createStereoPanner()
     pan.pan.value=Math.max(-.9,Math.min(.9,(x-.5)*1.8))
     pan.connect(this.out)
@@ -60,72 +73,12 @@ export class Foley {
       s.stop(t+dur+.015)
     }
     const buffer=this.noise
-    if(kind==='boxing'){
-      const {blocked,high,force,square=.9,impulse=force*14}=hit
-      const grazing=1-Math.min(1,Math.max(0,square))
-      const energy=Math.min(1,impulse/17)
-      const k=(.13+.73*Math.min(1.2,force))*(1-.32*grazing)
-      const hz=(blocked?234:high?159:116)*(1.11-.18*energy)
-      // A tangential strike drags leather. Normal impulse excites the ring.
-      if(grazing>.085)note(3800,520,.116+.14*grazing,.23*grazing*k,'noise',.004,.018)
-      note(680,123,.24,.146*k,'noise',.034+.012*grazing,.012)
-      if(!blocked&&energy>.45){
-        note(high?155:103,57,.39,k*.096,'sine',.008,.009)
-        note(high?1140:670,328,.44,.13*k,'noise',.086,.059)
-        const roar=.13*energy*(amount==='counter'?1.25:.84)
-        note(510,880,1.22,roar,'noise',.125,.204)
-        note(1280,616,1.41,roar*.52,'noise',.197,.277)
-      }
-      note(hz,hz*.36,blocked?.154:.266,k*(blocked?.155:.26),'sine',0,.004)
-      note(blocked?1280:high?820:397,136,.18,.40*k,'noise',.003,.004)
-      note(blocked?3410:2180,710,.085,k*(high?.26:.15),'noise',0,.001)
-      if(!blocked){
-        note(high?108:84,46,.26,.119*k,'sine',.019)
-        note(480,266,.32,.25*k,'noise',.052,.038)
-        note(1090,540,.31,.084*k,'noise',.046,.031)
-        if(amount==='counter')note(646,1550,1.23,.088,'noise',.087,.23)
-      }else note(1440,560,.153,.133*k,'noise',.018,.007)
-    }else if(kind==='leather'){
-      const energy=Math.min(1,amount/100),k=.08+.92*energy**.73
-      const brush=Math.min(1,(hit?.slip||0)/4)
-      const high=hit?.height||0
-      const tight=1+high*.45-energy*.16
-      // Fast snap of the cover followed by a lower, longer thump in
-      // the filling. A glancing touch carries less bass and more rub.
-      note(2370*tight,720,.058,.21*k,'noise',0,.0015)
-      note(550*tight,124,.15,.41*k,'noise',.003,.003)
-      note(151*tight,48,.29,.26*k,'sine',.005,.006)
-      note(265,61,.245,.27*k,'noise',.012,.009)
-      note(86*tight,41,.39,.11*energy,'sine',.017,.015)
-      if(brush>.07)note(1570,405,.17+.13*brush,.16*brush*k,'noise',.013,.027)
-      // Tension reaches the swivel after the filling has taken the load.
-      for(let i=0;i<3;i++){
-        const lag=.053+.064*i+Math.random()*.019-high*.043
-        const g=energy**1.42*(1-i*.28)
-        note(5200,1960,.115,.069*g,'noise',lag,.0014)
-        const hz=1490+Math.random()*830
-        note(hz,hz*.994,.121,.017*g,'sine',lag+.002,.001)
-      }
-    }else if(kind==='film'){
+    if(kind==='film'){
       note(125,39,1.8,.066,'sine',0,.3)
       note(370,2450,1.51,.083,'noise',0,.42)
     }else if(kind==='award'||kind==='flow'||kind==='cascade'||kind==='focus'){
       const notes=this.id==='pu'?[392,493.88,587,784]:this.id==='ve'?[293.66,440,587,880]:[523.25,659,784,1174]
       notes.forEach((hz,i)=>note(hz,hz,.63,.068,'sine',.084*i,.012))
-    }else if(this.id==='pu'){
-      if(['land','counter','hurt','block','parry'].includes(kind)){
-        const guard=kind==='block'||kind==='parry'
-        note(guard?242:156,guard?82:37,guard?.135:.32,kind==='counter'?.31:.18)
-        if(guard)note(1320,390,.1,.079,'noise',.042)
-        else note(94,46,.16,.087,'sine',.032)
-        note(1600,190,.21,.33,'noise')
-        note(4900,380,.48,.11,'noise',.027)
-        if(kind==='counter')note(680,1940,1.44,.15,'noise',.065,.22)
-      }else if(kind==='dodge'||kind==='swing')note(730,210,.28,.12,'noise',0,.064)
-      else if(kind==='down'||kind==='bell'){
-        for(const f of [642,1280,1831,3060])note(f,f*.998,1.86,.068)
-        note(510,1350,1.64,.14,'noise',0,.4)
-      }
     }else if(this.id==='ve'){
       if(['kill','break','bonus'].includes(kind)){
         note(121,28,.75,.24)
@@ -135,7 +88,7 @@ export class Foley {
       else if(kind==='charge'){note(210,735,.28,.063);note(420,1470,.26,.037,'triangle',.048)}
       else if(kind==='blocked'){note(180,540,.41,.101);note(3410,145,.46,.26,'noise')}
       else if(kind==='train')for(let j=0;j<6;j++)note(240,69,.31,.166,'noise',j*.237)
-    }else{
+    }else if(this.id==='vu'){
       if(kind==='hit'||kind==='miss'){
         note(3700,820,.082,.22,'noise')
         note(530,150,.098,.085,'triangle',.071)

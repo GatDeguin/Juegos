@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {ringside} from './ringside.js'
-import {gauntlets,poseHands,prop} from './props.js'
+import {clothSolver} from './puerto/cloth.js'
+import {chalk} from './puerto/chalk.js'
+import {gauntlets,poseHands} from './props.js'
 import {Effects} from './effects.js'
 import {ringWorld} from './vision/ring.mjs'
 import {fighters} from './ring-poses.js'
@@ -46,18 +48,13 @@ function corner(scene){
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
   mat.vertexColors=true
-  return (time,raised)=>{
+  const step=clothSolver(geo)
+  return (time,raised,dt,still)=>{
     cloth.visible=Boolean(raised)
+    step(dt,raised,still)
     if(!raised)return
     cloth.rotation.z=.12+.26*sin(time*5.5)
     cloth.position.y=1.71+.16*sin(time*4.5)
-    for(let i=0;i<p.count;i++){
-      const row=Math.floor(i/11)/16,k=i%11/10
-      p.setZ(i,row*.13*sin(row*6-time*8)+.021*sin(k*16+row*4))
-      p.setX(i,(k-.5)*.55+row*row*.16*cos(time*6-row*2))
-    }
-    p.needsUpdate=true
-    geo.computeVertexNormals()
   }
 }
 function plume(scene){
@@ -187,7 +184,7 @@ export class Stage {
     this.fill=new T.PointLight(0xffcb8c,0,8,1.65)
     this.lamp=new T.PointLight(0xffca78,0,6,1.6)
     scene.add(this.fill,this.lamp)
-    if(this.id==='pu'){this.key=key(scene);this.towel=corner(scene)}
+    if(this.id==='pu'){this.key=key(scene);this.towel=corner(scene);this.chalk=chalk(scene)}
     if(this.id==='ve')this.bot=riel(scene)
     if(this.id==='vu')this.feather=plume(scene)
     this.gloves=null
@@ -228,31 +225,16 @@ export class Stage {
         this.boutLights=null
       }
       if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag)
-      this.trainingRoom?.(bag,reduced)
+      this.trainingRoom?.(bag,reduced,quality,dt,this.flash)
       w.contactShadows[0].visible=!bag||!pov&&!!this.state
       w.contactShadows[1].visible=!bag
       if(this.previewBag&&!reduced)this.demoBag.twist=.21*Math.sin(time*1.85)
       if(bag&&!this.bagView)this.bagView=createBag(w.scene)
       this.bagView?.(bag,reduced)
-      this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1))
+      this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1),dt,reduced)
+      this.chalk(bag,quality>0&&!reduced)
       this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
       const actor=w.hero
-      for(const arm of actor.arms){
-        if(bag&&!arm.training){
-          arm.training=prop()
-          arm.training.rotation.y=Math.PI-arm.s*.27
-          arm.training.position.y=-.026
-          arm.fist.add(arm.training)
-        }
-        if(arm.training){
-          for(const part of arm.fist.children)part.visible=part===arm.training?!!bag:!bag
-          if(bag){
-            const h=bag.dents.findLast(d=>d.side===-arm.s)
-            const k=h?h.power*Math.exp(-(bag.frame-h.frame)*.42):0
-            arm.training.scale.set(-arm.s*(1.51+k*.08),1.33-k*.13,1.58)
-          }
-        }
-      }
       actor.leather.roughness=.31;w.foe.leather.roughness=.32
       if(cut){
         c.clearViewOffset()
@@ -443,12 +425,11 @@ export class Stage {
         return original
       })
     }
-    if(bout&&!this.fighters){
-      this.fighters=fighters(w.scene)
-      this.lowerStand=ringside(w.scene)
-    }
+    const training=first&&!cut&&this.state?.bag&&this.state.ring?.player&&!pov?this.state:null
+    if((bout||training)&&!this.fighters)this.fighters=fighters(w.scene)
+    if(bout&&!this.lowerStand)this.lowerStand=ringside(w.scene)
     this.lowerStand?.(w,bout,reduced)
-    const stance=this.fighters?.(w,bout,pov)
+    const stance=this.fighters?.(w,bout||training,pov)
     if(bout&&pov){
       c.position.z+=ring?(bout.opts.arm3d?-.089:.02):.207
       c.lookAt(c.position.x*.22,1.709+(c.position.y-1.81)*.29,.13)

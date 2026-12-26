@@ -12691,7 +12691,9 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
         }
       }))
       grain.wrapS=grain.wrapT=1000;grain.repeat.set(6,6)
-      r.material=n(new zi({map:r.material.map,color:0xafbed3,bumpMap:grain,bumpScale:.002,roughness:.83}))
+      // Weave and polish are scalar data, independent of the printed albedo.
+      grain.colorSpace=""
+      r.material=n(new zi({map:r.material.map,color:0xafbed3,bumpMap:grain,bumpScale:.002,roughnessMap:grain,roughness:1.25}))
       r.receiveShadow=true
       let a = qg(t), o = e === 0 ? 2.3 : e === 1 ? 1.78 : 1.98, c = [[10.5, -1.48, o + 0.04]];
       e === 0 ? c.push([13, 2.88, 6.87]) : s(Pc(13, o + 0.46, 7.52), e === 1 ? Gg() : Wg());
@@ -13255,6 +13257,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
         let u = a < 0.92;
         c.fov = 34, c.position.set(0, 1.87, 2.96 + (u ? 0.42 : 0)), c.lookAt(0, u ? 1.64 : 1.786, 0), c.setViewOffset(s, r, -s * (u ? 0.14 : 0.235), 0, s, r), h.root.position.set(0, 0, 0), h.root.rotation.y = -0.4 + (this.reduced ? 0 : 0.07 * Math.sin(this.time * 0.75)), h.pose({ time: this.time, action: "idle", side: 1, low: false, t: 0, fatigue: 0, special: false });
       }
+      this.harbor=Y.harbor!==false
       story.stage.previewBag=previewTrainingRoom()&&!t
       if(story.stage.previewBag){
         c.fov=47;c.position.set(.12,1.82,3.26);c.lookAt(0,1.54,0)
@@ -13800,7 +13803,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
   function zoneName(z,lang){
     return {head:["Cara","Head"],body:["Cuerpo","Body"],glove:["Guante","Glove"],arm:["Antebrazo","Forearm"],air:["Al aire","Miss"]}[z][lang]
   }
-  var cd = "pulso.boxing.v1", Wc = ["KeyJ", "KeyK", "KeyN", "KeyM", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"], p_ = () => ({ version: 1, lang: 0, cleared: 0, wins: 0, losses: 0, draws: 0, last: 0, training: false, bagBest:0, board: [], replay: null, difficulty: 1, seconds: 60, rounds: 3, speed: 1, assist: true, hints: true, easy: false, contrast: false, big: false, reduced: matchMedia("(pre\
+  var cd = "pulso.boxing.v1", Wc = ["KeyJ", "KeyK", "KeyN", "KeyM", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"], p_ = () => ({ version: 1, lang: 0, cleared: 0, wins: 0, losses: 0, draws: 0, last: 0, training: false, harbor:true, bagBest:0, board: [], replay: null, difficulty: 1, seconds: 60, rounds: 3, speed: 1, assist: true, hints: true, easy: false, contrast: false, big: false, reduced: matchMedia("(pre\
 fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1, meter: false, haptics: true, sensitivity: 1, deadzone: 0.45, volume: 0.75, music: 0.5, effects: 0.85, keys: [...Wc], toggle: false, mirror: true, touch: matchMedia("(pointer:coarse)").matches }), zr = false, Xc = false;
   function Wn(i) {
     try {
@@ -13985,6 +13988,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       let r = this.bus(n, 0.29);
       for (s.connect(r); !gd.next().done; ) ;
       this.samples = md;
+      this.club = new JuegosTV.BoxingAudio(this,PULSO_FX);
       let a = e.createBufferSource();
       a.buffer = this.samples.room, a.loop = true, a.connect(this.bed), a.start(), this.pollId = window.setInterval(() => this.clock(), 34);
     }
@@ -14023,12 +14027,13 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       this.level(this.master, e), this.level(this.music, t), this.level(this.fx, n);
     }
     scene(e, t) {
+      this.club.scene(e,Y.harbor)
       if (this.power = t, e === this.mode) return;
       let n = this.mode === "pause";
-      this.mode = e, e !== "pause" && (!n && (e === "fight" || e === "menu") && (this.beat = 0), this.next = this.ctx.currentTime + 0.04), this.level(this.score, e === "pause" ? 0 : e === "gym" ? 0.47 : e === "fight" ? 0.66 : e === "end" ? 0.36 : 0.92, 0.05), this.level(this.bed, e === "fight" ? 0.16 : e === "end" ? 0.11 : e === "menu" ? 0.044 : 0, 0.12);
+      this.mode = e, e !== "pause" && (!n && (e === "fight" || e === "menu") && (this.beat = 0), this.next = this.ctx.currentTime + 0.04), this.level(this.score, e === "pause" ? 0 : e === "gym" ? 0.47 : e === "fight" ? 0.66 : e === "end" ? 0.36 : 0.92, 0.05), this.level(this.bed, e === "fight" ? 0.038 : e === "end" ? 0.043 : e === "menu" ? 0.044 : 0, 0.12);
     }
     stop() {
-      clearInterval(this.pollId), this.ctx.close().catch(() => {
+      this.club.disposed=true;clearInterval(this.pollId), this.ctx.close().catch(() => {
       });
     }
     envelope(e, t, n, s, r, a, o = 0, c = 3e-3, l = 0.72, h = false) {
@@ -14083,7 +14088,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
             let d = __[o];
             for (let f = 0; f < d.length; f += 2) d[f] === a && this.note("reed", c, d[f + 1] - (r >= 8 ? 12 : 0), n * (f === d.length - 2 ? 4 : 2.3), t ? 0.051 : 0.078, 0.12);
           }
-          t && a === 9 && (r % 2 === 0 || l) && (this.noise(c, 490, 1140, 0.33, 0.099 + this.power * 0.073, 0.12, this.air, 0.09, 2.5), this.noise(c + 0.34, 1040, 410, 0.47, 0.12 + this.power * 0.105, -0.09, this.air, 0.044, 1.7));
+          !this.club.bank && t && a === 9 && (r % 2 === 0 || l) && (this.noise(c, 490, 1140, 0.33, 0.099 + this.power * 0.073, 0.12, this.air, 0.09, 2.5), this.noise(c + 0.34, 1040, 410, 0.47, 0.12 + this.power * 0.105, -0.09, this.air, 0.044, 1.7));
         }
         this.next += n;
       }
@@ -14092,13 +14097,15 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       for (let s of [this.duck, this.air]) this.level(s, n, 8e-3), s.gain.setTargetAtTime(1, e + t, 0.115);
     }
     cheer(e, t) {
+      if(this.club.bank)return this.club.cheer(e,t);
       if (this.mode==="gym"||e < this.lastShout + 0.19) return;
       this.lastShout = e;
       let n = this.ctx.createBufferSource();
       n.buffer = this.samples.room, n.playbackRate.value = 0.88 + 0.25 * this.random(), this.envelope(n, n, this.air, e, 1.66, t, 0, 0.146, 0.67), this.noise(e + 0.13, 1320, 540, 1.02, 0.09 * t, -0.26, this.air, 0.18, 3), t > 0.6 && this.tone(e + 0.32, 1370, 1880, 0.39, 0.011, 0.52, this.air);
     }
     ring(e) {
-      this.noise(e, 4100, 1200, 0.075, 0.24), [640, 647, 1040, 1612, 2251, 3049].forEach((t, n) => this.tone(e, t * 1.003, t, 1.9 - 0.21 * n, [0.14, 0.082, 0.09, 0.045, 0.038, 0.02][n], n % 2 ? 0.18 : -0.18));
+      this.club.bell(e);
+      this.noise(e, 4100, 1200, 0.075, 0.157), [640, 647, 1040, 1612, 2251, 3049].forEach((t, n) => this.tone(e, t * 1.003, t, 1.9 - 0.21 * n, [0.14, 0.082, 0.09, 0.045, 0.038, 0.02][n], n % 2 ? 0.18 : -0.18));
     }
     event(e, t, n) {
       let s = this.ctx.currentTime, r = n * 0.22;
@@ -14113,17 +14120,19 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
           break;
         case "warn": {
           let a = t % 3, o = [740, 554, 294][a], c = [1109, 370, 294][a], l = [0.44, -0.44, 0][a];
-          this.lastCue = s, this.duckMusic(s, 0.26, 0.19), this.tone(s, o, o, 0.1, 0.218, l, this.fx, true), this.tone(s + 0.086, c, c, 0.154, 0.201, l, this.fx, true), t >= 3 && this.tone(s + 0.152, c * 2, c * 2, 0.091, 0.064, l);
+          this.lastCue = s, this.duckMusic(s, 0.26, 0.19), this.tone(s, o, o, 0.091, 0.093, l, this.fx, true), this.tone(s + 0.086, c, c, 0.149, 0.125, l, this.fx, true), t >= 3 && this.tone(s + 0.152, c * 2, c * 2, 0.091, 0.064, l);
           break;
         }
         case "feint":
           this.noise(s, 950, 2100, 0.12, 0.154, r, this.fx, 0.028);
           break;
         case "swing":
-          this.noise(s, 610, 2400, 0.15, 0.172, r, this.fx, 0.026);
+          this.noise(s, 430, 2300, 0.122, 0.171, r, this.club.out, 0.019);
+          this.noise(s+.017, 1830, 276, 0.186, 0.104, r*.45, this.club.out, 0.03);
           break;
         case "dodge":
-          this.noise(s, 2150, 280, 0.256, 0.221, -r, this.fx, 0.041);
+          this.noise(s, 2150, 280, 0.256, 0.193, -r, this.club.out, 0.031);
+          this.noise(s+.021, 730, 120, 0.221, 0.12, r, this.club.out, 0.038);
           break;
         case "block":
         case "parry":
@@ -14180,6 +14189,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
   Y.replay && !dd(Y.replay) && (Y.replay = null, Wn(Y));
 
   const story=createStory('pu',CHAPTERS,{
+    audioEngine:()=>{Un.unlock();return Un.live},
     en:()=>!!Y.lang,volume:()=>Y.volume,effects:()=>Y.effects,still:()=>Y.reduced,flash:()=>Y.flashes,quality:()=>Y.quality,
     summary:()=>Y.cleared+' / 18  ·  '+kc[Math.min(2,Math.floor(Y.cleared/6))],
     camera:()=>Je,playing:()=>ke==='fight',pause:()=>Ws(),home:()=>at('home'),
@@ -14301,6 +14311,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
         Le("bagDrill",$("bagDrill"),"clock")+
         "<p>"+(Y.lang?"Use the indicated hand to hit the bright target. The clock starts on your first swing.":"Pegale al blanco encendido con la mano indicada. El reloj arranca con el primer golpe.")+"</p>"+
         (Y.bagBest?'<div class="line">'+$("record")+' · '+Y.bagBest+' PTS</div>':'')+
+        Le("harbor",(Y.lang?"Gym · ":"Gimnasio · ")+(Y.harbor?"Puerto Sur":Y.lang?"Indoor":"Sala cerrada"),"globe")+
         Le("webcam",$("cam")+(Je.status==="ready"?" ✓":""),"cam"))
     }
     else if (i === "webcam") T_();
@@ -14442,6 +14453,8 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
         case "renew":
           story.renew(),Y.cleared = 0, Wn(Y), ji("campaign", 0);
           break;
+        case "harbor":
+          Y.harbor=!Y.harbor;Wn(Y);at("bagMenu",false,"harbor");break;
         case "bag":
         case "bagDrill":
           ji(i)
@@ -14691,6 +14704,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
       if(['counter','land','parry','block'].includes(ev.kind))
         story.stage.hit(.5+e.player.side*.045,e.player.high?.41:.61,ev.kind!=='block',story.options.pov===2||story.cam.tracker?1.28:3.64,screen?.point)
     }
+    if(Y.volume&&Y.effects)Un.live?.club.motion(e)
     if(e.breathing&&!i.playback)story.cue('breath')
     return i.done || e.opts.mode === "tutorial" && hi.lesson === 4 ? (i.playback || (e.opts.mode === "tutorial" && (Y.training = true, Wn(Y)), i.commit(Y), e.winner !== "draw" && Un.play(e.winner === "enemy" ? "lose" : "win")), Gs = performance.now(), false) : true;
   }

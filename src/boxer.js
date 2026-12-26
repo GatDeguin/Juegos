@@ -16,6 +16,32 @@ const joint=(from,to,distance,bend)=>{
   return from.clone().lerp(to,.5).addScaledVector(normal,Math.sqrt(Math.max(.0015,distance**2-length**2*.25)))
 }
 let pack
+// Blend across a wider band on the inside of the bend. A hard transition
+// there pinches the skin when the gloves come up to the face. Work in
+// bind space once, with identical weights at duplicated UV seams.
+function softenElbow(geo,rest,side,upper){
+  const {position,skinIndex,skinWeight}=geo.attributes
+  const center=rest[side+'elbow']
+  const arm=center.clone().sub(rest[side+'shoulder']).normalize()
+  const fore=rest[side+'hand'].clone().sub(center).normalize()
+  const axis=arm.clone().add(fore).normalize()
+  const inside=fore.sub(arm).normalize()
+  const p=vec()
+  for(let i=0;i<position.count;i++){
+    p.fromBufferAttribute(position,i).sub(center)
+    const distance=p.length()
+    if(distance>=.17)continue
+    const first=skinIndex.getX(i),second=skinIndex.getY(i)
+    if((first!==upper&&first!==upper+1)||skinWeight.getZ(i)>0)continue
+    if(skinWeight.getY(i)>0&&second!==upper&&second!==upper+1)continue
+    const original=first===upper?skinWeight.getY(i):skinWeight.getX(i)
+    const width=.14+.65*p.dot(inside)
+    const bend=T.MathUtils.smoothstep(p.dot(axis),-width,width)
+    const mix=T.MathUtils.lerp(bend,original,T.MathUtils.smoothstep(distance,.105,.17))
+    skinIndex.setXYZW(i,upper,upper+1,0,0)
+    skinWeight.setXYZW(i,1-mix,mix,0,0)
+  }
+}
 function data(){
   if(pack)return pack
   const bytes=Uint8Array.from(atob(RING_MESH),x=>x.charCodeAt(0)),view=new DataView(bytes.buffer)
@@ -51,6 +77,8 @@ function data(){
   }
   const rest={}
   for(const [k,p] of Object.entries(joints))rest[k]=vec(...p).multiplyScalar(unit)
+  softenElbow(g.body,rest,'r-',7)
+  softenElbow(g.body,rest,'l-',11)
   return pack={g,map,rest}
 }
 function mesh(root,g,m){
@@ -100,12 +128,22 @@ function guardLight(mat){
       }
       outgoingLight*=mix(vec3(.11,.055,.039),vec3(1.),lightAccess);
       float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
-      outgoingLight+=diffuseColor.rgb*vec3(.28,.082,.052)*rim;
+      // Approximate shallow skin scattering. More long wavelengths reach
+      // the terminator, especially at grazing angles on thin tissue.
+      #if NUM_DIR_LIGHTS > 0
+        vec3 key=directionalLights[0].direction;
+        float nl=dot(normal,key);
+        float wrap=max((nl+.37)/1.37,0.)-max(nl,0.);
+        float transmit=pow(max(0.,dot(-key,normalize(vViewPosition))),3.)*rim;
+        outgoingLight+=directionalLights[0].color*diffuseColor.rgb*
+          vec3(.21,.059,.029)*(wrap+.38*transmit)*lightAccess;
+      #endif
+      outgoingLight+=diffuseColor.rgb*vec3(.32,.107,.061)*rim*lightAccess;
       #include <opaque_fragment>`)
   }
   return (own,opposing)=>{
     for(let i=0;i<4;i++){
-      const fist=(i<2?own:opposing)?.arms[i%2]?.fist
+      const fist=(i<2?own:opposing)?.arms?.[i%2]?.fist
       if(fist)centers[i].set(...ringWorld(fist))
       else centers[i].set(0,-20,0)
     }
@@ -278,16 +316,22 @@ export function boxer(scene,hero){
     bone.matrix.setPosition(to.clone().sub(from.clone().multiply(scale).applyQuaternion(q)))
     bone.matrixWorldNeedsUpdate=true
   }
-  const segment=(i,start,end,a,b)=>{
+  const segment=(i,start,end,a,b,parent=null)=>{
     const u=end.clone().sub(start),d=b.clone().sub(a)
     const k=clamp(d.length()/u.length(),.46,1.84)
-    const q=new T.Quaternion().setFromUnitVectors(u.normalize(),d.normalize())
+    u.normalize();d.normalize()
+    // Carry the humerus frame into the forearm before bending. Solving the
+    // forearm from rest in isolation can turn the elbow almost inside out.
+    const q=new T.Quaternion()
+    if(parent)q.setFromUnitVectors(u.clone().applyQuaternion(parent),d).multiply(parent)
+    else q.setFromUnitVectors(u,d)
     // Stretch only along the bone axis, so the elbow and wrist retain volume.
     const scale=new T.Matrix4().makeScale(1,1,1),e=scale.elements
     for(let l=0;l<3;l++)for(let j=0;j<3;j++)e[l*4+j]+=(k-1)*u.getComponent(l)*u.getComponent(j)
     bones[i].matrix.makeRotationFromQuaternion(q).multiply(scale)
     bones[i].matrix.setPosition(a.clone().sub(start.clone().applyMatrix4(bones[i].matrix)))
     bones[i].matrixWorldNeedsUpdate=true
+    return q
   }
   const world=p=>{
     const [x,y,z]=ringWorld(p)
@@ -309,7 +353,7 @@ export function boxer(scene,hero){
       for(const n of [1,2,4])strands['crop'+n].visible=style===n
       hips.recolor(hero?0x0e3062:kit[id%kit.length])
     }
-    const hit=hero?f.duel.homeHit:f.duel.last
+    const hit=hero?f.duel?.homeHit:f.duel.last
     const age=hit?f.frame-hit.frame:1000
     const close=hit?.high&&!hit.blocked&&age<9
     const h=p.face||[0,0,0]
@@ -418,18 +462,18 @@ export function boxer(scene,hero){
       const d=fist.clone().sub(elbow).normalize()
       const wrist=fist.clone().addScaledVector(d,-.115)
       segment(k,rest[s+'clavicle'],rest[s+'shoulder'],clav,shoulder)
-      segment(k+1,rest[s+'shoulder'],rest[s+'elbow'],shoulder,elbow)
-      segment(k+2,rest[s+'elbow'],rest[s+'hand'],elbow,wrist)
+      const upper=segment(k+1,rest[s+'shoulder'],rest[s+'elbow'],shoulder,elbow)
+      segment(k+2,rest[s+'elbow'],rest[s+'hand'],elbow,wrist,upper)
       bones[k+3].matrix.copy(bones[k+2].matrix);bones[k+3].matrixWorldNeedsUpdate=true
       const m=gloves[i]
       m.position.copy(fist).addScaledVector(d,-.066)
       // In fighter-local space the camera faces the model. Screen left
       // is the anatomical right glove, including when Vega turns around.
       gloveFrame(m.quaternion,d,-side,true)
-      const impact=hero?f.duel.last:f.duel.homeHit
+      const impact=hero?(f.bag?.impact||f.duel?.last):f.duel.homeHit
       const age=impact?f.frame-impact.frame:999
       const compression=clamp(Math.max(arm?.compression||0,
-        impact?.side===side*(hero?-1:1)?impact.force*Math.exp(-age*.24):0),0,1)
+        impact?.side===side*(hero?-1:1)?(impact.force??impact.power/1.55)*Math.exp(-age*.24):0),0,1)
       m.scale.set(-side*(1.53+compression*.15),1.34-compression*.254,1.56+.114*compression)
       m.position.addScaledVector(d,.015*compression)
     }

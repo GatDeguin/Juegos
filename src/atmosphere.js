@@ -35,14 +35,16 @@ export function halo(parent,color,size=1,shine=false){
 // PMREM is generated only once per renderer by Three's native environment cache.
 function probe(id){
   const w=256,h=128,v=new Uint16Array(w*h*4)
-  const sky=id==='vu',industrial=id==='ve'
+  const sky=id==='vu',industrial=id==='ve',quay=id==='quay'
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
     const x=i/w,y=j/h
     const strip=Math.pow(Math.max(0,cos(12*PI*x)),18)*Math.exp(-(((y-.66)*20)**2))
     const roof=Math.pow(Math.max(0,sin(PI*(y-.35))),8)
     const rim=Math.pow(Math.max(0,cos(2*PI*(x-.8))),48)*Math.exp(-(((y-.54)*6)**2))
     const ground=Math.max(0,.5-y)
-    const rgb=sky?[.34+roof+rim*5,.42+roof*1.4+rim*4,.44+roof*2+rim*2]:
+    const open=quay?Math.exp(-(((x-.32)*11)**2+((y-.53)*12)**2)):0
+    const rgb=quay?[.09+strip*3+open*10+ground,.13+strip*4+open*4.15+ground*.61,.23+strip*6+open*1.26]:
+      sky?[.34+roof+rim*5,.42+roof*1.4+rim*4,.44+roof*2+rim*2]:
       [.07+strip*6+rim*(industrial?1:6)+roof*.44,.13+strip*8+rim*2+roof*.6,.22+strip*11+rim*(industrial?5:1)+roof*.95]
     rgb.push(1)
     for(let k=0;k<4;k++)v[4*(j*w+i)+k]=T.DataUtils.toHalfFloat(rgb[k]+(k<3?ground*.15:0))
@@ -145,11 +147,16 @@ export class Air {
     this.dust(time,enabled&&!reduced&&!(this.id==='pu'&&w.foe.pelvis.visible===false))
     this.shafts(time,enabled&&!w.inGym,cut,chapter)
     const scene=w.scene,id=this.id
-    scene.environment=enabled?this.environment:null
-    scene.environmentIntensity=id==='pu'?(w.inGym?.28:w.foe.pelvis.visible?.52:.21):id==='ve'?.58:.37
+    const port=id==='pu'&&w.inGym&&w.harbor
+    scene.environment=enabled?(port?(this.portLight??=probe('quay')):this.environment):null
+    scene.environmentIntensity=id==='pu'?(port?.4:w.inGym?.28:w.foe.pelvis.visible?.52:.21):id==='ve'?.58:.37
     if(!enabled)scene.environmentIntensity=0
     const objects=id==='pu'?[w.hero.root,w.foe.root]:id==='vu'?[w.dog.root,...w.birds.map(b=>b.root)]:w.units.map(a=>a.root)
     const r=w.renderer||w.gl
+    if(id==='pu'){
+      r.toneMapping=T.ACESFilmicToneMapping
+      r.toneMappingExposure=w.inGym?1.04:1.13
+    }
     const shadows=enabled&&(id==='pu'||quality===2)
     r.shadowMap.enabled=shadows
     if(shadows){
@@ -163,7 +170,7 @@ export class Air {
         s.camera.updateProjectionMatrix()
         s.normalBias=id==='pu'?.009:.026
         s.bias=-.00048;s.radius=2.2
-        r.shadowMap.type=T.PCFShadowMap
+        r.shadowMap.type=id==='pu'?T.PCFSoftShadowMap:T.PCFShadowMap
       }
     }
     for(const root of objects){

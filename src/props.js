@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {glove,articulate} from './vision/glove.ts'
-import {hide} from './hide.js'
+import {hide,leatherNormal,leatherAO} from './hide.js'
 import {boxingArm,gloveFrame} from './boxing-arm.js'
 import {shoulderAt} from './vision/arm.mjs'
 import {ringWorld} from './vision/ring.mjs'
@@ -51,8 +51,10 @@ function gloveFinish(material,geometry,section){
   }
   geometry.setAttribute('finish',new T.Float32BufferAttribute(polish,1))
   material.metalness=.005
-  material.bumpMap=material.roughnessMap=hide()
-  material.bumpScale=.00105
+  material.roughnessMap=hide()
+  material.aoMap=leatherAO()
+  material.normalMap=leatherNormal()
+  material.normalScale=new T.Vector2(.44,.44)
   material.onBeforeCompile=shader=>{
     shader.vertexShader='attribute float finish; varying float vFinish;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;')
@@ -187,9 +189,14 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
         [chest[0]+side*(state.bag?.244:.215),chest[1]-(state.bag?.233:state.duel?.19:.05),chest[2]+side*yaw*.18-(state.bag||state.duel?.072:0)])
       // The POV skin terminates inside the unseen torso behind the lens.
       // Keep the measured elbow, the wrist and the collision in world space.
-      if(state.ring&&state.opts.arm3d&&(!state.bag||state.bag.camera)){
+      if(state.ring&&state.opts.arm3d){
         shoulder.z=Math.max(shoulder.z,(.16-root.position.z)/scale)
         shoulder.y=Math.min(shoulder.y,(-.46-root.position.y)/scale)
+      }
+      if(state.bag&&!state.bag.camera){
+        // Keep the proximal arm below the near plane in the virtual guard.
+        const depth=root.position.z+joint.z*scale
+        joint.y=Math.min(joint.y,(Math.min(-.43,depth*.81)-root.position.y)/scale)
       }
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().negate().applyQuaternion(c.quaternion)

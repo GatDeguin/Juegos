@@ -1,3 +1,4 @@
+export {BoxingAudio} from './puerto/sound.js'
 export {HeavyBag} from './vision/heavy-bag.mjs'
 export {Duel,Ring,validMotion,ringWorld} from './vision/ring.mjs'
 import {Camera} from './vision/camera.js'
@@ -28,7 +29,7 @@ export function createStory(id,scenes,api){
     round:Number.isInteger(state.round)&&state.round>=0&&state.round<40?state.round:null}
   const total={pu:18,ve:10,vu:40}[id]
   const cam=new Camera(id,options),stage=new Stage(id,cam,options)
-  const foley=new Foley(id,()=>api.volume()*api.effects())
+  const foley=new Foley(id,()=>api.volume()*api.effects(),api.audioEngine)
   const host=document.createElement('div')
   host.id='journey'
   host.dataset.game=id
