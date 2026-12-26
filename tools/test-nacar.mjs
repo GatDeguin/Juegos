@@ -30,7 +30,7 @@ for(const hz of [25,60,144]){
     }
   }
 }
-const out='qa/nacar/'
+const out=(process.env.NACAR_TEST_OUT||'qa/nacar')+'/'
 fs.mkdirSync(out,{recursive:true})
 const file=process.argv.includes('--web')?'docs/Nacar.html':'Nacar.html'
 const url=pathToFileURL(file).href+'?qa=1'
@@ -131,13 +131,31 @@ try{
     // Move the image in the camera feed, without injecting steering or changing simulation state.
     for(let i=0;i<20;i++){
       const {game,state}=await p.evaluate(()=>diveState())
-      if(state==='end')break
+      if(state==='end'||game.chest)break
       const target=game.objects.find(o=>o.kind==='pearl'&&!o.done)
       await p.evaluate(({x,y})=>Object.assign(pose,{x,y}),{x:target.x/rangeX*26,y:target.y/rangeY*14})
       await p.waitForFunction(z=>diveState().game.objects.some(o=>o.kind==='pearl'&&o.z===z&&o.done)||
         diveState().state==='end',target.z)
     }
+    const tilt=y=>p.evaluate(y=>Object.assign(pose,{x:0,y}),y)
+    await tilt(0)
+    await p.waitForFunction(()=>diveState().game.chest?.phase==='pry')
+    const ended=await p.evaluate(()=>[diveState().game.time,diveState().game.air])
+    await shot(p,'candado-webcam')
+    for(let i=1;i<=3;i++){
+      await tilt(-13)
+      await p.waitForFunction(i=>diveState().game.chest.strokes===i,i)
+      await p.waitForTimeout(390)
+      assert.equal(await p.evaluate(()=>diveState().game.chest.strokes),i)
+      await tilt(0)
+      await p.waitForTimeout(360)
+    }
+    await p.waitForFunction(()=>diveState().game.chest.phase==='lift')
+    await tilt(14)
+    await p.waitForFunction(()=>diveState().game.chest.phase==='treasure')
+    await shot(p,'tesoro-webcam')
     await waitState(p,'end')
+    assert.deepEqual(await p.evaluate(()=>[diveState().game.time,diveState().game.air]),ended)
     assert.equal(await p.evaluate(()=>diveState().game.result),'won')
     assert.ok(await p.evaluate(()=>tracks.every(stream=>!stream.active)))
     const tracking=await p.evaluate(()=>faceSamples)
@@ -172,7 +190,7 @@ try{
     })
     for(let i=0;i<24;i++){
       const s=await q.evaluate(()=>diveState())
-      if(s.state==='end')break
+      if(s.state==='end'||s.game.chest)break
       const target=s.game.objects.find(p=>!p.done&&p.kind==='pearl')
       await q.mouse.move(1280*(.5+target.x/rangeX*.4),720*(.5-target.y/rangeY*.4))
       if(collected!==s.game.pearls){
@@ -182,7 +200,41 @@ try{
       }
       await q.waitForFunction(z=>diveState().state==='end'||diveState().game.objects.find(p=>p.z===z&&p.kind==='pearl').done,target.z)
     }
+    await q.waitForFunction(()=>diveState().game.chest?.phase==='pry')
     await q.mouse.up()
+    const pull=async dy=>{
+      await q.mouse.move(804,365)
+      await q.mouse.down()
+      await q.mouse.move(800,365+dy,{steps:10})
+      await q.mouse.up()
+    }
+    await shot(q,'candado')
+    assert.equal(await q.evaluate(()=>diveState().game.chest.strokes),0)
+    await pull(-178)
+    await pull(48)
+    await q.waitForTimeout(370)
+    assert.equal(await q.evaluate(()=>diveState().game.chest.strokes),0)
+    for(let i=1;i<=3;i++){
+      await pull(185)
+      await q.waitForFunction(i=>diveState().game.chest.strokes===i,i)
+      if(i===2){
+        await q.keyboard.press('Escape')
+        await waitState(q,'pause')
+        const time=await q.evaluate(()=>diveState().game.chest.time)
+        await q.waitForTimeout(342)
+        assert.equal(await q.evaluate(()=>diveState().game.chest.time),time)
+        await q.keyboard.press('Escape')
+      }
+    }
+    await q.waitForFunction(()=>diveState().game.chest.phase==='lift')
+    await pull(162)
+    await q.waitForTimeout(380)
+    assert.equal(await q.evaluate(()=>diveState().game.chest.phase),'lift')
+    await pull(-154)
+    await q.waitForFunction(()=>diveState().game.chest.phase==='treasure')
+    await shot(q,'tesoro')
+    await q.click('#result')
+    await waitState(q,'end')
     const stats=await q.evaluate(()=>({result:diveState().game.result,seconds:diveState().game.time,frames:historyFrames.length}))
     console.log('Recorrido con mouse',stats)
     assert.equal(stats.result,'won')
@@ -190,8 +242,10 @@ try{
     await q.click('#actions .primary')
     await waitState(q,'play')
     assert.equal(await q.evaluate(()=>diveState().game.pearls),0)
+    assert.equal(await q.evaluate(()=>!!diveState().game.chest),false)
     await q.waitForFunction(()=>diveState().state==='end',null,{timeout:95000})
     assert.equal(await q.evaluate(()=>diveState().game.result),'lost')
+    assert.equal(await q.evaluate(()=>!!diveState().game.chest),false)
     await shot(q,'perder')
     await q.close()
   }

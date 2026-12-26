@@ -79,7 +79,7 @@ export function shoals(scene,make){
     obj.rotation.set(-.06*sin(t),dir*1.16,.13*sin(1.5*t))
     obj.visible=d>-44
   }
-  return (t,distance,cam)=>{
+  return (t,distance,cam,wreck)=>{
     for(const f of fish){
       const {mesh,i,phase}=f,a=t*.38+phase
       const z=(f.z+distance+68)%70-68
@@ -102,6 +102,16 @@ export function shoals(scene,make){
       }
     }
     separate(fish,t,last<0||t<last?0:Math.min(.1,t-last),cam)
+    if(wreck?.w>0){
+      // Let the school swim over the opened lid, including the diver's sight line.
+      for(const {mesh} of fish){
+        if(!mesh.visible)continue
+        const p=mesh.position
+        const avoid=T.MathUtils.smoothstep(p.z-wreck.z,-2.8,-.89)*
+          (1-T.MathUtils.smoothstep(Math.abs(p.x-wreck.x),1.96,3.18))
+        p.y+=avoid*Math.max(0,wreck.y+3.47-p.y)
+      }
+    }
     last=t
     animal(ray,distance-28,1,.46,3.87,t)
     ray.rotation.set(-.092+.05*sin(t*1.96),.80+.231*sin(t*1.28),-.225+.091*sin(t*1.22),'YXZ')

@@ -2,13 +2,14 @@ import * as T from 'three'
 import {Sculpt,tint,TAU} from './geometry.js'
 import {sewGlove} from './glove.js'
 
-function glove(watch){
+export const accents={gold:[1,.69,.174],aqua:[.22,1.,.82],ember:[1.,.31,.27],pearl:[1.,.94,.81]}
+export function glove(watch,lifting=false){
   const g=new Sculpt()
   const rubber=tint(0x10192a),black=tint(0x080e1a),teal=tint(0x215061),trim=tint(0xffae29)
   const steel=tint(0x486b77),glass=tint(0x041728),light=tint(0x8cfff6)
   // Local axes: the wrist is the origin, fingers point down -Z, back of hand faces +Y.
   const along=(path,c,n=16)=>g.tube(path,c,n,[0,1,0])
-  along([[0,-.035,.32,.086,.078],[0,-.025,.19,.069,.064],[0,-.005,.062,.051,.044],
+  along([...(lifting?[[0,-.07,1.25,.143,.14]]:[]),[0,-.035,.32,.086,.078],[0,-.025,.19,.069,.064],[0,-.005,.062,.051,.044],
     [0,0,0,.044,.036],[0,0,-.03,.043,.031]],(t,s)=>s>.72?teal:black)
   along([[0,0,.089,.056,.052],[0,0,.063,.054,.05],[0,0,.025,.05,.043]],rubber)
   for(const z of [.032,.067])along([[0,0,z+.008,.058,.054],[0,0,z,.058,.053]],trim)
@@ -29,7 +30,7 @@ function glove(watch){
   }
   const geometry=g.build()
   hand.bind(geometry)
-  const material=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,
+  const material=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,defines:lifting?{LIFTING:1}:{},
     uniforms:{accent:{value:new T.Vector3(1,.69,.174)},joints:{value:hand.joints},bones:{value:hand.bones}},
     vertexShader:`varying vec3 N,C,P;
     varying vec4 cloth;
@@ -127,6 +128,9 @@ function glove(watch){
       vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
       float l=max(0.,dot(n,normalize(vec3(.33,.91,-.36))));
       float rim=pow(max(0.,1.-abs(n.z)),2.5);
+      #ifdef LIFTING
+        l+=.4+.61*max(0.,dot(n,normalize(vec3(-.26,.52,1.))));
+      #endif
       if(cloth.x>.5){
         gl_FragColor=vec4(fabric(n,l,rim),1.);
         return;
@@ -146,11 +150,12 @@ function glove(watch){
 export function diver(camera){
   const hands=[glove(true),glove(false)]
   camera.add(...hands)
-  const accents={gold:[1,.69,.174],aqua:[.22,1.,.82],ember:[1.,.31,.27],pearl:[1.,.94,.81]}
-  return (t,fast,reach,accent)=>{
+  return (t,fast,reach,accent,lower=0)=>{
     const aspect=camera.aspect
     const f=Math.tan(camera.fov*Math.PI/360)
     hands.forEach((mesh,i)=>{
+      mesh.visible=lower<1
+      if(!mesh.visible)return
       mesh.material.uniforms.accent.value.fromArray(accents[accent]||accents.gold)
       const side=i===0?-1:1
       const a=t*2.16+i*.64
@@ -160,7 +165,7 @@ export function diver(camera){
       const scale=Math.min(1,aspect*1.2)
       mesh.scale.set(-side*scale,scale,scale)
       mesh.position.set(side*.46*f*aspect*(.68+.084*pull-.28*extend),
-        -(.79+.17*pull+.08*fast-.32*extend)*.46*f,-.46-.024*Math.cos(a)-extend*.16)
+        -(.79+.17*pull+.08*fast-.32*extend+lower*1.4)*.46*f,-.46-.024*Math.cos(a)-extend*.16)
       mesh.rotation.set(.18-.12*pull,.31*side*Math.min(aspect,1.6),.65*side+.15*Math.sin(a),'YXZ')
     })
   }

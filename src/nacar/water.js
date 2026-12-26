@@ -10,6 +10,7 @@ uniform sampler2D detail;
 #ifdef REEF
   attribute float region;
   varying float type;
+  uniform vec4 wreck;
 #endif
 #ifdef FOLIAGE
   varying vec2 bladeUV;
@@ -41,7 +42,15 @@ void main(){
     if(type<1.5){
       float rough=texture2D(detail,(anchor.xz+anchor.y*.61)*.31).b-.5;
       if(type>.5)p+=normal*(.26*rough);
-      else p.y+=.085*rough;
+      else {
+        if(wreck.w>0.){
+          vec3 offset=(modelMatrix*vec4(p,1.)).xyz-wreck.xyz;
+          float edge=length(max(abs(offset.xz)-vec2(1.26,.83),vec2(0.)));
+          float drift=.044+.018*sin(16.*offset.z+sin(offset.x*5.));
+          p.y+=(drift-offset.y)*(1.-smoothstep(.01,1.21,edge));
+        }
+        p.y+=.085*rough;
+      }
     }
     if(type>2.5&&type<3.5)p.x+=.074*sin(time*1.76+p.y*2.+anchor.z);
     if(type>5.5)p.z+=.071*sin(time*1.4+1.7*p.x+1.12*p.y);
@@ -194,6 +203,9 @@ const shading=lightGLSL+medium+pigment+`
 uniform bool mirrorPass;
 uniform sampler2D stone;
 uniform vec4 lamps[3];
+#ifdef REEF
+  uniform vec4 wreck;
+#endif
 const float pi=3.14159265;
 vec3 fresnel(float cosine,vec3 f0){
   return f0+(1.-f0)*pow(max(0.,1.-cosine),5.);
@@ -310,6 +322,10 @@ void main(){
       vec3 tint=i==0?vec3(1.,.715,.285):vec3(1.,.075,.365);
       rgb+=c*tint*lamps[i].w*(.28+.72*max(0.,dot(n,delta)*inversesqrt(.001+d2)))*max(.0,1.-d2*.05)/(.58+d2);
     }
+    if(wreck.w>0.&&type<.5){
+      vec2 floorGap=max(abs(P.xz-wreck.xz)-vec2(1.175,.725),vec2(0.));
+      rgb*=.17+.83*smoothstep(.0,.54,length(floorGap));
+    }
   }
   #endif
   gl_FragColor=vec4(absorb(rgb+emission,P),1.);
@@ -320,7 +336,7 @@ export function lighting(maps){
   const uniforms={wave:{value:wave},detail:{value:detail},time:{value:0},travel:{value:0},deep:{value:0},
     sunDepth:{value:null},flux:{value:null},sunView:{value:new T.Matrix4()},fromSun:{value:new T.Matrix4()},
     penumbra:{value:0},toSun:{value:new T.Vector3()},mirrorPass:{value:false},stone:{value:stone},
-    lamps:{value:[new T.Vector4(),new T.Vector4(),new T.Vector4()]},
+    lamps:{value:[new T.Vector4(),new T.Vector4(),new T.Vector4()]},wreck:{value:new T.Vector4(0,0,0,0)},
     reflection:{value:null},reflectView:{value:new T.Matrix4()},level:{value:6}}
   const sky=surface(uniforms,medium)
   function make(kind='',extra={}){

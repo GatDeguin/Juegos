@@ -17,6 +17,12 @@ En la primera inmersión, mirá hacia el borde superior para ver las olas desde 
 | Perlas | El ángulo de la mirada y pequeñas variaciones de espesor cambian el color del nácar. El brillo recibe las sombras y cáusticas del arrecife. El reflejo de la arena se aproxima con el mapa de luz existente y el de la superficie con las olas. | [pearl.js](pearl.js) |
 | Perlas y medusas | Fractura de Voronoi en 3D al recoger una perla. Pulsos de luz sobre ramificaciones fractales en las medusas. El brillo emisivo se difumina antes del mapeo tonal fílmico ACES. | [fracture.js](fracture.js), [treasure.js](treasure.js), [optics.js](optics.js) |
 
+## El cofre de las nueve perlas
+
+Al alcanzar la última perla se detienen el cronómetro, el consumo de aire y el puntaje del recorrido. El cofre se apoya sobre la arena frente al buzo, incluso si pasó de largo alguna perla. Para soltar el candado, arrastrá tres veces hacia abajo. Levantá la tapa arrastrando hacia arriba. También podés hacer un clic, un toque o pulsar **Espacio** o **A** del mando en cada paso. Con la webcam, bajá la cabeza y volvé al centro entre tirones. Levantala para abrir.
+
+La herramienta se mueve con el esfuerzo. Cada tirón afloja el arco y desprende escamas de óxido. La última rotura deja caer el candado al fondo. La mano sigue el borde de la tapa durante el giro de las bisagras. La madera, el bronce y el óxido se calculan en coordenadas locales para que el desgaste acompañe a cada pieza. Las monedas comparten una malla y se dibujan por instancias. Las nueve perlas del tesoro usan el mismo material que las del recorrido.
+
 ## Sonido y gestos
 
 La música original y las grabaciones sintéticas del arrecife y del regulador se decodifican al tocar un control de sonido o iniciar la partida. Cada capa tiene su propio nivel. En Web Audio la profundidad atenúa los agudos, el esfuerzo y la reserva de aire cambian la frecuencia respiratoria y el paso por los arcos agrega una cola estéreo. La dirección y la distancia afectan los avisos de medusas y recargas. El cambio de tono en función de la velocidad radial está exagerado para ser audible. La mezcla se limita antes del altavoz y de la grabación.
@@ -37,3 +43,5 @@ Los perfiles definen máximos de resolución y detalle. También se respeta el t
 El juego prepara las ocho secciones del arrecife en uno o dos trabajadores y solicita la compilación asíncrona de los programas de GPU mientras se ve la portada. En la roca y las colonias de coral, dos listas de triángulos comparten los mismos vértices. La vista principal usa la malla detallada en las secciones cercanas y la reducida a partir de 24 metros hacia delante. Los reflejos y las sombras usan la malla reducida. El resplandor se calcula a un cuarto de resolución por eje. Sin la extensión de color flotante de WebGL 2, el juego usa color de 8 bits y los brillos tienen menos rango.
 
 Desde la raíz del proyecto, `node tools/nacar.mjs` genera las dos copias autónomas. `node tools/test-nacar.mjs --web` prueba la versión de la biblioteca sin conexión, con un flujo de cámara simulado que pasa por el detector facial local.
+
+Para verificar el candado a distintas frecuencias, ejecutá `node tools/nacar-cofre.mjs`. Con Chrome y Playwright, `node tools/nacar-cofre-web.mjs docs/Nacar.html` comprueba el arrastre táctil, los toques, el mando simulado y el teclado. `node tools/nacar-check.mjs` cubre también los turnos y la clasificación.
