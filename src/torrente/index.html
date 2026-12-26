@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Torrente · Rafting en la Patagonia</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23ff681e' d='M7 4h41l-3 10H31L21 44H9l10-30H4Z'/%3E%3C/svg%3E">
+<style>/*CSS*/</style>
+</head>
+<body data-mode="home">
+<canvas id="world" aria-label="Descenso por el río en primera persona"></canvas>
+<div id="splash"></div>
+<div id="cover"></div>
+<section id="home">
+ <div id="location"><svg viewBox="0 0 78 39" aria-hidden="true"><path fill="currentColor" stroke="none" d="M0 35 24 9l5 6L41 0l15 19 5-5 17 21H65L59 25l-6 4-11-19-5 11-4-1-10 15H13l12-17-17 17zM31 35l11-17 3 9 6 8z"/></svg>PATAGONIA</div>
+ <div id="hero">
+  <div class="eyebrow"><i></i>Rafting extremo</div>
+  <h1 aria-label="Torrente"><canvas id="title" width="2100" height="464">TORRENTE</canvas></h1>
+  <div id="details">
+   <span><i data-icon="route"></i>2,4 km</span>
+   <span><i data-icon="fall"></i>4 cascadas</span>
+   <span><i data-icon="gate"></i>27 puertas</span>
+  </div>
+  <div id="choices">
+   <button id="webcam" class="action primary"><i data-icon="cam"></i> Jugar con webcam <i data-icon="arrow"></i></button>
+   <button id="keys" class="action"><i data-icon="keyboard"></i> <span id="keyText">Jugar con teclado</span> <i data-icon="arrow"></i></button>
+  </div>
+ </div>
+ <footer><button id="how"><i data-icon="help"></i>Cómo jugar</button><button id="setup"><i data-icon="settings"></i>Ajustes</button></footer>
+ <button id="format" class="format"><span>Modalidad</span><b id="currentMode">Contrarreloj</b><i data-icon="arrow"></i></button>
+</section>
+<div id="hud" hidden>
+ <div id="speed"><b id="value">0</b> KM/H</div>
+ <div id="clock"><i data-icon="clock"></i><b id="time"></b><i data-icon="gate"></i><b id="points"></b></div>
+ <div id="track"><span id="zone"></span><span id="metres"></span><div><i></i></div></div>
+ <div id="lean" hidden><b></b></div>
+ <div id="notice" role="status"></div>
+ <div id="count"></div>
+</div>
+<section id="review" hidden><span id="reviewLabel">Repetición</span><progress max="1" value="0" aria-label="Progreso de la repetición"></progress><button id="rate">½×</button><button id="stop">Volver</button></section>
+<main hidden>
+ <section id="box">
+  <div id="calibration" hidden>
+   <div class="eyebrow"><i></i>Webcam</div>
+   <h2>Al centro</h2>
+   <div id="feed"><video autoplay playsinline muted></video><canvas id="marks" width="640" height="360"></canvas><div id="progress"></div></div>
+   <strong id="tip">Esperando permiso de cámara…</strong>
+   <p>Mostrá los hombros y quedate derecho un segundo. Después, inclinate para girar. Subí y bajá una mano para remar. Mantené las dos a la altura de los hombros para frenar.</p>
+   <p class="fine">El video se procesa en tu equipo. No se guarda ni se envía.</p>
+   <button class="text" data-action="back">Cancelar</button>
+  </div>
+  <div id="content"></div>
+ </section>
+</main>
+<nav>
+ <button id="sound" aria-label="Silenciar" title="Silenciar"></button>
+ <button id="full" aria-label="Pantalla completa" title="Pantalla completa"><i data-icon="full"></i></button>
+ <button id="pause" aria-label="Pausa" title="Pausa (Esc)" hidden><i data-icon="pause"></i></button>
+</nav>
+<div id="alert" role="status" hidden></div>
+<script type="text/plain" id="worker">/*WORKER*/</script>
+<script type="application/json" id="assets">/*ASSETS*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>

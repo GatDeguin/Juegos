@@ -6,13 +6,13 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 20 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 21 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
 Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los 20 juegos
+## Novedades de los 21 juegos
 
-Las últimas seis portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo** y **20 Peralte**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
+Las últimas siete portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo**, **20 Peralte** y **21 Torrente**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -46,6 +46,21 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
 | [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Caminata espacial en primera persona, cuatro reparaciones y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
 | [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
+| [Torrente](https://gatdeguin.github.io/Juegos/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
+
+## Torrente
+
+Abrí `Torrente-Offline.html` en Chrome o Edge con aceleración gráfica, o elegí la portada **21** en `Jugar.html`. En **Jugar con webcam**, aceptá el permiso de video y mostrá ambos hombros durante un segundo. Podés jugar sentado. Bajá el hombro del lado al que querés ir. Para remar, levantá una mano hasta el hombro y bajala rápido. Para frenar, sostené ambas manos a la altura de los hombros. La cámara se procesa en el dispositivo. Si perdés el encuadre, la partida se pausa sola.
+
+La corriente te lleva hasta el Lago Austral. Las rocas y las orillas te frenan. Pasá entre las boyas amarillas para ganar velocidad. Cada puerta perdida suma dos segundos al tiempo final. El navegador guarda tu mejor marca.
+
+Con teclado, usá **← →** o **A y D** para girar y mantené **Espacio** para remar. Usá **Q** o **E** para elegir el lado y **S** para frenar. En pantalla táctil, mantené pulsado un lado para girar y tocá el centro para remar y usá dos dedos para frenar. Con **Esc** pausás, recalibrás o cambiás el control. **F** alterna la pantalla completa y **M** el sonido. En **Ajustes** podés reducir el balanceo o activar gráficos ligeros.
+
+Elegí Contrarreloj, Práctica en 12 tramos o Copa local para 2 a 4 personas. Desde Pausa podés guardar una foto y exportar hasta los últimos ocho segundos con el sonido estéreo del juego, sin cámara ni micrófono. Probá la Gruta Azul para escuchar los rebotes en las paredes y la Gran Cascada para sentir cómo cambia el viento en el aire.
+
+Compilá las dos ediciones con `node tools/torrente.mjs`. Ambos HTML incluyen el detector y se pueden abrir sin conexión. Si usás un servidor, la cámara necesita HTTPS o localhost. Usá `node tools/test-torrente.mjs` para probar ambas ediciones con una cámara simulada y `node tools/torrente-run.mjs` para una bajada completa en Chrome.
+
+Torrente usa [Three.js](docs/licencias/three.txt), [MediaPipe Tasks Vision y Pose Landmarker](docs/licencias/Apache-2.0.txt), [Archivo](docs/licencias/archivo.txt) y [Barlow Condensed](docs/licencias/barlow-condensed.txt). Consultá el [origen del arte](src/torrente/Arte.md) y la [guía de gráficos y simulación](src/torrente/Graficos.md).
 
 ## Peralte
 
@@ -321,7 +336,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 20 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 21 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 

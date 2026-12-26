@@ -13,6 +13,7 @@ import {buildFilo} from './filo.mjs'
 import {buildLiza} from './liza.mjs'
 import {buildDardos} from './dardos.mjs'
 import {buildPique} from './pique.mjs'
+import {buildTorrente} from './torrente.mjs'
 import {buildPeralte} from './peralte.mjs'
 import {buildPolvareda} from './polvareda.mjs'
 import {buildApogeo} from './apogeo.mjs'
@@ -87,6 +88,7 @@ buildPique({modules,esbuild,pack})
 buildTercerToque({pack})
 buildPolvareda({modules,esbuild,pack})
 buildPeralte({modules,esbuild,pack})
+buildTorrente({modules,esbuild,pack})
 buildApogeo({pack:portable})
 if(portable)copiarPortatil('Chuza.html')
 }
