@@ -1,5 +1,5 @@
 // Se guardan solo transformaciones de la partida. Ningún cuadro de la webcam.
-const keys=['t','s','x','v','vx','load','steer','tuck','brake','slide','shake','strikes','cone','gate','hits','edge']
+const keys=['t','s','x','v','vx','load','steer','tuck','brake','slide','turn','roll','travel','shake','strikes','cone','gate','hits','edge']
 const capacity=12*60
 function download(blob,name){
   if(!blob)return

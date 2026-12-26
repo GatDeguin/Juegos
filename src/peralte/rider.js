@@ -3,7 +3,13 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { gloves } from './gloves.js'
 import { suit } from './suit.js'
-import { clamp } from './route.js'
+import { clamp,grade } from './route.js'
+import { riderLight } from './sunlight.js'
+import { sunDir } from './atmosphere.js'
+import { boardPose,LENGTH } from './longboard.js'
+import { deck } from './deck.js'
+import { sole,upper as shoeMaterial } from './sole.js'
+import { trucks,contact } from './trucks.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z)
 const navy=0x293846, rubber=0x18202b, cream=0xffe7b4, red=0xec4721
@@ -23,24 +29,25 @@ function rod(g,a,b,r1,r2,c,n=10){
 function foot(board){
   const g=new T.Group()
   board.add(g)
-  g.position.set(-.023,.013,-.781)
-  g.rotation.y=-.62
-  block(g,0,.024,0,.115,.047,.321,.025,cream)
-  block(g,0,.035,0,.116,.009,.316,.004,rubber)
-  block(g,0,.057,0,.112,.059,.30,.03,navy)
-  block(g,0,.062,-.115,.105,.052,.079,.025,rubber)
+  g.position.set(-.01,-.005,-.567)
+  g.rotation.y=-.91
+  g.scale.setScalar(.90)
+  sole(g,mesh)
   block(g,0,.088,.059,.105,.10,.166,.032,rubber)
-  block(g,0,.09,-.009,.081,.05,.155,.022,navy).rotation.x=-.43
+  block(g,0,.084,-.007,.076,.039,.151,.018,navy).rotation.x=-.36
   for(const side of [-1,1]){
     rod(g,v(side*.049,.068,-.045),v(side*.051,.111,.088),.009,.012,red)
     rod(g,v(side*.051,.061,-.05),v(side*.053,.104,.085),.004,.006,cream)
   }
   for(let j=0;j<6;j++){
-    const z=-.078+j*.022,y=.09+j*.01
+    const z=-.078+j*.022,y=.078+j*.01
     for(const side of [-1,1]){
-      const eye=v(.038*side,y-.012,z)
-      rod(g,eye,v(-.027*side,y+.004,z+.016),.0038,.0038,cream)
-      mesh(g,new T.CylinderGeometry(.008,.008,.005,8),0x8f795f,eye.x,eye.y-.004,z)
+      const eye=v(.035*side,y-.006,z)
+      const end=v(-.035*side,y+.004,z+.022)
+      const path=new T.CatmullRomCurve3([eye,v(.021*side,y+.009,z+.005),
+        v(0,y+.013+.0025*side,z+.012),v(-.023*side,y+.012,z+.018),end])
+      mesh(g,new T.TubeGeometry(path,13,.0029,7,false),0xc4b493,0,0,0)
+      mesh(g,new T.CylinderGeometry(.006,.006,.004,16),0x463f33,eye.x,eye.y-.003,z)
     }
   }
   block(g,0,.143,.05,.049,.008,.036,.004,red).rotation.x=-.43
@@ -106,7 +113,7 @@ function arm(scene,side,leather,hand){
     bone(forearm,wrist,elbow);bone(upper,elbow,shoulder)
   }
 }
-export function rider(environment){
+export function rider(environment,worldSun){
   // Cámara independiente para conservar la lectura de la tabla a cualquier
   // relación de aspecto. El eje local pasa por los trucks.
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.025,4)
@@ -123,51 +130,46 @@ export function rider(environment){
   scene.add(new T.HemisphereLight(0xffedd1,0xb3acbd,1.77))
   const sun=new T.DirectionalLight(0xffe4bb,2.16)
   sun.position.set(2,4,-3);scene.add(sun)
-  const board=new T.Group()
-  scene.add(board)
-  block(board,0,-.02,-.56,.276,.037,1.13,.018,0xbe5c25)
-  block(board,0,-.004,-.56,.274,.016,1.13,.008,cream)
-  block(board,0,.002,-.56,.255,.011,1.11,.005,navy)
-  for(const side of [-1,1]){
-    block(board,.092*side,.009,-.77,.013,.003,.68,.001,red)
-    for(const z of [-.945,-1.004])mesh(board,new T.CylinderGeometry(.007,.007,.006,8),0xb9b5a3,.031*side,.009,z)
-    rod(board,v(.119*side,-.05,-.981),v(.172*side,-.05,-.981),.05,.05,red,18)
-    rod(board,v(0,-.05,-.981),v(.116*side,-.05,-.981),.012,.012,0x707779)
-    rod(board,v(.047*side,.01,-1.044),v(0,.01,-1.08),.006,.006,cream)
-    rod(board,v(.047*side,.01,-1.019),v(0,.01,-1.055),.005,.005,red)
-  }
-  const ankle=foot(board)
-  const deck=new T.MeshStandardMaterial({roughness:.74,vertexColors:true})
-  deck.onBeforeCompile=shader=>{
-    shader.vertexShader='varying vec3 localPt;\n'+shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nlocalPt=position;')
-    shader.fragmentShader='varying vec3 localPt;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      if(localPt.y > .003 && localPt.y < .012){
-        vec2 cell=floor(localPt.xz*850.);
-        float grit=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
-        vec2 q=mat2(.814,.581,-.581,.814)*(localPt.xz+vec2(.023,.781));
-        float contact=smoothstep(.0,.052,length(max(abs(q)-vec2(.044,.135),0.)));
-        diffuseColor.rgb*=(.68+.64*grit)*mix(.29,1.,contact);
-      }`)
-  }
-  fuse(board,deck)
+  const pivot=new T.Group(),frame=new T.Group(),board=new T.Group()
+  const scale=1.17
+  pivot.scale.setScalar(scale)
+  frame.position.z=LENGTH/2
+  pivot.add(frame);frame.add(board)
+  const boot=new T.Group()
+  const ankle=foot(boot)
+  fuse(boot,shoeMaterial())
+  board.add(boot)
   const flex=suit(board,ankle)
+  deck(board,ankle)
+  const steerTrucks=trucks(frame,board),cast=contact(frame)
+  scene.add(pivot)
+  const localSun=new T.Vector3()
   const glove=gloves(leather)
   const hands=[-1,1].map(side=>arm(scene,side,leather,glove(side)))
-  return {draw(renderer,r,aspect,motion,jolt){
+  const receive=riderLight(scene,worldSun,scale)
+  return {draw(renderer,r,aspect,motion,jolt,point){
     const wide=clamp(aspect,.78,2.2)
     camera.aspect=wide
     camera.position.set(r.steer*.025,.8-.057*r.tuck+jolt*.32,0)
     camera.rotation.x=-.24+.02*r.tuck
     camera.updateProjectionMatrix()
-    const load=r.load??r.steer
-    board.rotation.y=-r.steer*.108-r.brake*.15-(r.slide||0)*load*.26
-    board.rotation.z=-load*.135*motion
-    board.position.y=jolt*.15+.005*Math.sin(r.t*3.9)*motion
+    const pose=boardPose(r,motion)
+    const {h,bank}=point
+    receive(point,grade(r.s))
+    const c=Math.cos(h),s=Math.sin(h)
+    const sx=sunDir.x*c+sunDir.z*s,sz=sunDir.z*c-sunDir.x*s
+    sun.position.set(sx,sunDir.y-bank*sx-grade(r.s)*sz,sz).normalize()
+    pivot.position.set(-.025*pose.lean,.086,-scale*LENGTH/2)
+    pivot.rotation.y=-pose.yaw
+    board.rotation.z=-pose.lean
+    // La tabla pivota alrededor del buje, a 31 mm bajo la lija.
+    board.position.set(.031*Math.sin(pose.lean),pose.settle+.031*(Math.cos(pose.lean)-1),0)
+    steerTrucks(pose)
+    localSun.copy(sun.position).applyAxisAngle(v(0,1,0),pose.yaw)
     const shade=clamp(Math.max(Math.min(r.s-442,492-r.s),Math.min(r.s-1136,1192-r.s))*.22)
-    sun.intensity=2.16-1.48*shade
-    scene.environmentIntensity=.63-.28*shade
+    cast(pose.steering,localSun,shade)
+    sun.intensity=3.1-2.75*shade
+    scene.environmentIntensity=.65-.13*shade
     flex(r,motion)
     for(const solve of hands)solve(r,wide)
     renderer.render(scene,camera)

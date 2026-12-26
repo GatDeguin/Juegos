@@ -481,7 +481,7 @@ export function world(canvas){
     const obj=template.clone()
     obj.position.copy(pt(s,x));scene.add(obj);return obj
   })
-  const body=rider(scene.environment)
+  const body=rider(scene.environment,sun)
   let scale=1,slow=0,good=0,shadowAt=-1,profile='auto',stable=calm
   function configure({quality,stability}){
     if(profile!==quality){
@@ -553,7 +553,7 @@ export function world(canvas){
     if(renderer.shadowMap.needsUpdate){lastShadow=r.t;shadowAnchor=anchor}
     post.draw(scene,camera)
     renderer.clearDepth()
-    body.draw(renderer,r,camera.aspect,motion,jolt)
+    body.draw(renderer,r,camera.aspect,motion,jolt,p)
   }
   let lastShadow=-1,shadowAnchor=-1
   resize()

@@ -6,6 +6,12 @@ La comparación de las islas incluye seis tramos y un aumento de 3×. En la bah�
 
 ## Qué mirar
 
+Al girar, el tablón de 98 cm se inclina sobre los bujes y las ruedas de 75 mm permanecen apoyadas. En una recta, frená solo y después repetí la maniobra mientras girás. La orientación combina trayectoria y derrape. El freno y la dirección comparten el agarre disponible. El peralte de la calzada ayuda a sostener la curva.
+
+El perfil de la madera y las medidas están en `longboard.js`. La lija, los laminados y las fijaciones se generan en `deck.js`. Los ejes y las ruedas de `trucks.js` se mueven por separado. Para conservar la perspectiva del casco, `sunlight.js` transforma la posición de la tabla y el corredor al espacio de la pista antes de consultar las sombras. La simulación de `route.js` avanza en pasos de 1/120 s y `replay.js` interpola esas poses.
+
+La prueba `node tools/test-peralte-tabla.mjs` comprueba el contacto con la calzada, la simetría del frenado y la respuesta a 30, 60 y 120 Hz.
+
 En el comparador del pino de la primera puerta podés seguir el tronco desde la aproximación hasta que sale del cuadro. La vista de 3,83 s muestra el relieve de la corteza. En la de 2,89 s se ve la sombra de la bifurcación sobre la ruta. Solo este pino usa la malla curva y el mapa de normales de `trunk.js`.
 
 | Tramo | Efecto | Implementación |

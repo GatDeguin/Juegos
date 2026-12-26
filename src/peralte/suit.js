@@ -30,7 +30,7 @@ function weave(){
 
 export function suit(board,ankle){
   const v=(...xyz)=>new T.Vector3(...xyz)
-  const a=v(.014,.152,.114),delta=v(.18,.36,.51).sub(a)
+  const a=v(.014,.152,.114),delta=v(.245,.303,.475).sub(a)
   const axis=delta.clone().normalize()
   const across=v(0,1,0).cross(axis).normalize(),up=axis.clone().cross(across)
   const pos=[],bend=[],indices=[],colors=[],uv=[]
@@ -65,7 +65,7 @@ export function suit(board,ankle){
   geo.morphTargetsRelative=true
   geo.morphAttributes.position=[new T.Float32BufferAttribute(bend,3)]
   const mesh=new T.Mesh(geo,weave())
-  mesh.position.copy(ankle.position);mesh.quaternion.copy(ankle.quaternion)
+  mesh.position.copy(ankle.position);mesh.quaternion.copy(ankle.quaternion);mesh.scale.copy(ankle.scale)
   board.add(mesh)
   return (r,motion)=>{
     mesh.morphTargetInfluences[0]=clamp(.08+.44*r.tuck+.23*Math.abs(r.steer)+.24*r.brake+

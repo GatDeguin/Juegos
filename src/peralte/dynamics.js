@@ -177,6 +177,6 @@ export function particles(scene,time,calm){
   return (r,px)=>{
     const p=track(r.s+1.62,r.x,.09)
     uniforms.origin.value.set(p.x,p.y,p.z);uniforms.px.value=px
-    uniforms.impact.value=clamp(r.shake+r.brake*.42+(r.edge?.25:0))
+    uniforms.impact.value=clamp(.33*r.shake+(r.edge?.15:0))
   }
 }

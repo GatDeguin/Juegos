@@ -46,7 +46,7 @@ export const cones = gates.flatMap(({x,s},i)=>{
 export function race(){
   return {s:0,x:0,v:6,vx:0,t:0,steer:0,tuck:0,brake:0,peak:0,gate:0,hits:0,
     cone:0,knocked:new Set(),impacts:new Map(),strikes:0,shake:0,edge:false,sector:0,finish:false,
-    load:0,slide:0,chain:0,longest:0,centers:0,split:[],accumulator:0}
+    load:0,slide:0,turn:0,roll:0,travel:0,chain:0,longest:0,centers:0,split:[],accumulator:0}
 }
 export function advance(r,input,elapsed,onEvent){
   const tick=1/120
@@ -58,19 +58,30 @@ export function advance(r,input,elapsed,onEvent){
 }
 export function step(r, input, dt, onEvent){
   if(r.finish)return
-  const {curve}=track(r.s), k=r.v/20
+  const {curve,bank}=track(r.s), k=r.v/20
   r.brake=approach(r.brake,input.brake,12,dt)
   r.tuck=approach(r.tuck,input.brake?0:input.tuck,6,dt)
   r.steer=approach(r.steer,input.steer,11,dt)
   r.load=approach(r.load,r.steer,9.2,dt)
   const lateral=Math.abs(r.load)
-  const skid=clamp((lateral-.31)*1.8)*clamp((k-.43)*2)*r.brake
+  const skid=clamp((lateral-.31)*1.8)*clamp((k-.39)*2.1)*r.brake
   r.slide=approach(r.slide,skid,skid>r.slide?8:5,dt)
   r.shake=Math.max(0,r.shake-dt*2.6)
   // La tabla sigue la tangente. La inercia en una curva empuja hacia afuera.
   const drift=-curve*r.v*r.v*.34
   const target=(.77*r.steer+.23*r.load)*(3.25+2.28*k)*(1-.23*r.slide)+drift
-  r.vx=approach(r.vx,target,6.7+2*r.brake-4*r.slide,dt)
+  // En el sistema de la carretera hay que descontar la aceleración del
+  // propio arco. El peralte aporta apoyo y el freno consume adherencia.
+  const arc=curve*r.v*r.v, gravity=-9.81*bank
+  const grip=(r.edge?6.4:10.1)*(1-.28*r.slide)
+  const braking=Math.min(grip*.9,6.6*r.brake+1.5*r.slide)
+  const capacity=Math.sqrt(grip*grip-braking*braking)
+  const requested=(target-r.vx)*(6.7+2*r.brake-4*r.slide)+arc-gravity
+  const lateralForce=clamp(requested,-capacity,capacity)
+  r.vx+=(lateralForce+gravity-arc)*dt
+  r.turn=approach(r.turn,lateralForce,11,dt)
+  // El peso carga primero los bujes, luego la tabla se asienta.
+  r.roll=approach(r.roll,clamp(r.turn*.018+r.load*.041,-.21,.21),14,dt)
   const prevX=r.x
   r.x+=r.vx*dt
   const edge=Math.abs(r.x)>WIDTH-.48
@@ -84,9 +95,10 @@ export function step(r, input, dt, onEvent){
     r.vx=-Math.sign(r.x)*.9
   }
   const acc=1.48+grade(r.s)*14.3+.55*r.tuck-(.0086-.0031*r.tuck)*r.v*r.v
-  r.v=clamp(r.v+(acc-8*r.brake-2.9*r.slide-(edge?4.2:0)-r.steer*r.steer*k*.85)*dt,4,26)
+  r.v=clamp(r.v+(acc-braking-(edge?4.2:0)-r.steer*r.steer*k*.85)*dt,4,26)
   r.peak=Math.max(r.v,r.peak)
   dt=Math.min(dt,(LENGTH-r.s)/r.v)
+  r.travel+=Math.hypot(r.v,r.vx)*dt*(1-.32*r.slide)
   r.s+=r.v*dt;r.t+=dt
   const sector=Math.min(2,Math.floor(r.s/600))
   if(sector!==r.sector){r.split.push(r.t);r.sector=sector;onEvent('sector')}
