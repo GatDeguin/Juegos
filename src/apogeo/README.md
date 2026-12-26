@@ -2,6 +2,16 @@
 
 [Jugá en el navegador](https://gatdeguin.github.io/Juegos/Apogeo.html) o descargá el [HTML autónomo](../../docs/Apogeo.html) y abrilo en Chrome o Edge con aceleración gráfica y WebGL 2. El archivo contiene el juego, la estación, los sonidos, el seguimiento de manos y los mapas. Funciona sin conexión. Al servirlo desde un sitio, usá HTTPS o localhost para poder solicitar la cámara.
 
+## Del eclipse al rescate
+
+En **Plan de vuelo** elegí **Historia completa**. Durante el eclipse un impacto deja cuatro sistemas fuera de servicio. Las comunicaciones de Control, con voz en español y subtítulos, te guían durante el viaje. Hay planos exteriores al inicio y durante el descenso con paracaídas.
+
+Después de reparar P3, girá el volante de la esclusa. Al cruzar, buscá el pulsador de cierre a la izquierda. Esperá a que se iguale la presión. Atravesá la estación, abrí la última escotilla y liberá los anclajes de la cápsula. Activá el frenado. La radio vuelve después del paso por el plasma. Desplegá los paracaídas y esperá el amerizaje.
+
+Destrabá la salida y pasá a la balsa. Para mirar alrededor usá la pinza, arrastrá la pantalla o usá las flechas. **H** oculta los controles. Cuando llegue la lancha podés seguir contemplando el mar con **V** o el botón del ojo. Volvé a pulsarlo y sostené el aro sobre el salvavidas para terminar la historia. No hay límite de tiempo para subir a bordo.
+
+La opción **Continuar** aparece en la portada tras la primera reparación completada. El avance queda en el almacenamiento local de ese navegador para cada nombre y dificultad. Se actualiza al completar cada puesto, entrar en la cápsula, desplegar los paracaídas, amerizar y subir a la balsa. La puntuación y el reloj de reparación excluyen los traslados y el rescate.
+
 ## El primer vuelo
 
 En **Jugar con webcam**, aceptá el permiso de video. Poné una mano abierta en el centro de la imagen. Juntá el pulgar y el índice medio segundo y abrí la mano cuando aparezca la estación. Movela como si te miraras al espejo. La mira sigue la base del índice para que puedas cerrar la pinza sin que salte. Con poca luz, apoyá el brazo y mantené la mano entera dentro del cuadro.
@@ -33,11 +43,11 @@ La opción **Plan de vuelo → Trazado de rayos** guarda tu preferencia. En **Au
 
 ## Plan de vuelo y sonido
 
-La campaña incluye las cuatro reparaciones. En **Práctica** elegí cualquier puesto. En **Duelo** dos personas compiten por turnos en un mismo puesto. Configurá nombre, mano y banda del traje. En cada turno se puede calibrar la webcam o elegir otro control. Gana el mayor puntaje. Si se agota la reserva en el duelo, ese turno vale cero.
+La historia enlaza las cuatro reparaciones con el regreso a la Tierra. En **Práctica** elegí cualquier puesto. En **Duelo** dos personas compiten por turnos en un mismo puesto. Configurá nombre, mano y banda del traje. En cada turno se puede calibrar la webcam o elegir otro control. Gana el mayor puntaje. Si se agota la reserva en el duelo, ese turno vale cero.
 
 Cada puesto entrega 600 puntos más hasta 400 según el oxígeno restante. Soltar antes de completar una acción resta 35 puntos. La dificultad modifica el margen de puntería, la reserva y el puntaje. Los récords se separan por perfil, modalidad, dificultad y puesto. Para evitar el balanceo del visor, activá **Cámara estable**. En pantallas grandes, **Económica** reduce la cantidad de píxeles que se calculan por cuadro.
 
-La música instrumental y la respiración originales se crearon con Sound y se integraron en bucles con fundidos. Web Audio combina el aire del traje, impulsos, cierres, válvulas, interferencias del arco y avisos. La música baja mientras reparás y vuelve al recuperar el sistema. Probá con auriculares. El plan de vuelo y la pausa tienen controles independientes para música y efectos. **C** guarda una foto PNG de la escena. **R** inicia o detiene un clip de hasta 30 segundos con sonido del juego. También podés usar los botones del visor.
+Los dieciséis mensajes de Control se grabaron con una voz ficticia generada con Sound. La música instrumental y la respiración originales se crearon con Sound y se integraron en bucles con fundidos. Web Audio combina el aire del traje, impulsos, cierres, válvulas, interferencias del arco y avisos. La música baja mientras reparás y vuelve al recuperar el sistema. Probá con auriculares. El plan de vuelo y la pausa tienen controles independientes para música y efectos. **C** guarda una foto PNG de la escena. **R** inicia o detiene un clip de hasta 30 segundos con sonido del juego. También podés usar los botones del visor.
 
 ## Qué se simula
 

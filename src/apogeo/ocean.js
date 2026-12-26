@@ -42,7 +42,7 @@ export function buoyancy(body){
  }
 }
 const vs=`
- uniform float time,heading;
+ uniform float time,heading,impact;
  uniform vec3 center;
  uniform vec4 wave[6];
  uniform mat4 mirrorView;
@@ -74,6 +74,13 @@ const vs=`
   p.y+=amp*(.61+sin(phase));
   vec2 grad=amp*(8.6*cos(phase)-1.69*sign(edge)*(.61+sin(phase)))*rel/max(.01,dist);
   tx.y+=dot(grad,tx.xz);tz.y+=dot(grad,tz.xz);
+  if(impact>=0.){
+   float rim=edge-2.6*impact;
+   float pulse=.48*exp(-1.18*impact-2.81*rim*rim);
+   p.y+=pulse;
+   vec2 slope=-5.62*rim*pulse*rel/max(.01,dist);
+   tx.y+=slope.x;tz.y+=slope.y;
+  }
   n=normalize(cross(tz,tx));
   jac=tx.x*tz.z-tx.z*tz.x;
   proj=mirrorView*vec4(p.x,0.,p.z,1.);
@@ -101,7 +108,7 @@ const waterInputs=noiseGLSL+intersections+`
  uniform mat4 hullLocal;
  uniform bool traceHull;
  uniform sampler2D mirror;
- uniform float time;
+ uniform float time,impact;
  uniform vec3 sun,center;
  varying vec3 p,n;
  varying float jac;
@@ -197,8 +204,26 @@ const fs=waterInputs+`
   foam+=1.-smoothstep(.055,.39,abs(d-2.42+.13*swell-.07*sin(4.*time+coord.x*3.)));
   foam+=1.-smoothstep(.01,.34,depth);
   foam=clamp(foam,0.,1.)*smoothstep(.29,.75,churn)*.92*(1.-smoothstep(16.,38.,r));
+  if(impact>=0.){
+   float front=d-2.35-2.6*impact+.63*(swell-.5);
+   float wash=(1.-smoothstep(.26,1.46,abs(front)))*smoothstep(.13,.66,churn);
+   foam=max(foam,wash*(1.-smoothstep(.41,3.27,impact)));
+  }
   color=mix(color,vec3(.77,.84,.81)*(.51+.49*shadow),foam);
   color=mix(color,vec3(.47,.44,.405),1.-exp(-.013*max(0.,r-12.)));
+  // The near-field wave grid flattens towards the horizon. Recover
+  // high frequency glints and the dark water below a descending camera.
+  if(cameraPosition.y>5.){
+   float along=dot(coord,normalize(sun.xz));
+   vec2 sea=vec2(coord.x-.46*coord.y,along);
+   float wind=fbm(sea*vec2(.09,.58)+time*.45);
+   float fleck=noise2(sea*vec2(.46,2.91)+wind+time);
+   float shine=pow(max(dot(normalize(-V.xz),normalize(sun.xz)),0.),46.);
+   vec3 distant=mix(vec3(.015,.074,.125),vec3(.36,.53,.60),wind*(.35+fleck*.51));
+   distant+=vec3(1.,.62,.28)*shine*pow(max(0.,wind+.39*fleck),5.)*2.1;
+   float air=exp(-.0011*max(0.,r-44.))*smoothstep(.009,.14,V.y);
+   color=mix(color,mix(vec3(.49,.46,.435),distant,air),smoothstep(5.,27.,cameraPosition.y));
+  }
   gl_FragColor=vec4(color,1.);
  }`
 

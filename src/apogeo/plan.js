@@ -3,7 +3,7 @@ const get=id=>document.getElementById(id)
 const read=key=>{try{return JSON.parse(localStorage.getItem('apogeo.'+key))}catch{return null}}
 const write=(key,v)=>{try{localStorage.setItem('apogeo.'+key,JSON.stringify(v))}catch{}}
 const presets={
- mode:{campaign:'Campaña · 4 puestos',practice:'Práctica · 1 puesto',duel:'Duelo · 2 personas'},
+ mode:{campaign:'Historia completa',practice:'Práctica · 1 puesto',duel:'Duelo · 2 personas'},
  difficulty:{guided:'Asistida',normal:'Normal',expert:'Experta'},
  station:sites.map(s=>s.zone+' · '+s.name),
  quality:{auto:'Automática',high:'Alta',eco:'Económica'},
@@ -27,7 +27,7 @@ export const plan={
  players:[0,1].map(i=>profile(old?.players?.[i],i))
 }
 export function description(){
- return (plan.mode==='campaign'?'Cuatro reparaciones. Una caminata espacial.':
+ return (plan.mode==='campaign'?'Del eclipse al rescate. Cuatro reparaciones en órbita.':
   (plan.mode==='duel'?'Duelo':'Práctica')+' · '+sites[plan.station].name)+(plan.difficulty==='normal'?'':' · '+presets.difficulty[plan.difficulty])
 }
 export const mixer=()=>'<div class="plan mixer">'+['music','fx'].map((id,i)=>'<label><span>'+(i?'Efectos y traje':'Música')+' · <output id="'+id+'Level">'+plan[id]+' %</output></span><input type="range" id="'+id+'" min="0" max="100" value="'+plan[id]+'"></label>').join('')+'</div>'

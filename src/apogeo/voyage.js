@@ -1,0 +1,84 @@
+import {clamp,smooth} from './game.js'
+
+export const lines=[
+ "Apogeo, acá Control. Estamos entrando en el eclipse.",
+ "¡Impacto en la estación! Perdimos cuatro sistemas.",
+ "Empezá por los paneles. Estamos con baterías.",
+ "Volvió la energía. Ahora hay que enfriar el circuito.",
+ "Temperatura estable. Recuperá el enlace de radio.",
+ "Te escucho perfecto. Queda una fisura en el casco.",
+ "La estación está a salvo. Volvé a la esclusa.",
+ "Cerrá la escotilla. Vamos a presurizar.",
+ "Ya estás adentro. Tu cápsula está al final del módulo.",
+ "Anclajes liberados. Nos vemos en la Tierra.",
+ "Vas a perder la señal unos segundos. Te espero del otro lado.",
+ "¡Te tengo! Desplegá los paracaídas.",
+ "Amerizaje confirmado. Podés salir a la balsa.",
+ "La lancha está en camino. ¿Escuchás el mar?",
+ "Ya están a tu lado. Cuando quieras, subí a bordo.",
+ "Qué bueno tenerte de vuelta en casa, Apogeo."
+]
+// Each numeric destination hands control back to a playable EVA.
+// A timed segment never spends oxygen or contributes to the EVA score.
+const auto=(area,index,title,seconds,next,radio=[],task='')=>({area,index,title,seconds,next,radio,task})
+const hold=(area,title,task,seconds,next)=>({...auto(area,3,title,seconds,next,[],task),manual:true})
+const sea='rescue',pod='capsule',lock='lock'
+export const chapters={
+ eclipse:auto('portrait',5,'Eclipse solar',9.8,0,[[.3,0],[4.9,1]]),
+ cooling:auto('transfer',1,'Rumbo a Columbus',6.4,1,[[.3,3]]),
+ antenna:auto('transfer',2,'Rumbo a Kibō',6.4,2,[[.3,4]]),
+ leak:auto('transfer',3,'Rumbo a P3',6.4,3,[[.3,5]]),
+ return:auto(lock,3,'Regreso a la ISS',8,'hatch',[[.5,6]]),
+ hatch:hold(lock,'Esclusa Quest','Girá el volante de la escotilla',1.65,'enter'),
+ enter:auto(lock,3,'Ingreso a la esclusa',6.8,'seal'),
+ seal:hold(lock,'Esclusa Quest','Cerrá la escotilla exterior',1.2,'pressure'),
+ pressure:auto(lock,3,'Presurización',7.4,'station'),
+ station:auto(lock,3,'De vuelta en la ISS',9,'board',[[1.6,8]]),
+ board:hold(lock,'Puerto de atraque','Abrí el paso a la cápsula',1.35,'cross'),
+ cross:auto(lock,3,'Embarque',4.5,'undock'),
+ undock:hold(pod,'Cápsula Apogeo','Liberá los anclajes',1.3,'depart'),
+ depart:auto(pod,3,'Separación de la ISS',9,'burn',[[.8,9]]),
+ burn:hold(pod,'Salida de órbita','Encendé el motor de frenado',1.45,'entry'),
+ entry:auto(pod,3,'Reentrada atmosférica',19,'chute',[[.4,10],[14,11]]),
+ chute:hold(pod,'Descenso','Tirá del mando de paracaídas',1.25,'canopy'),
+ canopy:auto(sea,3,'Paracaídas desplegados',10.8,'splash'),
+ splash:auto(sea,3,'Amerizaje',4.6,'escape'),
+ escape:hold(sea,'Cápsula a flote','Destrabá la salida',1.45,'out'),
+ out:auto(sea,3,'Salida a la balsa',7.6,'wait'),
+ wait:auto(sea,3,'En la balsa',28,'retrieve',[[2,13]]),
+ retrieve:hold(sea,'Rescate','Agarrá el salvavidas para subir',1.3,'aboard'),
+ aboard:auto(sea,3,'A bordo',6,null,[[.8,15]])
+}
+chapters.enter.radio=[[2.6,7]]
+chapters.splash.radio=[[1,12]]
+chapters.wait.radio.push([23.5,14])
+export const afterEVA=['cooling','antenna','leak','return']
+export const checkpoints=['return','undock','canopy','escape','wait']
+export class Segment{
+ constructor(key){
+  Object.assign(this,chapters[key])
+  this.segment=key
+  this.phase='story';this.air=1
+  this.age=this.progress=this.line=0
+ }
+ get u(){return smooth(this.progress)}
+ get label(){
+  return this.segment==='eclipse'?'01   /   ÓRBITA':this.area==='transfer'?'02   /   EVA':
+   this.area===lock?'03   /   ESTACIÓN':this.area===pod?'04   /   REGRESO':
+   ['canopy','splash'].includes(this.segment)?'05   /   DESCENSO':'06   /   RECUPERACIÓN'
+ }
+ tick(dt,pressed,near){
+  this.age+=dt
+  this.grab=this.manual&&pressed&&near
+  this.progress=clamp(this.manual?this.progress+(this.grab?dt/this.seconds:-dt*1.75):this.age/this.seconds)
+  return this.progress>=1
+ }
+}
+export function sight(camera,point,input){
+ if(!point)return
+ camera.updateMatrixWorld()
+ const aim=point.clone().project(camera)
+ const x=(1+aim.x)*innerWidth*.5,y=(1-aim.y)*innerHeight*.5
+ const d=Math.hypot((aim.x-input.x)*innerWidth,(aim.y-input.y)*innerHeight)*.5
+ return {x,y,aim,near:aim.z<1&&d<Math.max(32,Math.min(innerWidth,innerHeight)*.076)*(input.hand?1.55:1)}
+}

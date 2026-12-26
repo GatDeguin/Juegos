@@ -1,3 +1,4 @@
+import {returnToEarth} from './apogeo-story.mjs'
 import {chromium} from 'playwright'
 import {pathToFileURL} from 'node:url'
 import {mkdirSync} from 'node:fs'
@@ -87,7 +88,7 @@ try{
   }
   await shot('ok'+i)
  }
- await page.getByRole('heading',{name:'Estación operativa'}).waitFor()
+ await returnToEarth(page,shot)
  await shot('won')
  await click('#options button:first-child');await wait(1900)
  for(let i=0;i<5;i++){

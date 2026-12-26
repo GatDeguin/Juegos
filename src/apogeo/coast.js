@@ -4,6 +4,8 @@ import {v,add,metal,surface} from './hardware.js'
 import {finishSurface} from './finishes.js'
 import {clamp} from './game.js'
 import {noiseGLSL,ocean,buoyancy} from './ocean.js'
+import {sight} from './voyage.js'
+import {rescue} from './rescue.js'
 import {recovery} from './recovery.js'
 
 // Share the same horizon between direct rays and the capsule windows.
@@ -205,7 +207,7 @@ export function createCoast(renderer,compact,environment){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,1100)
  const craft=recovery(scene),float=buoyancy(craft.body)
  const sun=v(-.462,.155,-1).normalize()
- const time={value:0},uniforms={time,sun:{value:sun},center:{value:craft.body.position}}
+ const time={value:0},uniforms={time,impact:{value:-1},sun:{value:sun},center:{value:craft.body.position}}
  const key=new T.DirectionalLight(0xffc689,3.78)
  key.position.copy(sun).multiplyScalar(34);key.castShadow=true
  key.shadow.mapSize.setScalar(compact?1024:2048)
@@ -217,12 +219,12 @@ export function createCoast(renderer,compact,environment){
  scene.environment=environment;scene.environmentIntensity=.54
  horizon(scene,uniforms,craft.glass);shore(scene,time,compact)
  const reflect=ocean(renderer,scene,camera,uniforms,compact,craft)
- let yaw=0
+ let yaw=0,storyPose
  return {
   prepare(finish,trace,render){
    return finish.prepare(scene,camera,null,render,trace?[reflect.rays]:[])
   },
-  update(t,dt,orbit,aspect){
+  update(t,dt,orbit,aspect,q,input,look,calm){
    time.value=t;float(t,dt);craft.update(t,dt)
    yaw=orbit.yaw
    const r=4.95+orbit.radius*.051
@@ -230,11 +232,22 @@ export function createCoast(renderer,compact,environment){
    camera.aspect=aspect
    camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(.469,.342/aspect)))
    camera.updateProjectionMatrix()
+   if(q&&!storyPose)storyPose=rescue(scene,craft.body)
+   uniforms.impact.value=q?.segment==='splash'?q.age:-1
+   const point=storyPose?.(camera,q,t,look,calm)
+   if(q){
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(Math.max(.57,.61/aspect)))
+    camera.updateProjectionMatrix()
+    const dir=camera.getWorldDirection(v())
+    yaw=Math.atan2(-dir.x,-dir.z)
+    return sight(camera,point,input)
+   }
    camera.position.set(r*Math.sin(yaw),elevation,r*Math.cos(yaw))
    camera.lookAt(0,1.29,0)
    camera.updateMatrixWorld()
   },
   render(finish,trace,loadStep){
+   trace=trace&&craft.body.visible
    renderer.shadowMap.needsUpdate=!trace
    reflect(yaw,trace,loadStep)
    finish(scene,camera,sun,.59,.94,null,.63)

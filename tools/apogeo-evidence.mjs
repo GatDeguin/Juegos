@@ -1,5 +1,6 @@
 // Run the packaged game offline. Record the untouched three-dimensional
 // viewport with its own sound bus. Separately capture the visible HUD.
+import {returnToEarth} from './apogeo-story.mjs'
 import {chromium} from 'playwright'
 import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
@@ -12,7 +13,7 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 p.on('console',m=>{if(m.type()==='error'||m.text().includes('INVALID_'))errors.push(m.text().slice(0,380))})
 p.on('request',r=>{if(r.url().startsWith('http'))errors.push(r.url())})
-p.setDefaultTimeout(26000)
+p.setDefaultTimeout(60000)
 const shot=name=>p.screenshot({path:out+'/'+name+'.jpg',quality:95})
 const wait=ms=>p.waitForTimeout(ms)
 const click=el=>p.locator(el).click()
@@ -52,6 +53,15 @@ async function stop(name){
 }
 try{
  await p.addInitScript(()=>{
+  window.cadence={}
+  let last=0,prior
+  const meter=now=>{
+   const el=document.getElementById('play')
+   const key=el&&!el.hidden&&!document.querySelector('#world[aria-busy]')&&document.getElementById('modal').hidden&&(el.dataset.segment||'EVA')
+   if(key&&prior===key)(window.cadence[key]??=[]).push(now-last)
+   last=now;prior=key;requestAnimationFrame(meter)
+  }
+  requestAnimationFrame(meter)
   const connect=AudioNode.prototype.connect
   AudioNode.prototype.connect=function(dest,...args){
    if(dest===this.context.destination){
@@ -64,6 +74,9 @@ try{
  await p.goto(pathToFileURL(file).href)
  await shot('portada')
  await click('#startManual')
+ await p.locator('#play[data-segment="eclipse"]').waitFor()
+ await capture();await wait(2600);await shot('inicio');await wait(3700);await shot('aviso')
+ await until('Avanzá');await stop('inicio')
  for(let i=0;i<4;i++){
   await until('Avanzá');await wait(720)
   if(!i){await shot('salida');await capture()}
@@ -86,9 +99,29 @@ try{
    await until(j===[2,1,2,1][i]?'Sistema':'Paso')
    await p.mouse.up();await wait(280)
   }
-  await shot('ok'+i);await stop(['energia','valvulas','cables','soldadura'][i])
+  await shot('ok'+i)
+  if(i<3){
+   await p.locator('#play[data-segment]').waitFor()
+   await wait(3300);await shot('traslado'+i)
+  }
+  await stop(['energia','valvulas','cables','soldadura'][i])
  }
- await p.getByRole('heading',{name:'Estación operativa'}).waitFor()
+ await capture()
+ let clip='esclusa'
+ await returnToEarth(p,shot,async key=>{
+  if(['undock','chute','escape','retrieve'].includes(key)){
+   await stop(clip);clip=key
+   await capture()
+  }
+ })
+ await stop(clip)
+ const series=await p.evaluate(()=>window.cadence)
+ const metrics={}
+ for(const [k,values] of Object.entries(series)){
+  const a=values.slice(3).sort((x,y)=>x-y),n=a.length
+  metrics[k]={frames:n,median:a[Math.floor(n/2)],p95:a[Math.floor(.95*n)],fps:Math.round(n*1000/a.reduce((s,x)=>s+x,0))}
+ }
+ fs.writeFileSync(out+'/cadencia.json',JSON.stringify(metrics,null,2))
  await shot('final')
  await click('#options button:first-child')
  const hasEclipse=await p.locator('#scenes button').count()===6

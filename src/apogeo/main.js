@@ -1,5 +1,6 @@
 import {createScene} from './scene.js'
 import {EVA,sites,steps,clamp,mix} from './game.js'
+import {Segment,chapters,lines,afterEVA,checkpoints} from './voyage.js'
 import {LifeSupport} from './audio.js'
 import {Webcam} from './webcam.js'
 
@@ -23,6 +24,113 @@ let player=0,scores=[],misses=0,first=null
 const media=capture(sound,toast,$('clip'))
 setText('summary',description())
 sound.mix(plan)
+
+const saveSlot=()=>JSON.stringify(['apogeo.voyage',plan.players[0].name,plan.difficulty])
+let resume=null,saved=null,quiet=false
+function checkSave(){
+ saved=null
+ try{
+  const q=JSON.parse(localStorage.getItem(saveSlot()))
+  const length=q&&checkpoints.includes(q.key)?4:afterEVA.indexOf(q?.key)+1
+  if(plan.mode==='campaign'&&length&&[q.points,q.scores].every(p=>p?.length===length&&Array.isArray(p)&&p.every(Number.isFinite))&&Number.isFinite(q.misses))saved=q
+ }catch{}
+ hide('resume',!saved)
+ if(saved)setText('resume','Continuar · '+chapters[saved.key].title+'  →')
+}
+checkSave()
+on('resume',()=>{
+ resume=saved
+ dialog('continue','HISTORIA   /   '+saved.points.length+' DE 4 REPARACIONES',chapters[saved.key].title,
+  '<p>Elegí un control para continuar desde el último punto guardado.</p>',
+  [['Jugar con webcam',()=>startCamera()],['Sin cámara',()=>prepare('play',false)],['Volver',home]],home)
+})
+function setQuiet(value){
+ quiet=value
+ for(const k of ['play','tools','capture'])hide(k,value)
+}
+function stageHUD(key){
+ const scripted=!!key
+ sound.transmit(null)
+ setQuiet(false)
+ for(const id of ['air','dots'])hide(id,scripted)
+ for(const id of ['target','aim','radio'])hide(id)
+ hide('look',scripted&&key!=='retrieve')
+ hide('clearView',!['wait','retrieve'].includes(key))
+ hide('hint',scripted)
+ hide('visor',scripted&&game.area==='rescue')
+ $('play').classList.remove('welding')
+ $('stage').classList.remove('alarm')
+ if(key)$('play').dataset.segment=key
+ else delete $('play').dataset.segment
+ for(const id of ['task','action','track'])setText(id,'')
+}
+function beginSegment(key){
+ game=new Segment(key)
+ stageHUD(key)
+ pausedLook=key==='wait'
+ resetInput();sc.look.yaw=sc.look.pitch=0;cursor.x=cursor.y=0
+ $('look').classList.remove('active')
+ sc.canvas.style.cursor=pausedLook?'grab':'none'
+ setText('stage',game.label);setText('goal',game.title)
+ if(afterEVA.includes(key)||checkpoints.includes(key)){
+  try{localStorage.setItem(saveSlot(),JSON.stringify({key,points,scores,misses}))}catch{}
+ }
+ if(!plan.stable&&['undock','escape','canopy'].includes(key))
+  $('world').animate([{opacity:.05},{opacity:1}],{duration:770,easing:'ease-out'})
+ dismiss()
+}
+function transmission(q,dt){
+ const list=q.radio||(plan.mode==='campaign'&&q.index===0?[[.32,2]]:[])
+ if(!q.segment)q.age=(q.age||0)+dt
+ let id=null,offset=0
+ for(const [start,line] of list)if(q.age>=start&&q.age<start+4.12){id=line;offset=q.age-start}
+ if(id===1&&!q.alarm){
+  q.alarm=true;sound.cue('fail')
+  setText('stage','IMPACTO   /   ALERTA');setText('goal','Cuatro sistemas caídos')
+  $('stage').classList.add('alarm')
+ }
+ sound.transmit(id,offset)
+ hide('radio',id===null)
+ if(id!==null&&dom('#radio span').textContent!==lines[id])dom('#radio span').textContent=lines[id]
+}
+function storyFrame(dt,lost){
+ const q=game,key=q.segment,waiting=key==='wait'
+ const spot=sc.update(dt,q,cursor,false)
+ const blocked=camUse&&webcam.closed&&webcam.block
+ const end=q.tick(dt,!lost&&!blocked&&!pausedLook&&cursor.down,spot?.near)
+ transmission(q,dt)
+ if(key==='pressure')setText('goal',q.title+' · '+Math.round(101*clamp((q.progress-.23)/.49))+' kPa')
+ if(key==='entry'){
+  const f=q.progress
+  setText('stage',f>.26&&f<.73?'04   /   SIN SEÑAL':'04   /   ENLACE ACTIVO')
+  setText('goal',q.title+' · '+(3.2+116.8*(1-f)**2).toFixed(1)+' km')
+ }
+ if(key==='canopy')setText('goal','Descenso · '+Math.ceil(58*(1-q.progress))+' m')
+ hide('target',!q.manual||pausedLook)
+ hide('aim',!q.manual||lost||pausedLook)
+ hide('hint',!q.manual&&!(waiting&&q.age<2))
+ if(waiting){
+  setText('task',camUse?'Mirá alrededor con la pinza':'Arrastrá para mirar el mar')
+  setText('action','H para ocultar el visor')
+ }
+ if(q.manual){
+  position($('target'),spot.x,spot.y)
+  dom('#target span').textContent=''
+  $('target').classList.toggle('in',spot.near)
+  position($('aim'),(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
+  $('aim').classList.toggle('held',cursor.down)
+  dom('#aim circle').style.strokeDashoffset=100-100*q.progress
+  setText('task',pausedLook?'Vista libre':lost?'Mostrá una mano a la cámara':blocked?'Abrí la mano':q.task)
+  setText('action',pausedLook?'V o el ojo para volver':lost?'Pausa para cambiar de control':blocked?'Separá índice y pulgar':
+   q.grab?'Mantené · '+Math.round(q.progress*100)+' %':'Apuntá al aro y mantené '+(camUse?'la pinza':navigator.maxTouchPoints?'el dedo':'el clic o Espacio'))
+ }
+ sc.render()
+ sound.update(true,q,0,q.area==='rescue'&&key!=='canopy')
+ if(!end)return
+ if(q.next===null)finish()
+ else if(typeof q.next==='number')newMission(q.next)
+ else beginSegment(q.next)
+}
 
 function resetInput(){
  cursor.down=false
@@ -56,6 +164,8 @@ function dismiss(){
 }
 function guide(){
  dialog('guide','EVA   /   MANUAL DE VUELO','Cómo jugar',
+ '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, abrí la esclusa, abordá la cápsula y regresá al mar. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
+ '<p>En la balsa arrastrá para mirar. Al llegar la lancha, usá <b>V</b> para seguir mirando o apuntá al salvavidas para subir.</p>'+
  '<p>Seguí el aro naranja para llegar a cada puesto. Mantené el gesto hasta acoplarte y soltá. El aro se pone verde al apuntar bien.</p>'+
  '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Si perdés la señal, el oxígeno queda en pausa.</p>'+
  '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
@@ -73,7 +183,7 @@ function home(){
  ++cancelPending
  media.stop();player=0;first=null
  stopCam();dismiss();hide('toast')
- mode='home';game=null;pausedLook=false
+ mode='home';game=null;pausedLook=false;resume=null;checkSave()
  hide('home',false);hide('tools',false)
  for(const k of ['play','world','visor','tour','suspend','capture','ray'])hide(k)
  sound.update(false,null)
@@ -99,7 +209,7 @@ async function prepare(target,useCam,keep=false){
   }
   sc.configure({...plan,...plan.players[player]})
   if(target==='tour'&&!keep)sc.orbit.view=2
-  const q=target==='play'?(keep?game:new EVA(plan.mode==='campaign'?0:Number(plan.station),plan.difficulty)):null
+  const q=target==='play'?(keep?game:plan.mode==='campaign'?new Segment(resume?.key||'eclipse'):new EVA(Number(plan.station),plan.difficulty)):null
   if(sc.needs(q)){
    if(overlay!=='loading')loading()
    setText('phase',sc.rays.active?'Preparando la iluminación y el trazado de rayos…':'Preparando la iluminación de la estación…')
@@ -109,8 +219,10 @@ async function prepare(target,useCam,keep=false){
  }catch(err){if(ticket===cancelPending){console.error(err);failGL()};return}
  showRayStatus()
  if(target==='play'&&!keep){
-  points=[];scores=[];misses=0
-  newMission(plan.mode==='campaign'?0:Number(plan.station))
+  points=resume?.points.slice()||[];scores=resume?.scores.slice()||[];misses=resume?.misses||0
+  if(plan.mode==='campaign')beginSegment(resume?.key||'eclipse')
+  else newMission(Number(plan.station))
+  resume=null
  }
  hide('capture',false)
  mode=target
@@ -118,21 +230,21 @@ async function prepare(target,useCam,keep=false){
  cursor.hand=useCam
  hide('home');hide('world',false);hide('tools',false)
  hide('suspend',mode!=='play');hide('play',mode!=='play')
- hide('visor',mode!=='play');hide('tour',mode!=='tour')
+ hide('visor',mode!=='play'||game?.area==='rescue');hide('tour',mode!=='tour')
  if(mode==='tour'){
   setText('tourCam',camUse?'Apagar cámara':'Webcam')
   if(!keep)setView(2)
  }
  sc.canvas.style.cursor=mode==='tour'||pausedLook?'grab':camUse?'default':'none'
  dismiss()
- if(camUse)toast(mode==='tour'?'Hacé pinza y mové la mano para girar':'Abrí la mano y apuntá al aro')
+ if(camUse&&(!game?.segment||mode==='tour'))toast(mode==='tour'?'Hacé pinza y mové la mano para girar':'Abrí la mano y apuntá al aro')
  else if(!keep&&mode==='play'&&plan.mode==='duel')toast('Turno '+(player+1)+' · '+plan.players[player].name)
 }
 function newMission(index){
  if(game?.phase==='done'&&index===game.index+1&&!plan.stable){
   $('visor').animate([{backgroundColor:'#01050b'},{backgroundColor:'transparent'}],{duration:850,easing:'ease-out'})
  }
- game=new EVA(index,plan.difficulty);timer=0;warned=false
+ game=new EVA(index,plan.difficulty);stageHUD();timer=0;warned=false
  sc.canvas.style.cursor=camUse?'default':'none'
  points.length=scores.length=plan.mode==='campaign'?index:0
  pausedLook=false;resetInput()
@@ -170,11 +282,14 @@ function cameraFailed(error){
 }
 function pause(){
  if(mode!=='play'||overlay)return
- const buttons=[['Continuar',dismiss],['Reiniciar puesto',()=>newMission(game.index)]]
+ if(quiet)setQuiet(false)
+ const story=game.segment
+ const buttons=[['Continuar',dismiss],story?['Reiniciar tramo',()=>beginSegment(story)]:['Reiniciar puesto',()=>newMission(game.index)]]
  if(camUse)buttons.push(['Sin cámara',()=>{stopCam();dismiss()}],['Recalibrar',()=>startCamera()])
  else buttons.push(['Activar webcam',()=>startCamera()])
  buttons.push(['Salir',home])
- dialog('pause','EVA 0'+(game.index+1)+'   /   '+game.site.zone,'En pausa',
+ dialog('pause',story?game.label:'EVA 0'+(game.index+1)+'   /   '+game.site.zone,'En pausa',
+ story?'<p>'+game.title+' · '+(game.task||'Continuá el viaje cuando quieras.')+'</p>'+mixer():
  '<p>'+game.site.name+' · '+Math.ceil(100*game.air)+' % de oxígeno</p><p>'+game.advice+'</p><p>Para sujetar, mantené la pinza, el clic o Espacio. Usá C para una foto o R para grabar.</p>'+mixer(),buttons,dismiss)
  listen(sound,true)
 }
@@ -200,8 +315,9 @@ function finish(failed=false){
  }
  const replay=()=>{mode='home';if(reboot)startCamera();else prepare('play',false)}
  const campaign=plan.mode==='campaign'
- dialog('won',campaign?'EVA 04 / 04   ·   COMPLETADA':'PRÁCTICA   /   '+game.site.zone,campaign?'Estación operativa':labels[game.index],
- (campaign?'<p>Restableciste la energía, estabilizaste la temperatura, recuperaste las comunicaciones y sellaste la fisura.</p>':'')+line(r)+'<p>Mejor tiempo <b>'+r.fast.toFixed(1)+' s</b></p>',
+ if(campaign)try{localStorage.removeItem(saveSlot())}catch{}
+ dialog('won',campaign?'APOGEO   /   FIN DE LA MISIÓN':'PRÁCTICA   /   '+game.site.zone,campaign?'Rescate completado':labels[game.index],
+ (campaign?'<p>La ISS sigue en órbita con sus cuatro sistemas operativos. Volviste a la Tierra y la tripulación de rescate te recibió a bordo.</p><p>Resultados de la caminata espacial</p>':'')+line(r)+'<p>Mejor tiempo <b>'+r.fast.toFixed(1)+' s</b></p>',
  [['Paseo orbital',()=>prepare('tour',false)],['Repetir',replay],['Portada',home]],home)
 }
 function handle(event){
@@ -229,7 +345,7 @@ async function warmView(){
  const q=mode==='tour'?null:game
  if(!sc.needs(q))return
  const ticket=cancelPending
- const name=q?'el trazado de rayos':sc.orbit.view===5?'el eclipse':sc.orbit.view===4?'el amerizaje':'la estación'
+ const name=q?.segment?'el siguiente tramo':q?'el trazado de rayos':sc.orbit.view===5?'el eclipse':sc.orbit.view===4?'el amerizaje':'la estación'
  setText('viewLabel','Preparando '+name+'…')
  $('world').setAttribute('aria-busy','true')
  $('ray').disabled=$('photo').disabled=true
@@ -259,7 +375,7 @@ function toggleTour(){
  if(!show)toast('Tocá la pantalla o usá H para volver',1600)
 }
 function toggleLook(){
- if(mode!=='play'||overlay)return
+ if(mode!=='play'||overlay||game?.segment&&game.segment!=='retrieve')return
  pausedLook=!pausedLook;resetInput()
  if(!pausedLook)sc.look.yaw=sc.look.pitch=0
  $('look').classList.toggle('active',pausedLook)
@@ -291,7 +407,7 @@ async function fullscreen(){
 }
 
 on('startCam',()=>startCamera())
-on('configure',()=>configure(dialog,()=>{dismiss();setText('summary',description());sound.mix(plan)}))
+on('configure',()=>configure(dialog,()=>{dismiss();setText('summary',description());sound.mix(plan);checkSave()}))
 on('photo',()=>media.still(sc))
 on('clip',()=>media.clip(sc))
 on('startManual',()=>prepare('play',false))
@@ -300,6 +416,7 @@ on('homeBtn',home);on('hideUI',toggleTour)
 on('tourCam',()=>camUse?stopCam():startCamera('tour'))
 on('guide',guide);on('audio',toggleSound);on('expand',fullscreen)
 on('ray',toggleRay)
+on('clearView',()=>setQuiet(true))
 on('look',toggleLook);on('suspend',pause)
 Array.from($('scenes').children).forEach((b,i)=>b.onclick=()=>setView(i))
 
@@ -328,6 +445,7 @@ function zoomTouch(e){
 for(const type of ['touchstart','touchmove','touchend','touchcancel'])world.addEventListener(type,zoomTouch,{passive:true})
 world.onpointerdown=e=>{
  if(overlay||mode==='home')return
+ if(quiet){setQuiet(false);return}
  world.setPointerCapture(e.pointerId)
  if(mode==='tour'&&$('tour').hidden&&e.isPrimary){toggleTour();return}
  if(pausedLook||mode==='tour'){
@@ -354,7 +472,8 @@ window.addEventListener('keydown',e=>{
  if(k==='Escape'){
   if(overlay)returnAction?.()
   else if(mode==='tour')home()
-  else if(pausedLook)toggleLook()
+  else if(quiet)setQuiet(false)
+  else if(pausedLook&&game.segment!=='wait')toggleLook()
   else pause()
   return
  }
@@ -367,6 +486,7 @@ window.addEventListener('keydown',e=>{
  if(k==='KeyV')toggleLook()
  if(k==='KeyT')toggleRay()
  if(k==='KeyP')pause()
+ if(k==='KeyH'&&mode==='play'&&['wait','retrieve'].includes(game?.segment))setQuiet(!quiet)
  if(mode==='tour'){
   if(k==='KeyH')toggleTour()
   if(/^Digit[1-6]$/.test(k))setView(Number(k.at(-1))-1)
@@ -443,6 +563,8 @@ function loop(now){
   sc.update(dt,null,cursor,true);sc.render();sound.update(true,null,0,sc.orbit.view===4);return
  }
  const lost=camUse&&!webcam.visible
+ if(game.segment){storyFrame(dt,lost);return}
+ transmission(game,dt)
  if(lost&&game.phase!=='done'){
   game.working=false
   if(webcam.block){game.grab=false;game.attempt=false}
@@ -452,8 +574,8 @@ function loop(now){
   if(game.phase==='done'){
    timer-=dt
    if(timer<=0){
-    if(game.index===3||plan.mode!=='campaign')finish()
-    else newMission(game.index+1)
+    if(plan.mode==='campaign')beginSegment(afterEVA[game.index])
+    else finish()
     return
    }
   }else handle(game.tick(dt,cursor.down,spot.near,spot.p))

@@ -45,6 +45,11 @@ export class LifeSupport{
    gain.gain.value=0;src.start(0,Math.random()*3)
    return {amp:gain.gain,hz:filter.frequency}
   }
+  this.hull=noise(115,.64)
+  this.hiss=noise(1500,.7)
+  const voice=window.orbitPack.assets['control.wav']
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(voice):Uint8Array.from(atob(voice),c=>c.charCodeAt(0))
+  a.decodeAudioData(bytes.buffer).then(b=>this.speech=b).catch(()=>console.warn('Locución no disponible'))
   this.vent=noise(303,.72)
   this.jet=noise(159,.54)
   this.contact=noise(2280,1.3,pan)
@@ -124,14 +129,47 @@ export class LifeSupport{
    this.nextLow=this.ctx.currentTime+5
   }else this.pulse(530,130,.09,.098,0,radio)
  }
+ transmit(id,offset=0){
+  if(this.speaking===id)return
+  this.voice?.stop();this.voice=null;this.speaking=null
+  if(id==null||!this.speech||offset>=4)return
+  const a=this.ctx,source=a.createBufferSource(),hp=a.createBiquadFilter(),lp=a.createBiquadFilter()
+  hp.type='highpass';hp.frequency.value=235
+  lp.type='lowpass';lp.frequency.value=4050
+  source.buffer=this.speech
+  source.connect(hp).connect(lp).connect(this.fxBus)
+  source.start(0,id*4+offset,4-offset)
+  this.voice=source;this.speaking=id
+  this.pulse(3050,900,.137,.153,0,this.fxBus,true)
+ }
+ voyage(q,t){
+  const k=q?.segment,f=q?.progress||0
+  if(this.chapter!==k){
+   if(k==='entry'||k==='splash'||k==='depart'||k==='canopy'){
+    this.pulse(110,34,.34,1.76,0,this.fxBus)
+    this.pulse(k==='splash'?2270:755,110,.97,2.43,0,this.fxBus,true)
+   }
+   if(['enter','pressure','station','cross','out','depart','aboard'].includes(k))this.latch(.9)
+   this.chapter=k
+  }
+  const hot=k==='entry'?Math.sin(Math.PI*f)**2:0
+  const approach=k==='wait'?f**3:k==='retrieve'||k==='aboard'?.58:0
+  const hiss=k==='pressure'?Math.sin(Math.PI*f):k==='canopy'?.28:k==='splash'?1-f:0
+  level(this.hull.amp,hot*.865+approach*.41+(k==='depart'?.3*(1-f):0),t,.09)
+  level(this.hull.hz,86+hot*96+Math.cos(33*t)*12,t)
+  level(this.hiss.amp,.27*hiss+.14*hot+(q?.grab?.067:0),t,.08)
+  if(q?.grab&&t>(this.clack||0)){this.latch(.24);this.clack=t+.205}
+ }
  update(playing,q,x=0,coast=false,y=0){
   if(!this.ctx)return
   const t=this.ctx.currentTime,dt=limit(t-(this.last??t),.13)
-  const eva=playing&&!!q,work=eva&&q.phase==='work',touch=work&&q.grab
+  if(!playing)this.transmit(null)
+  const eva=playing&&!!q&&!coast,work=eva&&q.phase==='work',touch=work&&q.grab
   const arc=touch&&q.index===3&&!q.step&&q.working
   const flight=eva&&q.phase==='flight',thrust=flight?limit(q.speed/.19):0
   if(dt<.027&&playing&&this.live&&touch===this.held&&arc===this.hot)return
   this.last=t;this.live=playing
+  this.voyage(playing&&q?.segment?q:null,t)
   const sea=playing&&coast,low=eva&&q.air<.25
   const strain=eva?limit(Math.hypot(x-this.x,y-this.y)/Math.max(.016,dt)*.44):0
   this.x=x;this.y=y
@@ -139,7 +177,7 @@ export class LifeSupport{
   level(this.vent.amp,eva?.032+.015*Math.sin(.69*t)**2:0,t,.13)
   level(this.air.amp,eva?(low?.52:.31):0,t,.15)
   level(this.air.speed,low?1.24:touch?1.055:1,t,.78)
-  level(this.score.amp,!playing?0:sea?.105:!q?.31:q.phase==='done'?.28:low?.053:work?.073:.18+.067*thrust,t,playing?.55:.095)
+  level(this.score.amp,!playing?0:this.speaking!=null?.038:q?.segment==='wait'?.016:sea?.105:!q?.31:q.phase==='done'?.28:low?.053:work?.073:.18+.067*thrust,t,playing?.55:.095)
   level(this.jet.amp,.74*thrust,t,.094);level(this.jet.hz,165+92*thrust,t)
   if(flight&&q.grab&&!this.boost)this.pulse(1400,170,.58,.32,0,this.fxBus,true)
   this.boost=flight&&q.grab

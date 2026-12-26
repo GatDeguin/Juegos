@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {makeBay,v,batch,surface} from './hardware.js'
+import {stationReturn,transit,cockpit,starts} from './homeward.js'
+import {sight} from './voyage.js'
 import {suit} from './gloves.js'
 import {createSky} from './sky.js'
 import {optics} from './optics.js'
@@ -98,7 +100,7 @@ function lighting(scene){
     hemi.intensity=.32
    }else sun.target.position.set(0,0,0)
  }
- return {illuminate,sun}
+ return {illuminate,sun,hemi}
 }
 export async function createScene(root,onLost){
  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false})
@@ -142,7 +144,7 @@ export async function createScene(root,onLost){
  const orbit={yaw:-.48,pitch:.23,radius:103,view:2,idle:true}
  orbit.shore={yaw:0,pitch:0,radius:91}
  orbit.portrait={yaw:0,pitch:0,radius:91}
- let coast,atSea=false
+ let coast,lock,pod,atSea=false,inside=false
  const look={yaw:0,pitch:0}
  let calm=matchMedia('(prefers-reduced-motion: reduce)').matches
  function configure(opt){
@@ -172,7 +174,17 @@ export async function createScene(root,onLost){
  function update(dt,q,input,free){
   adapt(dt)
   elapsed+=dt
-  const t=elapsed,idx=free?orbit.view:q.index,bay=bays[idx]
+  const story=q?.segment?q:null
+  const atLock=story?.area==='lock',aboard=story?.area==='capsule'
+  if(atLock&&!lock){lock=stationReturn(scene);rays.register(lock.root)}
+  const boarding=q?.segment==='cross'
+  if((aboard||boarding)&&!pod){pod=cockpit(scene);rays.register(pod.root)}
+  if(lock)lock.root.visible=atLock
+  if(pod)pod.root.visible=aboard||boarding
+  inside=aboard||atLock&&story.segment!=='return'
+  if(story)free=true
+  const t=elapsed,idx=story?story.area==='rescue'?4:story.index:free?orbit.view:q.index,bay=bays[idx]
+  let point
   if((idx===5)!==portraitView){
    portraitView=idx===5
    if(!portrait){
@@ -185,9 +197,8 @@ export async function createScene(root,onLost){
   atSea=idx===4
   if(atSea){
    coast??=createCoast(renderer,compact,scene.environment)
-   coast.update(t,dt,orbit.shore,cam.aspect)
    prevIndex=-1
-   return
+   return coast.update(t,dt,orbit.shore,cam.aspect,story,input,look,calm)
   }
   if(idx!==prevIndex)prevLight.x=1e3
   const target=environments[idx],jump=prevIndex===-1||portraitView||prevIndex===5
@@ -198,7 +209,7 @@ export async function createScene(root,onLost){
    z.light.visible=!free&&z===bay
   }
   if(portraitView){
-   const {yaw,pitch,radius}=orbit.portrait
+   const {yaw,pitch,radius}=story?{yaw:0,pitch:0,radius:calm?91:111-23*story.u}:orbit.portrait
    const sway=calm?0:t*.17
    const d=3.68*(radius/91)**1.72
    const height=2*d/cam.projectionMatrix.elements[5]
@@ -208,6 +219,14 @@ export async function createScene(root,onLost){
    cam.rotation.set(.043+pitch,Math.PI+yaw,-.18,'YXZ')
    const lift=.085+.093*smooth(clamp((radius-100)/70))
    cam.position.set(-Math.min(.28,height*.16*cam.aspect),-lift*height,d).applyQuaternion(cam.quaternion).add(portrait.position)
+   if(story&&!calm)cam.rotateZ(.021*Math.exp(-Math.abs(story.age-4.65)*3)*Math.sin(t*43))
+  }else if(story){
+   if(atLock){
+    if(boarding)pod.pose(cam,q,t,calm)
+    point=lock.pose(cam,q,side)
+   }
+   else if(aboard)point=pod.pose(cam,q,t,calm)
+   else transit(cam,q,side)
   }else if(free){
    if(orbit.idle&&!calm)orbit.yaw+=dt*.023
    const {yaw,pitch,radius}=orbit
@@ -220,7 +239,7 @@ export async function createScene(root,onLost){
    bay.update(q)
    const flight=q.phase==='flight'
    const u=flight?smooth(q.travel):1
-   const start=[[-34,21,88],[-30,11,34],[0,10,42],[30,14,34]][idx]
+   const start=starts[idx]
    const end=bay.g.localToWorld(v(.102*side,.135,1.36))
    const p=v(...start).lerp(end,u)
    p.y+=Math.sin(u*Math.PI)*(idx===0?2:3.5)
@@ -249,11 +268,24 @@ export async function createScene(root,onLost){
   sky.update(t,{...env,attitude,sunAxis,totality:+portraitView})
   solarDir.copy(sunAxis).applyAxisAngle(up,attitude)
   lights.illuminate(env,solarDir,portraitView?portrait:null)
+  if(inside){
+   lights.hemi.intensity=1.9;scene.environmentIntensity=.86
+   lights.sun.intensity=1.3
+   renderer.shadowMap.needsUpdate=true
+  }
   if(prevLight.distanceToSquared(lights.sun.position)>1.7||portraitView&&!calm){
    renderer.shadowMap.needsUpdate=true;prevLight.copy(lights.sun.position)
   }
   cam.updateMatrixWorld(true)
-  cam.children.forEach(o=>o.visible=!free)
+  const reach=story&&(q.manual||q.area==='transfer'||q.segment==='return')
+  cam.children.forEach(o=>o.visible=!free||!!reach)
+  if(story){
+   const spot=sight(cam,point,input)
+   moving=mix(moving,q.grab?1:0,1-Math.exp(-dt*13))
+   if(reach)hands(t,moving,input,cam.aspect,1/cam.projectionMatrix.elements[5],
+    {aim:q.grab?spot.aim:input,side,band,calm,weld:false,on:false,grip:true,air:1,brace:0})
+   return spot
+  }
   const work=!free&&q.phase==='work'&&!input.looking
   const engaged=work&&input.down&&!q.release
   moving=mix(moving,engaged?1:0,1-Math.exp(-(engaged?23:9)*dt))
@@ -292,11 +324,11 @@ export async function createScene(root,onLost){
     if(!orbiting)bays[prevIndex].g.updateMatrixWorld(true)
     rays.update(env,attitude,prevIndex,orbiting,portraitView?portrait:null,loadStep)
    }
-   finish(scene,cam,solarDir,portraitView?0:env.day*1.55+env.dawn*1.68,1.03,rays.active?rays:null,env.dawn,portraitView)
+   finish(scene,cam,solarDir,portraitView||inside?0:env.day*1.55+env.dawn*1.68,1.03,rays.active?rays:null,env.dawn,portraitView)
   }
  }
  const warmed=new Set()
- const view=q=>q?'work':orbit.view===4?'coast':orbit.view===5?'portrait':'orbit'
+ const view=q=>q?q.area||'work':orbit.view===4?'coast':orbit.view===5?'portrait':'orbit'
  const needs=q=>!warmed.has(view(q)+Number(rays.active))
  async function prepare(q,input={x:0,y:0,down:false}){
   const key=view(q),active=rays.active

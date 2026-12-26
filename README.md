@@ -44,7 +44,7 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Pique](docs/Pique.html) | Básquet en primera persona en tres canchas. Practicá triples y jugá uno contra uno. | Movete con W A S D, cambiá de mano con E y soltá Espacio en lo alto del salto. Con webcam, extendé los brazos para tirar. |
 | [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
 | [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
-| [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Caminata espacial en primera persona, cuatro reparaciones y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
+| [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Del eclipse al rescate en el mar. Cuatro reparaciones, viaje de regreso y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
 | [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
 | [Torrente](https://gatdeguin.github.io/Juegos/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
 | [Nácar](https://gatdeguin.github.io/Juegos/Nacar.html) | Buceo en primera persona. Reuní nueve perlas en tres zonas del arrecife, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
@@ -88,6 +88,8 @@ En **Modos y ajustes** podés jugar un duelo de dos personas, practicar la llega
 ## Apogeo
 
 [Jugá en órbita](https://gatdeguin.github.io/Juegos/Apogeo.html) · [Descargá el juego completo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Apogeo.html) · [Manual y créditos](src/apogeo/README.md)
+
+En **Historia completa** recibís un aviso de impacto durante el eclipse. Repará la estación, entrá por la esclusa y abordá la cápsula. Después del amerizaje, podés quedarte en la balsa hasta que quieras subir a la lancha. El progreso se guarda en el navegador.
 
 En **Plan de vuelo** podés practicar la soldadura de P3 al amanecer o competir de a dos por turnos. Con auriculares se distingue de qué lado se encastra cada conector.
 
