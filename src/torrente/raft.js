@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {light,bounce} from './lighting.js'
+import {handline} from './handline.js'
 import {pennant,checkers} from './cloth.js'
 import {surfaceLevel} from './waves.mjs'
 import {grid,object} from './land.js'
@@ -122,6 +123,7 @@ export function raft(scene,U){
   for(let j=0;j<suv.count;j++)suv.setXY(j,k*a+.019+(suv.getX(j)-.5)*.009,(1-suv.getY(j))*PI)
   object(boat,strip,rubber)
  }
+ boat.userData.lines={'-1':{},1:{}}
  const anchors=[-2.69,-1.82,-1.08,0,1.08,1.82,2.69]
  for(const a of anchors){
   const mount=new T.Group();mount.position.copy(point(a,1.72,.269));mount.rotation.y=-Math.max(-PI/2,Math.min(PI/2,a))
@@ -145,8 +147,13 @@ export function raft(scene,U){
     strands[j].push(p.clone().add(V(sin(a)*cos(b),sin(b),-cos(a)*cos(b)).multiplyScalar(.008)))
    }
   }
-  cord(boat,line,.013,black,60)
-  strands.forEach((s,i)=>cord(boat,s,.0079,i===1?thread:black,185))
+  const core=cord(boat,line,.013,black,60)
+  const braids=strands.map((s,i)=>cord(boat,s,.0079,i===1?thread:black,185))
+  if(abs(anchors[k])===1.82||abs(anchors[k+1])===1.82){
+   const side=Math.sign(anchors[k])
+   const behind=abs(anchors[k])>1.82||abs(anchors[k+1])>1.82
+   boat.userData.lines[side][behind?'aft':'bow']=handline(side,core,braids,behind)
+  }
  }
  const random=rng(251)
  const drops=new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshPhongMaterial({color:0xa7def4,transparent:true,opacity:.44,specular:0xffffff,shininess:17}),750)

@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {smooth,clamp} from './course.mjs'
 import {drysuitSleeve,sleeveMaterial} from './sleeve.js'
+import {hold} from './handline.js'
 import {object} from './land.js'
 
 const {sin,cos,PI}=Math
 const V=(...a)=>new T.Vector3(...a)
 const forward=V(0,0,1)
+const armReach=.718,shoulderTravel=.091
 const windowAt=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
 
 // Head and arms move independently of the bow. All poses are evaluated
@@ -44,7 +46,7 @@ export function recovery(scene,cloth){
     const r=(.0148-j*.0013)*(i===3?.91:1)
     pad(pivot,glove,0,0,-len*.48,r,r*1.08,len*.51+.009)
     pad(pivot,j===0?armor:binding,0,r*.88,-len*.41,r*.84,.004,len*.43)
-    joints.push({pivot,i,j})
+    joints.push({pivot,i,j,base:pivot.position.z})
     parent=pivot
    }
   }
@@ -68,7 +70,7 @@ export function recovery(scene,cloth){
    root.visible=reach>.001
    if(!root.visible)return
    const outside=windowAt(t,.18,.55,1.44,1.98)
-   const grab=spilled?windowAt(t,trailing?.86:1.14,trailing?1.25:1.46,1.62,1.95):brace
+   const grab=spilled?hold(t,trailing):brace
    const s=spilled?sideOut:side
    // The outside hand sculls while the inner hand catches the perimeter
    // line. The second hand plants farther forward for the pull over the tube.
@@ -76,13 +78,23 @@ export function recovery(scene,cloth){
    const x=side*(.314+.061*scull*outside)
    const y=-.68+reach*(.61+outside*.092*scull)
    rest.set(x,y,-.33-.145*reach).applyQuaternion(cam.quaternion).add(cam.position)
-   const along=spilled?(trailing?-.425:-.628):-.58
-   target.set(s*(spilled?.827:.706),spilled?.539:.544,along).applyQuaternion(boat.quaternion).add(boat.position)
-   w.copy(rest).lerp(target,grab)
    shoulder.set(side*.208,-.232,-.067*grab).applyQuaternion(cam.quaternion).add(cam.position)
+   if(spilled){
+    const line=boat.userData.lines[s][trailing?'aft':'bow']
+    line.grip(boat,t,grab,shoulder,armReach+shoulderTravel,target,reachRot)
+   }else{
+    target.set(s*.706,.544,-.58).applyQuaternion(boat.quaternion).add(boat.position)
+    reachRot.setFromEuler(euler.set(-.24,-s*.86,-s*.08,'YXZ')).premultiply(boat.quaternion)
+   }
+   w.copy(rest).lerp(target,grab)
    axis.subVectors(w,shoulder)
-   const d=clamp(axis.length(),.098,.718)
+   const distance=axis.length()
    axis.normalize()
+   // A planted hand must not slide when the head turns. Let the shoulder
+   // follow the loaded wrist before solving the two fixed-length bones.
+   const lean=spilled?smooth(.66,.97,grab)*clamp(distance-armReach+.006,0,shoulderTravel):0
+   shoulder.addScaledVector(axis,lean)
+   const d=clamp(distance-lean,.098,armReach)
    w.copy(shoulder).addScaledVector(axis,d)
    bend.set(side*.85,-1,.27).applyQuaternion(cam.quaternion)
    bend.addScaledVector(axis,-bend.dot(axis)).normalize()
@@ -93,18 +105,27 @@ export function recovery(scene,cloth){
    sleeve.quaternion.setFromUnitVectors(forward,bone.subVectors(elbow,w).normalize())
    hand.position.copy(w)
    rot.setFromEuler(euler.set(.18+.37*scull*outside,-side*.14,side*(.26+.37*outside),'YXZ')).premultiply(cam.quaternion)
-   reachRot.setFromEuler(euler.set(-.24,s*(spilled?1.03:-.86),-s*.08,'YXZ')).premultiply(boat.quaternion)
    hand.quaternion.copy(rot).slerp(reachRot,grab)
-   for(const {pivot,i,j} of joints){
-    pivot.rotation.x=-.065-grab*[.44,1.05,.71][j]-.07*sin(i*.9+t*6.)
-    pivot.rotation.y=j?0:(1.5-i)*(.17-.14*grab)
+   for(const {pivot,i,j,base} of joints){
+    const close=spilled?smooth(.55+i*.052,1,grab):0
+    const neutral=-.065-.07*sin(i*.9+t*6.)-(spilled?0:grab*[.44,1.05,.71][j])
+    pivot.rotation.x=neutral*(1-close)-close*[.682,1.065,1.14][j]
+    pivot.rotation.y=j?0:(1.5-i)*(.17-.14*grab)*(1-close)
+    if(!j)pivot.position.z=base*(1-close)-close*(.074+.006*(i===3))
    }
-   thumb.rotation.set(-.31-grab*.62,.85-.31*grab,.32)
+   if(spilled){
+    const pinch=smooth(.69,1,grab)
+    thumb.rotation.set(-.31-.56*pinch,.85-.59*pinch,.32-.19*pinch)
+   }else thumb.rotation.set(-.31-grab*.62,.85-.31*grab,.32)
   }
  }
  const arms=[gloveRig(-1),gloveRig(1)]
  return (f,cam,boat,calm)=>{
   const t=calm?0:f.spill,s=f.spillSide
+  for(const side of [-1,1]){
+   const {bow,aft}=boat.userData.lines[side]
+   if(!t||side!==s){bow.reset();aft.reset()}
+  }
   const remaining=f.air?2*f.airGap/(Math.sqrt(f.airSpeed*f.airSpeed+19.62*f.airGap)-f.airSpeed+.001):0
   const brace=f.air?smooth(.24,.48,f.air.t)*(1-smooth(.22,.61,remaining)):smooth(.046,.41,f.landing)
   if(t){
