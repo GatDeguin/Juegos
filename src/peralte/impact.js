@@ -253,7 +253,8 @@ export function impact(scene,glove,road){
     }else{
       const blend=clamp((t-.1)*10)
       const eye=stable?.42+.45*p.head.y:p.head.y+.064+.022*fall.recoil
-      camera.position.lerp(rig.localToWorld(v(0,eye,.076)),blend)
+      const extra=.174*clamp((1-camera.aspect)*2)
+      camera.position.lerp(rig.localToWorld(v(0,eye,extra+.076)),blend)
     }
   }
 }

@@ -115,8 +115,9 @@ export function film(renderer,type,noise,time,sun){
       soft.setSize(bright.width,bright.height)
       uniforms.pixel.value.set(1/w,1/h)
     },
-    draw(scene,camera){
+    draw(scene,camera,offscreen){
       renderer.setRenderTarget(main);renderer.clear();renderer.render(scene,camera)
+      if(offscreen){renderer.setRenderTarget(null);return}
       uniforms.eye.value.copy(camera.position)
       uniforms.nearFar.value.set(camera.near,camera.far)
       uniforms.worldRay.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)

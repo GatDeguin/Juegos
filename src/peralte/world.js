@@ -550,8 +550,20 @@ export function world(canvas){
     if(slow>=24&&scale>.61){scale=scale>.9?.8:.6;resize();slow=0}
     if(good>240&&scale<1){scale=scale<.7?.8:1;resize();good=0}
   }
-  canvas.addEventListener('webglcontextrestored',()=>{air.generate();resize()})
-  function draw(r){
+  let prepared=false
+  canvas.addEventListener('webglcontextrestored',()=>{prepared=false;air.generate();resize()})
+  function draw(r,offscreen=false){
+    // Preparar los programas de la tabla suelta, los guantes y el traje en
+    // el mismo destino HDR de la carrera. Se descartan ambos pases antes de
+    // presentar el primer cuadro. Ninguno entra al historial o al audio.
+    if(!prepared){
+      prepared=true
+      const fall={kind:'edge',side:1,t:0,x:0,speed:18,tuck:0}
+      const preview={...r,t:.52,fall}
+      draw(preview,true)
+      draw({...preview,exterior:true},true)
+      lastShadow=-1
+    }
     time.value=r.t
     const portrait=camera.aspect<1
     const p=track(r.s,r.x), motion=stable?0:1
@@ -572,6 +584,7 @@ export function world(canvas){
       if(stable)camera.rotation.x-=.235*fall.brace
     }
     camera.fov=(portrait?88:69)+motion*(r.v*.26+r.tuck*3)
+    if(fall&&portrait)camera.fov+=12*fall.brace*clamp((1-camera.aspect)*2)
     body.crash(r,fall,camera,p,stable)
     camera.updateProjectionMatrix()
     for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i*100>r.s-14
@@ -607,7 +620,8 @@ export function world(canvas){
     if(renderer.shadowMap.needsUpdate){lastShadow=r.t;shadowAnchor=anchor}
     const mode=tracing==='off'?0:tracing==='on'?2:profile==='eco'||scale<.7?0:profile==='high'?2:1
     rays.update(mode,markers,body.flying.pivot)
-    post.draw(scene,camera)
+    post.draw(scene,camera,offscreen)
+    if(offscreen)return
     renderer.clearDepth()
     body.draw(renderer,r,camera.aspect,motion,jolt,p,fall)
   }
