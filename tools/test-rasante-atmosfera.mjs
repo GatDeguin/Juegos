@@ -96,6 +96,7 @@ try{
   assert.equal(result.gl,0)
   if(!base){
    assert.ok(result.repeat<.5,'Cambió la repetición en '+name)
+   assert.equal(result.objs['RS-Chalten'],s>3000?1:undefined,'Relieve de la cuenca en '+name)
    if(q>0){
     assert.equal(result.objs['RS-Vela'],1)
     assert.equal(result.objs['RS-Tempano'],1)

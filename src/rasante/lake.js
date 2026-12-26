@@ -267,7 +267,12 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
      color=mix(color,vec3(.59,.74,.8),(.17*crest+.52*wash)*bubbles);
      float haze=smoothstep(270.,885.,dist);
      color=mix(color,vec3(.19,.264,.374),.49*haze);
-     gl_FragColor=vec4(color,1.-smoothstep(590.,951.,dist));
+     // Let the existing lake meet the surveyed shore. The old fade ends
+     // before the cirques, exposing the lower edge of the mountain photo.
+     float inlet=smoothstep(4220.,4810.,-world.z)*(1.-smoothstep(5160.,5355.,-world.z));
+     inlet*=1.-smoothstep(255.,680.,abs(world.x-125.));
+     float shore=inlet*(1.-smoothstep(1590.,2020.,dist));
+     gl_FragColor=vec4(color,max(1.-smoothstep(590.,951.,dist),shore));
      #include <colorspace_fragment>
     }`
   }

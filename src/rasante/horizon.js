@@ -5,6 +5,7 @@ import {nearIslet} from './islet.js'
 import {cloudLayer,lightning} from './weather.js'
 import {noise} from './range.js'
 import {massifSky} from './fitz.js'
+import {foothills} from './chalten.js'
 import {ranges} from './range.js'
 import {path,blend,rng} from './flight.mjs'
 
@@ -90,6 +91,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
  const basin=new T.Group()
  scene.add(basin)
  const level=path(4000)-139
+ foothills(basin,level,rock)
  const depth=lakeDepth(level),floes=floatingIce(basin,level,ice)
  const surface=glacialLake(ice,sky,time,depth.map,floes,trace)
  surface.position.set(0,level,-4440);surface.rotation.x=-Math.PI/2

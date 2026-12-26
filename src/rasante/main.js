@@ -122,6 +122,7 @@ function help(){
  <p>Los tres desafíos de cada ruta se ganan sin reinicios. Primero completá el vuelo, después encadená 80 m rasantes y, por último, combiná 130 m con un paso a menos de 60 cm en la misma partida.</p>
  <p>En pantalla táctil arrastrá a los lados para girar y hacia arriba para picar. Cada reinicio suma 2 s.</p>
  <details class="sources"><summary>Créditos de montaña y hielo</summary>
+ <p>Relieve al pie del Fitz Roy adaptado a un recorrido ficticio. Datos SRTM y GMTED2010 del U.S. Geological Survey, vía <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>.</p>
  <p><a href="https://commons.wikimedia.org/wiki/File:Mount_Fitz_Roy_at_Sunset.jpg" target="_blank" rel="noopener">Mount Fitz Roy at Sunset</a> de Masa Sakano. La proyección sobre relieve con luz y color adaptados se comparte bajo <a href="https://creativecommons.org/licenses/by-sa/2.0/" target="_blank" rel="noopener">CC BY-SA 2.0</a>.</p>
  <p><a href="https://commons.wikimedia.org/wiki/File:Closeup_of_cracks_in_ice_Perito_Moreno_Glacier_Los_Glaciares_National_Park_Argentina.jpg" target="_blank" rel="noopener">Grietas del Perito Moreno</a> de amanderson2. Relieve y microdetalle derivados de la fotografía con licencia <a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>.</p></details>${btn('home','Volver','primary')}</div>`)
 }

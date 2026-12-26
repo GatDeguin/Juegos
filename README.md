@@ -126,7 +126,9 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
 
-[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-raytracing/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-fitz-roy/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
+
+Durante el descenso, mirá las laderas entre el lago y las agujas del Fitz Roy. El relieve usa elevaciones del U.S. Geological Survey distribuidas por [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). La escala y la orilla están adaptadas al recorrido ficticio. [Compará el relieve en tres momentos del vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-fitz-roy/Comparar-Fitz-Roy.html).
 
 Pulsá **T** o elegí **Ray tracing** en la pausa para ver cómo cambian las sombras del hielo y los reflejos de los témpanos en el lago. El trazado de rayos híbrido se activa en **Auto** y **Alta** en equipos compatibles con WebGL 2. En **Auto** puede desactivarse si baja la fluidez. [Descargá el comparador de siete escenas con y sin rayos](https://github.com/GatDeguin/Juegos/releases/download/rasante-raytracing/Comparar-RayTracing.html) y abrilo en el navegador.
 
