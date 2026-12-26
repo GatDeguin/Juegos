@@ -88,6 +88,147 @@ const rostroGLSL = `
  }
 `
 
+
+// La cara y la pared de la boca comparten malla. Marcar sólo el interior
+// desde el fondo hacia la arcada, sin tocar mejillas, mentón ni cuello.
+// Las coordenadas quedan vinculadas a los vértices al abrir la mandíbula.
+function marcarInterior(g,ojo,arco){
+  const p=g.attributes.position,idx=g.index.array
+  const uv=new Float32Array(p.count*2),zona=new Uint8Array(p.count)
+  let centro=-1,min=Infinity
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)*1000,y=(p.getY(i)-ojo[1])*1000,z=(p.getZ(i)-ojo[2])*1000
+    if(Math.abs(x)>44||y< -116||y> -16||z< -87||z>arco+2.2-.024*x*x)continue
+    const d=x*x+(y+68)**2+(z+75)**2
+    if(d<min){min=d;centro=i}
+    zona[i]=1
+  }
+  if(centro<0||min>225)return
+  zona[centro]=2
+  // Crecer por triángulos contiguos. La parte externa de la cara queda
+  // separada por la curva de los labios incluso de perfil.
+  let cambios=true
+  while(cambios){
+    cambios=false
+    for(let i=0;i<idx.length;i+=3){
+      if(zona[idx[i]]!==2&&zona[idx[i+1]]!==2&&zona[idx[i+2]]!==2)continue
+      for(let j=i;j<i+3;j++)if(zona[idx[j]]===1){zona[idx[j]]=2;cambios=true}
+    }
+  }
+  for(let i=0;i<p.count;i++)if(zona[i]===2){
+    uv[2*i]=1
+    uv[2*i+1]=arco-(p.getZ(i)-ojo[2])*1000
+  }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2))
+}
+
+const sombraInterior=s=>s.replace('#include <opaque_fragment>',`
+  if(vU.x>0.){
+    // Los destellos puntuales no proyectan sombras. Atenuar también su
+    // componente especular según la profundidad tras la línea de dientes.
+    float fondo=smoothstep(0.,68.,vU.y);
+    float oclusion=smoothstep(0.,.88,vU.x);
+    vec3 rebote=reflectedLight.indirectDiffuse+.022*reflectedLight.directDiffuse;
+    vec3 mucosa=rebote*vec3(.37,.085,.066)*mix(1.,.64,fondo);
+    outgoingLight=mix(outgoingLight,mucosa,oclusion);
+  }
+  #include <opaque_fragment>`)
+
+// El dorso de la lengua queda detrás de los incisivos, unido a la arcada
+// inferior. Se integra a la misma malla para compartir huesos, gestos y dibujo.
+function dorsoLengua(g,raiz){
+  const ancho=16,fondo=12,n=(ancho+1)*(fondo+1)
+  const base=g.attributes.position.count
+  const p=g.attributes.position,x0=p.getX(raiz),y0=p.getY(raiz),z0=p.getZ(raiz)
+  function extender(a){
+    const datos=new a.array.constructor((base+n)*a.itemSize)
+    datos.set(a.array)
+    return new THREE.BufferAttribute(datos,a.itemSize,a.normalized)
+  }
+  for(const [k,a] of Object.entries(g.attributes))g.setAttribute(k,extender(a))
+  const {position,uv,skinIndex,skinWeight}=g.attributes
+  const gestos=g.morphAttributes.position=g.morphAttributes.position.map(extender)
+  const idx=Array.from(g.index.array)
+  for(let j=0;j<=fondo;j++)for(let i=0;i<=ancho;i++){
+    const s=i*2/ancho-1,t=j/fondo,k=base+j*(ancho+1)+i
+    const curva=1-(1-t)**3
+    const x=s*(.016+.006*curva)
+    const y=-.005+.004*curva-.005*s*s-.0012*Math.exp(-s*s*70)-.004*t**4
+    const z=-.010-.053*t-.008*s*s*(1-t)
+    position.setXYZ(k,x0+x,y0+y,z0+z)
+    uv.setXY(k,s,-2-t)
+    skinWeight.copyAt(k,skinWeight,raiz)
+    skinIndex.copyAt(k,skinIndex,raiz)
+    for(const a of gestos){
+      const f=.91-.72*curva
+      a.setXYZ(k,a.getX(raiz)*f,a.getY(raiz)*f,a.getZ(raiz)*f)
+    }
+    if(i&&j)idx.push(k-ancho-2,k-ancho-1,k-1,k-1,k-ancho-1,k)
+  }
+  g.setIndex(idx)
+  // Conservar las normales originales de los dientes.
+  const normal=g.attributes.normal,incisivos=normal.array.slice(0,base*3)
+  g.computeVertexNormals()
+  normal.array.set(incisivos)
+}
+
+function vestirBoca(C){
+  const g=C.geo('dientes')
+  if(!g)return
+  const p=g.attributes.position,m=g.morphAttributes.position[1]
+  const ojo=C.d.j.eyL,uv=new Float32Array(p.count*2)
+  // Las dos hileras tienen el mismo material. La inferior, a diferencia
+  // de la superior, acompaña el gesto de apertura de la mandíbula.
+  let arco=-Infinity,raiz=-1
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)*1000,lado=m.getY(i)<-.003?-1:1
+    const frente=1-smooth((Math.abs(x)-7)/16)
+    if(lado<0&&(raiz<0||p.getY(i)-Math.abs(p.getX(i))>p.getY(raiz)-Math.abs(p.getX(raiz))))raiz=i
+    arco=Math.max(arco,(p.getZ(i)-ojo[2])*1000)
+    uv[2*i]=x*(1+.00041*x*x)
+    // Acortar la exposición al cielo hacia las muelas del fondo.
+    const profundidad=(p.getZ(i)-ojo[2])*1000
+    uv[2*i+1]=lado*(.12+.88*smooth((profundidad+5)/18))
+    // Asoman los incisivos superiores al tensarse el labio. En reposo
+    // se mantiene el cierre original de las dos hileras.
+    if(lado>0)m.setY(i,m.getY(i)-.0045*frente)
+  }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2))
+  if(raiz>=0)dorsoLengua(g,raiz)
+  if(C.parts.piel)marcarInterior(C.parts.piel.geometry,ojo,arco)
+  const material=pbr({tono:0xcbbda6,rug:.5,key:'esmalte',
+    un:{uAbertura:C.up.uAbertura},
+    frag:s=>s.replace('varying vec2 vU;uniform','varying vec2 vU;uniform float uAbertura;uniform')
+      .replace('#include <opaque_fragment>',`
+      float anchoPixel=fwidth(vU.x);
+      if(vU.y< -1.5){
+        float x=vU.x,z=-vU.y-2.;
+        float valle=exp(-110.*x*x);
+        float relieve=.82+.32*n3(vR*1570.)-.28*valle;
+        float oclusion=(1.-smoothstep(.12,.96,z))*(1.-smoothstep(.35,1.,abs(x)));
+        vec3 rebote=reflectedLight.indirectDiffuse+.012*reflectedLight.directDiffuse;
+        vec3 tono=rebote*vec3(.36,.076,.067)*relieve*(.18+.82*oclusion);
+        outgoingLight=tono/(1.+tono*3.2);
+      }else{
+        float superior=step(0.,vU.y);
+        float paso=mix(5.8,8.4,superior);
+        float pieza=vU.x/paso;
+        float borde=abs(fract(pieza+.5)-.5)*paso;
+        float pixel=max(.04,anchoPixel);
+        float junta=(1.-smoothstep(.06,.54+pixel*.52,borde))*(1.-smoothstep(.55,2.8,pixel));
+        float lateral=abs(vU.y)*(1.-smoothstep(7.,26.,abs(vU.x)));
+        float esmalte=(1.-.69*junta)*(.89+.09*cos(6.283*(pieza-.5)));
+        float ventana=mix(.11,1.,smoothstep(.025,.68,uAbertura));
+        float luz=ventana*esmalte*mix(.66,1.34,superior);
+        vec3 lit=reflectedLight.indirectDiffuse+.08*reflectedLight.directDiffuse;
+        vec3 marfil=lit*vec3(1.,.84,.72)*luz;
+        vec3 fondo=lit*vec3(.038,.007,.004)*ventana;
+        outgoingLight=mix(fondo,marfil/(1.+marfil*1.95),lateral);
+      }
+      #include <opaque_fragment>`)})
+  C.add('dientes',material,{geo:g,sombra:false})
+}
+
 // Muestreo por área. Cada fibra conserva huesos y desplazamientos faciales de su raíz.
 // El generador privado impide que añadir detalle altere la secuencia de los duelos.
 const peinados=new Map()

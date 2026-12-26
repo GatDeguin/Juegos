@@ -17,6 +17,7 @@ class Cuerpo {
       this.un['uMune'+s]={value:V(...d.j['w'+s])}
     }
     this.nh = 0; this.up = {
+      uAbertura:{value:0},
       uRetrato:{value:new THREE.Vector4(realceRostro.orbita,realceRostro.ceja,realceRostro.ala,realceRostro.tinte)},
       uRasgos:{value:new THREE.Vector4(d.j.eyL[1]<1.53?1.08:1,
         d.partes.some(part=>part.n==='barba')?1:0,
@@ -56,7 +57,7 @@ class Cuerpo {
     if (r.m) { g.morphAttributes.position = r.m.map(m => { const a = Pack.arr(P, m), b = new Float32Array(a.length); for (let i = 0; i < a.length; i++) b[i] = a[i] / 32767 * .06; return new THREE.BufferAttribute(b, 3); }); g.morphTargetsRelative = true; } g.userData = r; return g;
   }
   add(n, mat, o = {}) { const g = o.geo || this.geo(n); if (!g) return null; const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.sk, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.sombra !== false; m.receiveShadow = true; if (o.capa) m.layers.set(o.capa); this.g.add(m); this.parts[n] = m; this.meshes.push(m); return m; }
-  piel(o) { const m = pbr({ tipo: 'piel', vc: true, g: this.un, un: this.up, key: 'piel' }); if (this.d.partes.some(q => q.n === 'manos') && !(o && o.sinManos)) this.add('manos', m, o); return this.d.partes.some(q => q.n === 'piel') ? this.add('piel', m, o) : null; }
+  piel(o) { const m = pbr({ tipo: 'piel', vc: true, g: this.un, un: this.up, key: 'piel', frag: sombraInterior }); if (this.d.partes.some(q => q.n === 'manos') && !(o && o.sinManos)) this.add('manos', m, o); return this.d.partes.some(q => q.n === 'piel') ? this.add('piel', m, o) : null; }
   pelo(n,col) {
     if(!this.parts.piel)return
     const material=pbr({vc:true,tono:0xffffff,rug:.68,doble:true,key:'fibra'})
@@ -117,7 +118,7 @@ class Cuerpo {
       e.matrix.makeBasis(_x,_y,d).setPosition(o)
     })
   }
-  cara() { const m = this.mo; for (const k of ['piel', 'dientes', 'barba', 'cejas', 'pelo']) { const q = this.parts[k]; if (q && q.morphTargetInfluences) { const i = q.morphTargetInfluences; i[0] = .155 + .845 * m.ojos; i[1] = m.boca; i[2] = m.furia; i[3] = m.dolor; } } }
+  cara() { const m = this.mo; this.up.uAbertura.value=m.boca; for (const k of ['piel', 'dientes', 'barba', 'cejas', 'pelo']) { const q = this.parts[k]; if (q && q.morphTargetInfluences) { const i = q.morphTargetInfluences; i[0] = .155 + .845 * m.ojos; i[1] = m.boca; i[2] = m.furia; i[3] = m.dolor; } } }
   /* herida: del punto del mundo a la pose de reposo, para que quede pegada a la ropa */
   herida(b, pt, dir, r) { const i = this.nh++ % 14, inv = this.B[b].clone().invert(), q = pt.clone().applyMatrix4(inv).applyMatrix4(this.R[b]).multiplyScalar(1 / this.S), d = dir.clone().transformDirection(inv).transformDirection(this.R[b]); this.un.uH.value[i].set(q.x, q.y, q.z, r); this.un.uHd.value[i].set(d.x, d.y, d.z, .02); return i; }
   sangrar(dt, k) { for (const d of this.un.uHd.value) if (d.w > 0) d.w = Math.min(.34, d.w + dt * k * (.36 - d.w)); }
