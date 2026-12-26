@@ -11,6 +11,7 @@ import { surfaces, meadow, randomSource } from './surfaces.js'
 import { fabric, pennant, particles, gravel } from './dynamics.js'
 import { headland, islands, rockUV, stacks } from './headland.js'
 import { coastalTrunk } from './trunk.js'
+import { roadsideShrubs } from './shrubs.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const pt=(s,x,y=0)=>{const p=track(s,x,y);return V(p.x,p.y,p.z)}
@@ -232,24 +233,24 @@ function foliageMap(){
   map.colorSpace=T.SRGBColorSpace
   return map
 }
-function scrub(plants,shadow,s,rng){
+function scrub(plants,shadow,shrubs,s,rng){
   // La forma de cada mata usa su propia semilla. Se conservan las ocho
   // posiciones y los trece manojos que ya sorteaba el generador de la ruta.
   const detail=randomSource(7937+Math.imul(s,19349663))
-    s+=detail()*1.74-.87
-    const x=-5.31-rng()*.44, height=(.59+rng()*.79)*(.74+.46*detail())
+  const row=s
+  s+=detail()*1.74-.87
+  const x=-5.31-rng()*.44, height=(.59+rng()*.79)*(.74+.46*detail())
   const green=rng()<.5?0xe0e2df:0xfff1ce
   function patch(l,u,r,w){
     const p=pt(l,u,-.002)
     const edge=i=>pt(l+r*Math.sin(i*TAU/8),u+w*Math.cos(i*TAU/8),-.002)
     for(let i=0;i<8;i++)shadow.tri(p,edge(i),edge(i+1),0x271524)
   }
-  function spray(l,u,a,w,h,col,grass=false){
+  function grass(l,u,a,w,h,col){
     const dx=w*Math.cos(a),dz=w*Math.sin(a)
-    const base=grass?-.047:-.13
-    const left=pt(l-dz,u-dx,base),right=pt(l+dz,u+dx,base)
+    const left=pt(l-dz,u-dx,-.047),right=pt(l+dz,u+dx,-.047)
     const u0=(Math.floor(detail()*3)+.01)/3
-    plants.push(left,right,h,col,[u0,grass?.006:.506,.98/3,.488])
+    plants.push(left,right,h,col,[u0,.006,.98/3,.488])
   }
   patch(s,x,1.46,.83)
   for(let i=0;i<8;i++){
@@ -257,15 +258,19 @@ function scrub(plants,shadow,s,rng){
     const h=height*(1.2-.54*radius*radius)*(.86+rng()*.3)
     const l=s+Math.sin(a)*radius*1.23,u=x+Math.cos(a)*radius*.45
     const angle=a+detail(),w=.48+detail()*.25
-    spray(l,u,angle,w,h,shade(green,.68+.42*detail()))
-    spray(l,u,angle+Math.PI/2,w*.92,h*.86,shade(green,.76))
+    const tint=shade(green,.68+.42*detail())
+    // Reutilizar los dos sorteos del atlas para no desplazar las flores.
+    const width=w*(1.4+.34*detail()),depth=w*(1.34+.36*detail())
+    const tilt=.09+.34*radius
+    const matrix=new T.Matrix4().makeRotationFromEuler(new T.Euler(tilt,angle,0,'YXZ')).scale(V(width,h,depth))
+    shrubs.push({row,matrix:matrix.setPosition(pt(l,u,-.05)),tint})
   }
   for(let i=0;i<13;i++){
     const l=s+rng()*3,u=-4.4-rng()*1.36,h=.18+rng()*.55
     patch(l,u,h*.46,h*.31)
     const a=detail()*Math.PI,w=h*(.49+detail()*.26)
-    spray(l,u,a,w,h,0xffdea6,true)
-    spray(l,u,a+Math.PI/2,w,h*.89,0xffefc7,true)
+    grass(l,u,a,w,h,0xffdea6)
+    grass(l,u,a+Math.PI/2,w,h*.89,0xffefc7)
   }
 }
 function pebbles(group,mat,start){
@@ -310,7 +315,7 @@ function barrier(rail,s,t){
     }
   }
 }
-function chunk(group,start,mats,foliage,rng,time,rays){
+function chunk(group,start,mats,foliage,rng,time,rays,shrubs){
   const plants=meadow(),roots=new Batch()
   const scatter=pebbles(group,mats.shingle,start),seed=randomSource(1347+start)
   let pebble=0
@@ -354,7 +359,7 @@ function chunk(group,start,mats,foliage,rng,time,rays){
       env.rod(p,plus(p,0,.91,0),.082,.065,0xffe4ad)
       env.rod(plus(p,0,.58,0),plus(p,0,.84,0),.09,.08,0x322d35)
     }
-    if(s%4===0)scrub(plants,roots,s,rng)
+    if(s%4===0)scrub(plants,roots,shrubs,s,rng)
     if((s+1000)%12===0&&!galleryAt(s)){
       tree(env,s,-6.3-rng()*2,6+rng()*8,rng,plants)
       if(s>600&&s<1200 || rng()<.23){
@@ -506,13 +511,14 @@ export function world(canvas){
   const stacksMaterial=mats.cliff.clone()
   stacksMaterial.fog=false
   rocks.mesh(scene,stacksMaterial,false).layers.enable(1)
-  const chunks=[],flags=[],cloth=fabric()
+  const chunks=[],flags=[],shrubs=[],cloth=fabric()
   for(let s=-100;s<LENGTH+100;s+=100){
     const g=new T.Group()
     chunks.push(g);scene.add(g)
-    chunk(g,s,mats,foliage,rng,time,rays)
+    chunk(g,s,mats,foliage,rng,time,rays,shrubs)
     for(const item of gates)if(item.s>=s&&item.s<s+100)gate(g,item,cloth,flags)
   }
+  const updateShrubs=roadsideShrubs(scene,shrubs,time)
   rays.build()
   finish(scene)
   lighthouse(scene,mats)
@@ -586,6 +592,7 @@ export function world(canvas){
     camera.fov=(portrait?88:69)+motion*(r.v*.26+r.tuck*3)
     if(fall&&portrait)camera.fov+=12*fall.brace*clamp((1-camera.aspect)*2)
     body.crash(r,fall,camera,p,stable)
+    updateShrubs(r.s)
     camera.updateProjectionMatrix()
     for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i*100>r.s-14
     markers.forEach((obj,i)=>{
