@@ -82,7 +82,13 @@ const Mundo = {
          so*=1.-.84*h*exp(-dot(boot,boot)*.91);
        }
        cav=so;}diffuseColor.rgb*=1.-hu.r*mix(.34,.20,sn);float wet=clamp(uMoja*.85+pud*.7+hu.r*.25,0.,1.)*(1.-sn);diffuseColor.rgb*=1.-.50*wet;gRug=mix(gRug,gRug*.68,wet);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.081,.001,.002)*(.45+.72*n3(vec3(W*95.,4.))),clamp(hu.g,0.,1.)*.98);gRug=mix(gRug,.16,hu.g);
+      if(hu.g>.001){
+        float fresco=smoothstep(.48,.98,hu.g);
+        vec3 carmin=mix(vec3(.056,.001,.002),vec3(.128,.001,.002),fresco);
+        diffuseColor.rgb=mix(diffuseColor.rgb,carmin*(.55+.73*n3(vec3(W*84.,4.))),smoothstep(.0,.91,hu.g));
+        gRug=mix(gRug,.165,hu.g);
+        tn.xy*=1.-.49*fresco;
+      }
       ${superficieDeAgua}
       vec2 rip=vec2(0.);
       if(uLl>0.){for(int k=0;k<3;k++){vec2 c=W*(3.1+float(k))+float(k)*7.3;vec2 id=floor(c);float hh=h31(vec3(id,float(k)));float tt=fract(uT*(1.1+hh*.5)+hh*9.);vec2 o=fract(c)-.5-(vec2(hh,fract(hh*17.))-.5)*.5;float d=length(o);rip+=normalize(o+1e-4)*sin((d-tt*.5)*46.)*exp(-abs(d-tt*.5)*17.)*(1.-tt);}rip*=uLl;}

@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib'
 
 const base='src/liza/'
 const read=file=>fs.readFileSync(base+'src/'+file,'utf8')
-const parts=['a-base','r-render','retrato','r-material','r-trazado','atmosfera','agua','m-mundo','c-cuerpo','vestuario','c2-rival','g-gente','x-efectos','s-sonido','d-camara','pose','e-jugador','f-juego']
+const parts=['a-base','r-render','retrato','r-material','r-trazado','atmosfera','agua','m-mundo','c-cuerpo','vestuario','c2-rival','g-gente','miembros','x-efectos','s-sonido','d-camara','pose','e-jugador','f-juego']
 
 export function buildLiza({esbuild,modules,pack,preview,offlineFile}){
   const game=parts.map(name=>read(name+'.js')).join('\n')

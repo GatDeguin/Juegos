@@ -189,60 +189,85 @@ ${rostroGLSL}
 #endif
 #if defined(CUERPO) && !defined(SIN_SANGRE)
  if(uH[0].w>0.){
-   float tajo=0.,carne=0.,reguero=0.,halo=0.;
+   float tajo=0.,carne=0.,reguero=0.,halo=0.,labio=0.,tejido=0.,fibra=0.;
+   vec3 N=normalize(vRn);
+   vec3 bajo=vec3(0.,-1.,0.);
+   vec3 caida=bajo-N*dot(bajo,N);
+   caida*=inversesqrt(max(.0001,dot(caida,caida)));
+   vec3 lateral=cross(N,caida);
+   // El patrón queda fijo en el espacio de la prenda al aparecer otro impacto.
+   float ruido=n3(vR*148.),grano=n3(vR*468.),mancha=n3(vR*56.);
+   float irregular=(ruido-.5)*.53+(grano-.5)*.25+(mancha-.5)*.53;
    for(int i=0;i<14;i++){
      float radio=uH[i].w;
      if(radio<=0.)break;
      vec3 d=vR-uH[i].xyz;
      float avance=abs(uHd[i].w);
-     if(abs(d.x)>.21||abs(d.z)>.2||d.y>.2||d.y< -avance-.2)continue;
+     if(abs(d.x)>.285||abs(d.z)>.25||d.y>.225||d.y< -avance-.21)continue;
      vec3 eje=uHd[i].xyz;
      float puntada=step(uHd[i].w,0.);
-     // Medir el corte en la superficie, con tolerancia entre la colisión y la prenda.
-     vec3 N=normalize(vRn);
      float altura=dot(d,N);
      vec3 tang=d-N*altura;
      vec3 filo=eje-N*dot(eje,N);
-     filo*=inversesqrt(max(.0001,dot(filo,filo)));
+     if(dot(filo,filo)<.002)filo=cross(N,abs(N.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.));
+     filo=normalize(filo);
      float u=dot(tang,filo);
-     float ruido=n3(vR*175.+float(i));
-     float grano=n3(vR*465.);
-     float ancho=length(tang-filo*u)+(ruido-.5)*.006;
-     float largo=radio*mix(2.75,.63,puntada);
-     float distancia=length(vec2(max(0.,abs(u)-largo),ancho));
-     float espesor=radio*(.095+.185*puntada)+.002;
-     float mascara=1.-smoothstep(.026,.089,abs(altura));
-     float borde=1.-smoothstep(espesor*.32,espesor*1.55,distancia);
-     float interior=(1.-smoothstep(espesor*.2,espesor*.8,distancia))*(1.-smoothstep(.63,1.12,abs(u)/largo));
-     tajo=max(tajo,borde*mascara);carne=max(carne,interior*mascara);
+     float v=dot(tang,cross(N,filo));
+     float grave=smoothstep(.025,.056,radio+puntada*.009);
+     float largo=radio*mix(2.88,.82,puntada);
+     float axial=abs(u)/largo;
+     float desgarro=irregular*.019+(mancha-.5)*.012;
+     float ancho=abs(v+desgarro);
+     float mascara=1.-smoothstep(.03,.096,abs(altura));
+     // Las puntas se cierran y el centro se abre, con un borde de tejido desgarrado.
+     float abierto=.72+.28*smoothstep(.012,.088,avance);
+     float espesor=radio*(.105+.245*grave+.17*puntada)*abierto;
+     float perfil=espesor*sqrt(max(0.,1.-axial*axial))*(.61+.44*ruido+.41*mancha)+.0016;
+     float dist=length(vec2(max(0.,abs(u)-largo),ancho))/perfil;
+     float borde=1.-smoothstep(.86,1.37,dist);
+     float interior=1.-smoothstep(.18,.81,dist+irregular*.49);
+     float lab=(1.-smoothstep(.05,.44,abs(dist-.83+irregular*.32)))*mascara;
+     float surco=(1.-smoothstep(.64,1.,dist))*mascara;
+     // Fibras sesgadas a través del fondo oscuro de la abertura.
+     float nervio=n3(vec3(u*142.+v*91.+irregular*1.85,v*69.+mancha,32.));
+     float hebra=smoothstep(.64,.92,nervio+.23*irregular);
+     tajo=max(tajo,borde*mascara);
+     carne=max(carne,interior*mascara);
+     labio=max(labio,lab);
+     tejido=max(tejido,surco*nervio);
+     fibra=max(fibra,surco*hebra*grave);
      float r=length(vec2(max(abs(u)-largo*.72,0.),ancho));
-     float tam=radio*(.68+.76*smoothstep(.01,.23,avance));
-     float mojado=1.-smoothstep(.44,1.24,r/tam+(ruido-.5)*.7+(grano-.5)*.36);
-     float motas=smoothstep(.69,.81,n3(vR*109.))*(1.-smoothstep(.045,.18,length(d)));
+     float tam=radio*(.87+1.03*smoothstep(.01,.34,avance));
+     float mojado=1.-smoothstep(.39,1.27,r/tam+irregular);
+     float motas=smoothstep(.65,.81,n3(vR*103.)+.19*irregular)*(1.-smoothstep(.06,.24,length(d)));
      halo=max(halo,mascara*max(mojado,motas));
-     // Varios hilos avanzan a velocidades diferentes. Los bordes siguen el tejido.
-     vec3 bajo=vec3(0.,-1.,0.);
-     vec3 caida=bajo-N*dot(bajo,N);
-     caida*=inversesqrt(max(.0001,dot(caida,caida)));
      float h=dot(tang,caida);
-     float x=dot(tang,cross(N,caida));
-     float linea=x+.005*(ruido-.5);
-     for(int j=-1;j<=1;j++){
-       float k=float(j),l=avance*(1.-abs(k)*.39-k*.18);
-       float dx=abs(linea-k*radio*(.71+.27*k)+.006*sin(h*(23.+k*17.)+k*3.+float(i)));
-       float anchoHilo=radio*(.116-.063*abs(k))*(.86+.58*ruido);
-       float gota=1.-smoothstep(anchoHilo*.64,anchoHilo*1.48,length(vec2(dx,h-l)));
-       float hilo=(1.-smoothstep(anchoHilo*.36,anchoHilo,dx))*smoothstep(-.008,.005,h)*(1.-smoothstep(l-.008,l+.01,h));
-       reguero=max(reguero,max(gota,hilo)*(1.-smoothstep(.043,.14,abs(altura))));
+     if(h<-.01||h>avance+.025)continue;
+     float x=dot(tang,lateral);
+     float linea=x+.008*irregular;
+     float fase=dot(uH[i].xyz,vec3(17.,9.,13.));
+     float adherencia=1.-smoothstep(.042,.15,abs(altura));
+     float span=radio*(.26+abs(dot(filo,lateral))*(1.-.76*puntada));
+     for(int j=-2;j<=2;j++){
+       float k=float(j),azar=fract(sin(fase*2.3+k*42.)*23.72);
+       float l=avance*(1.-abs(k)*.31-k*.028)*(.57+.59*azar);
+       float dx=abs(linea-(k*.73+.59*(azar-.5))*span+.012*sin(h*(23.+k*13.)+k*3.+fase)+h*.046*(azar-.4));
+       float anchoHilo=radio*(.175-.051*abs(k))*(.52+.75*ruido+.53*azar);
+       float gota=1.-smoothstep(anchoHilo*.68,anchoHilo*1.54,length(vec2(dx,h-l)));
+       float hilo=(1.-smoothstep(anchoHilo*.48,anchoHilo,dx))*(1.-smoothstep(l-.008,l+.01,h));
+       reguero=max(reguero,max(gota,hilo)*adherencia);
+       halo=max(halo,adherencia*.82*(1.-smoothstep(.6,2.8,dx/anchoHilo+irregular))*(1.-smoothstep(l-.05,l+.023,h)));
      }
    }
    gSan=max(max(tajo,reguero),halo);
-   vec3 tinte=mix(vec3(.125,.002,.005),vec3(.215,.002,.004),reguero);
-   diffuseColor.rgb=mix(diffuseColor.rgb,tinte*(.51+.62*n3(vR*228.)),gSan*.96);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.009,.014),tajo);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.0007,.001),carne);
-   gRug=mix(gRug,.27,gSan);gRug=mix(gRug,.19,max(reguero,tajo));
-   gCorte=reguero*.0013+tajo*.0012-carne*.004;
+   vec3 tinte=mix(vec3(.147,.0017,.0036),vec3(.288,.002,.004),reguero);
+   diffuseColor.rgb=mix(diffuseColor.rgb,tinte*(.66+.83*irregular),gSan*.985);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.265,.003,.009),tajo);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.0004,.001),carne);
+   diffuseColor.rgb+=vec3(.161,.006,.008)*tejido+vec3(.36,.074,.061)*fibra;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.021,.019)*(.45+.85*grano),labio);
+   gRug=mix(gRug,.32,gSan);gRug=mix(gRug,.205,max(reguero,tajo));
+   gCorte=reguero*.00155+labio*.0023+tejido*.00085-carne*.006;
  }
 #endif
 #if defined(CUERPO) && (defined(T_PIEL) || defined(T_CUERO))

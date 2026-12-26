@@ -13,8 +13,8 @@ class Apoyos {
   }
   eje(pl) {
     const hip = pl.pa[0], chest = pl.pa[1], e = pl.eye
-    hip.set(pl.x, Math.max(.14, e.y - .705), pl.zz)
-    chest.copy(e); chest.y -= .26
+    hip.set(pl.x, Math.max(.14, e.y - .705), pl.zz).addScaledVector(pl.right,pl.body.movilidad.carga*.033)
+    chest.copy(e); chest.y -= .26; chest.addScaledVector(pl.fwd,.045*pl.body.movilidad.tronco)
     return this
   }
   avanzar(pl, dt) {
@@ -22,21 +22,23 @@ class Apoyos {
     const p = pl.pa, v = Math.hypot(pl.vx || 0, pl.vz || 0)
     const duration = clamp(.265 - .04 * v, .155, .265)
     for (let i = 0; i < 2; i++) {
-      const f = this.pies[i], s = f.side
+      const f = this.pies[i], s = f.side,m=pl.body.movilidad
+      const dolor=i?m.piernaD:m.piernaI,apoyo=i?m.piernaI:m.piernaD
       const g = this.goal.set(pl.x, this.ankle, pl.zz).addScaledVector(pl.right, s * .17).addScaledVector(pl.fwd, -s * .155)
       if (!f.init) { f.p.copy(g); f.init = true; f.yaw = pl.yaw }
-      if (f.phase >= 1 && this.pies[1-i].phase >= .84 && (g.distanceTo(f.p) > .17 || Math.abs(pl.yaw - f.yaw) > .6)) {
+      if (f.phase >= 1 && this.pies[1-i].phase >= .84 && (g.distanceTo(f.p) > .17-.049*dolor || Math.abs(pl.yaw - f.yaw) > .6)) {
         f.from.copy(f.p); f.phase = 0; f.a = f.yaw
       }
       if (f.phase < 1) {
-        f.to.set(g.x + (pl.vx || 0) * .085, g.y, g.z + (pl.vz || 0) * .085)
-        f.phase = Math.min(1, f.phase + dt / duration)
+        const paso=.085-.063*dolor
+        f.to.set(g.x + (pl.vx || 0) * paso, g.y, g.z + (pl.vz || 0) * paso)
+        f.phase = Math.min(1, f.phase + dt / (duration*(1+.36*dolor-.21*apoyo)))
         f.p.lerpVectors(f.from, f.to, smooth(f.phase))
-        f.p.y += Math.sin(Math.PI * f.phase) * (.045 + .026 * v)
+        f.p.y += Math.sin(Math.PI * f.phase) * (.045 + .026 * v)*(1-.8*dolor)
         f.yaw = lerp(f.a, pl.yaw, smooth(f.phase))
       }
       const k = 10 + 3 * i
-      p[k].copy(p[0]).addScaledVector(pl.right, s * .113); p[k].y -= .03
+      p[k].copy(p[0]).addScaledVector(pl.right, s * .113); p[k].y -= .03+.052*dolor
       p[k+2].copy(f.p)
       // La rodilla cede al bajar la cadera. El pie de apoyo no persigue al torso.
       elbow(p[k], this.goal.copy(f.p), this.thigh, this.shin, this.pole.copy(pl.fwd).addScaledVector(pl.right, s * .32), p[k+1])

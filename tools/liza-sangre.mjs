@@ -7,7 +7,9 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 const [label='final',file='docs/Liza.html']=process.argv.slice(2)
 assert.match(label,/^[\w-]+$/)
-const dir='informes/liza/sangre/'+label+'/'
+const ciclo=process.env.LIZA_CICLO||'sangre'
+assert.match(ciclo,/^[\w-]+$/)
+const dir='informes/liza/'+ciclo+'/'+label+'/'
 fs.mkdirSync(dir,{recursive:true})
 const b=await chromium.launch({channel:'chrome'}),p=await b.newPage({offline:true,viewport:{width:1280,height:720}})
 const result={sha:createHash('sha256').update(fs.readFileSync(file)).digest('hex'),frames:[],errors:[]}
@@ -42,6 +44,7 @@ try{
     }
     for(let i=0;i<k;i++){
       Game.en.t+=1/60
+      Sangre.sangrar(Game.en,1/60)
       Game.en.draw(1/60);Game.pl.draw(1/60)
       FX.update(1/60);Mundo.update(Game.clock+=1/60,1/60,Game.en.p[1])
       Grab.cuadro(1/60,Game.pl,Game.en)
@@ -58,7 +61,7 @@ try{
    camera.lookAt(a.x,a.y+(baja?-.92:.035),a.z)
    camera.fov=baja?55:48;camera.updateProjectionMatrix()
    Post.warm=1;dibujar(0);dibujar(0)
-   return {png:canvas.toDataURL('image/png').split(',')[1],gl:renderer.getContext().getError(),hp:en.body.vit,bleed:en.body.bleed,hoja:Game.pl.blade.model.userData.sangre.value,heridas:en.cu.un.uH.value.filter(x=>x.w>0).length,drops:typeof Sangre!=='undefined'?Sangre.im?.count:FX.drops.filter(d=>d.live&&!d.m).length,piso:typeof Sangre!=='undefined'?Sangre.piso.filter(m=>m.lista).length:0}
+   return {png:canvas.toDataURL('image/png').split(',')[1],gl:renderer.getContext().getError(),chorro:!!Sangre.chorros?.visible,fragmentos:Sangre.coagulos?.count||0,pulsos:Sangre.pulsos?.length||0,hp:en.body.vit,bleed:en.body.bleed,hoja:Game.pl.blade.model.userData.sangre.value,heridas:en.cu.un.uH.value.filter(x=>x.w>0).length,drops:typeof Sangre!=='undefined'?Sangre.im?.count:FX.drops.filter(d=>d.live&&!d.m).length,piso:typeof Sangre!=='undefined'?Sangre.piso.filter(m=>m.lista).length:0}
   },{name,k,cam})
   const {png,...stats}=res
   fs.writeFileSync(dir+name+'.png',Buffer.from(png,'base64'))
@@ -72,25 +75,28 @@ try{
    assert.ok(cut.drops>30&&fan.drops>30&&cut.heridas>0&&floor.piso>10&&old.hoja>.2)
    assert.ok(hidden.hoja===0&&hidden.drops===0&&hidden.heridas===0)
    assert.equal(back.heridas,old.heridas);assert.equal(back.hoja,old.hoja)
+   assert.ok(!clean.chorro&&cut.chorro&&cut.fragmentos>0)
+   assert.ok(old.pulsos>cut.pulsos&&old.fragmentos===cut.fragmentos)
+   assert.ok(!hidden.chorro&&!hidden.fragmentos&&back.fragmentos===old.fragmentos)
    result.replay=await p.evaluate(()=>{
      Game.st='pause';Repe.abrir('pause');Repe.pin=true
      const arr=[]
      for(const f of [inicio-4,inicio+6,inicio+113,inicio-4,inicio+6]){
        Repe.f=f;Repe.cuadro(0);dibujar(0)
-       arr.push([Game.en.cu.un.uH.value.filter(x=>x.w>0).length,Sangre.im.count,Sangre.piso.filter(q=>q.lista).length,Game.av.e.blade.model.userData.sangre.value,renderer.getContext().getError()])
+       arr.push([Game.en.cu.un.uH.value.filter(x=>x.w>0).length,Sangre.im.count,Sangre.piso.filter(q=>q.lista).length,Game.av.e.blade.model.userData.sangre.value,renderer.getContext().getError(),Sangre.chorros.visible,Sangre.coagulos.count])
      }
      Repe.salir();dibujar(0)
      return arr
    })
    const [pre,at,post,pre2,at2]=result.replay
    console.log('Repetición',result.replay)
-   assert.deepEqual(pre,[0,0,0,0,0]);assert.deepEqual(pre,pre2);assert.deepEqual(at,at2)
-   assert.ok(at[0]&&at[1]>30&&at[3]&&post[2]>10&&post[1]===0)
+   assert.deepEqual(pre,[0,0,0,0,0,false,0]);assert.deepEqual(pre,pre2);assert.deepEqual(at,at2)
+   assert.ok(at[0]&&at[1]>30&&at[3]&&post[2]>10&&at[5]&&at[6]>0&&post[6]===at[6])
    result.tests=await p.evaluate(()=>{
      const out={}
      function muestra(nombre){
        dibujar(0)
-       out[nombre]={gotas:Sangre.im.count,piso:Sangre.piso.filter(x=>x.lista).length,visible:Mundo.uG.uRojo.value,hoja:Game.pl.blade.model.userData.sangre.value,herida:Game.en.cu.un.uHd.value[0].w,gl:renderer.getContext().getError()}
+       out[nombre]={chorro:Sangre.chorros.visible,fragmentos:Sangre.coagulos.count,gotas:Sangre.im.count,piso:Sangre.piso.filter(x=>x.lista).length,visible:Mundo.uG.uRojo.value,hoja:Game.pl.blade.model.userData.sangre.value,herida:Game.en.cu.un.uHd.value[0].w,gl:renderer.getContext().getError()}
      }
      const en=Game.en
      Game.st='fight';Game.show(null);OP.sangre(true)
@@ -114,8 +120,10 @@ try{
    assert.ok(t.punta.herida<0&&t.punta.gotas>0)
    assert.equal(t.sin.gotas+t.sin.hoja+t.oculto.visible+t.sin.herida,0)
    assert.equal(t.con.gotas,t.punta.gotas)
+   assert.ok(t.punta.chorro&&t.con.chorro&&!t.sin.chorro&&!t.reinicio.chorro)
+   assert.equal(t.sin.fragmentos+t.reinicio.fragmentos,0)
    assert.equal(t.reinicio.piso+t.reinicio.hoja+t.reinicio.gotas,0)
-   assert.ok(t.charco.piso>t.caida.piso)
+   assert.ok(t.charco.piso>t.caida.piso&&t.charco.piso>=22)
    assert.ok(Object.values(t).every(x=>x.gl===0))
  }
  assert.deepEqual(result.errors,[])

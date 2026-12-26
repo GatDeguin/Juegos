@@ -104,10 +104,114 @@ const Sangre={
     this.obj=new THREE.Object3D()
     this.im.setColorAt(0,this.colores[0])
     scene.add(this.im)
+    this.iniciarFluidos()
+  },
+  // Una sola malla para los chorros. Cada sección sigue la trayectoria de
+  // una emisión a distinta hora, con la misma gravedad y fricción que las gotas.
+  pulsos:[],restos:[],
+  iniciarFluidos(){
+    const anillos=17,lados=7,max=10,n=anillos*lados*max
+    const g=new THREE.BufferGeometry(),ix=[]
+    for(const id of ['position','normal','color'])g.setAttribute(id,
+      new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage))
+    for(let c=0;c<max;c++)for(let i=1;i<anillos;i++)for(let j=0;j<lados;j++){
+      const a=(c*anillos+i-1)*lados,b=a+j,d=a+(j+1)%lados
+      ix.push(b,d,b+lados,d,d+lados,b+lados)
+    }
+    g.setIndex(ix);g.setDrawRange(0,0)
+    const m=this.chorros=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.235}))
+    m.frustumCulled=m.visible=false
+    this.tubos={anillos,lados,max,eje:V(),u:V(),v:V(),radial:V(),centro:V()}
+    scene.add(m)
+
+    // Tejido irregular de dos lóbulos, con un extremo fino y bandas de fibrina.
+    const masa=new THREE.SphereGeometry(1,10,9)
+    const p=masa.attributes.position,col=[]
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      const pliegue=Math.sin(x*8+y*6+z*4)*Math.cos(z*10-y*2)
+      const r=(.8+.28*y+.16*pliegue+.13*Math.sin(y*7))
+      p.setXYZ(i,x*r+.18*y*y,y*1.42+.085*pliegue,z*r*.63+.24*Math.sin(y*3.8))
+      const veta=Math.max(0,pliegue)**3
+      col.push(.19+.11*y+.48*veta,.001+.093*veta,.004+.052*veta)
+    }
+    masa.setAttribute('color',new THREE.Float32BufferAttribute(col,3))
+    masa.computeVertexNormals()
+    const piezas=this.coagulos=new THREE.InstancedMesh(masa,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.26}),72)
+    piezas.count=0;piezas.frustumCulled=piezas.visible=false
+    scene.add(piezas)
+  },
+  pulso(p,v,r,duracion){
+    if(this.pulsos.length>=128)this.pulsos.shift()
+    this.pulsos.push({p:p.clone(),v,t:Grab.now+.00001,r,duracion,fase:this.azar()*17})
+    // Al romperse la columna, las gotas continúan a lo largo del arco.
+    for(let i=0;i<14;i++){
+      const u=i/14,s=r*(.22+this.azar()*.5)
+      const vel=v.clone().multiplyScalar(.92+.16*this.azar())
+      vel.x+=(this.azar()-.5)*.46;vel.y+=(this.azar()-.5)*.55
+      this.gota(p.clone(),vel,s,u*duracion,.007,i%4===0)
+    }
+  },
+  chorrosEn(t){
+    const m=this.chorros,g=m.geometry
+    const {position,normal,color}=g.attributes
+    const {anillos,lados,max,eje,u,v,radial,centro}=this.tubos
+    let n=0
+    if(Opc.sangre)for(let j=this.pulsos.length-1;j>=0&&n<max;j--){
+      const h=this.pulsos[j],edad=t-h.t
+      if(edad>.68)break
+      if(edad<=0||edad>=h.duracion+.29)continue
+      const ini=Math.max(0,edad-h.duracion),fin=Math.min(.29,edad)
+      if(fin<=ini)continue
+      const lateral=Math.hypot(h.v.x,h.v.z)
+      if(lateral>.0001)u.set(h.v.z/lateral,0,-h.v.x/lateral)
+      else u.set(1,0,0)
+      for(let i=0;i<anillos;i++){
+        const q=i/(anillos-1),a=ini+(fin-ini)*q,e=Math.exp(-.68*a),f=(1-e)/.68
+        const s=(edad-a)/h.duracion,onda=Math.sin(15*s+h.fase)
+        centro.copy(h.p).addScaledVector(h.v,f).addScaledVector(u,.034*a*onda)
+        centro.y+=9.81*(f-a)/.68
+        eje.copy(h.v).multiplyScalar(e);eje.y-=9.81*f;eje.normalize()
+        v.crossVectors(eje,u).normalize()
+        const punta=Math.min(1,Math.sqrt(Math.max(0,s*15)),(1-s)*5.5)
+        const union=1-Math.max(0,a-.1)*5.25
+        const r=Math.max(0,Math.min(centro.y-.004,h.r*punta*union*(.95+.15*onda+.16*Math.sin(32*s)) ))
+        for(let k=0;k<lados;k++){
+          const ang=2*Math.PI*k/lados,idx=(n*anillos+i)*lados+k
+          radial.copy(u).multiplyScalar(Math.cos(ang)).addScaledVector(v,Math.sin(ang))
+          normal.setXYZ(idx,radial.x,radial.y,radial.z)
+          position.setXYZ(idx,centro.x+radial.x*r,Math.max(.004,centro.y+radial.y*r),centro.z+radial.z*r)
+          color.setXYZ(idx,.188+.06*onda+.045*radial.y,.0018,.004)
+        }
+      }
+      n++
+    }
+    g.setDrawRange(0,n*(anillos-1)*lados*6);m.visible=n>0
+    if(n)position.needsUpdate=normal.needsUpdate=color.needsUpdate=true
+  },
+  fragmentosEn(t){
+    const m=this.coagulos,o=this.obj
+    let n=0
+    if(Opc.sangre)for(let i=this.restos.length-1;i>=0&&n<m.instanceMatrix.count;i--){
+      const d=this.restos[i]
+      if(t<d.t)continue
+      const a=Math.min(t,d.fin)-d.t,f=(1-Math.exp(-.68*a))/.68
+      o.position.copy(d.p).addScaledVector(d.v,f)
+      const suelo=clamp((t-d.fin+.023)*23,0,1)
+      o.position.y=Math.max(.006,d.p.y+d.v.y*f+9.81*(f-a)/.68)
+      const giro=d.giro+a*d.velocidad
+      o.rotation.set(giro*(1-suelo)+1.57*suelo,giro*.74,d.giro*(1-suelo))
+      o.scale.set(d.s*(1+.34*suelo),d.s*d.largo,d.s*(1-.56*suelo))
+      o.updateMatrix();m.setMatrixAt(n++,o.matrix)
+    }
+    m.count=n;m.visible=n>0
+    if(n)m.instanceMatrix.needsUpdate=true
   },
   limpiar(){
     this.gotas.length=this.piso.length=this.cortes.length=this.filos.length=0
     this.semilla=8721;this.borrar=true;this.anterior=0
+    this.pulsos.length=this.restos.length=0
+    if(this.chorros){this.chorros.visible=false;this.coagulos.visible=false;this.coagulos.count=0}
     if(this.im){this.im.count=0;this.im.visible=false}
   },
   marca(cuerpo,q,d,r,punta){
@@ -116,13 +220,19 @@ const Sangre={
   },
   // La resistencia del aire se integra de forma analítica. El tiempo de caída
   // es el mismo en cámara lenta, al avanzar fotograma a fotograma y en el duelo.
-  gota(p,v,s,demora,cola,manchar){
+  gota(p,v,s,demora,cola,manchar,fragmento=false){
     const t=Grab.now+.00001+demora,k=.68
     const altura=a=>p.y+(v.y+9.81/k)*(1-Math.exp(-k*a))/k-9.81*a/k
     let a=0,b=2.6
     for(let i=0;i<12;i++){const m=(a+b)*.5;if(altura(m)>.006)a=m;else b=m}
-    if(this.gotas.length>=6000)this.gotas.splice(0,512)
-    this.gotas.push({p,v,s,t,fin:t+b,cola,c:this.colores[this.azar()*this.colores.length|0]})
+    const d={p,v,s,t,fin:t+b,cola,c:this.colores[this.azar()*this.colores.length|0]}
+    if(fragmento){
+      this.restos.push({...d,giro:this.azar()*6,velocidad:7+this.azar()*13,largo:.84+this.azar()*1.4})
+      if(this.restos.length>192)this.restos.shift()
+    }else{
+      if(this.gotas.length>=6000)this.gotas.splice(0,512)
+      this.gotas.push(d)
+    }
     if(manchar){
       const f=(1-Math.exp(-k*b))/k
       const r=s*(4.2+this.azar()*4.8)
@@ -140,18 +250,34 @@ const Sangre={
     if(!Opc.sangre||!en.wound)return
     const caudal=en.body.bleed,muerto=en.st==='muerto'
     if(!muerto&&caudal<=.21)return
+    const herida=en.wound
+    // Muestrear el hueso al empezar cada pulso, para seguir al rival si retrocede.
+    if(herida.pulsos>0&&herida.siguiente<=Grab.now){
+      const matriz=en.cu.B[herida.b],p=herida.p.clone().applyMatrix4(matriz)
+      if(p.y>.26){
+        const v=herida.n.clone().transformDirection(matriz).multiplyScalar(.72+.36*herida.pulsos)
+        v.y+=.52+this.azar()*.47
+        this.pulso(p,v,.005+.0019*herida.pulsos,.115+this.azar()*.043)
+      }
+      herida.pulsos--;herida.siguiente=Grab.now+.42+this.azar()*.16
+    }
     en.proximaGota=(en.proximaGota||0)-dt
     if(en.proximaGota>0)return
-    en.proximaGota=(.56+this.azar()*.78)/clamp(caudal*3.8,1.1,11)
+    en.proximaGota=(.47+this.azar()*.64)/clamp(caudal*5.2,1.1,13)
     const p=en.wound.p.clone().applyMatrix4(en.cu.B[en.wound.b])
     if(p.y>.025)this.goteo(p)
     if(!muerto||p.y>.36||en.wound.charco)return
     en.wound.charco=true
     const semilla=this.azar()*53,orientacion=this.azar()*Math.PI
     for(let i=1;i<=13;i++){
-      const u=i/13,r=(.22+.12*clamp(caudal,0,2))*Math.sqrt(u)
+      const u=i/13,r=(.32+.18*clamp(caudal,0,2))*Math.sqrt(u)
       this.deposito({t:Grab.now+i*.12,x:p.x+.038*u,z:p.z+.056*u,r,
-        giro:orientacion,largo:1.23,seed:semilla,lista:false})
+        giro:orientacion,largo:1.36,seed:semilla,lista:false})
+      if(i>4){
+        const ang=orientacion+Math.floor((i-5)/3)*2.13,dist=r*.76
+        this.deposito({t:Grab.now+i*.12,x:p.x+Math.cos(ang)*dist,z:p.z+Math.sin(ang)*dist,
+          r:r*.235,giro:ang,largo:2.7,seed:semilla+i,lista:false})
+      }
     }
   },
   goteo(pos){
@@ -179,6 +305,26 @@ const Sangre={
       vel.y+=(azar()-.31)*(pesado?1.6:2.75)
       const s=(pesado?.004+azar()*.006:.0011+azar()**2*.0044)*(.76+.42*f)
       this.gota(pos,vel,s,azar()*.047,pesado?.011:.004,pesado||i%7===1)
+    }
+    if(!propia&&f>.32){
+      const fuerza=(f-.32)/.68
+      // Un chorro principal y, en los tajos profundos, una rama más fina.
+      const v=n.clone().multiplyScalar(1.26+1.2*fuerza).addScaledVector(a,punta?.32:1.76*f)
+      v.y+=.55+azar()*.64
+      this.pulso(pos,v,.006+.007*fuerza,.09+.068*f)
+      if(!punta&&f>.6){
+        const otro=v.clone().multiplyScalar(.72).addScaledVector(l,.72)
+        otro.y-=.84
+        this.pulso(pos,otro,.0075,.125)
+      }
+      // Los trozos más pesados se detienen y aplastan donde cae la gota.
+      const cantidad=Math.floor((punta?3:8)*fuerza)
+      for(let i=0;i<cantidad;i++){
+        const vel=n.clone().multiplyScalar(.4+azar()*.98).addScaledVector(a,.16+azar()*1.85)
+          .addScaledVector(l,(azar()-.5)*1.47)
+        vel.y+=azar()*2.34-.8
+        this.gota(pos,vel,.008+.009*azar(),.004*i,.002,true,true)
+      }
     }
     if(!propia){
       // Filamentos de calibre decreciente, con uno o dos pulsos secundarios.
@@ -251,7 +397,7 @@ const Sangre={
       if(edad<0||h.propia!==propia)continue
       const {q,d}=h
       uH.value[n].set(q.x,q.y,q.z,h.r)
-      const flujo=.012+Math.min(.42,h.r*7.6)*(1-Math.exp(-edad*1.05))
+      const flujo=.012+Math.min(.57,h.r*9.3)*(1-Math.exp(-edad*1.28))
       uHd.value[n++].set(d.x,d.y,d.z,h.punta?-flujo:flujo)
     }
     for(;n<14;n++)uH.value[n].w=uHd.value[n].w=0
@@ -260,9 +406,10 @@ const Sangre={
     const en=Game.en,pl=Game.pl,av=Game.av?.e
     const repe=Game.st==='repe'||(Game.st==='foto'&&Foto.deRepe)
     const t=repe?Grab.tiempo(Repe.f):Grab.now||0
+    Miembros.actualizar(t)
     this.suelo(t);this.anterior=t
     Mundo.uG.uRojo.value=Opc.sangre&&this.piso.length?1:0
-    this.vuelo(t)
+    this.vuelo(t);this.chorrosEn(t);this.fragmentosEn(t)
     if(!pl||!en)return
     this.cuerpo(en.cu,false,t)
     this.cuerpo(pl.cu,true,t)

@@ -194,6 +194,29 @@ function setBone(g, a, b, fwd) { const y = _a.subVectors(b, a).normalize(), z = 
 /* ---------- Daño, igual para ambos ---------- */
 class Body {
   constructor(gear) { this.gear = gear; this.vit = 100; this.bleed = 0; this.shock = 0; this.z = {}; for (const k in ZONES) this.z[k] = ZONES[k].hp; }
+  // El espasmo cede en menos de un segundo. La limitación persiste hasta
+  // recuperar vida de esa zona, incluso si se ocultan los efectos de sangre.
+  movilidad={brazoD:0,brazoI:0,piernaD:0,piernaI:0,cabeza:0,cuello:0,pecho:0,vientre:0,
+    tronco:0,aturdido:0,carga:0}
+  perdidas=0
+  espasmo={}
+  actualizarMovilidad(dt){
+    const m=this.movilidad
+    for(const zona in this.z){
+      const perdida=1-this.frac(zona)
+      const dolor=this.espasmo[zona]||0
+      const objetivo=Math.min(1,perdida+dolor*.54)
+      m[zona]=damp(m[zona],objetivo,objetivo>m[zona]?16:6,dt)
+      if(dolor>0)this.espasmo[zona]=Math.max(0,dolor-dt*1.85)
+    }
+    m.tronco=Math.min(1,m.pecho*.74+m.vientre*.88)
+    m.aturdido=Math.min(1,m.cabeza+m.cuello*.7)
+    m.carga=m.piernaI-m.piernaD
+  }
+  esfuerzo(dos){
+    const m=this.movilidad
+    return Math.min(1,m.brazoD*(dos?.78:1)+(dos?m.brazoI*.55:0)+m.tronco*.21)
+  }
   frac(k) { return clamp(this.z[k] / ZONES[k].hp, 0, 1); }
   /* v: velocidad relativa, s: punto de la hoja, edge: 0..1 alineación de filo, thrust: 0..1 */
   hit(zone, w, v, s, edge, thrust, half, mult) {
@@ -202,10 +225,11 @@ class Body {
     const prc = E * w.pierce * thrust * 1.3 * Math.min(1, mat.pierce * (half ? (mat.metal ? 3.6 : 1.25) : 1));
     const bl = E * w.blunt * (1 - thrust * .8) * mat.blunt + E * .12 * (1 - thrust) * (1 - edge) * mat.blunt;
     const k = mult, C = Math.min(cut, 75) * k, P = Math.min(prc, 75) * k, B = Math.min(bl, 60) * k, tot = C + P + B, vt = ZONES[zone].vital;
+    this.espasmo[zone]=Math.max(this.espasmo[zone]||0,clamp((tot-2)/27,0,1))
     this.z[zone] -= tot; this.vit -= (C * .62 + P * .8 + B * .5) * vt; this.bleed += (C * .035 + P * .05) * Math.min(1.4, vt); this.shock = Math.min(130, this.shock + (B * 1.5 + C * .55 + P * .6) * (zone === 'cabeza' ? 1.7 : .8));
     return { C, P, B, tot, mat, kind: P > C && P > B ? 'punta' : C > B ? 'filo' : 'golpe', edge };
   }
-  tick(dt) { this.vit -= this.bleed * dt; this.bleed = Math.max(0, this.bleed - dt * (.05 + this.bleed * .05)); this.shock = Math.max(0, this.shock - dt * 16); }
+  tick(dt) { this.actualizarMovilidad(dt); this.vit -= this.bleed * dt; this.bleed = Math.max(0, this.bleed - dt * (.05 + this.bleed * .05)); this.shock = Math.max(0, this.shock - dt * 16); }
 }
 
 /* ---------- Rival: ragdoll activo ---------- */

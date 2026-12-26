@@ -125,6 +125,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <dt>Media espada</dt><dd>Mostrá la otra mano, como si agarraras la hoja. La punta entra donde el filo no. Clic derecho o gatillo izquierdo.</dd>
   <dt>Parada</dt><dd>Poné tu hoja en el camino de la suya. Si lo herís en el segundo siguiente, la réplica vale doble. Practicá con Maestro y elegí Réplica. En pausa podés volver a ver el cruce.</dd>
   <dt>Moverte</dt><dd>Inclinate a los costados, agachate o acercate a la cámara. También W A S D, Q y E para inclinarte, C para agacharte.</dd>
+  <dt>Heridas</dt><dd>Un brazo herido pierde fuerza y una pierna lastimada te hace renguear. También le pasa a tu rival. Un tajo fuerte puede separar un antebrazo o una pierna sin protección metálica. Desactivá Sangre en Opciones para ocultarlo.</dd>
   <dt>Atajos</dt><dd>Esc pausa, V foto, R recalibra, M silencia, F muestra el rendimiento.</dd></dl><button class="lnk" data-volver>Volver</button></section>
 <section class="panel" id="opciones" hidden><h2>Opciones</h2><div class="set">
   <label for="o1">Gráficos</label><select id="o1" data-op="perfil"><option value="auto">Automático</option><option value="eco">Eco, 30 cuadros</option><option value="medio">Medio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select>
@@ -4918,60 +4919,85 @@ ${rostroGLSL}
 #endif
 #if defined(CUERPO) && !defined(SIN_SANGRE)
  if(uH[0].w>0.){
-   float tajo=0.,carne=0.,reguero=0.,halo=0.;
+   float tajo=0.,carne=0.,reguero=0.,halo=0.,labio=0.,tejido=0.,fibra=0.;
+   vec3 N=normalize(vRn);
+   vec3 bajo=vec3(0.,-1.,0.);
+   vec3 caida=bajo-N*dot(bajo,N);
+   caida*=inversesqrt(max(.0001,dot(caida,caida)));
+   vec3 lateral=cross(N,caida);
+   // El patrón queda fijo en el espacio de la prenda al aparecer otro impacto.
+   float ruido=n3(vR*148.),grano=n3(vR*468.),mancha=n3(vR*56.);
+   float irregular=(ruido-.5)*.53+(grano-.5)*.25+(mancha-.5)*.53;
    for(int i=0;i<14;i++){
      float radio=uH[i].w;
      if(radio<=0.)break;
      vec3 d=vR-uH[i].xyz;
      float avance=abs(uHd[i].w);
-     if(abs(d.x)>.21||abs(d.z)>.2||d.y>.2||d.y< -avance-.2)continue;
+     if(abs(d.x)>.285||abs(d.z)>.25||d.y>.225||d.y< -avance-.21)continue;
      vec3 eje=uHd[i].xyz;
      float puntada=step(uHd[i].w,0.);
-     // Medir el corte en la superficie, con tolerancia entre la colisión y la prenda.
-     vec3 N=normalize(vRn);
      float altura=dot(d,N);
      vec3 tang=d-N*altura;
      vec3 filo=eje-N*dot(eje,N);
-     filo*=inversesqrt(max(.0001,dot(filo,filo)));
+     if(dot(filo,filo)<.002)filo=cross(N,abs(N.y)<.8?vec3(0.,1.,0.):vec3(1.,0.,0.));
+     filo=normalize(filo);
      float u=dot(tang,filo);
-     float ruido=n3(vR*175.+float(i));
-     float grano=n3(vR*465.);
-     float ancho=length(tang-filo*u)+(ruido-.5)*.006;
-     float largo=radio*mix(2.75,.63,puntada);
-     float distancia=length(vec2(max(0.,abs(u)-largo),ancho));
-     float espesor=radio*(.095+.185*puntada)+.002;
-     float mascara=1.-smoothstep(.026,.089,abs(altura));
-     float borde=1.-smoothstep(espesor*.32,espesor*1.55,distancia);
-     float interior=(1.-smoothstep(espesor*.2,espesor*.8,distancia))*(1.-smoothstep(.63,1.12,abs(u)/largo));
-     tajo=max(tajo,borde*mascara);carne=max(carne,interior*mascara);
+     float v=dot(tang,cross(N,filo));
+     float grave=smoothstep(.025,.056,radio+puntada*.009);
+     float largo=radio*mix(2.88,.82,puntada);
+     float axial=abs(u)/largo;
+     float desgarro=irregular*.019+(mancha-.5)*.012;
+     float ancho=abs(v+desgarro);
+     float mascara=1.-smoothstep(.03,.096,abs(altura));
+     // Las puntas se cierran y el centro se abre, con un borde de tejido desgarrado.
+     float abierto=.72+.28*smoothstep(.012,.088,avance);
+     float espesor=radio*(.105+.245*grave+.17*puntada)*abierto;
+     float perfil=espesor*sqrt(max(0.,1.-axial*axial))*(.61+.44*ruido+.41*mancha)+.0016;
+     float dist=length(vec2(max(0.,abs(u)-largo),ancho))/perfil;
+     float borde=1.-smoothstep(.86,1.37,dist);
+     float interior=1.-smoothstep(.18,.81,dist+irregular*.49);
+     float lab=(1.-smoothstep(.05,.44,abs(dist-.83+irregular*.32)))*mascara;
+     float surco=(1.-smoothstep(.64,1.,dist))*mascara;
+     // Fibras sesgadas a través del fondo oscuro de la abertura.
+     float nervio=n3(vec3(u*142.+v*91.+irregular*1.85,v*69.+mancha,32.));
+     float hebra=smoothstep(.64,.92,nervio+.23*irregular);
+     tajo=max(tajo,borde*mascara);
+     carne=max(carne,interior*mascara);
+     labio=max(labio,lab);
+     tejido=max(tejido,surco*nervio);
+     fibra=max(fibra,surco*hebra*grave);
      float r=length(vec2(max(abs(u)-largo*.72,0.),ancho));
-     float tam=radio*(.68+.76*smoothstep(.01,.23,avance));
-     float mojado=1.-smoothstep(.44,1.24,r/tam+(ruido-.5)*.7+(grano-.5)*.36);
-     float motas=smoothstep(.69,.81,n3(vR*109.))*(1.-smoothstep(.045,.18,length(d)));
+     float tam=radio*(.87+1.03*smoothstep(.01,.34,avance));
+     float mojado=1.-smoothstep(.39,1.27,r/tam+irregular);
+     float motas=smoothstep(.65,.81,n3(vR*103.)+.19*irregular)*(1.-smoothstep(.06,.24,length(d)));
      halo=max(halo,mascara*max(mojado,motas));
-     // Varios hilos avanzan a velocidades diferentes. Los bordes siguen el tejido.
-     vec3 bajo=vec3(0.,-1.,0.);
-     vec3 caida=bajo-N*dot(bajo,N);
-     caida*=inversesqrt(max(.0001,dot(caida,caida)));
      float h=dot(tang,caida);
-     float x=dot(tang,cross(N,caida));
-     float linea=x+.005*(ruido-.5);
-     for(int j=-1;j<=1;j++){
-       float k=float(j),l=avance*(1.-abs(k)*.39-k*.18);
-       float dx=abs(linea-k*radio*(.71+.27*k)+.006*sin(h*(23.+k*17.)+k*3.+float(i)));
-       float anchoHilo=radio*(.116-.063*abs(k))*(.86+.58*ruido);
-       float gota=1.-smoothstep(anchoHilo*.64,anchoHilo*1.48,length(vec2(dx,h-l)));
-       float hilo=(1.-smoothstep(anchoHilo*.36,anchoHilo,dx))*smoothstep(-.008,.005,h)*(1.-smoothstep(l-.008,l+.01,h));
-       reguero=max(reguero,max(gota,hilo)*(1.-smoothstep(.043,.14,abs(altura))));
+     if(h<-.01||h>avance+.025)continue;
+     float x=dot(tang,lateral);
+     float linea=x+.008*irregular;
+     float fase=dot(uH[i].xyz,vec3(17.,9.,13.));
+     float adherencia=1.-smoothstep(.042,.15,abs(altura));
+     float span=radio*(.26+abs(dot(filo,lateral))*(1.-.76*puntada));
+     for(int j=-2;j<=2;j++){
+       float k=float(j),azar=fract(sin(fase*2.3+k*42.)*23.72);
+       float l=avance*(1.-abs(k)*.31-k*.028)*(.57+.59*azar);
+       float dx=abs(linea-(k*.73+.59*(azar-.5))*span+.012*sin(h*(23.+k*13.)+k*3.+fase)+h*.046*(azar-.4));
+       float anchoHilo=radio*(.175-.051*abs(k))*(.52+.75*ruido+.53*azar);
+       float gota=1.-smoothstep(anchoHilo*.68,anchoHilo*1.54,length(vec2(dx,h-l)));
+       float hilo=(1.-smoothstep(anchoHilo*.48,anchoHilo,dx))*(1.-smoothstep(l-.008,l+.01,h));
+       reguero=max(reguero,max(gota,hilo)*adherencia);
+       halo=max(halo,adherencia*.82*(1.-smoothstep(.6,2.8,dx/anchoHilo+irregular))*(1.-smoothstep(l-.05,l+.023,h)));
      }
    }
    gSan=max(max(tajo,reguero),halo);
-   vec3 tinte=mix(vec3(.125,.002,.005),vec3(.215,.002,.004),reguero);
-   diffuseColor.rgb=mix(diffuseColor.rgb,tinte*(.51+.62*n3(vR*228.)),gSan*.96);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.009,.014),tajo);
-   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.0007,.001),carne);
-   gRug=mix(gRug,.27,gSan);gRug=mix(gRug,.19,max(reguero,tajo));
-   gCorte=reguero*.0013+tajo*.0012-carne*.004;
+   vec3 tinte=mix(vec3(.147,.0017,.0036),vec3(.288,.002,.004),reguero);
+   diffuseColor.rgb=mix(diffuseColor.rgb,tinte*(.66+.83*irregular),gSan*.985);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.265,.003,.009),tajo);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.0004,.001),carne);
+   diffuseColor.rgb+=vec3(.161,.006,.008)*tejido+vec3(.36,.074,.061)*fibra;
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.021,.019)*(.45+.85*grano),labio);
+   gRug=mix(gRug,.32,gSan);gRug=mix(gRug,.205,max(reguero,tajo));
+   gCorte=reguero*.00155+labio*.0023+tejido*.00085-carne*.006;
  }
 #endif
 #if defined(CUERPO) && (defined(T_PIEL) || defined(T_CUERO))
@@ -5761,7 +5787,13 @@ const Mundo = {
          so*=1.-.84*h*exp(-dot(boot,boot)*.91);
        }
        cav=so;}diffuseColor.rgb*=1.-hu.r*mix(.34,.20,sn);float wet=clamp(uMoja*.85+pud*.7+hu.r*.25,0.,1.)*(1.-sn);diffuseColor.rgb*=1.-.50*wet;gRug=mix(gRug,gRug*.68,wet);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.081,.001,.002)*(.45+.72*n3(vec3(W*95.,4.))),clamp(hu.g,0.,1.)*.98);gRug=mix(gRug,.16,hu.g);
+      if(hu.g>.001){
+        float fresco=smoothstep(.48,.98,hu.g);
+        vec3 carmin=mix(vec3(.056,.001,.002),vec3(.128,.001,.002),fresco);
+        diffuseColor.rgb=mix(diffuseColor.rgb,carmin*(.55+.73*n3(vec3(W*84.,4.))),smoothstep(.0,.91,hu.g));
+        gRug=mix(gRug,.165,hu.g);
+        tn.xy*=1.-.49*fresco;
+      }
       ${superficieDeAgua}
       vec2 rip=vec2(0.);
       if(uLl>0.){for(int k=0;k<3;k++){vec2 c=W*(3.1+float(k))+float(k)*7.3;vec2 id=floor(c);float hh=h31(vec3(id,float(k)));float tt=fract(uT*(1.1+hh*.5)+hh*9.);vec2 o=fract(c)-.5-(vec2(hh,fract(hh*17.))-.5)*.5;float d=length(o);rip+=normalize(o+1e-4)*sin((d-tt*.5)*46.)*exp(-abs(d-tt*.5)*17.)*(1.-tt);}rip*=uLl;}
@@ -6245,6 +6277,29 @@ function setBone(g, a, b, fwd) { const y = _a.subVectors(b, a).normalize(), z = 
 /* ---------- Daño, igual para ambos ---------- */
 class Body {
   constructor(gear) { this.gear = gear; this.vit = 100; this.bleed = 0; this.shock = 0; this.z = {}; for (const k in ZONES) this.z[k] = ZONES[k].hp; }
+  // El espasmo cede en menos de un segundo. La limitación persiste hasta
+  // recuperar vida de esa zona, incluso si se ocultan los efectos de sangre.
+  movilidad={brazoD:0,brazoI:0,piernaD:0,piernaI:0,cabeza:0,cuello:0,pecho:0,vientre:0,
+    tronco:0,aturdido:0,carga:0}
+  perdidas=0
+  espasmo={}
+  actualizarMovilidad(dt){
+    const m=this.movilidad
+    for(const zona in this.z){
+      const perdida=1-this.frac(zona)
+      const dolor=this.espasmo[zona]||0
+      const objetivo=Math.min(1,perdida+dolor*.54)
+      m[zona]=damp(m[zona],objetivo,objetivo>m[zona]?16:6,dt)
+      if(dolor>0)this.espasmo[zona]=Math.max(0,dolor-dt*1.85)
+    }
+    m.tronco=Math.min(1,m.pecho*.74+m.vientre*.88)
+    m.aturdido=Math.min(1,m.cabeza+m.cuello*.7)
+    m.carga=m.piernaI-m.piernaD
+  }
+  esfuerzo(dos){
+    const m=this.movilidad
+    return Math.min(1,m.brazoD*(dos?.78:1)+(dos?m.brazoI*.55:0)+m.tronco*.21)
+  }
   frac(k) { return clamp(this.z[k] / ZONES[k].hp, 0, 1); }
   /* v: velocidad relativa, s: punto de la hoja, edge: 0..1 alineación de filo, thrust: 0..1 */
   hit(zone, w, v, s, edge, thrust, half, mult) {
@@ -6253,10 +6308,11 @@ class Body {
     const prc = E * w.pierce * thrust * 1.3 * Math.min(1, mat.pierce * (half ? (mat.metal ? 3.6 : 1.25) : 1));
     const bl = E * w.blunt * (1 - thrust * .8) * mat.blunt + E * .12 * (1 - thrust) * (1 - edge) * mat.blunt;
     const k = mult, C = Math.min(cut, 75) * k, P = Math.min(prc, 75) * k, B = Math.min(bl, 60) * k, tot = C + P + B, vt = ZONES[zone].vital;
+    this.espasmo[zone]=Math.max(this.espasmo[zone]||0,clamp((tot-2)/27,0,1))
     this.z[zone] -= tot; this.vit -= (C * .62 + P * .8 + B * .5) * vt; this.bleed += (C * .035 + P * .05) * Math.min(1.4, vt); this.shock = Math.min(130, this.shock + (B * 1.5 + C * .55 + P * .6) * (zone === 'cabeza' ? 1.7 : .8));
     return { C, P, B, tot, mat, kind: P > C && P > B ? 'punta' : C > B ? 'filo' : 'golpe', edge };
   }
-  tick(dt) { this.vit -= this.bleed * dt; this.bleed = Math.max(0, this.bleed - dt * (.05 + this.bleed * .05)); this.shock = Math.max(0, this.shock - dt * 16); }
+  tick(dt) { this.actualizarMovilidad(dt); this.vit -= this.bleed * dt; this.bleed = Math.max(0, this.bleed - dt * (.05 + this.bleed * .05)); this.shock = Math.max(0, this.shock - dt * 16); }
 }
 
 /* ---------- Rival: ragdoll activo ---------- */
@@ -6401,56 +6457,58 @@ class Enemy {
   ldir(out, x, y, z) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return out.set(-c * x + s * z, y, s * x + c * z); }
 
   think(dt, pl) {
-    this.t += dt; this.stT += dt; const B = this.body, dx = pl.x - this.x, dz = pl.zz - this.zz, dist = Math.hypot(dx, dz) || 1e-3, want = Math.atan2(dx, dz), G = this.ge; B.tick(dt); this.dolor = Math.max(0, this.dolor - dt * .8); this.boca = Math.max(0, this.boca - dt * 2.4); this.air = Math.min(100, this.air + dt * (this.st === 'guardia' ? 11 : 4));
+    this.t += dt; this.stT += dt; const B = this.body, dx = pl.x - this.x, dz = pl.zz - this.zz, dist = Math.hypot(dx, dz) || 1e-3, want = Math.atan2(dx, dz), G = this.ge; B.tick(dt); const m=B.movilidad,esfuerzo=B.esfuerzo(this.blade.w.two); this.dolor = Math.max(0, this.dolor - dt * .8); this.boca = Math.max(0, this.boca - dt * 2.4); this.air = Math.min(100, this.air + dt * (this.st === 'guardia' ? 11 : 4)*(1-.62*m.tronco));
     const sk = this.skill, L = this.blade.L, legs = Math.min(B.frac('piernaD'), B.frac('piernaI')), arm = B.frac('brazoD'), tired = clamp(1 - this.air / 55, 0, 1), miedo = clamp((G.ne + .4) * (1 - B.vit / 100) - .25, 0, 1); this.tired = tired; this.miedo = miedo;
     Sangre.sangrar(this,dt)
     if (this.st !== 'muerto' && (B.vit <= 0 || B.z.cabeza <= 0 || B.z.cuello <= 0)) { this.set('muerto'); this.toneT = 0; this.tone = .12; this.drop(); this.boca = 1; return; }
     if (this.st === 'muerto') { this.toneT = 0; this.tone = Math.max(0, this.tone - dt * .5); return; }
     if (this.armed && arm <= 0) this.drop();
     if (B.shock > 78 && this.st !== 'suelo' && this.st !== 'alza') { this.set('suelo'); this.toneT = .02; this.tone = .1; Snd.grunt(.8, this.p[3]); this.boca = 1; }
-    if (this.st === 'suelo') { if (this.stT > .3) { this.x = damp(this.x, this.p[0].x, 6, dt); this.zz = damp(this.zz, this.p[0].z, 6, dt); } if (!this.armed && this.stT > 1) { this.set('rendido'); this.toneT = .75; this.plant(); } else if (this.stT > 1.5 && B.shock < 45) { this.set('alza'); this.toneT = 1; this.plant(); } }
+    if (this.st === 'suelo') { if (this.stT > .3) { this.x = damp(this.x, this.p[0].x, 6, dt); this.zz = damp(this.zz, this.p[0].z, 6, dt); } if (!this.armed && this.stT > 1) { this.set('rendido'); this.toneT = .75; this.plant(); } else if (this.stT > 1.5+.6*(1-legs)+.4*m.tronco && B.shock < 45) { this.set('alza'); this.toneT = 1; this.plant(); } }
     if (this.st === 'alza') { this.crouch = Math.max(0, .45 - this.stT * .5); if (this.stT > .95) this.set('guardia'); }
     if (!this.armed && this.st !== 'suelo' && this.st !== 'rendido') this.set('rendido');
-    let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.st !== 'suelo') this.yaw += clamp(da, -3.2 * dt, 3.2 * dt);
+    let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.st !== 'suelo') this.yaw += clamp(da, -3.2 * dt, 3.2 * dt)*(1-.46*m.aturdido-.24*m.tronco);
     const ex = this.p[0].x - this.x, ez = this.p[0].z - this.zz; if (this.st !== 'suelo') { this.x += ex * Math.min(1, 3 * dt); this.zz += ez * Math.min(1, 3 * dt); }
-    const speed = (1.15 + sk * .7) * (.35 + .65 * legs) * (1 - tired * .25); const goal = L + .72 + miedo * .35 - (G.ag - 1) * .15; let go = 0, st = 0;
+    const speed = (1.15 + sk * .7) * (.35 + .65 * legs) * (1 - tired * .25)*(1-.22*m.tronco); const goal = L + .72 + miedo * .35 - (G.ag - 1) * .15; let go = 0, st = 0;
     const thr = this.threat(pl); if (this.st !== 'guardia' && pl.alive) this.next -= dt * sk;
     const libre = this.st === 'guardia' || (this.st === 'recobra' && this.stT >= (this.apertura||0)) || (this.st === 'arma' && this.stT < this.wT * .5);
     // con el patrón aprendido se anticipa: reacciona al arranque del tajo y no a su llegada
-    const bv = pl.blade.vt, vv = bv.length(); if (vv < 1.6) this.leido = false; else if (libre && !this.leido && this.ult && vv > 2.4 && _a.copy(this.p[1]).sub(pl.blade.t).dot(bv) > 0) { this.leido = true; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[this.ult.k] / s; if (s > 3 && Math.random() < clamp((lee - .42) * 2.2, 0, 1) * (.25 + .7 * sk) * (1 - tired * .4)) { this.parryAs = this.ult; this.react = undefined; this.set('para'); } }
+    const bv = pl.blade.vt, vv = bv.length(); if (vv < 1.6) this.leido = false; else if (libre && !this.leido && this.ult && vv > 2.4 && _a.copy(this.p[1]).sub(pl.blade.t).dot(bv) > 0) { this.leido = true; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[this.ult.k] / s; if (s > 3 && Math.random() < clamp((lee - .42) * 2.2, 0, 1) * (.25 + .7 * sk) * (1 - tired * .4)) { this.parryAs = this.ult; this.react = undefined; if(m.aturdido>.2||esfuerzo>.35){this.react=m.aturdido*.17+esfuerzo*.12;this.rolled=true}else this.set('para'); } }
     if (libre && this.st !== 'para') {
         if (thr && !this.rolled) { this.rolled = true; this.ult = thr; this.mem[thr.k] = Math.min(6, this.mem[thr.k] + .8 + sk); for (const k in this.mem) this.mem[k] *= .93; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[thr.k] / s; // si repetís el mismo tajo, lo aprende
-          if (Math.random() < lerp(.08, .74, sk) * (.6 + .5 * G.gu) * (.28 + lee * lee * (1.1 + sk * 1.5)) * (B.shock > 45 ? .5 : 1) * (1 - tired * .4) * (this.st === 'guardia' ? 1 : lee * sk)) { this.react = lerp(.3, .13, sk) * (1.25 - lee * .8); this.parryAs = thr; } }
+          if (Math.random() < lerp(.08, .74, sk) * (.6 + .5 * G.gu) * (.28 + lee * lee * (1.1 + sk * 1.5)) * (B.shock > 45 ? .5 : 1) * (1 - tired * .4) * (this.st === 'guardia' ? 1 : lee * sk)) { this.react = lerp(.3, .13, sk) * (1.25 - lee * .8)+m.aturdido*.19+esfuerzo*.105; this.parryAs = thr; } }
         if (this.react !== undefined && (this.react -= dt) <= 0) { this.react = undefined; this.set('para'); }
     } else this.react = undefined;
     switch (this.st) {
       case 'saluda': { const k = this.stT, e = 1 - Math.exp(-7 * dt), up = k > .35 && k < 1.35; this.hand.lerp(_a.set(up ? .07 : .22, up ? 1.40 : 1.05, up ? .24 : .34), e); this.bdir.lerp(_a.set(up ? 0 : .25, up ? 1 : -.35, up ? .03 : .7).normalize(), e).normalize(); if (k > 1.9) this.set('guardia'); break; }
       case 'guardia': {
-        go = clamp((dist - goal) * 2.2, -1, 1); st = this.side * (.25 + sk * .3); if (Math.random() < dt * .35) this.side *= -1; this.guard(dt); this.next -= dt * (pl.alive ? G.ag : 0);
+        go = clamp((dist - goal) * 2.2, -1, 1); st = this.side * (.25 + sk * .3); if (Math.random() < dt * .35) this.side *= -1; this.guard(dt); this.next -= dt * (pl.alive ? G.ag : 0)*(1-.38*m.aturdido-.24*esfuerzo);
         if (this.next <= 0 && dist < goal + .5 && B.shock < 42 + sk * 30) this.attack(pl); break; }
       case 'arma': { const k = this.wT; go = clamp((dist - (L + .42)) * 3, -1, 1.25) * (this.stT > k * .35 ? 1 : .2); const e = smooth(this.stT / (k * .75)); this.mix(this.hand0, this.A.wind[0], this.dir0, this.A.wind[1], e); this.twT = this.A.tw[0];
         if (this.finta && this.stT > k * .72) { this.finta = false; const o = this.aName; let n; do n = pick(['alto', 'derecha', 'reves']); while (n === o); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aName = n; this.A = ATK[n]; this.wT = k * .62; this.stT = 0; break; }
-        if (this.stT > k) { this.set('golpe'); this.startStrike(pl); this.boca = 1; this.air -= 13; Snd.grunt(this.spec.voz || 1, this.p[3]); } break; }
-      case 'golpe': { go = clamp((dist - (L + .3)) * 4, 0, 1.2); this.strike(pl); if (this.stT > this.sT * 1.25) { this.set('recobra'); this.next = lerp(2.3, .75, sk) * rand(.6, 1.4); this.combo = Math.random() < G.co * (1 - tired) && B.shock < 30; } break; }
-      case 'recobra': { const abierta=this.stT<(this.apertura||0); go = abierta?-.18:-.55; this.guard(dt, abierta?1.7:4.5); if (this.combo && this.stT > .13) { this.combo = false; const r = this.aName === 'reves' ? 'derecha' : 'reves'; this.attack(pl, r); this.wT *= .55; go = .5; break; } if (this.stT > lerp(.75, .38, sk) + tired * .3) { this.set('guardia'); if (Math.random() < sk * .5) this.next = .12; } break; }
+        if (this.stT > k) { this.set('golpe'); this.startStrike(pl); this.boca = 1; this.air -= 13+7*m.tronco+5*esfuerzo; Snd.grunt(this.spec.voz || 1, this.p[3]); } break; }
+      case 'golpe': { go = clamp((dist - (L + .3)) * 4, 0, 1.2); this.strike(pl); if (this.stT > this.sT * 1.25) { this.set('recobra'); this.next = lerp(2.3, .75, sk) * rand(.6, 1.4); this.combo = Math.random() < G.co * (1 - tired)*(1-.84*esfuerzo) && B.shock < 30; } break; }
+      case 'recobra': { const abierta=this.stT<(this.apertura||0); go = abierta?-.18:-.55; this.guard(dt, abierta?1.7:4.5); if (this.combo && this.stT > .13) { this.combo = false; const r = this.aName === 'reves' ? 'derecha' : 'reves'; this.attack(pl, r); this.wT *= .55; go = .5; break; } if (this.stT > lerp(.75, .38, sk) + tired * .3+esfuerzo*.38+m.tronco*.21) { this.set('guardia'); if (Math.random() < sk * .5) this.next = .12; } break; }
       case 'para': { if (thr) this.parryAs = thr; this.parry(pl, dt); if (this.stT > .42 && !thr) { this.set('guardia'); this.next = Math.min(this.next, lerp(1.2, .08, sk)); } break; }
-      case 'tocado': { go = -.8; this.guard(dt, 3); if (this.stT > .45) this.set('guardia'); break; }
+      case 'tocado': { go = -.8; this.guard(dt, 3); if (this.stT > .45+.29*m.aturdido+.16*m.tronco) this.set('guardia'); break; }
       case 'rendido': { this.crouch = damp(this.crouch, .44, 4, dt); this.leanF = damp(this.leanF, .22, 4, dt); this.hand.lerp(_a.set(.27, 1.42, .2), dt * 5); break; }
       case 'festeja': { this.hand.lerp(_a.set(.28, 1.86 + Math.sin(this.t * 6) * .05, .05), dt * 6); this.bdir.lerp(_a.set(.05, 1, -.1), dt * 6).normalize(); break; }
     }
-    if (!['suelo', 'alza', 'rendido'].includes(this.st)) { this.crouch = damp(this.crouch, .070 + (1 - legs) * .13 + (this.st === 'arma' ? .05 : 0) + (B.frac('piernaD') + B.frac('piernaI') <= .15 ? .3 : 0), 6, dt); this.leanF = damp(this.leanF, this.st === 'golpe' ? .27 : this.st === 'arma' ? -.03 : .115 + B.shock * .002 + tired * .10 - miedo * .06, 9, dt); }
-    if (!['arma', 'golpe'].includes(this.st)) this.twT = -.25; this.tw = damp(this.tw, this.twT || 0, this.st === 'golpe' ? 22 : 9, dt);
+    if (!['suelo', 'alza', 'rendido'].includes(this.st)) { this.crouch = damp(this.crouch, .070 + (1 - legs) * .13 + (this.st === 'arma' ? .05 : 0) + (B.frac('piernaD') + B.frac('piernaI') <= .15 ? .3 : 0), 6, dt); this.leanF = damp(this.leanF, .18*m.vientre+.09*m.pecho+(this.st === 'golpe' ? .27 : this.st === 'arma' ? -.03 : .115 + B.shock * .002 + tired * .10 - miedo * .06), 9, dt); }
+    if (!['arma', 'golpe'].includes(this.st)) this.twT = -.25; this.tw = damp(this.tw, (this.twT || 0)*(1-.55*m.tronco), this.st === 'golpe' ? 22 : 9, dt);
     if (['suelo', 'rendido', 'saluda', 'festeja'].includes(this.st)) go = st = 0; if (dist < .8) go = Math.min(go, -.7);
+    st*=1-.48*(st>0?m.piernaI:m.piernaD)
+    go*=1-.26*(go>0?m.piernaD:m.piernaI)
     const nx = dx / dist, nz = dz / dist, tx = (nx * go + nz * st) * speed, tz = (nz * go - nx * st) * speed; this.vx = damp(this.vx, tx, 9, dt); this.vz = damp(this.vz, tz, 9, dt);
     this.x += this.vx * dt; this.zz += this.vz * dt; const r = Math.hypot(this.x, this.zz); if (r > RING - .35) { this.x *= (RING - .35) / r; this.zz *= (RING - .35) / r; }
     this.tone = damp(this.tone, this.toneT * (1 - B.shock * .0035), this.toneT > this.tone ? (this.st === 'alza' ? 2.6 : 5) : 30, dt); for (let i = 0; i < 17; i++) this.weak[i] = Math.max(0, this.weak[i] - dt * 2.2);
   }
   set(s) { if (this.st !== s) { this.st = s; this.stT = 0; this.apertura=0; } }
   mix(h0, h1, d0, d1, e) { this.hand.set(lerp(h0.x, h1[0], e), lerp(h0.y, h1[1], e), lerp(h0.z, h1[2], e)); _a.set(...d1).normalize(); this.bdir.copy(d0).lerp(_a, e).normalize(); }
-  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt*(1-.64*this.body.esfuerzo(two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
   threat(pl) { const b = pl.blade, sp = b.vt.length(); if (sp < 3.4) { this.rolled = false; return null; } if (sp < 4.6) return null; const d = _a.copy(this.p[1]).sub(b.t), l = d.length(); if (l > 1.35 || d.dot(b.vt) < 0) return null; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), rx = b.t.x - this.x, rz = b.t.z - this.zz, x = -c * rx + s * rz, y = b.t.y; return { x, y, k: (y > 1.62 * this.H && Math.abs(x) < .4) || (y > 1.38 * this.H && Math.abs(x) < .85 && b.vt.y < -.32 * sp) ? 'alto' : y < 1 ? 'bajo' : x > 0 ? 'der' : 'izq' }; }
-  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
-  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
+  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt*(1-.63*this.body.esfuerzo(this.blade.w.two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); const carga=this.body.esfuerzo(this.blade.w.two); this.wT*=1+.48*carga+.22*this.body.movilidad.aturdido; this.sT*=1+.43*carga; this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
   startStrike(pl) { this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aim = pl.aim(this.A.aim, V()); this.aim.x += rand(-1, 1) * lerp(.14, .03, this.skill); this.aim.y += rand(-1, 1) * lerp(.1, .03, this.skill); this.struck = false; }
   strike(pl) {
     const A = this.A, e = this.stT / this.sT, h = this.loc(_f, A.hit[0], A.hit[1] * this.H, A.hit[2]), w = _g.copy(this.aim).sub(h), s = Math.sin(this.yaw), c = Math.cos(this.yaw), hd = [-c * w.x + s * w.z, w.y, s * w.x + c * w.z];
@@ -6462,16 +6520,42 @@ class Enemy {
   plant() { for (const k of ['L', 'R']) { const f = this.feet[k]; this.footGoal(k, f.p); f.t = 1; } }
   footGoal(k, out) { const s = k === 'L' ? -1 : 1; return this.loc(out, s * .175, this.J.fL.y, s < 0 ? .20 : -.19); }
   pose(dt) {
+    const m=this.body.movilidad,carga=this.body.esfuerzo(this.blade.w.two)
     const T = this.tg, r = this.cu.rest, cr = this.crouch, H = this.H, f = this.tired || 0, br = Math.sin(this.t * (1.9 + f * 3.4)) * (.004 + f * .008), sp = Math.hypot(this.vx, this.vz), bob = Math.sin(this.t * 7) * Math.min(.012, sp * .012), py = r[0].y - .022;
-    const up = (i, tw = this.tw, dy = 0) => { const q = r[i]; let x = -q.x, y = q.y - .022 + dy, z = q.z; z += this.leanF * (y - py) * 1.05; const s = Math.sin(tw), c = Math.cos(tw); this.loc(T[i], x * c + z * s * .55, y - cr + bob, -x * s + z * lerp(1, c, .5)); };
-    up(0, this.tw * .4); up(1, this.tw, br); up(2, this.tw, br); up(3, this.tw * .3, br * .6 - (this.miedo || 0) * .012); up(4, this.tw, br * 1.5); up(7, this.tw, br * 1.5); up(10, this.tw * .4); up(13, this.tw * .4);
-    for (const k of ['L', 'R']) { const f = this.feet[k], o = this.feet[k === 'L' ? 'R' : 'L'], g = this.footGoal(k, _h); if (!f.init) { f.p.copy(g); f.init = true; f.y = this.yaw; } if (f.t >= 1) { const d = Math.hypot(g.x - f.p.x, g.z - f.p.z); let ya = this.yaw - f.y; ya = Math.abs(Math.atan2(Math.sin(ya), Math.cos(ya))); if ((d > .17 || ya > .7) && o.t >= .75) { f.a.copy(f.p); f.t = 0; f.y0 = f.y; } } if (f.t < 1) { f.t = Math.min(1, f.t + dt / clamp(.27 - sp * .04, .17, .27)); f.b.copy(g).add(_a.set(this.vx, 0, this.vz).multiplyScalar(.13)); f.p.copy(f.a).lerp(f.b, smooth(f.t)); f.p.y = this.J.fL.y + Math.sin(f.t * Math.PI) * (.05 + sp * .045); let ya = this.yaw - f.y0; ya = Math.atan2(Math.sin(ya), Math.cos(ya)); f.y = f.y0 + ya * smooth(f.t); if (f.t >= 1 && this.tone > .4) { const y = f.y + (k === 'L' ? .12 : -.5); Mundo.pisar(f.p.x + Math.sin(y) * .06, f.p.z + Math.cos(y) * .06, -y, .8); Snd.paso(f.p, sp); } } }
+    const up = (i, tw = this.tw, dy = 0) => { const q = r[i]; let x = -q.x, y = q.y - .022 + dy, z = q.z; z += this.leanF * (y - py) * 1.05; const s = Math.sin(tw), c = Math.cos(tw); this.loc(T[i], x * c + z * s * .55 + m.carga*(i===0||i>=10?.052:.092), y - cr + bob, -x * s + z * lerp(1, c, .5)); };
+    up(0, this.tw * .4); up(1, this.tw, br); up(2, this.tw, br); up(3, this.tw * .3, br * .6 - (this.miedo || 0) * .012-.057*m.aturdido); up(4, this.tw, br * 1.5-.075*m.brazoI); up(7, this.tw, br * 1.5-.075*m.brazoD); up(10, this.tw * .4,-m.piernaI*.052); up(13, this.tw * .4,-m.piernaD*.052);
+    for (const k of ['L','R']){
+      const f=this.feet[k],o=this.feet[k==='L'?'R':'L'],g=this.footGoal(k,_h)
+      const dolor=k==='L'?m.piernaI:m.piernaD,apoyo=k==='L'?m.piernaD:m.piernaI
+      if(!f.init){f.p.copy(g);f.init=true;f.y=this.yaw}
+      if(f.t>=1){
+        const d=Math.hypot(g.x-f.p.x,g.z-f.p.z),ya=this.yaw-f.y
+        if((d>.17-.049*dolor||Math.abs(Math.atan2(Math.sin(ya),Math.cos(ya)))>.7)&&o.t>=.75){
+          f.a.copy(f.p);f.t=0;f.y0=f.y
+        }
+      }
+      if(f.t<1){
+        const duracion=clamp(.27-sp*.04,.17,.27)*(1+.36*dolor-.21*apoyo)
+        f.t=Math.min(1,f.t+dt/duracion)
+        f.b.copy(g).add(_a.set(this.vx,0,this.vz).multiplyScalar(.13-.096*dolor))
+        f.p.copy(f.a).lerp(f.b,smooth(f.t))
+        f.p.y=this.J.fL.y+Math.sin(f.t*Math.PI)*(.05+sp*.045)*(1-.8*dolor)
+        const ya=this.yaw-f.y0
+        f.y=f.y0+Math.atan2(Math.sin(ya),Math.cos(ya))*smooth(f.t)
+        if(f.t>=1&&this.tone>.4){
+          const y=f.y+(k==='L'?.12:-.5)
+          Mundo.pisar(f.p.x+Math.sin(y)*.06,f.p.z+Math.cos(y)*.06,-y,.8-.48*dolor)
+          Snd.paso(f.p,sp*(1-.52*dolor))
+        }
+      }
+    }
     T[12].copy(this.feet.L.p); T[15].copy(this.feet.R.p); const F = this.ldir(this._F || (this._F = V()), 0, 0, 1), rt = this.ldir(this._R || (this._R = V()), 1, 0, 0), pole = this._P || (this._P = V());
     if (this.st === 'rendido') { this.loc(T[12], -.16, this.J.fL.y + .02, -.26); this.loc(T[15], .16, this.J.fL.y + .02, -.28); }
     elbow(T[10], T[12], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, -.25), T[11]); elbow(T[13], T[15], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, .3), T[14]);
-    this.loc(T[9], this.hand.x, this.hand.y * H - cr * .8, this.hand.z + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
-    const bd = this.ldir(_f, this.bdir.x, this.bdir.y, this.bdir.z).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
-    if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; o.lerp(_a.set(...tgt), Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
+    const fatiga=this.st==='rendido'||!this.armed?0:carga
+    this.loc(T[9], this.hand.x*(1-.23*fatiga), (this.hand.y-fatiga*(.18+Math.max(0,this.hand.y-1.1)*.45))*H - cr * .8, this.hand.z*(1-.28*fatiga) + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
+    const bd = this.ldir(_f, this.bdir.x, this.bdir.y-.42*fatiga, this.bdir.z+.13*fatiga).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
+    if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; const libre=_a.set(...tgt); if(this.st!=='rendido')libre.lerp(_b.set(-.245,.81,.075),m.brazoI); o.lerp(libre, Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
     // Separar el codo del peto y dejar al antebrazo alcanzar el pomo por delante.
     pole.set(0,-.8,0).addScaledVector(rt,-.6)
     if(this.dosManos())pole.set(0,-.30,0).addScaledVector(rt,-1).addScaledVector(F,.63)
@@ -6483,6 +6567,8 @@ class Enemy {
     const p = this.p, v = this.v, n = this.armed ? 17 : 16, base = this.tone, strike = this.st === 'golpe' || this.st === 'para';
     for (let i = 0; i < n; i++) {
       let k = TONE[i] * base * (1 - this.weak[i] * .85); if (strike && (i === 9 || i === 16)) k *= 2.1 + this.skill; if (i === 6 || i === 5) k *= .3 + .7 * this.body.frac('brazoI'); if (i === 9 || i === 8 || i === 16) k *= .4 + .6 * this.body.frac('brazoD');
+      if(i===11||i===12)k*=1-.43*this.body.movilidad.piernaI
+      if(i===14||i===15)k*=1-.43*this.body.movilidad.piernaD
       const c = 2 * Math.sqrt(k) * .8, g = this.tg[i], h = this.tp[i], iv = this.idt, ff = i === 9 || i === 16 ? 1 : .8;
       v[i].x += ((lerp(h.x, g.x, a) - p[i].x) * k + ((g.x - h.x) * iv * ff - v[i].x) * c) * dt; v[i].y += ((lerp(h.y, g.y, a) - p[i].y) * k + ((g.y - h.y) * iv * ff - v[i].y) * c - 9.8 * (1 - base * .9)) * dt; v[i].z += ((lerp(h.z, g.z, a) - p[i].z) * k + ((g.z - h.z) * iv * ff - v[i].z) * c) * dt;
       prevP[i].copy(p[i]); p[i].addScaledVector(v[i], dt);
@@ -6746,7 +6832,14 @@ class Enemy {
     this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });
     if (!this.isAvatar && Game.st !== 'repe') this.blade.orient(dt, v.fwd); this.blade.draw(); if (this.loose) this.loose.draw(); if (Mundo.am.vaho && !dead && Math.sin(this.t * (1.9 + (this.tired || 0) * 3.4)) > .93) FX.vaho(p[3], v.head);
   }
-  scar(i, pt, dir, kind, pw) { if (!Opc.sangre) return; const b = BONES[i].h; this.cu.herida(b, pt, kind === 'punta' ? V(1, 0, 0) : dir, kind === 'punta' ? clamp(.024+pw*.0005,.024,.048) : clamp(.023+pw*.00082,.023,.064), kind==='punta'); this.wound = { b, p: pt.clone().applyMatrix4(this.cu.B[b].clone().invert()) }; }
+  scar(i, pt, dir, kind, pw, normal) {
+    if (!Opc.sangre) return
+    const b=BONES[i].h,inv=this.cu.B[b].clone().invert(),punta=kind==='punta'
+    this.cu.herida(b,pt,punta?V(1,0,0):dir,
+      punta?clamp(.024+pw*.0005,.024,.048):clamp(.023+pw*.00082,.023,.064),punta)
+    this.wound={b,p:pt.clone().applyMatrix4(inv),n:normal.clone().transformDirection(inv),
+      pulsos:pw>33?3:pw>19?2:0,siguiente:Grab.now+.285}
+  }
 }
 const prevP = Array.from({ length: 17 }, () => V());
 const M = { init() {
@@ -6986,6 +7079,220 @@ class Falda {
   li(a, b, L, wa, soft, rigidez=1) { const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], l = Math.sqrt(dx*dx+dy*dy+dz*dz) || 1e-6; if (soft && l < L) { if (l > L * .72) return; L *= .72; } const k = rigidez*(l - L) / l; p[a] += dx * k * wa; p[a + 1] += dy * k * wa; p[a + 2] += dz * k * wa; p[b] -= dx * k * (1 - wa); p[b + 1] -= dy * k * (1 - wa); p[b + 2] -= dz * k * (1 - wa); }
 }
 
+/* Desmembramiento. Se conservan los índices originales del cuerpo para que una
+   repetición pueda cruzar el corte en ambas direcciones sin volver a simularlo. */
+const Miembros={
+  zonas:['brazoI','brazoD','piernaI','piernaD'],
+  eventos:[],cuerpos:new Map(),
+  resolver(actor,zona,daño,velocidad,distal){
+    const b=actor.body,id=this.zonas.indexOf(zona),bit=1<<id
+    if(id<0||!distal||Game.lec||actor.st==='muerto'||(actor===Game.pl&&!actor.alive))return false
+    if(b.perdidas&bit||b.z[zona]>0||daño.kind!=='filo'||daño.mat.metal||daño.C<19||daño.edge<.6)return false
+    const propia=actor===Game.pl,brazo=id<2,lado=id%2?'R':'L'
+    b.perdidas|=bit
+    // El resultado del duelo no depende de la preferencia visual de sangre.
+    if(!brazo||(id===1&&propia))b.vit=0
+    if(!Opc.sangre)return true
+    let cu=actor.cu
+    if(propia){
+      if(!Game.av){Game.av=new Avatar(actor.gear,actor.blade.id);Game.av.e.group.visible=false}
+      cu=Game.av.e.cu
+      cu.vivo.plano=1
+      for(const k of ['fwd','head','dR','dL','foL','foR'])cu.vivo[k].copy(actor.cu.vivo[k])
+      cu.pose(actor.pa);cu.mover()
+    }
+    const hueso=HI[(brazo?'fa':'sh')+lado]
+    const base=cu.B[hueso],largo=cu.J[(brazo?'e':'k')+lado].distanceTo(cu.J[(brazo?'w':'f')+lado])
+    const corte=largo*.31,centro=V(0,corte,0).applyMatrix4(base)
+    const eje=V(0,1,0).transformDirection(base)
+    const pivot=centro.clone().addScaledVector(eje,largo*.49)
+    const pieza=new THREE.Group()
+    pieza.visible=pieza.matrixAutoUpdate=false
+    scene.add(pieza)
+    const bones=cu.bones.map(b=>{
+      const h=new THREE.Bone()
+      h.matrixAutoUpdate=h.matrixWorldAutoUpdate=false
+      h.matrixWorld.copy(b.matrixWorld)
+      return h
+    })
+    const sk=new THREE.Skeleton(bones,cu.sk.boneInverses)
+    const v=velocidad.clone().normalize().multiplyScalar(clamp(velocidad.length()*.15,1.1,3.1))
+    v.y=clamp(v.y*.5+.98,.28,2.15)
+    const giro=V(v.z,.23,-v.x).normalize(),omega=6.3+Math.abs(v.y)*1.8
+    const radio=brazo?.052:.08
+    const evento={t:Grab.now+.00001,propia,bit,brazo,lado,hueso,corte,sk,pieza,pivot,v,giro,omega,eje,radio,
+      geos:[],tapones:[],puntos:[],rot:new THREE.Quaternion(),pos:V(),aux:V()}
+    this.eventos.push(evento)
+    this.partir(cu,evento,true)
+    if(propia&&brazo)this.partir(actor.cu,evento,false)
+    this.prepararCaida(evento)
+    const extremo=evento.extremo=this.extremo(evento,-1)
+    extremo.matrix.copy(base);pieza.add(extremo)
+    // La fuente viaja con el muñón en lugar de seguir la mano o el pie.
+    if(!propia)actor.wound={b:hueso,p:V(0,corte,0),n:V(0,1,0),siguiente:Grab.now+.2,pulsos:4}
+    Sangre.pulso(centro,eje.clone().multiplyScalar(2.35).addScaledVector(UP,.72),.018,.185)
+    Sangre.impacto(centro,velocidad,eje,42,false)
+    const fin=evento.fin
+    for(let i=0;i<9;i++){
+      const f=i/8
+      Sangre.deposito({t:evento.t+evento.vuelo+.085*i,x:fin.x+f*.07,z:fin.z+.02*f,
+        r:(.062+.17*f)*(brazo?1:1.26),giro:omega,largo:1.4,seed:omega*8,lista:false})
+    }
+    return true
+  },
+  // Cortar en espacio de reposo, limitando la selección a los huesos de
+  // ese miembro. Piel, manga, guante, calza y bota conservan sus materiales.
+  partir(cu,e,conPieza){
+    if(!this.cuerpos.has(cu))this.cuerpos.set(cu,{propia:e.propia,partes:new Map(),accesorios:[],mask:0})
+    const estado=this.cuerpos.get(cu)
+    const {hueso,bit,corte,brazo,lado}=e
+    const distal=brazo?HI['ha'+lado]:HI['fo'+lado]
+    const inv=cu.R[hueso].clone().invert()
+    const v=V()
+    for(const m of cu.meshes){
+      const g=m.geometry,{skinIndex:si,skinWeight:sw,position:p}=g.attributes
+      if(!g.index||!si||!sw)continue
+      const indices=estado.partes.get(g)?.original||g.index.array
+      const ladoCorte=new Int8Array(p.count)
+      let candidatos=0
+      for(let i=0;i<p.count;i++){
+        let peso=0
+        for(let k=0;k<4;k++){
+          const bone=si.array[4*i+k]
+          if(bone>=hueso&&bone<=distal)peso+=sw.array[4*i+k]
+        }
+        if(peso<(sw.normalized?55:.22))continue
+        v.fromBufferAttribute(p,i).multiplyScalar(cu.S).applyMatrix4(inv)
+        if(v.y>=corte){ladoCorte[i]=1;candidatos++}
+      }
+      if(!candidatos)continue
+      if(!estado.partes.has(g))estado.partes.set(g,{original:indices.slice(),bits:new Uint8Array(indices.length/3)})
+      const datos=estado.partes.get(g),lista=[]
+      for(let i=0;i<indices.length;i+=3){
+        const a=indices[i],b=indices[i+1],c=indices[i+2]
+        if(ladoCorte[a]+ladoCorte[b]+ladoCorte[c]<2)continue
+        datos.bits[i/3]|=bit
+        lista.push(a,b,c)
+      }
+      if(!conPieza||!lista.length)continue
+      const parte=new THREE.BufferGeometry()
+      for(const [nombre,atributo] of Object.entries(g.attributes))parte.setAttribute(nombre,atributo)
+      parte.setIndex(lista)
+      e.geos.push(parte)
+      const trozo=new THREE.SkinnedMesh(parte,m.material)
+      trozo.bindMode=THREE.DetachedBindMode
+      trozo.bind(e.sk,new THREE.Matrix4())
+      trozo.castShadow=trozo.receiveShadow=true;trozo.frustumCulled=false
+      e.pieza.add(trozo)
+      for(let i=0;i<p.count;i++)if(ladoCorte[i]){
+        v.fromBufferAttribute(p,i)
+        m.applyBoneTransform(i,v)
+        e.puntos.push(v.clone().sub(e.pivot))
+      }
+    }
+    for(const o of cu.rig||[]){
+      const b=o.userData.b
+      if(b<hueso||b>distal)continue
+      estado.accesorios.push({o,bit,visible:o.visible})
+      if(conPieza)e.pieza.add(o.clone())
+    }
+    const tapa=this.extremo(e,1)
+    tapa.visible=false
+    cu.g.add(tapa);e.tapones.push({cu,tapa})
+  },
+  extremo(e,signo){
+    const g=new THREE.SphereGeometry(1,24,14),p=g.attributes.position,col=[]
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      const irregular=Math.sin(18*x+6*z)*Math.cos(12*z-3*x)
+      const r=e.radio*(1.04+.087*irregular)
+      p.setXYZ(i,x*r,y*e.radio*(.51+.18*irregular),z*r*.93)
+      const fibra=Math.max(0,irregular)*.25,centro=x*x+z*z<.062&&y*signo>0
+      if(centro)col.push(.57,.29,.16)
+      else col.push(.15+.12*Math.abs(y)+fibra,.003+.057*fibra,.006+.031*fibra)
+    }
+    g.computeVertexNormals()
+    const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.27}))
+    m.castShadow=m.receiveShadow=true;m.position.y=e.corte
+    const grupo=new THREE.Group()
+    grupo.matrixAutoUpdate=false;grupo.add(m)
+    return grupo
+  },
+  prepararCaida(e){
+    // Orientar el eje largo sobre el barro y medir el apoyo con los vértices
+    // reales. Así una bota y un antebrazo no reposan a la misma altura.
+    const h=e.pivot.y-e.radio
+    e.vuelo=(e.v.y+Math.sqrt(e.v.y**2+19.62*Math.max(0,h)))/9.81
+    const q=new THREE.Quaternion().setFromAxisAngle(e.giro,e.omega*e.vuelo)
+    const a=e.eje.clone().applyQuaternion(q),horizontal=V(a.x,0,a.z)
+    if(horizontal.lengthSq()<.0001)horizontal.set(1,0,0)
+    e.reposo=new THREE.Quaternion().setFromUnitVectors(a,horizontal.normalize()).multiply(q)
+    let altura=e.radio
+    for(const p of e.puntos)altura=Math.max(altura,-e.aux.copy(p).applyQuaternion(e.reposo).y)
+    e.puntos=null
+    e.fin=e.pivot.clone().addScaledVector(e.v,e.vuelo+.09)
+    e.fin.y=altura-.005
+  },
+  mover(e,t){
+    const a=Math.min(t,e.vuelo),suelo=Math.max(0,t-e.vuelo),f=1-Math.exp(-suelo*11)
+    const q=e.rot.setFromAxisAngle(e.giro,e.omega*a)
+    q.slerp(e.reposo,smooth(clamp((t-e.vuelo+.13)/.34,0,1)))
+    e.pos.copy(e.pivot).addScaledVector(e.v,a+.09*f)
+    const alto=e.pivot.y+e.v.y*a-4.905*a*a
+    e.pos.y=Math.max(alto,e.fin.y)+Math.abs(Math.sin(suelo*18))*.066*Math.exp(-suelo*8)
+    e.aux.copy(e.pivot).applyQuaternion(q)
+    e.pieza.matrix.makeRotationFromQuaternion(q).setPosition(e.pos.sub(e.aux))
+    e.pieza.matrixWorldNeedsUpdate=true
+  },
+  actualizar(t){
+    let mia=0,suya=0
+    for(const e of this.eventos){
+      const visible=Opc.sangre&&t>=e.t
+      e.pieza.visible=visible
+      for(const {cu,tapa} of e.tapones){
+        tapa.visible=visible
+        if(visible){tapa.matrix.copy(cu.B[e.hueso]);tapa.matrixWorldNeedsUpdate=true}
+      }
+      if(!visible)continue
+      if(e.propia)mia|=e.bit;else suya|=e.bit
+      this.mover(e,t-e.t)
+    }
+    for(const estado of this.cuerpos.values()){
+      const mask=estado.propia?mia:suya
+      if(mask===estado.mask)continue
+      estado.mask=mask
+      for(const {o,bit,visible} of estado.accesorios)o.visible=visible&&!(bit&mask)
+      for(const [g,{original,bits}] of estado.partes){
+        let n=0
+        const dst=g.index.array
+        for(let i=0;i<bits.length;i++)if(!(bits[i]&mask)){
+          const j=3*i
+          dst[n++]=original[j];dst[n++]=original[j+1];dst[n++]=original[j+2]
+        }
+        g.index.needsUpdate=true;g.setDrawRange(0,n)
+      }
+    }
+  },
+  limpiar(){
+    if(!this.eventos.length)return
+    this.actualizar(-1)
+    for(const e of this.eventos){
+      e.pieza.removeFromParent()
+      for(const g of e.geos)g.dispose()
+      e.sk.dispose()
+      for(const {tapa} of e.tapones)tapa.removeFromParent()
+      // Los materiales de la ropa y los accesorios pertenecen al cuerpo.
+      const extremo=e.extremo.children[0]
+      extremo.geometry.dispose();extremo.material.dispose()
+      for(const {tapa} of e.tapones){
+        const m=tapa.children[0]
+        m.geometry.dispose();m.material.dispose()
+      }
+    }
+    this.eventos.length=0;this.cuerpos.clear()
+  }
+}
+
 /* Una lámina del garrote se subdivide según las mediatrices de las semillas.
    Los fragmentos conservan su contorno y espesor real al rotar en la GPU. */
 function celdasDeCorte(semillas){
@@ -7092,10 +7399,114 @@ const Sangre={
     this.obj=new THREE.Object3D()
     this.im.setColorAt(0,this.colores[0])
     scene.add(this.im)
+    this.iniciarFluidos()
+  },
+  // Una sola malla para los chorros. Cada sección sigue la trayectoria de
+  // una emisión a distinta hora, con la misma gravedad y fricción que las gotas.
+  pulsos:[],restos:[],
+  iniciarFluidos(){
+    const anillos=17,lados=7,max=10,n=anillos*lados*max
+    const g=new THREE.BufferGeometry(),ix=[]
+    for(const id of ['position','normal','color'])g.setAttribute(id,
+      new THREE.BufferAttribute(new Float32Array(n*3),3).setUsage(THREE.DynamicDrawUsage))
+    for(let c=0;c<max;c++)for(let i=1;i<anillos;i++)for(let j=0;j<lados;j++){
+      const a=(c*anillos+i-1)*lados,b=a+j,d=a+(j+1)%lados
+      ix.push(b,d,b+lados,d,d+lados,b+lados)
+    }
+    g.setIndex(ix);g.setDrawRange(0,0)
+    const m=this.chorros=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.235}))
+    m.frustumCulled=m.visible=false
+    this.tubos={anillos,lados,max,eje:V(),u:V(),v:V(),radial:V(),centro:V()}
+    scene.add(m)
+
+    // Tejido irregular de dos lóbulos, con un extremo fino y bandas de fibrina.
+    const masa=new THREE.SphereGeometry(1,10,9)
+    const p=masa.attributes.position,col=[]
+    for(let i=0;i<p.count;i++){
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      const pliegue=Math.sin(x*8+y*6+z*4)*Math.cos(z*10-y*2)
+      const r=(.8+.28*y+.16*pliegue+.13*Math.sin(y*7))
+      p.setXYZ(i,x*r+.18*y*y,y*1.42+.085*pliegue,z*r*.63+.24*Math.sin(y*3.8))
+      const veta=Math.max(0,pliegue)**3
+      col.push(.19+.11*y+.48*veta,.001+.093*veta,.004+.052*veta)
+    }
+    masa.setAttribute('color',new THREE.Float32BufferAttribute(col,3))
+    masa.computeVertexNormals()
+    const piezas=this.coagulos=new THREE.InstancedMesh(masa,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.26}),72)
+    piezas.count=0;piezas.frustumCulled=piezas.visible=false
+    scene.add(piezas)
+  },
+  pulso(p,v,r,duracion){
+    if(this.pulsos.length>=128)this.pulsos.shift()
+    this.pulsos.push({p:p.clone(),v,t:Grab.now+.00001,r,duracion,fase:this.azar()*17})
+    // Al romperse la columna, las gotas continúan a lo largo del arco.
+    for(let i=0;i<14;i++){
+      const u=i/14,s=r*(.22+this.azar()*.5)
+      const vel=v.clone().multiplyScalar(.92+.16*this.azar())
+      vel.x+=(this.azar()-.5)*.46;vel.y+=(this.azar()-.5)*.55
+      this.gota(p.clone(),vel,s,u*duracion,.007,i%4===0)
+    }
+  },
+  chorrosEn(t){
+    const m=this.chorros,g=m.geometry
+    const {position,normal,color}=g.attributes
+    const {anillos,lados,max,eje,u,v,radial,centro}=this.tubos
+    let n=0
+    if(Opc.sangre)for(let j=this.pulsos.length-1;j>=0&&n<max;j--){
+      const h=this.pulsos[j],edad=t-h.t
+      if(edad>.68)break
+      if(edad<=0||edad>=h.duracion+.29)continue
+      const ini=Math.max(0,edad-h.duracion),fin=Math.min(.29,edad)
+      if(fin<=ini)continue
+      const lateral=Math.hypot(h.v.x,h.v.z)
+      if(lateral>.0001)u.set(h.v.z/lateral,0,-h.v.x/lateral)
+      else u.set(1,0,0)
+      for(let i=0;i<anillos;i++){
+        const q=i/(anillos-1),a=ini+(fin-ini)*q,e=Math.exp(-.68*a),f=(1-e)/.68
+        const s=(edad-a)/h.duracion,onda=Math.sin(15*s+h.fase)
+        centro.copy(h.p).addScaledVector(h.v,f).addScaledVector(u,.034*a*onda)
+        centro.y+=9.81*(f-a)/.68
+        eje.copy(h.v).multiplyScalar(e);eje.y-=9.81*f;eje.normalize()
+        v.crossVectors(eje,u).normalize()
+        const punta=Math.min(1,Math.sqrt(Math.max(0,s*15)),(1-s)*5.5)
+        const union=1-Math.max(0,a-.1)*5.25
+        const r=Math.max(0,Math.min(centro.y-.004,h.r*punta*union*(.95+.15*onda+.16*Math.sin(32*s)) ))
+        for(let k=0;k<lados;k++){
+          const ang=2*Math.PI*k/lados,idx=(n*anillos+i)*lados+k
+          radial.copy(u).multiplyScalar(Math.cos(ang)).addScaledVector(v,Math.sin(ang))
+          normal.setXYZ(idx,radial.x,radial.y,radial.z)
+          position.setXYZ(idx,centro.x+radial.x*r,Math.max(.004,centro.y+radial.y*r),centro.z+radial.z*r)
+          color.setXYZ(idx,.188+.06*onda+.045*radial.y,.0018,.004)
+        }
+      }
+      n++
+    }
+    g.setDrawRange(0,n*(anillos-1)*lados*6);m.visible=n>0
+    if(n)position.needsUpdate=normal.needsUpdate=color.needsUpdate=true
+  },
+  fragmentosEn(t){
+    const m=this.coagulos,o=this.obj
+    let n=0
+    if(Opc.sangre)for(let i=this.restos.length-1;i>=0&&n<m.instanceMatrix.count;i--){
+      const d=this.restos[i]
+      if(t<d.t)continue
+      const a=Math.min(t,d.fin)-d.t,f=(1-Math.exp(-.68*a))/.68
+      o.position.copy(d.p).addScaledVector(d.v,f)
+      const suelo=clamp((t-d.fin+.023)*23,0,1)
+      o.position.y=Math.max(.006,d.p.y+d.v.y*f+9.81*(f-a)/.68)
+      const giro=d.giro+a*d.velocidad
+      o.rotation.set(giro*(1-suelo)+1.57*suelo,giro*.74,d.giro*(1-suelo))
+      o.scale.set(d.s*(1+.34*suelo),d.s*d.largo,d.s*(1-.56*suelo))
+      o.updateMatrix();m.setMatrixAt(n++,o.matrix)
+    }
+    m.count=n;m.visible=n>0
+    if(n)m.instanceMatrix.needsUpdate=true
   },
   limpiar(){
     this.gotas.length=this.piso.length=this.cortes.length=this.filos.length=0
     this.semilla=8721;this.borrar=true;this.anterior=0
+    this.pulsos.length=this.restos.length=0
+    if(this.chorros){this.chorros.visible=false;this.coagulos.visible=false;this.coagulos.count=0}
     if(this.im){this.im.count=0;this.im.visible=false}
   },
   marca(cuerpo,q,d,r,punta){
@@ -7104,13 +7515,19 @@ const Sangre={
   },
   // La resistencia del aire se integra de forma analítica. El tiempo de caída
   // es el mismo en cámara lenta, al avanzar fotograma a fotograma y en el duelo.
-  gota(p,v,s,demora,cola,manchar){
+  gota(p,v,s,demora,cola,manchar,fragmento=false){
     const t=Grab.now+.00001+demora,k=.68
     const altura=a=>p.y+(v.y+9.81/k)*(1-Math.exp(-k*a))/k-9.81*a/k
     let a=0,b=2.6
     for(let i=0;i<12;i++){const m=(a+b)*.5;if(altura(m)>.006)a=m;else b=m}
-    if(this.gotas.length>=6000)this.gotas.splice(0,512)
-    this.gotas.push({p,v,s,t,fin:t+b,cola,c:this.colores[this.azar()*this.colores.length|0]})
+    const d={p,v,s,t,fin:t+b,cola,c:this.colores[this.azar()*this.colores.length|0]}
+    if(fragmento){
+      this.restos.push({...d,giro:this.azar()*6,velocidad:7+this.azar()*13,largo:.84+this.azar()*1.4})
+      if(this.restos.length>192)this.restos.shift()
+    }else{
+      if(this.gotas.length>=6000)this.gotas.splice(0,512)
+      this.gotas.push(d)
+    }
     if(manchar){
       const f=(1-Math.exp(-k*b))/k
       const r=s*(4.2+this.azar()*4.8)
@@ -7128,18 +7545,34 @@ const Sangre={
     if(!Opc.sangre||!en.wound)return
     const caudal=en.body.bleed,muerto=en.st==='muerto'
     if(!muerto&&caudal<=.21)return
+    const herida=en.wound
+    // Muestrear el hueso al empezar cada pulso, para seguir al rival si retrocede.
+    if(herida.pulsos>0&&herida.siguiente<=Grab.now){
+      const matriz=en.cu.B[herida.b],p=herida.p.clone().applyMatrix4(matriz)
+      if(p.y>.26){
+        const v=herida.n.clone().transformDirection(matriz).multiplyScalar(.72+.36*herida.pulsos)
+        v.y+=.52+this.azar()*.47
+        this.pulso(p,v,.005+.0019*herida.pulsos,.115+this.azar()*.043)
+      }
+      herida.pulsos--;herida.siguiente=Grab.now+.42+this.azar()*.16
+    }
     en.proximaGota=(en.proximaGota||0)-dt
     if(en.proximaGota>0)return
-    en.proximaGota=(.56+this.azar()*.78)/clamp(caudal*3.8,1.1,11)
+    en.proximaGota=(.47+this.azar()*.64)/clamp(caudal*5.2,1.1,13)
     const p=en.wound.p.clone().applyMatrix4(en.cu.B[en.wound.b])
     if(p.y>.025)this.goteo(p)
     if(!muerto||p.y>.36||en.wound.charco)return
     en.wound.charco=true
     const semilla=this.azar()*53,orientacion=this.azar()*Math.PI
     for(let i=1;i<=13;i++){
-      const u=i/13,r=(.22+.12*clamp(caudal,0,2))*Math.sqrt(u)
+      const u=i/13,r=(.32+.18*clamp(caudal,0,2))*Math.sqrt(u)
       this.deposito({t:Grab.now+i*.12,x:p.x+.038*u,z:p.z+.056*u,r,
-        giro:orientacion,largo:1.23,seed:semilla,lista:false})
+        giro:orientacion,largo:1.36,seed:semilla,lista:false})
+      if(i>4){
+        const ang=orientacion+Math.floor((i-5)/3)*2.13,dist=r*.76
+        this.deposito({t:Grab.now+i*.12,x:p.x+Math.cos(ang)*dist,z:p.z+Math.sin(ang)*dist,
+          r:r*.235,giro:ang,largo:2.7,seed:semilla+i,lista:false})
+      }
     }
   },
   goteo(pos){
@@ -7167,6 +7600,26 @@ const Sangre={
       vel.y+=(azar()-.31)*(pesado?1.6:2.75)
       const s=(pesado?.004+azar()*.006:.0011+azar()**2*.0044)*(.76+.42*f)
       this.gota(pos,vel,s,azar()*.047,pesado?.011:.004,pesado||i%7===1)
+    }
+    if(!propia&&f>.32){
+      const fuerza=(f-.32)/.68
+      // Un chorro principal y, en los tajos profundos, una rama más fina.
+      const v=n.clone().multiplyScalar(1.26+1.2*fuerza).addScaledVector(a,punta?.32:1.76*f)
+      v.y+=.55+azar()*.64
+      this.pulso(pos,v,.006+.007*fuerza,.09+.068*f)
+      if(!punta&&f>.6){
+        const otro=v.clone().multiplyScalar(.72).addScaledVector(l,.72)
+        otro.y-=.84
+        this.pulso(pos,otro,.0075,.125)
+      }
+      // Los trozos más pesados se detienen y aplastan donde cae la gota.
+      const cantidad=Math.floor((punta?3:8)*fuerza)
+      for(let i=0;i<cantidad;i++){
+        const vel=n.clone().multiplyScalar(.4+azar()*.98).addScaledVector(a,.16+azar()*1.85)
+          .addScaledVector(l,(azar()-.5)*1.47)
+        vel.y+=azar()*2.34-.8
+        this.gota(pos,vel,.008+.009*azar(),.004*i,.002,true,true)
+      }
     }
     if(!propia){
       // Filamentos de calibre decreciente, con uno o dos pulsos secundarios.
@@ -7239,7 +7692,7 @@ const Sangre={
       if(edad<0||h.propia!==propia)continue
       const {q,d}=h
       uH.value[n].set(q.x,q.y,q.z,h.r)
-      const flujo=.012+Math.min(.42,h.r*7.6)*(1-Math.exp(-edad*1.05))
+      const flujo=.012+Math.min(.57,h.r*9.3)*(1-Math.exp(-edad*1.28))
       uHd.value[n++].set(d.x,d.y,d.z,h.punta?-flujo:flujo)
     }
     for(;n<14;n++)uH.value[n].w=uHd.value[n].w=0
@@ -7248,9 +7701,10 @@ const Sangre={
     const en=Game.en,pl=Game.pl,av=Game.av?.e
     const repe=Game.st==='repe'||(Game.st==='foto'&&Foto.deRepe)
     const t=repe?Grab.tiempo(Repe.f):Grab.now||0
+    Miembros.actualizar(t)
     this.suelo(t);this.anterior=t
     Mundo.uG.uRojo.value=Opc.sangre&&this.piso.length?1:0
-    this.vuelo(t)
+    this.vuelo(t);this.chorrosEn(t);this.fragmentosEn(t)
     if(!pl||!en)return
     this.cuerpo(en.cu,false,t)
     this.cuerpo(pl.cu,true,t)
@@ -7776,8 +8230,8 @@ class Apoyos {
   }
   eje(pl) {
     const hip = pl.pa[0], chest = pl.pa[1], e = pl.eye
-    hip.set(pl.x, Math.max(.14, e.y - .705), pl.zz)
-    chest.copy(e); chest.y -= .26
+    hip.set(pl.x, Math.max(.14, e.y - .705), pl.zz).addScaledVector(pl.right,pl.body.movilidad.carga*.033)
+    chest.copy(e); chest.y -= .26; chest.addScaledVector(pl.fwd,.045*pl.body.movilidad.tronco)
     return this
   }
   avanzar(pl, dt) {
@@ -7785,21 +8239,23 @@ class Apoyos {
     const p = pl.pa, v = Math.hypot(pl.vx || 0, pl.vz || 0)
     const duration = clamp(.265 - .04 * v, .155, .265)
     for (let i = 0; i < 2; i++) {
-      const f = this.pies[i], s = f.side
+      const f = this.pies[i], s = f.side,m=pl.body.movilidad
+      const dolor=i?m.piernaD:m.piernaI,apoyo=i?m.piernaI:m.piernaD
       const g = this.goal.set(pl.x, this.ankle, pl.zz).addScaledVector(pl.right, s * .17).addScaledVector(pl.fwd, -s * .155)
       if (!f.init) { f.p.copy(g); f.init = true; f.yaw = pl.yaw }
-      if (f.phase >= 1 && this.pies[1-i].phase >= .84 && (g.distanceTo(f.p) > .17 || Math.abs(pl.yaw - f.yaw) > .6)) {
+      if (f.phase >= 1 && this.pies[1-i].phase >= .84 && (g.distanceTo(f.p) > .17-.049*dolor || Math.abs(pl.yaw - f.yaw) > .6)) {
         f.from.copy(f.p); f.phase = 0; f.a = f.yaw
       }
       if (f.phase < 1) {
-        f.to.set(g.x + (pl.vx || 0) * .085, g.y, g.z + (pl.vz || 0) * .085)
-        f.phase = Math.min(1, f.phase + dt / duration)
+        const paso=.085-.063*dolor
+        f.to.set(g.x + (pl.vx || 0) * paso, g.y, g.z + (pl.vz || 0) * paso)
+        f.phase = Math.min(1, f.phase + dt / (duration*(1+.36*dolor-.21*apoyo)))
         f.p.lerpVectors(f.from, f.to, smooth(f.phase))
-        f.p.y += Math.sin(Math.PI * f.phase) * (.045 + .026 * v)
+        f.p.y += Math.sin(Math.PI * f.phase) * (.045 + .026 * v)*(1-.8*dolor)
         f.yaw = lerp(f.a, pl.yaw, smooth(f.phase))
       }
       const k = 10 + 3 * i
-      p[k].copy(p[0]).addScaledVector(pl.right, s * .113); p[k].y -= .03
+      p[k].copy(p[0]).addScaledVector(pl.right, s * .113); p[k].y -= .03+.052*dolor
       p[k+2].copy(f.p)
       // La rodilla cede al bajar la cadera. El pie de apoyo no persigue al torso.
       elbow(p[k], this.goal.copy(f.p), this.thigh, this.shin, this.pole.copy(pl.fwd).addScaledVector(pl.right, s * .32), p[k+1])
@@ -7930,37 +8386,51 @@ class Player {
   temblor(k) { if (Opc.estable) k *= .15; this.kv.add(_b.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(k)); }
   aim(k, out) { const e = this.eye; return k === 'head' ? out.copy(e) : k === 'neck' ? out.set(e.x, e.y - .14, e.z) : k === 'leg' ? out.set(this.x, .55, this.zz) : out.set(e.x, e.y - .4, e.z); }
   world(l, out, dir) { out.set(0, l.y, 0).addScaledVector(this.right, l.x).addScaledVector(this.fwd, l.z); return dir ? out : out.add(this.eye); }
-  targets() { this.world(input.h, this.Ht); if (this.Ht.y < .08) this.Ht.y = .08; this.world(input.d, _c, true); this.Tt.copy(this.Ht).addScaledVector(_c, this.blade.L); }
+  targets() {
+    const m=this.body.movilidad,k=this.body.esfuerzo(input.half||this.blade.w.two||input.two)
+    this.world(input.h,this.Ht)
+    this.Ht.addScaledVector(this.fwd,-input.h.z*k*.24)
+    this.Ht.y=Math.max(.08,this.Ht.y-k*(.15+.23*Math.max(0,input.h.y+.36)))
+    this.world(input.d,_c,true)
+    if(k>0||m.aturdido>0){
+      _c.y-=(.29*k+.11*m.aturdido)*(.25+.75*(1-Math.abs(_c.y)))
+      _c.normalize()
+    }
+    this.Tt.copy(this.Ht).addScaledVector(_c,this.blade.L)
+  }
   update(dt, foe) {
-    this.t += dt; const B = this.body; if (this.alive) B.tick(dt); const legs = Math.min(B.frac('piernaD'), B.frac('piernaI'));
+    if(this.body.z.brazoI<=0)input.half=input.two=false
+    this.t += dt; const B = this.body; if (this.alive) B.tick(dt); const m=B.movilidad,legs = Math.min(B.frac('piernaD'), B.frac('piernaI'));
     if (this.alive && (B.vit <= 0 || B.z.cabeza <= 0 || B.z.cuello <= 0)) { this.alive = false; this.blade.vh.y -= 1; Snd.grunt(.7); }
-    const want = Math.atan2(foe.p[1].x - this.x, foe.p[1].z - this.zz); let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.alive) this.yaw += da * Math.min(1, dt * 5); this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    const want = Math.atan2(foe.p[1].x - this.x, foe.p[1].z - this.zz); let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.alive) this.yaw += da * Math.min(1, dt * 5*(1-.4*m.aturdido-.18*m.tronco)); this.fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.right.set(-Math.cos(this.yaw), 0, Math.sin(this.yaw));
     if (this.alive) {
-      const sp = 1.75 * (.4 + .6 * legs) * (.7 + .3 * this.breath / 100), mz = clamp(input.mvz + input.adv, -1, 1), dist = Math.hypot(foe.p[1].x - this.x, foe.p[1].z - this.zz); this.lunge = damp(this.lunge, clamp((input.swing - 1.3) / 2.2, 0, 1) + input.th * .6, 9, dt); const reach = this.blade.L + .30, ln = dist > reach && dist < reach + 1.0 ? this.lunge * 1.9 : 0;
-      this.vx = damp(this.vx || 0, (this.right.x * input.mvx + this.fwd.x * (mz + ln)) * sp, 10, dt); this.vz = damp(this.vz || 0, (this.right.z * input.mvx + this.fwd.z * (mz + ln)) * sp, 10, dt); this.x += this.vx * dt; this.zz += this.vz * dt; const r = Math.hypot(this.x, this.zz), mr = RING - .3; if (r > mr) { this.x *= mr / r; this.zz *= mr / r; }
+      const sp = 1.75 * (.4 + .6 * legs) * (.7 + .3 * this.breath / 100)*(1-.22*m.tronco), mz = clamp(input.mvz + input.adv, -1, 1), dist = Math.hypot(foe.p[1].x - this.x, foe.p[1].z - this.zz); this.lunge = damp(this.lunge, clamp((input.swing - 1.3) / 2.2, 0, 1) + input.th * .6, 9, dt); const reach = this.blade.L + .30, ln = dist > reach && dist < reach + 1.0 ? this.lunge * 1.9*(1-.6*m.piernaD-.23*m.tronco) : 0;
+      const lateral=input.mvx*(1-.44*(input.mvx>0?m.piernaI:m.piernaD))
+      this.vx = damp(this.vx || 0, (this.right.x * lateral + this.fwd.x * (mz + ln)) * sp, 10, dt); this.vz = damp(this.vz || 0, (this.right.z * lateral + this.fwd.z * (mz + ln)) * sp, 10, dt); this.x += this.vx * dt; this.zz += this.vz * dt; const r = Math.hypot(this.x, this.zz), mr = RING - .3; if (r > mr) { this.x *= mr / r; this.zz *= mr / r; }
       if (dist < .7) { this.x -= this.fwd.x * (.7 - dist); this.zz -= this.fwd.z * (.7 - dist); }
-      const ts = this.blade.vt.length(); this.breath = clamp(this.breath + (ts > 6 ? -(ts - 5) * 3.3 : 14) * dt, 0, 100); this.peso = clamp((this.peso ?? 1) + (ts > 5 ? -2.4 : 3.2) * dt, 0, 1); // un tajo necesita preparación: agitar sin parar deja el golpe sin cuerpo detrás
+      const ts = this.blade.vt.length(); this.breath = clamp(this.breath + (ts > 6 ? -(ts - 5) * 3.3*(1+.48*m.tronco) : 14*(1-.68*m.tronco)) * dt, 0, 100); this.peso = clamp((this.peso ?? 1) + (ts > 5 ? -2.4 : 3.2*(1-.45*m.brazoD-.29*m.tronco)) * dt, 0, 1); // un tajo necesita preparación: agitar sin parar deja el golpe sin cuerpo detrás
     } else this.fall = Math.min(1, this.fall + dt * 1.15);
-    const vv = Math.hypot(this.vx || 0, this.vz || 0); this.sd = (this.sd || 0) + vv * dt; if (this.alive && this.sd > .62) { this.sd = 0; this.pie = !this.pie; const o = this.pie ? .12 : -.12; Mundo.pisar(this.x + this.right.x * o, this.zz + this.right.z * o, Math.PI - this.yaw + Math.PI, .8); Snd.paso(this.eye, vv, true); }
+    const zancada=.62-.18*(this.pie?m.piernaI:m.piernaD),vv = Math.hypot(this.vx || 0, this.vz || 0); this.sd = (this.sd || 0) + vv * dt; if (this.alive && this.sd > zancada) { this.sd = 0; this.pie = !this.pie; const o = this.pie ? .12 : -.12; Mundo.pisar(this.x + this.right.x * o, this.zz + this.right.z * o, Math.PI - this.yaw + Math.PI, .8); Snd.paso(this.eye, vv, true); }
     // golpe de cámara (resorte)
     this.kv.addScaledVector(this.kick, -170 * dt).multiplyScalar(Math.exp(-11 * dt)); this.kick.addScaledVector(this.kv, dt);
-    const es = Opc.estable ? .15 : 1, mv = vv, bob = Math.sin(this.sd / .62 * Math.PI) * .020 * Math.min(1, mv) * es, dz = B.shock * .0011 * es, f = smooth(this.fall), ey = lerp(1.64 - input.duck * .42 - (1 - legs) * .1 + bob + Math.sin(this.t * 1.7) * .004, .2, f * f);
-    this.eye.set(this.x, ey, this.zz).addScaledVector(this.right, input.lean * .3 + f * .3).addScaledVector(this.fwd, -.02);
+    const es = Opc.estable ? .15 : 1, mv = vv, bob = Math.sin(this.sd / zancada * Math.PI) * .020 * Math.min(1, mv) * es, dz = B.shock * .0011 * es, f = smooth(this.fall), ey = lerp(1.64 - input.duck * .42 - (1 - legs) * .1 - m.vientre*.075 - m.pecho*.035 + bob + Math.sin(this.t * 1.7) * .004, .2, f * f);
+    this.eye.set(this.x, ey, this.zz).addScaledVector(this.right, input.lean * .3*(1-.45*m.tronco) + f * .3 + m.carga*.055).addScaledVector(this.fwd, -.02);
     const look = Math.atan2(foe.p[2].y - .22 - ey, Math.max(.8, Math.hypot(foe.p[1].x - this.eye.x, foe.p[1].z - this.eye.z))); this.pitch = damp(this.pitch, clamp(look, -.75, .3), 5, dt);
-    camera.position.copy(this.eye); camera.rotation.set(lerp(this.pitch, .15, f) + this.kick.x * es + Math.sin(this.t * 1.1) * dz, this.yaw + Math.PI + this.kick.y * es + Math.sin(this.t * .8) * dz * 1.4, -input.lean * .09 * es + this.kick.z * es + (this.pie ? 1 : -1) * Math.sin(this.sd / .62 * Math.PI) * .004 * Math.min(1, mv) * es + Math.sin(this.t * .7) * dz * 2 - f * 1.25);
+    camera.position.copy(this.eye); camera.rotation.set(lerp(this.pitch, .15, f) + this.kick.x * es + Math.sin(this.t * 1.1) * dz, this.yaw + Math.PI + this.kick.y * es + Math.sin(this.t * .8) * dz * 1.4, -input.lean * .09 * es + this.kick.z * es + (this.pie ? 1 : -1) * Math.sin(this.sd / zancada * Math.PI) * .004 * Math.min(1, mv) * es + Math.sin(this.t * .7) * dz * 2 - f * 1.25);
     this.apoyos.avanzar(this, dt); this.H0.copy(this.Ht); this.T0.copy(this.Tt); this.targets(); this.idt = 1 / Math.max(dt, .002);
   }
   step(dt, a) {
     const b = this.blade; if (!this.alive) { b.vh.y -= 9.8 * dt; b.vt.y -= 9.8 * dt; b.integrate(dt); for (const [q, u] of [[b.h, b.vh], [b.t, b.vt]]) if (q.y < .03) { q.y = .03; u.multiplyScalar(.6); u.y = 0; } return; }
-    const s = (.45 + .55 * this.body.frac('brazoD')) * (.3 + .7 * Math.min(1, this.breath / 40)) * (1 - this.body.shock * .003), grip = input.half ? 1.7 : b.w.two || input.two ? 1.25 : 1, kh = 950 * s, kt = b.w.quick * b.w.quick * s * grip, ch = 2 * Math.sqrt(kh) * .9, ct = 2 * Math.sqrt(kt) * .82, iv = this.idt;
-    for (const c of ['x', 'y', 'z']) { b.vh[c] += ((lerp(this.H0[c], this.Ht[c], a) - b.h[c]) * kh + ((this.Ht[c] - this.H0[c]) * iv - b.vh[c]) * ch) * dt; b.vt[c] += ((lerp(this.T0[c], this.Tt[c], a) - b.t[c]) * kt + ((this.Tt[c] - this.T0[c]) * iv * .95 - b.vt[c]) * ct) * dt; }
+    const m=this.body.movilidad,dos=b.w.two||input.half||input.two,control=1-.41*this.body.esfuerzo(dos)-.17*m.aturdido
+    const s = (.45 + .55 * this.body.frac('brazoD')) * (.3 + .7 * Math.min(1, this.breath / 40)) * (1 - this.body.shock * .003), grip = dos?(input.half?1.7:1.25)*(1-.55*m.brazoI):1, kh = 950 * s, kt = b.w.quick * b.w.quick * s * grip, ch = 2 * Math.sqrt(kh) * .9, ct = 2 * Math.sqrt(kt) * .82, iv = this.idt;
+    for (const c of ['x', 'y', 'z']) { b.vh[c] += ((lerp(this.H0[c], this.Ht[c], a) - b.h[c]) * kh + ((this.Ht[c] - this.H0[c]) * iv * control - b.vh[c]) * ch) * dt; b.vt[c] += ((lerp(this.T0[c], this.Tt[c], a) - b.t[c]) * kt + ((this.Tt[c] - this.T0[c]) * iv * .95 * control - b.vt[c]) * ct) * dt; }
     b.integrate(dt); if (b.t.y < .02) { b.t.y = .02; b.vt.y = Math.abs(b.vt.y) * .1; }
   }
   draw(dt) {
-    const b = this.blade; b.orient(dt, V().copy(this.fwd).addScaledVector(this.right, .8)); b.draw(); const d = b.dir(this._d || (this._d = V())), C = this.cu, r = C.rest, p = this.pa, l1 = r[4].distanceTo(r[5]), l2 = r[5].distanceTo(r[6]); const show = this.alive && (input.half || b.w.two || input.two); this.sw = damp(this.sw || 0, show ? 1 : 0, 12, dt);
+    const b = this.blade; b.orient(dt, V().copy(this.fwd).addScaledVector(this.right, .8)); b.draw(); const d = b.dir(this._d || (this._d = V())), C = this.cu, r = C.rest, p = this.pa, l1 = r[4].distanceTo(r[5]), l2 = r[5].distanceTo(r[6]); const show = this.alive && this.body.z.brazoI>0 && (input.half || b.w.two || input.two); this.sw = damp(this.sw || 0, show ? 1 : 0, 12, dt);
     const apoyo=b.apoyoIzquierdo()
-    this.gripS = damp(this.gripS ?? apoyo, input.half ? b.L * .5 : apoyo, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + Math.sin(this.t * 1.7) * .008; if (this.st_ !== undefined) lib.y -= 0; const HL = p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
-    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275; const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, .55 * s), E); }
+    this.gripS = damp(this.gripS ?? apoyo, input.half ? b.L * .5 : apoyo, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + .21*this.body.movilidad.brazoI + Math.sin(this.t * 1.7) * .008; if (this.st_ !== undefined) lib.y -= 0; const HL = p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
+    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275+.055*(s>0?this.body.movilidad.brazoD:this.body.movilidad.brazoI); const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, .55 * s), E); }
     p[2].copy(this.eye); p[2].y -= .14; p[3].copy(this.eye)
     const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
     this.apoyos.pies.forEach((foot,i)=>Mundo.apoyo(2+i,foot.p,foot.yaw+(i?-.5:.12),this.apoyos.ankle))
@@ -8020,6 +8490,7 @@ const Combat = {
   mine(pl, en, dt) { // mi hoja contra su cuerpo
     const A = pl.blade; if (!pl.alive) return; const gy = pl.blade.h;
     for (let i = 0; i < BONES.length; i++) {
+      if(en.body.perdidas&&((i===6&&en.body.perdidas&2)||(i===8&&en.body.perdidas&1)||(i===10&&en.body.perdidas&8)||(i===12&&en.body.perdidas&4)))continue
       if (en.pass[i] > this.time) continue; const bn = BONES[i]; en.seg(i, this.pa, this.pb); if (this.pa.distanceToSquared(gy) > 4.4) continue; closest(A.h, A.t, this.pa, this.pb); const R = bn.r + .012; if (CL.d >= R) { en.touch[i] = 0; continue; } const s = CL.s; if (s < .12) continue;
       A.vel(s, this.va); const va = en.v[bn.a], vb = en.v[bn.b], q = lerp(bn.u, bn.w, CL.t); this.vb.copy(va).lerp(vb, clamp(q, 0, 1)); const rel = this.d.subVectors(this.va, this.vb), sp = rel.length(), dir = A.dir(_g), al = rel.dot(dir); let thr = s > .82 && al > 0 ? smooth((al / (sp || 1) - .5) / .3) : 0; const n = _h.copy(CL.n); if (s > .9 && al > 1.3 && (input.th > .1 || input.half)) thr = Math.max(thr, .8); if (thr > .5 && n.dot(dir) > 0) n.copy(dir).negate();
       const vn = rel.dot(n); let soft = false;
@@ -8040,28 +8511,38 @@ const Combat = {
   land(pl, en, i, zone, sp, s, ed, thr, rel) {
     if (en.st === 'rendido' || Game.st === 'intro') return false; const dead = en.st === 'muerto', leido = this.leer(pl, en, sp, thr, dead), r = en.body.hit(zone, pl.blade.w, sp, s, ed, thr, input.half, dead ? .2 : (1 - .72 * leido) * (1 - .3 * en.skill) * (.55 + .45 * Math.min(1, pl.breath / 35)) * (1 - (1 - thr) * .72 * (1 - smooth(Math.min(1, (pl.peso ?? 1) / .55))))), pt = CL.b.clone().addScaledVector(CL.n, BONES[i].r * .96), metal = r.mat.metal;
     const mt = armorAt(en.body.gear, zone); if (mt === 'placa') { Snd.placa(sp * .9, pt); FX.spark(pt, Math.min(14, sp * 1.2 | 0)); } else if (mt === 'malla') { Snd.malla(sp, pt); FX.spark(pt, Math.min(5, sp * .4 | 0)); } else if (mt === 'acolchado' || mt === 'paño') Snd.tela(sp, pt); if (r.tot > 3) Snd.meat(sp, r.C + r.P > 8, pt); Haptic(r.tot * 2, .8); en.dolor = Math.min(1, en.dolor + r.tot * .035); if (r.tot > 6) en.boca = 1; const wet = r.C + r.P;
-    if (wet > 5) { Sangre.impacto(pt,rel,CL.n,wet,r.kind==='punta'); en.scar(i, pt, r.kind === 'punta' ? UP : pl.blade.dir(V()), r.kind, wet); Sangre.filo(pl.blade,Math.min(.96,.16+wet*.016),true); }
+    if (wet > 5) { Sangre.impacto(pt,rel,CL.n,wet,r.kind==='punta'); en.scar(i, pt, r.kind === 'punta' ? UP : pl.blade.dir(V()), r.kind, wet, CL.n); Sangre.filo(pl.blade,Math.min(.96,.16+wet*.016),true); }
     if (dead) return wet > 8; if (r.tot > 1) { Game.stats.hits++; Game.stats.best = Math.max(Game.stats.best, r.tot); }
     const zn = ZONES[zone].name; let m; if (r.tot < 4) m = (pl.peso ?? 1) < .22 && thr < .5 ? 'Sin envión: prepará el tajo' : leido > .45 ? 'Lo vio venir: cambiá el tajo' : metal ? 'El acero aguantó' : ed < .5 && !thr ? 'De plano, sin daño' : 'Apenas lo rozaste'; else if (r.kind === 'punta') m = (r.P > 22 ? 'Estocada honda en ' : 'Punta en ') + zn; else if (r.kind === 'filo') m = (r.C > 26 ? 'Tajo limpio en ' : 'Corte en ') + zn; else m = (r.B > 22 ? 'Golpazo en ' : 'Golpe en ') + zn; say(m, 1.5, r.tot > 20); Game.golpe(r, zone, sp);
     for (const k of [BONES[i].a, BONES[i].b]) en.weak[k] = Math.min(1, en.weak[k] + r.tot * .03); if (zone === 'brazoD') en.weak[9] = en.weak[16] = Math.min(1, r.tot * .05);
     if (r.tot > 9) { Snd.grunt((en.spec.voz || 1) * rand(1.05, 1.25), en.p[3]); if (['guardia', 'arma', 'recobra', 'para'].includes(en.st) || (en.st === 'golpe' && r.tot > 24)) if (this.time > (en.poise || 0) && Math.random() < (.35 + r.tot * .025) * (1 - en.skill * .55)) { en.set('tocado'); en.poise = this.time + .5 + en.skill * 1.6; en.next = Math.min(en.next, lerp(1.6, .25, en.skill)); } Game.stop = clamp(r.tot * .0016, .02, .075); Snd.cheer(clamp(r.tot / 60, .2, 1)); Mundo.vitorea(clamp(r.tot / 45, .2, 1), 0); }
+    Miembros.resolver(en,zone,r,rel,i===6||i===8||i===10||i===12)
     return wet > 13;
   },
   theirs(pl, en) { // su hoja contra mí
     const B = en.blade, e = pl.eye, tgt = [['cabeza', e, _d.set(e.x, e.y - .02, e.z), .125], ['cuello', _e.set(e.x, e.y - .12, e.z), _e, .07]];
-    const test = (zone, a, b, R) => {
+    const test = (zone, a, b, R, distal=false) => {
       closest(B.h, B.t, a, b); if (CL.d >= R || CL.s < .2) return false; const s = CL.s; B.vel(s, this.va); const sp = this.va.length(), n = this.J.copy(CL.n), vn = this.va.dot(n);
       if (en.st === 'golpe' && !en.struck && sp > 2.4) {
         en.struck = true; const dir = B.dir(_g), al = this.va.dot(dir), thr = s > .8 && al > 0 && en.A.thrust ? smooth((al / sp - .45) / .3) : 0, pp = _f.copy(this.va).addScaledVector(dir, -al), ed = pp.lengthSq() > .01 ? Math.abs(pp.normalize().dot(B.edge)) : 1; const r = pl.body.hit(zone, B.w, Math.min(15, sp) * (1 + thr), s, Math.max(.4, ed), thr, false, .42 + en.skill * .16);
         const side = _a.copy(this.va).normalize().dot(pl.right), dn = -this.va.y / sp; pl.kv.add(_b.set(-dn * 1.6 - .5, -side * 2.6, side * 2.2).multiplyScalar(clamp(.35 + r.tot * .035, .35, 1.7))); if (r.mat.metal) { if (armorAt(pl.gear,zone)==='malla') Snd.malla(sp); else Snd.placa(sp); } if (r.tot > 3) Snd.meat(sp, r.C + r.P > 8); if (r.tot > 8) Snd.grunt(1); Haptic(200, 1); Post.golpe = Math.max(Post.golpe, clamp(r.tot * .03, .15, .8)); if (r.C+r.P>6 && zone.startsWith('brazo')) pl.cu.herida(HI[zone === 'brazoD' ? 'twR' : 'twL'], CL.b.clone(), UP, .03); Hud.hurt(r.tot, side); Snd.cheer(.45); Mundo.vitorea(.6, 1); if (r.C + r.P > 6) { Sangre.impacto(CL.b,this.va,n,r.C+r.P,r.kind==='punta',true); Sangre.filo(en.blade,.38,false); } Game.lastHurt = { zone, by: en.spec, kind: r.kind }; Game.stats.taken++;
+        Miembros.resolver(pl,zone,r,this.va,distal)
         say(r.tot < 3 ? 'Tu armadura aguantó' : 'Te dio en ' + ZONES[zone].name, 1.4);
       }
       if (vn < 0) { const j = -1.1 * vn / B.inv(s); B.impulse(s, _a.copy(n).multiplyScalar(j)); } B.shift(s, _a.copy(n).multiplyScalar((R - CL.d) * .5)); return true;
     };
     for (const [z, a, b, R] of tgt) if (test(z, a, b, R)) return;
     const hip = pl.pa[0], ch = pl.pa[1], mid = hip.clone().lerp(ch, .42); if (test('pecho', mid, ch, .19) || test('vientre', hip, mid, .18)) return;
-    const sh = V().copy(e).addScaledVector(pl.right, .2); sh.y -= .27; if (test('brazoD', sh, pl.blade.h, .05)) return; if (input.half || pl.blade.w.two || input.two) { const sl = V().copy(e).addScaledVector(pl.right, -.2); sl.y -= .27; if (test('brazoI', sl, pl.blade.point(input.half ? .5 : pl.blade.apoyoIzquierdo()/pl.blade.L, V()), .05)) return; }
-    for (const s of [-1, 1]) { const u = V(pl.x, .85, pl.zz).addScaledVector(pl.right, s * .11); if (test(s > 0 ? 'piernaD' : 'piernaI', u, V(u.x, .1, u.z), .08)) return; }
+    // Una cápsula por segmento de la pose. Una extremidad perdida deja de
+    // interceptar la espada. El remanente proximal sí sigue recibiendo golpes.
+    for(const [zona,a,b,c,r,bit] of [
+      ['brazoD',7,8,9,.052,2],['brazoI',4,5,6,.052,1],
+      ['piernaD',13,14,15,.082,8],['piernaI',10,11,12,.082,4]
+    ]){
+      const p=pl.pa
+      if(test(zona,p[a],p[b],r))return
+      if(!(pl.body.perdidas&bit)&&test(zona,p[b],p[c],r*.86,true))return
+    }
   }
 };
 
@@ -8103,6 +8584,7 @@ const Game = {
   clean() {
     for(const boot of Mundo.uG.uBoot.value) boot.y=9
     for(const co of Mundo.uG.uCo.value) co.y=9
+    Miembros.limpiar()
     if (this.pl) this.pl.dispose(); if (this.en) this.en.dispose(); this.pl = this.en = null; if (this.av) { this.av.dispose(); this.av = null; } FX.clear(); Mundo.limpiar(); Post.golpe = 0; Post.foco = 0; Hud.sat = 1; $('#pain').style.opacity = 0; $('#say').style.opacity = 0; $('#obj').hidden = true; Hud.visor(null); },
   menu(q) { this.lec=null;input.paso=false;Cam.stop();this.clean(); this.st = 'menu'; this.t = 0; document.body.classList.remove('foto'); const s = store.get(); this.run = s.run && s.run.i > 0 && s.run.i < RIVALS.length ? s.run : START(); Mundo.ambiente('ocaso'); Mundo.hypeA = Mundo.hypeB = 0; this.en = new Enemy(RIVALS[6]); this.en.zz = 0; this.en.colocar(); this.en.set('guardia'); Snd.reposo(); $('#resume').hidden = !(this.run.i > 0); if (this.run.i > 0) $('#resume span').textContent = `Seguís en el rival ${this.run.i + 1} de ${RIVALS.length}, ${RIVALS[this.run.i].name}. `; const r = s.rec; $('#records').textContent = r.torneo || r.olas ? `Mejor torneo ${r.torneo.toLocaleString('es-AR')} puntos. Hasta caer, ${r.olas} ${r.olas === 1 ? 'rival' : 'rivales'}.` : ''; this.show('menu'); },
   elegir(modo) { this.modo = modo;

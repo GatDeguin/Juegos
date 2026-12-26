@@ -17,56 +17,58 @@ class Enemy {
   ldir(out, x, y, z) { const s = Math.sin(this.yaw), c = Math.cos(this.yaw); return out.set(-c * x + s * z, y, s * x + c * z); }
 
   think(dt, pl) {
-    this.t += dt; this.stT += dt; const B = this.body, dx = pl.x - this.x, dz = pl.zz - this.zz, dist = Math.hypot(dx, dz) || 1e-3, want = Math.atan2(dx, dz), G = this.ge; B.tick(dt); this.dolor = Math.max(0, this.dolor - dt * .8); this.boca = Math.max(0, this.boca - dt * 2.4); this.air = Math.min(100, this.air + dt * (this.st === 'guardia' ? 11 : 4));
+    this.t += dt; this.stT += dt; const B = this.body, dx = pl.x - this.x, dz = pl.zz - this.zz, dist = Math.hypot(dx, dz) || 1e-3, want = Math.atan2(dx, dz), G = this.ge; B.tick(dt); const m=B.movilidad,esfuerzo=B.esfuerzo(this.blade.w.two); this.dolor = Math.max(0, this.dolor - dt * .8); this.boca = Math.max(0, this.boca - dt * 2.4); this.air = Math.min(100, this.air + dt * (this.st === 'guardia' ? 11 : 4)*(1-.62*m.tronco));
     const sk = this.skill, L = this.blade.L, legs = Math.min(B.frac('piernaD'), B.frac('piernaI')), arm = B.frac('brazoD'), tired = clamp(1 - this.air / 55, 0, 1), miedo = clamp((G.ne + .4) * (1 - B.vit / 100) - .25, 0, 1); this.tired = tired; this.miedo = miedo;
     Sangre.sangrar(this,dt)
     if (this.st !== 'muerto' && (B.vit <= 0 || B.z.cabeza <= 0 || B.z.cuello <= 0)) { this.set('muerto'); this.toneT = 0; this.tone = .12; this.drop(); this.boca = 1; return; }
     if (this.st === 'muerto') { this.toneT = 0; this.tone = Math.max(0, this.tone - dt * .5); return; }
     if (this.armed && arm <= 0) this.drop();
     if (B.shock > 78 && this.st !== 'suelo' && this.st !== 'alza') { this.set('suelo'); this.toneT = .02; this.tone = .1; Snd.grunt(.8, this.p[3]); this.boca = 1; }
-    if (this.st === 'suelo') { if (this.stT > .3) { this.x = damp(this.x, this.p[0].x, 6, dt); this.zz = damp(this.zz, this.p[0].z, 6, dt); } if (!this.armed && this.stT > 1) { this.set('rendido'); this.toneT = .75; this.plant(); } else if (this.stT > 1.5 && B.shock < 45) { this.set('alza'); this.toneT = 1; this.plant(); } }
+    if (this.st === 'suelo') { if (this.stT > .3) { this.x = damp(this.x, this.p[0].x, 6, dt); this.zz = damp(this.zz, this.p[0].z, 6, dt); } if (!this.armed && this.stT > 1) { this.set('rendido'); this.toneT = .75; this.plant(); } else if (this.stT > 1.5+.6*(1-legs)+.4*m.tronco && B.shock < 45) { this.set('alza'); this.toneT = 1; this.plant(); } }
     if (this.st === 'alza') { this.crouch = Math.max(0, .45 - this.stT * .5); if (this.stT > .95) this.set('guardia'); }
     if (!this.armed && this.st !== 'suelo' && this.st !== 'rendido') this.set('rendido');
-    let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.st !== 'suelo') this.yaw += clamp(da, -3.2 * dt, 3.2 * dt);
+    let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.st !== 'suelo') this.yaw += clamp(da, -3.2 * dt, 3.2 * dt)*(1-.46*m.aturdido-.24*m.tronco);
     const ex = this.p[0].x - this.x, ez = this.p[0].z - this.zz; if (this.st !== 'suelo') { this.x += ex * Math.min(1, 3 * dt); this.zz += ez * Math.min(1, 3 * dt); }
-    const speed = (1.15 + sk * .7) * (.35 + .65 * legs) * (1 - tired * .25); const goal = L + .72 + miedo * .35 - (G.ag - 1) * .15; let go = 0, st = 0;
+    const speed = (1.15 + sk * .7) * (.35 + .65 * legs) * (1 - tired * .25)*(1-.22*m.tronco); const goal = L + .72 + miedo * .35 - (G.ag - 1) * .15; let go = 0, st = 0;
     const thr = this.threat(pl); if (this.st !== 'guardia' && pl.alive) this.next -= dt * sk;
     const libre = this.st === 'guardia' || (this.st === 'recobra' && this.stT >= (this.apertura||0)) || (this.st === 'arma' && this.stT < this.wT * .5);
     // con el patrón aprendido se anticipa: reacciona al arranque del tajo y no a su llegada
-    const bv = pl.blade.vt, vv = bv.length(); if (vv < 1.6) this.leido = false; else if (libre && !this.leido && this.ult && vv > 2.4 && _a.copy(this.p[1]).sub(pl.blade.t).dot(bv) > 0) { this.leido = true; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[this.ult.k] / s; if (s > 3 && Math.random() < clamp((lee - .42) * 2.2, 0, 1) * (.25 + .7 * sk) * (1 - tired * .4)) { this.parryAs = this.ult; this.react = undefined; this.set('para'); } }
+    const bv = pl.blade.vt, vv = bv.length(); if (vv < 1.6) this.leido = false; else if (libre && !this.leido && this.ult && vv > 2.4 && _a.copy(this.p[1]).sub(pl.blade.t).dot(bv) > 0) { this.leido = true; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[this.ult.k] / s; if (s > 3 && Math.random() < clamp((lee - .42) * 2.2, 0, 1) * (.25 + .7 * sk) * (1 - tired * .4)) { this.parryAs = this.ult; this.react = undefined; if(m.aturdido>.2||esfuerzo>.35){this.react=m.aturdido*.17+esfuerzo*.12;this.rolled=true}else this.set('para'); } }
     if (libre && this.st !== 'para') {
         if (thr && !this.rolled) { this.rolled = true; this.ult = thr; this.mem[thr.k] = Math.min(6, this.mem[thr.k] + .8 + sk); for (const k in this.mem) this.mem[k] *= .93; const s = this.mem.alto + this.mem.izq + this.mem.der + this.mem.bajo, lee = this.mem[thr.k] / s; // si repetís el mismo tajo, lo aprende
-          if (Math.random() < lerp(.08, .74, sk) * (.6 + .5 * G.gu) * (.28 + lee * lee * (1.1 + sk * 1.5)) * (B.shock > 45 ? .5 : 1) * (1 - tired * .4) * (this.st === 'guardia' ? 1 : lee * sk)) { this.react = lerp(.3, .13, sk) * (1.25 - lee * .8); this.parryAs = thr; } }
+          if (Math.random() < lerp(.08, .74, sk) * (.6 + .5 * G.gu) * (.28 + lee * lee * (1.1 + sk * 1.5)) * (B.shock > 45 ? .5 : 1) * (1 - tired * .4) * (this.st === 'guardia' ? 1 : lee * sk)) { this.react = lerp(.3, .13, sk) * (1.25 - lee * .8)+m.aturdido*.19+esfuerzo*.105; this.parryAs = thr; } }
         if (this.react !== undefined && (this.react -= dt) <= 0) { this.react = undefined; this.set('para'); }
     } else this.react = undefined;
     switch (this.st) {
       case 'saluda': { const k = this.stT, e = 1 - Math.exp(-7 * dt), up = k > .35 && k < 1.35; this.hand.lerp(_a.set(up ? .07 : .22, up ? 1.40 : 1.05, up ? .24 : .34), e); this.bdir.lerp(_a.set(up ? 0 : .25, up ? 1 : -.35, up ? .03 : .7).normalize(), e).normalize(); if (k > 1.9) this.set('guardia'); break; }
       case 'guardia': {
-        go = clamp((dist - goal) * 2.2, -1, 1); st = this.side * (.25 + sk * .3); if (Math.random() < dt * .35) this.side *= -1; this.guard(dt); this.next -= dt * (pl.alive ? G.ag : 0);
+        go = clamp((dist - goal) * 2.2, -1, 1); st = this.side * (.25 + sk * .3); if (Math.random() < dt * .35) this.side *= -1; this.guard(dt); this.next -= dt * (pl.alive ? G.ag : 0)*(1-.38*m.aturdido-.24*esfuerzo);
         if (this.next <= 0 && dist < goal + .5 && B.shock < 42 + sk * 30) this.attack(pl); break; }
       case 'arma': { const k = this.wT; go = clamp((dist - (L + .42)) * 3, -1, 1.25) * (this.stT > k * .35 ? 1 : .2); const e = smooth(this.stT / (k * .75)); this.mix(this.hand0, this.A.wind[0], this.dir0, this.A.wind[1], e); this.twT = this.A.tw[0];
         if (this.finta && this.stT > k * .72) { this.finta = false; const o = this.aName; let n; do n = pick(['alto', 'derecha', 'reves']); while (n === o); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aName = n; this.A = ATK[n]; this.wT = k * .62; this.stT = 0; break; }
-        if (this.stT > k) { this.set('golpe'); this.startStrike(pl); this.boca = 1; this.air -= 13; Snd.grunt(this.spec.voz || 1, this.p[3]); } break; }
-      case 'golpe': { go = clamp((dist - (L + .3)) * 4, 0, 1.2); this.strike(pl); if (this.stT > this.sT * 1.25) { this.set('recobra'); this.next = lerp(2.3, .75, sk) * rand(.6, 1.4); this.combo = Math.random() < G.co * (1 - tired) && B.shock < 30; } break; }
-      case 'recobra': { const abierta=this.stT<(this.apertura||0); go = abierta?-.18:-.55; this.guard(dt, abierta?1.7:4.5); if (this.combo && this.stT > .13) { this.combo = false; const r = this.aName === 'reves' ? 'derecha' : 'reves'; this.attack(pl, r); this.wT *= .55; go = .5; break; } if (this.stT > lerp(.75, .38, sk) + tired * .3) { this.set('guardia'); if (Math.random() < sk * .5) this.next = .12; } break; }
+        if (this.stT > k) { this.set('golpe'); this.startStrike(pl); this.boca = 1; this.air -= 13+7*m.tronco+5*esfuerzo; Snd.grunt(this.spec.voz || 1, this.p[3]); } break; }
+      case 'golpe': { go = clamp((dist - (L + .3)) * 4, 0, 1.2); this.strike(pl); if (this.stT > this.sT * 1.25) { this.set('recobra'); this.next = lerp(2.3, .75, sk) * rand(.6, 1.4); this.combo = Math.random() < G.co * (1 - tired)*(1-.84*esfuerzo) && B.shock < 30; } break; }
+      case 'recobra': { const abierta=this.stT<(this.apertura||0); go = abierta?-.18:-.55; this.guard(dt, abierta?1.7:4.5); if (this.combo && this.stT > .13) { this.combo = false; const r = this.aName === 'reves' ? 'derecha' : 'reves'; this.attack(pl, r); this.wT *= .55; go = .5; break; } if (this.stT > lerp(.75, .38, sk) + tired * .3+esfuerzo*.38+m.tronco*.21) { this.set('guardia'); if (Math.random() < sk * .5) this.next = .12; } break; }
       case 'para': { if (thr) this.parryAs = thr; this.parry(pl, dt); if (this.stT > .42 && !thr) { this.set('guardia'); this.next = Math.min(this.next, lerp(1.2, .08, sk)); } break; }
-      case 'tocado': { go = -.8; this.guard(dt, 3); if (this.stT > .45) this.set('guardia'); break; }
+      case 'tocado': { go = -.8; this.guard(dt, 3); if (this.stT > .45+.29*m.aturdido+.16*m.tronco) this.set('guardia'); break; }
       case 'rendido': { this.crouch = damp(this.crouch, .44, 4, dt); this.leanF = damp(this.leanF, .22, 4, dt); this.hand.lerp(_a.set(.27, 1.42, .2), dt * 5); break; }
       case 'festeja': { this.hand.lerp(_a.set(.28, 1.86 + Math.sin(this.t * 6) * .05, .05), dt * 6); this.bdir.lerp(_a.set(.05, 1, -.1), dt * 6).normalize(); break; }
     }
-    if (!['suelo', 'alza', 'rendido'].includes(this.st)) { this.crouch = damp(this.crouch, .070 + (1 - legs) * .13 + (this.st === 'arma' ? .05 : 0) + (B.frac('piernaD') + B.frac('piernaI') <= .15 ? .3 : 0), 6, dt); this.leanF = damp(this.leanF, this.st === 'golpe' ? .27 : this.st === 'arma' ? -.03 : .115 + B.shock * .002 + tired * .10 - miedo * .06, 9, dt); }
-    if (!['arma', 'golpe'].includes(this.st)) this.twT = -.25; this.tw = damp(this.tw, this.twT || 0, this.st === 'golpe' ? 22 : 9, dt);
+    if (!['suelo', 'alza', 'rendido'].includes(this.st)) { this.crouch = damp(this.crouch, .070 + (1 - legs) * .13 + (this.st === 'arma' ? .05 : 0) + (B.frac('piernaD') + B.frac('piernaI') <= .15 ? .3 : 0), 6, dt); this.leanF = damp(this.leanF, .18*m.vientre+.09*m.pecho+(this.st === 'golpe' ? .27 : this.st === 'arma' ? -.03 : .115 + B.shock * .002 + tired * .10 - miedo * .06), 9, dt); }
+    if (!['arma', 'golpe'].includes(this.st)) this.twT = -.25; this.tw = damp(this.tw, (this.twT || 0)*(1-.55*m.tronco), this.st === 'golpe' ? 22 : 9, dt);
     if (['suelo', 'rendido', 'saluda', 'festeja'].includes(this.st)) go = st = 0; if (dist < .8) go = Math.min(go, -.7);
+    st*=1-.48*(st>0?m.piernaI:m.piernaD)
+    go*=1-.26*(go>0?m.piernaD:m.piernaI)
     const nx = dx / dist, nz = dz / dist, tx = (nx * go + nz * st) * speed, tz = (nz * go - nx * st) * speed; this.vx = damp(this.vx, tx, 9, dt); this.vz = damp(this.vz, tz, 9, dt);
     this.x += this.vx * dt; this.zz += this.vz * dt; const r = Math.hypot(this.x, this.zz); if (r > RING - .35) { this.x *= (RING - .35) / r; this.zz *= (RING - .35) / r; }
     this.tone = damp(this.tone, this.toneT * (1 - B.shock * .0035), this.toneT > this.tone ? (this.st === 'alza' ? 2.6 : 5) : 30, dt); for (let i = 0; i < 17; i++) this.weak[i] = Math.max(0, this.weak[i] - dt * 2.2);
   }
   set(s) { if (this.st !== s) { this.st = s; this.stT = 0; this.apertura=0; } }
   mix(h0, h1, d0, d1, e) { this.hand.set(lerp(h0.x, h1[0], e), lerp(h0.y, h1[1], e), lerp(h0.z, h1[2], e)); _a.set(...d1).normalize(); this.bdir.copy(d0).lerp(_a, e).normalize(); }
-  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt*(1-.64*this.body.esfuerzo(two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
   threat(pl) { const b = pl.blade, sp = b.vt.length(); if (sp < 3.4) { this.rolled = false; return null; } if (sp < 4.6) return null; const d = _a.copy(this.p[1]).sub(b.t), l = d.length(); if (l > 1.35 || d.dot(b.vt) < 0) return null; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), rx = b.t.x - this.x, rz = b.t.z - this.zz, x = -c * rx + s * rz, y = b.t.y; return { x, y, k: (y > 1.62 * this.H && Math.abs(x) < .4) || (y > 1.38 * this.H && Math.abs(x) < .85 && b.vt.y < -.32 * sp) ? 'alto' : y < 1 ? 'bajo' : x > 0 ? 'der' : 'izq' }; }
-  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
-  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
+  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt*(1-.63*this.body.esfuerzo(this.blade.w.two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); const carga=this.body.esfuerzo(this.blade.w.two); this.wT*=1+.48*carga+.22*this.body.movilidad.aturdido; this.sT*=1+.43*carga; this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
   startStrike(pl) { this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aim = pl.aim(this.A.aim, V()); this.aim.x += rand(-1, 1) * lerp(.14, .03, this.skill); this.aim.y += rand(-1, 1) * lerp(.1, .03, this.skill); this.struck = false; }
   strike(pl) {
     const A = this.A, e = this.stT / this.sT, h = this.loc(_f, A.hit[0], A.hit[1] * this.H, A.hit[2]), w = _g.copy(this.aim).sub(h), s = Math.sin(this.yaw), c = Math.cos(this.yaw), hd = [-c * w.x + s * w.z, w.y, s * w.x + c * w.z];
@@ -78,16 +80,42 @@ class Enemy {
   plant() { for (const k of ['L', 'R']) { const f = this.feet[k]; this.footGoal(k, f.p); f.t = 1; } }
   footGoal(k, out) { const s = k === 'L' ? -1 : 1; return this.loc(out, s * .175, this.J.fL.y, s < 0 ? .20 : -.19); }
   pose(dt) {
+    const m=this.body.movilidad,carga=this.body.esfuerzo(this.blade.w.two)
     const T = this.tg, r = this.cu.rest, cr = this.crouch, H = this.H, f = this.tired || 0, br = Math.sin(this.t * (1.9 + f * 3.4)) * (.004 + f * .008), sp = Math.hypot(this.vx, this.vz), bob = Math.sin(this.t * 7) * Math.min(.012, sp * .012), py = r[0].y - .022;
-    const up = (i, tw = this.tw, dy = 0) => { const q = r[i]; let x = -q.x, y = q.y - .022 + dy, z = q.z; z += this.leanF * (y - py) * 1.05; const s = Math.sin(tw), c = Math.cos(tw); this.loc(T[i], x * c + z * s * .55, y - cr + bob, -x * s + z * lerp(1, c, .5)); };
-    up(0, this.tw * .4); up(1, this.tw, br); up(2, this.tw, br); up(3, this.tw * .3, br * .6 - (this.miedo || 0) * .012); up(4, this.tw, br * 1.5); up(7, this.tw, br * 1.5); up(10, this.tw * .4); up(13, this.tw * .4);
-    for (const k of ['L', 'R']) { const f = this.feet[k], o = this.feet[k === 'L' ? 'R' : 'L'], g = this.footGoal(k, _h); if (!f.init) { f.p.copy(g); f.init = true; f.y = this.yaw; } if (f.t >= 1) { const d = Math.hypot(g.x - f.p.x, g.z - f.p.z); let ya = this.yaw - f.y; ya = Math.abs(Math.atan2(Math.sin(ya), Math.cos(ya))); if ((d > .17 || ya > .7) && o.t >= .75) { f.a.copy(f.p); f.t = 0; f.y0 = f.y; } } if (f.t < 1) { f.t = Math.min(1, f.t + dt / clamp(.27 - sp * .04, .17, .27)); f.b.copy(g).add(_a.set(this.vx, 0, this.vz).multiplyScalar(.13)); f.p.copy(f.a).lerp(f.b, smooth(f.t)); f.p.y = this.J.fL.y + Math.sin(f.t * Math.PI) * (.05 + sp * .045); let ya = this.yaw - f.y0; ya = Math.atan2(Math.sin(ya), Math.cos(ya)); f.y = f.y0 + ya * smooth(f.t); if (f.t >= 1 && this.tone > .4) { const y = f.y + (k === 'L' ? .12 : -.5); Mundo.pisar(f.p.x + Math.sin(y) * .06, f.p.z + Math.cos(y) * .06, -y, .8); Snd.paso(f.p, sp); } } }
+    const up = (i, tw = this.tw, dy = 0) => { const q = r[i]; let x = -q.x, y = q.y - .022 + dy, z = q.z; z += this.leanF * (y - py) * 1.05; const s = Math.sin(tw), c = Math.cos(tw); this.loc(T[i], x * c + z * s * .55 + m.carga*(i===0||i>=10?.052:.092), y - cr + bob, -x * s + z * lerp(1, c, .5)); };
+    up(0, this.tw * .4); up(1, this.tw, br); up(2, this.tw, br); up(3, this.tw * .3, br * .6 - (this.miedo || 0) * .012-.057*m.aturdido); up(4, this.tw, br * 1.5-.075*m.brazoI); up(7, this.tw, br * 1.5-.075*m.brazoD); up(10, this.tw * .4,-m.piernaI*.052); up(13, this.tw * .4,-m.piernaD*.052);
+    for (const k of ['L','R']){
+      const f=this.feet[k],o=this.feet[k==='L'?'R':'L'],g=this.footGoal(k,_h)
+      const dolor=k==='L'?m.piernaI:m.piernaD,apoyo=k==='L'?m.piernaD:m.piernaI
+      if(!f.init){f.p.copy(g);f.init=true;f.y=this.yaw}
+      if(f.t>=1){
+        const d=Math.hypot(g.x-f.p.x,g.z-f.p.z),ya=this.yaw-f.y
+        if((d>.17-.049*dolor||Math.abs(Math.atan2(Math.sin(ya),Math.cos(ya)))>.7)&&o.t>=.75){
+          f.a.copy(f.p);f.t=0;f.y0=f.y
+        }
+      }
+      if(f.t<1){
+        const duracion=clamp(.27-sp*.04,.17,.27)*(1+.36*dolor-.21*apoyo)
+        f.t=Math.min(1,f.t+dt/duracion)
+        f.b.copy(g).add(_a.set(this.vx,0,this.vz).multiplyScalar(.13-.096*dolor))
+        f.p.copy(f.a).lerp(f.b,smooth(f.t))
+        f.p.y=this.J.fL.y+Math.sin(f.t*Math.PI)*(.05+sp*.045)*(1-.8*dolor)
+        const ya=this.yaw-f.y0
+        f.y=f.y0+Math.atan2(Math.sin(ya),Math.cos(ya))*smooth(f.t)
+        if(f.t>=1&&this.tone>.4){
+          const y=f.y+(k==='L'?.12:-.5)
+          Mundo.pisar(f.p.x+Math.sin(y)*.06,f.p.z+Math.cos(y)*.06,-y,.8-.48*dolor)
+          Snd.paso(f.p,sp*(1-.52*dolor))
+        }
+      }
+    }
     T[12].copy(this.feet.L.p); T[15].copy(this.feet.R.p); const F = this.ldir(this._F || (this._F = V()), 0, 0, 1), rt = this.ldir(this._R || (this._R = V()), 1, 0, 0), pole = this._P || (this._P = V());
     if (this.st === 'rendido') { this.loc(T[12], -.16, this.J.fL.y + .02, -.26); this.loc(T[15], .16, this.J.fL.y + .02, -.28); }
     elbow(T[10], T[12], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, -.25), T[11]); elbow(T[13], T[15], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, .3), T[14]);
-    this.loc(T[9], this.hand.x, this.hand.y * H - cr * .8, this.hand.z + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
-    const bd = this.ldir(_f, this.bdir.x, this.bdir.y, this.bdir.z).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
-    if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; o.lerp(_a.set(...tgt), Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
+    const fatiga=this.st==='rendido'||!this.armed?0:carga
+    this.loc(T[9], this.hand.x*(1-.23*fatiga), (this.hand.y-fatiga*(.18+Math.max(0,this.hand.y-1.1)*.45))*H - cr * .8, this.hand.z*(1-.28*fatiga) + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
+    const bd = this.ldir(_f, this.bdir.x, this.bdir.y-.42*fatiga, this.bdir.z+.13*fatiga).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
+    if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; const libre=_a.set(...tgt); if(this.st!=='rendido')libre.lerp(_b.set(-.245,.81,.075),m.brazoI); o.lerp(libre, Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
     // Separar el codo del peto y dejar al antebrazo alcanzar el pomo por delante.
     pole.set(0,-.8,0).addScaledVector(rt,-.6)
     if(this.dosManos())pole.set(0,-.30,0).addScaledVector(rt,-1).addScaledVector(F,.63)
@@ -99,6 +127,8 @@ class Enemy {
     const p = this.p, v = this.v, n = this.armed ? 17 : 16, base = this.tone, strike = this.st === 'golpe' || this.st === 'para';
     for (let i = 0; i < n; i++) {
       let k = TONE[i] * base * (1 - this.weak[i] * .85); if (strike && (i === 9 || i === 16)) k *= 2.1 + this.skill; if (i === 6 || i === 5) k *= .3 + .7 * this.body.frac('brazoI'); if (i === 9 || i === 8 || i === 16) k *= .4 + .6 * this.body.frac('brazoD');
+      if(i===11||i===12)k*=1-.43*this.body.movilidad.piernaI
+      if(i===14||i===15)k*=1-.43*this.body.movilidad.piernaD
       const c = 2 * Math.sqrt(k) * .8, g = this.tg[i], h = this.tp[i], iv = this.idt, ff = i === 9 || i === 16 ? 1 : .8;
       v[i].x += ((lerp(h.x, g.x, a) - p[i].x) * k + ((g.x - h.x) * iv * ff - v[i].x) * c) * dt; v[i].y += ((lerp(h.y, g.y, a) - p[i].y) * k + ((g.y - h.y) * iv * ff - v[i].y) * c - 9.8 * (1 - base * .9)) * dt; v[i].z += ((lerp(h.z, g.z, a) - p[i].z) * k + ((g.z - h.z) * iv * ff - v[i].z) * c) * dt;
       prevP[i].copy(p[i]); p[i].addScaledVector(v[i], dt);
@@ -362,7 +392,14 @@ class Enemy {
     this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });
     if (!this.isAvatar && Game.st !== 'repe') this.blade.orient(dt, v.fwd); this.blade.draw(); if (this.loose) this.loose.draw(); if (Mundo.am.vaho && !dead && Math.sin(this.t * (1.9 + (this.tired || 0) * 3.4)) > .93) FX.vaho(p[3], v.head);
   }
-  scar(i, pt, dir, kind, pw) { if (!Opc.sangre) return; const b = BONES[i].h; this.cu.herida(b, pt, kind === 'punta' ? V(1, 0, 0) : dir, kind === 'punta' ? clamp(.024+pw*.0005,.024,.048) : clamp(.023+pw*.00082,.023,.064), kind==='punta'); this.wound = { b, p: pt.clone().applyMatrix4(this.cu.B[b].clone().invert()) }; }
+  scar(i, pt, dir, kind, pw, normal) {
+    if (!Opc.sangre) return
+    const b=BONES[i].h,inv=this.cu.B[b].clone().invert(),punta=kind==='punta'
+    this.cu.herida(b,pt,punta?V(1,0,0):dir,
+      punta?clamp(.024+pw*.0005,.024,.048):clamp(.023+pw*.00082,.023,.064),punta)
+    this.wound={b,p:pt.clone().applyMatrix4(inv),n:normal.clone().transformDirection(inv),
+      pulsos:pw>33?3:pw>19?2:0,siguiente:Grab.now+.285}
+  }
 }
 const prevP = Array.from({ length: 17 }, () => V());
 const M = { init() {

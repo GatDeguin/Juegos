@@ -36,6 +36,7 @@ const Game = {
   clean() {
     for(const boot of Mundo.uG.uBoot.value) boot.y=9
     for(const co of Mundo.uG.uCo.value) co.y=9
+    Miembros.limpiar()
     if (this.pl) this.pl.dispose(); if (this.en) this.en.dispose(); this.pl = this.en = null; if (this.av) { this.av.dispose(); this.av = null; } FX.clear(); Mundo.limpiar(); Post.golpe = 0; Post.foco = 0; Hud.sat = 1; $('#pain').style.opacity = 0; $('#say').style.opacity = 0; $('#obj').hidden = true; Hud.visor(null); },
   menu(q) { this.lec=null;input.paso=false;Cam.stop();this.clean(); this.st = 'menu'; this.t = 0; document.body.classList.remove('foto'); const s = store.get(); this.run = s.run && s.run.i > 0 && s.run.i < RIVALS.length ? s.run : START(); Mundo.ambiente('ocaso'); Mundo.hypeA = Mundo.hypeB = 0; this.en = new Enemy(RIVALS[6]); this.en.zz = 0; this.en.colocar(); this.en.set('guardia'); Snd.reposo(); $('#resume').hidden = !(this.run.i > 0); if (this.run.i > 0) $('#resume span').textContent = `Seguís en el rival ${this.run.i + 1} de ${RIVALS.length}, ${RIVALS[this.run.i].name}. `; const r = s.rec; $('#records').textContent = r.torneo || r.olas ? `Mejor torneo ${r.torneo.toLocaleString('es-AR')} puntos. Hasta caer, ${r.olas} ${r.olas === 1 ? 'rival' : 'rivales'}.` : ''; this.show('menu'); },
   elegir(modo) { this.modo = modo;
