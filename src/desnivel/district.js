@@ -28,22 +28,6 @@ export function botanical(c,w,h){
   }
 }
 
-export function wrought(g,s,x,X,y,Y,side){
-  // Un aro con alma y dos collares de bronce por módulo de forja.
-  const p=(angle,r)=>{const u=.5+r*Math.cos(angle)
-    return [x+(X-x)*u-side*.015,y+(Y-y)*u+.68+r*Math.sin(angle),-s-u]}
-  for(let j=0;j<14;j++){
-    const a=j*Math.PI/7,b=(j+1)*Math.PI/7
-    g.quad('plain',p(a,.169),p(b,.169),p(b,.143),p(a,.143),0x4a4a3e)
-  }
-  if(s%2===0){
-    for(const [height,w,d,tint] of [[.24,.154,.14,0x252d2d],[.35,.123,.042,0x9c7349],
-      [.94,.13,.066,0x253330],[1.108,.142,.045,0x937b59],[1.161,.093,.056,0x233330]]){
-      g.box(x,y+height,-s,w,d,w,tint)
-    }
-  }
-}
-
 export function scattered(g,s,x,X,y,Y,side,steps){
   for(let i=0;i<5;i++){
     const t=.5+.477*Math.sin(s*84.2+i*2.3)

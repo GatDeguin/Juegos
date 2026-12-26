@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {botanical,dormers,gable,scattered,vine,wrought} from './district.js'
+import {botanical,dormers,gable,scattered,vine} from './district.js'
 import {surfaces} from './surfaces.js'
 import {amberGlass,streetLights,sunDirection} from './lighting.js'
 import {kiln,facade,flashing} from './terracotta.mjs'
@@ -438,7 +438,7 @@ function marker(g,s,x,direction,w,h,post){
   g.box(X,y+h/2,z,w,h,.46,ink)
   g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
 }
-function segment(g,s,ironwork){
+function segment(g,s,ironwork,streetRail){
   const n=s+1,m=s+.5,L=center(s),R=center(n),a=half(s),b=half(n),y=elevation(s),Y=elevation(n)
   const open=m>=lip&&m<catchAt
   const kick=ramps.find(d=>m>d-5&&m<d)
@@ -544,11 +544,8 @@ function segment(g,s,ironwork){
     }else if(s>=quayStart){
       ironwork.add(s,x,X,A,B)
       if(s%2===0)g.box(x,A+.24,-s,.154,.14,.154,0x252d2d)
-    }else if(!roof(s)&&s>=14||s<14||open&&sign<0){
-      for(const h of [.31,1.02])rail(g,x,X,A+h,B+h,-s,-n,.063,iron)
-      rail(g,x,X,A+1.078,B+1.078,-s,-n,.038,0x977150)
-      wrought(g,s,x,X,A,B,sign)
-      for(let j=0;j<3;j++)g.box(mix(x,X,j/3),mix(A,B,j/3)+.55,-s-j/3,j?.035:.085,1.13,j?.035:.085,iron)
+    }else if(!roof(s)||open&&sign<0){
+      streetRail.add(s,x,X,A,B)
     }
     if(!wood&&s<1240&&s%5!==0)scattered(g,s,x,X,A,B,sign,stairs(m))
     if(s%28===10&&!wall&&!wood&&s<1255){
@@ -866,12 +863,13 @@ export function city(scene,footprint,engine){
   const moveAir=ambience(scene,mats.fans),grass=meadows(scene),sky=skyVolume(mats.sky)
   const river=moldau(scene,engine,mats)
   const ironwork=balustrade(scene,lights.lamps,footprint.trace)
+  const streetRail=balustrade(scene,lights.lamps,footprint.trace,{street:true})
   const batches=[]
   const fabric=flags(scene),panels=barriers(scene),jets=fountain(scene,mats)
   for(let start=-48;start<1344;start+=48){
     const g=new Batch(lights),shore=new Batch(lights)
     for(let s=start;s<start+48;s++){
-      segment(g,s,ironwork)
+      segment(g,s,ironwork,streetRail)
       if(s%12===0)neighborhood(g,s)
       oppositeBank(shore,s)
       details(g,s)
@@ -930,6 +928,7 @@ export function city(scene,footprint,engine){
     moveAir(r,low)
     grass(r,low)
     ironwork.draw(r,low)
+    streetRail.draw(r,low)
     panels(r)
     fabric(r)
     jets(r,low)
