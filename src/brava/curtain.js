@@ -98,3 +98,74 @@ export function curtain(scene,foam,lighting){
    pos.needsUpdate=sheet.needsUpdate=true
  }
 }
+
+// Between the pitching crest and the detached spray, surface tension holds
+// a short, thinning sheet. Its root must follow the displaced edge itself:
+// the older emission strip is already behind this fast moving fold.
+export function lipFringe(scene,uniforms,surfaceShader,rows){
+ const geo=new T.PlaneGeometry(1,1,4*(rows-1),10)
+ const material=new T.ShaderMaterial({
+   uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   vertexShader:surfaceShader+`
+    uniform float storm;
+    varying vec4 parcel;
+    varying float forwardLight;
+    void main(){
+      float row=uv.x*float(nz-1);
+      int k=min(int(row),nz-2);
+      vec2 unused;
+      float a,b;
+      vec3 p=surface(155,k,unused,a);
+      vec3 q=surface(155,k+1,unused,b);
+      float f=row-float(k);
+      vec3 tip=mix(p,q,f);
+      float curl=mix(a,b,f);
+      float activeFold=smoothstep(.003,.074,curl)*(1.-smoothstep(.61,.85,curl));
+      float attached=activeFold*smoothstep(.92,1.81,tip.y);
+      float d=distanceAlong-tip.z;
+      float phase=d-1.36*time;
+      float pulse=sin(7.5*phase+.79*sin(4.8*d-4.1*time));
+      float rib=sin(27.*phase+2.3*pulse)+.51*sin(52.4*phase-1.8*time);
+      float age=uv.y*(.166+.016*pulse+.006*rib)*attached;
+      float fall=1.46+1.61*curl+.17*pulse+.085*rib;
+      vec3 edge=tip;
+      edge.x-=age*(.86+.39*curl+.81*(1.-smoothstep(.04,.27,curl))-.072*rib+age*(1.6*storm-1.1));
+      edge.y-=age*(fall+4.905*age);
+      edge.z+=age*(.29+.15*pulse+.065*rib);
+      forwardLight=pow(max(0.,dot(normalize(edge-cameraPosition),normalize(vec3(-.28,.022,-1.)))),8.);
+      parcel=vec4(phase,uv.y,attached,rib);
+      gl_Position=projectionMatrix*viewMatrix*vec4(edge,1.);
+    }`,
+   fragmentShader:`${radiance}
+    varying vec4 parcel;
+    varying float forwardLight;
+    uniform sampler2D foam;
+    uniform sampler2D field;
+    uniform sampler2D fizz;
+    uniform float time;
+    void main(){
+      float x=parcel.x,t=parcel.y;
+      vec2 flow=vec2(.87*x,.46*t-2.4*time);
+      vec2 ripple=texture2D(field,flow+.041*parcel.w).rg-.5;
+      float net=texture2D(foam,flow*vec2(1.63,1.23)+.11*ripple).r;
+      float thread=texture2D(foam,vec2(4.85*x+.13*ripple.x,.13*t-1.02*time)).r;
+      float drop=texture2D(foam,flow*4.21+.14*ripple).r;
+      // The water stretches into filaments, leaving isolated glints below
+      // the continuous film. Sample in the moving frame of the lip.
+      float mass=.26*net+.59*thread+.26*drop+.39*ripple.y+.04*parcel.w;
+      float coverage=1.-smoothstep(.04,.52,t-.50*mass);
+      float alpha=coverage*smoothstep(-.14,.12,mass+.18-.51*t)*(.79+.49*thread);
+      vec3 beads=texture2D(fizz,flow*vec2(1.18,1.32)+ripple*.066).rgb;
+      float flecks=dot(beads,vec3(.86,.67,.93));
+      alpha+=smoothstep(.18,.68,t)*(.68*flecks+.083*drop+.054*net);
+      alpha*=parcel.z*(1.-smoothstep(.46,.98,t));
+      vec3 hue=mix(vec3(.35,.658,.69),vec3(1.,.99,.92),smoothstep(.02,.61,mass+.27*net));
+      hue+=vec3(.28,.15,.073)*forwardLight+vec3(.53,.48,.39)*flecks;
+      gl_FragColor=vec4(sprayLight(hue,forwardLight),min(1.,alpha));
+    }`
+ })
+ const sheet=new T.Mesh(geo,material)
+ sheet.frustumCulled=false
+ sheet.renderOrder=1
+ scene.add(sheet)
+}

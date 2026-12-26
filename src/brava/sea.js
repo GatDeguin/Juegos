@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {rayScene} from './ray-scene.js'
 import {raytrace} from './raytrace.js'
+import {lipFringe} from './curtain.js'
 import {skerries} from './skerries.js'
 import {atmosphere} from './weather.js'
 import {forkLight} from './lightning.js'
@@ -57,7 +58,7 @@ vec2 outline(float z){
  float a=t*t,b=(1.-t)*(1.-t);
  return vec2(width,.148*a*a*a+.044*b*b);
 }`
-const vertexShader=hull+swellShader+`
+const surfaceShader=hull+swellShader+`
 varying vec3 wp;
 varying vec2 u;
 varying float fold;
@@ -160,7 +161,8 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
    y+=mask*wet*board.z*clamp(lift,-.235,.047+runup)/max(.72,boardSpace[1].y);
  }
  return vec3(x,y,z);
-}
+}`
+const vertexShader=surfaceShader+`
 void main(){
  int i=gl_VertexID%nx,k=gl_VertexID/nx;
  vec2 unused;
@@ -743,6 +745,7 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  geo.setIndex(ix)
  const sea=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
  sea.frustumCulled=false;scene.add(sea)
+ lipFringe(scene,uniforms,surfaceShader,nz)
  // The shadow pass precedes surface shading in both quality modes.
  sea.onBeforeRender=()=>{uniforms.sunDepth.value=key.shadow.map.texture}
  function draw(s,hand=contact(s),pose){
