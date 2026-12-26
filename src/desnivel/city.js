@@ -429,16 +429,14 @@ function arch(g,s){
     g.quad('plain',pt(a,inner,f),pt(b,inner,f),pt(b,w,.7),pt(a,w,.7),0x97765b)
   }
 }
-// Las señales laterales se leen por encima del pasamanos. Los bloques de
-// colisión conservan la huella y la altura exacta de la pista.
-function marker(g,s,x,direction,w=1.45,h=1.02,post=0){
+// Señales elevadas sobre el pasamanos. Las barreras de pista se montan
+// aparte para que la lámina pueda desprenderse del respaldo en un choque.
+function marker(g,s,x,direction,w,h,post){
   const X=center(s)+x,z=-s,y=elevation(s)+bank(s,x)+post
-  if(post){
-    g.box(X,y-post/2,z,.082,post,.082,iron)
-    g.box(X,y+h*.5,z,w+.064,h+.064,.38,ivory)
-  }
+  g.box(X,y-post/2,z,.082,post,.082,iron)
+  g.box(X,y+h*.5,z,w+.064,h+.064,.38,ivory)
   g.box(X,y+h/2,z,w,h,.46,ink)
-  if(post)g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
+  g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
 }
 function segment(g,s,ironwork){
   const n=s+1,m=s+.5,L=center(s),R=center(n),a=half(s),b=half(n),y=elevation(s),Y=elevation(n)
@@ -725,7 +723,7 @@ function details(g,s){
             water?0x60adb8:i%4?ivory:0xdcc2a3,[i/8,0,(i+1)/8,.18])
         }
       }
-    }else marker(g,d,x,-Math.sign(x),2*w,h)
+    }
   }
   if(s===750){
     g.quad('road',[-48,39,-726],[48,39,-726],[48,39,-768],[-48,39,-768],0xffffff,[0,0,22,10])
@@ -869,7 +867,7 @@ export function city(scene,footprint,engine){
   const river=moldau(scene,engine,mats)
   const ironwork=balustrade(scene,lights.lamps,footprint.trace)
   const batches=[]
-  const fabric=flags(scene),panels=barriers(scene,mats.arrow),jets=fountain(scene,mats)
+  const fabric=flags(scene),panels=barriers(scene),jets=fountain(scene,mats)
   for(let start=-48;start<1344;start+=48){
     const g=new Batch(lights),shore=new Batch(lights)
     for(let s=start;s<start+48;s++){

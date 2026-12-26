@@ -160,7 +160,7 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 
 ## Desnivel
 
-[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=ray-tracing) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-ray-tracing/Desnivel-Offline.html)
+[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=barricada) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-barricada/Desnivel-Offline.html)
 
 En **Calidad · Alta**, podés activar o desactivar **Ray tracing** desde el mapa o la pausa. En equipos compatibles con WebGL 2 y renderizado HDR, los adoquines mojados, el vidrio y el bronce reflejan también objetos fuera de cámara. El juego usa un rebote y geometría simplificada para la bici y el ciclista. **Calidad · Ligera** desactiva el trazado de rayos.
 

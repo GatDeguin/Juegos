@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {blocks,center,bank,elevation,clamp} from './race.mjs'
+import {barrierFinish,guardGeometry,contactShadow,inset,bottom,top,front} from './barricade.js'
 
 // Recortar la lámina reflectante por las mediatrices de las semillas.
 // Las distancias se calculan en metros para que el ancho de la valla
@@ -38,7 +39,7 @@ export function cells(w,h,x,y,seed){
 
 function brokenFace(panel,contact,speed,material){
   const {w,h,s,flip}=panel
-  const cy=Math.min(h*.6,.42),x=clamp(contact,.04,w-.04)
+  const cy=Math.min(h*.6,.42-bottom),x=clamp(contact,.04,w-.04)
   const chunks=cells(w,h,x,cy,s)
   const pos=[],uv=[],indices=[]
   for(const piece of chunks){
@@ -65,7 +66,7 @@ function brokenFace(panel,contact,speed,material){
       const h0=v+(1.2+2.31*force)*t-4.905*t*t
       const dx=impulse*((u-x)*8+1.16*spin)
       const dz=impulse*(1.68+.85*spin)
-      const floor=.027+elevation(s-dz)-elevation(s)
+      const floor=.027+elevation(s-front-dz)-elevation(s)-bottom
       const down=t>0&&h0<floor
       q.setFromEuler(e.set(down?Math.PI*.5:impulse*spin*14,down?0:impulse*7,impulse*spin*9))
       for(let j=0;j<ring.length;j++){
@@ -79,15 +80,21 @@ function brokenFace(panel,contact,speed,material){
   return {mesh,update}
 }
 
-export function barriers(scene,material){
+export function barriers(scene){
   const panels=[]
-  for(const [s,x,half,h] of blocks){
+  const material=barrierFinish(true),moulding=barrierFinish(false)
+  for(const [s,x,half,height] of blocks){
     if(s===527)continue
-    const w=2*half,flip=x>0
+    const w=2*(half-inset),h=height-bottom-top,flip=x>0
     const face=new T.Mesh(new T.PlaneGeometry(w,h),material)
     const root=new T.Group()
-    root.position.set(center(s)+x-half,elevation(s)+bank(s,x),-s+.24)
-    face.position.set(half,h/2,0)
+    root.position.set(center(s)+x-w/2,elevation(s)+bank(s,x)+bottom,-s+front)
+    const guard=new T.Mesh(guardGeometry(2*half,height,s),moulding)
+    guard.position.set(-inset,-bottom,-front)
+    guard.receiveShadow=guard.castShadow=true
+    guard.add(contactShadow(half,s))
+    root.add(guard)
+    face.position.set(w/2,h/2,0)
     if(flip)face.geometry.getAttribute('uv').applyMatrix3(new T.Matrix3().set(-1,0,1,0,1,0,0,0,1))
     face.receiveShadow=true;root.add(face);scene.add(root)
     panels.push({s,w,h,root,face,flip})
