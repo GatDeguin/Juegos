@@ -109,6 +109,7 @@
     </div>
     <label>Vista<select id="stability"><option value="auto">Casco</option><option value="calm">Estable</option></select></label>
     <label>Gráficos<select id="quality"><option value="auto">Adaptativos</option><option value="eco">Eco</option><option value="high">Alta calidad</option></select></label>
+    <label>Ray tracing<select id="tracing"><option value="auto">Automático</option><option value="on">Activado</option><option value="off">Desactivado</option></select></label>
     <label>Sensibilidad<select id="response"><option value=".75">Suave</option><option value="1" selected>Normal</option><option value="1.35">Alta</option></select></label>
     <label>Volumen <span class="levels"><input type="range" id="volume" min="0" max="100" step="5" value="80" aria-label="Volumen de juego"><output id="volumeText" for="volume">80 %</output></span></label>
     <button id="apply" class="action primary">Listo<svg class="end"><use href="#forward"/></svg></button>
@@ -127,6 +128,7 @@
     </table>
     <p>La tabla avanza sola. Para derrapar, frená mientras girás a velocidad. Enderezate y soltá el freno para recuperar agarre. Podés jugar sentado. En pantalla táctil, mantené pulsados los controles.</p>
     <p><b>Esc</b> pausa la partida. Desde la pausa podés guardar una foto sin marcadores.</p>
+    <p>Un golpe de frente contra un cono o una salida brusca pueden tirarte. La tabla se recupera sola. En pausa podés ver la última caída. Elegí la vista Estable si preferís mantener el horizonte nivelado.</p>
     <button class="action primary" data-action="back">Entendido<svg class="end"><use href="#forward"/></svg></button>
   </section>
   <section class="sheet" id="calibration" hidden>
@@ -149,6 +151,7 @@
     <button class="action" id="retry" hidden>Recalibrar webcam</button>
     <button class="action" id="switch" data-action="switch" hidden>Continuar sin cámara</button>
     <button class="action" id="photo">Guardar foto</button>
+    <button class="link" id="reviewFall" hidden>Ver última caída</button>
     <button class="link" data-action="how">Cómo jugar</button>
     <button class="link" data-action="exit">Volver al inicio</button>
   </section>
@@ -161,6 +164,7 @@
     <div id="standings" hidden></div>
     <button class="action primary" id="replay"><span>Otra bajada</span><svg class="end"><use href="#forward"/></svg></button>
     <button class="link" id="watch">Revivir la llegada</button>
+    <button class="link" id="lastFall" hidden>Ver última caída</button>
     <button class="link" data-action="exit">Volver al inicio</button>
   </section>
   <section class="sheet" id="unavailable" hidden>

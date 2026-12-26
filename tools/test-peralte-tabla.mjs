@@ -52,7 +52,7 @@ while(!r.finish&&r.t<200){
   const {curve}=track(r.s),v=r.v,vx=r.vx
   const steer=clamp(aim*.55+curve*v*v*.067,-1,1)
   step(r,{steer,tuck:1,brake:0},dt,()=>{})
-  if(!r.shake&&!r.edge)peak=Math.max(peak,Math.abs((r.vx-vx)/dt+curve*v*v))
+  if(!r.shake&&!r.edge&&!r.fall)peak=Math.max(peak,Math.abs((r.vx-vx)/dt+curve*v*v))
   assert.ok(Object.values(boardPose(r)).every(Number.isFinite))
 }
 assert.equal(r.hits,gates.length)

@@ -172,7 +172,7 @@ export function gloves(leather){
     hand.add(surface)
     hand.flex=r=>{
       const carve=side*r.steer
-      const open=clamp(.84*r.brake+.77*carve)
+      const open=clamp(.84*r.brake+.77*carve+(r.fall?clamp((r.t-r.fall.t)*6)*clamp((2.32-r.t+r.fall.t)*2):0))
       const curl=clamp(.14+.42*r.tuck-.46*carve+.38*r.shake+.12*side)
       // La rotación se hace en la muñeca para mantener la unión con la manga.
       surface.rotation.set(.064+.084*r.tuck+.044*side,.016+.057*side,.44-.085*carve+.047*r.brake-.068*side)

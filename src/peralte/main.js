@@ -19,7 +19,11 @@ if(touch){
   $('manual').querySelector('span').textContent='Control táctil'
 }
 const panels=['instructions','calibration','pauseMenu','result','unavailable','setup']
-const reel=replay($('game'),$,()=>change('result'),audio)
+let replayReturn='result'
+const reel=replay($('game'),$,()=>{
+  if(replayReturn==='pauseMenu'){view.draw(r);pause()}
+  else change('result')
+},audio)
 function volume(value){
   const n=Math.min(100,Math.max(0,Math.round(value)))
   $('volume').value=n
@@ -41,12 +45,12 @@ $('volume').oninput=()=>{
 $('volume').onchange=()=>{
   if(audio.enabled&&audio.volume){audio.start();audio.cue('pass')}
 }
-const setup=['format','quality','response','stability','pilot1','pilot2']
+const setup=['format','quality','tracing','response','stability','pilot1','pilot2']
 const defaults=Object.fromEntries(setup.map(id=>[id,$(id).value]))
 let preferences={...defaults}
 try{
   const saved=JSON.parse(localStorage.getItem('peralte:settings'))
-  for(const k of ['quality','response','stability']){
+  for(const k of ['quality','tracing','response','stability']){
     if([...$(k).options].some(a=>a.value===saved?.[k]))preferences[k]=saved[k]
   }
 }catch{}
@@ -68,8 +72,8 @@ $('configure').onclick=()=>{
 }
 $('apply').onclick=()=>{
   for(const k of setup)preferences[k]=$(k).value.trim()||defaults[k]
-  const {quality,response,stability}=preferences
-  try{localStorage.setItem('peralte:settings',JSON.stringify({quality,response,stability}))}catch{}
+  const {quality,tracing,response,stability}=preferences
+  try{localStorage.setItem('peralte:settings',JSON.stringify({quality,tracing,response,stability}))}catch{}
   write('currentMode',duel()?'Duelo · 2 turnos':practice()?'Práctica · 600 m':'')
   show('currentMode',duel()||practice());home()
 }
@@ -114,6 +118,7 @@ function pause(reason='',broken=false){
   write('problem',reason);show('problem',!!reason)
   show('resume',!broken);show('again',!!r&&!broken)
   show('photo',!!r&&!broken)
+  show('reviewFall',!!r&&!broken&&reel.hasFall())
   show('retry',mode==='camera')
   write('retry',broken?'Reintentar webcam':'Recalibrar webcam')
   show('switch',mode==='camera');write('switch',r?'Continuar sin cámara':'Jugar sin cámara')
@@ -135,6 +140,7 @@ function finish(){
   }
   pose.stop()
   reel.remember(r);show('watch',reel.ready())
+  show('lastFall',reel.hasFall())
   if(duel())turns.push({name:name(turns.length),total})
   const next=duel()&&turns.length===1
   show('standings',duel())
@@ -150,11 +156,15 @@ function finish(){
   $('summary').innerHTML=[
     ['Tiempo de bajada',time(r.t)],['Puertas',r.hits+' / '+maxGates()],['Mejor racha',r.longest],['Pasos centrados',r.centers],
     ['Bonificación','−'+(BONUS*r.hits).toFixed(1).replace('.',',')+' s'],
-    ['Velocidad máxima',Math.round(r.peak*3.6)+' km/h'],['Conos tocados',r.strikes]
+    ['Velocidad máxima',Math.round(r.peak*3.6)+' km/h'],['Conos tocados',r.strikes],['Caídas',r.falls]
   ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   change('result')
 }
 function event(type){
+  if(type==='fall')notify(r.fall.kind==='edge'?'¡Caída en la banquina!':'¡Caída!',true,1.29)
+  if(type==='land')audio.cue('land',1,r.fall.side)
+  if(type==='recover')notify('De vuelta en pista',false,.83)
+  if(r.fall)return
   if(type==='sector')notify(sectors[r.sector],false,1.6)
   if(type==='edge'){notify('Volvé al asfalto',true);audio.cue('edge',.3+.42*r.shake,Math.sign(r.x))}
   if(type==='miss')notify('Puerta perdida',true,.7)
@@ -224,7 +234,7 @@ function updateHud(){
   write('timer',time(r.t))
   write('distance',Math.max(0,Math.ceil(LENGTH-r.s)).toLocaleString('es-AR')+' m')
   write('score',r.hits+' / '+maxGates())
-  write('pace',r.edge?'Banquina':r.slide>.22?'Derrape':r.brake>.25?'Frenando':r.tuck>.36?'Aerodinámica':'')
+  write('pace',r.fall?(r.t-r.fall.t<1.55?'Caída':'Recuperando'):r.edge?'Banquina':r.slide>.22?'Derrape':r.brake>.25?'Frenando':r.tuck>.36?'Aerodinámica':'')
   $('progress').style.transform='scaleX('+(practice()?(r.s-1200)/600:r.s/LENGTH)+')'
   if(mode==='camera'){
     $('lean').style.left=(50+pose.input.steer*48)+'%'
@@ -272,7 +282,12 @@ $('resume').onclick=()=>start(false)
 $('again').onclick=()=>start(true)
 $('retry').onclick=webcam
 $('replay').onclick=()=>{if(turns.length===2)turns.length=0;r=null;mode==='camera'?webcam():manual()}
-$('watch').onclick=()=>{change('cinema');reel.play(view,r)}
+function watch(fall){
+  replayReturn=state
+  change('cinema');reel.play(view,r,fall)
+}
+$('watch').onclick=()=>watch(false)
+$('lastFall').onclick=$('reviewFall').onclick=()=>watch(true)
 $('photo').onclick=()=>snapshot($('game'),view,r)
 $('stop').onclick=()=>pause()
 for(const button of document.querySelectorAll('[data-action]')){

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { LENGTH, WIDTH, gates, cones, track, grade, clamp } from './route.js'
 import { rider } from './rider.js'
+import { fallPose } from './fall.js'
+import { rayScene } from './rays.js'
 import { atmosphere, sunDir } from './atmosphere.js'
 import { film } from './film.js'
 import { ocean } from './ocean.js'
@@ -65,6 +67,7 @@ class Batch {
   }
 }
 function tree(b,s,x,h,rng,plants,detailGroup){
+  b.rays.tree(s,x,h)
   const leaves=randomSource(99291+s*83+Math.round(x*207))
   const tuft=(o,w,h)=>{
     for(let j=0;j<5;j++){
@@ -279,11 +282,12 @@ function barrier(rail,s,t){
     }
   }
 }
-function chunk(group,start,mats,foliage,rng,time){
+function chunk(group,start,mats,foliage,rng,time,rays){
   const plants=meadow(),roots=new Batch()
   const scatter=pebbles(group,mats.shingle,start),seed=randomSource(1347+start)
   let pebble=0
   const road=new Batch(),env=new Batch(),paint=new Batch(),rail=new Batch(),rock=new Batch(),lamps=new Batch()
+  env.rays=rays
   // La pintura comparte los mismos bordes que el asfalto. Así no atraviesa
   // los triángulos de la calzada cuando cambia el peralte.
   const seams=[-WIDTH,-3.9,-3.78,-.152,-.056,.056,.152,3.78,3.9,WIDTH]
@@ -459,6 +463,8 @@ export function world(canvas){
   const sea=ocean(scene,time,type)
   const post=film(renderer,type,air.noise,time,sun)
   const rng=randomSource(),mats=surfaces(),foliage=foliageMap()
+  const rays=rayScene(sunDir,galleryAt)
+  rays.bind(mats.road);rays.bind(mats.paint)
   const chips=gravel(scene),dust=particles(scene,time,calm)
   const rocks=new Batch()
   islands(scene,mats.sandstone.map)
@@ -470,9 +476,10 @@ export function world(canvas){
   for(let s=-100;s<LENGTH+100;s+=100){
     const g=new T.Group()
     chunks.push(g);scene.add(g)
-    chunk(g,s,mats,foliage,rng,time)
+    chunk(g,s,mats,foliage,rng,time,rays)
     for(const item of gates)if(item.s>=s&&item.s<s+100)gate(g,item,cloth,flags)
   }
+  rays.build()
   finish(scene)
   lighthouse(scene,mats)
   const glide=gulls(scene)
@@ -481,9 +488,11 @@ export function world(canvas){
     const obj=template.clone()
     obj.position.copy(pt(s,x));scene.add(obj);return obj
   })
-  const body=rider(scene.environment,sun)
+  const body=rider(scene.environment,sun,scene)
   let scale=1,slow=0,good=0,shadowAt=-1,profile='auto',stable=calm
-  function configure({quality,stability}){
+  let tracing='auto'
+  function configure({quality,stability,tracing:rt='auto'}){
+    tracing=rt
     if(profile!==quality){
       profile=quality;scale=quality==='eco'?.67:1;good=slow=0
     }
@@ -512,12 +521,21 @@ export function world(canvas){
     time.value=r.t
     const portrait=camera.aspect<1
     const p=track(r.s,r.x), motion=stable?0:1
+    const fall=fallPose(r,stable)
+    body.flying(r,fall)
     const jolt=motion*(r.shake*Math.sin(r.t*53)*.052+Math.sin(r.s*2.14)*.003)
     const lean=r.steer*.112+r.vx*.009
     const aim=track(r.s+7+r.v*.23).h+Math.atan2(r.vx,r.v+4)*.37
     const pitch=-Math.atan(grade(r.s))-(portrait?.224:.165)+jolt*.31
     camera.position.set(p.x+Math.cos(p.h)*lean*motion,p.y+1.34-r.tuck*(stable?.12:.41)+jolt,p.z+Math.sin(p.h)*lean*motion)
     camera.rotation.set(pitch,-aim,(-lean*.68-p.bank*.58+jolt)*motion,'YXZ')
+    if(fall){
+      const eye=stable?.72:.245+.054*fall.recoil
+      camera.position.y+=(p.y+eye-camera.position.y)*fall.drop
+      camera.rotation.z+=fall.bank
+      camera.rotation.x+=fall.pitch
+      camera.rotation.y+=fall.side*fall.drop*(stable?.025:.115)
+    }
     camera.fov=(portrait?88:69)+motion*(r.v*.26+r.tuck*3)
     camera.updateProjectionMatrix()
     for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i*100>r.s-14
@@ -551,9 +569,11 @@ export function world(canvas){
     renderer.shadowMap.needsUpdate=profile!=='eco'||r.shake>0||lastShadow<0||
       Math.abs(r.t-lastShadow)>.048||shadowAnchor!==anchor
     if(renderer.shadowMap.needsUpdate){lastShadow=r.t;shadowAnchor=anchor}
+    const mode=tracing==='off'?0:tracing==='on'?2:profile==='eco'||scale<.7?0:profile==='high'?2:1
+    rays.update(mode,markers,body.flying.pivot)
     post.draw(scene,camera)
     renderer.clearDepth()
-    body.draw(renderer,r,camera.aspect,motion,jolt,p)
+    body.draw(renderer,r,camera.aspect,motion,jolt,p,fall)
   }
   let lastShadow=-1,shadowAnchor=-1
   resize()

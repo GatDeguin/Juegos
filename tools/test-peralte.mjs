@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
 import {measure,gesture} from '../src/peralte/camera.js'
-import {BONUS,LENGTH,clamp,gates,race,step,track} from '../src/peralte/route.js'
+import {BONUS,LENGTH,clamp,cones,gates,race,step,track} from '../src/peralte/route.js'
 
 const out='qa/peralte/'
 fs.mkdirSync(out,{recursive:true})
@@ -18,16 +18,22 @@ assert.equal(gesture(measure(points,4/3),base).brake,1)
 points[15]={x:.98,y:.2};points[13]={x:.78,y:.24}
 assert.equal(gesture(measure(points,4/3),base).brake,0)
 assert.equal(measure(null,4/3),null)
-for(const hz of [60,100,144]){
+for(const hz of [60,100,144])for(const clean of [true,false]){
   const r=race(),events=[]
   while(!r.finish&&r.t<240){
-    const aim=(gates[r.gate]?.x||0)-r.x
+    const cone=cones[r.cone]
+    const avoid=clean&&cone&&cone.s-r.s<16&&Math.abs(cone.x)<.5?1.05:0
+    const aim=(gates[r.gate]?.x||0)+avoid-r.x
     const steer=clamp(aim*.55+track(r.s).curve*r.v*r.v*.067,-1,1)
     step(r,{steer,brake:0,tuck:1},1/hz,type=>events.push(type))
   }
   assert.ok(Math.abs(r.s-LENGTH)<.001)
   assert.equal(r.hits,gates.length)
-  assert.ok(r.strikes>0&&r.t-BONUS*r.hits<50)
+  if(clean)assert.ok(!r.falls&&!r.strikes&&r.t-BONUS*r.hits<50)
+  else{
+    assert.ok(r.strikes>0&&r.t-BONUS*r.hits<54)
+    assert.deepEqual(events.filter(e=>['fall','land','recover'].includes(e)),['fall','land','recover'])
+  }
   assert.equal(events.at(-1),'finish')
   assert.equal(events.filter(e=>e==='sector').length,2)
 }

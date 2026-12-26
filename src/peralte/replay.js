@@ -1,3 +1,4 @@
+import {landing} from './fall.js'
 // Se guardan solo transformaciones de la partida. Ningún cuadro de la webcam.
 const keys=['t','s','x','v','vx','load','steer','tuck','brake','slide','turn','roll','travel','shake','strikes','cone','gate','hits','edge']
 const capacity=12*60
@@ -15,6 +16,7 @@ export function replay(canvas,ui,done,audio){
   const frames=Array.from({length:capacity},()=>({}))
   let current=0,last=-Infinity,clip=[],state,view,h=0,start=0,previous=0,speed=.5
   let recorder,stream,mix,head=0
+  let accident=[],watchingFall=false
   const rate=ui('rate'),save=ui('save')
   const canSave=!!(canvas.captureStream&&window.MediaRecorder&&MediaRecorder.isTypeSupported('video/webm'))
   save.hidden=!canSave
@@ -33,11 +35,17 @@ export function replay(canvas,ui,done,audio){
   }
   function update(now){
     const delta=Math.max(0,Math.min(.12,(now-previous)/1000))*speed
+    const before=start
     previous=now;start+=delta
     if(start>=clip.at(-1).t){close();return}
     while(head<clip.length-2&&clip[head+1].t<start)head++
     const a=clip[head],b=clip[head+1],u=(start-a.t)/(b.t-a.t)
     const hits=state.hits,edge=state.edge
+    state.fall=b.fall&&b.fall.t<=start?b.fall:a.fall
+    if(state.fall){
+      const stamp=state.fall.t+landing(state.fall.kind)
+      if(before<stamp&&start>=stamp)audio.cue('land',1,state.fall.side)
+    }
     for(const key of keys){
       state[key]=['cone','hits','strikes','gate','edge'].includes(key)?a[key]:a[key]+(b[key]-a[key])*u
     }
@@ -62,6 +70,7 @@ export function replay(canvas,ui,done,audio){
   ui('endWatch').onclick=close
   save.onclick=()=>{
     if(recorder){endRecording();return}
+    const name=watchingFall?'caida.webm':'llegada.webm'
     try{
       stream=canvas.captureStream(30)
       mix=audio.capture()
@@ -69,25 +78,33 @@ export function replay(canvas,ui,done,audio){
       recorder=new MediaRecorder(stream,{mimeType:'video/webm',videoBitsPerSecond:6500000})
       const packets=[]
       recorder.ondataavailable=e=>{if(e.data.size)packets.push(e.data)}
-      recorder.onstop=()=>{if(packets.length)download(new Blob(packets,{type:'video/webm'}),'llegada.webm')}
+      recorder.onstop=()=>{if(packets.length)download(new Blob(packets,{type:'video/webm'}),name)}
       recorder.start();rewind()
       rate.disabled=true;save.textContent='Terminar video'
     }catch{endRecording();save.textContent='Video no disponible'}
   }
   return {
-    reset(){last=-Infinity;current=0;clip=[]},
+    reset(){last=-Infinity;current=0;clip=[];accident=[]},
     remember(r){
-      if(r.t-last<1/60-.00001&&!r.finish)return
+      const prior=frames[(current-1+capacity)%capacity]?.fall
+      if(r.t-last<1/60-.00001&&!r.finish&&prior===r.fall)return
       const frame=frames[current%capacity]
+      frame.fall=r.fall
       for(const k of keys)frame[k]=r[k]
       last=r.t;current++
+      if(prior&&!r.fall&&current>1){
+        accident=frames.filter((f,i)=>i<current&&f.t>=prior.t-1.3)
+          .map(f=>({...f})).sort((a,b)=>a.t-b.t)
+      }
     },
+    hasFall(){return accident.length>1},
     ready(){return current>2},
-    play(world,r){
+    play(world,r,fall=false){
       audio.start()
+      watchingFall=fall
       view=world
       state={...r,history:r.impacts}
-      clip=frames.filter((f,i)=>i<current&&f.t>=last-7).sort((a,b)=>a.t-b.t)
+      clip=fall?accident:frames.filter((f,i)=>i<current&&f.t>=last-7).sort((a,b)=>a.t-b.t)
       ui('cinema').hidden=false
       rewind();h=requestAnimationFrame(update)
     },

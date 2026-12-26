@@ -104,6 +104,7 @@ export class Audio {
       return
     }
     const {s,brake,tuck}=r,slide=r.slide||0,force=r.load??r.steer
+    const scrape=r.fall?clamp((r.t-r.fall.t-.33)*9)*clamp(1.56-r.t+r.fall.t):0
     const pitch=Math.sqrt(speed),grit=r.edge?1:0
     const cover=clamp(Math.max(Math.min(s-441,493-s),Math.min(s-1135,1193-s))/5)
     const gust=.89+.1*Math.sin(.122*s)+.06*Math.sin(.42*s)
@@ -133,9 +134,9 @@ export class Audio {
     approach(this.wheel.gain,k*texture*((this.front ? .19 : .51)+.24*grit),t)
     approach(this.wheel.filter.frequency,(90+k*188)*pitch,t)
     approach(this.wheel.noise.playbackRate,(.48+k*.83)*pitch,t)
-    approach(this.skid.gain,k*(brake*.19+slide*.31+grit*.16+.021*Math.abs(force))+r.shake*.12,t,.035)
+    approach(this.skid.gain,k*(brake*.19+slide*.31+grit*.16+.021*Math.abs(force))+r.shake*.12+scrape*.23,t,.035)
     approach(this.skid.filter.frequency,(880+680*k+slide*310)*pitch,t,.04)
-    approach(this.skid.pan,force*.62,t,.04)
+    approach(this.skid.pan,force*.62+scrape*(r.fall?.side||0)*.49,t,.04)
     approach(this.rubber.gain,k*slide*.43,t,.026)
     approach(this.rubber.filter.frequency,(465+510*k+64*Math.sin(2.8*s))*pitch,t,.023)
     approach(this.rubber.pan,-force*.61,t,.04)
@@ -176,6 +177,12 @@ export class Audio {
       gain.gain.exponentialRampToValueAtTime(.001,t+.25)
       rush.connect(f).connect(gain).connect(pan);rush.start(t,.28);rush.stop(t+.28)
     }
+    if(type==='land'){
+      this.clack(.79,side*.54,t,.61)
+      this.clack(.38,-side*.71,t+.095,.9)
+      this.clack(.2,-side*.89,t+.25,.76)
+      a.frequency.setValueAtTime(106,t);a.frequency.exponentialRampToValueAtTime(34,t+dur)
+    }
     if(type==='crash'||type==='edge'){
       this.clack(power*.87,side*.75,t,.83+power*.16)
       if(type==='crash')this.clack(power*.34,side*.95,t+.13,.68)
@@ -187,7 +194,7 @@ export class Audio {
       burst.connect(f).connect(hit).connect(pan);burst.start(t,Math.random());burst.stop(t+.3)
     }
     a.type=type==='crash'?'triangle':'sine'
-    a.frequency.setValueAtTime(f1,t);a.frequency.exponentialRampToValueAtTime(f2,t+dur)
+    if(type!=='land'){a.frequency.setValueAtTime(f1,t);a.frequency.exponentialRampToValueAtTime(f2,t+dur)}
     const amplitude=type==='pass'?.073:type==='crash'?.27:.142
     g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(amplitude*power,t+.009);g.gain.exponentialRampToValueAtTime(.001,t+dur)
     a.connect(g).connect(pan);a.start(t);a.stop(t+dur+.01)

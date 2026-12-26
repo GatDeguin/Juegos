@@ -10,6 +10,7 @@ import { boardPose,LENGTH } from './longboard.js'
 import { deck } from './deck.js'
 import { sole,upper as shoeMaterial } from './sole.js'
 import { trucks,contact } from './trucks.js'
+import { looseBoard,visor } from './spill.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z)
 const navy=0x293846, rubber=0x18202b, cream=0xffe7b4, red=0xec4721
@@ -90,7 +91,7 @@ function arm(scene,side,leather,hand){
     mesh.position.copy(from)
     mesh.quaternion.setFromUnitVectors(up,to.clone().sub(from).normalize())
   }
-  return (r,wide)=>{
+  return (r,wide,fall)=>{
     hand.flex(r)
     const carve=clamp(side*r.steer)
     const load=(r.load??r.steer),balance=side*(r.steer-load)
@@ -99,6 +100,17 @@ function arm(scene,side,leather,hand){
       .322+.103*carve-.108*r.tuck+.046*r.brake+pulse-.033*balance,-.623-.031*carve)
     hand.rotation.set(-.14-.16*carve-2*pulse,side*(.64-.29*carve),side*(.39+.14*carve-.12*balance))
     const shoulder=v(side*.22+r.steer*.041,.53-.083*r.tuck,-.054)
+    if(fall){
+      const near=side===fall.side
+      const reach=fall.brace*(near?1:.83)
+      const press=fall.drop*(near?1:.7)
+      const open=fall.brace*(1-fall.drop)
+      hand.position.lerp(v(side*wide*(near?.14:.239),.423-(near?.007:.104)*press+.15*open,-.72+.08*press),reach)
+      hand.rotation.x+=reach*(.22+.17*press)
+      hand.rotation.y-=side*reach*.48
+      hand.rotation.z-=side*reach*.7
+      shoulder.y-=.13*press
+    }
     const wrist=hand.localToWorld(v(0,0,.089))
     const axis=wrist.clone().sub(shoulder)
     const dist=clamp(axis.length(),Math.abs(a-b)+.001,a+b-.002)
@@ -113,7 +125,7 @@ function arm(scene,side,leather,hand){
     bone(forearm,wrist,elbow);bone(upper,elbow,shoulder)
   }
 }
-export function rider(environment,worldSun){
+export function rider(environment,worldSun,world){
   // Cámara independiente para conservar la lectura de la tabla a cualquier
   // relación de aspecto. El eje local pasa por los trucks.
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.025,4)
@@ -138,16 +150,18 @@ export function rider(environment,worldSun){
   const boot=new T.Group()
   const ankle=foot(boot)
   fuse(boot,shoeMaterial())
+  deck(board,ankle)
+  const steerTrucks=trucks(frame,board)
+  const flying=looseBoard(world,frame),blink=visor(scene)
+  const cast=contact(frame)
   board.add(boot)
   const flex=suit(board,ankle)
-  deck(board,ankle)
-  const steerTrucks=trucks(frame,board),cast=contact(frame)
   scene.add(pivot)
   const localSun=new T.Vector3()
   const glove=gloves(leather)
   const hands=[-1,1].map(side=>arm(scene,side,leather,glove(side)))
   const receive=riderLight(scene,worldSun,scale)
-  return {draw(renderer,r,aspect,motion,jolt,point){
+  return {flying,draw(renderer,r,aspect,motion,jolt,point,fall){
     const wide=clamp(aspect,.78,2.2)
     camera.aspect=wide
     camera.position.set(r.steer*.025,.8-.057*r.tuck+jolt*.32,0)
@@ -160,6 +174,9 @@ export function rider(environment,worldSun){
     const sx=sunDir.x*c+sunDir.z*s,sz=sunDir.z*c-sunDir.x*s
     sun.position.set(sx,sunDir.y-bank*sx-grade(r.s)*sz,sz).normalize()
     pivot.position.set(-.025*pose.lean,.086,-scale*LENGTH/2)
+    pivot.visible=!fall?.loose
+    if(fall&&fall.t<.11)pivot.position.y-=.31*(fall.t/.11)**2
+    blink(fall)
     pivot.rotation.y=-pose.yaw
     board.rotation.z=-pose.lean
     // La tabla pivota alrededor del buje, a 31 mm bajo la lija.
@@ -171,7 +188,7 @@ export function rider(environment,worldSun){
     sun.intensity=3.1-2.75*shade
     scene.environmentIntensity=.65-.13*shade
     flex(r,motion)
-    for(const solve of hands)solve(r,wide)
+    for(const solve of hands)solve(r,wide,fall)
     renderer.render(scene,camera)
   }}
 }

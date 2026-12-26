@@ -4,6 +4,18 @@
 
 La comparación de las islas incluye seis tramos y un aumento de 3×. En la bahía se ven de cerca las dos laderas de las islas, sus entrantes y las sombras de las crestas. El relieve y las sombras se calculan al iniciar la partida. La bruma depende de la altura y de la distancia al corredor.
 
+## Caídas y repetición
+
+Un golpe frontal fuerte contra un cono o una salida lateral rápida inicia una caída. Un roce leve conserva el control. La animación dura 2,42 segundos de carrera y después hay 1,45 segundos de protección. La vista Estable y la preferencia de movimiento reducido mantienen nivelado el horizonte. Al recuperar el control, pausá y elegí **Ver última caída** para reproducirla o guardar el WebM. La repetición guarda datos de la simulación y excluye el video de la cámara.
+
+## Ray tracing
+
+**Modos y ajustes → Ray tracing** guarda la preferencia en el navegador. El reflejo del asfalto húmedo combina el material PBR con un rayo de un rebote en coordenadas de mundo. El shader WebGL2 de `rays.js` recorre una jerarquía de cajas en la GPU. Usa representaciones simplificadas de la costa, árboles, baranda, carteles de paso y galería, y prueba por separado los conos próximos y la tabla suelta. El alcance es de 39 m y los rayos que no encuentran geometría consultan el cielo. La escena principal sigue rasterizada.
+
+**Activado** añade un rayo hacia el sol para comprobar la iluminación del objeto reflejado. **Automático** usa ambos rayos en Alta calidad, solo reflexión en Adaptativos y desactiva los rayos en Eco o si la escala adaptativa baja de 70 %. **Desactivado** conserva el sombreado original.
+
+Para probar los impactos y la exportación en Chrome ejecutá `node tools/test-peralte-caidas.mjs`. El argumento `--sim` prueba solo la física.
+
 ## Qué mirar
 
 Al girar, el tablón de 98 cm se inclina sobre los bujes y las ruedas de 75 mm permanecen apoyadas. En una recta, frená solo y después repetí la maniobra mientras girás. La orientación combina trayectoria y derrape. El freno y la dirección comparten el agarre disponible. El peralte de la calzada ayuda a sostener la curva.

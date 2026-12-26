@@ -1,5 +1,6 @@
 // Distancias en metros. El rumbo y la pendiente son compartidos por la pista
 // y la simulación. La coordenada lateral siempre crece hacia la derecha.
+import {trip,sliding} from './fall.js'
 export const LENGTH = 1800, WIDTH = 4.15, BONUS = 1.5
 export const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x))
 export const approach = (x, target, rate, dt) => x + (target-x)*(1-Math.exp(-rate*dt))
@@ -46,6 +47,7 @@ export const cones = gates.flatMap(({x,s},i)=>{
 export function race(){
   return {s:0,x:0,v:6,vx:0,t:0,steer:0,tuck:0,brake:0,peak:0,gate:0,hits:0,
     cone:0,knocked:new Set(),impacts:new Map(),strikes:0,shake:0,edge:false,sector:0,finish:false,
+    fall:null,falls:0,safeUntil:0,
     load:0,slide:0,turn:0,roll:0,travel:0,chain:0,longest:0,centers:0,split:[],accumulator:0}
 }
 export function advance(r,input,elapsed,onEvent){
@@ -58,6 +60,15 @@ export function advance(r,input,elapsed,onEvent){
 }
 export function step(r, input, dt, onEvent){
   if(r.finish)return
+  const prevX=r.x
+  if(r.fall)sliding(r,dt,onEvent)
+  else ride(r,input,dt,onEvent)
+  progress(r,dt,prevX,onEvent)
+}
+function canFall(r){
+  return !r.fall&&r.t>=r.safeUntil&&r.s<LENGTH-20
+}
+function ride(r,input,dt,onEvent){
   const {curve,bank}=track(r.s), k=r.v/20
   r.brake=approach(r.brake,input.brake,12,dt)
   r.tuck=approach(r.tuck,input.brake?0:input.tuck,6,dt)
@@ -82,10 +93,13 @@ export function step(r, input, dt, onEvent){
   r.turn=approach(r.turn,lateralForce,11,dt)
   // El peso carga primero los bujes, luego la tabla se asienta.
   r.roll=approach(r.roll,clamp(r.turn*.018+r.load*.041,-.21,.21),14,dt)
-  const prevX=r.x
   r.x+=r.vx*dt
   const edge=Math.abs(r.x)>WIDTH-.48
   if(edge && !r.edge){
+    if(canFall(r)&&r.v>9&&(Math.abs(r.vx)>3.8||r.slide>.34)){
+      trip(r,'edge',Math.sign(r.x),r.v,onEvent)
+      return
+    }
     if(r.v>11){r.v*=.85;r.shake=.65}
     onEvent('edge')
   }
@@ -97,6 +111,8 @@ export function step(r, input, dt, onEvent){
   const acc=1.48+grade(r.s)*14.3+.55*r.tuck-(.0086-.0031*r.tuck)*r.v*r.v
   r.v=clamp(r.v+(acc-braking-(edge?4.2:0)-r.steer*r.steer*k*.85)*dt,4,26)
   r.peak=Math.max(r.v,r.peak)
+}
+function progress(r,dt,prevX,onEvent){
   dt=Math.min(dt,(LENGTH-r.s)/r.v)
   r.travel+=Math.hypot(r.v,r.vx)*dt*(1-.32*r.slide)
   r.s+=r.v*dt;r.t+=dt
@@ -106,7 +122,7 @@ export function step(r, input, dt, onEvent){
   if(gate && r.s>=gate.s){
     r.gate++
     const error=Math.abs(r.x-gate.x)
-    if(error<=gate.half){
+    if(!r.fall&&error<=gate.half){
       r.hits++;r.chain++;r.longest=Math.max(r.longest,r.chain)
       if(error<gate.half*.32)r.centers++
       onEvent('pass')
@@ -115,11 +131,13 @@ export function step(r, input, dt, onEvent){
   const obstacle=cones[r.cone]
   if(obstacle && r.s>=obstacle.s-.38){
     const offset=obstacle.x-(r.x+(prevX-r.x)*clamp((r.s-obstacle.s+.38)/(r.v*dt)))
-    if(Math.abs(offset)<.5){
+    if(!r.fall&&Math.abs(offset)<.5){
       const side=Math.sign(offset)||1,power=(1-.63*Math.abs(offset)/.5)*clamp(r.v/17,.37,1)
       r.impacts.set(r.cone,{t:r.t,side,power,speed:r.v})
       r.knocked.add(r.cone);r.v*=1-.37*power;r.vx-=side*.72*power
       r.strikes++;r.chain=0;r.shake=power;onEvent('crash')
+      const speed=r.impacts.get(r.cone).speed
+      if(canFall(r)&&speed>16&&power>.86)trip(r,'cone',-side,r.v,onEvent)
     }
     r.cone++
   }
