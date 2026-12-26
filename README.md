@@ -8,7 +8,7 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 22 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
+Para jugar sin conexión, [descargá los 22 juegos en un ZIP de 462 MB](https://github.com/GatDeguin/Juegos/releases/download/arcade-22-nacar/Arcade-22-Nacar.zip), extraé la carpeta completa y abrí **Jugar.html**. También podés [compilar la colección](#compilar-y-verificar).
 
 ## Novedades de los 22 juegos
 
@@ -51,7 +51,7 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 
 ## Nácar
 
-[Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá el HTML autónomo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
+[Abrí la portada 22 en la biblioteca](https://gatdeguin.github.io/Juegos/#nacar) · [Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá solo Nácar](https://github.com/GatDeguin/Juegos/releases/download/arcade-22-nacar/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
 
 Con auriculares, abrí **Ajustes → Sonido** y probá la mezcla. La respiración sigue el esfuerzo, los arcos devuelven un eco corto y los avisos cambian de lado cuando pasás junto a las medusas. En **Partida** elegí una de tres rutas o jugá por turnos. La webcam se calibra para cada persona y se procesa en el dispositivo. También podés jugar con el mouse, el teclado o la pantalla táctil.
 

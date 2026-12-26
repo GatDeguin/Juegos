@@ -8,7 +8,7 @@ const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 const out=process.env.ESTUDIO_OUT||'qa'
 mkdirSync(out,{recursive:true})
 const failures=[]
-const setup=async (file,options={})=>{
+const setup=async (file,options={},hash='')=>{
   const p=await browser.newPage({viewport:{width:1280,height:720},...options})
   p.on('pageerror',e=>failures.push(e.message))
   p.on('console',m=>{if(m.type()==='error')failures.push(m.text().slice(0,180))})
@@ -20,7 +20,7 @@ const setup=async (file,options={})=>{
     navigator.getGamepads=()=>[{axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:buttons.includes(i)}))}]
     window.pad=(...b)=>{buttons=b;dispatchEvent(new Event('gamepadconnected'))}
   })
-  await p.goto(pathToFileURL(file).href)
+  await p.goto(pathToFileURL(file).href+hash)
   await p.evaluate(()=>document.fonts.ready)
   return p
 }
@@ -71,6 +71,14 @@ async function verify(p,file){
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowDown')
   assert.equal(await active(p),'Esgrima')
+  await p.keyboard.press('ArrowDown')
+  assert.equal(await active(p),'La Última Ronda')
+  await p.keyboard.press('ArrowLeft')
+  assert.equal(await active(p),'Chuza')
+  await p.keyboard.press('ArrowDown')
+  assert.equal(await active(p),'Nácar')
+  await p.keyboard.press('ArrowUp')
+  assert.equal(await active(p),'Chuza')
   await p.keyboard.press('Home')
   await p.keyboard.press('1')
   await p.evaluate(()=>pad(15))
@@ -166,6 +174,22 @@ async function verify(p,file){
   await p.waitForURL(file==='Jugar.html'?'**/FILO-Offline.html':'**/FILO.html')
   await p.waitForSelector('#begin')
   await p.close()
+  const direct=await setup(file,{viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'},'#nacar')
+  assert.equal(await direct.getAttribute('nav a[aria-current=true]','id'),'nacar')
+  assert.equal(await direct.textContent('#nacar .num'),'22')
+  await direct.waitForFunction(()=>{
+    const r=document.querySelector('#nacar').getBoundingClientRect()
+    return r.height>0&&r.top>=0&&r.bottom<=innerHeight
+  })
+  await direct.tap('#guideBtn')
+  assert.equal(await direct.textContent('#gameName'),'Nácar')
+  assert.equal(await direct.textContent('#count'),'22 / 22')
+  await direct.tap('#launchGuide')
+  await direct.waitForURL('**/Nacar.html')
+  await direct.tap('a.library')
+  await direct.waitForURL(pathToFileURL(file).href+'#nacar')
+  assert.equal(await active(direct),'Nácar')
+  await direct.close()
   console.log(file,'OK')
 }
 try{
