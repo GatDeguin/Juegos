@@ -1,0 +1,405 @@
+import {createScene} from './scene.js'
+import {EVA,sites,steps,clamp,mix} from './game.js'
+import {LifeSupport} from './audio.js'
+import {Webcam} from './webcam.js'
+
+import {plan,configure,description,result,safe,mixer,listen} from './plan.js'
+import {capture} from './capture.js'
+const $=id=>document.getElementById(id)
+const dom=id=>document.querySelector(id)
+const setText=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
+const hide=(id,flag=true)=>{$(id).hidden=flag}
+const on=(id,fn)=>{$(id).onclick=fn}
+const sound=new LifeSupport(),video=dom('#modal video')
+const webcam=new Webcam(video,cameraFailed)
+const cursor={x:0,y:0,down:false,hand:false}
+const keys=new Set()
+const labels=['Energía restablecida','Temperatura estable','Enlace recuperado','Presión nominal']
+let mode='home',overlay='',sc,game,sceneRequest,points=[],timer=0,pausedLook=false
+let camUse=false,camIntent='play',handLast=null,drag=null,mutedToast=0,previous=performance.now(),warned=false
+let returnAction=null,cancelPending=0
+
+let player=0,scores=[],misses=0,first=null
+const media=capture(sound,toast,$('clip'))
+setText('summary',description())
+sound.mix(plan)
+
+function resetInput(){
+ cursor.down=false
+ keys.clear();drag=null;handLast=null
+ if(webcam.closed)webcam.block=true
+}
+function toast(text,ms=1900){
+ setText('toast',text);hide('toast',false);clearTimeout(mutedToast)
+ mutedToast=setTimeout(()=>hide('toast'),ms)
+}
+function dialog(kind,label,heading,html,buttons,back){
+ media.stop();$('content').oninput=null
+ resetInput();overlay=kind;returnAction=back
+ hide('toast');hide('modal',false);video.hidden=kind!=='setup'
+ setText('tag',label);setText('title',heading)
+ $('content').innerHTML=html
+ dom('#modal section').scrollTop=0
+ $('options').replaceChildren()
+ for(const [i,[text,fn]] of buttons.entries()){
+  const button=document.createElement('button')
+  button.className=['primary','secondary','plain'][i]||'plain'
+  button.textContent=text;button.onclick=fn
+  $('options').append(button)
+ }
+ if(kind!=='setup')$('options').firstChild?.focus({preventScroll:true})
+ sound.update(false,game)
+}
+function dismiss(){
+ overlay='';hide('modal');video.hidden=true;returnAction=null;resetInput()
+ previous=performance.now()
+}
+function guide(){
+ dialog('guide','EVA   /   MANUAL DE VUELO','Cómo jugar',
+ '<p>Seguí el aro naranja para llegar a cada puesto. Mantené el gesto hasta acoplarte y soltá. El aro se pone verde al apuntar bien.</p>'+
+ '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Si perdés la señal, el oxígeno queda en pausa.</p>'+
+ '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
+ '<p><b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada reparación empieza con una reserva de oxígeno nueva.</p>'+
+ '<p><b>C</b> guarda una foto. <b>R</b> inicia o guarda un clip de hasta 30 segundos. Se captura la escena 3D con el sonido del juego. La webcam queda fuera.</p>'+
+ '<small>Simulación recreativa. <a href="https://science.nasa.gov/resource/international-space-station-3d-model/" target="_blank" rel="noopener">ISS · NASA / VTAD</a>, <a href="https://svs.gsfc.nasa.gov/4720/" target="_blank" rel="noopener">Luna</a> y <a href="https://svs.gsfc.nasa.gov/4851/" target="_blank" rel="noopener">cielo · NASA / SVS</a>, Black Marble · NASA Earth Observatory. Superficie y nubes de <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> con iluminación adaptada, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</small>',
+ [['Entendido',dismiss]],dismiss)
+}
+function stopCam(){
+ camUse=false;cursor.hand=false;webcam.stop();handLast=null;setText('tourCam','Webcam')
+}
+function home(){
+ ++cancelPending
+ media.stop();player=0;first=null
+ stopCam();dismiss();hide('toast')
+ mode='home';game=null;pausedLook=false
+ hide('home',false);hide('tools',false)
+ for(const k of ['play','world','visor','tour','suspend','capture'])hide(k)
+ sound.update(false,null)
+}
+function failGL(){
+ stopCam()
+ dialog('error','VÍDEO   /   WEBGL 2','No se pudo iniciar la vista 3D',
+ '<p>Volvé a abrir el juego en Chrome o Edge con aceleración gráfica. Si la tarjeta gráfica se quedó sin memoria, cerrá otras pestañas 3D.</p>',
+ [['Recargar',()=>location.reload()]])
+}
+async function prepare(target,useCam,keep=false){
+ const ticket=++cancelPending
+ sound.start()
+ if(!useCam)stopCam()
+ if(!sc){
+  dialog('loading','APOGEO   /   EVA','Preparando la órbita','<p>Cargando los instrumentos, la estación y los mapas de la Tierra…</p>',[['Cancelar',home]],home)
+  try{
+   sc=await (sceneRequest??=createScene($('world'),failGL))
+   if(ticket!==cancelPending)return
+  }catch(err){console.error(err);failGL();return}
+ }
+ if(ticket!==cancelPending)return
+ sc.configure({...plan,...plan.players[player]})
+ if(target==='play'&&!keep){
+  points=[];scores=[];misses=0
+  newMission(plan.mode==='campaign'?0:Number(plan.station))
+ }
+ hide('capture',false)
+ mode=target
+ camUse=useCam
+ cursor.hand=useCam
+ hide('home');hide('world',false);hide('tools',false)
+ hide('suspend',mode!=='play');hide('play',mode!=='play')
+ hide('visor',mode!=='play');hide('tour',mode!=='tour')
+ if(mode==='tour'){
+  setText('tourCam',camUse?'Apagar cámara':'Webcam')
+  if(!keep)setView(2)
+ }
+ sc.canvas.style.cursor=mode==='tour'||pausedLook?'grab':camUse?'default':'none'
+ dismiss()
+ if(camUse)toast(mode==='tour'?'Hacé pinza y mové la mano para girar':'Abrí la mano y apuntá al aro')
+ else if(!keep&&mode==='play'&&plan.mode==='duel')toast('Turno '+(player+1)+' · '+plan.players[player].name)
+}
+function newMission(index){
+ if(game?.phase==='done'&&index===game.index+1&&!plan.stable){
+  $('visor').animate([{backgroundColor:'#01050b'},{backgroundColor:'transparent'}],{duration:850,easing:'ease-out'})
+ }
+ game=new EVA(index,plan.difficulty);timer=0;warned=false
+ sc.canvas.style.cursor=camUse?'default':'none'
+ points.length=scores.length=plan.mode==='campaign'?index:0
+ pausedLook=false;resetInput()
+ $('look').classList.remove('active')
+ sc.look.yaw=sc.look.pitch=0
+ cursor.x=cursor.y=0
+ setText('goal',game.site.name)
+ setText('percent','100%')
+ $('air').classList.remove('low');dom('#air i').style.width='100%'
+ const who=plan.mode==='campaign'?'EVA 0'+(index+1)+' / 04':plan.mode==='duel'?plan.players[player].name:'PRÁCTICA'
+ setText('stage',who+'  ·  '+game.site.view)
+ $('dots').innerHTML='<i></i>'.repeat(steps[index])
+ dismiss()
+}
+function startCamera(intent='play'){
+ sound.start()
+ camIntent=intent
+ const keep=mode!=='home'
+ const manual=()=>prepare(intent,false,keep)
+ const back=()=>{stopCam();if(!keep)home();else dismiss()}
+ dialog('setup','WEBCAM   /   CALIBRACIÓN','Prepará la mano '+(plan.players[player].hand==='left'?'izquierda':'derecha'),
+ '<p id="sensor" aria-live="polite">Permití la cámara para jugar con una mano.</p><small>El seguimiento funciona en tu navegador. No se graba ni se envía video. No se usa el micrófono.</small>',
+ [['Sin cámara',manual],['Cancelar',back]],back)
+ webcam.start(t=>{if($('sensor'))setText('sensor',t)},()=>prepare(intent,true,keep))
+}
+function cameraFailed(error){
+ const denied=error.name==='NotAllowedError'
+ const why=denied?'El navegador no dio permiso para usar la cámara.':error.name==='NotFoundError'?'No encontramos una webcam.':'No pudimos leer la cámara o iniciar el detector de la mano.'
+ const keep=mode!=='home'
+ stopCam()
+ const back=()=>{if(!keep)home();else dismiss()}
+ dialog('cameraError','WEBCAM','Cámara no disponible','<p>'+why+' Revisá el permiso y que otra aplicación no la esté usando. Podés seguir con mouse, teclado o pantalla táctil.</p>',
+ [['Sin cámara',()=>prepare(camIntent,false,keep)],['Reintentar',()=>startCamera(camIntent)],['Volver',back]],back)
+}
+function pause(){
+ if(mode!=='play'||overlay)return
+ const buttons=[['Continuar',dismiss],['Reiniciar puesto',()=>newMission(game.index)]]
+ if(camUse)buttons.push(['Sin cámara',()=>{stopCam();dismiss()}],['Recalibrar',()=>startCamera()])
+ else buttons.push(['Activar webcam',()=>startCamera()])
+ buttons.push(['Salir',home])
+ dialog('pause','EVA 0'+(game.index+1)+'   /   '+game.site.zone,'En pausa',
+ '<p>'+game.site.name+' · '+Math.ceil(100*game.air)+' % de oxígeno</p><p>'+game.advice+'</p><p>Para sujetar, mantené la pinza, el clic o Espacio. Usá C para una foto o R para grabar.</p>'+mixer(),buttons,dismiss)
+ listen(sound,true)
+}
+function nextTurn(i){
+ player=i;mode='home'
+ if(!i)first=null
+ const line=first?'<p>'+safe(first.name)+' · '+first.score+' pts</p>':''
+ dialog('turn','DUELO   /   TURNO '+(i+1)+' DE 2','Turno de '+plan.players[i].name,
+ line+'<p>'+sites[plan.station].name+' · Elegí tu control. Si usás webcam, calibrá tu propia mano.</p>',
+ [['Jugar con webcam',()=>startCamera()],['Sin cámara',()=>prepare('play',false)],['Portada',home]],home)
+}
+function finish(failed=false){
+ const reboot=camUse
+ const r=result(player,points,scores,misses,failed)
+ stopCam()
+ const line=p=>'<p class="result">'+safe(p.name)+' · '+p.score+' pts<br>'+(p.failed?'Reserva agotada':p.time.toFixed(1)+' s · '+p.misses+' intentos interrumpidos · Récord '+p.best+' pts')+'</p>'
+ if(plan.mode==='duel'){
+  if(!player){first=r;nextTurn(1);return}
+  const ranking=[first,r].sort((a,b)=>b.score-a.score)
+  const title=r.score===first.score?'Empate':'Ganó '+ranking[0].name
+  dialog('won','DUELO   /   '+game.site.zone,title,ranking.map(line).join(''),[['Revancha',()=>nextTurn(0)],['Portada',home]],home)
+  return
+ }
+ const replay=()=>{mode='home';if(reboot)startCamera();else prepare('play',false)}
+ const campaign=plan.mode==='campaign'
+ dialog('won',campaign?'EVA 04 / 04   ·   COMPLETADA':'PRÁCTICA   /   '+game.site.zone,campaign?'Estación operativa':labels[game.index],
+ (campaign?'<p>Restableciste la energía, estabilizaste la temperatura, recuperaste las comunicaciones y sellaste la fisura.</p>':'')+line(r)+'<p>Mejor tiempo <b>'+r.fast.toFixed(1)+' s</b></p>',
+ [['Paseo orbital',()=>prepare('tour',false)],['Repetir',replay],['Portada',home]],home)
+}
+function handle(event){
+ if(event)sound.cue(event,game)
+ switch(event){
+  case 'arrive':toast('Acople confirmado',1100);break
+  case 'complete':points.push(game.elapsed);scores.push(game.score);misses+=game.misses;timer=2.6;toast(labels[game.index]+' · '+game.score+' pts',2400);break
+  case 'fail':
+   if(plan.mode==='duel'){finish(true);return}
+   dialog('fail','RETORNO DE EMERGENCIA','Reserva agotada',
+   '<p>Se interrumpió la reparación de '+game.site.zone+'. Las anteriores siguen en línea. Podés volver a intentarlo con oxígeno completo.</p>',
+   [['Reintentar',()=>newMission(game.index)],['Portada',home]],home)
+   break
+ }
+}
+function setView(i){
+ sc.orbit.view=i
+ setText('tourName',i===4?'REGRESO A LA TIERRA':'PASEO ORBITAL')
+ Array.from($('scenes').children).forEach((el,n)=>{el.classList.toggle('active',n===i);el.setAttribute('aria-pressed',n===i)})
+}
+function toggleTour(){
+ const show=$('tour').hidden
+ hide('tour',!show);hide('tools',!show);hide('capture',!show)
+ if(!show)toast('Tocá la pantalla o usá H para volver',1600)
+}
+function toggleLook(){
+ if(mode!=='play'||overlay)return
+ pausedLook=!pausedLook;resetInput()
+ if(!pausedLook)sc.look.yaw=sc.look.pitch=0
+ $('look').classList.toggle('active',pausedLook)
+ sc.canvas.style.cursor=pausedLook?'grab':camUse?'default':'none'
+}
+function toggleSound(){
+ sound.toggle()
+ dom('#audio use').setAttribute('href',sound.enabled?'#sound':'#muted')
+ $('audio').setAttribute('aria-pressed',sound.enabled)
+ if(sound.enabled)sound.cue('click')
+}
+async function fullscreen(){
+ try{if(document.fullscreenElement)await document.exitFullscreen()
+ else await document.documentElement.requestFullscreen()}
+ catch{toast('Pantalla completa no disponible')}
+}
+
+on('startCam',()=>startCamera())
+on('configure',()=>configure(dialog,()=>{dismiss();setText('summary',description());sound.mix(plan)}))
+on('photo',()=>media.still(sc))
+on('clip',()=>media.clip(sc))
+on('startManual',()=>prepare('play',false))
+on('explore',()=>prepare('tour',false))
+on('homeBtn',home);on('hideUI',toggleTour)
+on('tourCam',()=>camUse?stopCam():startCamera('tour'))
+on('guide',guide);on('audio',toggleSound);on('expand',fullscreen)
+on('look',toggleLook);on('suspend',pause)
+Array.from($('scenes').children).forEach((b,i)=>b.onclick=()=>setView(i))
+
+function move(x,y){
+ cursor.x=clamp(2*x/innerWidth-1,-1,1)
+ cursor.y=clamp(1-2*y/innerHeight,-1,1)
+}
+function rotate(dx,dy){
+ if(mode==='tour'){
+   const o=tourControl();o.idle=false
+   o.yaw-=dx;o.pitch=clamp(o.pitch+dy,-1.4,1.4)
+ }else if(pausedLook){
+   sc.look.yaw+=dx;sc.look.pitch=clamp(sc.look.pitch+dy,-1.46,1.46)
+ }
+}
+const world=$('world')
+const tourControl=()=>sc.orbit.view===4?sc.orbit.shore:sc.orbit
+let pinchSize=0
+function zoomTouch(e){
+ if(mode!=='tour'||overlay||e.touches.length!==2){pinchSize=0;return}
+ const [a,b]=e.touches
+ const size=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)
+ if(pinchSize>0&&size>10)tourControl().radius=clamp(tourControl().radius*pinchSize/size,48,170)
+ pinchSize=size;drag=null
+}
+for(const type of ['touchstart','touchmove','touchend','touchcancel'])world.addEventListener(type,zoomTouch,{passive:true})
+world.onpointerdown=e=>{
+ if(overlay||mode==='home')return
+ world.setPointerCapture(e.pointerId)
+ if(mode==='tour'&&$('tour').hidden&&e.isPrimary){toggleTour();return}
+ if(pausedLook||mode==='tour'){
+  drag={x:e.clientX,y:e.clientY}
+  return
+ }
+ if(!camUse){move(e.clientX,e.clientY);cursor.down=true}
+}
+world.onpointermove=e=>{
+ if(overlay||mode==='home')return
+ if(drag){
+  rotate((e.clientX-drag.x)*.006,(e.clientY-drag.y)*.005)
+  drag.x=e.clientX;drag.y=e.clientY
+ }else if(!camUse&&!pausedLook&&mode==='play')move(e.clientX,e.clientY)
+}
+window.addEventListener('pointerup',()=>{drag=null;if(!camUse)cursor.down=false})
+window.addEventListener('pointercancel',resetInput)
+world.onwheel=e=>{
+ if(mode==='tour'&&!overlay)tourControl().radius=clamp(tourControl().radius*Math.exp(e.deltaY*.001),48,170)
+}
+window.addEventListener('keydown',e=>{
+ const k=e.code
+ if(e.repeat&&!keys.has(k))return
+ if(k==='Escape'){
+  if(overlay)returnAction?.()
+  else if(mode==='tour')home()
+  else if(pausedLook)toggleLook()
+  else pause()
+  return
+ }
+ if(overlay)return
+ if(k==='KeyM')toggleSound()
+ if(k==='KeyF')fullscreen()
+ if(mode==='home')return
+ if(k==='KeyC')media.still(sc)
+ if(k==='KeyR')media.clip(sc)
+ if(k==='KeyV')toggleLook()
+ if(k==='KeyP')pause()
+ if(mode==='tour'){
+  if(k==='KeyH')toggleTour()
+  if(/^Digit[1-5]$/.test(k))setView(Number(k.at(-1))-1)
+ }
+ if(k.startsWith('Arrow')||k==='Space'){
+  e.preventDefault();keys.add(k)
+  if(k==='Space'&&!camUse)cursor.down=true
+ }
+})
+window.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Space'&&!camUse)cursor.down=false})
+window.addEventListener('blur',resetInput)
+document.addEventListener('visibilitychange',()=>{if(document.hidden){media.stop();pause();sound.update(false,null)}})
+window.addEventListener('pagehide',()=>{stopCam();sound.update(false,game)})
+function readInput(dt){
+ cursor.looking=pausedLook
+ cursor.roll=camUse?webcam.roll:0
+ const axisX=Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
+ const axisY=Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
+ if(camUse){
+  cursor.down=webcam.visible&&webcam.closed&&!webcam.block
+  const a=1-Math.exp(-51*dt)
+  cursor.x=mix(cursor.x,webcam.x,a);cursor.y=mix(cursor.y,webcam.y,a)
+ }
+ if(pausedLook||mode==='tour'){
+  if(axisX||axisY)rotate(axisX*dt*1.3,axisY*dt*1.3)
+  if(camUse&&cursor.down){
+   if(handLast)rotate((cursor.x-handLast.x)*2.6,(cursor.y-handLast.y)*1.35)
+   handLast={x:cursor.x,y:cursor.y}
+  }else handLast=null
+ }else if(!camUse){
+  const factor=cursor.down?.59:1.14
+  cursor.x=clamp(cursor.x+dt*axisX*factor,-1,1)
+  cursor.y=clamp(cursor.y+dt*axisY*factor*innerWidth/innerHeight,-1,1)
+ }
+}
+function position(el,x,y){el.style.left=x+'px';el.style.top=y+'px'}
+function hud(spot,lost){
+ const q=game,flight=q.phase==='flight',done=q.phase==='done'
+ const [hint,verb]=q.instructions
+ const command=camUse?'la pinza':navigator.maxTouchPoints?'el dedo':'el clic'
+ const aim=$('aim'),target=$('target')
+ hide('aim',pausedLook||done||lost);hide('target',pausedLook||done)
+ position(target,spot.x,spot.y)
+ target.classList.toggle('in',spot.near||(flight&&q.grab))
+ $('play').classList.toggle('welding',!flight&&q.index===3&&!q.step&&q.working)
+ dom('#target span').textContent=flight?spot.dist.toFixed(1)+' m':''
+ position(aim,(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
+ aim.classList.toggle('held',cursor.down)
+ dom('#aim circle').style.strokeDashoffset=100-100*q.progress
+ const air=Math.ceil(q.air*100)
+ setText('percent',air+'%');$('air').classList.toggle('low',air<25)
+ dom('#air i').style.width=air+'%'
+ if(air<25&&!warned){warned=true;sound.cue('low');toast('Reserva de oxígeno baja')}
+ for(const [n,item] of Array.from($('dots').children).entries()){
+  const state=n<q.step?'ok':n===q.step?'this':''
+  if(item.className!==state)item.className=state
+ }
+ const blocked=camUse&&webcam.closed&&webcam.block
+ setText('track',camUse?lost?'Sin señal':blocked?'Abrí la mano':cursor.down?'● Pinza':'● Mano':'')
+ setText('task',lost?'Mostrá la mano a la cámara':blocked?'Abrí la mano':pausedLook?'Vista libre':hint)
+ setText('action',lost?'Oxígeno en pausa · Esc para cambiar de control':
+  blocked?'Separá índice y pulgar para activar el control':pausedLook?(camUse?'Mové la mano en pinza':'Arrastrá la vista')+' · V o el ojo para volver':
+  q.release&&q.step===0?'Soltá para empezar':done&&(q.index===3||plan.mode!=='campaign')?'Volviendo a la esclusa':
+  !done&&!q.release&&q.idle>6&&q.idle%12>6?q.advice:verb.replace('%',command))
+}
+function loop(now){
+ requestAnimationFrame(loop)
+ const dt=clamp((now-previous)/1000,0,.08);previous=now
+ if(!sc||overlay||mode==='home'||document.hidden)return
+ readInput(dt)
+ if(mode==='tour'){
+  setText('tourHelp',camUse?webcam.visible?'Pinza y movimiento para girar':'Mostrá una mano a la cámara':navigator.maxTouchPoints?'Arrastrá para girar · Pellizcá para acercar':'Arrastrá para girar · Rueda para acercar')
+  sc.update(dt,null,cursor,true);sc.render();sound.update(true,null,0,sc.orbit.view===4);return
+ }
+ const lost=camUse&&!webcam.visible
+ if(lost&&game.phase!=='done'){
+  game.working=false
+  if(webcam.block){game.grab=false;game.attempt=false}
+ }
+ const spot=sc.update(dt,game,cursor,false)
+ if(!pausedLook&&(!lost&&!(camUse&&webcam.closed&&webcam.block)||game.phase==='done')){
+  if(game.phase==='done'){
+   timer-=dt
+   if(timer<=0){
+    if(game.index===3||plan.mode!=='campaign')finish()
+    else newMission(game.index+1)
+    return
+   }
+  }else handle(game.tick(dt,cursor.down,spot.near,spot.p))
+ }
+ if(overlay)return
+ hud(spot,lost)
+ sc.render()
+ sound.update(!lost&&!pausedLook,game,cursor.x,false,cursor.y)
+}
+requestAnimationFrame(loop)

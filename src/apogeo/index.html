@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>APOGEO · Misión ISS</title>
+<style>
+@font-face{font-family:Archivo;font-weight:100 900;src:url(data:font/woff2;base64,@font@) format('woff2')}
+@css@
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="camera" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="3"/><path d="M16 10l6-4v12l-6-4Z"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></symbol>
+<symbol id="planet" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M4 12c-8 8 2 7 10 3s12-9 5-8"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.3 2c-1.4 1-1.8 1.1-1.8 2.7m0 3h.01"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></symbol>
+<symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+<symbol id="full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke-width="3.2"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+<symbol id="eye" viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h4m5 0h9M3 12h10m5 0h3M3 18h4m5 0h9"/><circle cx="9.5" cy="6" r="2.3"/><circle cx="15.5" cy="12" r="2.3"/><circle cx="9.5" cy="18" r="2.3"/></symbol>
+<symbol id="aperture" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2Z"/><circle cx="12" cy="13" r="4"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+<symbol id="iss" viewBox="0 0 40 30"><path d="M1 15h38M20 7v17m-3-14h6v10h-6zM12 14V3H8v11m0 2v11h4V16M4 14V3H1v11m0 2v11h3V16m24-2V3h4v11m0 2v11h-4V16m8-2V3h3v11m0 2v11h-3V16"/></symbol>
+</svg>
+<main id="world"></main>
+<div id="home">
+ <img id="cover" alt="" src="data:image/png;base64,@cover@">
+ <div class="shade"></div>
+ <div id="brand">
+ <svg viewBox="0 0 80 80" aria-hidden="true"><g fill="none" stroke="currentColor"><circle cx="40" cy="40" r="34" stroke-width="1.6"/><circle cx="40" cy="40" r="30" opacity=".38"/><path d="M14 52q20-19 52-4M13 48q21-16 54-3"/><path d="M12 58C-9 65 10 43 26 34M48 23C104-4 64 44 12 58" stroke="#ff722e" stroke-width="2.6"/></g><path fill="white" d="M37 12l1.8 9 6 2-6 1.6L37 34l-2-9-6-2 6-2zM54 28l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM25 21l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/><text x="41" y="64" text-anchor="middle" fill="white" font-size="10" font-weight="700" letter-spacing="2">EVA</text></svg>
+ <div>PROGRAMA EVA<small>ÓRBITA TERRESTRE BAJA</small></div>
+ </div>
+ <section id="intro">
+  <div class="eyebrow"><i></i> MISIÓN ISS</div>
+  <h1 aria-label="Apogeo"><svg viewBox="0 0 640 84" role="img" aria-label="Apogeo" fill="currentColor" fill-rule="evenodd">
+  <path d="M0 82 44 2H66L110 82H86L55 22 24 82Z"/>
+  <path d="M117 82V2H182Q211 2 211 29Q211 57 183 57H139V82ZM139 20V39H179Q189 39 189 29Q189 20 178 20Z"/>
+  <path id="letterO" d="M219 42Q219 1 260 1H282Q322 1 322 42T282 83H260Q219 83 219 42ZM241 42Q241 64 262 64H280Q300 64 300 42T280 20H262Q241 20 241 42Z"/>
+  <path d="M431 27H408Q405 20 393 20H374Q353 20 353 42T374 64H410V52H382V36H431V82H373Q331 82 331 42Q331 1 373 1H395Q427 1 431 27Z"/>
+  <path d="M445 2H525V20H445ZM445 33H518V50H467V64H525V82H445Z"/>
+  <use href="#letterO" x="316"/></svg></h1>
+  <p id="summary">Cuatro reparaciones. Una caminata espacial.</p>
+  <div class="actions">
+  <button id="startCam" class="primary"><svg><use href="#camera"/></svg>Jugar con webcam</button>
+  <button id="startManual" class="secondary"><svg><use href="#mouse"/></svg>Sin cámara</button>
+  </div>
+  <div class="more">
+   <button id="explore"><svg><use href="#planet"/></svg>Paseo orbital</button>
+   <button id="configure"><svg><use href="#tune"/></svg>Plan de vuelo</button>
+   <button id="guide"><svg><use href="#info"/></svg>Cómo jugar</button>
+  </div>
+ </section>
+ <footer><svg><use href="#iss"/></svg><span>ISS</span><b></b>408 KM <em>ALTITUD</em><b></b>27 600 KM/H <em>VELOCIDAD</em></footer>
+</div>
+<div id="visor" hidden></div>
+<div id="play" hidden>
+ <div id="mission"><div id="stage"></div><strong id="goal"></strong><div id="dots"></div></div>
+ <div id="air"><span>O₂</span><b id="percent"></b><div><i></i></div></div>
+ <div id="hint" aria-live="polite"><span id="task"></span><small id="action"></small></div>
+ <div id="target"><i></i><span></span></div>
+ <div id="aim"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" pathLength="100"/></svg><b></b></div>
+ <button id="look" class="circle" title="Mirar alrededor (V)" aria-label="Mirar alrededor"><svg><use href="#eye"/></svg></button>
+ <div id="track"></div>
+</div>
+<div id="tour" hidden>
+ <div class="eyebrow"><i></i><span id="tourName">PASEO ORBITAL</span></div>
+ <div class="tourbar">
+  <small id="tourHelp"></small>
+  <div id="scenes"><button>Día</button><button>Noche</button><button>Aurora</button><button>Amanecer</button><button>Amerizaje</button></div>
+  <div class="tools"><button id="tourCam">Webcam</button><button id="hideUI">Ocultar visor</button><button id="homeBtn">Volver</button></div>
+ </div>
+</div>
+<div id="capture" hidden>
+ <button class="circle" id="photo" aria-label="Guardar foto" title="Guardar foto (C)"><svg><use href="#aperture"/></svg></button>
+ <button class="circle" id="clip" aria-label="Grabar o guardar clip" title="Grabar o guardar clip (R)" aria-pressed="false"><svg><use href="#camera"/></svg></button>
+</div>
+<div id="tools">
+ <button id="audio" class="circle" title="Sonido (M)" aria-label="Sonido"><svg><use href="#sound"/></svg></button>
+ <button id="expand" class="circle" title="Pantalla completa (F)" aria-label="Pantalla completa"><svg><use href="#full"/></svg></button>
+ <button id="suspend" class="circle" title="Pausa (Esc)" aria-label="Pausa" hidden><svg><use href="#pause"/></svg></button>
+</div>
+<div id="modal" hidden><section role="dialog" aria-modal="true" aria-labelledby="title">
+ <div class="eyebrow" id="tag"></div><h2 id="title"></h2>
+ <video muted playsinline hidden></video>
+ <div id="content"></div><div class="actions" id="options"></div>
+</section></div>
+<div id="toast" role="status" hidden></div>
+<!--app-->
+</body>
+</html>

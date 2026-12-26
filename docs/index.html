@@ -326,6 +326,7 @@ nav a[data-darts] .art,#spot[data-darts] .art{background-image:url(ultima-ronda.
 nav a[data-hoop] .art,#spot[data-hoop] .art{background-image:url(pique.webp);background-size:cover;background-position:58% 40%}
 nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp);background-size:cover;background-position:62% 40%}
 nav a[data-moto] .art,#spot[data-moto] .art{background-image:url(polvareda.webp);background-size:cover;background-position:50% 10%}
+nav a[data-eva] .art,#spot[data-eva] .art{background-image:url(apogeo-aurora.jpg);background-size:cover;background-position:50% 47%}
 
 /* Las dos vistas de cada juego se alternan sólo sobre la portada seleccionada. */
 @keyframes gamePreview{0%,100%{opacity:0}9%,39%{opacity:1}49%{opacity:0}}
@@ -338,6 +339,7 @@ nav a[data-moto] .art,#spot[data-moto] .art{background-image:url(polvareda.webp)
 [data-hoop]{--view1:url(pique-red.webp);--view2:url(pique-pov.webp)}
 [data-net]{--view1:url(tercer-toque-pov.webp);--view2:url(tercer-toque-estadio.webp)}
 [data-moto]{--view1:url(polvareda-carrera.jpg);--view2:url(polvareda-pov.jpg)}
+[data-eva]{--view1:url(jugando-apogeo.jpg);--view2:url(apogeo-vuelo.jpg)}
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::before,
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{
  content:"";position:absolute;inset:0;background:var(--view1) 50% 45%/cover;opacity:0;
@@ -573,6 +575,12 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
    <div class="copy"><h2>Polvareda</h2><p>Motocross <span>•</span> 3 circuitos</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Apogeo.html" id="apogeo" data-eva data-preview style="--tone:#89eafa;--i:18" data-story="Salí al exterior de la ISS. Recuperá la energía, regulá el frío y reconectá la antena antes de sellar el casco al amanecer.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">19</span>
+   <div class="copy"><h2>Apogeo</h2><p>Caminata espacial <span>•</span> 4 puestos</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -677,7 +685,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto']){
+ for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto','eva']){
   spot.toggleAttribute('data-'+tag,card.hasAttribute('data-'+tag))
  }
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -803,6 +811,7 @@ const lessons={
  "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."],
  "Polvareda":["jugando-po.jpg","En El Cañadón, saltá los 27 metros de El Tajo y aterrizá con las ruedas alineadas.","Acelerá con ↑, frená con ↓ y doblá con ← →. Mantené Espacio al subir la rampa y soltalo en el borde. C cambia la cámara y R te devuelve a la pista.","Agarrá un manubrio imaginario por tres segundos. Incliná los puños para doblar y el torso hacia adelante para acelerar o atrás para frenar. Agachate y estirate sin saltar."]
 }
+lessons.Apogeo=['jugando-apogeo.jpg','Acoplate al puesto S3 y rearmá las tres palancas. Cada puesto te da una reserva nueva de oxígeno.','Apuntá al aro con el mouse o el dedo y mantené para impulsar. También podés usar flechas y Espacio. Soltá entre pasos. V permite mirar alrededor.','Mostrá una palma abierta, juntá índice y pulgar para calibrar y volvé a abrir. Mové la mano para apuntar y hacé pinza para trabajar.']
 $('#playShot').src=lessons.Pulso[0]
 function showGuide(step=0){
  stopRoll()

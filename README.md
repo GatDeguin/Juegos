@@ -10,9 +10,9 @@ Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo
 
 Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los 18 juegos
+## Novedades de los 19 juegos
 
-Las últimas cinco portadas son **14 Chuza**, **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque** y **18 Polvareda**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter. En la pantalla de inicio de cada juego nuevo, **← Biblioteca** te devuelve a esa portada.
+Las últimas cinco portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda** y **19 Apogeo**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -44,6 +44,15 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Pique](docs/Pique.html) | Básquet en primera persona en tres canchas. Practicá triples y jugá uno contra uno. | Movete con W A S D, cambiá de mano con E y soltá Espacio en lo alto del salto. Con webcam, extendé los brazos para tirar. |
 | [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
 | [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
+| [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Caminata espacial en primera persona, cuatro reparaciones y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
+
+## Apogeo
+
+[Jugá en órbita](https://gatdeguin.github.io/Juegos/Apogeo.html) · [Descargá el juego completo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Apogeo.html) · [Manual y créditos](src/apogeo/README.md)
+
+En **Plan de vuelo** podés practicar la soldadura de P3 al amanecer o competir de a dos por turnos. Con auriculares se distingue de qué lado se encastra cada conector.
+
+![Soldadura en Apogeo](docs/jugando-apogeo.jpg)
 
 ## Liza
 

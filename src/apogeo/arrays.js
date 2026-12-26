@@ -1,0 +1,112 @@
+import * as T from 'three'
+import {finishSurface} from './finishes.js'
+
+// Integrate thin conductors over the pixel footprint. At orbital distances
+// the individual cells resolve into a tint rather than a flickering grid.
+const lines=`
+ varying vec3 vSheet;
+ float trace(float x,float width){
+  float d=abs(fract(x+.5)-.5);
+  float span=max(fwidth(x),.0001);
+  float coverage=clamp((.5*(width+span)-d)/span,0.,min(1.,width/span));
+  return mix(coverage,width,smoothstep(.42,.95,span));
+ }`
+
+function photovoltaics(source){
+ const mat=finishSurface(source.clone(),'station')
+ mat.side=T.FrontSide
+ const base=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>'photovoltaic'
+ mat.onBeforeCompile=s=>{
+  base(s)
+  s.vertexShader='attribute vec3 sheet; varying vec3 vSheet;\n'+s.vertexShader.replace(
+   '#include <begin_vertex>','#include <begin_vertex>\n vSheet=sheet;')
+  s.fragmentShader=lines+'\n'+s.fragmentShader
+   .replace('#include <map_fragment>',`
+    #include <map_fragment>
+    float x=vSheet.x, y=vSheet.y;
+    float segment=floor(y)+vSheet.z;
+    float flex=sin(segment*1.73)+.52*sin(segment*.57);
+    float bus=max(trace(x*5.,.016),trace(y*.5,.022));
+    float rim=trace(x,.028);
+    float leads=max(trace(x*40.,.043),trace(y*6.,.048));
+    float copper=max(rim,bus*.76);
+    vec3 glass=vec3(.035,.042,.076)*(.95+.115*flex);
+    vec3 cells=mix(glass,diffuseColor.rgb,.42)+leads*vec3(.043,.048,.061);
+    diffuseColor.rgb=mix(cells,vec3(.44,.253,.092),copper);
+   `)
+   .replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    roughnessFactor=mix(.275+.046*flex,.54,copper);
+   `)
+   .replace('#include <normal_fragment_maps>',`
+    #include <normal_fragment_maps>
+    // The flexible blankets change slope slightly at each folding seam.
+    vec3 along=normalize(cross(normal,mat3(viewMatrix)*vec3(1.,0.,0.)));
+    float tilt=.028*flex+.012*sin(y*3.14159265)+.034*sin(y*.35+vSheet.z);
+    vec3 across=normalize(cross(along,normal));
+    normal=normalize(normal+along*tilt+across*(.018*sin(6.28*x+y*.27)+.016*cos(segment)));
+   `)
+   .replace('#include <opaque_fragment>',`
+    // Broad glints in the cover glass. Use the reflected view vector so
+    // the highlight travels across the folds as the observer moves.
+    vec3 eye=normalize(vViewPosition);
+    vec3 reflected=reflect(-eye,normal);
+    vec3 worldRay=inverseTransformDirection(reflected,viewMatrix);
+    float skyBand=worldRay.y-.62+.12*worldRay.x;
+    float coat=exp(-skyBand*skyBand*88.);
+    vec3 glint=vec3(.016,.039,.077)*coat*envMapIntensity;
+    #if NUM_DIR_LIGHTS > 0
+     float spot=pow(max(0.,dot(reflected,directionalLights[0].direction)),13.);
+     glint+=vec3(.079,.056,.029)*directionalLights[0].color*spot;
+    #endif
+    outgoingLight+=glint*(1.-.85*copper);
+    #include <opaque_fragment>
+   `)
+ }
+ return mat
+}
+
+// The large arrays have two skins less than a millimetre apart in the
+// station model. Cull their hidden sides independently of the truss.
+export function fitArrays(iss){
+ const wings=[]
+ iss.traverse(mesh=>{
+  if(mesh.material?.name!=='shiny_panel')return
+  const box=mesh.geometry.boundingBox
+  if(box && box.max.z-box.min.z>30)wings.push(mesh)
+ })
+ let front,back
+ for(const [i,wing] of wings.entries()){
+  const support=wing.parent.children.find(o=>o.material?.name==='ISS_02_dull')
+  if(!support)continue
+  const geo=support.geometry,{uv,normal}=geo.attributes
+  const sheet=[],frame=[]
+  // Only the backs of the cell blankets occupy this piece of the atlas.
+  for(let k=0;k<geo.index.count;k+=3){
+   const a=geo.index.getX(k),b=geo.index.getX(k+1),c=geo.index.getX(k+2)
+   const target=uv.getX(a)>.9&&uv.getY(a)>.96&&normal.getY(a)<-.99?sheet:frame
+   target.push(a,b,c)
+  }
+  if(!sheet.length)continue
+  back??=finishSurface(support.material.clone(),'station')
+  back.side=T.FrontSide
+  const lining=support.clone(false)
+  lining.material=back;lining.geometry=geo.clone().setIndex(sheet)
+  support.parent.add(lining)
+  geo.setIndex(frame)
+  front??=photovoltaics(wing.material)
+  wing.material=front
+  // Unwrap the 42 folding sections on each half before merging the meshes.
+  const {position}=wing.geometry.attributes,coords=[]
+  const box=wing.geometry.boundingBox
+  const start=Math.min(Math.abs(box.min.z),Math.abs(box.max.z))
+  const span=box.max.z-box.min.z
+  for(let k=0;k<position.count;k++){
+   const x=position.getX(k),z=Math.abs(position.getZ(k))
+   const row=Math.round(42*(z-start)/span)
+   coords.push((Math.abs(x)-1.1816)/4.8577,row,Math.sign(x)*13+i*31)
+  }
+  wing.geometry.setAttribute('sheet',new T.Float32BufferAttribute(coords,3))
+ }
+}
