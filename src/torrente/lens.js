@@ -94,13 +94,14 @@ export function lens(gl,U,cam){
  const horizontal=pass(glow,{source:{value:frame.texture},axis:{value:new T.Vector2()},threshold:{value:1}})
  const vertical=pass(glow,{source:{value:bright.texture},axis:{value:new T.Vector2()},threshold:{value:0}})
  const uniforms={
-  shot:{value:frame.texture},res:{value:size},wet:{value:0},speed:{value:0},clock:{value:0},seed:{value:0},
+  shot:{value:frame.texture},dip:{value:0},side:{value:0},grain:U.grain,haze:{value:0},runtime:{value:0},pulse:{value:0},res:{value:size},wet:{value:0},speed:{value:0},clock:{value:0},seed:{value:0},
   mistMap:{value:scatter.texture},glowMap:{value:blur.texture},effects:{value:0},toneMappingExposure:{value:1.03}
  }
  const film=pass(`
    #include <tonemapping_pars_fragment>
    varying vec2 tc;
-   uniform sampler2D shot,mistMap,glowMap;
+   uniform sampler2D shot,mistMap,glowMap,grain;
+   uniform float haze,runtime,pulse,dip,side;
    uniform vec2 res;
    uniform float wet,speed,clock,seed,effects;
    vec3 hash(vec2 p){
@@ -108,44 +109,93 @@ export function lens(gl,U,cam){
     q+=dot(q,q.yzx+19.19);
     return fract((q.xxy+q.yxx)*q.zyx);
    }
-   vec3 beads(vec2 p,float scale,float age,float id){
-    p*=scale;
-    vec2 cell=floor(p);
-    vec3 rnd=hash(cell+id);
-    vec2 q=fract(p)-.5+.51*(rnd.xy-.5);
-    q.y+=age*.2*(rnd.x-.45);
-    float r=(.04+.17*rnd.z*rnd.z)*smoothstep(.0,.39,1.-age)*smoothstep(.21,.34,rnd.y);
-    q.x*=1.+.14*(rnd.x-.5);
-    q.y*=.77+.29*rnd.y;
-    q.x+=.009*sin(q.y*29.+rnd.x*23.);
-    q.y+=.015*sin(q.x*22.+rnd.y*22.);
-    q.x+=.005*sin(q.y*49.+rnd.z*7.);
-    float d=length(q);
-    float k=1.-smoothstep(r*.51,r+.004,d);
-    return vec3(q*k,k);
+   // Each patch of liquid has a pinned upper rim and a moving lower bulb.
+   // Staggered birth times keep fresh spray and draining beads independent.
+   vec4 beads(vec2 p,float scale,float speedOfFall,float id){
+    vec2 cell=p*scale;
+    vec2 key=floor(cell);
+    vec3 rnd=hash(key+id);
+    float age=fract(runtime*speedOfFall+4.66*rnd.z);
+    float life=smoothstep(0.,.085,age)*(1.-smoothstep(.74,1.,age));
+    float slide=age*age*(.19+.26*rnd.y);
+    vec2 q=fract(cell)-vec2(.5,.71)+vec2(.54,.19)*(rnd.xy-.5);
+    q.y+=slide;
+    q.x+=.021*sin(17.*q.y+42.*rnd.z)+.006*sin(38.*q.y+.7*id);
+    float r=.042+.129*pow(rnd.y,3.);
+    float trail=(1.-smoothstep(.012,.038,abs(q.x)))*smoothstep(.035,.13,q.y)*(1.-smoothstep(slide,slide+.08,q.y));
+    q.y*=.82-.12*rnd.z+.09*sin(q.x*14.);
+    vec2 norm=q/r;
+    float d=length(norm);
+    float weight=life*smoothstep(.21,.45,rnd.x);
+    float body=(1.-smoothstep(.64,1.14,d))*weight;
+    float rim=body*smoothstep(.29,.88,d);
+    return vec4(norm*body*(.48+rnd.y*.52),body+.22*weight*trail,rim);
+   }
+   // Small entrained air pockets catch the bright surface above the eye.
+   // Larger bubbles rise faster and their caps wobble under drag.
+   float bubbles(vec2 p,float scale,float speed){
+    vec2 v=p*scale-vec2(.14*sin(5.*runtime+4.*p.y),runtime*speed);
+    vec3 h=hash(floor(v));
+    vec2 q=fract(v)-.5+(h.xy-.5)*.61;
+    q.x+=.024*sin(runtime*7.+h.z*22.);
+    q.y*=1.24+.21*sin(runtime*13.+h.x*26.);
+    vec2 local=q/(.036+.129*h.z*h.z);
+    float d=length(local);
+    float rim=smoothstep(.46,.94,d)*(1.-smoothstep(.94,1.21,d));
+    float glint=1.-smoothstep(.07,.39,length(local-vec2(.26,.57)));
+    return (rim*(.2+.57*max(local.y,0.))+glint)*smoothstep(.34,.87,h.y);
    }
    void main(){
     vec2 xy=tc-.5;
-    vec2 p=(tc-.5)*vec2(res.x/res.y,1.);
-    float edge=smoothstep(.12,.67,length(xy));
-    vec3 drop=vec3(0.);
-    if(wet>.0){
-     p.y+=.048*clock*clock;
-     drop=beads(p,9.,clock,seed)+beads(p,22.,clock,seed+7.)*.79+beads(p,41.,clock,seed+2.)*.52;
-     drop*=min(1.,wet*2.8)*(.19+.9*edge);
+    vec2 p=xy*vec2(res.x/res.y,1.);
+    float edge=smoothstep(.12,.64,length(xy));
+    vec4 drop=vec4(0.);
+    vec2 film=vec2(0.);
+    float veil=0.;
+    if(wet>.005){
+     float deposit=smoothstep(.035,.74,wet);
+     drop=beads(p,10.,.27,13.)*.87+beads(p,25.,.43,7.)*.58;
+     drop*=deposit*(.16+.97*edge);
+     if(pulse>.002){
+      vec2 runoff=p+vec2(.008*sin(p.y*8.+2.*clock),.084*clock*clock);
+      drop+=beads(runoff,7.5,.054,seed)*pulse*(.22+edge);
+      drop+=beads(runoff,40.,.15,seed+17.)*pulse*.54;
+      vec4 flow=textureLod(grain,vec2(p.x*.93,p.y*.34+clock*.32),2.5);
+      float splash=pulse*pulse*smoothstep(.29,.8,flow.r+edge*.19)*(.26+.88*edge);
+      film=(flow.gb-.5)*.032*splash;
+      veil=splash*.118;
+     }
     }
-    vec2 uv=tc-drop.xy*.21;
-    vec2 v=xy*edge*speed*.012;
+    vec2 uv=clamp(tc-drop.xy*vec2(res.y/res.x,1.)*.041+film,.001,.999);
+    float flood=0.,line=0.;
+    if(dip>0.){
+     vec4 wash=textureLod(grain,p*vec2(.65,1.4)+vec2(.18*runtime,.37*runtime),1.65);
+     float y=xy.y+side*.148*xy.x+.084*(wash.r-.5)+.018*sin(p.x*16.+runtime*8.)+.76-1.52*dip;
+     flood=1.-smoothstep(-.046,.057,y);
+     line=exp(-abs(y)*52.);
+     uv=clamp(uv+(wash.gb-.5)*(.024*flood+.17*line),.001,.999);
+    }
+    vec2 v=xy*edge*speed*.017;
     vec3 col=texture2D(shot,uv).rgb;
     vec3 blur=texture2D(shot,uv-v*.55).rgb+texture2D(shot,uv-v).rgb;
-    col=mix(col,blur*.5,.55*edge);
+    col=mix(col,blur*.5,.48*edge);
     float halo=clamp(drop.z,0.,1.);
-    col*=1.-.11*halo;
-    col+=vec3(.88,.96,1.)*halo*(.042+max(0.,-drop.y)*3.55+max(0.,drop.y-.046)*3.4);
+    col*=1.-.24*drop.w-.09*halo;
+    col+=vec3(.77,.9,1.)*(.035*halo+drop.w*(.086+.79*max(0.,-drop.y-.18)));
+    col=mix(col,vec3(.57,.75,.79),veil+haze*edge*.103);
 
     if(effects>.5){
      vec4 fog=texture2D(mistMap,uv);
      col=col*fog.a+fog.rgb+.118*texture2D(glowMap,uv).rgb;
+    }
+    if(dip>0.){
+     vec2 q=p+vec2(.074*side*runtime,0.);
+     vec3 ambient=vec3(.007,.11,.151)+vec3(.04,.28,.27)*pow(tc.y,2.);
+     float shaft=texture2D(grain,q*vec2(1.63,.24)+runtime*.13).r;
+     float air=bubbles(q,6.,5.6)*.7+bubbles(q,17.,9.4)*.78+bubbles(q,39.,12.3)*.69;
+     vec3 submerged=ambient*(.66+.72*shaft)+min(col,vec3(1.8))*vec3(.067,.42,.45);
+     submerged+=vec3(.46,.85,.94)*air;
+     col=mix(col,submerged,flood)+line*vec3(.21,.41,.39);
     }
     // Retain a small amount of the original toe for visibility under rocks.
     vec3 mapped=ACESFilmicToneMapping(max(col,0.));
@@ -164,17 +214,18 @@ export function lens(gl,U,cam){
   ctx.depthRange(.125,1)
  }
  function near(){ctx.depthRange(0,.125)}
- let lastWet=0,at=-80,amount=0,start=-1
- function finish(f,calm,detailed){
+ function finish(f,calm,detailed,still){
+  uniforms.dip.value=still?0:f.dip
+  uniforms.side.value=f.spillSide
   ctx.depthRange(0,1)
-  if(f.t<start-.2){lastWet=0;at=-80}
-  start=f.t
-  if(f.impact>lastWet+.04){at=f.t;amount=f.impact;uniforms.seed.value=Math.floor(f.s)}
-  lastWet=f.impact
-  const elapsed=f.t-at
-  uniforms.speed.value=calm?0:Math.min(1,Math.max(0,(f.speed-13)/17))
-  uniforms.wet.value=calm?0:Math.max(0,amount-elapsed*.65)
-  uniforms.clock.value=Math.min(1,elapsed*.65/Math.max(.01,amount))
+  const elapsed=Math.max(0,f.t-f.sprayAt)
+  uniforms.speed.value=calm?0:Math.min(1.6,Math.max(0,(Math.hypot(f.speed,f.airSpeed)-11)/18)+f.landing*.58)
+  uniforms.wet.value=calm?0:f.wet
+  uniforms.haze.value=calm?0:f.mist+.25*f.wet
+  uniforms.pulse.value=calm?0:f.film*Math.min(1,elapsed*10)
+  uniforms.clock.value=Math.min(1.5,elapsed)
+  uniforms.runtime.value=f.t
+  uniforms.seed.value=Math.floor(f.sprayS)+22
   uniforms.effects.value=detailed?1:0
   if(detailed){
    worldFromClip.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse)

@@ -8,18 +8,22 @@ try{
  const p=await b.newPage({viewport:{width:1920,height:1080},offline:true,acceptDownloads:true})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
- await p.goto(pathToFileURL('Torrente-Offline.html').href)
+ await p.goto(pathToFileURL('Torrente-Offline.html').href+'#qa')
  await p.click('#format')
  await p.selectOption('#kind','1')
  await p.selectOption('#section','10')
  await p.click('#content [data-action=confirm]')
  await p.click('#keys')
  await p.waitForSelector('body[data-mode=ride]',{state:'attached'})
- // Play the entire practice run. Move toward the first gate, pass left
- // of the stone, then let the current carry the boat over the lip.
+ // Aim left for the gate, then cross back before the lip. The longer
+ // flight puts the rock close to the landing on the left.
  await p.keyboard.down('ArrowLeft')
  await p.waitForTimeout(175)
  await p.keyboard.up('ArrowLeft')
+ await p.waitForFunction(()=>torrente.state.s>=2093)
+ await p.keyboard.down('ArrowRight')
+ await p.waitForFunction(()=>torrente.state.u>=.4)
+ await p.keyboard.up('ArrowRight')
  await p.waitForSelector('body[data-mode=result]',{state:'attached',timeout:25000})
  console.log(await p.locator('#content').textContent())
  const promise=p.waitForEvent('download',{timeout:30000})

@@ -1,0 +1,44 @@
+// Coordinates in metres. Downstream is -Z. The centre line carries the boat,
+// leaving the player in charge of lateral speed, strokes and race line.
+export const length=2400, step=1/120
+export const drops=[[320,6],[875,12],[1540,9],[2130,21]]
+export const falls=[[38,1,20,9],[168,-1,30,13],[403,1,15,7],[758,-1,26,15],[989,1,26,15],[1250,-1,20,11],[1650,1,29,13],[1820,-1,19,7],[1987,1,21,12],[2269,-1,32,20]]
+export const chambers=[[491,694],[1340,1490],[1892,1935]]
+export const sections=[[0,'Rápidos del Cóndor'],[245,'Salto del Puma'],[490,'Gruta Azul'],[700,'Garganta del Viento'],[910,'Lago Espejo'],[1150,'Los Torbellinos'],[1340,'Caverna del Hielo'],[1500,'Salto del Zorro'],[1685,'Cañón de las Águilas'],[1940,'Rápidos del Diablo'],[2050,'Gran Cascada'],[2175,'Lago Austral']]
+export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
+export const mix=(a,b,t)=>a+(b-a)*t
+export function smooth(a,b,x){const t=clamp((x-a)/(b-a));return t*t*(3-2*t)}
+export const approach=(x,y,rate,dt)=>mix(x,y,1-Math.exp(-rate*dt))
+export function rng(n){return ()=>((n=(Math.imul(1664525,n)+1013904223)>>>0)/4294967296)}
+export const zone=s=>sections.findLastIndex(([at])=>s>=at)
+const {sin,cos}=Math
+export function cave(s){
+ let v=0
+ for(const [a,b] of chambers)v+=smooth(a-8,a+10,s)*(1-smooth(b-10,b+7,s))
+ return v*(1-.66*(1-smooth(1,9,Math.abs(s-592))))
+}
+export function lake(s){
+ return smooth(886,957,s)*(1-smooth(1065,1175,s))+smooth(2140,2225,s)
+}
+export function rough(s){
+ return (.75+.16*sin(s*.055)+.09*cos(s*.19))*(1-.965*lake(s))
+}
+export const centre=s=>12*sin(s*.024)+8*sin(s*.043+.55)+19*sin(s*.009-2)
+export const tangent=s=>(centre(s+1)-centre(s-1))*.5
+export const width=s=>10.3+1.5*cos(s*.044)+1.3*sin(s*.08)+lake(s)*(s<1400?42:76)
+export const lane=s=>Math.min(13,width(s)-2)
+function base(s){
+ // Two reaches of virtually horizontal water, connected by long inclined rapids.
+ const inclined=s-Math.max(0,Math.min(246,s-896))-Math.max(0,s-2153)
+ return -inclined*.061+.91*cos(.04*inclined)+.38*sin(.025*inclined)
+}
+export function river(s){
+ let y=base(s)
+ for(const [lip,h] of drops)y-=h*smooth(lip,lip+5,s)
+ return y
+}
+export function froth(s){
+ let v=0
+ for(const [lip] of drops)v+=smooth(lip-5,lip+1,s)*(1-smooth(lip+8,lip+29,s))
+ return v
+}

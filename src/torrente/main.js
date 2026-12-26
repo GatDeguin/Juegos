@@ -12,7 +12,7 @@ const main=document.querySelector('main'),keys=new Set()
 const videoMode=()=>mode==='ride'||mode==='start'
 const read=(k,def)=>{try{return JSON.parse(localStorage.getItem('torrente-'+k))??def}catch{return def}}
 const write=(k,v)=>{try{localStorage.setItem('torrente-'+k,JSON.stringify(v))}catch{}}
-const settings={color:read('color',0),vibrate:read('vibrate',false),sound:read('sound',true),eco:read('eco',false),still:read('still',matchMedia('(prefers-reduced-motion: reduce)').matches),hud:read('hud',true)}
+const settings={rays:read('rays',true),color:read('color',0),vibrate:read('vibrate',false),sound:read('sound',true),eco:read('eco',false),still:read('still',matchMedia('(prefers-reduced-motion: reduce)').matches),hud:read('hud',true)}
 let mode='home',f=fresh(),view,loading,webcam=false,holding=false,disconnected=false
 let pointer=0,drag=null,shotUntil=0,endNotice=0,elapsed=0,last=0,count=3,back='home'
 let best=read('best',0),wasRecord=false
@@ -23,7 +23,7 @@ const primary=(id,label)=>button(id,label,'action primary')
 const link=(id,label)=>button(id,label,'text')
 const row=(a,b)=>'<div class="row">'+a+'<strong>'+b+'</strong></div>'
 const head=(s,caption='Torrente')=>'<div class="eyebrow"><i></i>'+caption+'</div><h2>'+s+'</h2>'
-const options=()=>Object.entries({sound:'Sonido del río',eco:'Gráficos ligeros',still:'Reducir movimiento',hud:'Mostrar indicadores',...(navigator.vibrate?{vibrate:'Vibración en impactos'}:{})}).map(([key,label])=>'<label>'+label+'<input type="checkbox" name="'+key+'" '+(settings[key]?'checked':'')+'></label>').join('')
+const options=()=>Object.entries({sound:'Sonido del río',eco:'Gráficos ligeros',rays:'Trazado de rayos en el agua',still:'Reducir movimiento',hud:'Mostrar indicadores',...(navigator.vibrate?{vibrate:'Vibración en impactos'}:{})}).map(([key,label])=>'<label>'+label+'<input type="checkbox" name="'+key+'" '+(settings[key]?'checked':'')+'></label>').join('')
 const tape=lastRun()
 const labels=['Contrarreloj','Práctica','Copa local']
 let kind=0,practice=0,players=['Piloto 1','Piloto 2'],pilot=0,ranking=[]
@@ -55,6 +55,10 @@ function confirmFormat(){
 function selectRun(){
  startAt=kind===1?sections[practice][0]:0
  endAt=kind===1?(sections[practice+1]?.[0]??length):length
+ // Include the landing and its runout when a fast jump overshoots a section.
+ if(kind===1)for(const [lip] of drops)if(lip>=startAt&&lip<endAt){
+  endAt=Math.max(endAt,Math.min(gates.find(g=>g.s>lip).s-2,lip+82))
+ }
  target=gates.filter(g=>g.s>=startAt&&g.s<endAt).length
  f=fresh(startAt);elapsed=0;tape.clear()
 }
@@ -126,7 +130,7 @@ function home(){
 function help(){
  back=mode
  show('help',head('Cómo jugar')+
- '<p>Llegá al Lago Austral en el menor tiempo posible. La corriente te lleva. Esquivá las piedras y cruzá entre las <b>boyas amarillas</b>. Cada puerta que te saltees suma 2 segundos.</p>'+
+ '<p>Llegá al Lago Austral en el menor tiempo posible. La corriente te lleva. Esquivá las piedras y cruzá entre las <b>boyas amarillas</b>. Cada puerta que te saltees suma 2 segundos. Si un golpe fuerte te tira al agua, te agarrás de la cuerda y volvés a bordo automáticamente.</p>'+
  '<p><b>Webcam</b> · Bajá el hombro del lado al que querés girar. Bajá una mano desde el hombro para remar de ese lado. Una palada rápida da más impulso. Sostené ambas manos a la altura de los hombros para frenar. Podés jugar sentado.</p>'+
  '<p><b>Teclado</b> · Girá con ← → o A y D. Espacio rema en automático. Q y E reman a izquierda y derecha. Frená con S o ↓. Esc abre la pausa, la foto y la repetición.</p>'+
  '<p><b>Mando</b> · Usá la palanca izquierda, A para remar y B para frenar.</p>'+
@@ -135,14 +139,20 @@ function help(){
 }
 function setup(){
  back=mode
- show('setup',head('Ajustes')+choice('paint','Gomón',['Naranja','Azul glaciar','Amarillo','Rojo'],settings.color)+options()+'<p class="fine">Los gráficos ligeros reducen la resolución y desactivan los reflejos en tiempo real.</p>'+primary('back','Listo'))
+ show('setup',head('Ajustes')+choice('paint','Gomón',['Naranja','Azul glaciar','Amarillo','Rojo'],settings.color)+options()+'<p class="fine">Los gráficos ligeros desactivan los reflejos y el trazado de rayos. Reducir movimiento suaviza las caídas y quita las gotas del lente.</p>'+primary('back','Listo'))
+ syncRays()
+}
+function syncRays(){
+ const box=main.querySelector('[name="rays"]')
+ if(box){box.disabled=settings.eco;box.checked=settings.rays&&!settings.eco}
 }
 function apply(){
  const state=settings.sound
  $('sound').innerHTML=icon(state?'sound':'mute')
  $('sound').title=state?'Silenciar':'Activar sonido'
  $('sound').setAttribute('aria-label',$('sound').title)
- view?.settings(settings.eco,settings.still,settings.color)
+ syncRays()
+ view?.settings(settings.eco,settings.still,settings.color,settings.rays)
  for(const id of ['speed','clock','track'])$(id).hidden=!settings.hud
 }
 function set(key,v){
@@ -247,7 +257,7 @@ function notice(text,life=1.1){
 }
 function cue(key,state,slowMotion=false){
  const hit=key==='rock'||key==='bank'||key==='land'
- const side=key==='stroke'?state.side*.68:hit?state.impactSide*.81:state.turn
+ const side=key==='splash'||key==='surface'?state.spillSide*.73:key==='stroke'?state.side*.68:hit?state.impactSide*.81:state.turn
  const energy=key==='stroke'?state.effort:hit?.46+.54*state.force:1
  audio.effect(key,side,energy,slowMotion)
 }
@@ -260,11 +270,13 @@ function event(key,n){
  if(key==='rock'||key==='bank')notice(key==='rock'?'¡Roca!':'¡Orilla!',.86)
  if(key==='gate')notice('Puerta '+(f.next-f.first)+'  ✓'+(n>=2?'   ·   Racha ×'+n:''),.69)
  if(key==='miss')notice('Puerta perdida   +2 s',.94)
+ if(key==='splash')notice('¡Al agua!',.58)
+ if(key==='surface')notice('Volviendo al gomón',.91)
  if(key==='jump')notice('Salto de '+n+' m',.95)
 
 }
 function drawUI(){
- $('value').textContent=Math.round(3.6*Math.hypot(f.speed,f.air?1.9+f.air.t*15.2:0))
+ $('value').textContent=Math.round(3.6*Math.hypot(f.speed,f.airSpeed))
  $('value').style.color=f.power>.4?'var(--acid)':'white'
  $('time').textContent=fmt(score(f))
  $('points').textContent=f.passed+' / '+target
@@ -329,7 +341,8 @@ function frame(now){
   }
   audio.frame(f)
   // Keep the river moving with the raft held at the start.
-  view.render({...f,t:f.t-count},dt,false)
+  // Keep the wave and spray clocks frozen when resuming a paused run.
+  view.render(f.t>0?f:{...f,t:-count},dt,false)
   return
  }
  const left=keys.has('ArrowLeft')||keys.has('KeyA'),right=keys.has('ArrowRight')||keys.has('KeyD')
@@ -418,7 +431,7 @@ document.addEventListener('visibilitychange',()=>{
 window.addEventListener('pagehide',()=>cam.stop())
 window.addEventListener('resize',()=>{if(view&&['result','paused'].includes(mode))view.render(f,0,false)})
 if(location.hash==='#qa')window.torrente={
- get state(){return f},get mode(){return mode},get camera(){return cam},get stats(){return view?.stats},
+ get rays(){return view?.rays},get state(){return f},get mode(){return mode},get camera(){return cam},get stats(){return view?.stats},
  seek(s){f=fresh(s);f.t=s/20;view.render(f,0,false);drawUI()}
 }
 apply()

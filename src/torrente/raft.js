@@ -29,7 +29,7 @@ export function raft(scene,U){
   varying vec2 q;
   uniform sampler2D grain;
   uniform vec3 hullColor;
-  uniform float dark;
+  uniform float dark,time,saturation,rush;
   void main(){
    vec3 eye=normalize(cameraPosition-P);
    vec3 n=normalize(N);if(dot(n,eye)<0.)n=-n;
@@ -59,12 +59,20 @@ export function raft(scene,U){
    float fres=pow(1.-max(0.,dot(n,eye)),3.);
    float diff=dot(n,sun);
    float wet=smoothstep(.32,.76,fine.r*.63+dirt.r*.37);
+   vec2 run=tube*vec2(3.3,.82)-vec2(.012,.086)*time;
+   vec4 trickle=texture2D(grain,run+.04*dirt.r);
+   float film=clamp(.34*saturation+.56*rush+.79*smoothstep(.45,.67,trickle.r+.16*(dirt.r-.5))*saturation,0.,1.);
+   n=normalize(n+film*.093*(trickle.gba-.5));
    vec3 ref=reflect(-eye,n);
    float light=max(dot(ref,sun),0.);
    float top=smoothstep(.21,.94,n.y);
    vec3 col=base*(vec3(.49,.41,.39)+min(bounced,vec3(.05))*.55+max(0.,diff)*.51*lit+.42*top);
    col+=vec3(.69,.86,1.)*(.041*top+.39*fres+.114*wet*top)*smoothstep(-.14,.32,ref.y);
    col+=lit*vec3(1.,.91,.79)*(.18*pow(light,26.)+(.48+wet*.84)*pow(light,136.)+.021*weave);
+   col*=1.-.18*film;
+   float strip=pow(max(0.,dot(ref,normalize(vec3(.18,.84,-.49)))),18.);
+   col+=vec3(.63,.88,.98)*film*(.12*top+strip*.62+.19*fres+.24*wet*top);
+   col+=lit*vec3(1.,.94,.84)*film*pow(light,190.)*1.4;
    float rope=1.67+.19*sin(3.14159*clamp(u/1.08,0.,1.));
    col*=1.-.52*exp(-abs(v-rope)*14.);
    col*=1.-.43*exp(-length(vec2(min(u,abs(u-1.08)),(v-1.76)*.34))*14.);
@@ -79,12 +87,16 @@ export function raft(scene,U){
  const thread=new T.MeshStandardMaterial({color:0x565146,roughness:.59})
  // Elliptical bow with parallel side tubes. v runs around the cross-section.
  function point(u,v,r=.267){
-  const a=Math.min(abs(u),PI/2)*Math.sign(u),d=Math.max(0,abs(u)-PI/2)
-  return V((.846+r*cos(v))*sin(a),.202+.091*cos(a)**2+r*sin(v),-.68-(.729+r*cos(v))*cos(a)+d)
+  // The rider can look back over the side during a recovery. Continue
+  // the parallel tubes around the stern and close the far end of the deck.
+  const rear=abs(u)>PI/2+1.36
+  const arc=rear?PI+1.36-abs(u):Math.min(abs(u),PI/2)
+  const a=arc*Math.sign(u),d=Math.min(1.36,Math.max(0,abs(u)-PI/2))
+  return V((.846+r*cos(v))*sin(a),.202+.091*cos(a)**2+r*sin(v),-.68+(rear?1:-1)*(.729+r*cos(v))*cos(a)+d)
  }
- const skin=grid(168,56,(a,b)=>point((a-.5)*4.6,(.5-b)*2*PI).toArray())
+ const skin=grid(324,56,(a,b)=>point((a-.5)*(2*PI+2.72),(.5-b)*2*PI).toArray())
  const uv=skin.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*4.6,(uv.getY(i)-.5)*2*PI)
+ for(let i=0;i<uv.count;i++)uv.setXY(i,(uv.getX(i)-.5)*(2*PI+2.72),(uv.getY(i)-.5)*2*PI)
  object(boat,skin,rubber)
  // Recessed inflation valve seated along the inside normal of the port tube.
  const port=new T.Group(),a=-.59,v=2.27
@@ -97,12 +109,12 @@ export function raft(scene,U){
  }
  object(port,new T.BoxGeometry(.056,.009,.011),pvc).position.y=.032
  cord(port,[V(-.042,.012,0),V(-.069,.015,.035),V(-.022,.014,.062),V(0,.026,.036)],.003,black,16)
- const deck=object(boat,new T.BoxGeometry(1.24,.092,1.23),black)
- deck.position.set(0,.074,-.594)
+ const deck=object(boat,new T.BoxGeometry(1.24,.092,2.41),black)
+ deck.position.set(0,.074,0)
  for(let i=-4;i<=4;i++){
   const mat=i%2?pvc:black
-  const floor=object(boat,new T.CylinderGeometry(.095,.095,1.26,24),mat)
-  floor.rotation.x=PI/2;floor.position.set(i*.137,.048,-.555)
+  const floor=object(boat,new T.CylinderGeometry(.095,.095,2.38,24),mat)
+  floor.rotation.x=PI/2;floor.position.set(i*.137,.048,0)
  }
  for(const k of [-1,1])for(const a of [.43/1.73,1.43/1.73,2.43/1.73]){
   const strip=grid(4,30,(u,v)=>point(k*a+(u-.5)*.028,v*PI,.27).toArray())
@@ -110,7 +122,7 @@ export function raft(scene,U){
   for(let j=0;j<suv.count;j++)suv.setXY(j,k*a+.019+(suv.getX(j)-.5)*.009,(1-suv.getY(j))*PI)
   object(boat,strip,rubber)
  }
- const anchors=[-1.82,-1.08,0,1.08,1.82]
+ const anchors=[-2.69,-1.82,-1.08,0,1.08,1.82,2.69]
  for(const a of anchors){
   const mount=new T.Group();mount.position.copy(point(a,1.72,.269));mount.rotation.y=-Math.max(-PI/2,Math.min(PI/2,a))
   boat.add(mount)
@@ -249,7 +261,8 @@ export function slalom(scene,U){
    scene.add(m);poles.push({s,m,side,wave,x:u+side*w})
   }
  }
-  return f=>{
+ return f=>{
+  for(const b of U.rayBuoy.value)b.w=0
   const gate=gates[f.next],s=gate?.s??length
   U.nearestGate.value.set(centre(s)+(gate?.u??0),gate?.w??11,s,gate?1:2.7)
   for(const {s,m,side,wave,x} of poles){
@@ -258,6 +271,9 @@ export function slalom(scene,U){
     const heel=surfaceLevel(x-.32,s,f.t)-surfaceLevel(x+.32,s,f.t)
     m.rotation.z=.054*sin(f.t*3.8+s+side)-.52*heel
     m.position.y=river(s)+surfaceLevel(x,s,f.t)*.87-.026
+    if(s===U.nearestGate.value.z){
+     U.rayBuoy.value[side<0?0:1].set(m.position.x,m.position.y,m.position.z,Math.abs(m.scale.x))
+    }
     wave(f.t)
    }
   }

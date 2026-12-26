@@ -3,11 +3,12 @@ import {cave,rough,river,centre,width,drops,falls,smooth,clamp,rng,rocks,approac
 import {landscape} from './land.js'
 import {skyDome} from './air.js'
 import {shadows,fabric} from './lighting.js'
-import {buoyancy} from './waves.mjs'
 import {water,turbulence} from './water.js'
 import {raft,slalom} from './raft.js'
+import {rayScene} from './rays.js'
 import {lens} from './lens.js'
 import {paddle} from './paddle.js'
+import {recovery} from './recovery.js'
 import sky from './sky.webp'
 import trees from './tree.webp'
 import bush from '../desnivel/tree.webp'
@@ -21,6 +22,9 @@ export async function world(canvas,onLost){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.042,660),refCam=cam.clone()
  const mirror=new T.WebGLRenderTarget(512,288)
  const U={time:{value:0},dark:{value:0},grain:{value:turbulence()},mirror:{value:mirror.texture},reflection:{value:new T.Matrix4()},reflections:{value:1}}
+ const traceWater=rayScene(U,mirror)
+ U.wash={value:new T.Vector4()};U.launchRing={value:new T.Vector4()}
+ U.saturation={value:0};U.rush={value:0}
  const loader=new T.TextureLoader()
  await Promise.all(Object.entries({sky,trees,bush,rock,foam}).map(async([id,src])=>{
   const tex=await loader.loadAsync(src)
@@ -29,9 +33,11 @@ export async function world(canvas,onLost){
   U[id]={value:tex}
  }))
  U.detailLevel={value:1}
- const shadow=shadows(gl,U),float=buoyancy()
+ const shadow=shadows(gl,U)
  const dome=skyDome(scene,U),terrain=landscape(U),stretch=water(U)
- const boat=raft(scene,U),gates=slalom(scene,U),stroke=paddle(scene,fabric(U.grain.value))
+ const neoprene=fabric(U.grain.value)
+ const boat=raft(scene,U),gates=slalom(scene,U),stroke=paddle(scene,neoprene)
+ const recoverRider=recovery(scene,neoprene)
  const hemi=new T.HemisphereLight(0xf1faff,0x436786,1.8)
  const sun=new T.DirectionalLight(0xfff1dc,2.45)
  sun.position.set(.62,1,-.52);scene.add(hemi,sun)
@@ -60,7 +66,7 @@ export async function world(canvas,onLost){
  prepare(0)
  const spray=splashes(scene,boat,U),resolve=lens(gl,U,cam)
  let quality=1,lastWidth=0,lastHeight=0,low=false,slow=0,recover=0
- let calm=false,yaw=0,tilt=0,roll=0,previous=-1,previousTime=-1
+ let calm=false,trace=true,yaw=0,tilt=0,roll=0,previous=-1,previousTime=-1
  const seat=new T.Vector3(),normal=new T.Vector3(),dir=new T.Vector3(),origin=new T.Vector3()
  function render(f,dt,auto=true){
   gl.info.reset()
@@ -83,38 +89,50 @@ export async function world(canvas,onLost){
   const dark=cave(s),chop=rough(s)
   U.time.value=t;U.dark.value=dark
   hemi.intensity=1.76-dark*.84;sun.intensity=2.6-2.35*dark
-  const airflow=f.air?clamp(f.air.t*1.3):0
-  const move=calm?.34:1
+  const move=calm?.29:1
+  const airflow=f.air?smooth(.01,.78,f.air.t):0
+  const vertigo=f.air?smooth(.12,1.9,f.air.t):0
   const bob=chop*move*(1-airflow)
-
-  let plunge=0
+  let plunge=0,lipLift=0
   for(const [lip,h] of drops){
-   if(s<=lip)plunge+=smooth(lip-18,lip,s)*(.17+.007*h)
+   if(s<=lip){
+    const near=smooth(lip-24,lip,s)
+    plunge+=near*(.19+.008*h)
+    lipLift+=near
+   }
   }
-  if(f.air)plunge=Math.atan2(6+f.air.t*15,f.speed)*.87
-  const reset=previous<0||Math.abs(s-previous)>4||t<previousTime
-  const floating=float(f,dt,reset)
-  const surf=floating.heave*move
+  if(f.air){
+   const weight=smooth(0,.72,f.air.t)
+   const aim=Math.atan2(Math.max(0,-f.airSpeed)+5,f.speed)
+   plunge=(1-weight)*(.19+.008*f.air.height)+weight*(aim+.165*vertigo)
+  }
+  const reset=previous<0||Math.abs(s-previous)>4||t<previousTime-.22
   previous=s;previousTime=t
   const inertia=reset?1:dt
-  const pitch=-.133-.034*chop-plunge+f.impact*.047*sin(16*f.impact)
-  tilt=approach(tilt,pitch,8,inertia)
+  const pitch=-.13-.034*chop-plunge*(calm?.68:1)+move*(.58*f.pitch-.099*f.landing)
+  tilt=approach(tilt,pitch,f.air?8.2:9.7,inertia)
   yaw=approach(yaw,-Math.atan((centre(s+13)-centre(s))/13+.17*f.turn+f.vel*.009),7,inertia)
-  roll=approach(roll,(-f.turn*.119+f.crash*.102*f.force*f.impactSide*sin(f.crash*15))*move,6,inertia)
-  const kick=Math.max(0,f.impact-.3)*sin(f.impact*14)*.24*(.5+.5*f.force)
-  const shake=.019*bob*cos(s*.77)+f.crash*.021*sin(t*32)*move
-  const elevation=f.y+surf+kick*move
-  cam.position.set(centre(s)+f.u,elevation+1.25,-s)
-  cam.rotation.set(tilt+shake*.52+floating.pitch*move*.38,yaw,roll+shake*.44+floating.roll*move*.38,'YXZ')
-  cam.fov=clamp(67+f.speed*.26+airflow*4+f.power*1.6+Math.max(0,1.36-cam.aspect)*15,67,89)
-  cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  roll=approach(roll,(-f.turn*.143+f.roll*.6+f.crash*.109*f.force*f.impactSide*sin(f.crash*15))*move,9,inertia)
+  const shake=.013*bob*cos(s*.77)+f.crash*.021*sin(t*32)*move
+  const jolt=move*(f.landing*.169+f.pressure*.049)
+  const elevation=f.y+f.heave*(.33+.67*move)
+  cam.position.set(centre(s)+f.u,elevation+1.25-jolt,-s)
+  cam.rotation.set(tilt+shake*.52,yaw,roll+shake*.44,'YXZ')
+  const rush=move*(lipLift*2.6+airflow*6.7+vertigo*3.7+f.landing*7.4+f.pressure*1.8)
+  cam.fov=clamp(67+f.speed*.265+rush+f.power*1.6+Math.max(0,1.36-cam.aspect)*15,67,96)
   boat.position.copy(cam.position)
-  boat.rotation.set(tilt*.95+.108+shake*1.2+floating.pitch*move*.88-.046*f.stroke, yaw-.066*f.turn,roll*1.35+shake+floating.roll*move*.9,'YXZ')
-  boat.position.add(seat.set(-.105*f.turn,-1.23-.031*cos(t*7.9)*bob,-.15).applyEuler(boat.rotation))
-  const flex=f.force*f.crash*Math.sin(f.crash*13)*.04*move
-  boat.scale.set(1-flex*.35,1+flex*.46,1+flex*.27)
+  const trim=move*(f.pitch*.69-.085*f.landing+.044*vertigo)
+  boat.rotation.set(tilt+.114+trim+shake*1.2-.042*f.stroke, yaw-.066*f.turn,roll*1.24+shake+f.roll*.63*move,'YXZ')
+  boat.position.add(seat.set(-.105*f.turn,-1.23-.031*cos(t*7.9)*bob+jolt*.63,-.15).applyEuler(boat.rotation))
+  const flex=(f.force*f.crash*Math.sin(f.crash*13)*.04+.035*f.landing)*move
+  boat.scale.set(1+flex*.35,1-flex*.92,1+flex*.24)
   boat.position.x-=flex*f.impactSide
-  gates(f);prepare(s);stroke(f,cam,calm)
+  U.wash.value.set(f.u,f.s,f.leftWash,f.rightWash)
+  U.launchRing.value.set(f.sprayX,f.sprayS,f.t-f.sprayAt,f.sprayForce)
+  U.saturation.value=f.wet;U.rush.value=f.film
+  const braced=recoverRider(f,cam,boat,calm)
+  cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  gates(f);prepare(s);stroke(f,cam,calm,braced)
   for(const {ground,waves,a,b} of segments){
    ground.visible=b>s-14&&a<s+259;waves.visible=b>s-6&&a<s+220
   }
@@ -124,6 +142,7 @@ export async function world(canvas,onLost){
   U.detailLevel.value=detailed?1:0
   shadow(land,cam.position,detailed)
   U.reflections.value=reflect?1:0
+  traceWater(f,trace&&detailed)
   if(reflect){
    // Reflect the eye, forward and up vectors around the local mean water plane.
    const grade=(river(s+4)-river(s-4))/8
@@ -144,13 +163,14 @@ export async function world(canvas,onLost){
   // The bow is a separate near field pass. Even the largest crests break around the hull.
   gl.autoClear=false;resolve.near();cam.layers.set(1);gl.render(scene,cam)
   cam.layers.set(0);gl.autoClear=true
-  resolve.finish(f,calm||low||quality<.69,detailed)
+  resolve.finish(f,calm||low||quality<.69,detailed,calm)
  }
- return {render,settings(eco,reduce,color=0){
+ return {render,settings(eco,reduce,color=0,rays=true){
+  trace=rays
   low=eco;calm=reduce;lastWidth=0
   const paints=[[.97,.304,.034],[.045,.54,.82],[1.,.724,.026],[.87,.073,.039]]
   U.hullColor.value.fromArray(paints[color]||paints[0])
- },get stats(){return [gl.info.render.calls,gl.info.render.triangles,quality]}}
+ },get rays(){return U.rayMode.value===1},get stats(){return [gl.info.render.calls,gl.info.render.triangles,quality]}}
 }
 
 function splashes(scene,boat,U){
@@ -163,7 +183,16 @@ function splashes(scene,boat,U){
    params.push(random(),(.24+random()*.9)*h,rad*(.31+random()),mode)
   }
  }
- for(const {s,u,r} of rocks)source(centre(s)+u,river(s),-s+r*.72,2*r,.77,.14,95,0)
+ // A fan breaks off the upstream shoulder of a rock. Quiet lakes have
+ // a narrow splash line, and fast reaches throw higher, denser spray.
+ for(const {s,u,r} of rocks){
+  const energy=.17+.83*rough(s)
+  for(let i=0;i<50+160*energy;i++){
+   const a=(random()-.5)*3.45
+   vertices.push(centre(s)+u+sin(a)*r*1.01,river(s),-s+cos(a)*r*1.03)
+   params.push(random(),(.11+random()**2*.81)*energy,.004+random()**2*.018,0)
+  }
+ }
  for(const [s,side,,span] of falls)source(centre(s)+side*(width(s)-2),river(s),-s,span*.8,2.9,2.35,141,2)
  for(const [lip] of drops)source(centre(lip+10),river(lip+10),-lip-10,18,2.34,2.8,200,1)
  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
@@ -174,18 +203,26 @@ function splashes(scene,boat,U){
   attribute vec4 params;
   uniform float time,res;
   varying vec3 val;
+  varying vec2 dir;
   void main(){
    bool plume=params.w>.5;
-   float seed=params.x,life=fract(seed+time*(plume?.49:1.37+fract(seed*237.)));
+   float seed=params.x;
    vec3 p=position;
    float speed=sin(243.21*seed);
-   p.y+=4.*life*(1.-life)*params.y;
-   p.z+=speed*life*1.4;
-   p.x+=cos(198.*seed)*life;
+   float vy=sqrt(19.62*params.y);
+   float duration=plume?2.04:2.*vy/9.81;
+   float life=fract(seed+time/duration);
+   float age=life*duration;
+   vec3 v=vec3(cos(198.*seed)*1.43,vy,.92*speed-.49);
+   if(plume)p+=vec3(v.x*.7,4.*(1.-life)*params.y,speed*1.4)*life;
+   else p+=age*(v-vec3(0.,4.905*age,0.));
+   v.y-=9.81*age;
+   vec3 eyeV=mat3(viewMatrix)*v;
+   dir=normalize(vec2(eyeV.x,-eyeV.y)+.0001);
    vec4 eye=viewMatrix*vec4(p,1.);
-   if(-eye.z>107.||eye.z>0.)eye=vec4(0.,0.,8.,1.);
+   if(-eye.z>107.||eye.z>0.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;val=vec3(0.);return;}
    gl_Position=projectionMatrix*eye;
-   gl_PointSize=clamp(params.z*res/max(.3,-eye.z),1.,263.);
+   gl_PointSize=clamp(params.z*res/max(.3,-eye.z),1.,plume?263.:17.);
    float opacity=params.w>1.5?.049:(plume?.165:.61);
    val=vec3(sin(life*3.14159)*opacity,seed,plume?1.:0.);
   }`,
@@ -193,8 +230,17 @@ function splashes(scene,boat,U){
    uniform float dark;
    uniform sampler2D grain;
    varying vec3 val;
+   varying vec2 dir;
    void main(){
     vec2 q=gl_PointCoord-.5;
+    if(val.z<.5){
+     vec2 pos=vec2(dot(q,dir),dot(q,vec2(-dir.y,dir.x)));
+     float shine=smoothstep(-.32,.19,pos.x);
+     float mask=1.-smoothstep(.21,.5,length(pos*vec2(1.,2.6)));
+     vec3 col=mix(vec3(.33,.61,.73),vec3(1.6),shine);
+     gl_FragColor=vec4(col*(1.-.58*dark),val.x*mask);
+     return;
+    }
     float a=1.-smoothstep(.02,.5,length(q));
     float d=texture2D(grain,.31*q+val.yy).r;
     vec3 color=mix(vec3(.94,.99,1.),vec3(.29,.62,.74),dark);
@@ -214,41 +260,45 @@ function bowSpray(boat,U){
  const random=rng(482),origins=[],jets=[]
  // Emit from the waterline along the outside of the two forward tubes.
  // Neighbouring drops break off the same sheet of water in small fans.
- for(const side of [-1,1])for(let i=0;i<54;i++){
-  const phi=.42+random()*.75,when=random()*.89,lift=random()*.82
+ for(const side of [-1,1])for(let i=0;i<116;i++){
+  const phi=.25+random()*.92,when=random()*.89,lift=random()*.82
   for(let j=0;j<10;j++){
    const a=phi+.072*random()
    origins.push(side*1.11*sin(a),.135+.075*random(),-.68-.99*cos(a))
-   jets.push(when+random()*.11,random(),lift+.18*random(),i<27?0:1)
+   jets.push(when+random()*.11,random(),lift+.18*random(),i<47?0:1)
   }
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(origins,3))
  geo.setAttribute('jet',new T.Float32BufferAttribute(jets,4))
- const uniforms={time:U.time,dark:U.dark,flow:{value:0},impactAge:{value:0},strike:{value:0},force:{value:1},pull:{value:0},focal:{value:0}}
+ const uniforms={wash:U.wash,grain:U.grain,foam:U.foam,time:U.time,dark:U.dark,flow:{value:0},impactAge:{value:0},strike:{value:0},force:{value:1},pull:{value:0},focal:{value:0}}
  const mat=new T.ShaderMaterial({
   transparent:true,depthWrite:false,uniforms,
   vertexShader:`
    attribute vec4 jet;
    uniform float time,flow,impactAge,focal,strike,force,pull;
+   uniform vec4 wash;
    varying vec2 axis;
    varying vec3 shape;
    void main(){
     float side=sign(position.x);
     bool impact=jet.w>.5;
     // Independent streams of short wavelets, plus a single burst on landing.
-    float age=impact?impactAge-.09*jet.x:mod(time+jet.x,.58);
+    float age=impact?impactAge-.183*jet.x:mod(time+jet.x,.63);
     float pulse=.72+.28*sin((time-age)*14.+side*1.7);
     float lift=1.+max(0.,side*pull)*.67;
-    float strength=impact?force*(1.+.44*side*strike):flow*pulse*lift;
-    float life=.23+.18*jet.z;
+    float local=side<0.?wash.z:wash.w;
+    float strength=impact?force*(1.+.44*side*strike):(.5*flow+.89*local)*pulse*lift;
+    float life=impact?.38+.27*jet.z:.27+.18*jet.z;
     float opacity=smoothstep(0.,.055,age)*(1.-smoothstep(life*.56,life,age));
     opacity*=smoothstep(.025,.42,strength)*(.69+.31*jet.y);
-    vec3 v=vec3(side*(.65+1.43*jet.y),1.74+4.87*jet.z,1.12+1.66*jet.x);
-    v.y*=.42+.58*strength;
+    float fan=impact&&jet.x<.32?-1.:1.;
+    vec3 v=vec3(side*fan*(.49+1.56*jet.y),1.93+4.57*jet.z,.65+1.87*jet.x);
+    v.y*=.33+.67*min(1.25,strength);
     vec3 p=position+age*v;
     p.y-=4.905*age*age;
     v.y-=9.81*age;
+    opacity*=smoothstep(.04,.21,p.y);
     vec3 eye=(modelViewMatrix*vec4(p,1.)).xyz;
     vec3 velocity=mat3(modelViewMatrix)*v;
     gl_Position=projectionMatrix*vec4(eye,1.);
@@ -281,17 +331,60 @@ function bowSpray(boat,U){
  })
  const spray=new T.Points(geo,mat)
  spray.layers.set(1);spray.renderOrder=10;spray.frustumCulled=false;boat.add(spray)
- let previous=0,at=-1
+ // A strip is a history of ejected water. Each successive row represents
+ // older fluid, travelling outboard, then stretching and breaking into spray.
+ const skin=new T.PlaneGeometry(1,1,126,21)
+ const sheets=[-1,1].map(side=>{
+  const sheet=new T.Mesh(skin,new T.ShaderMaterial({
+   transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+   uniforms:{...uniforms,side:{value:side}},
+   vertexShader:`
+   uniform float side,time,flow,impactAge,strike,force;
+   uniform vec4 wash;
+   varying vec3 band;
+   void main(){
+    float u=uv.x,t=uv.y;
+    float phi=.14+u*1.26;
+    float age=t*(.195+.024*cos(18.*u+side));
+    float born=impactAge-age;
+    float surge=force*smoothstep(-.018,.046,born)*(1.-smoothstep(.063,.34,born));
+    float lift=side<0.?wash.z:wash.w;
+    float noise=.107*sin(38.*u-16.*(time-age)+side)+.066*cos(83.*u+side*3.8+26.*time);
+    float power=(flow*.31+lift*.58+surge*(1.15+.43*side*strike))*(1.+noise);
+    float envelope=smoothstep(0.,.27,u)*(1.-smoothstep(.8,1.,u));
+    float r=1.08+age*(.67+power*1.38);
+    vec3 p=vec3(side*r*sin(phi),.16,-.68-r*.95*cos(phi));
+    p.y+=age*((1.29+power*4.2)*envelope-4.905*age);
+    p.z+=age*(1.24+power*.66);
+    band=vec3(u,t,power*envelope);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+   }`,
+   fragmentShader:`
+   uniform sampler2D grain,foam;
+   uniform float time,side,dark;
+   varying vec3 band;
+   void main(){
+    vec2 uv=vec2(band.x*.86+side*.3,band.y*.24-time*1.28);
+    float n=texture2D(grain,uv*vec2(2.45,1.32)).r;
+    float froth=texture2D(foam,uv+vec2(n*.043)).r;
+    float t=band.y;
+    float rim=smoothstep(.03,.24,t)*(1.-smoothstep(.33,.96,t));
+    float breakup=texture2D(grain,vec2(uv.x+side*.08,uv.y)*5.2).g;
+    float wet=smoothstep(.05,.49,band.z)*smoothstep(.11,.54,n+froth*.46+(breakup-.5)*.66-t*.81);
+    vec3 rgb=mix(vec3(.18,.48,.52),vec3(1.45,1.52,1.55),clamp(froth*.92+n*.62+t*.21,0.,1.));
+    gl_FragColor=vec4(rgb*mix(vec3(1.),vec3(.14,.42,.5),dark),rim*wet*(.35+.5*froth));
+   }`
+  }))
+  sheet.layers.set(1);sheet.renderOrder=9;sheet.frustumCulled=false;boat.add(sheet)
+  return sheet
+ })
  return (f,cam,dpr)=>{
-  if(f.t<at)at=-1
-  if(f.impact>previous+.04)at=f.t
-  if(!f.impact)at=-1
-  previous=f.impact
-  uniforms.strike.value=f.impactSide;uniforms.force.value=f.force
+  uniforms.strike.value=f.spraySide;uniforms.force.value=f.sprayForce
   uniforms.pull.value=f.side*f.effort*sin(PI*f.stroke/.63)
-  uniforms.impactAge.value=at<0?1:f.t-at
-  uniforms.flow.value=clamp(rough(f.s)*f.speed/24+.12*Math.abs(f.turn))
+  uniforms.impactAge.value=f.t-f.sprayAt
+  uniforms.flow.value=clamp(rough(f.s)*f.speed/26+.12*Math.abs(f.turn))
   uniforms.focal.value=.5*innerHeight*dpr*cam.projectionMatrix.elements[5]
-  spray.visible=!f.air&&(uniforms.flow.value>.025||uniforms.impactAge.value<.52)
+  spray.visible=!f.air&&(uniforms.flow.value+f.leftWash+f.rightWash>.025||uniforms.impactAge.value<.85)
+  for(const sheet of sheets)sheet.visible=spray.visible
  }
 }

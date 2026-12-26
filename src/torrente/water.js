@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rays} from './rays.js'
 import {waves} from './waves.mjs'
 import {waterfalls} from './falls.js'
 import {grid,object} from './land.js'
@@ -41,6 +42,8 @@ export function water(U){
   vertexShader:waves+`
   attribute vec4 info;
   varying vec3 P;
+  uniform vec4 wash,launchRing;
+  varying float washFoam;
   varying vec2 hydraulics;
   varying vec4 crest;
   varying vec2 st;
@@ -55,11 +58,25 @@ export function water(U){
    float m=texture2D(grain,q*vec2(.119,.095)).r;
    float stationary=sin(st.y*1.27+sin(st.x*1.3+st.y*.35)*1.18+sin(st.y*2.37+st.x*.83)*.38+t*1.33);
    float ridge=sin(st.y*.72+st.x*.52+sin(st.x*1.84-st.y*.42)+t*1.62);
-   float h=.147*stationary+.078*ridge+.36*(m-.5)+.047*sin(q.y*4.7+sin(st.x*3.5)*2.);
+   float h=.186*stationary+.087*ridge+.36*(m-.5)+.047*sin(q.y*4.7+sin(st.x*3.5)*2.);
    float turbulence=info.x+.31*info.y;
    float jacobian;
    vec3 shift=swell(st,t,.16+1.04*info.x,jacobian);
    float height=(h+.32*h*h)*turbulence+shift.y;
+   // Divergent bow wave on each tube. A detached pulse travels downstream
+   // from the actual last impact and decays even after the raft has passed.
+   vec2 local=st-wash.xy;
+   float flank=abs(local.x);
+   float strength=mix(wash.z,wash.w,step(0.,local.x));
+   float bowWave=local.y-1.55+.55*flank*flank;
+   float press=exp(-3.7*bowWave*bowWave-.23*flank*flank);
+   vec2 pos=st-launchRing.xy;
+   float age=launchRing.z;
+   pos.y-=age*4.1;
+   float arc=length(pos*vec2(1.,.83))-.82-5.4*age;
+   float impulse=launchRing.w*exp(-age*2.1-arc*arc*.88);
+   washFoam=press*strength+impulse;
+   height+=press*strength*.23+impulse*.44*cos(3.7*arc);
    P.xz+=shift.xz;
    P.y+=height+info.y*.17;
    hydraulics=vec2(jacobian,max(.09,info.w+height));
@@ -74,7 +91,9 @@ export function water(U){
   varying vec2 st;
   uniform sampler2D grain,foam,mirror;
   uniform float time,reflections;
+  varying float washFoam;
   uniform vec4 nearestGate;
+  ${rays}
   void main(){
    float r=crest.z,eddy=crest.y;
    vec2 q=st*vec2(1.,.84)-vec2(0.,time*2.83);
@@ -106,6 +125,14 @@ export function water(U){
    float b=texture2D(grain,focus.yx*.42-vec2(.04,.027)*time).r;
    float caustic=pow(max(0.,1.-abs(a+b-.97)),24.);
    vec3 floorCol=vec3(.46,.61,.47)*(.45+gravel.r)+caustic*vec3(.54,.85,.66)*lit;
+   float occlusion=1.;
+   vec3 localReflection=vec3(-1.);
+   bool tracing=rayMode>.5&&dist<65.;
+   if(tracing){
+    localRays(P,R,under,localReflection,floorCol,travel,occlusion);
+    trans=exp(-travel*vec3(.78,.31,.255));
+    lit*=occlusion;
+   }
    body=mix(body,floorCol,trans);
    // Light transmitted through thin, forward-facing glacial crests.
    float thin=smoothstep(.03,.37,crest.x);
@@ -118,6 +145,10 @@ export function water(U){
    vec3 atmosphere=texture2D(sky,vec2(.52+.35*R.x,.22+.63*max(0.,R.y))).rgb;
    float valid=reflections*smoothstep(0.,.1,min(min(ref.x,1.-ref.x),min(ref.y,1.-ref.y)));
    vec3 skyLight=mix(atmosphere,env,valid);
+   if(tracing&&R.y>-.18){
+    vec3 reflectedColor=localReflection.r>=0.?localReflection:traceScene(P+.022*n,R,skyLight);
+    skyLight=mix(skyLight,reflectedColor,.89*(1.-smoothstep(43.,65.,dist)));
+   }
    vec3 col=mix(body,skyLight,(.19+.62*fres)*(.75+.25*n.y));
    col+=lit*vec3(1.,.95,.83)*(pow(sparkle,94.)*.73+pow(sparkle,460.)*2.6);
    col+=vec3(.36,.5,.52)*smoothstep(.78,1.,fres)*(.23+.74*r);
@@ -170,7 +201,8 @@ export function water(U){
    white=max(white,pool*collar*smoothstep(.16,.74,threads+beads+.39*roll.r));
    col*=1.-.21*pool*wake*(1.-white);
    white*=1.-high*(.75-.54*smoothstep(.35,.74,boils))*(1.-.56*broken);
-   col=mix(col,froth,white);
+   white=max(white,smoothstep(.08,.81,washFoam)*clamp(.38+filaments+.43*roll.r,0.,1.));
+   col=mix(col,froth,white)*(.59+.41*occlusion);
    // Contact shadows on the upstream edge and two narrow trailing eddies.
    vec2 delta=vec2(abs(P.x-nearestGate.x)-nearestGate.y,-P.z-nearestGate.z)/nearestGate.w;
    if(abs(delta.x)<1.3&&delta.y>-.81&&delta.y<2.7){

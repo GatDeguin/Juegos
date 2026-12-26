@@ -94,8 +94,8 @@ export function paddle(scene,fabric){
   fold.rotation.y=.07*Math.sin(j*1.76)
  }
  rig.traverse(node=>node.layers.set(1))
- return (f,cam,calm)=>{
-  rig.visible=f.stroke>0&&!f.air
+ return (f,cam,calm,braced)=>{
+  rig.visible=!braced&&f.stroke>0&&!f.air
   if(!rig.visible)return
   const t=1-f.stroke/.63
   const reach=smooth(0,.25,t),pull=smooth(.28,.93,t)

@@ -5,7 +5,7 @@ import paddleBytes from './paladas.wav'
 // The same stereo mix feeds the listener and the recording. All the inputs
 // are local game assets or synthesis. The camera never supplies audio.
 export function soundscape(){
- let ctx,out,limit,room,send,spray,deep,wind,jet,hull,flow,brake,paddle,ready,jetWater,noiseBuffer
+ let ctx,out,immersion,limit,room,send,spray,deep,wind,jet,hull,flow,brake,paddle,ready,jetWater,noiseBuffer
  let enabled=true,active=false,lastStroke=-1
  const live=new Set()
  const target=(param,value,lag=.065)=>param.setTargetAtTime(value,ctx.currentTime,lag)
@@ -76,7 +76,8 @@ export function soundscape(){
   limit=ctx.createDynamicsCompressor()
   limit.threshold.value=-13;limit.knee.value=8;limit.ratio.value=9
   limit.attack.value=.002;limit.release.value=.16
-  out.connect(lowCut).connect(limit).connect(ctx.destination)
+  immersion=filter('lowpass',Math.min(20900,ctx.sampleRate*.48),.71)
+  out.connect(immersion).connect(lowCut).connect(limit).connect(ctx.destination)
   cavern()
   const noise=noiseBuffer=ctx.createBuffer(2,ctx.sampleRate*4,ctx.sampleRate)
   for(let k=0;k<2;k++){
@@ -101,6 +102,8 @@ export function soundscape(){
   if(!ctx||!enabled||!active)return
   const s=f.s, c=cave(s), q=rough(s), v=clamp(f.speed/25,0,1.6)
   const air=f.air?smooth(0,.21,f.air.t):0, floating=1-air
+  const submerged=f.dip||0
+  target(immersion.frequency,Math.min(20900,ctx.sampleRate*.48)*Math.exp(-3.85*submerged),.024)
   const impact=f.impact*f.force
   const bow=floating*(1-.76*impact)
   const chop=.76+.14*Math.sin(s*.43)+.10*Math.sin(s*.19+f.t*3)
@@ -137,7 +140,7 @@ export function soundscape(){
    target(jetWater.rate,.76+.0035*radial)
   }
   target(deep.hz,175+120*v+190*fall-46*c)
-  target(deep.level,(.14+q*.42+fall*.79+nearby*.29)*(1-.82*air)*(1-.49*impact))
+  target(deep.level,.55*submerged+(.14+q*.42+fall*.79+nearby*.29)*(1-.82*air)*(1-.49*impact))
   target(spray.hz,1320+940*chop*v-810*c)
   target(spray.level,bow*(.012+.073*q*chop+.064*f.braking)*(flow?1:2))
   target(spray.pan,-.53*lateral+.22*Math.sin(s*.4))
@@ -206,6 +209,15 @@ export function soundscape(){
    wash(395,.62,.52,side,delay,.079)
    wash(1990,.16,.35,side,delay+.052,.095)
    wash(3100,.083,.19,side,delay+(slow?.58:.32))
+  }else if(type==='splash'||type==='surface'){
+   const entry=type==='splash'
+   wash(entry?290:1160,entry?2.27:.87,.82,side,0,.026)
+   wash(entry?1160:2750,.74,.74,-side*.65,.052,.064)
+   // Short cavities in aerated water resonate and shrink as they rise.
+   if(entry)for(let i=0;i<10;i++){
+    const base=168+Math.random()*290
+    resonance(base,base*1.55,.064+.05*Math.random(),.092,side*Math.cos(i*2),(.056*i+.029*Math.random())/rate)
+   }
   }else if(type==='land'){
    // Hull compression first, then the two shoulders of whitewater.
    resonance(102,43,.34,.38,0)

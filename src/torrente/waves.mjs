@@ -1,4 +1,4 @@
-import {rough,clamp} from './course.mjs'
+import {rough,clamp,approach,river,froth,falls,width,smooth} from './channel.mjs'
 
 // Heading in the (cross-stream, downstream) frame, wavelength, amplitude,
 // steepness and current. Use one spectrum for the GPU mesh and hull probes.
@@ -29,29 +29,103 @@ export function surfaceLevel(x,s,t){
  for(const [u,v,k,h,,w] of spectrum)sum+=h*Math.sin(k*(x*u+s*v)-w*t)
  const standing=Math.sin(s*1.27+Math.sin(x*1.3+s*.35)*1.18+Math.sin(s*2.37+x*.83)*.38+t*1.33)
  const ridge=Math.sin(s*.72+x*.52+Math.sin(x*1.84-s*.42)+t*1.62)
- return gain*sum+amount*(.147*standing+.078*ridge)
+ const h=.186*standing+.087*ridge+.047*Math.sin((s-t*3.5)*4.7+Math.sin(x*3.5)*2)
+ return gain*sum+amount*(h+.32*h*h)
 }
 
-// Vertical restoring forces and torques of four contact points. The mass
-// response filters short ripples. Release the probes in free fall.
-export function buoyancy(){
- const body={heave:0,pitch:0,roll:0},velocity={heave:0,pitch:0,roll:0}
- function spring(key,target,dt,reset){
-  if(reset){body[key]=target;velocity[key]=0;return}
-  const steps=Math.ceil(Math.min(.1,dt)*120)
-  for(let i=0;i<steps;i++){
-   const h=Math.min(.1,dt)/steps
-   velocity[key]+=(165*(target-body[key])-20*velocity[key])*h
-   body[key]+=velocity[key]*h
-  }
+// The two tubes and the keel sample the same large waves as the GPU.
+// All state lives on the fixed-step simulation so replay retains the impulse.
+export function buoyancy(f,dt,reset=false){
+ const {u,s,t}=f
+ const a=surfaceLevel(u-.72,s+1.02,t),b=surfaceLevel(u+.72,s+1.02,t)
+ const c=surfaceLevel(u-.72,s-.83,t),d=surfaceLevel(u+.72,s-.83,t)
+ const mid=surfaceLevel(u,s,t)
+ const h=(a+b+c+d+mid*2)/6+.13*froth(s)
+ const pitch=clamp((a+b-c-d)/3.7,-.24,.24)
+ const roll=clamp((b+d-a-c)/2.88,-.22,.22)
+ if(reset){
+  f.heave=h;f.pitch=pitch;f.roll=roll
+  f.up=f.spin=f.bankRate=0;f.bowL=a;f.bowR=b
+  return
  }
- return (f,dt,reset)=>{
-  const {u,s,t}=f
-  const at=(x,z)=>f.air?0:surfaceLevel(u+x,s+z,t)
-  const a=at(-.72,1.02),b=at(.72,1.02),c=at(-.72,-.83),d=at(.72,-.83)
-  spring('heave',(a+b+c+d)*.25,dt,reset)
-  spring('pitch',clamp((a+b-c-d)/3.7,-.16,.16),dt,reset)
-  spring('roll',clamp((b+d-a-c)/2.88,-.16,.16),dt,reset)
-  return body
+ const left=clamp((a-f.bowL)/dt,-9,9)
+ const right=clamp((b-f.bowR)/dt,-9,9)
+ f.bowL=a;f.bowR=b
+ const penetration=h-f.heave
+ // The water can lift the hull but cannot pull it down off a crest.
+ const supported=smooth(-.15,.03,penetration)
+ const accel=clamp((penetration*206-11*f.up)*supported-9.81*(1-supported),-9.81,68)
+ f.up=Math.min(2.52,f.up+accel*dt)
+ f.heave+=f.up*dt
+ f.spin+=((pitch-f.pitch)*143-12.2*f.spin)*dt
+ f.pitch+=f.spin*dt
+ f.bankRate+=((roll-f.roll-.037*f.turn)*128-12.6*f.bankRate)*dt
+ f.roll+=f.bankRate*dt
+ const v=clamp(f.speed/25)
+ const strike=(level,rate,side)=>clamp((.12*rough(s)+.082*(rate-f.up)+.67*(level-f.heave)+.075*side*f.vel)*v)
+ f.leftWash=approach(f.leftWash,strike(a,left,1),21,dt)
+ f.rightWash=approach(f.rightWash,strike(b,right,-1),21,dt)
+ f.pressure=approach(f.pressure,clamp(accel/40+.18*(f.leftWash+f.rightWash)),16,dt)
+ const slap=Math.max(f.leftWash,f.rightWash)
+ if(slap>.57&&f.t-f.sprayAt>.68)burst(f,Math.min(.5,slap*.53),f.leftWash>f.rightWash?-1:1)
+}
+
+export function burst(f,energy,side){
+ if(f.t-f.sprayAt<.28&&energy<f.sprayForce)return
+ f.sprayAt=f.t;f.sprayForce=energy;f.spraySide=side
+ f.sprayX=f.u;f.sprayS=f.s
+ f.wet=clamp(f.wet+.52*energy)
+ f.film=Math.max(f.film,energy)
+}
+
+export function launch(f,lip,height){
+ const slope=(river(lip)-river(lip-2))*.5
+ const vy=clamp(f.up*.48+f.speed*(slope+.035+f.pitch*.21),-2.95,1.15)
+ f.air={lip,height,start:river(lip)+f.heave,t:0,vy,pitch:f.pitch,roll:f.roll}
+ f.heave=0;f.up=0;f.landing=0
+}
+
+export function flight(f,dt){
+ const a=f.air
+ a.t+=dt
+ const vy=a.vy-9.81*a.t
+ f.y=a.start+a.t*(a.vy-4.905*a.t)
+ f.airSpeed=vy
+ f.pitch=a.pitch*Math.exp(-3*a.t)
+ f.roll=a.roll*Math.exp(-1.45*a.t)+.068*f.turn*Math.sin(2*a.t)
+ f.pressure=f.leftWash=f.rightWash=0
+ const water=river(f.s)+surfaceLevel(f.u,f.s,f.t)+.13*froth(f.s)
+ f.airGap=Math.max(0,f.y-water)
+ if(f.s<=a.lip+5||f.y>water||vy>=0)return false
+ // Impact is the closing velocity along the local surface normal. Convert
+ // some forward momentum to spray and store compression for the rebound.
+ const slope=(river(f.s+.6)-river(f.s-.6))/1.2
+ const face=(surfaceLevel(f.u,f.s+.75,f.t)-surfaceLevel(f.u,f.s-.75,f.t))/1.5
+ const closing=Math.max(0,(f.speed*(slope+.32*face)-vy)/Math.sqrt(1+slope*slope))
+ const force=clamp(closing/20.5,.32,1.12)
+ const side=clamp(f.roll*5-f.vel*.05,-.9,.9)
+ f.air=null;f.airSpeed=0;f.y=river(f.s)
+ f.force=force;f.impact=1;f.impactSide=side;f.landing=force
+ f.speed*=1-.205*force
+ buoyancy(f,0,true)
+ f.heave=water-f.y
+ f.up=-Math.min(6.5,closing*.32)
+ f.spin=-2.25*force;f.bankRate=-side*force*1.7
+ f.pressure=force
+ burst(f,force,side)
+ return true
+}
+
+export function wetness(f,dt){
+ let mist=0
+ for(const [at,side,,span] of falls){
+  if(Math.abs(at-f.s)>32)continue
+  const d=Math.hypot(f.s-at,(width(at)-2)*side-f.u)
+  mist=Math.max(mist,1-smooth(2,span+9,d))
  }
+ const wash=f.leftWash+f.rightWash
+ f.mist=mist
+ f.wet=clamp(f.wet+dt*(mist*.69+wash*.37-f.wet*(.25+.006*f.speed)))
+ f.film=approach(f.film,0,2.3,dt)
+ f.landing=approach(f.landing,0,4.2,dt)
 }
