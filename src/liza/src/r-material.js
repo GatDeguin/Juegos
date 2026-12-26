@@ -284,7 +284,20 @@ ${rostroGLSL}
   float luzCielo=clamp((normal*mat3(viewMatrix)).y*.55+.54,.0,1.);
   reflectedLight.indirectSpecular+=diffuseColor.rgb*fr*luzCielo*vec3(.40,.43,.5);}
 #endif`);
-    if (tipo === 'piel') s.fragmentShader = s.fragmentShader.replace('varying vec2 vU;uniform', 'varying vec2 vU;uniform float uSudor,uSucio,uRubor;uniform vec4 uRasgos,uRetrato;uniform vec3 uOjo,uPelo;uniform').replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', 'vec3 wr=saturate((vec3(dot(geometryNormal,directLight.direction))+vec3(.42,.16,.10))/(1.+vec3(.42,.16,.10)));reflectedLight.directDiffuse+=mix(irradiance,wr*wr*directLight.color*vec3(1.,.96,.95),.75)*BRDF_Lambert(material.diffuseColor);'));
+    if (tipo === 'piel') s.fragmentShader = s.fragmentShader.replace('varying vec2 vU;uniform', 'varying vec2 vU;uniform float uSudor,uSucio,uRubor;uniform vec4 uRasgos,uRetrato;uniform vec3 uOjo,uPelo;uniform').replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `// Luz difusa envuelta por canal y transmisión aproximada en zonas finas.
+          float nl=dot(geometryNormal,directLight.direction);
+          vec3 wr=saturate((vec3(nl)+vec3(.42,.16,.10))/(1.+vec3(.42,.16,.10)));
+          vec3 piel=mix(irradiance,wr*wr*directLight.color*vec3(1.,.96,.95),.72);
+          vec3 mm=(vR-vec3(0.,uOjo.yz))*1000.;
+          vec3 oreja=(vec3(abs(mm.x),mm.yz)-vec3(78.,-14.,-67.))/vec3(18.,38.,37.);
+          float fino=exp(-dot(oreja,oreja)*.92);
+          #ifdef CUERPO
+            float mano=min(length(vR-uManoL),length(vR-uManoR));
+            fino+=.26*(1.-smoothstep(.025,.071,mano));
+          #endif
+          float paso=pow(max(0.,dot(geometryViewDir,-directLight.direction)),3.);
+          vec3 trans=vec3(1.,.205,.097)*directLight.color*fino*(.17+.98*paso)*smoothstep(-.18,.75,-nl);
+          reflectedLight.directDiffuse+=(piel+trans)*BRDF_Lambert(material.diffuseColor);`));
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if(!(outgoingLight.x+outgoingLight.y+outgoingLight.z<1e6))outgoingLight=vec3(0.);outgoingLight=clamp(outgoingLight,vec3(0.),vec3(60.));\n#include <opaque_fragment>');
     if (o.frag) s.fragmentShader = o.frag(s.fragmentShader); if (o.vert) s.vertexShader = o.vert(s.vertexShader);
   };

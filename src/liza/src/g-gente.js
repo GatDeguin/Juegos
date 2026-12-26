@@ -191,12 +191,41 @@ class Falda {
     const nd = this.nd || (this.nd = new Float32Array(N * 3)); for (let i = 0; i < N; i++) { const a = i / N * 6.2832, e = C.elements, s = Math.sin(a), c = Math.cos(a), X = e[0] * s + e[8] * c, Z = e[2] * s + e[10] * c, l = Math.hypot(X, Z) || 1; nd[i * 3] = X / l; nd[i * 3 + 2] = Z / l; }
     const caps = [[P[10], P[11], .128 * S], [P[13], P[14], .128 * S], [P[11], P[12], .075 * S], [P[14], P[15], .075 * S]];
     for (let it = 0; it < 4; it++) {
-      for (let j = 0; j < Q; j++) for (let i = 0; i < N; i++) { const a = (j * N + i) * 3, b = a + N * 3; this.li(a, b, rs, j ? .5 : 0); const c = ((j + 1) * N + (i + 1) % N) * 3, an = 6.2832 / N * (this.r0 + this.vuelo * (j + 1) / Q); this.li(b, c, an, .5, 1); }
-      for (let k = N * 3; k < p.length; k += 3) { const ci = (k / 3 % N) * 3, nx = nd[ci], nz = nd[ci + 2]; for (const [A, B, r] of caps) { const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const t = clamp(((p[k] - A.x) * dx + (p[k + 1] - A.y) * dy + (p[k + 2] - A.z) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); const ex = p[k] - A.x - dx * t, ey = p[k + 1] - A.y - dy * t, ez = p[k + 2] - A.z - dz * t, l = Math.hypot(ex, ey, ez); const al = ex * nx + ez * nz; if (l < r || (al < 0 && al > -.20 && Math.abs(ex * nz - ez * nx) < r * .9 && t > .02 && t < .98)) { if (al > .3 * l && l > 1e-5) { const q = (r - l) / l; p[k] += ex * q; p[k + 1] += ey * q * .4; p[k + 2] += ez * q; } else { const lat2 = Math.abs(ex * nz - ez * nx), need = Math.sqrt(Math.max(0, r * r - lat2 * lat2 - ey * ey)) - al; if (need > 0) { p[k] += nx * need; p[k + 2] += nz * need; } } o[k] = lerp(o[k], p[k], .3); o[k + 2] = lerp(o[k + 2], p[k + 2], .3); } } }
+      // Hilos en diagonal resisten el sesgo. La flexión enlaza cada
+      // anillo con el segundo vecino sin rigidizar todo el faldón.
+      for(let j=0;j<Q;j++){
+        const base=j*N, radio=this.r0+this.vuelo*(j+1)/Q
+        const arco=2*Math.sin(Math.PI/N)*radio
+        const diag=Math.sqrt(rs*rs+arco*arco*.874225)
+        for(let i=0;i<N;i++){
+          const a=(base+i)*3,b=a+N*3,d=(base+(i+1)%N)*3,c=d+N*3
+          this.li(a,b,rs,j ? .5 : 0)
+          this.li(b,c,arco,.5,1)
+          if(it===0||it===2){
+            this.li(a,c,diag,j ? .5 : 0,0,.32)
+            this.li(d,b,diag,j ? .5 : 0,0,.32)
+            if(j>0)this.li(a-N*3,b,rs*1.985,j>1 ? .5 : 0,0,.51)
+          }
+        }
+      }
+      for (let k = N * 3; k < p.length; k += 3) { const ci = (k / 3 % N) * 3, nx = nd[ci], nz = nd[ci + 2]; for (const [A, B, r] of caps) { const dx = B.x - A.x, dy = B.y - A.y, dz = B.z - A.z; const t = clamp(((p[k] - A.x) * dx + (p[k + 1] - A.y) * dy + (p[k + 2] - A.z) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); const ex = p[k] - A.x - dx * t, ey = p[k + 1] - A.y - dy * t, ez = p[k + 2] - A.z - dz * t, l = Math.sqrt(ex*ex+ey*ey+ez*ez); const al = ex * nx + ez * nz; if (l < r || (al < 0 && al > -.20 && Math.abs(ex * nz - ez * nx) < r * .9 && t > .02 && t < .98)) { if (al > .3 * l && l > 1e-5) { const q = (r - l) / l; p[k] += ex * q; p[k + 1] += ey * q * .4; p[k + 2] += ez * q; } else { const lat2 = Math.abs(ex * nz - ez * nx), need = Math.sqrt(Math.max(0, r * r - lat2 * lat2 - ey * ey)) - al; if (need > 0) { p[k] += nx * need; p[k + 2] += nz * need; } } o[k] = lerp(o[k], p[k], .3); o[k + 2] = lerp(o[k + 2], p[k + 2], .3); } } }
+    }
+    // Si un paso se engancha en una cápsula, impedir que se dé la vuelta
+    // el bajo. Corregir también el historial de Verlet evita inyectar energía.
+    const vertical=smooth((C.elements[5]-.55)/.38)
+    if(vertical>0){
+      for(let j=1;j<=Q;j++)for(let i=0;i<N;i++){
+        const k=(j*N+i)*3,arriba=k-N*3+1
+        const exceso=p[k+1]-p[arriba]+rs*.54
+        if(exceso>0){
+          const q=vertical*exceso
+          p[k+1]-=q;o[k+1]-=q
+        }
+      }
     }
     if (inn) for (let j = 0; j <= Q; j++) { const f = Math.min(inn.M - .001, j * rs / inn.rs), j0 = f | 0, u = f - j0; for (let i = 0; i < N; i++) { const k = (j * N + i) * 3, a = (j0 * N + i) * 3, b = a + N * 3, ip = inn.p, d = (p[k] - lerp(ip[a], ip[b], u)) * nd[i * 3] + (p[k + 2] - lerp(ip[a + 2], ip[b + 2], u)) * nd[i * 3 + 2]; if (d < .026) { p[k] += nd[i * 3] * (.026 - d); p[k + 2] += nd[i * 3 + 2] * (.026 - d); } } }
     for (let k = N * 3; k < p.length; k += 3) if (p[k + 1] < .02) p[k + 1] = .02;
     const G = this.gp; for (let j = 0; j <= Q; j++) for (let i = 0; i <= N; i++) { const a = (j * N + i % N) * 3, b = (j * (N + 1) + i) * 3; G[b] = p[a]; G[b + 1] = p[a + 1]; G[b + 2] = p[a + 2]; } const A = this.g.attributes; A.position.needsUpdate = true; const nn = this.gn, W = N + 1; for (let j = 0; j <= Q; j++) for (let i = 0; i <= N; i++) { const k = (j * W + i) * 3, l = (j * W + (i + N - 1) % N) * 3, r = (j * W + (i + 1) % N) * 3, u = (Math.max(0, j - 1) * W + i) * 3, d = (Math.min(Q, j + 1) * W + i) * 3; const ax = G[r] - G[l], ay = G[r + 1] - G[l + 1], az = G[r + 2] - G[l + 2], bx = G[u] - G[d], by = G[u + 1] - G[d + 1], bz = G[u + 2] - G[d + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const m = Math.hypot(x, y, z) || 1; nn[k] = x / m; nn[k + 1] = y / m; nn[k + 2] = z / m; } A.normal.needsUpdate = true;
   }
-  li(a, b, L, wa, soft) { const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], l = Math.hypot(dx, dy, dz) || 1e-6; if (soft && l < L) { if (l > L * .72) return; L *= .72; } const k = (l - L) / l; p[a] += dx * k * wa; p[a + 1] += dy * k * wa; p[a + 2] += dz * k * wa; p[b] -= dx * k * (1 - wa); p[b + 1] -= dy * k * (1 - wa); p[b + 2] -= dz * k * (1 - wa); }
+  li(a, b, L, wa, soft, rigidez=1) { const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], l = Math.sqrt(dx*dx+dy*dy+dz*dz) || 1e-6; if (soft && l < L) { if (l > L * .72) return; L *= .72; } const k = rigidez*(l - L) / l; p[a] += dx * k * wa; p[a + 1] += dy * k * wa; p[a + 2] += dz * k * wa; p[b] -= dx * k * (1 - wa); p[b + 1] -= dy * k * (1 - wa); p[b + 2] -= dz * k * (1 - wa); }
 }

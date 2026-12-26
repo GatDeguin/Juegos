@@ -138,8 +138,8 @@ const Game = {
 const EST = ['guardia', 'arma', 'golpe', 'recobra', 'para', 'tocado', 'suelo', 'alza', 'rendido', 'muerto', 'saluda', 'festeja'];
 const Grab = {
   N: 540, K: 150, times: new Float64Array(540), i: 0, n: 0, ev: [], ac: 0, ini() { this.b = this.b || new Float32Array(this.N * this.K); this.i = this.n = this.now = 0; this.ev = []; this.cruces=[]; this.ac = 0; },
-  cruce(p,v,parada,wood,s,t){
-    this.cruces.push({i:this.n,p:p.clone(),v,parada,wood,s,t})
+  cruce(p,v,parada,wood,s,t,astilla=null){
+    this.cruces.push({i:this.n,p:p.clone(),v,parada,wood,s,t,astilla})
     while(this.cruces[0].i<this.n-this.N)this.cruces.shift()
   },
   marca(k) { this.ev.push({ i: this.n, k }); while(this.ev[0].i<this.n-this.N) this.ev.shift(); },
@@ -260,8 +260,10 @@ const Repe = {
     const en = Game.en, av = Game.av, near = 60*Math.abs(Grab.tiempo(this.f)-Grab.tiempo(this.ev)), sl = this.auto ? (near < 26 ? .22 : near < 60 ? .5 : .9) : this.v; const d = this.pin ? 0 : dt * sl, terminado=this.f>=Grab.n-1; if(d>0){
       const anterior=this.f
       this.f=Grab.frame(Grab.tiempo(anterior)+d)
-      for(const c of this.cruces)if(anterior<c.i&&this.f>=c.i)
+      for(const c of this.cruces)if(anterior<c.i&&this.f>=c.i){
         Snd.clang(c.v,c.wood,c.p,c.s,c.t,av.e.blade.L,en.blade.L)
+        if(c.astilla)FX.astillas.cortar(c.p,c.astilla,c.v)
+      }
     } if (terminado && d>0) { if (this.rec) { this.parar(); return; } this.f = this.a; this.cam = (this.cam + 1) % 4; this.detalle=null
       for(const actor of [en,av.e])for(const f of actor.fs)f.ini=false; } Grab.leer(this.f, en, av); av.poner(d || .0001, en); en.mira = av.e.p[3]; en.draw(d || .0001); en.armed = en._ea; Mundo.update(Game.clock, d, en.p[1]); FX.update(d); FX.es.visible = false; this.camara(dt, en, av); $('#rbar').style.transform = `scaleX(${(this.f - this.a) / Math.max(1, Grab.n - this.a)})`; Snd.oir(camera);
   },

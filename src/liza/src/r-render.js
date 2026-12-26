@@ -80,9 +80,9 @@ const Post = {
       uniform vec2 tangent;
       float linearZ(vec2 uv){return 11./(220.-219.95*texture2D(tDepth,uv).x);}uniform float hasA,hasR,t,gr,ex,hit,sat,con,bl,sk,aa,radio;uniform vec3 rc,ti,so;uniform vec2 rs,dir;
       float H(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-      vec3 tm(vec3 c){ // AgX: las altas luces se desaturan como en película en vez de quemarse
-        const mat3 A=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);const mat3 B=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);
-        c=A*c;c=clamp(log2(max(c,1e-7)),-12.47393,4.026069);c=(c+12.47393)/16.5;vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;float l=dot(c,vec3(.2126,.7152,.0722));c=pow(max(c,0.),vec3(1.16));c=l+(c-l)*1.22;c=B*c;return clamp(pow(max(c,0.),vec3(2.2)),0.,1.);}
+      uniform sampler2D tVol;
+      uniform float volumetrica;
+      #include <tonemapping_pars_fragment>
       void main(){vec2 c=u-.5;float r2=dot(c,c);vec2 q=u;vec3 col;float ab=.00013+hit*.006;
         col=vec3(texture2D(tC,q+c*r2*ab*4.).r,texture2D(tC,q).g,texture2D(tC,q-c*r2*ab*4.).b);
         if(hit>.02){for(float i=1.;i<6.;i++)col+=texture2D(tC,q-c*hit*.045*i+dir*hit*.012*i).rgb;col/=6.;}
@@ -114,12 +114,22 @@ const Post = {
         float recorre=min(max(0.,z-2.3),22.);
         float vaho=(1.-exp(-recorre*atm.y))*(.3+.7*capa);
         vec3 polvo=air*(.70+.34*angular)+rc*atm.z*(.13*pow(angular,6.)+.76*pow(angular,28.));
-        col=mix(col,polvo,vaho);
+        col=mix(col,polvo,vaho*(1.-.52*volumetrica));
+        if(volumetrica>.5){
+          vec4 v=texture2D(tVol,q);
+          col=mix(col,col*v.a+v.rgb,smoothstep(1.65,4.4,z));
+        }
         col+=rc*atm.z*(.027*pow(angular,13.)+.082*pow(angular,50.))*smoothstep(2.,16.,z);
         col+=texture2D(tB,q).rgb*bl;if(hasR>0.)col+=rc*texture2D(tR,q).x*hasR;
         float L=texture2D(tL,vec2(.5)).x;float e=ex*clamp(.30/max(L,.02),.6,2.2);col*=mix(ex,e,.7);
         col*=1.-smoothstep(.10,.62,r2)*.55;
-        col=tm(col*.84);col=pow(col,vec3(1./2.2));
+        // Comprimir los reflejos del acero y recuperar el cuero en sombra
+        // en luz lineal, antes de la transformación ACES.
+        vec3 escena=max(col,vec3(0.));
+        escena+=.032*(1.-exp(-escena*84.));
+        escena=escena*(1.+.024*escena)/(1.+.34*escena);
+        col=ACESFilmicToneMapping(escena*.81);
+        col=pow(col,vec3(1./2.2));
         float nivel=dot(col,vec3(.2126,.7152,.0722));
         float penumbra=(1.-smoothstep(.18,.56,nivel))*smoothstep(.01,.18,nivel);
         col*=1.+vec3(-.078,.024,.093)*penumbra;
@@ -127,21 +137,46 @@ const Post = {
         col=mix(col,vec3(nivel),.065+.115*smoothstep(4.,19.,z));
         float l=dot(col,vec3(.2126,.7152,.0722));col=mix(vec3(l),col,sat);col=(col-.5)*con+.5;col=mix(col+so*(1.-smoothstep(0.,.5,l)),col*ti,smoothstep(.1,.9,l));
         float g=H(u*rs+fract(t*7.13)*61.)+H(u*rs*1.0+fract(t*3.7)*17.+3.)-1.;col+=g*gr*.022*(1.1-l*.7);gl_FragColor=vec4(clamp(col,0.,1.),1.);}`,
-      { tC: null, tA: null, tB: null, tR: null, tL: null,tDepth:null,focoLejano:220,sunView:V(),worldUp:V(),air:V(),atm:V(),tangent:new THREE.Vector2(), hasA: 0, hasR: 0, t: 0, gr: 1, ex: 1, hit: 0, sat: 1, con: 1.05, bl: .06, sk: .5, aa: 0, radio:.75, rc: V(1, .8, .5), ti: V(1, 1, 1), so: V(), rs: new THREE.Vector2(), dir: new THREE.Vector2() });
+      { tC: null, tA: null, tB: null, tR: null, tL: null,tDepth:null,tVol:null,volumetrica:0,focoLejano:220,sunView:V(),worldUp:V(),air:V(),atm:V(),tangent:new THREE.Vector2(), hasA: 0, hasR: 0, t: 0, gr: 1, ex: 1, hit: 0, sat: 1, con: 1.05, bl: .06, sk: .5, aa: 0, radio:.75, rc: V(1, .8, .5), ti: V(1, 1, 1), so: V(), rs: new THREE.Vector2(), dir: new THREE.Vector2() });
     this.lum = [RT(1, 1), RT(1, 1)]; this.li = 0; this.white = null;
   },
   size() {
     const q = this.q, dpr = Math.min(window.devicePixelRatio || 1, q.max) * q.px * this.scale, w = Math.max(320, Math.round(innerWidth * dpr)), h = Math.max(200, Math.round(innerHeight * dpr)); renderer.setPixelRatio(1); renderer.setSize(w, h, false); this.w = w; this.h = h; this.key = q.nombre + w + 'x' + h;
-    for (const k of ['main', 'aoA', 'aoB', 'ray', 'dof']) if (this[k]) { if (this[k].depthTexture) this[k].depthTexture.dispose(); this[k].dispose(); this[k] = null; } (this.mips || []).forEach(m => { m.d.dispose(); m.u.dispose(); });
+    for (const k of ['main', 'aoA', 'aoB', 'ray', 'dof', 'volumen']) if (this[k]) { if (this[k].depthTexture) this[k].depthTexture.dispose(); this[k].dispose(); this[k] = null; } (this.mips || []).forEach(m => { m.d.dispose(); m.u.dispose(); });
     const dt = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.main = RT(w, h, { depthBuffer: true, samples: q.msaa, depthTexture: dt });
     if (q.ao) { this.aoA = RT(w / 2, h / 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); this.aoB = RT(w / 2, h / 2); } if (q.rayos) this.ray = RT(w / 4, h / 4);
+    if(q.ao>=9){
+      const paso=q===PERFILES.ultra?3:4
+      this.volumen=RT(w/paso,h/paso)
+    }
     this.mips = []; let a = w, b = h; for (let i = 0; i < this.bn; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.mips.push({ d: RT(a, b), u: RT(a, b) }); }
     camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); this.warm = 1;
   },
   run(m, t) { quad.m.material = m; renderer.setRenderTarget(t); renderer.render(quad.s, quad.c); },
   render(dt) {
-    const q = this.q, r = renderer, D = this.main.depthTexture; r.info.reset(); if (Mundo.preRender) Mundo.preRender(dt);
-    r.setRenderTarget(this.main); r.render(scene, camera); const src0 = this.main.texture; const pI = camera.projectionMatrixInverse; let src = src0;
+    const q = this.q, r = renderer, D = this.main.depthTexture; r.info.reset();
+    // En la entrada a la arena también preparar los materiales que aún están
+    // fuera del encuadre. El reflejo plano usa su propia variante con recorte.
+    // Así un cambio de guardia no obliga a compilarla durante el primer golpe.
+    let fuera
+    if(Mundo.prepararPBR){
+      fuera=[]
+      scene.traverseVisible(o=>{
+        if(o.frustumCulled && o.material?.isMeshStandardMaterial){
+          fuera.push(o)
+          o.frustumCulled=false
+        }
+      })
+      Mundo.prepararPBR=false
+    }
+    try{
+      Mundo.preRender(dt)
+      r.setRenderTarget(this.main)
+      r.render(scene,camera)
+    }finally{
+      if(fuera)for(const o of fuera)o.frustumCulled=true
+    }
+    const src0 = this.main.texture; const pI = camera.projectionMatrixInverse; let src = src0;
     if (q.ao) { const m = this.mAO.uniforms; m.sunView.value.copy(Mundo.sd).transformDirection(camera.matrixWorldInverse); m.tD.value = D; m.pI.value.copy(pI); m.px.value.set(2 / this.w, 2 / this.h); m.n.value = q.ao; m.asp.value = camera.aspect; this.run(this.mAO, this.aoA); const b = this.mBlur.uniforms; b.t.value = this.aoA.texture; b.px.value.set(2 / this.w, 2 / this.h); this.run(this.mBlur, this.aoB); }
     if (this.foco <= .01 && q.ao>=9 && Game.st==='fight' && Game.en) {
       if(!this.dof) this.dof=RT(this.w,this.h)
@@ -156,13 +191,16 @@ const Post = {
     let u = L[L.length - 1].d.texture; for (let i = L.length - 2; i >= 0; i--) { up.t.value = u; up.b.value = L[i].d.texture; up.px.value.set(1 / L[i + 1].d.width, 1 / L[i + 1].d.height); up.k.value = .85; this.run(this.mUp, L[i].u); u = L[i].u.texture; }
     let ray = 0; if (q.rayos && this.sunK > .01) { const s = _a.copy(this.sunDir).multiplyScalar(80).add(camera.position).project(camera); const f = s.z < 1 ? clamp(1.5 - Math.max(Math.abs(s.x), Math.abs(s.y)), 0, 1) : 0; if (f > 0) { const m = this.mRay.uniforms; m.tD.value = D; m.s.value.set(s.x * .5 + .5, s.y * .5 + .5); m.n.value = q.rayos; m.asp.value = camera.aspect; this.run(this.mRay, this.ray); ray = f * this.sunK; } }
     const l = this.mLum.uniforms, a = this.lum[this.li], b = this.lum[1 - this.li]; l.t.value = src0; l.p.value = a.texture; l.k.value = this.warm ? 1 : 1 - Math.exp(-(dt || .016) * 1.8); this.warm = 0; this.run(this.mLum, b); this.li = 1 - this.li;
-    const o = this.mOut.uniforms, k = this.look; o.tC.value = src; o.tA.value = q.ao ? this.aoB.texture : null; o.hasA.value = q.ao ? 1 : 0; o.tB.value = u; o.tR.value = this.ray ? this.ray.texture : null; o.hasR.value = ray; o.tL.value = b.texture; o.t.value = (performance.now() / 1000) % 60; o.gr.value = this.grano*.65; o.ex.value = this.exp; o.hit.value = this.golpe; o.sat.value = k.sat * (this.satK || 1); o.con.value = k.con*1.016; o.ti.value.set(...k.tinte); o.so.value.set(...k.sombra); o.rs.value.set(this.w, this.h); o.sk.value=q.ao>=9?opticaLiza.detalle:.22
+    const o = this.mOut.uniforms, k = this.look; o.tC.value = src; o.tA.value = q.ao ? this.aoB.texture : null; o.hasA.value = q.ao ? 1 : 0; o.tB.value = u; o.tR.value = this.ray ? this.ray.texture : null; o.hasR.value = ray; o.tL.value = b.texture; o.t.value = (performance.now() / 1000) % 60; o.gr.value = this.grano*.65; o.ex.value = this.exp; o.hit.value = this.golpe; o.sat.value = k.sat * (this.satK || 1); o.con.value = 1+(k.con-1)*.79; o.ti.value.set(...k.tinte); o.so.value.set(...k.sombra); o.rs.value.set(this.w, this.h); o.sk.value=q.ao>=9?opticaLiza.detalle:.22
     const am=Mundo.am
     o.sunView.value.copy(Mundo.sd).transformDirection(camera.matrixWorldInverse)
     o.worldUp.value.set(0,1,0).transformDirection(camera.matrixWorldInverse)
     o.air.value.set(...am.niebla)
     o.atm.value.set(camera.position.y,.014+am.dens*.72,am.rayo)
     o.tangent.value.set(pI.elements[0],pI.elements[5])
+    integrarBruma(this,D,am)
+    o.tVol.value=this.volumen?.texture||null
+    o.volumetrica.value=this.volumen?1:0
     o.tDepth.value=D
     o.focoLejano.value=this.foco>.01 ? this.fdist : (src===this.dof?.texture ? this.fondo.uniforms.foco.value : 220)
     o.aa.value=q.ao>=9?opticaLiza.suavizado:0

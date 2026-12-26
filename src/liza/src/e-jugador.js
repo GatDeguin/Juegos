@@ -87,7 +87,9 @@ const Combat = {
     A.shift(s, _a.copy(n).multiplyScalar(Math.min(depth, .08) * .5)); B.shift(t, _a.copy(n).multiplyScalar(-Math.min(depth, .08) * .5));
     if (!S.on && this.time - S.last > .12 && sp > 1.6) {
       S.on = true; S.last = this.time; const impact=clamp(Math.max(0,-vn)+.22*slide,.4,sp)
-      Grab.cruce(CL.a,impact,en.st==='golpe'&&!en.struck,wood,s,t)
+      const astilla=wood&&impact>=3.25?n.clone().multiplyScalar(A.id==='garrote'?-1:1):null
+      Grab.cruce(CL.a,impact,en.st==='golpe'&&!en.struck,wood,s,t,astilla)
+      if(astilla)FX.astillas.cortar(CL.a,astilla,impact)
       Snd.clang(impact,wood,CL.a,s,t,A.L,B.L)
       Haptic(impact*12,clamp(impact*.065,.09,.85))
       if(!wood&&impact>4)FX.spark(CL.a,Math.min(12,impact|0),rel,n)
