@@ -21,6 +21,7 @@ let mute=read('mute',true),short=read('short',false),showCamera=read('preview',t
 let best=read('best',0),record=false,frame=create(),frames=[],replay=0,playing=false,clean=false
 let missingSinceSample=null,staleMs=0,lost=false,hint='',last=0,lag=0,slow=0,perfCount=0,quality=1,trackTime=0
 let match=null,active=null,entries=[],count=1,wind=false,profile=read('quality','auto')
+let rayTracing=read('rayTracing',true)
 let seated=read('seated',false),southpaw=read('southpaw',false),recover=false
 const hand=()=>southpaw?'izquierda':'derecha'
 const free=()=>southpaw?'derecha':'izquierda'
@@ -61,19 +62,27 @@ function stopCamera(){cam?.close();cam=null;video.hidden=true}
 function setup(){
  count=read('players',1);wind=read('wind',false)
  entries=session(4,read('roster',[{southpaw,seated,short}]),wind).riders
- display('setup',options()+'<section>'+logo+'<div class="caption">Punta Aguja</div><h2>Tu sesión</h2><div class="settings"><label>Surfistas<select id="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Mar<select id="wind"><option>Atardecer</option><option>Sudestada</option></select></label><label>Calidad<select id="quality"><option value="auto">Auto</option><option value="eco">Eco</option><option value="high">Alta</option></select></label></div><div id="entry"></div><p id="rules"></p>'+btn('begin','Prepararse →','primary')+'</section>'+back())
+ display('setup',options()+'<section>'+logo+'<div class="caption">Punta Aguja</div><h2>Tu sesión</h2><div class="settings"><label>Surfistas<select id="count"><option>1</option><option>2</option><option>3</option><option>4</option></select></label><label>Mar<select id="wind"><option>Atardecer</option><option>Sudestada</option></select></label><label>Calidad<select id="quality"><option value="auto">Auto</option><option value="eco">Eco</option><option value="high">Alta</option></select></label></div><label class="rays"><input type="checkbox" id="rayTracing">Ray tracing en el agua <small id="rayMode"></small></label><div id="entry"></div><p id="rules"></p>'+btn('begin','Prepararse →','primary')+'</section>'+back())
  function list(){
    $('entry').replaceChildren(lineup(entries.slice(0,count)))
    $('rules').textContent=(wind?'Ráfagas hacia mar abierto. Compensá el viento. ':'')+(count===1?'Una ola de 45 s. Podés reintentar desde la caída.':'Una ola por turno. Una caída vale cero. En empate deciden las líneas perfectas.')
  }
  $('count').value=count;$('count').onchange=()=>{count=+$('count').value;list()}
  $('wind').selectedIndex=+wind;$('wind').onchange=()=>{wind=!!$('wind').selectedIndex;list()}
- $('quality').value=profile;$('quality').onchange=()=>{profile=$('quality').value;save('quality',profile);configure()}
+ function lighting(){
+   const eco=profile==='eco'
+   $('rayTracing').disabled=eco
+   $('rayTracing').checked=rayTracing&&!eco
+   $('rayMode').textContent=eco?'Requiere Auto o Alta':profile==='auto'&&rayTracing?'Según rendimiento':''
+ }
+ $('quality').value=profile;$('quality').onchange=()=>{profile=$('quality').value;save('quality',profile);configure();lighting()}
+ $('rayTracing').onchange=()=>{rayTracing=$('rayTracing').checked;save('rayTracing',rayTracing);configure();lighting()}
+ lighting()
  list()
 }
 function configure(){
  quality=profile==='eco'?.7:1;slow=perfCount=0
- game?.quality(quality)
+ game?.quality(quality,rayTracing)
 }
 function begin(){
  save('roster',entries);save('players',count);save('wind',wind)

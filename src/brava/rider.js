@@ -510,6 +510,7 @@ export function rider(scene){
        poleArm.copy(elbow).sub(shoulder)
        elbow.copy(hinge(shoulder,wrist,poleArm,.315,.29))
      }
+     arm.shoulder=shoulder;arm.elbow=elbow;arm.wrist=wrist
      arm.pose(socketView,elbow,wrist)
      hand.position.copy(palm)
      if(i&&s.touch)arm.hand.graze(s,trace)
@@ -540,7 +541,7 @@ export function rider(scene){
      const {ankle,knee}=legs[1]
      cord(state,swimmer.localToWorld(ankle.clone()),swimmer.localToWorld(knee.clone()),fall?fall.release:flying)
    }
-   if(pose)pose.fall=fall
+   if(pose)Object.assign(pose,{fall,deck:board.matrixWorld,joints:arms,feet:legs,hip,top,head:face,world:swimmer.matrixWorld})
    return face
  }
 }

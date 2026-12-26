@@ -7,8 +7,16 @@ Para ver el cielo de tormenta, abrí **Personalizar · 1 a 4 jugadores**, elegí
 - [swell.mjs](swell.mjs) define tres trenes de ondas de Gerstner en metros y segundos. La GPU desplaza los vértices en los tres ejes. Para consultar la altura bajo un punto fijo de la tabla, la CPU invierte el desplazamiento horizontal. La amplitud horizontal cae antes de la pared del tubo.
 - [break.mjs](break.mjs) mantiene el perfil de rotura del arrecife. Cuatro puntos de apoyo determinan cabeceo, escora y altura de la tabla. La flotación es una aproximación por muestreo que libera los apoyos durante el aéreo.
 - [sea.js](sea.js) mide el determinante jacobiano mediante el cociente de áreas orientadas en la malla irregular. La compresión genera espuma y eleva la rugosidad. [waterfield.mjs](waterfield.mjs) conserva por separado la respuesta local a la presión de los cantos, los impactos de la cresta y las caídas.
-- El agua usa normales animadas, ruido multiescala, absorción por canal según la distancia atravesada, dispersión en la cresta y Fresnel. [reflection.js](reflection.js) refleja surfista y tabla en el plano tangente local. La ondulación distorsiona esa proyección. Las cáusticas del traje y del agua son patrones animados.
+- El agua usa normales animadas, ruido multiescala, absorción por canal según la distancia atravesada, dispersión en la cresta y Fresnel. Las cáusticas del traje y del agua son patrones animados.
 - [aerosol.js](aerosol.js) calcula en la GPU la trayectoria de 11.700 partículas de espuma y hasta 8.192 gotas instanciadas. Una textura circular guarda 29 perfiles de emisión. La dirección de reproducción y los saltos en la línea de tiempo pueden cambiar sin arrastrar gotas de otra ola.
+
+## Ray tracing en el agua
+
+En **Personalizar**, la casilla **Ray tracing en el agua** está activada de fábrica y recuerda la elección. **Alta** mantiene el efecto durante toda la sesión en superficie. **Auto** lo usa mientras la escala de render sea al menos 0,84. **Eco** y la casilla desactivada usan el espejo tangente de [reflection.js](reflection.js). La escena sumergida tiene su propio material.
+
+- [ray-scene.js](ray-scene.js) construye una jerarquía de cajas envolventes (BVH). En cada muestra actualiza los límites desde las hojas hasta la raíz. Usa 392 triángulos del perfil de rotura, 176 de la tabla y 14 cápsulas ligadas al esqueleto. La textura conserva el orden del árbol y el índice al que saltar si el rayo evita una rama.
+- [raytrace.js](raytrace.js) sigue un rebote especular en coordenadas de la escena desde la normal animada del agua. Prueba cajas, triángulos y cápsulas para encontrar la primera intersección, incluso fuera del encuadre. El sombreado del impacto usa el color de la tabla, las franjas, el traje y la espuma. El cielo y los objetos lejanos conservan el entorno panorámico. La transición se completa a 15 m.
+- El cálculo se hace en GLSL sobre WebGL 2. La geometría secundaria simplifica el detalle fino y la iluminación sigue siendo híbrida. La repetición reconstruye el árbol para el instante seleccionado, sin depender del cuadro anterior.
 
 ## Cielo, costa y luz
 
@@ -30,6 +38,7 @@ node tools/test-brava-render.mjs
 node tools/test-brava-hidrodinamica.mjs
 node tools/test-brava-avatar.mjs
 node tools/test-brava-luz.mjs
+node tools/test-brava-raytracing.mjs
 node tools/test-brava-caida.mjs
 node tools/test-brava.mjs
 node tools/brava-loop.mjs 05d288f

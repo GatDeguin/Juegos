@@ -143,7 +143,11 @@ main[data-page=ride] .view{position:absolute;bottom:3.7vh;right:2.4vw}
 .settings select,.lineup :is(input,select){width:100%;min-width:0;padding:.58em .45em;border:1px solid #bfdad466;border-radius:.38em;background:#03232ded;color:var(--paper);font:inherit}
 .settings select{display:block;margin-top:.4em;font-size:1.15em}
 .lineup>div{border-left:.38em solid;padding-left:.36em}
-.lineup{margin-top:1.3em}
+.rays{display:flex;align-items:center;gap:.5em;min-height:40px;font-size:.86em;font-weight:750;cursor:pointer}
+.rays input{width:1.17em;height:1.17em;accent-color:var(--mint);margin:0}
+.rays small{font-weight:550;color:#d4e1df}
+.rays:has(:disabled){color:#bfcdcd;cursor:default}
+.lineup{margin-top:.7em}
 :is([data-page=ranking],[data-page=handoff]) h2{overflow-wrap:anywhere}
 #places{padding-inline-start:1.5em}
 #places li:first-child{color:var(--mint)}

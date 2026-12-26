@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {rayScene} from './ray-scene.js'
+import {raytrace} from './raytrace.js'
 import {skerries} from './skerries.js'
 import {atmosphere} from './weather.js'
 import {forkLight} from './lightning.js'
@@ -230,6 +232,7 @@ uniform vec2 rail;
 uniform sampler2D riderMap;
 uniform vec3 shoals[4];
 uniform mat4 reflectionMatrix;
+${raytrace}
 float sat(float f){return clamp(f,0.,1.);}
 void main(){
  vec3 eye=normalize(cameraPosition-wp);
@@ -373,7 +376,32 @@ void main(){
  vec3 under=mix(vec3(.012,.17,.19),vec3(.11,.49,.49),sat(noise.x+.54));
  env=mix(under,env,smoothstep(-.17,.01,reflected.y));
  env=mix(env,under,cover*.77+arch*.13);
- water=mix(water,env,(.115+fres*.74)*(.99-.29*arch));
+ float weight=(.115+fres*.74)*(.99-.29*arch);
+ if(traceWater&&dist<15.&&dot(swept,reflected)>.0){
+   vec3 origin=wp+.012*swept;
+   RayHit hit=rayCast(origin,reflected);
+   if(hit.kind>0){
+     vec3 point=origin+hit.t*reflected;
+     float visibility=(1.-smoothstep(9.,15.,dist))*(1.-smoothstep(9.,15.,hit.t));
+     // At grazing angles the second interface returns mostly sky. Use a
+     // continuous footprint instead of cutting a dark line across sun glitter.
+     visibility*=smoothstep(.0,.115,dot(swept,reflected));
+     if(hit.kind==1){
+       float incidence=abs(dot(normalize(hit.normal),reflected));
+       float face=smoothstep(.03,.66,hit.station);
+       float projected=mix(abs(reflected.y),incidence,face);
+       visibility*=smoothstep(.018,.43,projected)*mix(.58,.94,face);
+       visibility*=smoothstep(.19,.61,hit.t)*(1.-smoothstep(4.,6.,point.z));
+       visibility*=smoothstep(-3.38,-1.94,point.x);
+     }else{
+       visibility*=1.-smoothstep(.04,.37,roughness*hit.t);
+       weight+=visibility*.24*(1.-fres);
+     }
+     env=mix(env,rayLight(hit,point,roughness),visibility);
+     spec*=1.-visibility;
+   }
+ }
+ water=mix(water,env,weight);
  water+=mix(vec3(1.,.787,.49),vec3(.57,.69,.78),storm)*spec*sunlight;
  // Thin, aerated walls transmit skylight through two refracting faces.
  // The outer interface carries a different slope from the inner one.
@@ -496,8 +524,8 @@ void main(){
  float line=1.-smoothstep(.0,spread,off);
  float fork=1.-smoothstep(.0,.66*spread,abs(off-.94*spread));
  froth+=finger*(line+.47*fork)*(.49+1.13*lace+.42*bubble);
- // Intersect the moving reflection with the disturbed local water surface.
- if(abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
+ // Lower-cost tangent-plane approximation in Eco.
+ if(!traceWater&&abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
    vec4 p=reflectionMatrix*vec4(wp,1.);
    vec2 uv=.5+.5*p.xy/max(.01,p.w);
    uv+=vec2(noise.x,.46*noise.y)*.072+rill.rb*.014;
@@ -689,6 +717,10 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  uniforms.ripples={value:ripples}
  uniforms.grid={value:new T.Vector2()}
  const cells=new Float32Array(nx*nz*4)
+ const rays=rayScene(cells,nx)
+ uniforms.traceWater={value:false}
+ uniforms.hierarchy={value:rays.texture}
+ uniforms.deckPaint={value:rays.paint}
  const profile=new T.DataTexture(cells,nx,nz,T.RGBAFormat,T.FloatType)
  uniforms.profile={value:profile}
  uniforms.distanceAlong={value:0}
@@ -711,9 +743,9 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  geo.setIndex(ix)
  const sea=new T.Mesh(geo,new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.DoubleSide}))
  sea.frustumCulled=false;scene.add(sea)
- // Mirror pass has already populated the key's shadow map for this instant.
+ // The shadow pass precedes surface shading in both quality modes.
  sea.onBeforeRender=()=>{uniforms.sunDepth.value=key.shadow.map.texture}
- function draw(s,hand=contact(s)){
+ function draw(s,hand=contact(s),pose){
    coast.update(s)
    solver.update(s)
    solver.pack(pixels);ripples.needsUpdate=true
@@ -778,6 +810,8 @@ export function ocean(scene,mirror,key,lighting=illumination()){
    }
    uniforms.distanceAlong.value=s.d
    profile.needsUpdate=true
+   uniforms.traceWater.value=!!pose
+   if(pose)rays.update(s,pose)
  }
  draw.sky=sky
  draw.slopes=uniforms.windField.value

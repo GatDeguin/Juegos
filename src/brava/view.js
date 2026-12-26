@@ -50,7 +50,7 @@ export function view(canvas){
  scene.add(key.target)
  const finish=lens(renderer,lighting),flight=gulls(surfaceScene)
  const sun=new T.Vector3(-2.4,1.43,-7.4),subSun=new T.Vector3(-2,5,-2)
- let scale=1,expose
+ let scale=1,reflections=true,expose
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    camera.aspect=w/h;renderer.setPixelRatio(Math.min(devicePixelRatio,1920/w,1170/h)*scale)
@@ -59,7 +59,10 @@ export function view(canvas){
  resize()
  return {
   resize,
-  quality(k){if(scale!==k){scale=k;resize()}},
+  quality(k,rayTracing=reflections){
+   reflections=rayTracing
+   if(scale!==k){scale=k;resize()}
+  },
   expose(a,b,pov,cinema){
    expose??=shutter(renderer)
    expose(a,b,s=>this.draw(s,pov,false,cinema))
@@ -124,10 +127,14 @@ export function view(canvas){
    if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
    if(fall)followFall(camera,s,fall,pov,reduced,portrait)
    camera.updateProjectionMatrix()
+   // The lens projects sunlight before the main render. With ray tracing
+   // there is no mirror camera pass to update this matrix on a cut.
+   camera.updateMatrixWorld()
    const under=plunge(s,camera,canvas.height)
    skyPass(s,reduced,scale>=.84,under)
    surfaceScene.visible=!under
-   if(!under){flight(s);water(s,trace);mist(s,pov,canvas,trace)}
+   const traceWater=reflections&&scale>=.84&&!under
+   if(!under){flight(s);water(s,trace,traceWater?pose:null);mist(s,pov,canvas,trace)}
    light.color.setHex(s.wind?0xabcce4:0xffeee0)
    key.color.setHex(s.wind?0xd2ecff:0xffc88d)
    bounce.update(s.wind,c,under)
@@ -148,10 +155,10 @@ export function view(canvas){
      key.position.copy(fall.centre).add(subSun)
      edge.color.setHex(0x51bfcf)
    }
-   // Reuse the same shadow pass for the mirrored and direct views.
+   // Eco shares the shadow map with its planar mirror. The ray path only needs the main view.
    renderer.shadowMap.autoUpdate=false
    renderer.shadowMap.needsUpdate=true
-   mirror.draw(camera,s,surface)
+   if(!traceWater&&!under)mirror.draw(camera,s,surface)
    finish(scene,s,camera,pov,reduced,scale>=.84)
   }
  }
