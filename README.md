@@ -6,13 +6,13 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 21 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 22 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
 Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los 21 juegos
+## Novedades de los 22 juegos
 
-Las últimas siete portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo**, **20 Peralte** y **21 Torrente**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
+Las últimas ocho portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo**, **20 Peralte**, **21 Torrente** y **22 Nácar**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -47,6 +47,17 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Caminata espacial en primera persona, cuatro reparaciones y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
 | [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
 | [Torrente](https://gatdeguin.github.io/Juegos/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
+| [Nácar](https://gatdeguin.github.io/Juegos/Nacar.html) | Buceo en primera persona. Reuní nueve perlas en tres zonas del arrecife, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
+
+## Nácar
+
+[Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá el HTML autónomo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
+
+Con auriculares, abrí **Ajustes → Sonido** y probá la mezcla. La respiración sigue el esfuerzo, los arcos devuelven un eco corto y los avisos cambian de lado cuando pasás junto a las medusas. En **Partida** elegí una de tres rutas o jugá por turnos. La webcam se calibra para cada persona y se procesa en el dispositivo. También podés jugar con el mouse, el teclado o la pantalla táctil.
+
+**Esc** o **P** abre la pausa, **C** recalibra la webcam y **F** guarda una foto sin indicadores. **R** inicia o termina una grabación en navegadores compatibles. Solo se guardan el arrecife y el sonido del juego. Para compilar ejecutá `node tools/nacar.mjs` desde la raíz del proyecto.
+
+![Inmersión en Nácar](docs/jugando-na.jpg)
 
 ## Torrente
 
@@ -336,7 +347,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 21 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 22 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 

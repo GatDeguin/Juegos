@@ -327,6 +327,7 @@ nav a[data-hoop] .art,#spot[data-hoop] .art{background-image:url(pique.webp);bac
 nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp);background-size:cover;background-position:62% 40%}
 nav a[data-moto] .art,#spot[data-moto] .art{background-image:url(polvareda.webp);background-size:cover;background-position:50% 10%}
 nav a[data-longboard] .art,#spot[data-longboard] .art{background-image:url(peralte.webp);background-size:cover;background-position:80% 50%}
+nav a[data-dive] .art,#spot[data-dive] .art{background-image:url(nacar.webp);background-size:cover;background-position:72% 20%}
 nav a[data-raft] .art,#spot[data-raft] .art{background-image:url(torrente.webp);background-size:cover;background-position:80% 50%}
 nav a[data-eva] .art,#spot[data-eva] .art{background-image:url(apogeo-aurora.jpg);background-size:cover;background-position:50% 47%}
 
@@ -342,6 +343,7 @@ nav a[data-eva] .art,#spot[data-eva] .art{background-image:url(apogeo-aurora.jpg
 [data-net]{--view1:url(tercer-toque-pov.webp);--view2:url(tercer-toque-estadio.webp)}
 [data-moto]{--view1:url(polvareda-carrera.jpg);--view2:url(polvareda-pov.jpg)}
 [data-longboard]{--view1:url(jugando-pe.jpg);--view2:url(peralte-galeria.jpg)}
+[data-dive]{--view1:url(jugando-na.jpg);--view2:url(nacar-arcos.jpg)}
 [data-raft]{--view1:url(jugando-to.jpg);--view2:url(torrente-lago.jpg)}
 [data-eva]{--view1:url(jugando-apogeo.jpg);--view2:url(apogeo-vuelo.jpg)}
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::before,
@@ -353,6 +355,15 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
 
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
  html:not([data-style=orbit]) nav{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
+ /* 56 columnas permiten dos filas de siete portadas y una de ocho. */
+ html:not([data-style=orbit]) nav:has(>a:nth-child(22)){grid-template-columns:repeat(56,minmax(0,1fr));column-gap:min(var(--gap),1.5vw,2.5svh)}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a{grid-column:span 8}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a:nth-child(n+15){grid-column:span 7}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a:nth-child(n+15) h2{font-size:min(1.41vw,2.4svh,33px)}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a[data-darts] h2{font-size:min(1.27vw,2.16svh,30px)}
+ html:not([data-style=orbit]) nav a:nth-child(n+15) .copy p{font-size:min(.76vw,1.29svh,18px);letter-spacing:-.015em}
+ nav a[data-eva] .copy p{white-space:normal;max-width:100%;text-wrap:balance}
+ nav a[data-eva] .copy p span{display:block;font-size:0}
  html:not([data-style=orbit]) nav a{aspect-ratio:1.14}
  html:not([data-style=orbit]) nav .play{position:absolute;top:7%;right:6%;width:17%}
  html:not([data-style=orbit]) nav h2{font-size:min(1.64vw,2.8svh,38px)}
@@ -597,6 +608,12 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
    <div class="copy"><h2>Torrente</h2><p>Rafting <span>•</span> 2,4 km</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Nacar.html" id="nacar" data-dive data-preview style="--tone:#53e9ed;--i:21" data-story="Buceá entre tortugas y bancos de peces. Reuní nueve perlas y esquivá las medusas antes de quedarte sin aire.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">22</span>
+   <div class="copy"><h2>Nácar</h2><p>Buceo <span>•</span> 9 perlas</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
@@ -701,7 +718,7 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto','eva','longboard','raft']){
+ for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto','eva','longboard','raft','dive']){
   spot.toggleAttribute('data-'+tag,card.hasAttribute('data-'+tag))
  }
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -825,6 +842,7 @@ const lessons={
  "Ultima-Ronda":["jugando-ur.jpg","Buscá el triple 20 para sumar 60 puntos. El primer triple de la sesión se ve en cámara lenta.","Apuntá con el mouse. Mantené el clic hasta que se cierre el aro y soltá. También podés usar las flechas y Espacio.","Juntá el pulgar y el índice como si agarraras un dardo. Mové la mano para apuntar, acercala a la cámara y abrí los dedos."],
  "Pique":["jugando-pi.jpg","Buscá un tiro limpio. Soltá la pelota en lo más alto del salto y dejá la mano arriba.","Movete con W A S D. Mantené Espacio y soltá para tirar. Un toque corto amaga. Usá E para cambiar de mano y C para cambiar la cámara.","Levantá las dos manos, extendé los brazos y quebrá la muñeca para tirar. Cruzá la mano por abajo para cambiar de lado."],
  "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."],
+ "Nacar":["jugando-na.jpg","Reuní nueve perlas antes de agotar el aire. Esquivá las medusas y buscá las burbujas con un +.","Centrá la perla con el mouse, las flechas o el dedo. Para acelerar, mantené el clic o Espacio. En Ajustes podés cambiar la mezcla y jugar por turnos.","Mirá al frente para calibrar. Mové la cabeza hacia los lados, arriba o abajo. Acercate un poco para acelerar."],
  "Peralte":["jugando-pe.jpg","Pasá por las 24 puertas turquesas de Punta Dorada. Cada una descuenta 1,5 segundos. Los conos y la banquina te frenan.","Girá con ← y →, acelerá con ↑ y frená con ↓. En pantalla táctil, mantené pulsados los controles. Esc pausa el descenso.","Mirá al frente para calibrar. Inclinate a los lados para girar y agachate para acelerar. Para frenar, levantá una mano por encima de la nariz."],
  "Polvareda":["jugando-po.jpg","En El Cañadón, saltá los 27 metros de El Tajo y aterrizá con las ruedas alineadas.","Acelerá con ↑, frená con ↓ y doblá con ← →. Mantené Espacio al subir la rampa y soltalo en el borde. C cambia la cámara y R te devuelve a la pista.","Agarrá un manubrio imaginario por tres segundos. Incliná los puños para doblar y el torso hacia adelante para acelerar o atrás para frenar. Agachate y estirate sin saltar."]
 }

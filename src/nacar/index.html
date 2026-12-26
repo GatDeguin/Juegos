@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Nácar · Buceo en primera persona</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<style>/*CSS*/</style>
+</head>
+<body data-state="home">
+<svg aria-hidden="true" style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+ <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></symbol>
+ <symbol id="camera" viewBox="0 0 24 24"><rect x="2" y="5.5" width="13.6" height="13" rx="2.6"/><path d="m15.6 10 5.2-3.1q1.2-.7 1.2.9v8.4q0 1.6-1.2.9L15.6 14Z"/></symbol>
+ <symbol id="pad" viewBox="0 0 24 24"><path d="M7.4 5.6h9.2q3.5 0 4.4 4.8l1.1 6c.7 3.3-2.5 4.1-4.4 1.9l-2-2.4H8.3l-2 2.4c-1.9 2.2-5.1 1.4-4.4-1.9l1.1-6q.9-4.8 4.4-4.8Z"/><path d="M6 11h4m-2-2v4m7-1h.1M18 10h.1"/></symbol>
+ <symbol id="keys" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2"/><path d="M5 9h.1M8.5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15h8"/></symbol>
+ <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.83q-1 .32-1 1.67M12 17h.01"/></symbol>
+ <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Z"/></symbol>
+ <symbol id="mute" viewBox="0 0 24 24"><use href="#speaker"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
+ <symbol id="sound" viewBox="0 0 24 24"><use href="#speaker"/><path d="M16 9q2 3 0 6m3-9q5 6 0 12"/></symbol>
+ <symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+ <symbol id="collapse" viewBox="0 0 24 24"><path d="M4 9h5V4m6 0v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+ <symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+ <symbol id="bars" viewBox="0 0 24 24"><path stroke-width="3.6" d="M8.5 6v12m7-12v12"/></symbol>
+ <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" d="M6 4 20 12 6 20Z"/></symbol>
+ <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+ <symbol id="still" viewBox="0 0 24 24"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></symbol>
+ <symbol id="shell" viewBox="0 0 60 48">
+  <path fill="currentColor" stroke="none" d="M28.9 41 23 6C23 0 37 0 37 6L31.1 41Q30 44 28.9 41ZM26 41 11 11Q9 5 20.5 5L27 40ZM24 41 3.5 22Q-1 16 9 12L25 40ZM22 42 7 37Q0 34 3 24L23 41ZM34 41 49 11Q51 5 39.5 5L33 40ZM36 41 56.5 22Q61 16 51 12L35 40ZM38 42 53 37Q60 34 57 24L37 41ZM17 42 25 44Q30 48 35 44L43 42 41 47H19Z"/>
+ </symbol>
+</svg>
+<div id="cover"><div id="motes"></div></div>
+<canvas id="ocean" hidden></canvas>
+<div id="mask" hidden></div>
+<main id="home">
+ <a class="library" href="index.html#nacar"><svg><use href="#back"/></svg>Biblioteca</a>
+ <div id="menu">
+  <h1 aria-label="Nácar">
+   <span class="crest"><svg><use href="#shell"/></svg></span>
+   <svg class="logo" viewBox="0 0 536 153" aria-hidden="true">
+    <defs>
+     <linearGradient id="porcelain" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0%" stop-color="#fffdf2"/><stop offset="65%" stop-color="#fffdef"/><stop offset="100%" stop-color="#c5f5f4"/>
+     </linearGradient>
+     <g id="letters" fill-rule="evenodd">
+      <path d="M8 141 4 34 36 32 71 85 69 28 98 26 101 132 72 134 36 81 39 138Z"/>
+      <path id="letterA" d="M107 132 139 24 181 22 218 127 183 127 178 109 145 110 141 129ZM150 88 172 87 160 47Z"/>
+      <path d="M157 16 166 2 195 2 173 15Z"/>
+      <path d="M311 53 282 63Q277 45 263 46C236 46 237 103 263 103Q278 103 283 85L311 94Q302 129 262 129C193 129 192 19 264 19Q301 19 311 53Z"/>
+      <use href="#letterA" transform="translate(204 -4) rotate(3.4 106 58)"/>
+      <path d="M424 132 431 26 488 30Q532 33 528 70Q526 92 506 99L530 142 492 138 474 103 459 102 457 134ZM461 79 479 80Q495 81 495 67Q496 54 480 54L463 53Z"/>
+     </g>
+    </defs>
+    <use href="#letters" y="8" fill="#006394" stroke="#043869" stroke-width="7"/>
+    <use href="#letters" y="5" fill="#41c9d3" stroke="#46cbd8" stroke-width="2"/>
+    <use href="#letters" fill="url(#porcelain)" stroke="#fffef2" stroke-width="1.25"/>
+   </svg>
+  </h1>
+  <p class="mission">Recolectá <strong>9 perlas</strong> en el arrecife<br>antes de quedarte sin aire.</p>
+  <div class="choices">
+   <button class="primary" id="webcam"><svg><use href="#camera"/></svg>Jugar con webcam</button>
+   <button class="outline" id="manual"><svg><use href="#pad"/></svg>Jugar sin cámara</button>
+  </div>
+  <div class="more">
+   <button class="text" id="help"><svg><use href="#question"/></svg>Cómo jugar</button>
+   <button class="text" id="setup"><svg><use href="#sliders"/></svg>Ajustes</button>
+  </div>
+  <button id="summary" class="text" hidden></button>
+ </div>
+</main>
+<section id="hud" hidden>
+ <div id="air"><div><b>O₂</b><strong id="oxygen">100%</strong></div><div class="meter"><i></i></div></div>
+ <div id="score"><svg><use href="#shell"/></svg><b>0</b><span>/ 9</span></div>
+ <div id="gauge"><div id="ticks"></div><span id="depth"></span></div>
+ <div id="aim"><i></i></div>
+ <div id="signal" hidden></div>
+ <div id="feedback" role="status"></div>
+ <div id="hint"></div>
+ <div id="rec" hidden>REC</div>
+ <div id="pace" hidden>Impulso</div>
+ <button id="pause" class="round" aria-label="Pausar" title="Pausar (Esc)"><svg><use href="#bars"/></svg></button>
+</section>
+<div class="utilities">
+ <button class="round" id="audio" title="Silenciar" aria-label="Silenciar"><svg><use href="#sound"/></svg></button>
+ <button class="round" id="fullscreen" title="Pantalla completa" aria-label="Pantalla completa"><svg><use href="#expand"/></svg></button>
+</div>
+<div id="overlay" hidden>
+ <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="title">
+  <button class="round" id="close" aria-label="Cerrar"><svg><use href="#cross"/></svg></button>
+  <div class="crest"><svg><use href="#shell"/></svg></div>
+  <h2 id="title"></h2>
+  <div id="progress" hidden><i id="fill"></i></div>
+  <div id="preview" hidden><video playsinline muted></video><div class="guide"></div><i></i></div>
+  <div id="info" aria-live="polite"></div>
+  <div id="actions"></div>
+ </section>
+</div>
+<script id="habitat" type="text/plain">/*HABITAT*/</script>
+<script id="tracker" type="text/plain">/*WORKER*/</script>
+<script id="assets" type="application/json">/*ASSETS*/</script>
+<script>/*GAME*/</script>
+</body></html>

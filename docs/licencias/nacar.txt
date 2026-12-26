@@ -1,0 +1,17 @@
+NÁCAR · BUCEO EN PRIMERA PERSONA
+
+La música instrumental Deriva, el ambiente Colonia, la salida de aire y
+los cuatro gestos de cristal y agua de la pista Cristal se
+generaron específicamente para Nácar con Sound de OpenAI. Se recortaron y
+mezclaron para el juego. La respiración, el movimiento, las burbujas, las
+perlas y los avisos también usan síntesis de Web Audio. No se usaron
+grabaciones de jugadores, muestras de otros videojuegos ni música ajena.
+
+La portada del proyecto se conserva en nacar.webp. Los modelos y las
+texturas del mundo submarino son procedurales. Las dos vistas previas
+son capturas de partidas de Nácar. Las fotografías de referencia se usaron
+para observación y no se distribuyen con el juego.
+
+Three.js · MIT · ver three.txt
+MediaPipe Tasks Vision y Face Landmarker · Apache 2.0 · ver Apache-2.0.txt
+Archivo · SIL Open Font License · ver archivo.txt
