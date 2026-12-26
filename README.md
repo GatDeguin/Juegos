@@ -126,7 +126,9 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
 
-[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-fitz-roy/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-canon/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
+
+En **Las Lengas**, mirá cómo la pared izquierda se eleva sobre el bosque mientras la derecha se abre hacia el valle. Cada ladera usa un perfil de elevación independiente del valle del río Fitz Roy, adaptado a la escala del cañón. [Compará las paredes antes y después en cuatro escenas](https://github.com/GatDeguin/Juegos/releases/download/rasante-canon/Comparar-Canon.html).
 
 Durante el descenso, mirá las laderas entre el lago y las agujas del Fitz Roy. El relieve usa elevaciones del U.S. Geological Survey distribuidas por [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). La escala y la orilla están adaptadas al recorrido ficticio. [Compará el relieve en tres momentos del vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-fitz-roy/Comparar-Fitz-Roy.html).
 

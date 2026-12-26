@@ -10,12 +10,13 @@ import {schist} from './schist.js'
 import {fractureMap} from './fractures.js'
 import {promontory} from './ledge.js'
 import {noise as field} from './range.js'
+import {rockFlank} from './flanks.js'
 import {horizon} from './horizon.js'
 import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
 import {grass} from './grass.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
-import {path,grade,wall,rockZone,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
+import {path,grade,wall,rockZone,outletSlope,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
 import {V} from './pilot.js'
 import firnImg from './serac.webp'
 import iceImg from './blueice.webp'
@@ -86,8 +87,10 @@ function canyon(scene,maps,flow,anchors,cracks){
   for(let j=0;j<2;j++){
    const blue=s0>=900&&s0<(j?1550:2050)||s0>=1750&&s0<2050
    const rows=s0<300?detailed:strata
-   const geo=surface(52,rows.length-1,(u,v,k,i)=>{
-    const s=s0+50*u,b=valley(s),h=s0===250&&k===52?strata.reduce((a,b)=>abs(a-rows[i])<abs(b-rows[i])?a:b):rows[i],d=j?1:-1
+   const columns=52
+   const flanks=Array.from({length:columns+1},(_,k)=>rockFlank(s0+50*(k/columns),j))
+   const geo=surface(columns,rows.length-1,(u,v,k,i)=>{
+    const s=s0+50*u,b=valley(s),h=s0===250&&k===columns?strata.reduce((a,b)=>abs(a-rows[i])<abs(b-rows[i])?a:b):rows[i],d=j?1:-1
     const q=wave(s,j),iceTop=blue?1:0
     let top=24+q*23+32*sin(.013*s+j)+12*cos(.055*s)
     top+=70*(1-blend(s,630,780))
@@ -160,7 +163,7 @@ function canyon(scene,maps,flow,anchors,cracks){
     const band=field(.04*s+j,3.71*j)
     const outside=zone*blend(abs(b[j]),11,18)*blend(abs(y),3.5+6*band,10+12*band)
     const cleave=.23+3.3*blend(seam,.38,.53)+1.9*seam+1.2*shelf+1.18*flake+1.45*joint
-    const block=b[j]+d*(cleave+Math.max(y-3,0)*(.035+.24*shelf)+Math.max(0,y)*blend(s,2880,3610)*1.7)
+    const block=b[j]+d*(cleave+Math.max(y-3,0)*(.035+.24*shelf)+Math.max(0,y)*outletSlope(s,j))
     const x=lerp(belt,block,outside)+d*lerp(talus,face,strength)
     const ridge=blend(h,5,22)*(1-crest)*(.35+.65*blend(s,2100,2280))*(2.8*q+noise*6-2)
     const shadow=clamp(.56-(.39*split+.29*joint)*incision-.17*joint*reach+.21*(slab-.5)*reach+y*.018+.18*sin(s*.064+j*7)+.19*cos(s*.09+y*.22)+.095+.068*sin(s*.61+y*.42)+.026*cos(s*1.19+y*.97),.27,1.24)
@@ -205,9 +208,10 @@ function canyon(scene,maps,flow,anchors,cracks){
      coords[0]+=d*weight*(2+11*split+6*ledge)
      coords[1]+=weight*blend(h,7,45)*(23*ledge+12*split-21)
     }
+    flanks[k]?.(coords,h,b)
     return g?coords.map((c,i)=>lerp(c,g[i],exit)):coords
    })
-   add(s0,s1,geo,blue?glacier:rock)
+   add(s0,s1,geo,blue?glacier:rock).name='Ladera-'+j+'-'+s0
   }
   const geo=surface(20,32,(u,v)=>{
    const s=s0+50*v,b=valley(s),edge=23+37*(1-blend(s,160,320)),x=lerp(b[0]-edge,b[1]+edge,u)

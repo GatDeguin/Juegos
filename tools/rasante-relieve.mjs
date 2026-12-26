@@ -35,3 +35,21 @@ for(let i=0;i<width;i++){
 }
 const grid={width,height,base,step,samples:bytes.toString('base64')}
 fs.writeFileSync('src/rasante/chalten.json',JSON.stringify(grid)+'\n')
+
+// Sample the two flanks separately along the Fitz Roy river towards Lago
+// Torre. Valley axis in arcseconds from 49°S, 73°W, traced on the HGT grid.
+// The game compresses one second of longitude (~20 m) to 10 m of flight.
+const river=[[278,1214],[224,1208],[180,1213],[146,1212],[112,1195],[88,1187],
+ [52,1198],[30,1196],[4,1173],[-27,1155],[-55,1165],[-92,1170]]
+const shoulders=[]
+for(let x=278,k=1;x>=-92;x--){
+ while(x<river[k][0])k++
+ const [a,b]=river[k-1],[c,d]=river[k]
+ const axis=Math.round(b+(d-b)*(x-a)/(c-a))
+ const mean=y=>(altitude(x-1,y)+2*altitude(x,y)+altitude(x+1,y))/4
+ const floor=mean(axis)
+ // South on the left, north on the right. Heights above the valley
+ // at ~680 m and ~1.6 km across it, in metres rather than absolute datum.
+ shoulders.push([22,52,-22,-52].map(offset=>Math.round(mean(axis+offset)-floor)))
+}
+fs.writeFileSync('src/rasante/flanks.json','[\n'+shoulders.map(a=>JSON.stringify(a)).join(',\n')+'\n]\n')

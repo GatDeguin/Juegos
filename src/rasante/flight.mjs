@@ -48,6 +48,9 @@ export function rockZone(s,j){
   +j*blend(s,1550,1587)*(1-blend(s,1718,1750))
   +blend(s,2050,2101)*(1-blend(s,3450,3630))
 }
+// The banks open separately at the mouth. Starting both at the pilot's
+// height throughout the forest cut matching shelves into the canyon.
+export const outletSlope=(s,j)=>1.7*blend(s,j?3550:3580,3640)
 export function wall(s,j,h,bounds=valley(s)){
  const d=j?1:-1,w=bounds[j],active=rockZone(s,j)*blend(abs(w),10,21)
  let erosion=0
@@ -59,7 +62,7 @@ export function wall(s,j,h,bounds=valley(s)){
   erosion=active*(3.9*blend(face,-1.1,.91)+1.03*blend(joint,-.59,.48)+.65*(1-abs(sin(.82*a-.13*h))))
  }
  return w+d*(erosion+Math.max(h-3,0)*(.24+.16*sin(s*.019))+.84*sin(.124*s+h*.12+j*3)
-   +.66*sin(s*.237-h*.19)+.25*cos(s*.53+h*.36)+1.4*cos(s*.063+j)+Math.max(0,h)*blend(s,2880,3610)*1.7)
+   +.66*sin(s*.237-h*.19)+.25*cos(s*.53+h*.36)+1.4*cos(s*.063+j)+Math.max(0,h)*outletSlope(s,j))
 }
 export function floor(s,x,b=valley(s)){
  const rough=1-blend(s,1760,1870)+blend(s,2050,2170)

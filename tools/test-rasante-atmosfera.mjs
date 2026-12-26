@@ -3,6 +3,7 @@ import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright'
 import {run} from './rasante-flight.mjs'
+import {path,wall} from '../src/rasante/flight.mjs'
 import {waves,buoyancy,fracture} from '../src/rasante/swell.mjs'
 import {membraneGrid} from '../src/rasante/fabric.mjs'
 
@@ -51,6 +52,44 @@ try{
  page.on('console',m=>{if(/error|warning/.test(m.type())&&/GL_|THREE|WebGL.*error/i.test(m.text()))errors.push(m.text().slice(-1200))})
  await page.goto(pathToFileURL(file)+'?qa=1')
  await page.evaluate(async()=>{__flight.act('valley');await __flight.prepare(false);__flight.act('home')})
+ if(!base){
+  // Compare adjacent chunks vertex by vertex. Check the separation from
+  // the flight line on the actual rendered mesh, not only in the sampler.
+  const sections=await page.evaluate(()=>{
+   const scene=__flight.current.view.cam.parent
+   const banks=(s,j)=>scene.getObjectByName('Ladera-'+j+'-'+s).geometry.attributes.position
+   const sections=[]
+   for(const [begin,end] of [[300,900],[2200,3650]])for(let s=begin;s<end;s+=50){
+    const crests=[]
+    for(const j of [0,1]){
+     const p=banks(s,j),q=banks(s+50,j)
+     let n=1
+     while(n<p.count&&p.getZ(n)!==p.getZ(0))n++
+     let high=-Infinity
+     const mid=[]
+     for(let i=0;i<p.count;i+=n){
+      for(const axis of ['getX','getY','getZ']){
+       if(p[axis](i+n-1)!==q[axis](i))throw Error('Junta abierta en '+(s+50)+' · '+j)
+      }
+      const k=i+Math.floor(n/2)
+      high=Math.max(high,p.getY(k))
+      mid.push([p.getX(k),p.getY(k)])
+     }
+     crests.push({high,mid})
+    }
+    sections.push({s:s+25,crests})
+   }
+   return sections
+  })
+  for(const {s,crests} of sections)for(const [j,{mid}] of crests.entries()){
+   const belt=mid.filter(([,y])=>Math.abs(y-path(s))<2.1)
+   assert.ok(belt.length>=3)
+   for(const [x,y] of belt)assert.ok(Math.abs(x-wall(s,j,y-path(s)))<.55,'Contacto en '+s)
+  }
+  const distinct=sections.filter(({crests:[a,b]})=>Math.abs(a.high-b.high)>12)
+  assert.ok(distinct.length>sections.length/2,'Demasiadas crestas coincidentes')
+  console.log('Laderas · secciones verificadas',sections.length,'con desnivel >12 m',distinct.length)
+ }
  for(const [s,mode='chase',q=0,brake=0,quality='high',vertical=false] of cases){
   if(vertical)await page.setViewportSize({width:420,height:840})
   const f=frames.find(f=>f.s>=s)||frames.at(-1)
