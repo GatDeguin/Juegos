@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {smooth,clamp} from './course.mjs'
+import {drysuitSleeve,sleeveMaterial} from './sleeve.js'
 import {object} from './land.js'
 
 const {sin,cos,PI}=Math
 const V=(...a)=>new T.Vector3(...a)
-const up=V(0,1,0),forward=V(0,0,1)
+const forward=V(0,0,1)
 const windowAt=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
 
 // Head and arms move independently of the bow. All poses are evaluated
@@ -12,7 +13,7 @@ const windowAt=(t,a,b,c,d)=>smooth(a,b,t)*(1-smooth(c,d,t))
 export function recovery(scene,cloth){
  const head=V(),base=V()
  const material=(color,roughness)=>new T.MeshStandardMaterial({color,roughness,...cloth})
- const suit=material(0xf45516,.73),glove=material(0x202932,.76),armor=material(0x465359,.54)
+ const suit=sleeveMaterial(cloth),glove=material(0x202932,.76),armor=material(0x465359,.54)
  const binding=material(0x0d191b,.5),tape=material(0xcbdad6,.47)
  const oval=new T.SphereGeometry(1,18,14)
  function pad(parent,m,x,y,z,w,h,d){
@@ -23,8 +24,7 @@ export function recovery(scene,cloth){
  function gloveRig(side){
   const root=new T.Group(),hand=new T.Group(),sleeve=new T.Group()
   scene.add(root);root.add(hand,sleeve)
-  const upper=object(root,new T.CapsuleGeometry(.081,.227,7,18),suit)
-  const joint=pad(root,suit,0,0,0,.091,.089,.091)
+  const dress=drysuitSleeve(root,suit,side)
   const palm=new T.Group();palm.scale.x=side;hand.add(palm)
   pad(palm,glove,0,0,-.033,.055,.028,.082)
   pad(palm,binding,0,-.009,-.06,.056,.019,.051)
@@ -53,14 +53,10 @@ export function recovery(scene,cloth){
   pad(thumb,glove,0,0,-.023,.021,.019,.044)
   pad(thumb,glove,.009,-.005,-.069,.017,.016,.032).rotation.y=-.43
   pad(thumb,armor,.004,.009,-.069,.014,.005,.021).rotation.y=-.43
-  // Orange drysuit, rubber wrist seal, reflective tape and molded seams.
-  for(const [z,r,len,m] of [[.009,.047,.071,glove],[.048,.055,.053,binding],[.064,.056,.006,tape],[.082,.062,.022,armor],[.195,.074,.224,suit]]){
+  // The wrist seal moves with the forearm beneath the shell.
+  for(const [z,r,len,m] of [[.009,.047,.071,glove],[.048,.055,.053,binding],[.064,.056,.006,tape],[.082,.062,.022,armor]]){
    const ring=object(sleeve,new T.CylinderGeometry(r*1.05,r*.94,len,24),m)
    ring.rotation.x=PI/2;ring.position.z=z
-  }
-  for(let i=0;i<4;i++){
-   const fold=object(sleeve,new T.TorusGeometry(.069+i*.0017,.005,7,24),suit)
-   fold.position.z=.102+i*.024;fold.rotation.x=.06*cos(i*4);fold.rotation.y=.088*sin(i*5)
   }
   root.traverse(n=>n.layers.set(1))
   const shoulder=V(),elbow=V(),axis=V(),bend=V(),w=V(),bone=V(),rest=V(),target=V()
@@ -92,9 +88,7 @@ export function recovery(scene,cloth){
    bend.addScaledVector(axis,-bend.dot(axis)).normalize()
    const alongArm=(d*d+.378**2-.343**2)/(2*d)
    elbow.copy(shoulder).addScaledVector(axis,alongArm).addScaledVector(bend,Math.sqrt(Math.max(0,.378**2-alongArm**2)))
-   joint.position.copy(elbow)
-   upper.position.lerpVectors(elbow,shoulder,.5)
-   upper.quaternion.setFromUnitVectors(up,bone.subVectors(shoulder,elbow).normalize())
+   dress(w,elbow,shoulder)
    sleeve.position.copy(w)
    sleeve.quaternion.setFromUnitVectors(forward,bone.subVectors(elbow,w).normalize())
    hand.position.copy(w)
