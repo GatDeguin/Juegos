@@ -175,6 +175,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     const glove=arms?.[i]
     if(arms&&!glove){root.visible=false;return}
     let joint
+    gloves[i].joint=null
     arm.visible=!glove
     if(glove){
       const inv=c.quaternion.clone().invert()
@@ -198,6 +199,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
         const depth=root.position.z+joint.z*scale
         joint.y=Math.min(joint.y,(Math.min(-.43,depth*.81)-root.position.y)/scale)
       }
+      gloves[i].joint=joint
       limb(new T.Vector3(),joint,shoulder)
       const dir=joint.clone().negate().applyQuaternion(c.quaternion)
       gloveFrame(hand.quaternion,dir,side).premultiply(inv)

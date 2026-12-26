@@ -12695,6 +12695,8 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
       grain.colorSpace=""
       r.material=n(new zi({map:r.material.map,color:0xafbed3,bumpMap:grain,bumpScale:.002,roughnessMap:grain,roughness:1.25}))
       r.receiveShadow=true
+      this.canvasMat=r.material
+      this.emitters=[]
       let a = qg(t), o = e === 0 ? 2.3 : e === 1 ? 1.78 : 1.98, c = [[10.5, -1.48, o + 0.04]];
       e === 0 ? c.push([13, 2.88, 6.87]) : s(Pc(13, o + 0.46, 7.52), e === 1 ? Gg() : Wg());
       for (let [w, E, x] of c) {
@@ -12734,6 +12736,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
           h([G, M + 0.057, P - 0.29], [G, 6, P - 0.29], 0.016, "#252f4b");
         }
         let N = s(new Ft(2.35, 1.16), f, true);
+        this.emitters.push(N)
         N.position.set(x, M, P), N.rotation.z = w * (e === 1 ? 1.24 : e === 2 ? -0.16 : 0.13), N.rotation.y = -w * 0.33, e === 1 && N.scale.setScalar(0.7), e === 2 && N.scale.setScalar(0.77);
         let O = s(new Ft(5.2, 2.6), g, true);
         O.position.set(x, M, P + 0.03), this.mist.push(O);
@@ -13269,7 +13272,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
 os", "Credits"], cam: ["Webcam", "Webcam"], mute: ["Sonido", "Sound"], full: ["Pantalla completa", "Full screen"], lang: ["Idioma", "Language"], rules: ["Combate", "Fight"], access: ["Accesibilidad", "Accessibility"], audio: ["Audio y video", "Audio and video"], keys: ["Controles", "Controls"], back: ["Volver", "Back"], next: ["Continuar", "Continue"], fight: ["Pelear", "Fight"], begin: ["Empezar",
   "Start"], resume: ["Reanudar", "Resume"], menu: ["Menú principal", "Main menu"], restart: ["Reiniciar", "Restart"], pause: ["Pausa", "Pause"], replay: ["Repetición", "Replay"], rematch: ["Revancha", "Rematch"], win: ["Victoria", "Victory"], lose: ["Derrota", "Defeat"], draw: ["Empate", "Draw"], score: ["Puntos", "Points"], round: ["Asalto", "Round"], rounds: ["Asaltos", "Rounds"], length: ["Du\
 ración", "Length"], diff: ["Dificultad", "Difficulty"], speed: ["Velocidad", "Speed"], easy: ["Inicial", "Rookie"], normal: ["Clásica", "Classic"], expert: ["Experta", "Expert"], rise: ["Levantarse", "Get up"], hold: ["Mantener", "Hold"], tap: ["Pulsar", "Tap"], big: ["Texto grande", "Large text"], contrast: ["Alto contraste", "High contrast"], motion: ["Reducir movimiento", "Reduce motion"], flashes: [
-  "Destellos", "Flashes"], hints: ["Guía de esquiva", "Dodge guide"], captions: ["Avisos de sonido", "Sound captions"], vibe: ["Vibración", "Vibration"], simplified: ["Mando simplificado", "Simple gamepad"], touch: ["Botones táctiles", "Touch controls"], toggle: ["Guardia de un toque", "Toggle guard"], quality: ["Detalle gráfico", "Graphics quality"], low: ["Bajo", "Low"], mid: ["Medio", "Medi\
+  "Destellos", "Flashes"], hints: ["Guía de esquiva", "Dodge guide"], captions: ["Avisos de sonido", "Sound captions"], vibe: ["Vibración", "Vibration"], simplified: ["Mando simplificado", "Simple gamepad"], touch: ["Botones táctiles", "Touch controls"], toggle: ["Guardia de un toque", "Toggle guard"], rayMode: ["Trazado de rayos", "Ray tracing"], quality: ["Detalle gráfico", "Graphics quality"], low: ["Bajo", "Low"], mid: ["Medio", "Medi\
 um"], high: ["Alto", "High"], meter: ["Monitor de FPS", "FPS meter"], volume: ["Volumen general", "Master volume"], music: ["Música", "Music"], fx: ["Efectos", "Effects"], deadzone: ["Zona muerta", "Stick dead zone"], sens: ["Sensibilidad", "Sensitivity"], on: ["Sí", "On"], off: ["No", "Off"], movement: ["Movimiento", "Move"], pattern: ["Secuencias", "Patterns"], arena: ["Sede", "Venue"], circuit: [
   "Circuito", "Circuit"], rival: ["Rival", "Opponent"], boss: ["Campeón", "Champion"], choose: ["Elegí rival", "Choose opponent"], trainHead: ["Aprendé el ritmo", "Find your rhythm"], tutDesc: ["Leé la señal, esquivá y respondé. Practicá con cuatro objetivos guiados.", "Read the cue, dodge and answer. Practice with four guided goals."], sparDesc: ["Repetí un ataque en cámara lenta o aprend\
 é los patrones de cualquier rival.", "Repeat a move in slow motion or learn any opponent’s patterns."], trialInfo: ["Ganale por KO o KOT antes de la campana.", "Win by KO or TKO before the bell."], done: ["Liga conquistada", "League complete"], nextFight: ["Siguiente combate", "Next fight"], history: ["Historial de defensa", "Defense history"], precision: ["Precisión", "Accuracy"], received: [
@@ -13804,7 +13807,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     return {head:["Cara","Head"],body:["Cuerpo","Body"],glove:["Guante","Glove"],arm:["Antebrazo","Forearm"],air:["Al aire","Miss"]}[z][lang]
   }
   var cd = "pulso.boxing.v1", Wc = ["KeyJ", "KeyK", "KeyN", "KeyM", "ArrowLeft", "ArrowRight", "ArrowDown", "ArrowUp", "Space"], p_ = () => ({ version: 1, lang: 0, cleared: 0, wins: 0, losses: 0, draws: 0, last: 0, training: false, harbor:true, bagBest:0, board: [], replay: null, difficulty: 1, seconds: 60, rounds: 3, speed: 1, assist: true, hints: true, easy: false, contrast: false, big: false, reduced: matchMedia("(pre\
-fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1, meter: false, haptics: true, sensitivity: 1, deadzone: 0.45, volume: 0.75, music: 0.5, effects: 0.85, keys: [...Wc], toggle: false, mirror: true, touch: matchMedia("(pointer:coarse)").matches }), zr = false, Xc = false;
+fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1, rayMode: 1, meter: false, haptics: true, sensitivity: 1, deadzone: 0.45, volume: 0.75, music: 0.5, effects: 0.85, keys: [...Wc], toggle: false, mirror: true, touch: matchMedia("(pointer:coarse)").matches }), zr = false, Xc = false;
   function Wn(i) {
     try {
       localStorage.setItem(cd, JSON.stringify(i)), zr = false;
@@ -13820,7 +13823,7 @@ fers-reduced-motion:reduce)").matches, flashes: true, captions: true, quality: 1
       let t = JSON.parse(e);
       if (t.version !== 1) throw Error("schema");
       for (let a in i) typeof i[a] == "boolean" && typeof t[a] == "boolean" && Object.assign(i, { [a]: t[a] });
-      let n = { lang: [0, 1], difficulty: [0, 1, 2], quality: [0, 1, 2], seconds: [30, 45, 60, 90, 120], rounds: [1, 2, 3], speed: [0.5, 0.65, 0.8, 1], deadzone: [0.25, 0.45, 0.65], sensitivity: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] };
+      let n = { lang: [0, 1], difficulty: [0, 1, 2], quality: [0, 1, 2], rayMode: [0, 1, 2], seconds: [30, 45, 60, 90, 120], rounds: [1, 2, 3], speed: [0.5, 0.65, 0.8, 1], deadzone: [0.25, 0.45, 0.65], sensitivity: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] };
       for (let a in n) n[a].includes(t[a]) && Object.assign(i, { [a]: t[a] });
       for (let a of ["volume", "effects", "music"]) typeof t[a] == "number" && t[a] >= 0 && t[a] <= 1 && (i[a] = t[a]);
       for (let a of ["wins", "losses", "draws", "cleared", "last", "bagBest"]) Number.isSafeInteger(t[a]) && t[a] >= 0 && t[a] <= (a === "cleared" ? 18 : a === "last" ? 17 : 1e7) && (i[a] = t[a]);
@@ -14211,7 +14214,7 @@ sabled])")].filter((i) => !i.hidden);
     t.length && (Dn !== i && Un.play("nav"), Dn = (i + t.length) % t.length, t[Dn].focus({ preventScroll: true }), e && t[Dn].scrollIntoView({ block: "nearest", inline: "nearest" }));
   }
   function M_() {
-    document.documentElement.lang = Y.lang ? "en" : "es", document.body.className = [Y.big ? "large" : "", Y.contrast ? "contrast" : "", Y.reduced ? "reduced" : ""].join(" "), Qt.reduced = Y.reduced, Qt.quality = Y.quality, Je.lang = Y.lang, Je.sensitivity = Y.sensitivity, Un.mix(Y.volume, Y.music, Y.effects);
+    document.documentElement.lang = Y.lang ? "en" : "es", document.body.className = [Y.big ? "large" : "", Y.contrast ? "contrast" : "", Y.reduced ? "reduced" : ""].join(" "), Qt.reduced = Y.reduced, Qt.quality = Y.quality, Qt.rayMode = Y.rayMode, Je.lang = Y.lang, Je.sensitivity = Y.sensitivity, Un.mix(Y.volume, Y.music, Y.effects);
   }
   function Ln(i, e, t, n = false, s = "PULSO　/　BOXING") {
     Ci.innerHTML = `<section class="panel ${n ? "wide" : ""}"><div class="overline"><i></i>${s}</div><h1>${i}</h1><div class="sheet">${t}</div>${e ? Le(e, $("back"), "back", "back") : ""}</section>`;
@@ -14265,7 +14268,7 @@ rial" ? $("trialInfo") + " " : ""}${ih(Y.difficulty)} · ${ci === "trial" ? 1 : 
   function E_() {
     let i = (t, n) => St(t, n, nh(!!Y[t])), e = "";
     ke === "options" ? e = Le("studio",story.settingsName(),"book") + Le("rules", $("rules"), "cup") + Le("keys", $("keys"), "arcade") + Le("access", $("access"), "check") + Le("audio", $("audio"), "sound") + St("language", "lang", Y.lang ? "English" : "Español") + Le("full", $("full"), "full") : ke === "rules" ? e = St("difficulty", "diff", ih(Y.difficulty)) + St("rounds", "rounds", "" + Y.rounds) + St("seconds", "length", Y.seconds + " \
-s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hold" : "tap")) + `<p>${$("minimum")} · ${Math.round($r[Y.difficulty] * 1e3 / 60 / Y.speed)} ms<br>${$("pauseDesc")}</p>` : ke === "audio" ? e = St("quality", "quality", x_(Y.quality)) + i("meter", "meter") + St("volume", "volume", Ai(Y.volume)) + St("music", "music", Ai(Y.music)) + St("effects", "fx", Ai(Y.effects)) + i(
+s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hold" : "tap")) + `<p>${$("minimum")} · ${Math.round($r[Y.difficulty] * 1e3 / 60 / Y.speed)} ms<br>${$("pauseDesc")}</p>` : ke === "audio" ? e = St("quality", "quality", x_(Y.quality)) + St("rayMode","rayMode",(Y.lang?["Off","Auto","Full"]:["No","Auto","Completo"])[Y.rayMode]) + i("meter", "meter") + St("volume", "volume", Ai(Y.volume)) + St("music", "music", Ai(Y.music)) + St("effects", "fx", Ai(Y.effects)) + i(
     "haptics", "vibe") + Le("full", $("full"), "full") : ke === "access" ? e = i("big", "big") + i("contrast", "contrast") + i("reduced", "motion") + i("flashes", "flashes") + i("hints", "hints") + i("captions", "captions") + i("toggle", "toggle") + i("touch", "touch") : e = `<div class="keycols"><div>${Y.keys.map((n, s) => `<button data-act="key${s}" class="opt"><span>${ad[s][Y.lang]}</span><b>${_n ===
     s ? $("waitKey") : Fs(n)}</b></button>`).join("")}${Le("resetKeys", $("reset"), "replay")}</div><div><p>${$("keysHead")}</p><h3>${$("pad")}</h3>${i("easy", "simplified")}${St("deadzone", "deadzone", Ai(Y.deadzone))}<p>${$(Y.easy ? "simpleInfo" : "padInfo")} ${$("directions")}</p><h3>${$("mouse")}</h3><p>${$("mouseInfo")}</p><p>${$("pauseInfo").replace(/Espacio|Space/, Fs(Y.keys[8]))}</p></div>\
 </div>`, Ln($(ke), ke === "options" ? Qc : ke === "keys" ? th : "options", e, ke === "keys");
@@ -14367,6 +14370,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if (["meter", "toggle", "touch", "big", "contrast", "reduced", "hints", "captions", "flashes", "easy", "haptics", "mirror", "assist"].includes(i)) Object.assign(Y, { [i]: !Y[i] });
     else switch (i) {
       case "quality":
+      case "rayMode":
       case "difficulty":
         Y[i] = Hr(Y[i], 3, e);
         break;

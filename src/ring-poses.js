@@ -50,8 +50,8 @@ function extend(f,p,other){
   const arms=p.arms.slice();arms[i]=arm
   return {...p,arms}
 }
-export function fighters(scene){
-  const home=boxer(scene,true),away=boxer(scene,false)
+export function fighters(scene,rays){
+  const home=boxer(scene,true,rays),away=boxer(scene,false,rays)
   // Project nearby gloves and moving feet onto the canvas, reusing its falloff texture.
   let shadows
   function project(w){

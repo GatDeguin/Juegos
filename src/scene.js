@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {BoxingRays} from './puerto/rays.js'
 import {ringside} from './ringside.js'
 import {clothSolver} from './puerto/cloth.js'
 import {chalk} from './puerto/chalk.js'
@@ -184,7 +185,7 @@ export class Stage {
     this.fill=new T.PointLight(0xffcb8c,0,8,1.65)
     this.lamp=new T.PointLight(0xffca78,0,6,1.6)
     scene.add(this.fill,this.lamp)
-    if(this.id==='pu'){this.key=key(scene);this.towel=corner(scene);this.chalk=chalk(scene)}
+    if(this.id==='pu'){this.rays=new BoxingRays(w.renderer);this.key=key(scene);this.towel=corner(scene);this.chalk=chalk(scene)}
     if(this.id==='ve')this.bot=riel(scene)
     if(this.id==='vu')this.feather=plume(scene)
     this.gloves=null
@@ -218,18 +219,19 @@ export class Stage {
     if(first){
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
       w.inGym=!!bag
+      this.rays.begin(w,quality,!!(bag||!cut&&this.state?.duel))
       if(this.boutLights&&(!this.state?.duel||cut)){
         for(const [l,p,color,intensity] of this.boutLights){
           l.position.copy(p);l.color.copy(color);l.intensity=intensity
         }
         this.boutLights=null
       }
-      if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag)
+      if(bag&&!this.trainingRoom)this.trainingRoom=createTrainingRoom(w,bag,this.rays)
       this.trainingRoom?.(bag,reduced,quality,dt,this.flash)
       w.contactShadows[0].visible=!bag||!pov&&!!this.state
       w.contactShadows[1].visible=!bag
       if(this.previewBag&&!reduced)this.demoBag.twist=.21*Math.sin(time*1.85)
-      if(bag&&!this.bagView)this.bagView=createBag(w.scene)
+      if(bag&&!this.bagView)this.bagView=createBag(w.scene,this.rays)
       this.bagView?.(bag,reduced)
       this.towel(motion*time,(this.breathing&&gameplay&&!cut)||(cut&&n===9&&j===1),dt,reduced)
       this.chalk(bag,quality>0&&!reduced)
@@ -426,7 +428,7 @@ export class Stage {
       })
     }
     const training=first&&!cut&&this.state?.bag&&this.state.ring?.player&&!pov?this.state:null
-    if((bout||training)&&!this.fighters)this.fighters=fighters(w.scene)
+    if((bout||training)&&!this.fighters)this.fighters=fighters(w.scene,this.rays)
     if(bout&&!this.lowerStand)this.lowerStand=ringside(w.scene)
     this.lowerStand?.(w,bout,reduced)
     const stance=this.fighters?.(w,bout||training,pov)
@@ -455,8 +457,12 @@ export class Stage {
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false
-    if(show&&!this.gloves)this.gloves=gauntlets(c,this.id)
+    if(show&&!this.gloves){
+      this.gloves=gauntlets(c,this.id)
+      if(first)for(const {root} of this.gloves)root.traverse(o=>this.rays.receive(o.material,['Cuero','Puno','Pulgar'].includes(o.name)))
+    }
     poseHands(this.gloves,show,hands,pov,c,this.player,time,this.state,this.id,dt,pov?(stance||ring?.player)?.arms:null)
+    if(first&&pov)this.rays.cameraHands(this.gloves)
     this.fill.color.set(w.inGym?0xffdfb5:first?0xffb674:wild?0xffdb86:0x48cdff)
     this.fill.position.set(first?-1.08:1.36,first?2.57:wild?1:3.85,first?1.26:wild?-2:-2)
     this.fill.intensity=quality===0?0:(first?1.48:wild?3.1:4.7)*(cut?1.34:1)+.18*beat

@@ -194,6 +194,7 @@ function shorts(root,club,skinTone,feet){
       if(down)ankle.lerp(vec(side*.315,side<0?-.821:-.70,-.092).applyAxisAngle(up,-root.rotation.y),down)
       leg.position.set(side*.143,-.048,0)
       const knee=joint(leg.position,ankle,.426,vec(side*.45,0,1))
+      leg.userData.knee=knee
       const delta=knee.clone().sub(leg.position)
       const lower=ankle.clone().sub(knee).normalize()
       boot.position.copy(ankle)
@@ -202,10 +203,11 @@ function shorts(root,club,skinTone,feet){
       shin(ankle,knee,leg.position,leg.userData.cuff)
     }
   }
+  update.legs=legs
   update.recolor=outfit.recolor
   return update
 }
-export function boxer(scene,hero){
+export function boxer(scene,hero,rays){
   const {g,map,rest}=data()
   const root=new T.Group()
   root.name=hero?'Vega · cuadrilátero':'Rival · cuadrilátero'
@@ -310,6 +312,8 @@ export function boxer(scene,hero){
     glove.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})
     root.add(glove)
   }
+  root.traverse(o=>rays.receive(o.material,['Cuero','Puno','Pulgar'].includes(o.name)))
+  const chin=vec(),crown=vec(),waist=vec(),sternum=vec()
   const transform=(i,from,to,q,scale=one)=>{
     const bone=bones[i]
     bone.matrix.compose(to,q,scale)
@@ -437,6 +441,15 @@ export function boxer(scene,hero){
       root.position.y-=lowest
       root.updateMatrixWorld(true)
     }
+    if(rays.enabled){
+      root.updateWorldMatrix(true,false)
+      chin.set(0,-.056,0).applyQuaternion(orient).add(face)
+      crown.set(0,.076,-.018).applyQuaternion(orient).add(face)
+      waist.copy(hip).lerp(chest,.12)
+      rays.local(root,chin,crown,.142)
+      rays.local(root,waist,sternum.lerpVectors(mid,chest,.76),.182)
+      trunks.updateWorldMatrix(false,false)
+    }
     for(let i=0;i<2;i++){
       const side=i?1:-1,k=i?10:6,s=i?'l-':'r-',arm=p.arms[hero?1-i:i]
       const shoulder=rest[s+'shoulder'].clone().sub(restChest).applyQuaternion(turn).add(chest)
@@ -476,6 +489,14 @@ export function boxer(scene,hero){
         impact?.side===side*(hero?-1:1)?(impact.force??impact.power/1.55)*Math.exp(-age*.24):0),0,1)
       m.scale.set(-side*(1.53+compression*.15),1.34-compression*.254,1.56+.114*compression)
       m.position.addScaledVector(d,.015*compression)
+      if(rays.enabled){
+        rays.mitt(m,hero?1:2)
+        rays.local(root,elbow,wrist,.074)
+        rays.local(root,shoulder,elbow,.092)
+        const {leg,boot}=hips.legs[i]
+        rays.local(trunks,leg.position,leg.userData.knee,.117)
+        rays.local(trunks,leg.userData.knee,boot.position,.087,4)
+      }
     }
   }
   return {pose,root,contacts:[...feet,...gloves]}

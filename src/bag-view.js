@@ -91,7 +91,7 @@ function dress(geo,r){
   return [geo,p.array.slice()]
 }
 
-export function createBag(scene){
+export function createBag(scene,rays){
   const group=new T.Group(),bag=new T.Group()
   group.add(bag);scene.add(group)
   const metal=new T.MeshStandardMaterial({metalness:.66,roughness:.38,color:0xc5aa82})
@@ -105,6 +105,10 @@ export function createBag(scene){
   const leather=new T.MeshStandardMaterial({map,aoMap:leatherAO(11),normalMap:leatherNormal(11),normalScale:new T.Vector2(.58,.58),roughnessMap:grain,roughness:.62})
   const skin=new T.CylinderGeometry(r,r,2*h,112,82,true)
   const mesh=add(bag,skin,leather,0,0,0)
+  rays.receive(leather,true)
+  rays.receive(strap,true)
+  rays.receive(metal,true)
+  const bottom=new T.Vector3(0,-h+r,0),top=new T.Vector3(0,h-r,0)
   const surfaces=[dress(skin,r)]
   const cap=new T.CylinderGeometry(.268,.268,.022,40)
   const trim=new T.TorusGeometry(.292,.012,8,48)
@@ -157,6 +161,10 @@ export function createBag(scene){
     group.quaternion.setFromUnitVectors(up,dir.normalize())
     shadow.position.x=group.position.x;shadow.position.z=group.position.z
     bag.rotation.y=model.twist
+    if(rays.enabled){
+      group.updateWorldMatrix(true,false)
+      rays.local(group,bottom,top,r*.98,3)
+    }
     const impact=model.impact,age=impact?model.frame-impact.frame:100
     hook.set(...ringWorld(model.anchor))
     bag.worldToLocal(hook)

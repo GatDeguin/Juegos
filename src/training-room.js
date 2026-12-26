@@ -215,7 +215,7 @@ function bill(c,rand){
   weather(c,rand,65)
 }
 
-export function createTrainingRoom(w,model){
+export function createTrainingRoom(w,model,tracer){
   const room=new T.Group()
   room.name='Club Pulso · Sala de entrenamiento'
   w.scene.add(room)
@@ -255,6 +255,7 @@ export function createTrainingRoom(w,model){
   const floorMap=surface(1536,1280,tiles)
   const floor=panel(0,0,0,12,10,new T.MeshStandardMaterial({map:floorMap,bumpMap:floorMap,bumpScale:.001,roughness:.81}))
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true
+  tracer.receive(floor.material)
   box(0,4.48,0,12,.12,10,0x202a34)
   const anchor=ringWorld(model.anchor)
   for(const z of [-4.65,-1.65,anchor[2],3.58]){
