@@ -592,9 +592,10 @@ export function world(canvas){
     camera.fov=(portrait?88:69)+motion*(r.v*.26+r.tuck*3)
     if(fall&&portrait)camera.fov+=12*fall.brace*clamp((1-camera.aspect)*2)
     body.crash(r,fall,camera,p,stable)
-    updateShrubs(r.s)
     camera.updateProjectionMatrix()
-    for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i*100>r.s-14
+    const firstChunk=Math.floor((r.s-14)/100)
+    for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i-1>=firstChunk
+    updateShrubs(r.s,firstChunk*100)
     markers.forEach((obj,i)=>{
       const distance=r.s-cones[i].s,hit=r.impacts.get(i)
       obj.visible=distance<(hit?14:3)&&distance>-210

@@ -114,15 +114,18 @@ export function roadsideShrubs(scene,shoots,time){
   }
   const behind=32,ahead=36,horizon=236
   const near=batch(behind+ahead,true),far=batch(horizon-ahead,false)
-  let last
-  return s=>{
+  let last,lastStart
+  return (s,roadStart)=>{
     const row=Math.floor(s/stride)*stride
-    if(last===row)return
+    // En la cámara exterior la ruta puede terminar en mitad de una tanda.
+    const start=Math.max(roadStart,row-behind)
+    if(last===row&&lastStart===start)return
     last=row
+    lastStart=start
     near.count=far.count=0
     for(const shoot of shoots){
+      if(shoot.row<start)continue
       const d=shoot.row-row
-      if(d < -behind)continue
       if(d>=horizon)break
       const mesh=d<ahead?near:far
       mesh.setMatrixAt(mesh.count,shoot.matrix)
