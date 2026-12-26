@@ -62,6 +62,13 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       this.events.push({ kind: e, who: t, value: n, frame: this.frame, impact });
     }
     ready(e) {
+      const brace=this.duel?.exchange?.brace
+      if(brace&&brace.until>this.frame){
+        bt(this.enemy,"idle",brace.until-this.frame+6)
+        this.enemy.high=true
+        this.open=0
+        return
+      }
       bt(this.enemy, "idle", e), this.enemy.high = this.duel?.adaptive?this.duel.guard(this):this.rand() < 0.58, this.open = 0;
     }
     resume() {
@@ -162,7 +169,10 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         this.duel.see(this,{miss:true},false)
         return
       }
-      const covered=contact?contact.blocked:!e.special&&!n&&t.action!=="stun"&&(t.action!=="idle"||t.high===e.high&&t.stamina>=12)
+      const exchange=this.duel?.exchange
+      const gap=exchange&&(e.high?exchange.open(this):exchange.exposed(this))
+      const defended=t.action!=="stun"&&(t.action!=="idle"||t.high===e.high&&t.stamina>=12)
+      const covered=contact?contact.blocked:!e.special&&!n&&!gap&&(!!exchange?.brace||defended)
       if(this.duel){
         this.duel.see(this,contact,covered)
         this.duel.receive(this,contact,covered,n)
@@ -171,7 +181,7 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         t.stamina = Math.max(0, t.stamina - 12), this.emit("parry", "enemy");
         return;
       }
-      const bonus=e.special?0:(e.technique===1024?3:e.technique===512?2:0)+(e.strong?2:0);
+      const bonus=e.special?0:(e.technique===1024?3:e.technique===512?2:0)+(e.strong?2:0)+(this.duel?.last?.follow?3:0);
       let s = Math.min(t.hp, (e.special ? 30 : n ? 19 : e.high ? 9 : 8)+bonus);
       if(contact)s=Math.min(t.hp,Math.max(1,Math.round(s*contact.power)))
       if(n&&this.opts.rhythm){
@@ -223,6 +233,8 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
     }
     playerTick(e, t) {
       let { player: n } = this;
+      const next=this.duel?.exchange?.buffer(this,e,t)
+      if(next){t=next;e=next}
       // Versioned in the tape, so a replay from the original game keeps its timing.
       if(this.opts.corner){
         if(n.stamina<32)this.breathing=true
@@ -13798,6 +13810,11 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
         }
         if(c)m=[["Interponé el guante entre tu cara y el recto.","Put your glove in the path of the straight."],["Salí de la línea del golpe con la cabeza.","Move your head off the punch line."],["Esquivá y conectá por el hueco.","Slip and hit through the gap."],["Con una estrella, conectá un uppercut.","Land an uppercut with a star."]][this.lesson]?.[s.lang]||""
       }
+      if(e.state==="fight"&&s.hints&&e.duel?.exchange&&!(s.captions&&e.frame<this.until)){
+        const last=e.duel.last
+        if(e.duel.exchange.open(e))p=s.lang?"Guard down · Aim high":"Bajó la guardia · Buscá la cara"
+        else if(last?.follow&&e.frame-last.frame<32)p=s.lang?"Body to head":"Cuerpo y rostro"
+      }
       if(e.state==="count"&&e.down==="player"&&n&&story.cam.box.enabled&&!story.cam.failed)
         _='<b>'+e.count+'</b><span>'+(s.lang?'Stand tall with gloves up':'Enderezate y levantá la guardia')+'</span><div><i style="width:'+100*e.rise+'%"></i></div>'
       if(e.lost){g="";p="";_="<span>"+(s.lang?"Show head and shoulders to resume":"Mostrá la cabeza y los hombros para seguir")+"</span>"}
@@ -14351,6 +14368,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     s.impulse=1
     s.esquina=1
     s.respuesta=1
+    if(s.duel&&i!=="tutorial")s.cuerpo=1
     ci = i, un = e, qe = new zs(s), hi.lesson = 0, hi.until = 0, Gs = 0, Qt.select(e), at("fight");
     story.start(i==="campaign"?e:-1)
   }
@@ -14684,7 +14702,8 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
       if(!e.duel||!["land","parry","counter","block","hurt"].includes(n.kind))Un.play(n.kind, String(n.value), n.kind === "warn" || n.kind === "feint" ? e.move.side : e[n.who].side)
       if(["hurt", "land", "counter", "block", "parry"].includes(n.kind)){
         Kc=true
-        if(!i.playback)Bt.rumble(n.kind==="hurt"?.83:.39)
+        const weight=n.kind==="land"||n.kind==="counter"?e.duel?.last?.weight:0
+        if(!i.playback)Bt.rumble(n.kind==="hurt"?.83:weight?Math.min(.84,.19+.51*weight):.39)
       }
       hi.event(n,e)
     }

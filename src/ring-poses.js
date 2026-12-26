@@ -33,6 +33,11 @@ function classic(f,away,phase){
       [goal[0]+side*.049,goal[1]-aimHeight,goal[2]-.191]
     // Carry the pad a short way through contact instead of leaving the
     // punching glove behind in midair as the cheek starts to move.
+    if(stop?.side===side&&stop.weight&&age<10){
+      const drive=stop.weight*.071*curve((age+.2)/2.8)*(1-curve((age-4)/6))
+      for(let j=0;j<3;j++)target[j]+=drive*stop.direction[j]
+      target[1]-=.038*stop.weight*curve(age/5)
+    }
     if(stop?.side===side&&stop.high&&!stop.blocked&&stop.direction&&age<8){
       const drive=.052*curve((age+.39)/2.48)*(1-curve((age-3)/5))*Math.min(stop.force,1.3)
       for(let j=0;j<3;j++)target[j]+=drive*stop.direction[j]
@@ -143,7 +148,7 @@ export function fighters(scene,rays){
     let player=spatial?.player||classic(f,foe,phase)
     away.pose(spatial?foe:extend(f,foe,player),f,phase,reduced)
     const hit=f.duel.last
-    if(hit?.high&&!hit.blocked&&!reduced){
+    if((hit?.high||hit?.weight)&&!hit.blocked&&!reduced){
       const age=f.frame-hit.frame+phase
       if(age>=0&&age<9){
         // Both camera rigs share the same pressure curve. Keep the tracked
@@ -154,7 +159,7 @@ export function fighters(scene,rays){
           const arm=arms[index]={...arms[index],pad}
           // A keyboard punch has no measured wrist. For the first few
           // milliseconds seat the moving cushion against the deformed skin.
-          if(!spatial&&age<4.65){
+          if(!spatial&&hit.high&&age<4.65){
             const {x,y,z}=away.padPoint
             const [dx,dy,dz]=hit.direction
             const surface=[(x-.094*dx)/1.58,1.68+(y-1.86-.063*dy)/1.48,

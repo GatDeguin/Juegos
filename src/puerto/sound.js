@@ -164,6 +164,13 @@ export class BoxingAudio{
       m.tone(at+.014,body?81:94,45,body?.35:.28,k*(body?.16:.101),pos*.58,this.out)
       m.noise(at+.028,570,191,.26,.18*k,pos,this.out,.022)
     }
+    if(body&&!covered&&hit.weight){
+      // A short chest resonance followed by air leaving the lungs.
+      const pressure=Math.min(1,hit.weight)*k
+      m.tone(at+.019,148+31*slide,68,.144,.108*pressure,pos,this.out)
+      m.noise(at+.059,1060,394,.137+.092*pressure,.32*pressure,pos,this.out,.035,.87)
+      m.noise(at+.072,2420,840,.163,.102*pressure,pos,this.out,.016,.81)
+    }
     if(at-m.lastCue>.22)m.duckMusic(at,covered?.057:.105,1-k*(covered?.24:.55))
     if(bag){
       this.links(at+.067-depth*.047,k*k,pos)

@@ -177,7 +177,7 @@ function mitt(opponent){
   }
   return red.clone()
 }
-function shorts(root,club,skinTone,feet){
+function shorts(root,club,skinTone,feet,hero){
   const outfit=uniform(club)
   outfit.attach(root,'Cintura')
   const legs=[-1,1].map(side=>{
@@ -193,7 +193,8 @@ function shorts(root,club,skinTone,feet){
     root.position.copy(hip);root.rotation.y=turn*.37
     for(const {leg,shin,boot,side} of legs){
       const step=steps?.[side<0?0:1]
-      const ankle=step?vec(step.x*1.58-hip.x,.121+step.lift-hip.y,1.46-step.z*1.58-hip.z).applyAxisAngle(up,-root.rotation.y):
+      const sign=hero?-1:1
+      const ankle=step?vec(sign*step.x*1.58-hip.x,.121+step.lift-hip.y,sign*(1.46-step.z*1.58)-hip.z).applyAxisAngle(up,-root.rotation.y):
         vec(side*.247,.121-hip.y,side*stance*.228)
       if(down)ankle.lerp(vec(side*.315,side<0?-.821:-.70,-.092).applyAxisAngle(up,-root.rotation.y),down)
       leg.position.set(side*.143,-.048,0)
@@ -231,7 +232,12 @@ export function boxer(scene,hero,rays){
     if(z>1.28&&Math.abs(x-.304)<.212&&Math.abs(y-8.19)<.175)
       lid.push([j,bell(y-8.19,.14)*bell(x-.304,.25)])
     if(y>6.81&&y<7.44&&z>.71)jawMotion.push([j,bell(y-7.22,.24)*bell(x,.52)])
-    if(z>.9&&y>3&&y<5.76&&x<1.38)ribcage.push([j,bell(y-4.57,1.12)])
+    if(z>.43&&y>2.75&&y<6.18&&x<1.57){
+      const mask=T.MathUtils.smoothstep(z,.43,.96)*T.MathUtils.smoothstep(y,2.75,3.32)*
+        (1-T.MathUtils.smoothstep(y,5.62,6.18))*(1-T.MathUtils.smoothstep(x,1.22,1.57))
+      const n=geo.attributes.normal
+      ribcage.push([j,mask*bell(y-4.57,1.12),mask,n.getX(j),n.getY(j),n.getZ(j)])
+    }
     if(z>1.08&&Math.abs(y-7.41)<.188&&x<.32)lips.push([j,bell(y-7.41,.084)*bell(x,.24)])
   }
   function pigment(id){
@@ -314,7 +320,7 @@ export function boxer(scene,hero,rays){
   }
   const paintDamage=damageSkin(bodyMat)
   const feet=[]
-  const hips=shorts(trunks,hero?0x102a50:0x751d20,skinTone,feet)
+  const hips=shorts(trunks,hero?0x102a50:0x751d20,skinTone,feet,hero)
   const gloves=[mitt(!hero),mitt(!hero)]
   for(const glove of gloves){
     glove.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})
@@ -349,7 +355,35 @@ export function boxer(scene,hero,rays){
     const [x,y,z]=ringWorld(p)
     return hero?vec(-x,y,-z):vec(x,y,z)
   }
-  let previous=-99
+  let previous=-99,dented=false
+  // Gaussian pad with a displaced rim. Differentiate its profile for
+  // the light response without recomputing the entire skinned mesh.
+  function compress(hit,age,pulse){
+    const n=geo.attributes.normal
+    const amount=hit&&age>=0&&age<15?hit.weight*T.MathUtils.smoothstep(age,-.3,1.9)*
+      Math.exp(-.158*Math.max(0,age-2))*Math.cos(.223*Math.max(0,age-3))*
+      (1-T.MathUtils.smoothstep(age,10,15)):0
+    const radius=.096+.0035*Math.min(age,10)
+    const yaw=hit?.bodyYaw||0
+    const cx=amount?clamp(1.58*(hit.offset[0]*Math.cos(yaw)-hit.offset[2]*Math.sin(yaw)),-.176,.176):0
+    const cy=amount?clamp(rest['l-shoulder'].y+1.48*hit.offset[1],.533,.853):0
+    for(const [i,k,mask,nx,ny,nz] of ribcage){
+      let z=resting[3*i+2]+pulse*k
+      if(amount){
+        const x=resting[3*i]-cx,y=resting[3*i+1]-cy
+        const u=(x*x+y*y)/(radius*radius)
+        const pad=mask*.042*amount*Math.exp(-u)
+        z-=pad*(1-.73*u)
+        const slope=2*pad*(1.73-.73*u)/(radius*radius)
+        const a=nx-slope*x*nz,b=ny-slope*y*nz
+        const inv=1/Math.max(.001,Math.hypot(a,b,nz))
+        n.setXYZ(i,a*inv,b*inv,nz*inv)
+      }else if(dented)n.setXYZ(i,nx,ny,nz)
+      pos.setZ(i,z)
+    }
+    if(dented||amount)n.needsUpdate=true
+    dented=!!amount
+  }
   function pose(p,f,phase=0,reduced=false){
     tissue.restore()
     root.visible=!!p
@@ -386,7 +420,8 @@ export function boxer(scene,hero,rays){
     const squint=close&&!hero&&!reduced?
       T.MathUtils.smoothstep(age,0,1.1)*(1-T.MathUtils.smoothstep(age,4.9,9)):0
     const blink=close?Math.max(squint,Math.sin(Math.PI*age/9)):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
-    const flinch=Math.max(blink,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
+    const gasp=hit?.weight&&age<23?Math.min(1,hit.weight)*Math.sin(Math.PI*age/23):0
+    const flinch=Math.max(blink,.58*gasp,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
     for(const [i,k] of lid){
       const side=resting[i*3]>0?1:0
       const narrow=swelling?Math.min(.57,.48*swelling[side]+.32*swelling[2+side]):0
@@ -402,11 +437,11 @@ export function boxer(scene,hero,rays){
     strands.brow.position.x=1.325*Math.sin(tilt)
     strands.brow.position.y+=1.325*(1-Math.cos(tilt))-.0024*squint
     strands.brow.position.z=.0049*squint
-    const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038*(hero||reduced?1:blink):0)
+    const strain=.0042*gasp+(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038*(hero||reduced?1:blink):0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
     const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
     for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
-    for(const [j,k] of ribcage)pos.setZ(j,resting[j*3+2]+pulse*k)
+    compress(!hero&&!reduced&&hit?.weight?hit:null,age,pulse)
     tissue.apply(reduced||hero?null:hit,age,swelling)
     pos.needsUpdate=true
     if(complexion)complexion(id,tired,1-who.hp/who.maxHp,f.frame)
@@ -432,7 +467,7 @@ export function boxer(scene,hero,rays){
     transform(1,pivot,hip,qRot(.03,yaw*.48,lean*.6))
     const mid=hip.clone().lerp(chest,.49)
     mid.add(vec(0,0,-.051).applyQuaternion(turn))
-    transform(2,rest['spine-2'],mid,qRot(.08,yaw*.74,lean))
+    transform(2,rest['spine-2'],mid,qRot(.08+.46*(p.fold||0),yaw*.74,lean))
     const restChest=rest['l-shoulder'].clone();restChest.x=0
     transform(3,restChest,chest,turn)
     const neck=rest.neck.clone().sub(restChest).applyQuaternion(turn).add(chest)
@@ -443,7 +478,7 @@ export function boxer(scene,hero,rays){
     // Land around the pelvis instead of rotating around the scene origin.
     const rise=f.state==='count'?T.MathUtils.smoothstep(f.rise,.65,1):0
     const down=fall*(1-rise)
-    hips(hip,yaw,hero?1:f.duel.lead,hero?null:p.steps,down,f.frame)
+    hips(hip,yaw,hero?1:f.duel.lead,hero?f.duel?.travel?.steps:p.steps,down,f.frame)
     root.rotation.x=-down*1.492
     root.rotation.z=down*.066*(hit?.side||1)
     const pivotWorld=hip.clone().applyQuaternion(root.quaternion)
@@ -499,6 +534,15 @@ export function boxer(scene,hero,rays){
       clav.x-=.012*side*reach
       clav.z+=.021*reach
       const elbow=hero&&f.ring&&arm&&!down?world(arm.elbow):joint(shoulder,fist,.447,vec(side*(.35+(arm?.flare||0)+down*.6),-1,.12-down*.77))
+      if(!hero&&arm?.brace&&!down){
+        // Bend toward the protecting forearm, preserving both limb lengths.
+        const axis=fist.clone().sub(shoulder).normalize()
+        const mid=shoulder.clone().lerp(fist,.5)
+        const radius=elbow.distanceTo(mid)
+        const bend=world(arm.elbow).sub(mid)
+        bend.addScaledVector(axis,-bend.dot(axis)).setLength(radius)
+        elbow.sub(mid).lerp(bend,.74*arm.brace).setLength(radius).add(mid)
+      }
       const d=fist.clone().sub(elbow).normalize()
       const wrist=fist.clone().addScaledVector(d,-.115)
       segment(k,rest[s+'clavicle'],rest[s+'shoulder'],clav,shoulder)

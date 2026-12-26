@@ -221,6 +221,8 @@ export class Stage {
     if(first){
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
       w.inGym=!!bag
+      const travel=!cut&&!bag&&this.state?.duel?.travel
+      w.arena.root.position.set(travel?.x||0,0,travel?.z||0)
       this.rays.begin(w,quality,!!(bag||!cut&&this.state?.duel))
       if(this.boutLights&&(!this.state?.duel||cut)){
         for(const [l,p,color,intensity] of this.boutLights){
@@ -435,7 +437,7 @@ export class Stage {
     this.lowerStand?.(w,bout,reduced)
     const strike=bout?.duel.last
     const facial=strike?.high&&!strike.blocked&&!!strike.offset
-    const elapsed=facial?bout.frame-strike.frame:Infinity
+    const elapsed=facial||strike?.weight?bout.frame-strike.frame:Infinity
     const phase=!reduced&&elapsed>=0&&elapsed<19?this.subframe||0:0
     const stance=this.fighters?.(w,bout||training,pov,phase,reduced)
     if(bout&&pov){
@@ -483,6 +485,15 @@ export class Stage {
       c.updateMatrixWorld()
       head.project(c)
       this.fx.lens.punch.set(.5+.5*head.x,.5+.5*head.y,accent,c.aspect)
+    }
+    if(strike?.weight&&!reduced&&elapsed<14&&bout.state==='fight'){
+      const age=elapsed+phase
+      const kick=strike.weight*T.MathUtils.smoothstep(age,0,2)*(1-T.MathUtils.smoothstep(age,2,14))
+      const k=kick*(this.prefs.cinematic?1:.22)*(ring?.player ? .44 : 1)
+      c.rotateX(-k*(pov?.032:.015))
+      c.rotateZ(k*strike.flank*.013)
+      c.fov*=1-.034*k
+      c.updateProjectionMatrix()
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false

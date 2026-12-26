@@ -92,7 +92,7 @@ varying vec3 vLight;
 mat2 turn(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 
 void main(){
-  vec4 bounds=projectionMatrix*viewMatrix*vec4(seat.xyz+vec3(0.,.45,0.),1.);
+  vec4 bounds=projectionMatrix*modelViewMatrix*vec4(seat.xyz+vec3(0.,.45,0.),1.);
   if(any(greaterThan(abs(bounds.xy),vec2(bounds.w)+1.28*vec2(projectionMatrix[0][0],projectionMatrix[1][1])))){
     gl_Position=vec4(2.,2.,2.,1.);
     return;
@@ -202,7 +202,7 @@ void main(){
   float section=.51+.34*cos(2.3*seat.x+.86*seat.y)+.145*sin(5.4*seat.x-seat.y);
   float pool=(.435+section)*(.59+.67*fract(phase*.94));
   vLight=vec3(pool,response,smoothstep(-.13,.58,p.y));
-  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(world,1.);
 }`
 
 const fragment=`
@@ -313,6 +313,8 @@ export function ringside(scene){
     lower.visible=!!f&&!w.inGym&&w.arena.root.visible&&w.quality!==0
     upper.visible=lower.visible&&w.arenaId===0
     if(!lower.visible)return
+    lower.position.copy(w.arena.root.position)
+    upper.position.copy(w.arena.root.position)
     const a=f.duel.last,b=f.duel.homeHit
     const hit=!a||b?.frame>a.frame?b:a
     uniforms.clock.value=reduced?0:f.frame/60

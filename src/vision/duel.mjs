@@ -1,6 +1,8 @@
 // One deterministic fight clock for perception, balance and the visible guard.
 // All distances in the collision model are metres. +Z points away from Vega.
 import {FacialDamage} from './facial-damage.mjs'
+import {BodyExchange} from './body-exchange.mjs'
+import {RingTravel} from './ring-travel.mjs'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 const blend=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k)
 const curve=x=>clamp(x)**2*(3-2*clamp(x))
@@ -17,6 +19,7 @@ export class Duel{
     // Saved matches predate this observer. Preserve their original decisions.
     this.awayDamage=new FacialDamage()
     this.homeDamage=new FacialDamage()
+    this.bodyPlay=f.opts.cuerpo===1&&f.opts.mode!=='tutorial'
     this.corners=f.opts.esquina===1
     this.style=(f.opts.rival*7+1)%3
     this.id=f.opts.rival
@@ -29,6 +32,7 @@ export class Duel{
   }
   receiveHome(hit,head){
     this.homeHit=hit
+    this.travel?.press(hit,true)
     if(!hit.high||hit.blocked)return
     const [x,y,z]=head||[0,1.68,0]
     // The near fighter faces the opposite way in the ring.
@@ -36,6 +40,8 @@ export class Duel{
     this.homeDamage.add({...hit,offset})
   }
   reset(f){
+    this.travel=this.bodyPlay?new RingTravel():null
+    this.exchange=this.bodyPlay?new BodyExchange():null
     this.next=f.frame+22;this.targetX=this.targetZ=this.evade=0
     this.vision=[];this.read=null;this.lastRead=-1;this.committedUntil=0
     this.sequence=0;this.prefer=0;this.rememberUntil=0;this.patternSide=0
@@ -91,6 +97,10 @@ export class Duel{
         const inside=this.read.forward>.043
         const hook=m.id===2||m.id===5
         if(inside&&hook)w*=1.48
+        if(this.travel?.ropes){
+          if(chain.length>1)w*=.42
+          if(inside?hook:m.id===0||m.id===3)w*=1.84
+        }
         if(!inside&&!hook&&chain.length===1)w*=1.29
         if(this.prefer===m.side&&this.rememberUntil>f.frame)w*=1.73
         if(m.side===this.read.exposed&&this.read.exposed)w*=1.38
@@ -134,6 +144,7 @@ export class Duel{
     this.bias*=.9984;this.pattern*=.998;this.pressure*=.986
     while(this.observed.length&&this.observed[0].at<=f.frame){
       const read=this.observed.shift()
+      this.exchange?.observe(read)
       if(read.level)this.bias=.61*this.bias+.39*read.level
       if(this.corners){
         const continuing=read.side===this.patternSide&&f.frame<this.rememberUntil
@@ -146,6 +157,8 @@ export class Duel{
       this.next=Math.min(f.frame,this.next)
       if(read.blocked&&e.action==='idle'&&e.stamina>35)e.duration=Math.min(e.duration,e.t+11)
     }
+    this.exchange?.tick(this,f)
+    this.travel?.tick(this,f)
     if(!this.adaptive)this.evade=this.targetX=this.targetZ=0
     else if(f.frame>=this.next&&free&&!f.open){
       const seen=f.ring?.player
@@ -180,6 +193,7 @@ export class Duel{
           this.targetZ=clamp(this.read.forward*.44-.043,-.068,.027)
         }
       }
+      this.exchange?.steer(this,f)
     }
     if(f.frame>=this.escapeUntil)this.evade=0
     const closing=e.action==='wind'||e.action==='hit'
@@ -233,7 +247,8 @@ export class Duel{
     const dir=hit?.direction||[type===512?-side*.77:-side*.16,type===1024?.81:high?.08:-.11,type?.63:.98]
     const center=(high?this.pose?.head:this.pose?.chest)||[0,high?1.68:1.47,.83]
     const point=hit?.point||(blocked&&this.pose?plus(this.pose.arms[side<0?0:1].fist,0,0,-.082):
-      plus(center,side*(type===512?.095:.051),high?(type===1024?-.096:-.058):-.119,-.09))
+      plus(center,side*(type===512?.095:.051),high?(type===1024?-.096:-.058):-.119,
+        !high&&this.exchange?-.143:-.09))
     const dx=clamp((point[0]-center[0])/.112,-1,1)
     const square=hit?.normal?clamp(-dot(dir,hit.normal)):.94
     const speed=hit?.speed||(p.special?6.9:p.strong?5.3:3.75)
@@ -260,6 +275,17 @@ export class Duel{
       push('yaw',15.8*yaw);push('roll',-4.9*dir[0]-2.2*yaw)
       push('pitch',-6.4*dir[2]-11*dir[1])
       push('ribs',2.3*yaw)
+    }else if(this.exchange&&!blocked){
+      // Contact pulls one shoulder inward first. The head lags behind the
+      // chest, while an oblique punch turns the spine over the planted hip.
+      const flank=Math.abs(dx)>.17?Math.sign(dx):side
+      const drive=.42+.58*square
+      push('fold',(4.45+past*1.19)*drive)
+      push('ribs',(3.1*yaw+1.86*dx)*drive)
+      push('headY',-1.02*drive);push('headX',-.63*dx)
+      push('pitch',3.29*drive);push('roll',-1.63*flank*drive)
+      push('back',.42*dir[2]*drive)
+      f.enemy.stamina=Math.max(0,f.enemy.stamina-(8+5*force)*k*drive)
     }else{
       push('fold',4.15);push('ribs',4.1*yaw)
       push('headY',-1.4);push('headX',-.92*dx);push('pitch',2.46)
@@ -290,6 +316,9 @@ export class Duel{
     const attitude=facing?[facing[0],facing[1]-.22*this.pose.yaw-.71*center[0],facing[2]]:null
     this.last={frame:f.frame,point,side,force,high,blocked,square,impulse,attitude,
       offset,direction:dir.slice(),normal:hit?.normal?.slice(),technique:type,cinema}
+    if(this.exchange&&!high&&!blocked)this.last.bodyYaw=this.pose?.yaw||0
+    this.exchange?.absorb(this,f,this.last)
+    this.travel?.press(this.last)
     this.awayDamage.add(this.last)
     return this.last
   }
@@ -303,26 +332,36 @@ export class Duel{
     const weight=.012*Math.sin(t*4.1+this.id)*(.6+fatigue)
     const x=this.stepX.x+r.root.x,z=.832+this.stepZ.x+r.back.x
     this.footwork(x,z+.052)
-    const yaw=-.32*this.lead-e.side*(throwPhase*.63-load*.26)+r.ribs.x+.06*Math.sin(t*3.4)
+    const brace=this.exchange?.pose(f.frame)
+    const tuck=brace?.tuck||0,bend=tuck*(brace?.side||0)
+    const yaw=(brace?.turn||0)-.32*this.lead-e.side*(throwPhase*.63-load*.26)+r.ribs.x+.06*Math.sin(t*3.4)
     const crouch=.023*load+.034*fatigue+.053*throwPhase*(!e.high)+Math.max(0,r.fold.x)*.26
-    const y=1.47+weight-crouch
-    const chest=[x+this.slip.x*.52-e.side*.038*throwPhase,y,z-.084*throwPhase-.045*r.fold.x]
+    const y=1.47+weight-crouch-.043*tuck
+    const chest=[x+this.slip.x*.52-e.side*.038*throwPhase+.035*bend,y,z-.084*throwPhase-.045*r.fold.x-.024*tuck]
     const head=plus(chest,this.slip.x*.65+r.headX.x+.013*Math.sin(t*3.6)-e.side*.044*throwPhase,
-      .204+r.headY.x-.013*load,-.046+r.headZ.x-.019*throwPhase-.075*r.fold.x)
+      .204+r.headY.x-.013*load-.018*tuck,-.046+r.headZ.x-.019*throwPhase-.075*r.fold.x-.018*tuck)
     const arms=[-1,1].map((side,i)=>{
       const active=side===e.side&&(wind||feint)
       const low=!e.high&&!active
       const guard=f.frame<this.guardUntil
       const reach=side===this.lead?.042:0
       const recoil=r[i?'right':'left'].x
-      const ideal=plus(chest,side*((open?.21:guard?.085:.115)+(active?.07*load:0)),
+      let ideal=plus(chest,side*((open?.21:guard?.085:.115)+(active?.07*load:0)),
         (low?(side===this.lead?-.076:-.035):.136)+(active?.026*load:0)-(open?.116:0)+.009*Math.cos(t*4+side)-recoil*.52,
         -.171-reach+(active?.107*load:0)+recoil+side*.07*yaw)
+      let elbow=plus(chest,side*(.207+.047*load*active),-.151-.056*low,-.067)
+      if(brace&&!brace.releasing){
+        const near=side===brace.side
+        const drop=near?.248*tuck:.134*brace.sag
+        ideal=plus(chest,side*(.096+(near?.044:.078)*tuck),.145-drop,
+          -.196+.047*tuck*(near?1:.45)+side*.048*yaw)
+        elbow=plus(chest,side*(.194-(near?.052:.015)*tuck),-.153-drop*.56,-.09-.02*tuck)
+      }
       const fist=prev?blend(prev.arms[i].fist,ideal,.38):ideal
       const compression=clamp(recoil*13)
-      return {fist,compression,elbow:plus(chest,side*(.207+.047*load*active),-.151-.056*low,-.067)}
+      return {fist,compression,elbow,brace:brace&&side===brace.side?tuck:0}
     })
-    return this.pose={head,chest,steps:this.steps,hip:[x,1+weight-crouch*.56,z+.052],arms,yaw,
-      face:[r.pitch.x,r.yaw.x,r.roll.x],fold:r.fold.x}
+    return this.pose={head,chest,steps:this.steps,hip:[x-.014*bend,1+weight-crouch*.56-.017*tuck,z+.052],arms,yaw,
+      face:[r.pitch.x+.074*tuck,r.yaw.x,r.roll.x-.055*bend],fold:r.fold.x+.096*tuck}
   }
 }
