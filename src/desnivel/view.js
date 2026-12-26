@@ -13,7 +13,7 @@ export function makeView(canvas,profile=shutter){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.035,460)
   const footprint={back:{value:V()},front:{value:V()},tram:{value:V()},strength:{value:0},
     pelvis:{value:V()},chest:{value:V()},slide:{value:0}}
-  const {draw:drawCity,shadow}=city(scene,footprint),bike=makeBike(scene,footprint)
+  const {draw:drawCity,shadow}=city(scene,footprint,engine),bike=makeBike(scene,footprint)
   const lens=optics(engine,cam,profile,shadow)
   lightProbe(scene)
   let low=false,primed=false,stable=false
@@ -126,13 +126,13 @@ export function makeView(canvas,profile=shutter){
       project(r,mode,-.0005*profile.ms,lens.open)
       project(r,mode,.0005*profile.ms,lens.close)
     }
-    drawCity(r,cam,low)
+    drawCity(r,cam,low,stable)
     if(!primed){
       // La primera llamada real de dibujo también prepara el programa del
       // controlador para el destino HDR. compile() solo no evita ese costo.
       const samples=new Map()
       scene.traverse(node=>{
-        if(!node.isMesh)return
+        if(!node.isMesh||node.isInstancedMesh)return
         const prev=samples.get(node.material)
         if(!prev||node.geometry.attributes.position.count<prev.geometry.attributes.position.count)
           samples.set(node.material,node)

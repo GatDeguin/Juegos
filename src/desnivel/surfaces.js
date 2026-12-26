@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {bridges,bridgeStart,bridgeHeight} from './quay.js'
+import {relief} from './relief.js'
+import {plankFinish} from './berm.js'
 import {bouncedLight} from './lighting.js'
 
 // Ruido periódico con octavas separadas para óxido, suciedad y poros.
@@ -98,6 +99,7 @@ const variants={
     roughnessFactor=clamp(roughnessFactor-.31*wet-.14*grain,.23,.92);
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
+  berm:plankFinish,
   tiles:`
     float oxide=.56*n.r+.26*n.g+.18*detail;
     float runoff=texture2D(grit,vMapUv*vec2(1.7,.12)).g;
@@ -171,13 +173,15 @@ const shade=`
 `
 export function surfaces(mats,footprint,lamps){
   for(const [key,shader] of Object.entries(variants)){
-    const old=mats[key],map=old.map
+    const map=key==='berm'?mats.wood.map:mats[key].map
     if(map)map.anisotropy=8
     const m=new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,
       envMapIntensity:key==='road'?.44:key==='plain'?.48:.21})
-    if(key!=='plain'&&key!=='wall'&&key!=='tiles'){
-      m.bumpMap=map
-      m.bumpScale={road:.025,wood:.009,stone:.032}[key]
+    if(['road','wood','stone'].includes(key))relief(m,map,key)
+    if(key==='berm'){
+      m.normalMap=mats.wood.normalMap
+      m.roughnessMap=mats.wood.roughnessMap
+      m.normalScale.set(.68,.68)
     }
     m.customProgramCacheKey=()=>'praga-'+key
     m.onBeforeCompile=s=>{
@@ -187,7 +191,7 @@ export function surfaces(mats,footprint,lamps){
         s.fragmentShader='uniform sampler2D valley;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
           'outgoingLight+=beyond*glass*(.22+.43*fresnel)*vec3(.68,.9,1.);\n#include <opaque_fragment>')
       }
-      if(key==='road'||key==='wood'){
+      if(key==='road'||key==='wood'||key==='berm'){
         Object.assign(s.uniforms,{axleA:footprint.back,axleB:footprint.front,tram:footprint.tram,grounding:footprint.strength,
           pelvis:footprint.pelvis,chest:footprint.chest,slideShade:footprint.slide})
         // El alfa del buffer HDR identifica el pavimento y la cantidad de agua.
@@ -199,7 +203,7 @@ export function surfaces(mats,footprint,lamps){
           gl_FragColor.a=1.+.54*wet*underBike;
         `)
       }
-      if(['road','stone','wood','wall','plain'].includes(key)){
+      if(['road','stone','wood','berm','wall','plain'].includes(key)){
         s.uniforms.lamps={value:lamps}
         s.fragmentShader=bouncedLight+s.fragmentShader.replace('#include <lights_fragment_end>',`
           #include <lights_fragment_end>
@@ -216,35 +220,11 @@ export function surfaces(mats,footprint,lamps){
         float detail=texture2D(grit,projection*.245).g;
         float grey=dot(diffuseColor.rgb,vec3(.23,.65,.12));
         ${shader}
+        #ifdef USE_ROUGHNESSMAP
+          roughnessFactor=clamp(roughnessFactor*(.59+.53*texelRoughness.g),.085,.985);
+        #endif
       `)
     }
     mats[key]=m
-  }
-  // Reflejos rotos de la orilla en el Moldava. La ondulación se desplaza
-  // con el reloj de carrera, igual al reproducir y al pausar.
-  const water=mats.water
-  mats.water=new T.MeshStandardMaterial({map:water.map,color:0x5c8491,vertexColors:true,
-    roughness:.205,metalness:.43,envMapIntensity:.76,bumpMap:water.map,bumpScale:.135,side:T.DoubleSide})
-  // Intersect the perturbed reflection ray with each bridge plane. This
-  // keeps the arches anchored without a second full city draw on mobile.
-  mats.water.onBeforeCompile=s=>{
-    s.vertexShader='varying vec3 riverPos;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\nriverPos=position;')
-    s.fragmentShader='varying vec3 riverPos;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
-      vec3 reflected=reflect(normalize(riverPos-cameraPosition),vec3(0.,1.,0.));
-      float ripple=texture2D(map,vMapUv).r-.14;
-      reflected.y+=ripple*.17;
-      float shine=pow(max(0.,dot(normalize(reflected),normalize(vec3(.79,.24,-1.)))),90.);
-      outgoingLight+=vec3(1.,.66,.35)*shine*(.19+2.7*max(0.,ripple));
-      for(int i=0;i<3;i++){
-        float d=(-vec3(${bridges.map(x=>x.toFixed(1)).join(',')})[i]-riverPos.z)/min(-.001,reflected.z);
-        vec3 p=riverPos+reflected*d;
-        float span=abs(mod(p.x-vec3(${bridges.map(s=>bridgeStart(s).toFixed(3)).join(',')})[i],13.)-6.5)/5.36;
-        float ceiling=vec3(${bridges.map(s=>bridgeHeight(s).toFixed(2)).join(',')})[i];
-        float top=1.37+(ceiling-1.37)*sqrt(max(.0,1.-span*span))-.54;
-        if(d>0.&&d<94.&&p.y<ceiling+2.3&&(span>1.||p.y>top))outgoingLight*=.52;
-      }
-      #include <opaque_fragment>
-    `)
   }
 }

@@ -107,7 +107,7 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 
 ## Desnivel
 
-[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=mirador) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-mirador/Desnivel-Offline.html)
+[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=audio-praga) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-audio-praga/Desnivel-Offline.html)
 
 Desde el mirador bajás entre tilos, cúpulas, balcones con geranios y tejados hasta el Moldava. Para ver el salto sobre el tranvía, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Escenas y pruebas de esta versión](informes/desnivel/Mirador.md) · [Comparación anterior de iluminación](https://gatdeguin.github.io/Juegos/desnivel/praga.html).
 
@@ -121,7 +121,9 @@ Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam
 
 El recorrido tiene 1,28 km y 162 m de desnivel en tres sectores. Al llegar, podés comparar tus parciales con tu mejor marca local y volver a ver tu salto más largo desde tres ángulos. Elegí **Practicar salto** en el mapa para repetir los 96 m del tranvía sin afectar tu récord. El cartel cuenta los metros que faltan hasta el aviso de salto.
 
-En **Ver repetición**, podés pausar y **Guardar foto** o elegir **Crear clip** para descargar ocho segundos con POV, tercera persona y una toma lateral en cámara lenta. El video se guarda en MP4 o WebM si el navegador admite la grabación del lienzo. Se exporta solo el juego, sin sonido, indicadores ni imágenes de la webcam. Para cancelar, tocá **Cancelar** o apretá Esc. El juego procesa la pose en tu equipo y apaga la webcam al terminar o volver al menú.
+Activá **Sonido** en el menú, la pausa o la repetición. También podés pulsar **M** durante la carrera. La bici suena distinto en adoquines, escaleras y madera. En el salto se oyen la rueda libre y el viento. Probá cambiar de cámara con **C** para escuchar la diferencia desde el casco.
+
+En **Ver repetición**, podés pausar y **Guardar foto** o elegir **Crear clip** para descargar ocho segundos con POV, tercera persona y una toma lateral en cámara lenta. El video se guarda en MP4 o WebM en navegadores compatibles. Si activaste el sonido, el clip incluye la mezcla del juego. El micrófono, los indicadores y la imagen de la webcam quedan fuera de la grabación. Para cancelar, tocá **Cancelar** o apretá Esc. El juego procesa la pose en tu equipo y apaga la webcam al terminar o volver al menú.
 
 [Ver las mejoras de práctica, control y repetición](informes/desnivel/RSI3.md).
 

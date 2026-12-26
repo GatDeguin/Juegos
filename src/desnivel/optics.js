@@ -54,7 +54,8 @@ vec3 eye(vec2 uv){
 `
 const streetShader=cameraGLSL+reflections+`
 vec3 closeEdge(vec3 a,vec3 b){return abs(a.z)<abs(b.z)?a:-b;}
-float contact(vec3 p,out vec3 n){
+float contact(vec3 p,out vec3 n,out vec3 indirect){
+  indirect=vec3(0.);
   n=vec3(0.,0.,1.);
   if(p.z < -54.)return 1.;
   vec3 dx=closeEdge(eye(v+vec2(px.x,0.))-p,eye(v-vec2(px.x,0.))-p);
@@ -66,10 +67,14 @@ float contact(vec3 p,out vec3 n){
   vec2 axis=vec2(.9239,.3827);
   for(int i=0;i<12;i++){
     float r=(float(i)+1.)/12.;
-    vec3 delta=eye(v+axis*stepUV*(.08+.92*r*r))-p;
+    vec2 uv=v+axis*stepUV*(.08+.92*r*r);
+    vec3 delta=eye(uv)-p;
     float dist=length(delta);
     float cosA=(dot(delta,n)-.001*span)/max(dist,.00001);
-    occ+=max(0.,cosA-.095)*(1.-smoothstep(.18,1.1,dist/span));
+    float weight=max(0.,cosA-.095)*(1.-smoothstep(.18,1.1,dist/span));
+    occ+=weight;
+    // Primer rebote difuso local. El entorno HDR aporta la luz fuera de campo.
+    if(weight>.01)indirect+=weight*min(texture2D(beauty,uv).rgb,vec3(1.65));
     axis=mat2(-.73737,.67549,-.67549,-.73737)*axis;
   }
   return mix(1.,max(.39,1.-occ*.21),1.-smoothstep(23.,54.,-p.z));
@@ -77,10 +82,11 @@ float contact(vec3 p,out vec3 n){
 void main(){
   vec3 p=eye(v);
   vec4 source=texture2D(beauty,v);
-  vec3 n;
-  float ao=contact(p,n);
+  vec3 n,indirect;
+  float ao=contact(p,n,indirect);
   vec3 rgb=reflectedStreet(source.rgb,p,n,source.a);
-  gl_FragColor=vec4(rgb*ao,min(source.a,1.));
+  vec3 bounce=indirect*sqrt(max(source.rgb,vec3(0.)))*.058*(1.-smoothstep(23.,54.,-p.z));
+  gl_FragColor=vec4(rgb*ao+bounce,min(source.a,1.));
 }
 `
 const fragmentShader=cameraGLSL+aerialPerspective+`
@@ -159,13 +165,11 @@ void main(){
   float y=luma(c);
   c*=mix(vec3(.86,.98,1.104),vec3(1.024,1.003,.972),smoothstep(.025,.42,y));
   c*=1.066-.81*dot(v-.5,v-.5);
-  c*=mix(.51,1.13,smoothstep(.012,.42,y));
+  c*=mix(1.02,.955,smoothstep(.02,.53,y));
   c*=1.+(ev-1.)*smoothstep(.004,.05,y)*(1.-smoothstep(.42,1.15,y));
-  // Curva con hombro suave. Conservar textura en yesos claros y metal.
-  vec3 excess=max(c-.43,0.);
-  c=min(c,vec3(.43))+.57*excess/(excess+.57);
-  c=mix(vec3(luma(c)),c,1.04);
-  gl_FragColor=vec4(max(c,0.)+vec3(.0008,.0013,.002),1.);
+  // La única conversión ACES se hace sobre el HDR compuesto, antes de sRGB.
+  gl_FragColor=vec4(max(c,0.)+vec3(.003,.004,.006),1.);
+  #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <dithering_fragment>
 }
@@ -199,6 +203,8 @@ export function optics(engine,cam,profile,shadow){
   return {
     open:u.firstRay.value,close:u.lastRay.value,
     resize(w,h,low){
+      engine.toneMapping=low||!hdr?T.NoToneMapping:T.ACESFilmicToneMapping
+      engine.toneMappingExposure=.94
       if(low||!hdr){
         target?.dispose();target=null;glow.release()
         lit.dispose();haze.release()

@@ -265,6 +265,9 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
  #touch button{min-height:142px;min-width:124px;font-size:43px}
  .timeline{left:30px;right:30px}.timeline input{min-width:0}
  .replayHead{left:33px}
+ [data-page=replay] .corner{top:125px}
+ [data-page=replay] .corner button{font-size:30px;padding:14px 18px}
+ [data-page=replay] .export{top:223px}
  .export{top:172px;right:39px;flex-wrap:wrap;max-width:880px}
  .export button{padding:20px;font-size:36px}
  #saving:not(:empty){font-size:33px}

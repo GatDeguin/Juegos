@@ -3,18 +3,19 @@ import {createRace,step,sector,zones,end,drill,guidance,clamp,mix,cue} from './r
 import {makeView} from './view.js'
 import {fallSpeed} from './fall.mjs'
 import {RideAudio} from './audio.js'
+import {samples} from './samples.js'
 import {Webcam} from './camera.js'
-import {format,photo,recordCanvas} from './export.js'
+import {format,photo,recordCanvas,clipSeconds} from './export.js'
 
 const $=selector=>document.querySelector(selector)
 const main=$('main'),canvas=$('#world'),preview=document.createElement('canvas')
-const sound=new RideAudio(),keys=new Set(),touch=new Map()
+const sound=new RideAudio(samples),keys=new Set(),touch=new Map()
 const get=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('desnivel.'+name))??fallback}catch{return fallback}}
 const save=(k,v)=>{try{localStorage.setItem('desnivel.'+k,JSON.stringify(v))}catch{}}
 let record=get('praga',null),quality=get('quality','high'),volume=get('audio',false)
 let mode=get('view','pov'),web=false,visible=true,view,camera,page='home',r=createRace()
 let countdown=0,last=0,accum=0,jump=false,failed=false,resuming=false,lostAt=0
-let log=[],replay,old,isRecord,readout,learning,practice=false
+let log=[],events=[],replay,old,isRecord,readout,learning,practice=false
 let capture=null
 let seated=get('seated',false)===true
 let stable=get('stable',false)===true,technique='',clean=0
@@ -107,7 +108,7 @@ function draw(name,message=''){
   if(page==='ride'){
     readout={ticks:[...document.querySelectorAll('.ticks i')],bar:$('#progress'),count:$('.count'),prompt:$('#prompt'),delta:$('#delta'),air:$('#air')}
   }
-  if(page!=='ride')sound.drive(null)
+  if(page!=='ride')sound.silence()
   labels();resize()
 }
 function stopCam(){
@@ -115,7 +116,7 @@ function stopCam(){
 }
 function home(){
   cup=null
-  stopCam();resuming=false;web=false;practice=false;log=[];draw('home')
+  stopCam();resuming=false;web=false;practice=false;log=[];events=[];draw('home')
 }
 function activate(){
   stopCam();web=true;draw('cal')
@@ -131,9 +132,10 @@ function manual(){
 }
 function begin(resume){
   if(web&&!camera?.pose.neutral){activate();return}
+  sound.silence()
   if(!resume){
     clean=0;technique=''
-    r=createRace(practice);log=[];old=practice||cup?null:record;isRecord=false;log.push(copyState())
+    r=createRace(practice);log=[];events=[];old=practice||cup?null:record;isRecord=false;log.push(copyState())
   }
   resuming=false;countdown=resume?1.5:3;lostAt=0;accum=0
   draw('ride')
@@ -164,6 +166,7 @@ function finish(){
     record={time:r.t,splits:[...r.splits]};save('praga',record)
   }
   draw('result')
+  if(volume)sound.cue('finish',r)
 }
 function startReplay(accident=false){
   const lastFall=r.falls?log.findLast(frame=>frame.fall)?.fall:null
@@ -180,6 +183,7 @@ function startReplay(accident=false){
   $('#scrub').oninput=e=>{replay.at=mix(from,to,+e.target.value/1000);replay.playing=false;playback(0)}
 }
 function restoreReplay(message){
+  sound.silence()
   Object.assign(replay,capture.saved)
   capture=null
   for(const el of main.querySelectorAll('button,input'))el.disabled=false
@@ -194,9 +198,10 @@ function cancelClip(){
 }
 function createClip(){
   if(capture)return cancelClip()
+  sound.silence()
   const session={saved:{...replay},start:performance.now()}
   try{
-    session.stop=recordCanvas(canvas,msg=>{if(capture===session)restoreReplay(msg)})
+    session.stop=recordCanvas(canvas,msg=>{if(capture===session)restoreReplay(msg)},volume?sound:null)
   }catch{setText('#saving','No se pudo iniciar el video');return}
   capture=session
   for(const el of main.querySelectorAll('button:not(#clip),input'))el.disabled=true
@@ -205,11 +210,14 @@ function createClip(){
   playback(0)
 }
 function playback(elapsed){
+  const previous=replay.at
+  let speed=replay.rate
   if(capture){
     const t=(performance.now()-capture.start)/1000
-    if(t>=8){
+    if(t>=clipSeconds){
       if(!capture.ending){
         capture.ending=true
+        sound.silence()
         setText('#saving','Guardando…')
         capture.stop(true)
       }
@@ -221,6 +229,7 @@ function playback(elapsed){
     const next=replay.accident?(t<4?'pov':'chase'):t<1.73?'pov':t<4?'chase':'side'
     if(next!==replay.mode){replay.mode=next;labels()}
     const slow=Math.max(from,Math.min(to-2,center-1.7))
+    speed=replay.accident?(to-from)/4:t<4?Math.min(4,to-from)/4:Math.min(2,to-slow)/4
     replay.at=replay.accident?mix(from,to,(t%4)/4):t<4?mix(from,Math.min(from+4,to),t/4):mix(slow,Math.min(slow+2,to),(t-4)/4)
     setText('#saving','Grabando · '+Math.floor(t)+' / 8 s')
   }else if(replay.playing){
@@ -233,6 +242,15 @@ function playback(elapsed){
   const frame={...a,t:at}
   if(b.fall&&at>=b.fall.at)Object.assign(frame,b,{t:at})
   else if(!a.fall&&Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank','brake'])frame[key]=mix(a[key],b[key],k)
+  if(volume){
+    if(capture||replay.playing){
+      if(at<previous)sound.silence()
+      sound.drive(frame,replay.mode,speed)
+      // El reloj del video puede saltar varios pasos de física por cuadro.
+      // Reproducir cada contacto una sola vez y nunca al mover el cursor.
+      for(const event of events)if(event.r.t>previous&&event.r.t<=at)sound.cue(event.name,event.r,speed)
+    }else if(at!==previous||!elapsed)sound.silence()
+  }
   view.render(frame,replay.mode)
   setText('#position',timecode(at-from))
   setText('#toggle',replay.playing?'Ⅱ':'▶')
@@ -320,7 +338,7 @@ const actions={
  quality(){quality=quality==='high'?'low':'high';save('quality',quality);resize();labels()},
  sound(){
    volume=!volume;save('audio',volume);labels()
-   if(volume){sound.enable();sound.note(660,.25)}else sound.ctx?.suspend()
+   if(volume){sound.enable();sound.note(660,.25)}else sound.disable()
  },
  full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}},
  replay:()=>startReplay(),moment:()=>startReplay(!replay.accident),exit:()=>draw('result'),clip:createClip,
@@ -330,7 +348,7 @@ const actions={
    photo(canvas,msg=>{if(page==='replay'&&target===replay&&!capture)setText('#saving',msg)})
  },
  rate(){replay.rate=replay.rate===1?.5:1;setText('#rate',replay.rate===1?'1×':'0,5×')},
- toggle(){if(replay.at>=replay.to)replay.at=replay.from;replay.playing=!replay.playing}
+ toggle(){if(replay.at>=replay.to)replay.at=replay.from;replay.playing=!replay.playing;if(!replay.playing)sound.silence()}
 }
 for(const key of ['left','right','back'])actions[key]=()=>{
   learning={key,at:performance.now()+3000}
@@ -370,6 +388,7 @@ addEventListener('keydown',e=>{
     if(b)b.click()
   }
   if(e.repeat&&k!==' ')return
+  if(k==='m')actions.sound()
   if(k==='c'&&['map','ride','pause','replay'].includes(page))changeMode()
   if(page==='cal'&&camera?.pose.neutral&&['1','2','3'].includes(k))actions[['left','right','back'][+k-1]]()
   if(page==='ride'){
@@ -421,10 +440,14 @@ function hud(now=performance.now()){
   if(!air.hidden)air.textContent=r.flight.toFixed(1).replace('.',',')+' m'
   if(camera&&visible)setText('.verb',gesture(now))
 }
+function emit(name){
+  events.push({name,r:copyState()})
+  if(volume)sound.cue(name,r)
+}
 function update(u,elapsed){
   accum+=elapsed
   while(accum>=dt&&!r.done){
-    const prev=r.s
+    const prev=r.s,graze=r.graze
     const event=step(r,{...u,jump},dt)
     if(event==='land'&&r.flight>5){
       const drift=Math.abs(r.vx)/Math.max(1,r.v)
@@ -433,8 +456,9 @@ function update(u,elapsed){
       technique=aligned?'Recepción en línea':'Enderezá el manubrio antes de tocar el piso'
     }
     jump=false;accum-=dt
-    if(volume&&event)sound.cue(event,r)
-    if(volume&&prev<730&&r.s>=730)sound.cue('tram')
+    if(event&&event!=='finish')emit(event)
+    if(prev<730&&r.s>=730)emit('tram')
+    if(r.graze&&r.graze!==graze)emit('graze')
     if(log.length/30<=r.t+.000001)log.push(copyState())
     if(r.done){finish();return}
   }
@@ -462,16 +486,16 @@ function tick(now){
     jump=false
   }else update(u,elapsed)
   if(page!=='ride')return
-  if(volume)sound.drive(r.reset?null:r)
+  if(volume)sound.drive(countdown?null:r,mode)
   hud(now);view.render(r,mode)
 }
 addEventListener('resize',resize)
 addEventListener('blur',()=>{clearControls();pause()})
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){cancelClip();pause();camera?.pose.lose()}
+  if(document.hidden){cancelClip();pause();sound.silence();camera?.pose.lose()}
   else if(camera)camera.last=performance.now()
 })
-addEventListener('pagehide',()=>{cancelClip();stopCam();sound.drive(null)})
+addEventListener('pagehide',()=>{cancelClip();stopCam();sound.silence()})
 addEventListener('pageshow',e=>{if(e.persisted)home()})
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();failed=true;cancelClip();pause('Se perdió el contexto gráfico. Esperá a que vuelva.')})
 canvas.addEventListener('webglcontextrestored',()=>{failed=false;resize();setText('#pauseText','Gráficos recuperados.')})

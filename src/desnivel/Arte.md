@@ -52,6 +52,20 @@ Square perfectly repeating seamless PBR color map for old Prague historic cobble
 
 Seamless PBR albedo texture material of a vertical old historic Prague sandstone retaining wall, worn warm ochre grey beige stone masonry staggered horizontal blocks with eroded edges, aged dark seams, patches of chipped off tan plaster and subtle moss stains and small ivy tufts here and there, roughly 10 courses tall. Perfectly flat front orthographic square image, detailed full bleed photograph in diffuse daylight, no directional shadows. For 3D game texture mapping. Tileable seamless edges in both axes. No other objects, no borders.
 
+### Sonido de la bajada
+
+Los efectos originales de aire junto al casco, cubiertas sobre adoquines y aplausos de la llegada se generaron con Sound. Se recortaron, filtraron y fundieron los extremos para repetirlos en bucle. `aire.bin`, `cubiertas.bin` y `publico.bin` contienen MP3 a 32 kHz integrados en el HTML. `samples.js` los entrega a Web Audio al activar el sonido.
+
+`audio.js` sintetiza el mecanismo de rueda libre, las juntas de madera, los escalones, la campana, los frenos y los impactos. El reloj de carrera conserva los eventos para el video y la repetición. La grabación recibe la mezcla del juego a la salida del compresor.
+
+Estas pruebas verifican las superficies, los niveles y la grabación en Chrome desde la raíz del repositorio.
+
+```sh
+node tools/test-desnivel-audio.mjs
+node tools/desnivel-escucha.mjs qa/desnivel/audio/prueba
+node tools/test-desnivel-clip-audio.mjs
+```
+
 ### tree.webp
 
 Photorealistic isolated complete large mature leafy linden park tree cutout for a 3D game. Natural asymmetric wide rounded canopy of dense rich lime and deep olive green leaves, strong late afternoon golden highlights to right, branching grey brown trunk. Slight gaps between leaf clusters to see through. Entire single tree from base of trunk to crown centered in square image with transparent background. No ground or shadow.

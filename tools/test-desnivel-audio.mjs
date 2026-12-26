@@ -1,7 +1,12 @@
-import {RideAudio} from '../src/desnivel/audio.js'
+import {RideAudio,ridingSurface} from '../src/desnivel/audio.js'
 import assert from 'node:assert/strict'
 const audio=new RideAudio()
 assert.equal(audio.ctx,undefined)
+for(const [s,x,material] of [
+ [10,0,'wood'],[20,0,'stone'],[87,0,'wood'],[141,0,'steps'],[421,0,'steps'],
+ [740,-3,'stone'],[740,0,'wood'],[762,0,'wood'],[762,-3,'stone'],[774,0,'stone'],
+ [1100,0,'stone'],[1100,-3,'wood']
+])assert.equal(ridingSurface(s,x),material)
 const param=()=>({setTargetAtTime(value){this.value=value}})
 audio.ctx={currentTime:0}
 for(const layer of ['wind','road','rumble'])audio[layer]={gain:param(),hz:param()}

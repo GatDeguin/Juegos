@@ -6,6 +6,14 @@ import {kiln,facade,flashing} from './terracotta.mjs'
 import {linden,leaves,bark,hedge,ivy,breeze,streetTrees} from './park.js'
 import {skyline} from './skyline.js'
 import {ambience} from './ambiente.js'
+import {meadows} from './grass.js'
+import {skyVolume} from './sky.js'
+import {riverStrip,moldau} from './river.js'
+import {barriers} from './fracture.js'
+import {flags} from './cloth.js'
+import {fountain} from './fountain.js'
+import {timberBerm} from './berm.js'
+import {balustrade,quayStart} from './balustrade.js'
 import {balconyMesh} from './jardinera.js'
 import {arcade,bridges,viaduct} from './quay.js'
 import {center,half,heading,elevation,stairs,roof,bank,ramps,blocks,gates,lip,catchAt,split,clamp,mix} from './race.mjs'
@@ -168,6 +176,7 @@ function materials(footprint,lights){
     `)
   }
   surfaces(result,footprint,lights.lamps)
+  result.endGrain=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   result.tiles.normalMap=clay(normals,T.NoColorSpace)
   result.tiles.normalScale.set(.74,.74)
   result.blooms=new T.MeshLambertMaterial({map:paint(768,320,botanical),side:T.DoubleSide,alphaTest:.48,vertexColors:true})
@@ -177,10 +186,14 @@ function materials(footprint,lights){
   result.crown.onBeforeCompile=shader=>{
     // Luz transmitida por el reverso de la hoja. Evita siluetas negras al mirar hacia el sol.
     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float scatter=pow(max(0.,dot(normalize(vViewPosition),mat3(viewMatrix)*normalize(vec3(-.9,-.55,1.)))),3.);
+      vec3 toSun=mat3(viewMatrix)*normalize(vec3(29.,17.,-36.));
+      float scatter=pow(max(0.,dot(normalize(-vViewPosition),toSun)),3.);
+      float thickness=.32+.62*diffuseColor.a+.17*dot(diffuseColor.rgb,vec3(.24,.65,.11));
+      vec3 transmission=exp(-thickness*vec3(1.37,.94,3.51));
+      float back=max(0.,dot(-normal,toSun));
       float edgeLight=smoothstep(.13,.44,length(vMapUv-.5));
       outgoingLight*=.84+.27*edgeLight;
-      outgoingLight+=diffuseColor.rgb*(vec3(.2,.255,.151)+scatter*vec3(1.09,.82,.24)*(.68+.56*edgeLight));
+      outgoingLight+=diffuseColor.rgb*(vec3(.20,.255,.151)+transmission*(.24+back)*(.56+3.6*scatter)*vec3(1.57,1.,.49));
       #include <opaque_fragment>
     `)
   }
@@ -425,9 +438,9 @@ function marker(g,s,x,direction,w=1.45,h=1.02,post=0){
     g.box(X,y+h*.5,z,w+.064,h+.064,.38,ivory)
   }
   g.box(X,y+h/2,z,w,h,.46,ink)
-  g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
+  if(post)g.quad('arrow',[X-w/2,y,z+.24],[X+w/2,y,z+.24],[X+w/2,y+h,z+.24],[X-w/2,y+h,z+.24],0xffffff,direction>0?[0,0,1,1]:[1,0,0,1])
 }
-function segment(g,s){
+function segment(g,s,ironwork){
   const n=s+1,m=s+.5,L=center(s),R=center(n),a=half(s),b=half(n),y=elevation(s),Y=elevation(n)
   const open=m>=lip&&m<catchAt
   const kick=ramps.find(d=>m>d-5&&m<d)
@@ -473,7 +486,7 @@ function segment(g,s){
     const ramp=1.68,now=(772-s)*.069,next=(772-n)*.069
     lane(-a,now-ramp,-b,next-ramp,'road');lane(now-ramp,now+ramp,next-ramp,next+ramp,'wood');lane(now+ramp,a,next+ramp,b,'road')
     for(const side of [-1,1])rail(g,L+now+ramp*side,R+next+ramp*side,y+.015,Y+.015,-s,-n,.166,lime)
-  }else if(s>=1050&&s<1158){lane(-a,-1,-b,-1,'wood');lane(-1,a,-1,b,'road')}
+  }else if(s>=1050&&s<1158){timberBerm(g,s);lane(-1,a,-1,b,'road')}
   else lane(-a,a,-b,b,mat)
   if(kick&&n===kick)g.quad('wood',[R-b,Y,-n],[R+b,Y,-n],[R+b,Y+.95,-n],[R-b,Y+.95,-n])
   if(!open&&[...ramps,lip].some(d=>s===d-2||s===d-4)){
@@ -530,6 +543,9 @@ function segment(g,s){
           g.box(u-sign*.33+.125*a,A+2.66,-s+.136,.043,.46,.039,ink)
         }
       }
+    }else if(s>=quayStart){
+      ironwork.add(s,x,X,A,B)
+      if(s%2===0)g.box(x,A+.24,-s,.154,.14,.154,0x252d2d)
     }else if(!roof(s)&&s>=14||s<14||open&&sign<0){
       for(const h of [.31,1.02])rail(g,x,X,A+h,B+h,-s,-n,.063,iron)
       rail(g,x,X,A+1.078,B+1.078,-s,-n,.038,0x977150)
@@ -560,8 +576,7 @@ function segment(g,s){
     if(s%8===4)arch(g,s)
   }
   if(s>=885){
-    g.quad('water',[L+a, -1.9,-s],[200,-1.9,-s],[200,-1.9,-n],[R+b,-1.9,-n],0xffffff,[0,s/14,11,n/14])
-    g.quad('stone',[L+a+.5,y,-s],[R+b+.5,Y,-n],[R+b+.5,-2,-n],[L+a+.5,-2,-s],0xffffff,[s/5,1,n/5,0])
+    g.quad('stone',[L+a+.5,y,-s],[R+b+.5,Y,-n],[R+b+.5,-2.35,-n],[L+a+.5,-2.35,-s],0xffffff,[s/5,1,n/5,0])
   }
 }
 function neighborhood(g,s){
@@ -625,16 +640,9 @@ function finalStraight(g,s){
     if(s%24)continue
     const pole=edge+sign*.59
     g.box(pole,y+2.45,z,.068,4.9,.068,ink)
-    const flag=(u,v)=>[pole+sign*u,y+v,z+.14*Math.sin(4*u)]
-    for(let i=0;i<6;i++){
-      const u=i*.19,v=u+.19
-      const cut=t=>[1.7+.48*t,3.44-.42*t,3.78-.42*t,4.94-.39*t*t]
-      const a=cut(u),b=cut(v)
-      for(let j=0;j<3;j++)g.quad('plain',flag(u,a[j]),flag(v,b[j]),flag(v,b[j+1]),flag(u,a[j+1]),j===1||i===0||i===5?ink:lime)
-    }
   }
 }
-function details(g,s){
+function oppositeBank(g,s){
   if(bridges.includes(s))viaduct(g,s)
   if(s>=888&&s%12===0){
     const old=seed
@@ -644,14 +652,11 @@ function details(g,s){
     if(s%96===0)tower(g,width+6,-1,-s,23)
     seed=old
   }
+}
+function details(g,s){
   if(s===6)for(const side of [-1,1]){
     const x=side*(half(s)+.22),y=elevation(s)
     g.box(x,y+2,-s,.068,4.42,.068,iron)
-    const at=(t,u)=>[x+side*(.08+u*.67-.15*t*t),y+1.37+2.95*t-u*.36*t**4,-s+.095*Math.sin(4*t+u)]
-    for(let i=0;i<14;i++){
-      const a=i/14,b=(i+1)/14
-      g.quad('plain',at(a,0),at(a,1),at(b,1),at(b,0),i>1&&i<12&&i%2===0?lime:ink)
-    }
   }
   if([7,41,128,163,188,240,287,304,347,482,546,717,789,824,1102,1188,1221,1251].includes(s))linden(g,s,-1)
   if([19,84,153,198,248,277,322,359,508,693,797,852].includes(s))linden(g,s,1)
@@ -716,14 +721,8 @@ function details(g,s){
       for(let i=0;i<32;i++){
         for(let j=1;j<profile.length;j++){
           const a=profile[j-1],b=profile[j],water=j===8||j===15
-          g.quad(water?'plain':'stone',point(i,...a),point(i,...b),point(i+1,...b),point(i+1,...a),
+          g.quad(water?'basin':'stone',point(i,...a),point(i,...b),point(i+1,...b),point(i+1,...a),
             water?0x60adb8:i%4?ivory:0xdcc2a3,[i/8,0,(i+1)/8,.18])
-        }
-        if(i%4)continue
-        const jet=(a,t)=>point(a,.08+t*.98,h+1.75*t-(h+1.26)*t*t)
-        for(let k=0;k<10;k++){
-          const a=k/10,b=a+.1
-          g.quad('plain',jet(i-.14,a),jet(i+.14,a),jet(i+.14,b),jet(i-.14,b),k%3?0x9acbd1:0xe6faf8)
         }
       }
     }else marker(g,d,x,-Math.sign(x),2*w,h)
@@ -863,18 +862,29 @@ function makeTram(mats){
     enamel:new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0xffd8bd,shininess:23,emissive:0x850703}),
     glass:new T.MeshStandardMaterial({color:0x896645,transparent:true,opacity:.46,depthWrite:false,side:T.DoubleSide,metalness:.49,roughness:.16,envMapIntensity:.88})})
 }
-export function city(scene,footprint){
+export function city(scene,footprint,engine){
   seed=123
   const lights=streetLights(),mats=materials(footprint,lights),chunks=[],planters=balconyMesh()
-  const moveAir=ambience(scene,mats.fans)
+  const moveAir=ambience(scene,mats.fans),grass=meadows(scene),sky=skyVolume(mats.sky)
+  const river=moldau(scene,engine,mats)
+  const ironwork=balustrade(scene,lights.lamps)
+  const fabric=flags(scene),panels=barriers(scene,mats.arrow),jets=fountain(scene,mats)
   for(let start=-48;start<1344;start+=48){
-    const g=new Batch(lights)
+    const g=new Batch(lights),shore=new Batch(lights)
     for(let s=start;s<start+48;s++){
-      segment(g,s)
+      segment(g,s,ironwork)
       if(s%12===0)neighborhood(g,s)
+      oppositeBank(shore,s)
       details(g,s)
     }
     const mesh=g.mesh(mats)
+    if(start+48>885){
+      mesh.add(riverStrip(mats.water,start))
+      const bank=shore.mesh(mats)
+      bank.children.forEach(m=>m.layers.enable(1))
+      mesh.add(bank)
+      g.planters.push(...shore.planters)
+    }
     const flowers=g.planters.length?planters(g.planters):null
     if(flowers)mesh.add(flowers)
     chunks.push({mesh,start,flowers});scene.add(mesh)
@@ -891,11 +901,15 @@ export function city(scene,footprint){
   mats.sky.map.wrapS=T.MirroredRepeatWrapping
   mats.sky.map.repeat.set(-1.8,2.04)
   const bg=new T.Mesh(new T.CylinderGeometry(302,302,556,160,1,true),mats.sky)
-  bg.renderOrder=-10;scene.add(bg)
+  bg.renderOrder=9;scene.add(bg)
   scene.background=new T.Color(0xaad2f1)
   scene.fog=new T.FogExp2(0x9cb5cb,.0057)
   const hemi=new T.HemisphereLight(0xc3dfff,0xffbb86,1.18)
   const sun=new T.DirectionalLight(0xffd8a0,5.1)
+  hemi.layers.enable(1);bg.layers.enable(1)
+  const overWater=sun.clone()
+  overWater.layers.set(1);overWater.position.copy(sunDirection)
+  scene.add(overWater)
   sun.castShadow=true
   Object.assign(sun.shadow.camera,{left:-23,right:23,top:22,bottom:-22,near:1,far:112})
   sun.shadow.mapSize.set(2048,2048)
@@ -911,8 +925,14 @@ export function city(scene,footprint){
     p.addScaledVector(axis,Math.round(d/texel)*texel-d)
   }
   scene.add(hemi,sun,sun.target)
-  function draw(r,camera,low){
+  function draw(r,camera,low,stable){
     moveAir(r,low)
+    grass(r,low)
+    ironwork.draw(r,low)
+    panels(r)
+    fabric(r)
+    jets(r,low)
+    sky(r,low,stable)
     for(const {mesh,start,flowers} of chunks){
       mesh.visible=start<r.s+(low?114:186)&&start+48>r.s-26
       if(flowers)flowers.visible=start<r.s+(low?29:56)&&start+48>r.s-8
@@ -932,8 +952,8 @@ export function city(scene,footprint){
     mats.sky.map.offset.y=-.572+.07*bankView+.087*hill
     tram.position.set(clamp(3.06+(r.s-750)*.195,-16,16),tramY,-crossing)
     footprint.tram.value.copy(tram.position)
-    mats.water.map.offset.x=r.t*.009
     mats.crown.userData.foliage.clock.value=low?0:r.t
+    river(r,camera,low,sky.simple)
   }
   return {draw,shadow:sun.shadow}
 }

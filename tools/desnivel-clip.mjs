@@ -13,10 +13,13 @@ const r=createRace(),frames=[]
 const falls=process.argv.includes('--caidas')
 const cine=process.argv.includes('--cine')
 const pov=process.argv.includes('--pov')
-const clean=falls||cine||pov||process.argv.includes('--limpio')
+const environment=process.argv.includes('--entorno')
+const clean=falls||cine||pov||environment||process.argv.includes('--limpio')
 const fullHD=process.argv.includes('--1080')
 const width=fullHD?1920:1280,height=fullHD?1080:720
-const edit=pov?[[42,75],[133,69],[233,66],[712,105],[920,78],[1082,57]]:
+const edit=environment?[[2,60,'pov'],[132,51,'chase'],[244,51,'pov'],[504,51,'chase'],
+  [724,69,'pov'],[1086,60,'pov'],[1245,51,'chase']]:
+  pov?[[42,75],[133,69],[233,66],[712,105],[920,78],[1082,57]]:
   cine?[[45,51,'chase'],[136,45,'pov'],[236,54,'pov'],[707,57,'pov'],
   [744,51,'chase'],[920,48,'chase'],[952,54,'pov']]:
   [[46,54,'pov'],[137,54,'pov'],[287,60,'chase'],[590,60,'chase'],
@@ -30,13 +33,22 @@ for(let i=0;i<24000&&!r.done;i++){
   if(i%4)continue
   if(clean){
     if(segment<edit.length&&s>=edit[segment][0]){
-      frames.push(pov?[r.s,'pov',{...r}]:[r.s-.00001,edit[segment][2]])
+      frames.push(environment?[r.s,edit[segment][2],{...r}]:pov?[r.s,'pov',{...r}]:[r.s-.00001,edit[segment][2]])
       if(++used===edit[segment][1]){segment++;used=0}
     }
   }else if(s>=726&&s<826)frames.push([r.s-.00001,s<746?'pov':'chase'])
 }
-if(!r.done||r.falls||clean&&frames.length!==(pov?450:360))throw Error('Descenso incompleto')
-if(!pov)for(let i=0;i<(clean?90:160);i++)frames.push([(clean?.91:0)+i/60,'replay'])
+if(environment){
+  const {incidents}=await import('./desnivel-caidas.mjs')
+  const {frames:states,impact}=incidents().block
+  const cut=Array.from({length:57},(_,i)=>{
+    const state=states[impact-76+3*i]
+    return [state.s,'chase',state]
+  })
+  frames.splice(162,0,...cut)
+}
+if(!r.done||r.falls||clean&&frames.length!==(pov||environment?450:360))throw Error('Descenso incompleto')
+if(!pov&&!environment)for(let i=0;i<(clean?90:160);i++)frames.push([(clean?.91:0)+i/60,'replay'])
 if(falls){
   // Un mismo choque desde las dos vistas, al 75 % y sin interfaz.
   const {incidents}=await import('./desnivel-caidas.mjs')
@@ -54,7 +66,7 @@ console.log(frames.length,'imágenes')
 const browser=await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
 const output=process.env.DESNIVEL_QA||'qa/desnivel/rsi/'
 fs.mkdirSync(output,{recursive:true})
-const name=output+(falls?'Desnivel-Caidas':pov?'Desnivel-POV':cine?'Desnivel-Cine':process.argv.includes('--praga')?'Desnivel-Praga':clean?'Desnivel-Relieve':'Desnivel-Praga-RSI')+(fullHD?'-1080p':'')+'.mp4'
+const name=output+(environment?'Desnivel-Entorno':falls?'Desnivel-Caidas':pov?'Desnivel-POV':cine?'Desnivel-Cine':process.argv.includes('--praga')?'Desnivel-Praga':clean?'Desnivel-Relieve':'Desnivel-Praga-RSI')+(fullHD?'-1080p':'')+'.mp4'
 try{
  const p=await browser.newPage({viewport:{width,height}})
  p.on('pageerror',console.log)
