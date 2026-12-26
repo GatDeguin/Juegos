@@ -64,6 +64,7 @@ export function plant(board,sign,material){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(index);geo.computeVertexNormals()
  const skin=material(0xaa5d3c,26)
+ skin.userData.tissue=.71
  skin.vertexColors=true
  const mesh=new T.Mesh(geo,skin)
  mesh.name='sole';foot.add(mesh)

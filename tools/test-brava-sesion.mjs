@@ -27,6 +27,12 @@ for(const southpaw of [false,true]){
  assert.ok(pose.read(4940).stale)
  feed(4970)
  assert.ok(!pose.read(4980).stale)
+ // A frame captured before loss of tracking can arrive after the freeze.
+ assert.ok(pose.read(5160).stale)
+ feed(5110)
+ assert.ok(pose.read(5180).stale)
+ feed(5190)
+ assert.ok(!pose.read(5200).stale)
 }
 function play(hz,amplitude=1){
  const s=create()

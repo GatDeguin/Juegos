@@ -152,8 +152,11 @@ export function crest(w,d,t,detail=1){
 function plunge(w,lip,d,t){
   const ground=x=>floor(x)+swell(x,d,t)
   let x=lip.x,y=lip.y,u=2
-  const gap=y-ground(x)
-  if(w.curl<.67||gap>.23)return {x,y,power:0,u}
+  // No impact is possible above the highest Gerstner crest. Most
+  // historical spray emitters can skip the inverse orbit completely.
+  if(w.curl<.67||y-floor(x)>.307)return {x,y,power:0,u}
+  const level=ground(x),gap=y-level
+  if(gap>.23)return {x,y,power:0,u}
   if(gap<0&&w.reef){
     let lo=1.53,hi=2
     for(let j=0;j<13;j++){
@@ -166,7 +169,7 @@ function plunge(w,lip,d,t){
     x=facePoint(w,lip,u)[0]
   }
   const power=smooth(.23,-.075,gap)*smooth(.67,.92,w.curl)
-  return {x,y:gap<0?ground(x):mix(y,ground(x),power),power,u}
+  return {x,y:gap<0?ground(x):mix(y,level,power),power,u}
 }
 // The water first steepens and lifts, then falls faster as the sheet thins.
 // Both the mesher and the diagnostic sweep use this exact cross section.

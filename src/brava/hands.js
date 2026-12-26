@@ -130,6 +130,7 @@ export function hand(parent,sign,material){
  g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
  g.setIndex(triangles);g.computeVertexNormals()
  const wet=material(0xaa6343,26)
+ wet.userData.tissue=1
  wet.vertexColors=true
  const finish=wet.onBeforeCompile
  wet.customProgramCacheKey=()=>'brava-hand'

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {skerries} from './skerries.js'
+import {atmosphere,forkLight} from './weather.js'
 import {radiance,illumination} from './radiance.js'
 import {waterField,cell,columns,rows,left} from './waterfield.mjs'
 import {swellShader} from './swell.mjs'
@@ -13,6 +15,7 @@ import {shape,floor,toe,contact,smooth} from './surf.mjs'
 const skyFn=`
 uniform sampler2D sky;
 ${radiance}
+${atmosphere}
 vec3 skyline(vec3 d){
  float az=atan(d.x,-d.z);
  vec2 uv=vec2(.538+.61*az,.121+1.525*asin(clamp(d.y,-.999,.999)));
@@ -27,7 +30,7 @@ vec3 skyline(vec3 d){
  vec3 c=texture2D(sky,clamp(uv,.002,.998)).rgb;
  float y=dot(c,vec3(.23,.59,.18));
  vec3 cloud=mix(vec3(.026,.084,.17),vec3(.75,.89,.96),pow(y,1.37));
- return mix(c,cloud*(.97-.26*smoothstep(.05,.36,d.y)),storm);
+ return skyAir(d,az,mix(c,cloud*(.97-.26*smoothstep(.05,.36,d.y)),storm));
 }`
 // Store the cross section once. The GPU evaluates the short waves and their
 // centred differences. All collision and lip coordinates still come from JS.
@@ -62,6 +65,7 @@ varying vec3 strike;
 varying vec3 brush;
 varying vec3 faceNormal;
 varying vec4 trail;
+varying float squeeze;
 uniform vec4 history[50];
 uniform sampler2D profile;
 uniform vec4 trace;
@@ -79,7 +83,8 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
    y*=texelFetch(profile,ivec2(157,k),0).w;
    x+=texelFetch(profile,ivec2(158,k),0).w*smoothstep(-4.9,.91,x);
  }
- float lift=gravitySwell(x,travel,time);
+ vec3 orbit=orbitAt(x,travel,time);
+ float lift=orbit.y;
  if(i>=180){
    st=vec2(travel,1.1-x);
    return vec3(x,lift*(1.+.96*smoothstep(1.,5.,x))-.09,z);
@@ -102,6 +107,19 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
  float rough=clamp((abs(z-trace.z)-.13)*3.+max(0.,abs(t-1.)-.32)*8.,0.,1.);
  float scale=1.+min(3.65,max(0.,-x-1.6)*.8+abs(z)*.18);
  float sheet=clamp((t-1.52)*2.08,0.,1.);
+ // Keep the same rest coordinates for the foam across consecutive frames.
+ // Fade short lateral displacements before the mesh becomes undersampled.
+ if(i<=75){
+   float q=(.83+1.86*smoothstep(1.35,5.35,-x))*(1.-smoothstep(.51,1.098,x));
+   float shore=q*detail*(1.-smoothstep(7.,19.,-x));
+   float foot=max(0.,x+1.75);
+   x+=orbit.x*shore;
+   z-=orbit.z*shore;
+   float next=max(0.,x+1.75);
+   y+=.067*(next*next-foot*foot);
+   travel=distanceAlong-z;
+   v=x;st.x=travel;
+ }
  y+=rough*detail*(1.-.71*sheet)*(lift*scale*(1.-clamp(t,0.,1.)*.87)
     +(.011+.012*min(1.,abs(z)*.25))*sin(travel*3.28-v*4.6+time*2.12)
     +.009*sin(5.6*travel+v*6.21-time*3.3)+sheet*.038*sin(travel*3.45+v*3.8+time));
@@ -159,11 +177,21 @@ void main(){
  vec3 r=surface(min(nx-1,i+1),k,unused,c);
  vec3 a=surface(i,max(0,k-1),unused,c);
  vec3 b=surface(i,min(nz-1,k+1),unused,c);
- faceNormal=normalize(cross(r-l,b-a));
+ vec3 span=r-l,along=b-a;
+ faceNormal=normalize(cross(span,along));
+ // Signed area of the displaced grid divided by its resting area.
+ // The grid travels toward -Z and widens nonlinearly off the reef.
+ squeeze=0.;
+ if(i>0&&i<74&&k>0&&k<nz-1){
+   float width=texelFetch(profile,ivec2(i+1,k),0).x-texelFetch(profile,ivec2(i-1,k),0).x;
+   float lengthZ=texelFetch(profile,ivec2(i,k-1),0).z-texelFetch(profile,ivec2(i,k+1),0).z;
+   float J=(span.z*along.x-span.x*along.z)/max(.00001,width*lengthZ);
+   squeeze=(1.-smoothstep(.55,.93,J))*(1.-smoothstep(.32,1.,wp.x));
+ }
  trail=history[min(k,49)];
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
-const fragmentShader=skyFn+hull+`
+const fragmentShader=skyFn+forkLight+hull+`
 #include <packing>
 uniform mat4 lightSpace;
 uniform sampler2D sunDepth;
@@ -190,6 +218,7 @@ varying vec3 strike;
 varying vec3 brush;
 varying vec3 faceNormal;
 varying vec4 trail;
+varying float squeeze;
 uniform sampler2D foam;
 uniform sampler2D windField;
 uniform sampler2D fizz;
@@ -198,6 +227,7 @@ uniform float time;
 uniform vec4 trace;
 uniform vec2 rail;
 uniform sampler2D riderMap;
+uniform vec3 shoals[4];
 uniform mat4 reflectionMatrix;
 float sat(float f){return clamp(f,0.,1.);}
 void main(){
@@ -271,12 +301,16 @@ void main(){
  // Concentrate sunlight on facets facing the half-vector. Integrate
  // over a wider cone as projected ripples become smaller than a pixel.
  float filterWidth=smoothstep(5.,33.,dist);
- float roughness=.033+.032*lip+.026*filterWidth+.009*(a.x+.5);
+ float roughness=.029+.032*lip+.026*filterWidth+.014*(a.x+.5)+.028*squeeze;
  float nh=sat(dot(N,normalize(sunDir+eye)));
  float alpha=roughness*roughness;
  float specular=alpha/(1.-nh*nh*(1.-alpha));
  float spec=specular*specular*(3.68-1.71*filterWidth)+pow(sun,1410.)*1.07+pow(sun,175.)*.4+pow(sun,19.)*.062;
  vec3 env=skyline(reflected);
+ if(discharge>.001&&reflected.y>0.){
+   float flash=lightning(atan(reflected.x,-reflected.z),reflected.y);
+   env+=vec3(.56,.79,1.)*flash*(hdr?2.3:.9);
+ }
  // The air-facing side of the curl reflects the opening through a column
  // of mist. Limit the horizon mirror image on steep parts of the wall.
  float steepness=smoothstep(.21,.81,1.-abs(faceNormal.y));
@@ -352,6 +386,8 @@ void main(){
  water+=vec3(.032,.115,.093)*shafts*(.42+.86*caustic+jets.g);
  float flash=pow(sat(dot(reflected,normalize(vec3(-.42,.56,-1.)))),8.);
  water+=vec3(.34,.59,.604)*flash*rise*(.26+.53*strand)*(.34+fres)*(.84+.46*filament.x);
+ float arc=lightning(atan(reflected.x,-reflected.z),reflected.y);
+ water+=vec3(.29,.49,.78)*arc*(.31+.8*fres);
  // Two differently sized advected foam fields break into islands and fine veins.
  float lace=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043).r;
  float lace2=texture2D(foam,vec2(.66*u.x+.025*time,u.y*.77-time*.93)+noise.xz*.083).r;
@@ -492,7 +528,25 @@ void main(){
  white+=vec3(.21,.225,.235)*spit*(.17+.64*crestEdge);
  white=mix(white,mix(vec3(.322,.563,.593),vec3(1.1,1.05,.948),
        sat(.28+.57*curlFoam+.47*eddy.y+.31*bubble+.19*scatter)),sat(.37*curtain+.49*roller));
+ // Short, wind-stretched whitecaps concentrate where orbits converge.
+ float fracture=smoothstep(.27,.77,.56*lace+.71*bubble+.92*noise.x+.29*micro.y);
+ float foldFoam=squeeze*(.7+.58*storm)*(.1+.84*fracture);
  froth*=mix(.15,1.,smoothstep(.12,.72,deep));
+ froth+=foldFoam*(1.-smoothstep(25.,62.,dist));
+ water+=vec3(.005,.061,.053)*squeeze*(.58+.42*fracture);
+ // Shoaling water brightens around the basalt. Receding foam leaves a
+ // broken collar whose coordinates travel with the reef.
+ if(wp.x< -6.)for(int i=0;i<4;i++){
+   vec3 rock=shoals[i];
+   if(rock.z<=0.)continue;
+   vec2 q=(wp.xz-rock.xy)/vec2(4.75,2.9)/rock.z;
+   float radial=length(q)+.17*noise.y+.056*sin(time*2.18+q.y*4.);
+   float shoal=1.-smoothstep(.79,1.74,radial);
+   float wash=shoal*smoothstep(.27,.74,lace+.41*bubble+.42*noise.r);
+   float shadow=(1.-smoothstep(.12,.98,length(q-vec2(.03,.43))))*.44;
+   water=mix(water,vec3(.092,.56,.514),.29*shoal)*(1.-shadow);
+   froth+=wash*(.32+.59*fracture);
+ }
  water=mix(water,white,sat(froth));
  // One shadow depth pass serves the board, the rider and the aerated water.
  if(abs(wp.z)<5.4&&abs(delta)<3.4){
@@ -571,6 +625,8 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  const loader=new T.TextureLoader(),sky=loader.load(skyUrl),foam=loader.load(foamUrl)
  foam.wrapS=foam.wrapT=T.RepeatWrapping;foam.anisotropy=2
  const uniforms={...lighting,sky:{value:sky},foam:{value:foam},fizz:{value:bubbles()},windField:{value:windSlopes()},field:{value:makeField()},time:{value:0},trace:{value:new T.Vector4()},board:{value:new T.Vector4()},rail:{value:new T.Vector2()}}
+ const coast=skerries(scene,lighting,uniforms.field.value)
+ uniforms.shoals={value:coast.centres}
  uniforms.boardSpace={value:new T.Matrix4()}
  uniforms.sunDepth={value:null}
  uniforms.lightSpace={value:key.shadow.matrix}
@@ -580,7 +636,7 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  const dome=new T.Mesh(new T.SphereGeometry(260,36,20),new T.ShaderMaterial({
    uniforms,side:T.BackSide,depthWrite:false,
    vertexShader:'varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:skyFn+`varying vec3 ray;
+   fragmentShader:skyFn+forkLight+`varying vec3 ray;
    uniform sampler2D field;
    uniform float time;
    void main(){
@@ -607,6 +663,8 @@ export function ocean(scene,mirror,key,lighting=illumination()){
        color=linearLight(color);
        color+=mix(vec3(1.,.608,.227),vec3(.22,.26,.28),storm)*(8.6*disk+.42*glow);
      }
+     float flash=lightning(atan(dir.x,-dir.z),dir.y);
+     color+=vec3(.63,.85,1.)*flash*(hdr?4.6:1.2);
      gl_FragColor=vec4(color,1.);
    }`
  }))
@@ -645,6 +703,7 @@ export function ocean(scene,mirror,key,lighting=illumination()){
  // Mirror pass has already populated the key's shadow map for this instant.
  sea.onBeforeRender=()=>{uniforms.sunDepth.value=key.shadow.map.texture}
  function draw(s,hand=contact(s)){
+   coast.update(s)
    solver.update(s)
    solver.pack(pixels);ripples.needsUpdate=true
    uniforms.grid.value.set(solver.origin,((s.tick%2)+(s.subTick||0))*.5)

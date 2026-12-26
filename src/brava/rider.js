@@ -6,6 +6,7 @@ import {hand} from './hands.js'
 import {rocker,radius,poseMatrix} from './planing.mjs'
 import {traction} from './traction.js'
 import {plant} from './stance.js'
+import {wetWeave} from './neoprene.js'
 import {suit,sleeve} from './suit.js'
 import {boards} from './session.mjs'
 import * as T from 'three'
@@ -20,7 +21,9 @@ function mat(color,shine=35){
  material.onBeforeCompile=program=>{
    program.vertexShader='varying vec3 localSurface;\n'+program.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalSurface=position;')
    Object.assign(program.uniforms,material.userData.coast)
+   program.uniforms.tissue={value:material.userData.tissue??0}
    program.fragmentShader=`varying vec3 localSurface;
+     uniform float tissue;
      uniform sampler2D horizonMap;
      uniform sampler2D caustics;
      uniform float storm;
@@ -60,7 +63,18 @@ function mat(color,shine=35){
      outgoingLight+=hotLight*(sunArc*(.24+1.25*rim)+.21*edge*rim)*(1.-.62*seal);
      float bounce=smoothstep(-.17,.85,worldN.x-.56*worldN.y);
      float net=1.-smoothstep(.014,.083,abs(ripple.x+.61*ripple.y));
-     outgoingLight+=jade*bounce*(.008+.115*net*enclosure);
+     float crossNet=1.-smoothstep(.014,.094,abs(ripple.y-.37*ripple.x));
+     outgoingLight+=jade*bounce*(.008+.11*(net+.51*crossNet)*enclosure);
+     // A thin-skin approximation. Wrap the terminator and let red light
+     // travel farther at grazing angles, especially through the fingers.
+     if(tissue>0.){
+       float facing=dot(worldN,L);
+       float wrapped=max(0.,(facing+.42)/1.42)-max(0.,facing);
+       float thickness=(1.35-.91*rim)/tissue;
+       vec3 transmittance=exp(-vec3(.92,2.52,4.81)*thickness);
+       vec3 through=transmittance*pow(max(0.,-facing),1.75)*(.19+.23*rim);
+       outgoingLight+=(wrapped*diffuseColor.rgb*.38+through)*hotLight*(1.-.73*seal);
+     }
      vec3 grain=fract(localSurface*vec3(189.27,134.21,231.13));
      float dew=fract(dot(grain,grain.yzx)*36.5);
      outgoingLight*=.945+.073*dew;
@@ -72,6 +86,8 @@ function mat(color,shine=35){
 const skin=mat(0xb36b48,24),rubber=mat(0x0d2430,27),carbon=mat(0x091b24,29)
 const hot=mat(0xc22c19,38),wax=mat(0xffebc9),boardMat=mat(0xd32b0d,78)
 // Narrow folds and beads propagate down the sleeves in the local bone frame.
+skin.userData.tissue=.51
+wetWeave(hot)
 const coat=hot.onBeforeCompile
 hot.customProgramCacheKey=()=>'brava-neoprene'
 hot.onBeforeCompile=program=>{
@@ -104,7 +120,7 @@ hot.onBeforeCompile=program=>{
    vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
    float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt);
    float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
-   roughnessFactor=clamp(.412+.07*flex+.062*pleat-.21*bead,.14,.56);
+   roughnessFactor=clamp(roughnessFactor+.07*flex+.062*pleat-.21*bead,.14,.56);
    diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.081*pleat;
    float wrinkle=sin(around*11.+line*7.+1.3*pleat)*cos(around*3.-line*16.);
    normal=normalize(normal+vec3(.6,1.,.32)*(.084*pleat*(.37+2.45*flex)+.04*seam+.026*wrinkle)+bead*vec3(drop*2.3,.08));

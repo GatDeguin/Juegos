@@ -17,7 +17,7 @@ export class Pose{
   constructor(){this.reset()}
   reset(){
     this.at=-Infinity;this.base=null;this.progress=0;this.sum=null
-    this.hold=null;this.latched=false;this.recovering=false
+    this.hold=null;this.latched=false;this.recovering=false;this.expired=false
     this.out={low:0,turn:0,reach:0,handY:0}
   }
   feed(m,now){
@@ -38,7 +38,10 @@ export class Pose{
       return
     }
     // One late result after a stall is not yet a live video stream.
-    this.recovering=gap>180
+    // A queued result may have been captured *before* read() froze the
+    // wave. Wait for a second fresh sample before unfreezing controls.
+    this.recovering=gap>180||this.expired
+    this.expired=false
     const b=this.base, k=1-Math.exp(-clamp(gap,10,130)/64)
     const sway=(m.center-b.center)/b.width
     // Crouching to trail a hand naturally tips one shoulder. Trust lateral shift more.
@@ -60,6 +63,7 @@ export class Pose{
   }
   read(now){
     const age=now-this.at, k=clamp((400-age)/220)
+    if(age>180)this.expired=true
     return {turn:k*this.out.turn,low:k*this.out.low,reach:k*this.out.reach,handY:k*this.out.handY,stale:this.recovering||age>180,lost:age>1000}
   }
 }

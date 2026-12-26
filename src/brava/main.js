@@ -19,7 +19,7 @@ let fromCam=false,first=0,final=0,cinema=false,cuts=[],replayPOV=false,replaySpe
 let game,cam,mode='home',pov=read('pov',false),reduced=read('reduce',matchMedia('(prefers-reduced-motion: reduce)').matches)
 let mute=read('mute',true),short=read('short',false),showCamera=read('preview',true),guides=read('guides',true)
 let best=read('best',0),record=false,frame=create(),frames=[],replay=0,playing=false,clean=false
-let staleMs=0,lost=false,hint='',last=0,lag=0,slow=0,perfCount=0,quality=1,trackTime=0
+let missingSinceSample=null,staleMs=0,lost=false,hint='',last=0,lag=0,slow=0,perfCount=0,quality=1,trackTime=0
 let match=null,active=null,entries=[],count=1,wind=false,profile=read('quality','auto')
 let seated=read('seated',false),southpaw=read('southpaw',false),recover=false
 const hand=()=>southpaw?'izquierda':'derecha'
@@ -285,10 +285,13 @@ function draw(){
      goals.innerHTML='<strong>Serie '+s.set+'/3</strong>'+['Tubo','Roce','Aéreo'].map((name,i)=>'<em class="'+(s.goals&(1<<i)?'won':'')+'">'+(s.goals&(1<<i)?'✓ ':'')+name+'</em>').join('')
      goals.hidden=!guides
    }
-   const text=coaching(s)
-   if(text!==hint){hint=text;$('hint').textContent=text}
+   showHint(s)
  }else if(mode==='replay')$('seek').value=replay
  if(falling||mode==='ride'||mode==='replay'&&playing)sound.update(s,current)
+}
+function showHint(s){
+ const text=coaching(s)
+ if(text!==hint){hint=text;$('hint').textContent=text}
 }
 function input(){
  if(cam)return cam.pose.read(performance.now())
@@ -322,12 +325,18 @@ function loop(now){
  // Freeze before neutral input can release a charged jump. Count time with missing
  // samples only while rendering, so a single long browser stall cannot trigger a pause.
  if(mode==='ride'&&control.stale){
+   // A recovering camera can deliver valid poses at irregular intervals.
+   // Count only a continuous absence and leave the frozen frame on screen
+   // so the tracker does not compete with identical WebGL draws.
+   if(missingSinceSample!==cam.pose.at){
+     missingSinceSample=cam.pose.at;staleMs=0
+   }
    staleMs+=Math.min(elapsed,100);lag=0
    if(control.lost&&staleMs>=800){lost=true;pause()}
-   else draw()
+   else showHint(frame)
    return
  }
- staleMs=0
+ missingSinceSample=null;staleMs=0
  lag+=Math.min(.1,elapsed/1000)*(mode==='replay'?replaySpeed:1)
  while(lag>=dt){
    lag-=dt
@@ -409,7 +418,7 @@ addEventListener('resize',()=>{
  if(!game)return
  // Resizing clears WebGL. Repaint still frames only after updating the canvas.
  game.resize()
- if(['pause','fall','result','replay','spill'].includes(mode))draw()
+ if(['pause','fall','result','replay','spill'].includes(mode)||mode==='ride'&&staleMs>0)draw()
 })
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='ride')pause()})
 canvas.addEventListener('webglcontextrestored',()=>{if(game)draw()})

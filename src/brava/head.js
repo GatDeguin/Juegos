@@ -51,6 +51,7 @@ export function makeHead(parent,material){
  g.setIndex(new T.BufferAttribute(indices,1));g.computeVertexNormals()
  eyelids(g)
  const skin=material(0xe9efee,12)
+ skin.userData.tissue=.62
  skin.vertexColors=true
  const shade=skin.onBeforeCompile
  skin.customProgramCacheKey=()=>'brava-portrait'

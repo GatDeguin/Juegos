@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {wetWeave,fittedPanel} from './neoprene.js'
 import anatomy from './leg.json' with {type:'json'}
 import {clamp,smooth} from './surf.mjs'
 
@@ -58,6 +59,8 @@ export function suit(parent,mat){
  })
  const scratch=new Float32Array(pos.array.length)
  const fabric=mat(0x10232b,37)
+ wetWeave(fabric)
+ const settle=fittedPanel(torso.slice(0,13),48)
  const shade=fabric.onBeforeCompile
  fabric.customProgramCacheKey=()=>'brava-suit'
  fabric.onBeforeCompile=shader=>{
@@ -165,9 +168,8 @@ export function suit(parent,mat){
        const a=j*Math.PI/24,x=Math.sin(a),z=Math.cos(a)
        const blades=.023*Math.sin(2*a)**2*Math.exp(-((u-.772)**2)/.028)
        const spine=.011*Math.exp(-x*x*33)*smooth(.13,.61,u)
-       const ribs=.005*compress*Math.cos(46*u+3*x)*Math.exp(-((u-.31)**2)/.033)
-       point.copy(centre).addScaledVector(lateral,x*(rad+ribs))
-       point.addScaledVector(back,z*(depth+(z>0?blades-spine:0)+ribs))
+       point.copy(centre).addScaledVector(lateral,x*rad)
+       point.addScaledVector(back,z*(depth+(z>0?blades-spine:0)))
        point.addScaledVector(slide[x<0?0:1],x*x*smooth(.54,.91,u)*(1-smooth(.96,1.09,u)))
        pos.setXYZ(bands[i][j],point.x,point.y,point.z)
      }
@@ -227,6 +229,7 @@ export function suit(parent,mat){
      }
      for(const [id] of relax)for(let k=id;k<=id+2;k++)pos.array[k]=.38*pos.array[k]+scratch[k]
    }
+   settle(pos.array)
    pos.needsUpdate=true;geo.computeVertexNormals()
  }
 }

@@ -73,6 +73,33 @@ const shafts=depthRead+`
    energy*=.0625*(1.-smoothstep(.26,.88,r));
    gl_FragColor=vec4(min(light,vec3(7.)),energy);
  }`
+// Reconstruct the finite viewing segment from the depth of the nearest
+// opaque surface. Integrate a wind-driven bank from front to back.
+const sprayVolume=depthRead+`
+ uniform highp sampler3D vapour;
+ uniform mat4 rayFrame;
+ uniform vec3 eyePosition;
+ uniform float gameTime,seaFog,storm,enclosure;
+ void main(){
+   vec3 ray=(rayFrame*vec4(2.*filmUV-1.,0.,1.)).xyz;
+   float z=min(distanceAt(filmUV),57.);
+   float ds=z*.125*length(ray);
+   float trans=1.;
+   vec3 dir=normalize(ray);
+   float against=pow(max(0.,dot(dir,vec3(-.268,.01657,-.96327))),24.);
+   float dilution=mix(.008,.018,storm)*seaFog;
+   for(int i=0;i<8;i++){
+     vec3 p=eyePosition+ray*((float(i)+.5)*z*.125);
+     vec3 q=p*vec3(.023,.071,.027)+vec3(.019,0.,-.056)*gameTime;
+     float haze=texture(vapour,q).r;
+     float spray=exp(-max(.0,p.y)*.85)*(.22+1.13*haze*haze);
+     trans*=exp(-ds*dilution*spray);
+   }
+   vec3 cold=mix(vec3(.21,.36,.49),vec3(.165,.236,.32),storm);
+   vec3 glow=mix(vec3(.91,.43,.155),vec3(.32,.48,.63),storm);
+   vec3 scatter=mix(cold,glow,against*(1.-.4*enclosure));
+   gl_FragColor=vec4(scatter*(1.-trans),1.-trans);
+ }`
 const diffusion=`
  uniform sampler2D previous;
  uniform vec2 stepUV;
@@ -86,7 +113,7 @@ const diffusion=`
    gl_FragColor=sum*.0625;
  }`
 export const development=depthRead+`
- uniform sampler2D closeLight,midLight,farLight;
+ uniform sampler2D closeLight,midLight,farLight,seaMist;
  uniform float enclosure,storm;
  uniform float focal;
 
@@ -116,9 +143,9 @@ export const development=depthRead+`
    vec3 glow=.039*a.rgb+.092*b.rgb+.104*d.rgb;
    float visible=mix(a.a,b.a,.45);
    float falloff=exp(-dot(ray,ray)*8.);
-   float fog=1.-exp(-.011*min(z,36.));
-   vec3 air=mix(vec3(.28,.375,.49),vec3(.15,.31,.4),storm);
-   c=mix(c,air,.25*fog*(1.-smoothstep(55.,120.,z)));
+   vec4 fog=texture2D(seaMist,p);
+   // Limit low-resolution fog bleed onto the silhouette.
+   c=mix(c,c*(1.-fog.a)+fog.rgb,smoothstep(1.2,8.,z));
    vec3 haze=vec3(1.,.296,.046)*visible*falloff*(.094+.077*enclosure)*(1.-storm);
    float veil=visible*(1.-smoothstep(.05,.65,length(ray)));
    float halo=exp(-length(ray)*12.);
@@ -131,6 +158,8 @@ export const development=depthRead+`
    c*=.86+.095*enclosure+.078*storm;
    c*=vec3(1.035,1.,.996);
    c+=vec3(.0009,.0025,.004);
+   // ACES film fit with mild highlight desaturation before display encoding.
+   c=max(c,vec3(0.));
    vec3 mapped=(c*(2.51*c+.03))/(c*(2.43*c+.59)+.14);
    float peak=max(c.r,max(c.g,c.b));
    vec3 chroma=c/max(.00001,peak);
@@ -151,13 +180,15 @@ export function captureLight(renderer,uniforms){
  scene.samples=Math.min(2,samples?.[0]||0)
  scene.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType)
  scene.texture.name='Punta Aguja · HDR'
- const levels=[target(),target(),target()]
+ const levels=[target(),target(),target()],fog=target()
+ fog.texture.name='BRAVA · Bruma'
  Object.assign(uniforms,{
+   seaMist:{value:fog.texture},rayFrame:{value:new T.Matrix4()},eyePosition:{value:new T.Vector3()},
    zBuffer:{value:scene.depthTexture},source:{value:scene.texture},
    clipRange:{value:new T.Vector2()},focal:{value:0},
    closeLight:{value:levels[0].texture},midLight:{value:levels[1].texture},farLight:{value:levels[2].texture}
  })
- const beam=pass(renderer,uniforms,shafts)
+ const beam=pass(renderer,uniforms,shafts),scatter=pass(renderer,uniforms,sprayVolume)
  const blur={previous:{value:null},stepUV:{value:new T.Vector2()}}
  const filter=pass(renderer,blur,diffusion)
  return (world,camera)=>{
@@ -171,6 +202,10 @@ export function captureLight(renderer,uniforms){
    uniforms.sun.value.set(.5+.5*sun.x,.5+.5*sun.y)
    renderer.setRenderTarget(scene)
    renderer.render(world,camera)
+   uniforms.eyePosition.value.copy(camera.position)
+   uniforms.rayFrame.value.copy(camera.matrixWorld).setPosition(0,0,0).multiply(camera.projectionMatrixInverse)
+   fog.setSize(Math.ceil(w/4),Math.ceil(h/4))
+   scatter(fog)
    for(let i=0;i<3;i++){
      const dst=levels[i],divisor=4*3**i
      dst.setSize(Math.ceil(w/divisor),Math.ceil(h/divisor))
