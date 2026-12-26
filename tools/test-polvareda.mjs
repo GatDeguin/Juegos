@@ -20,7 +20,7 @@ try{
     const menu=pathToFileURL(file).href
     const shot=name=>page.screenshot({path:out+'/'+tag+'-polvareda-'+name+'.jpg',quality:92})
     await page.goto(menu)
-    await page.keyboard.press('End')
+    await page.locator('nav #polvareda').focus()
     await page.keyboard.press('?')
     await page.locator('#playShot').evaluate(el=>el.decode())
     await shot('guia')

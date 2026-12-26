@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>Peralte · Longboard Downhill</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#071c23">
+<link rel="icon" href="data:,">
+<style>/*CSS*/</style>
+</head>
+<body data-state="home">
+<svg width="0" height="0" class="defs" aria-hidden="true">
+  <symbol id="back" viewBox="0 0 24 24"><path d="M21 12H3m8 8-8-8 8-8"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><rect x="2" y="5" width="14" height="14" rx="2.6"/><path d="m16 10 6-3.5v11L16 14Z"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="2.4"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M19 9h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8 15.5h8"/></symbol>
+  <symbol id="touch" viewBox="0 0 24 24"><path d="M8 14V4a2 2 0 0 1 4 0v7m0-3q4-2 4 2v1m0-2q4-1 4 3v4q0 6-5 6h-4c-3 0-4-2-8-8q-1-4 5 0Z"/></symbol>
+  <symbol id="forward" viewBox="0 0 24 24"><path d="m5 5 6 7-6 7m8-14 6 7-6 7"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13-1q3.5 4 0 8m3-11q6.5 7 0 14"/></symbol>
+  <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3Zm13 1 5 5m0-5-5 5"/></symbol>
+  <symbol id="full" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+  <symbol id="small" viewBox="0 0 24 24"><path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4 2.8c-1 .5-1 1-1 1.7m0 3h.01"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
+  <symbol id="pause" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M4 21V3m0 1q4-2 8 0t8 0v11q-4 2-8 0t-8 0"/></symbol>
+  <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+</svg>
+<img alt="" id="cover" src="COVER_DATA">
+<canvas id="game" aria-label="Descenso en primera persona por Punta Dorada"></canvas>
+<main id="home">
+  <a class="library" href="index.html#peralte"><svg><use href="#back"/></svg>Biblioteca</a>
+  <div class="intro">
+    <div class="brand">
+      <div class="kicker"><i></i>Longboard Downhill</div>
+      <h1 aria-label="Peralte">
+        <svg viewBox="0 0 525 142" aria-hidden="true" class="title">
+          <defs>
+            <filter id="print" x="-5%" y="-5%" width="110%" height="110%">
+              <feTurbulence type="fractalNoise" baseFrequency=".36" numOctaves="3" result="noise" seed="11"/>
+              <feColorMatrix in="noise" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  6 0 0 0 -1.06" result="wear"/>
+              <feComposite in="SourceGraphic" in2="wear" operator="in"/>
+            </filter>
+            <g id="letters" fill-rule="evenodd" transform="translate(31 4) skewX(-14)">
+              <path d="M0 0H57L69 12V63L56 76H27V114H0ZM27 23V53H39L42 50V26L39 23Z"/>
+              <path d="M75 0H137V23H102V44H132V66H102V91H137V114H75Z"/>
+              <path d="M144 0H201L213 12V59L202 70L217 114H188L176 75H171V114H144ZM171 23V52H183L186 49V26L183 23Z"/>
+              <path d="M220 114L237 0H282L299 114H272L269 93H248L246 114ZM250 71H267L260 23H257Z"/>
+              <path d="M305 0H332V90H364V114H305Z"/>
+              <path d="M351 0H424V24H401V114H374V24H351Z"/>
+              <path d="M430 0H493V23H457V44H488V66H457V91H493V114H430Z"/>
+            </g>
+          </defs>
+          <use href="#letters" x="2" y="6" fill="#05161e" stroke="#05161e" stroke-width="6"/>
+          <use href="#letters" fill="#ffefcb" filter="url(#print)"/>
+          <path fill="#fc5426" d="M0 128L188 123L364 124L503 128L458 130L477 132L331 130L413 135L292 131L135 132L9 140L33 135L4 136L51 130Z"/>
+          <path fill="#ffb328" d="M8 129L85 125L278 122L65 129Z"/>
+        </svg>
+      </h1>
+    </div>
+    <div class="options">
+      <button class="action primary" id="webcam"><svg><use href="#cam"/></svg>Jugar con webcam<svg class="end"><use href="#forward"/></svg></button>
+      <button class="action manual" id="manual"><svg><use href="#keyboard"/></svg><span>Jugar con teclado</span><svg class="end"><use href="#forward"/></svg></button>
+      <div class="links">
+        <button class="link" data-action="how"><svg><use href="#help"/></svg>Cómo jugar</button>
+        <button class="link" id="configure"><svg viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m4 0h4"/><circle cx="10" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg>Modos y ajustes</button>
+      </div>
+      <span id="currentMode" hidden></span>
+    </div>
+  </div>
+  <div class="route">
+    <svg viewBox="0 0 76 44" aria-hidden="true"><path d="M2 38 27 8l8 9L46 3l27 35H2Zm12-1L27 19l6 8 13-16 19 26M27 8l-2 10m21-15-1 10M20 37l8-10 7 10m3 0 10-16 10 16"/></svg>
+    <div><strong>Punta Dorada</strong><small>1,8 km <b>/</b> 171 m de descenso</small></div>
+  </div>
+  <output id="record" hidden></output>
+</main>
+<div id="hud" hidden>
+  <div class="telemetry"><b id="speed">0</b><span>km/h</span><small id="pace"></small></div>
+  <div class="course">
+    <div><span id="distance"></span><strong id="timer">0:00,00</strong><span class="hits"><svg><use href="#flag"/></svg><span id="score">0 / 24</span></span></div>
+    <div class="line"><i id="progress"></i></div>
+  </div>
+  <div id="message" role="status"></div>
+  <div id="start"><strong id="count"></strong><span id="hint"></span></div>
+  <div id="tracking" hidden><svg><use href="#cam"/></svg><div><i id="lean"></i></div><span id="pose"></span></div>
+  <div id="touchpad" hidden>
+    <section><button data-key="ArrowLeft" aria-label="Izquierda"><svg><use href="#left"/></svg></button><button data-key="ArrowRight" aria-label="Derecha"><svg style="transform:rotate(180deg)"><use href="#left"/></svg></button></section>
+    <section><button data-key="ArrowDown">Frenar</button><button data-key="ArrowUp">Bajar<br>el torso</button></section>
+  </div>
+</div>
+<div id="tools">
+  <button class="round" id="audio" aria-label="Silenciar"><svg><use href="#sound"/></svg></button>
+  <button class="round" id="fullscreen" aria-label="Pantalla completa"><svg><use href="#full"/></svg></button>
+  <button class="round" id="stop" hidden aria-label="Pausar"><svg><use href="#pause"/></svg></button>
+</div>
+<div id="shade" hidden>
+  <section class="sheet" id="setup" hidden>
+    <button class="round close" data-action="exit" aria-label="Cerrar"><svg><use href="#close"/></svg></button>
+    <div class="kicker"><i></i>Punta Dorada</div>
+    <h2>Tu bajada</h2>
+    <label>Modalidad<select id="format">
+      <option value="solo">Contrarreloj</option>
+      <option value="duel">Duelo por turnos</option>
+      <option value="practice">Práctica · La caleta</option>
+    </select></label>
+    <p id="modeHelp"></p>
+    <div id="pilots" hidden>
+      <label>Turno 1<input id="pilot1" maxlength="15" value="Corredor 1"></label>
+      <label>Turno 2<input id="pilot2" maxlength="15" value="Corredor 2"></label>
+    </div>
+    <label>Vista<select id="stability"><option value="auto">Casco</option><option value="calm">Estable</option></select></label>
+    <label>Gráficos<select id="quality"><option value="auto">Adaptativos</option><option value="eco">Eco</option><option value="high">Alta calidad</option></select></label>
+    <label>Sensibilidad<select id="response"><option value=".75">Suave</option><option value="1" selected>Normal</option><option value="1.35">Alta</option></select></label>
+    <label>Volumen <span class="levels"><input type="range" id="volume" min="0" max="100" step="5" value="80" aria-label="Volumen de juego"><output id="volumeText" for="volume">80 %</output></span></label>
+    <button id="apply" class="action primary">Listo<svg class="end"><use href="#forward"/></svg></button>
+  </section>
+  <section class="sheet" id="instructions" hidden>
+    <button class="round close" data-action="back" aria-label="Cerrar"><svg><use href="#close"/></svg></button>
+    <h2>Cómo jugar</h2>
+    <p>Pasá entre las <em>banderas turquesas</em> para descontar 1,5 s por puerta. Esquivá los conos y mantenete en el asfalto para no perder velocidad.</p>
+    <table>
+      <thead><tr><th></th><th>Webcam</th><th>Teclado</th></tr></thead>
+      <tbody>
+        <tr><th>Girar</th><td>Inclinate a los lados</td><td>← → o A D</td></tr>
+        <tr><th>Acelerar</th><td>Agachate un poco</td><td>↑ o W</td></tr>
+        <tr><th>Frenar</th><td>Subí una mano por encima de la nariz</td><td>↓ o S</td></tr>
+      </tbody>
+    </table>
+    <p>La tabla avanza sola. Para derrapar, frená mientras girás a velocidad. Enderezate y soltá el freno para recuperar agarre. Podés jugar sentado. En pantalla táctil, mantené pulsados los controles.</p>
+    <p><b>Esc</b> pausa la partida. Desde la pausa podés guardar una foto sin marcadores.</p>
+    <button class="action primary" data-action="back">Entendido<svg class="end"><use href="#forward"/></svg></button>
+  </section>
+  <section class="sheet" id="calibration" hidden>
+    <button class="round close" data-action="exit" aria-label="Cerrar y apagar la cámara"><svg><use href="#close"/></svg></button>
+    <h2>Calibrar webcam</h2>
+    <div id="preview">
+      <video autoplay muted playsinline></video><div class="guide"></div>
+      <div class="line"><i id="calProgress"></i></div>
+    </div>
+    <strong id="status" role="status"></strong>
+    <p>Inclinate para girar y agachate para acelerar. Para frenar, levantá una mano por encima de la nariz.</p>
+    <small>El video se procesa en tu equipo. No se graba ni se envía.</small>
+    <button class="link" data-action="switch">Jugar sin cámara</button>
+  </section>
+  <section class="sheet" id="pauseMenu" hidden>
+    <h2 id="pauseTitle">Pausa</h2>
+    <p id="problem" hidden></p>
+    <button class="action primary" id="resume">Continuar<svg class="end"><use href="#forward"/></svg></button>
+    <button class="action" id="again">Reiniciar descenso</button>
+    <button class="action" id="retry" hidden>Recalibrar webcam</button>
+    <button class="action" id="switch" data-action="switch" hidden>Continuar sin cámara</button>
+    <button class="action" id="photo">Guardar foto</button>
+    <button class="link" data-action="how">Cómo jugar</button>
+    <button class="link" data-action="exit">Volver al inicio</button>
+  </section>
+  <section class="sheet" id="result" hidden>
+    <div class="kicker"><i></i>Punta Dorada</div>
+    <h2 id="finishTitle">¡Llegaste!</h2>
+    <strong id="finalTime"></strong>
+    <div id="best"></div>
+    <dl id="summary"></dl>
+    <div id="standings" hidden></div>
+    <button class="action primary" id="replay"><span>Otra bajada</span><svg class="end"><use href="#forward"/></svg></button>
+    <button class="link" id="watch">Revivir la llegada</button>
+    <button class="link" data-action="exit">Volver al inicio</button>
+  </section>
+  <section class="sheet" id="unavailable" hidden>
+    <h2>Sin imagen 3D</h2>
+    <p>Este juego necesita WebGL 2. Revisá la aceleración gráfica del navegador y volvé a abrir el juego.</p>
+    <button class="action primary" data-action="exit">Volver al inicio</button>
+  </section>
+</div>
+<div id="cinema" hidden><strong>Repetición</strong><button id="rate">½×</button><button id="save">Guardar video</button><button id="endWatch">Cerrar</button></div>
+<script type="text/plain" id="worker">/*WORKER*/</script>
+<script type="application/json" id="models">/*MODELS*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>

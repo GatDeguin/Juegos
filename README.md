@@ -6,13 +6,13 @@ Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.gith
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 18 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 20 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
 Para jugar sin conexión, [compilá la colección](#compilar-y-verificar) y abrí `Jugar.html`. También podés [descargar la edición anterior de doce juegos](https://github.com/GatDeguin/Juegos/releases/download/pulso-alcance/Juegos-Arcade-Pulso-Alcance-Offline.zip).
 
-## Novedades de los 19 juegos
+## Novedades de los 20 juegos
 
-Las últimas cinco portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda** y **19 Apogeo**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
+Las últimas seis portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo** y **20 Peralte**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -45,6 +45,19 @@ Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o
 | [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
 | [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
 | [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Caminata espacial en primera persona, cuatro reparaciones y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
+| [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
+
+## Peralte
+
+Abrí **Peralte.html** o marcá **20** y Enter en la biblioteca. Bajá los 1,8 km de Punta Dorada y tratá de pasar entre las 24 banderas dobles turquesas. Cada puerta descuenta 1,5 segundos al llegar. Los conos y la banquina reducen la velocidad. El navegador guarda tu mejor tiempo.
+
+Con **Jugar con webcam**, permití el video y mostrá la cara y los hombros. Quedate en el centro con las manos bajas hasta completar la calibración. Inclinate hacia el lado donde querés girar y volvé al centro para seguir recto. Agachate un poco para acelerar. Levantá una mano por encima de la nariz para frenar. Si salís de cuadro, el juego se pausa. Podés recalibrar desde la pausa o seguir sin cámara.
+
+Con teclado, usá **← →** para girar, **↑** para acelerar y **↓** para frenar. También funcionan **W A S D**. En el celular mantené pulsados los botones de la pantalla. Con **Esc** o el botón de pausa podés interrumpir o reiniciar la carrera.
+
+Para generar las dos versiones autónomas, ejecutá `node tools/peralte.mjs`. Usá `node tools/test-peralte.mjs` para probar la edición local y agregá `--web` para la de `docs/`. Peralte usa [Three.js](docs/licencias/three.txt), [MediaPipe Tasks Vision y Pose Landmarker](docs/licencias/Apache-2.0.txt), [Archivo](docs/licencias/archivo.txt) y [Barlow Condensed](docs/licencias/barlow-condensed.txt). La portada y el panorama se crearon con ImageGen. Los efectos se sintetizan con Web Audio. La detección se ejecuta en el equipo, sin grabar ni transmitir video.
+
+En **Modos y ajustes** podés jugar un duelo de dos personas, practicar la llegada o ajustar el volumen. La repetición de los últimos siete segundos permite guardar un WebM con el audio del juego si el navegador lo admite. La webcam no usa el micrófono.
 
 ## Apogeo
 
@@ -308,7 +321,7 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 18 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 20 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 

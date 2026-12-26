@@ -130,7 +130,7 @@ async function testMenu(){
   const golf=offline?'Golf-Offline.html':'Golf.html'
   const fair=offline?'Feria-Nocturna-Offline.html':'Feria_Nocturna.html'
   const wings=offline?'Rasante-Offline.html':'Rasante.html'
-  const additions=['Chuza.html',offline?'Ultima-Ronda-Offline.html':'Ultima-Ronda.html',offline?'Pique-Offline.html':'Pique.html','Tercer-Toque.html','Polvareda.html','Apogeo.html']
+  const additions=['Chuza.html',offline?'Ultima-Ronda-Offline.html':'Ultima-Ronda.html',offline?'Pique-Offline.html':'Pique.html','Tercer-Toque.html','Polvareda.html','Apogeo.html','Peralte.html']
   const sword=offline?'Liza-Offline.html':'Liza.html'
   const surf=offline?'Brava-Offline.html':'Brava.html'
   const snow=offline?'FILO-Offline.html':'FILO.html'
@@ -153,7 +153,7 @@ async function testMenu(){
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
       await p.screenshot({path:'qa/menu-'+width+'.jpg',fullPage:true,quality:91})
     }
-    for(const [key,expected] of [['ArrowLeft',additions.at(-1)],['ArrowRight',games[0][1]],['ArrowDown',fair],['ArrowUp',games[0][1]],...additions.slice().reverse().map(name=>['ArrowLeft',name]),['ArrowLeft',sword],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
+    for(const [key,expected] of [['ArrowLeft',additions.at(-1)],['ArrowRight',games[0][1]],['ArrowDown',foil],['ArrowUp',games[0][1]],...additions.slice().reverse().map(name=>['ArrowLeft',name]),['ArrowLeft',sword],['ArrowLeft',wings],['ArrowLeft',surf],['ArrowLeft',snow],['ArrowLeft',bike],['ArrowLeft',foil],['ArrowLeft',fair],['ArrowLeft',golf]]){
       await p.keyboard.press(key)
       assert.equal(await p.evaluate(()=>document.activeElement.getAttribute('href')),expected)
     }

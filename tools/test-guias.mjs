@@ -15,7 +15,7 @@ try{
   await page.goto(file.startsWith('http')?file:pathToFileURL(file).href,{timeout:65000})
   await page.click('#guideBtn')
   const titles=new Set()
-  for(let i=0;i<18;i++){
+  for(let i=0;i<20;i++){
    await page.locator('#playShot').evaluate(el=>el.decode())
    const row=await page.evaluate(()=>[document.querySelector('#gameName').innerText,document.querySelector('nav a.active h2').innerText,document.querySelector('#playShot').naturalWidth,...['#manualHelp','#cameraHelp'].map(k=>document.querySelector(k).innerText.length)])
    assert.equal(row[0].toLowerCase(),row[1].toLowerCase())
@@ -24,7 +24,7 @@ try{
    if(i===3){await page.waitForTimeout(320);await page.screenshot({path:out+'/'+tag+'-guia.jpg',quality:95})}
    await page.keyboard.press('ArrowRight')
   }
-  assert.equal(titles.size,18)
+  assert.equal(titles.size,20)
   await page.keyboard.press('Escape')
   await page.waitForSelector('#how',{state:'hidden'})
   await page.setViewportSize({width:390,height:844})
@@ -38,10 +38,10 @@ try{
   await page.keyboard.press('?')
   await page.waitForSelector('#how[open]')
   const href=await page.locator('nav a.active').getAttribute('href')
-  assert.equal(href,'Polvareda.html')
+  assert.equal(href,'Peralte.html')
   await page.click('#launchGuide');await page.waitForURL('**/'+href,{timeout:60000})
   assert.deepEqual(errors,[])
-  console.log(tag,'18 guías, teclado, navegación, cierre y arranque OK',href)
+  console.log(tag,'20 guías, teclado, navegación, cierre y arranque OK',href)
   await page.close()
  }
 }finally{await browser.close()}
