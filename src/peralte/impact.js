@@ -2,6 +2,7 @@ import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {clamp,grade} from './route.js'
 import {randomSource} from './surfaces.js'
+import {leathers} from './leathers.js'
 import {pad,physics} from './ragdoll.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0)
@@ -22,29 +23,7 @@ function oval(group,mat,x,y,z,w,h,d){
 function block(group,mat,x,y,z,w,h,d,r){
   return part(group,new RoundedBoxGeometry(w,h,d,3,r),mat,x,y,z)
 }
-function joint(group,mat,r){
-  const mesh=oval(group,mat,0,0,0,r,r,r)
-  return p=>mesh.position.copy(p)
-}
-// Manga o pernera en el eje +Y. Los refuerzos se deforman con el segmento.
-function limb(group,mat,a,b,stripes=[]){
-  const root=new T.Group()
-  group.add(root)
-  const ring=(lo,hi,extra,surface)=>{
-    const radius=t=>a+(b-a)*t+extra
-    part(root,new T.CylinderGeometry(radius(hi),radius(lo),hi-lo,24),surface,0,(lo+hi)/2,0)
-  }
-  ring(-.04,1.03,0,mat)
-  // Ninguna banda comparte una cara con otra del mismo radio.
-  for(const [lo,hi,color] of stripes)ring(lo,hi,color===mat?0:.002,color)
-  return (start,end)=>{
-    const axis=v().subVectors(end,start)
-    root.position.copy(start)
-    root.scale.y=axis.length()
-    root.quaternion.setFromUnitVectors(up,axis.normalize())
-  }
-}
-function suit(group,m,shadow){
+function suit(group,m,shadow,dress){
   const jacket=new T.Group(),helmet=new T.Group()
   group.add(jacket,helmet)
   block(jacket,m.blue,0,-.213,0,.338,.548,.208,.099)
@@ -72,9 +51,7 @@ function suit(group,m,shadow){
     oval(helmet,m.dark,d*.059,.135,-.041,.015,.014,.059)
   }
   const legs=[-1,1].map(d=>{
-    const thigh=limb(group,m.blue,.081,.093,[[.16,.27,m.dark],[.71,.77,m.orange]])
-    const calf=limb(group,m.dark,.045,.071,[[.17,.27,m.orange],[.31,.34,m.bone],[.59,.91,m.blue]])
-    const knee=joint(group,m.dark,.082)
+    const leg=dress(group,d,false)
     const footShadow=occlusion(group,shadow,.267,.42)
     const kneeShadow=occlusion(group,shadow,.341,.36)
     const shoe=new T.Group()
@@ -84,7 +61,7 @@ function suit(group,m,shadow){
     block(shoe,m.orange,0,0,.058,.119,.018,.123,.008).rotation.x=.27
     return (p,ground)=>{
       const k=p['knee'+d],foot=p['foot'+d]
-      thigh(k,p['hip'+d]);knee(k);calf(foot,k)
+      leg(p['hip'+d],k,foot)
       contactShadow(k,.081,ground,kneeShadow)
       contactShadow(foot,.079,ground,footShadow)
       shoe.position.copy(foot)
@@ -158,7 +135,7 @@ function spray(group,d){
     g.setDrawRange(0,n)
   }
 }
-function arm(group,hand,d,m,shadow){
+function arm(group,hand,d,m,shadow,dress){
   const scatter=spray(group,d)
   const surface=hand.children[0]
   // Reutiliza las mallas del piloto, separando el material del pase de casco.
@@ -167,9 +144,8 @@ function arm(group,hand,d,m,shadow){
   const puck=part(hand,new T.CylinderGeometry(.054,.051,.023,36),m.dark,0,-pad+.0115,0)
   puck.name='Protector de palma'
   group.add(hand)
-  const upper=limb(group,m.blue,.079,.088,[[.71,.89,m.orange],[.67,.703,m.bone]])
-  const lower=limb(group,m.blue,.049,.072,[[0,.069,m.orange],[.069,.11,m.bone],[.11,.26,m.orange],[.27,.32,m.dark],[.69,.74,m.dark]])
-  const jointAt=joint(group,m.dark,.076),armShadow=occlusion(group,shadow,.31,.48)
+  const sleeve=dress(group,d,true)
+  const armShadow=occlusion(group,shadow,.31,.48)
   const shade=occlusion(group,shadow,.277,.401),print=occlusion(group,shadow,.231,.237)
   return (p,ground,t,r)=>{
     const palm=p['hand'+d],elbow=p['elbow'+d]
@@ -191,7 +167,7 @@ function arm(group,hand,d,m,shadow){
     shade(base.clone().addScaledVector(normal,.0016),q,gap)
     const wrist=v(0,0,.089).applyQuaternion(hand.quaternion).add(hand.position)
     contactShadow(elbow,.076,ground,armShadow)
-    jointAt(elbow);upper(elbow,p['shoulder'+d]);lower(wrist,elbow)
+    sleeve(p['shoulder'+d],elbow,wrist)
   }
 }
 export function impact(scene,glove,road){
@@ -213,8 +189,9 @@ export function impact(scene,glove,road){
     }
     material.defines={USE_UV:''}
   }
-  const shadow=penumbra(),torso=suit(body,m,shadow),shade=occlusion(body,shadow,.83,1.84)
-  const arms=[-1,1].map(d=>arm(rig,glove(d),d,m,shadow))
+  const dress=leathers()
+  const shadow=penumbra(),torso=suit(body,m,shadow,dress),shade=occlusion(body,shadow,.83,1.84)
+  const arms=[-1,1].map(d=>arm(rig,glove(d),d,m,shadow,dress))
   const ray=new T.Raycaster(v(),v(0,-1,0),0,2)
   // El peralte y la pintura comparten triángulos, no una altura analítica.
   // Corregir el plano tangente de la simulación con la cara bajo cada palma.
