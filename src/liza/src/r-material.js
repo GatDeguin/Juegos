@@ -299,6 +299,11 @@ ${rostroGLSL}
           vec3 trans=vec3(1.,.205,.097)*directLight.color*fino*(.17+.98*paso)*smoothstep(-.18,.75,-nl);
           reflectedLight.directDiffuse+=(piel+trans)*BRDF_Lambert(material.diffuseColor);`));
     s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'if(!(outgoingLight.x+outgoingLight.y+outgoingLight.z<1e6))outgoingLight=vec3(0.);outgoingLight=clamp(outgoingLight,vec3(0.),vec3(60.));\n#include <opaque_fragment>');
+    if(tipo==='acero'||o.key==='suelo'){
+      Object.assign(s.uniforms,RayosLiza.un)
+      s.fragmentShader=s.fragmentShader.replace('void main() {',trazadoGLSL+'\nvoid main() {')
+      if(tipo==='acero')s.fragmentShader=s.fragmentShader.replace('reflectedLight.indirectDiffuse*=cav;',aceroRT+'\nreflectedLight.indirectDiffuse*=cav;')
+    }
     if (o.frag) s.fragmentShader = o.frag(s.fragmentShader); if (o.vert) s.vertexShader = o.vert(s.vertexShader);
   };
   return m;

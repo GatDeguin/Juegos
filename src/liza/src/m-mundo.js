@@ -86,7 +86,23 @@ const Mundo = {
       if(uLl>0.){for(int k=0;k<3;k++){vec2 c=W*(3.1+float(k))+float(k)*7.3;vec2 id=floor(c);float hh=h31(vec3(id,float(k)));float tt=fract(uT*(1.1+hh*.5)+hh*9.);vec2 o=fract(c)-.5-(vec2(hh,fract(hh*17.))-.5)*.5;float d=length(o);rip+=normalize(o+1e-4)*sin((d-tt*.5)*46.)*exp(-abs(d-tt*.5)*17.)*(1.-tt);}rip*=uLl;}
       tn=normalize(mix(tn,vec3(aguaN.xz+rip*.135+(vec2(n3(vec3(W*9.,uT*.7)),n3(vec3(W*9.+9.,uT*.7)))-.5)*.016,1.),pud));diffuseColor.a=1.-smoothstep(12.2,16.6,rr+(fb(vec3(W*.9,8.))-.5)*4.);float moj=`)
       .replace('normal=pert(normal,vU*esc,tn);', 'normal=normalize((viewMatrix*vec4(normalize(vec3(tn.x,tn.z,tn.y)),0.)).xyz);')
-      .replace('#include <opaque_fragment>', `if(uRef>.5&&gPud>.02){vec2 q=gl_FragCoord.xy/rsz+tn.xy*.057;vec3 rf=texture2D(tRef,vec2(q.x,q.y)).rgb;vec3 vv=normalize(vViewPosition);float fr=.03+.97*pow(1.-clamp(dot(normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz),vv),0.,1.),4.2);outgoingLight=mix(outgoingLight,rf,clamp(fr*1.25,0.,1.)*smoothstep(.2,.9,gPud)*(1.-gEspuma));}outgoingLight*=mix(.25,1.,cav);
+      .replace('#include <opaque_fragment>', `if(rtN>0 && rr<6.4 && rtSombra(vWp,vec3(0.,1.,0.),5.75)){
+        outgoingLight*=1.-.27*(1.-smoothstep(5.4,6.4,rr));
+      }
+      if((uRef>.5||rtN>0)&&gPud>.02){
+        vec2 q=gl_FragCoord.xy/rsz+tn.xy*.057;
+        vec3 rf=uRef>.5?texture2D(tRef,q).rgb:outgoingLight;
+        vec3 V=normalize(cameraPosition-vWp);
+        float fr=.03+.97*pow(1.-clamp(V.y,0.,1.),4.2);
+        if(rtN>0&&gPud>.20){
+          vec3 N=normalize(normal*mat3(viewMatrix));
+          vec4 localRT=rtReflejo(vWp,N,-V,roughnessFactor);
+          rf=mix(rf,localRT.rgb,localRT.a*(uRef>.5?.66:1.));
+          fr=mix(fr,.035+.965*pow(1.-clamp(dot(N,V),0.,1.),5.),.64);
+        }
+        outgoingLight=mix(outgoingLight,rf,clamp(fr*1.25,0.,1.)*smoothstep(.2,.9,gPud)*(1.-gEspuma));
+      }
+      outgoingLight*=mix(.25,1.,cav);
       #include <opaque_fragment>`) });
     m.transparent = true; this.ground = new THREE.Mesh(g, m); this.ground.receiveShadow = true; this.ground.renderOrder = -2; scene.add(this.ground);
     this.rc = new THREE.PerspectiveCamera(); this.rc.layers.set(0); this.clip = [new THREE.Plane(V(0, 1, 0), -.005)];

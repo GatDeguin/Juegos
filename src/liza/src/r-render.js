@@ -170,7 +170,9 @@ const Post = {
       Mundo.prepararPBR=false
     }
     try{
+      RayosLiza.un.rtN.value=0
       Mundo.preRender(dt)
+      RayosLiza.actualizar()
       r.setRenderTarget(this.main)
       r.render(scene,camera)
     }finally{
