@@ -43,6 +43,8 @@ vec3 skinRelief(vec3 n,vec3 pos,float height){
 }
 `
 
+// In bind space the pad and the folds stay anchored as the skin stretches.
+// Close the crease beside the nose and gather the cheek below the lid.
 const regions=`
   vec3 h=vBody/.159;
   float x=abs(h.x),y=h.y;
@@ -85,6 +87,27 @@ const regions=`
     -.0018*oblique-.00162*fascia-.0023*groove-.00039*lid-.00037*wrinkle-.00063*furrow;
   float pigment=.234*beard+.068*arm+.045*chest;
   float film=clamp(.266+.35*brow+.22*cheek+.24*shoulder+.235*pec-.18*beard,0.,1.);
+  if(shear.w>0. && face>0.){
+    vec2 gap=vec2(vBody.x,vBody.y-8.03*.159)-pressure.xy;
+    float contact=exp(-dot(gap,gap)*230.)*pressure.z*face;
+    float nearSide=clamp(.5+pressure.x*h.x*13.,0.,1.);
+    float bunch=nearSide*face*(pressure.z+.72*pressure.w);
+    float slope=.49+.12*shear.y;
+    float crease=x-.17-slope*(7.73-y)-.024*pressure.z+.035*shear.x*h.x*pressure.w;
+    float pleat=band(crease,.034)*band(y-7.64,.187);
+    float roll=band(crease-.078,.068)*band(y-7.68,.18);
+    float underEye=y-8.017-.46*(x-.34)*(x-.34);
+    float bag=band(x-.393,.216)*(band(underEye,.024)+.53*band(underEye+.070,.02));
+    float pinch=band(y-7.504+.15*x,.026)*band(x-.189,.096);
+    float furrows=pleat+.69*bag+.51*pinch;
+    float crest=band(length(gap)-.034*shear.z,.019)*shear.w*cheek;
+    relief+=bunch*(.00176*roll-.00161*furrows)+.00098*crest;
+    occlusion*=1.-min(.47,bunch*(.19*pleat+.14*bag+.22*pinch));
+    oily+=.19*crest+.085*bunch*roll;
+    // Short pressure blanching, followed by warmth as the pad releases.
+    diffuseColor.rgb*=vec3(1.)+contact*vec3(.045,.112,.12)
+       -cheek*pressure.w*nearSide*vec3(.014,.087,.060);
+  }
   vec3 point=vBody;
 `
 
@@ -163,7 +186,7 @@ const finish=`
   outgoingLight+=peaks/(1.+peaks*2.05)-peaks;
 `
 
-export function rivalSkin(body,legs){
+export function rivalSkin(body,legs,impact){
   const state=new T.Vector4()
   const volumeMap=grain()
   for(const mat of [body,legs]){
@@ -176,6 +199,11 @@ export function rivalSkin(body,legs){
       compile.call(this,shader,renderer)
       shader.uniforms.dermis={value:volumeMap}
       shader.uniforms.exertion={value:state}
+      if(torso){
+        shader.uniforms.pressure={value:impact.pressure}
+        shader.uniforms.shear={value:impact.shear}
+        shader.fragmentShader='uniform vec4 pressure,shear;\n'+shader.fragmentShader
+      }
       shader.fragmentShader=common+shader.fragmentShader
         .replace('#include <roughnessmap_fragment>',(torso?regions:legsRegion)+surface)
         .replace('#include <normal_fragment_maps>','normal=skinRelief(normal,-vViewPosition,height);')

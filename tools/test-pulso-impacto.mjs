@@ -83,7 +83,7 @@ const tissue=facialResponse(g,resting)
 for(const side of [-1,1]){
   const {last}=contact({side})
   tissue.apply(last,1)
-  assert.ok(tissue.state.peak>.009&&tissue.state.peak<=.026001)
+  assert.ok(tissue.state.peak>.026&&tissue.state.peak<=.046001)
   let movement=0,near=0,far=0
   for(let i=0;i<p.length;i+=3){
     const dx=p[i]-resting[i]
@@ -98,9 +98,49 @@ for(const side of [-1,1]){
   tissue.restore()
   assert.deepEqual(r,normals)
   assert.deepEqual(p,resting)
+  assert.equal(tissue.state.pressure.lengthSq()+tissue.state.shear.lengthSq(),0)
   tissue.apply(last,duration)
   assert.equal(tissue.state.peak,0)
 }
 for(const opts of [{high:false},{blocked:true}])tissue.apply(contact(opts).last,1)
 assert.deepEqual(p,resting)
 console.log('Malla real, dirección, límites y restauración exacta de vértices y normales OK')
+
+// The pads can redirect the lip line, but must not push the cheek through
+// the orbit. Compare oriented triangle areas against the actual export.
+const u=new T.Vector3(),v=new T.Vector3(),w=new T.Vector3(),initialNormal=new T.Vector3()
+function areaNormal(array,t){
+  u.fromArray(array,tri[t]*3)
+  return v.fromArray(array,tri[t+1]*3).sub(u).cross(w.fromArray(array,tri[t+2]*3).sub(u))
+}
+const lowerLip=[]
+for(let i=0;i<p.length;i+=3){
+  if(Math.abs(resting[i])<.03&&resting[i+2]>.22&&Math.abs(resting[i+1]/.159-7.49)<.075)lowerLip.push(i)
+}
+assert.ok(lowerLip.length)
+function sampleMesh(offset,direction,age,force=1.68){
+  tissue.apply({high:true,blocked:false,direction,offset,square:1,force},age)
+  assert.ok(tissue.state.peak<=.046001)
+  for(let t=0;t<tri.length;t+=3){
+    initialNormal.copy(areaNormal(resting,t))
+    assert.ok(initialNormal.dot(areaNormal(p,t))>=0,'Triángulo invertido '+t/3+' a '+age+' en '+offset)
+  }
+  const lip=k=>lowerLip.reduce((sum,i)=>sum+p[i+k]-resting[i+k],0)/lowerLip.length
+  const movement=[lip(0),lip(1),tissue.state.peak]
+  tissue.restore()
+  return movement
+}
+for(const [offset,direction] of [
+  [[.095,-.058,-.09],[-.77,.08,.63]], [[-.051,-.096,-.09],[.16,.81,.63]],
+  [[.051,-.058,-.09],[-.16,.08,.98]], [[-.033,.025,-.106],[.17,.01,.96]],
+  [[0,-.03,-.11],[0,0,1]]
+]){
+  for(const age of [.5,1,1.5,2,2.5,3,4,5,6,7])sampleMesh(offset,direction,age)
+}
+const hook=(age,force)=>sampleMesh([.095,-.058,-.09],[-.77,.08,.63],age,force)
+const hard=hook(2,1.22)
+assert.ok(hard[0]<-.027&&hook(7,1.22)[0]>.004)
+assert.ok(hard[2]>hook(2,.5)[2]*1.45)
+assert.ok(sampleMesh([-.051,-.096,-.09],[.16,.81,.63],2,1.22)[1]>.011)
+assert.deepEqual(hook(2,1.22),hard)
+console.log('Cinco contactos máximos, presión, ascendente y retorno de los labios OK')

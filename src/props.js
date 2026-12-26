@@ -218,7 +218,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
       const age=hit?bag.frame-hit.frame:99
       const blow=state?.duel?.last
       const load=blow?.side===side?blow.force*Math.exp(-(state.frame-blow.frame)*.24):0
-      const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):Math.min(1,Math.max(glove?.compression||0,load))
+      const squeeze=hit?hit.power*Math.exp(-age*.38)*Math.sin(.76*age+.49):glove?.pad??Math.min(1,Math.max(glove?.compression||0,load))
       hand.scale.set((glove?side:1)*(1+squeeze*.098),1-squeeze*.19,1+squeeze*.073)
       if(glove)hand.position.copy(joint).normalize().multiplyScalar(.028+.011*squeeze)
       else hand.position.set(0,0,0)

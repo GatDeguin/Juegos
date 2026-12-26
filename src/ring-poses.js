@@ -10,7 +10,10 @@ function travel(e,enemy){
   return 0
 }
 function classic(f,away,phase){
-  const e=f.player,t=f.frame/60,w=travel(e,false)
+  const e=f.player,t=f.frame/60,hit=f.duel.last
+  const age=hit?f.frame-hit.frame+phase:100
+  const finish=f.state==='count'&&f.down==='enemy'&&hit?.high&&age<12
+  const w=finish?1-curve((age-2)/10):e.action==='recover'&&age<15?1-curve((e.t+phase)/10):travel(e,false)
   const cover=e.action==='guard',slip=e.action==='dodge'?Math.sin(Math.PI*e.t/e.duration):0
   const duck=e.side===0?.265*slip:0,roll=e.side*.229*slip
   const dip=duck+(!e.high?.067*w:0)
@@ -23,18 +26,25 @@ function classic(f,away,phase){
     const start=[roll*.73+side*(cover?.089:.16),1.566-dip+(cover?.113:0),lean+.18]
     const goal=e.high?away.head:away.chest
     const arc=Math.sin(k*Math.PI)
-    const stop=f.duel.last,age=stop?f.frame-stop.frame+phase:100
-    const target=stop?.side===side&&age<10?[stop.point[0],stop.point[1],stop.point[2]-.078]:
-      [goal[0]+side*.049,goal[1]-(e.high?.041:.098),goal[2]-.191]
+    const stop=hit
+    const upper=e.technique===1024||e.special
+    const aimHeight=e.high?(upper?.096:.041):.098
+    const target=stop?.side===side&&age<14?[stop.point[0],stop.point[1],stop.point[2]-.078]:
+      [goal[0]+side*.049,goal[1]-aimHeight,goal[2]-.191]
     // Carry the pad a short way through contact instead of leaving the
     // punching glove behind in midair as the cheek starts to move.
     if(stop?.side===side&&stop.high&&!stop.blocked&&stop.direction&&age<8){
-      const drive=.041*curve((age+.32)/2.2)*(1-curve((age-3)/5))*Math.min(stop.force,1.3)
+      const drive=.052*curve((age+.39)/2.48)*(1-curve((age-3)/5))*Math.min(stop.force,1.3)
       for(let j=0;j<3;j++)target[j]+=drive*stop.direction[j]
     }
     const fist=mix(start,target,k)
+    if(stop?.cinema&&age>=0&&age<11&&stop.side!==side){
+      const clear=curve(age/3)*(1-curve((age-4)/7))
+      fist[0]+=side*.038*clear
+      fist[1]-=.027*clear
+    }
     fist[0]+=side*arc*(e.technique===512?.235:.025)
-    fist[1]-=arc*(e.technique===1024||e.special?.22:.018)
+    fist[1]-=arc*(upper?.22:.018)
     const elbow=mix([roll*.4+side*.22,1.238-dip,.051],[side*.155,target[1]-.085,.305],k)
     return {fist,elbow,compression:stop?.side===side&&age<8?stop.force*Math.exp(-age*.39):0}
   })
@@ -59,6 +69,18 @@ function extend(f,p,other){
 // Predict just the next step of the recoil springs for display. Never
 // write render-time values back into the poses used by collision or AI.
 function recoil(f,p,phase){
+  if(f.state==='count'&&f.down==='enemy'&&f.duel.last?.high){
+    // Physics is frozen during the referee's count. Finish the neck's
+    // follow-through in the image before the torso lands on the canvas.
+    const age=f.frame-f.duel.last.frame+phase
+    if(age>=18)return p
+    const t=age/60
+    const response=t*Math.exp(-11*t)*(1-curve((age-8)/10))
+    const delta=k=>response*f.duel.load[k].v
+    const head=[p.head[0]+delta('headX'),p.head[1]+delta('headY'),p.head[2]+delta('headZ')]
+    const face=[p.face[0]+delta('pitch'),p.face[1]+delta('yaw'),p.face[2]+delta('roll')]
+    return {...p,head,face}
+  }
   if(!phase||f.state!=='fight')return p
   const delta=(key,k=315,damping=22)=>{
     const s=f.duel.load[key]
@@ -91,7 +113,7 @@ export function fighters(scene,rays){
       plane.material.opacity=.84*clamp((.38-h)/.27)
     }
   }
-  return (w,f,pov,phase=0,reduced=false)=>{
+  function update(w,f,pov,phase=0,reduced=false){
     w.hero.pelvis.visible=w.foe.pelvis.visible=!f
     if(!f){
       home.root.visible=away.root.visible=false
@@ -116,12 +138,38 @@ export function fighters(scene,rays){
       return player
     }
     const spatial=f.state==='fight'&&f.ring
-    const foe=recoil(f,spatial?.foe||f.duel.pose,phase)
-    const player=spatial?.player||classic(f,foe,phase)
+    const raw=spatial?.foe||f.duel.pose
+    const foe=reduced?raw:recoil(f,raw,phase)
+    let player=spatial?.player||classic(f,foe,phase)
     away.pose(spatial?foe:extend(f,foe,player),f,phase,reduced)
-    home.pose(pov?null:player,f)
+    const hit=f.duel.last
+    if(hit?.high&&!hit.blocked&&!reduced){
+      const age=f.frame-hit.frame+phase
+      if(age>=0&&age<9){
+        // Both camera rigs share the same pressure curve. Keep the tracked
+        // wrist and the poses used in collision detection untouched.
+        const pad=clamp(hit.force*(.34+.66*curve(age/1.05))*(1-curve((age-1.15)/5.3)))
+        const arms=player.arms.slice(),index=hit.side>0?1:0
+        if(arms[index]){
+          const arm=arms[index]={...arms[index],pad}
+          // A keyboard punch has no measured wrist. For the first few
+          // milliseconds seat the moving cushion against the deformed skin.
+          if(!spatial&&age<4.65){
+            const {x,y,z}=away.padPoint
+            const [dx,dy,dz]=hit.direction
+            const surface=[(x-.094*dx)/1.58,1.68+(y-1.86-.063*dy)/1.48,
+              (1.46-z-.057-.063*dz+.009*pad)/1.58]
+            arm.fist=mix(arm.fist,surface,1-curve((age-2.31)/2.34))
+          }
+        }
+        player={...player,arms}
+      }
+    }
+    home.pose(pov?null:player,f,phase,reduced)
     project(w)
     f.duel.view=player
     return player
   }
+  update.focusPoint=away.focusPoint
+  return update
 }

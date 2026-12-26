@@ -303,7 +303,7 @@ export function boxer(scene,hero,rays){
   }
   const trunks=new T.Group();root.add(trunks)
   const skinTone=skinMaterial().clone()
-  const complexion=hero?null:rivalSkin(bodyMat,skinTone)
+  const complexion=hero?null:rivalSkin(bodyMat,skinTone,tissue.state)
   if(hero){
     const pores=skinTone.map.clone()
     pores.colorSpace=T.NoColorSpace
@@ -321,7 +321,7 @@ export function boxer(scene,hero,rays){
     root.add(glove)
   }
   root.traverse(o=>rays.receive(o.material,['Cuero','Puno','Pulgar'].includes(o.name)))
-  const chin=vec(),crown=vec(),waist=vec(),sternum=vec()
+  const chin=vec(),crown=vec(),waist=vec(),sternum=vec(),focusPoint=vec(),padPoint=vec()
   const transform=(i,from,to,q,scale=one)=>{
     const bone=bones[i]
     bone.matrix.compose(to,q,scale)
@@ -383,14 +383,20 @@ export function boxer(scene,hero,rays){
     strands.eyes.position.x=clamp(gaze-.0015*h[1]+dart,-.002,.002)
     strands.eyes.position.y=.0008+.006*focus+.00027*Math.sin(f.frame*.089)
     const squint=close&&!hero&&!reduced?
-      T.MathUtils.smoothstep(age,0,1.65)*(1-T.MathUtils.smoothstep(age,4.2,9)):0
+      T.MathUtils.smoothstep(age,0,1.1)*(1-T.MathUtils.smoothstep(age,4.9,9)):0
     const blink=close?Math.max(squint,Math.sin(Math.PI*age/9)):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
     const flinch=Math.max(blink,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
     for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+k*((8.183*unit-resting[i*3+1])*(flinch*1.29+(rising?.31:.16))+strands.eyes.position.y*.58))
     const tired=1-who.stamina/100
-    strands.eyes.position.z=.0034-.009*squint
+    strands.eyes.position.z=.0034-.013*squint
     strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)-.0037*squint
-    const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038:0)
+    const sideLoad=squint*clamp((hit?.offset?.[0]||0)/.077,-1,1)
+    // Rotate about the bridge, not the origin at the base of the rig.
+    const tilt=strands.brow.rotation.z=-.045*sideLoad
+    strands.brow.position.x=1.325*Math.sin(tilt)
+    strands.brow.position.y+=1.325*(1-Math.cos(tilt))-.0024*squint
+    strands.brow.position.z=.0049*squint
+    const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038*(hero||reduced?1:blink):0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
     const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
     for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
@@ -423,8 +429,9 @@ export function boxer(scene,hero,rays){
     const orient=qRot(.132+h[0]+(close?.061*(hero||reduced?1:blink):0)-.092*focus+.014*Math.sin(.081*f.frame),h[1]+yaw*.22-.45*face.x+focusTurn,h[2]+lean*.32+.023*Math.sin(.061*f.frame+id))
     if(squint&&hit.direction){
       const [dx,dy,dz]=hit.direction
-      const k=squint*Math.min(1.35,hit.force)
-      orient.multiply(qRot(-(.035*dz+.085*dy)*k,.145*dx*k,-.057*dx*k))
+      const k=squint*Math.min(1.35,hit.force)*(.48+.52*hit.square)
+      const turn=T.MathUtils.smoothstep(age,.6,3.83)
+      orient.multiply(qRot(-(.051*dz+.137*dy)*k,(.063+.241*turn)*dx*k,-.034*dx*k))
     }
     const headScale=vec(hero?1.02:1.045+.023*(id%5),1.034,1.044)
     const pivot=rest.pelvis
@@ -439,7 +446,7 @@ export function boxer(scene,hero,rays){
     segment(4,rest.neck,rest.face,neck,face)
     transform(5,rest.face,face,orient,headScale)
     cap.matrix.copy(bones[5].matrix);cap.matrixWorldNeedsUpdate=true
-    const fall=who.action==='down'?T.MathUtils.smoothstep(who.t,1,37):0
+    const fall=who.action==='down'?T.MathUtils.smoothstep(who.t+phase,1,37):0
     // Land around the pelvis instead of rotating around the scene origin.
     const rise=f.state==='count'?T.MathUtils.smoothstep(f.rise,.65,1):0
     const down=fall*(1-rise)
@@ -461,6 +468,12 @@ export function boxer(scene,hero,rays){
       }
       root.position.y-=lowest
       root.updateMatrixWorld(true)
+    }
+    if(!hero){
+      focusPoint.set(0,-.033,.063).applyQuaternion(orient).add(face)
+        .applyQuaternion(root.quaternion).add(root.position)
+      if(tissue.state.peak)padPoint.copy(tissue.state.point).applyMatrix4(bones[5].matrix)
+        .applyQuaternion(root.quaternion).add(root.position)
     }
     if(rays.enabled){
       root.updateWorldMatrix(true,false)
@@ -505,11 +518,12 @@ export function boxer(scene,hero,rays){
       // is the anatomical right glove, including when Vega turns around.
       gloveFrame(m.quaternion,d,-side,true)
       const impact=hero?(f.bag?.impact||f.duel?.last):f.duel.homeHit
-      const age=impact?f.frame-impact.frame:999
+      const age=impact?f.frame-impact.frame+phase:999
       const compression=clamp(Math.max(arm?.compression||0,
         impact?.side===side*(hero?-1:1)?(impact.force??impact.power/1.55)*Math.exp(-age*.24):0),0,1)
-      m.scale.set(-side*(1.53+compression*.15),1.34-compression*.254,1.56+.114*compression)
-      m.position.addScaledVector(d,.015*compression)
+      const pad=arm?.pad??compression
+      m.scale.set(-side*(1.53+pad*.15),1.34-pad*.254,1.56+.114*pad)
+      m.position.addScaledVector(d,.015*pad)
       if(rays.enabled){
         rays.mitt(m,hero?1:2)
         rays.local(root,elbow,wrist,.074)
@@ -520,5 +534,5 @@ export function boxer(scene,hero,rays){
       }
     }
   }
-  return {pose,root,contacts:[...feet,...gloves]}
+  return {pose,root,focusPoint,padPoint,contacts:[...feet,...gloves]}
 }

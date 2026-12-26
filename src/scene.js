@@ -461,12 +461,27 @@ export class Stage {
       c.fov=40+Math.max(0,1.30-c.aspect)*37
       c.updateProjectionMatrix()
     }
-    if(facial&&strike.cinema&&!reduced&&elapsed<15&&bout.state==='fight'){
+    if(first)this.fx.lens.punch.set(0,0,0,0)
+    const finish=bout?.state==='count'&&bout.down==='enemy'
+    if(facial&&strike.cinema&&!reduced&&elapsed>=0&&elapsed<18&&(bout.state==='fight'||finish)){
       const age=elapsed+phase
-      const push=strike.cinema*T.MathUtils.smoothstep(age,0,2.7)*(1-T.MathUtils.smoothstep(age,3,15))
-      c.fov*=1-(pov?.098:.144)*push
-      c.rotateX((pov?.008:.042)*push)
+      const push=strike.cinema*T.MathUtils.smoothstep(age,0,2.91)*(1-T.MathUtils.smoothstep(age,4.3,18))
+      // Follow the animated face, not the now empty point of contact.
+      // A narrower field of view keeps the glove and head on the same axis.
+      const head=this.fighters.focusPoint.clone()
+      const accent=push*(this.prefs.cinematic?(ring?.player ? .48 : 1):.17)
+      const weight=Math.min(1,c.aspect*1.43)
+      const lateral=strike.direction[0]
+      head.x+=.037*lateral
+      const start=c.quaternion.clone()
+      c.lookAt(head)
+      c.quaternion.slerp(start,1-.93*accent)
+      c.rotateZ(.038*lateral*accent)
+      c.fov*=1-(pov?.49:.635)*accent*weight
       c.updateProjectionMatrix()
+      c.updateMatrixWorld()
+      head.project(c)
+      this.fx.lens.punch.set(.5+.5*head.x,.5+.5*head.y,accent,c.aspect)
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
     if(this.id==='ve'&&show&&hands.some(h=>h.active))w.hand.root.visible=false

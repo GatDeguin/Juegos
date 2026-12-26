@@ -44,7 +44,7 @@ void main(){
 }`
 
 export function impactSpray(scene){
-  const capacity=160
+  const capacity=240
   const g=new T.InstancedBufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,1,-1,0,-1,1,0,1,1,0],3))
   g.setIndex([0,1,2,2,1,3])
@@ -70,22 +70,24 @@ export function impactSpray(scene){
     const power=Math.min(hit.force,1.53)
     let seed=34721+hit.frame*1129+side
     const rand=()=>(seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296
-    const n=Math.round((quality===0?20:quality===1?80:103)*power)
+    const burst=hit.cinema||0
+    const n=Math.min(capacity,Math.round((quality===0?20:quality===1?80:103)*power*(1+.51*burst)))
     for(let i=0;i<n;i++){
       const fog=i%7===0&&quality!==0
       // A fast leading fan off the padded contact and a slower release
       // from the hairline. Keep the origin fixed once the head turns.
-      const brow=i%3===0
-      const sign=brow?-side:side
+      const crown=burst>0&&i%5===1
+      const brow=crown||i%3===0
+      const sign=crown&&i%2===1?side:brow?-side:side
       const theta=(rand()-.31)*1.55
       const speed=(.85+rand()*2.83)*(.36+.68*power)
       const ox=brow?x-1.58*hit.offset[0]+sign*(.048+rand()*.079):x+sign*rand()*.037
-      const oy=brow?y-1.48*hit.offset[1]+.068+rand()*.068:y+.118*rand()-.018
-      const radius=fog ? .015+.025*rand() : .00112+.00221*rand()**2
+      const oy=crown?y-1.48*hit.offset[1]+.125+rand()*.03:brow?y-1.48*hit.offset[1]+.068+rand()*.068:y+.118*rand()-.018
+      const radius=fog ? .016+.025*rand() : .00076+.00246*rand()**2
       const vx=speed*(sign*Math.cos(theta)*.88+.39*dx)
-      const vy=speed*(Math.sin(theta)+.4*dy)+.47
+      const vy=speed*((crown?.34+.52*Math.abs(Math.sin(theta)):Math.sin(theta))+.42*dy)+.47
       const vz=speed*(.78*rand()-.42*dz-.19)
-      spawn.setXYZW(i,ox,oy,z+(rand()-.4)*.094,radius)
+      spawn.setXYZW(i,ox,oy,z+(rand()-.4)*.094+(crown?.041:0),radius)
       launch.setXYZW(i,vx,vy,vz,fog ? .115+rand()*.126 : .215+rand()*.332)
       traits.setXYZW(i,(brow ? .013 : 0)+rand()*.025,fog?10.5:1.6+3.1*rand(),rand(),Number(fog))
     }

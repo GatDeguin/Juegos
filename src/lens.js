@@ -11,6 +11,9 @@ uniform sampler2D frame;
 uniform vec2 px,focus;
 uniform float impact,t,film,habitat,boxing;
 uniform vec3 cool,warm;
+#ifdef PULSO
+uniform vec4 punch;
+#endif
 varying vec2 q;
 float light(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
 float hash(vec2 p){return fract(sin(dot(p,vec2(53.17,119.49)))*4481.39);}
@@ -29,9 +32,23 @@ void main(){
   vec3 blurred=vec3(0.);
   vec3 bloom=vec3(0.);
   float bokeh=film*smoothstep(.09,.32,dot(from,from));
+  #ifdef PULSO
+    // Spend the existing bloom taps on pulling the distant stands out
+    // of focus. Protect the moving head, glove, and nearby spray.
+    vec2 field=(q-punch.xy)*vec2(punch.w,1.);
+    float fall=punch.z*smoothstep(.057,.25,dot(field,field));
+    bokeh=max(bokeh,fall);
+  #endif
   vec2 radiusPx=px*(2.2+3.2*bokeh);
+  #ifdef PULSO
+    float angle=hash(gl_FragCoord.xy)*6.2831853*fall;
+    radiusPx=px*(2.2+3.2*bokeh-3.07*fall);
+  #endif
   for(int j=0;j<10;j++){
     float a=float(j)*2.39996;
+    #ifdef PULSO
+      a+=angle;
+    #endif
     vec2 k=vec2(cos(a),sin(a));
     vec3 s=texture2D(frame,uv+k*radiusPx*(1.+float(j)*.245)).rgb;
     // Reserve the halo for hot lamps, signage and reflected sunlight.
@@ -63,6 +80,9 @@ void main(){
     float snow=smoothstep(.24,.75,lum)*smoothstep(.03,.38,q.y);
     rgb=mix(rgb,vec3(.89,.96,1.),.23*snow);
   }
+  #ifdef PULSO
+    rgb*=1.-.318*fall;
+  #endif
   rgb+=.083*(rgb-.5)*(1.-abs(2.*rgb-1.));
   rgb*=1.-radius*(.49+.28*film);
   rgb+=impact*vec3(.096,.061,.032)*exp(-26.*dot(from,from));
@@ -81,7 +101,9 @@ export class Lens {
       frame:{value:null},px:{value:new T.Vector2()},focus:{value:new T.Vector2(.5,.5)},
       boxing:{value:id==='pu'?1:0},impact:{value:0},film:{value:0},t:{value:0},habitat:{value:-1},cool:{value:new T.Vector3(...cool)},warm:{value:new T.Vector3(...warm)}
     }
-    this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,depthTest:false,depthWrite:false})))
+    if(id==='pu')uniforms.punch={value:this.punch=new T.Vector4(0,0,0,0)}
+    const defines=id==='pu'?{PULSO:1}:{}
+    this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,defines,depthTest:false,depthWrite:false})))
   }
   render(w,enabled,cut,time,flash,focus){
     const r=w.renderer||w.gl

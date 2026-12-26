@@ -202,7 +202,9 @@ export class Duel{
       const hit=this.last,age=hit?f.frame-hit.frame:Infinity
       const ramp=enabled&&hit?.cinema&&age>=0&&age<10?
         hit.cinema*(1-curve((age-2)/8)):0
-      const rate=Math.max(f.ring ? .48 : 0,1-.76*ramp)
+      // Hold a clean heavy connection long enough to read the compression
+      // and the first rebound. Keep real camera samples flowing in live play.
+      const rate=Math.max(f.ring ? .48 : .18,1-(.76+.06*curve((ramp-.86)/.14))*ramp)
       const cost=(1-phase)/rate
       if(budget+1e-9<cost)return phase+budget*rate
       budget-=cost;phase=0
@@ -220,7 +222,7 @@ export class Duel{
     const dir=hit?.direction||[type===512?-side*.77:-side*.16,type===1024?.81:high?.08:-.11,type?.63:.98]
     const center=(high?this.pose?.head:this.pose?.chest)||[0,high?1.68:1.47,.83]
     const point=hit?.point||(blocked&&this.pose?plus(this.pose.arms[side<0?0:1].fist,0,0,-.082):
-      plus(center,side*(type===512?.095:.051),high?-.058:-.119,-.09))
+      plus(center,side*(type===512?.095:.051),high?(type===1024?-.096:-.058):-.119,-.09))
     const dx=clamp((point[0]-center[0])/.112,-1,1)
     const square=hit?.normal?clamp(-dot(dir,hit.normal)):.94
     const speed=hit?.speed||(p.special?6.9:p.strong?5.3:3.75)
@@ -266,7 +268,9 @@ export class Duel{
       (force>=1.00||counter&&force>=.81||p.special&&force>=.8)
     const cinema=accent?clamp(.77+.38*(force-.88)+(counter ? .09 : 0),.72,1):0
     if(accent)this.nextAccent=f.frame+132
-    this.last={frame:f.frame,point,side,force,high,blocked,square,impulse,
+    const facing=this.pose?.face
+    const attitude=facing?[facing[0],facing[1]-.22*this.pose.yaw-.71*center[0],facing[2]]:null
+    this.last={frame:f.frame,point,side,force,high,blocked,square,impulse,attitude,
       offset,direction:dir.slice(),normal:hit?.normal?.slice(),technique:type,cinema}
     return this.last
   }
