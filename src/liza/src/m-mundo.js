@@ -40,14 +40,16 @@ const Mundo = {
   },
   /* ---- huellas y sangre: se estampan en una textura que persiste todo el duelo ---- */
   huellas() {
-    this.hr = RT(1024, 1024, { type: THREE.UnsignedByteType }); this.hS = new THREE.Scene(); this.hC = new THREE.OrthographicCamera ? null : null; this.pend = [];
+    this.hr = RT(1024, 1024, { type: THREE.UnsignedByteType });
+    this.rojo=RT(1024,1024,{type:THREE.UnsignedByteType,format:THREE.RedFormat}); this.hS = new THREE.Scene(); this.hC = new THREE.OrthographicCamera ? null : null; this.pend = [];
     const m = this.hM = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { k: { value: 0 }, a: { value: 1 }, s: { value: 0 } }, vertexShader: 'varying vec2 u;uniform vec4 P;uniform vec2 R;void main(){u=position.xy;vec2 q=position.xy*P.zw;q=vec2(q.x*R.x-q.y*R.y,q.x*R.y+q.y*R.x)+P.xy;gl_Position=vec4(q/6.5,0.,1.);}',
       fragmentShader: `varying vec2 u;uniform float k,a,s;${NOISE}void main(){vec4 o=vec4(0.);float n=n3(vec3(u*3.,s));if(k<.5){vec2 q=u;float w=.62+.16*smoothstep(-.2,.6,q.y)-.10*smoothstep(-.05,-.35,-abs(q.y+.15));float d=max(abs(q.x)/w,length(vec2(q.x*1.1,(abs(q.y)-.30)/.70*step(.30,abs(q.y)))));float in_=smoothstep(1.,.82,d);float tr=step(.5,fract(q.y*7.))*.18;o.r=in_*(.72+tr)*a;o.b=smoothstep(1.35,1.02,d)*(1.-in_)*.6*a;}
-      else{float r=length(u)+ (n-.5)*.55+(n3(vec3(u*8.,s+3.))-.5)*.3;o.g=smoothstep(.72,.45,r)*a;if(k>1.5){o.g*=0.;o.r=smoothstep(.8,.3,r)*a*.8;}}gl_FragColor=o;}` });
+      else if(k>2.5){float d=length(u)+.44*(n-.5)+.31*(n3(vec3(u*10.,s))-.5);float cola=length((u-vec2(.38,.14))*vec2(1.3,1.9));o.r=max(1.-smoothstep(.46,.71,d),1.-smoothstep(.10,.24,cola));}
+      else{float r=length(u)+ (n-.5)*.55+(n3(vec3(u*8.,s+3.))-.5)*.3;o.r=smoothstep(.8,.3,r)*a*.8;}gl_FragColor=o;}` });
     m.uniforms.P = { value: new THREE.Vector4() }; m.uniforms.R = { value: new THREE.Vector2(1, 0) }; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); this.hq = new THREE.Mesh(g, m); this.hq.frustumCulled = false; this.hS.add(this.hq); this.limpiar();
   },
   limpiar() { this.pend.length = 0; this.uG?.uOnda.value.forEach(o=>o.set(0,0,-2,0)); const c = renderer.getClearColor(new THREE.Color()), a = renderer.getClearAlpha(); renderer.setRenderTarget(this.hr); renderer.setClearColor(0, 0); renderer.clear(); renderer.setRenderTarget(null); renderer.setClearColor(c, a); },
-  pisar(x, z, r, a = 1) { this.uG.uOnda.value[this.pasoAgua++%6].set(x,z,this.uT.value,a); this.pend.push([0, x, z, .062, .152, r, a]); }, mancha(x, z, s, a = 1) { if (Opc.sangre) this.pend.push([1, x, z, s, s * rand(.7, 1.2), rand(6.28), a]); }, hundir(x, z, s) { this.pend.push([2, x, z, s, s, rand(6), 1]); },
+  pisar(x, z, r, a = 1) { this.uG.uOnda.value[this.pasoAgua++%6].set(x,z,this.uT.value,a); this.pend.push([0, x, z, .062, .152, r, a]); }, hundir(x, z, s) { this.pend.push([2, x, z, s, s, rand(6), 1]); },
   estampar() { if (!this.pend.length) return; const ac = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(this.hr); const u = this.hM.uniforms; for (const [k, x, z, w, h, r, a] of this.pend.splice(0, 24)) { u.k.value = k; u.a.value = a; u.s.value = rand(50); u.P.value.set(x, z, w, h); u.R.value.set(Math.cos(r), Math.sin(r)); renderer.render(this.hS, quad.c); } renderer.setRenderTarget(null); renderer.autoClear = ac; },
   suelo() {
     this.pasoAgua=0
@@ -58,13 +60,13 @@ const Mundo = {
     const punto=x=>x*(.44+.56*(x/18)**2)
     for(let i=0;i<suelo.count;i++)suelo.setXY(i,punto(suelo.getX(i)),punto(suelo.getY(i)))
      g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), r = Math.hypot(x, z); p.setY(i, (vnoise(x * .9 + 40, z * .9 + 40, 512) - .5) * .05 * smooth((r - RING) / 2) + (vnoise(x * .35 + 9, z * .35 + 9, 512) - .5) * .16 * smooth((r - 7) / 5) - .012 * smooth((r - 13) / 4)); } g.computeVertexNormals();
-    this.uG = { uOnda:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,-2,0))},tB: { value: Pack.tex('hierba_c') }, tBn: { value: Pack.tex('hierba_n', false) }, tN2: { value: Pack.tex('nieve_n', false) }, tH: { value: this.hr.texture }, tRef: { value: null }, uRef: { value: 0 }, uNie: { value: 0 }, uLl: this.uLluvia, rsz: { value: new THREE.Vector2(1, 1) }, uCh: { value: .5 }, bt: { value: V(1, 1, 1) }, uBoot: {value: Array.from({length:4},()=>new THREE.Vector4(0,9,0,0))}, uCo: { value: Array.from({ length: 9 }, () => new THREE.Vector4(0, 9, 0, .1)) } };
-    const m = pbr({ t: 'barro', esc: 1, un: this.uG, key: 'suelo', tipo: 'piedra', vert:desplazarBarro, frag: f => f.replace('uniform sampler2D tC,tN;', 'uniform sampler2D tC,tN,tB,tBn,tN2,tH,tRef;uniform float uRef,uNie,uLl,uCh;uniform vec4 uCo[9],uBoot[4];uniform vec2 rsz;uniform vec3 bt;float gPud;uniform vec4 uOnda[6];float gEspuma=0.;'+aguaGLSL)
+    this.uG = { tRojo:{value:this.rojo.texture},uRojo:{value:0},uOnda:{value:Array.from({length:6},()=>new THREE.Vector4(0,0,-2,0))},tB: { value: Pack.tex('hierba_c') }, tBn: { value: Pack.tex('hierba_n', false) }, tN2: { value: Pack.tex('nieve_n', false) }, tH: { value: this.hr.texture }, tRef: { value: null }, uRef: { value: 0 }, uNie: { value: 0 }, uLl: this.uLluvia, rsz: { value: new THREE.Vector2(1, 1) }, uCh: { value: .5 }, bt: { value: V(1, 1, 1) }, uBoot: {value: Array.from({length:4},()=>new THREE.Vector4(0,9,0,0))}, uCo: { value: Array.from({ length: 9 }, () => new THREE.Vector4(0, 9, 0, .1)) } };
+    const m = pbr({ t: 'barro', esc: 1, un: this.uG, key: 'suelo', tipo: 'piedra', vert:desplazarBarro, frag: f => f.replace('uniform sampler2D tC,tN;', 'uniform sampler2D tC,tN,tB,tBn,tN2,tH,tRef,tRojo;uniform float uRojo,uRef,uNie,uLl,uCh;uniform vec4 uCo[9],uBoot[4];uniform vec2 rsz;uniform vec3 bt;float gPud;uniform vec4 uOnda[6];float gEspuma=0.;'+aguaGLSL)
       .replace('vec2 uvt=vU*esc;', 'vec2 W=vWp.xz;vec2 uvt=W*.42;').replace('vec4 cT=texture2D(tC,uvt);vec3 nT=texture2D(tN,uvt).xyz;', `
       float rr=length(W);float mz=smoothstep(.35,.65,fb(vec3(W*.55,1.)));vec2 uv2=mat2(.8,.6,-.6,.8)*W*.31+.37;
       vec4 cT=mix(texture2D(tC,uvt),texture2D(tC,uv2),mz);vec3 nT=mix(texture2D(tN,uvt).xyz,texture2D(tN,uv2).xyz,mz);cT.rgb*=bt;
       float gm=smoothstep(5.2,7.8,rr+(fb(vec3(W*1.3,4.))-.5)*3.4);vec2 ug=W*.36;cT.rgb=mix(cT.rgb,texture2D(tB,ug).rgb*vec3(.92,.95,.85),gm);nT=mix(nT,texture2D(tBn,ug).xyz,gm);
-      vec4 hu=vec4(0.);vec2 hv=W/13.+.5;float hin=step(max(abs(W.x),abs(W.y)),6.45);if(hin>.5)hu=texture2D(tH,hv);`)
+      vec4 hu=vec4(0.);vec2 hv=W/13.+.5;float hin=step(max(abs(W.x),abs(W.y)),6.45);if(hin>.5){hu=texture2D(tH,hv);hu.g=uRojo>.5?texture2D(tRojo,hv).r:0.;}`)
       .replace('diffuseColor.rgb*=cT.rgb*gan;', `
       float lu=dot(cT.rgb,vec3(.33));float lo=fb(vec3(W*.42,7.))*.75+fb(vec3(W*1.7,2.))*.35;float pud=smoothstep(.0,.055,uCh-lo+(.16-lu)*.35-hu.b*.05+hu.r*.05);pud*=1.-smoothstep(5.6,8.6,rr)*.75;pud=max(pud,smoothstep(.08,.52,cuenca(W)*smoothstep(.16,1.,uMoja)+.085*(lo-.5)));pud*=1.-uNie*.8;gPud=pud;
       float sn=0.;if(uNie>0.){float cov=smoothstep(.30,.52,fb(vec3(W*.8,3.))+smoothstep(1.2,5.6,rr)*.42-lu*.15);sn=cov*uNie*(1.-smoothstep(.35,1.,hu.r)*.30);vec3 sN=texture2D(tN2,W*.33).xyz;nT=mix(nT,vec3(sN.xy,.62),sn);cT.rgb=mix(cT.rgb,vec3(.70,.74,.80)*(.86+.2*fb(vec3(W*6.,1.))),sn);}
@@ -80,7 +82,7 @@ const Mundo = {
          so*=1.-.84*h*exp(-dot(boot,boot)*.91);
        }
        cav=so;}diffuseColor.rgb*=1.-hu.r*mix(.34,.20,sn);float wet=clamp(uMoja*.85+pud*.7+hu.r*.25,0.,1.)*(1.-sn);diffuseColor.rgb*=1.-.50*wet;gRug=mix(gRug,gRug*.68,wet);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075,.004,.004),clamp(hu.g,0.,1.)*.88);gRug=mix(gRug,.16,hu.g);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.081,.001,.002)*(.45+.72*n3(vec3(W*95.,4.))),clamp(hu.g,0.,1.)*.98);gRug=mix(gRug,.16,hu.g);
       ${superficieDeAgua}
       vec2 rip=vec2(0.);
       if(uLl>0.){for(int k=0;k<3;k++){vec2 c=W*(3.1+float(k))+float(k)*7.3;vec2 id=floor(c);float hh=h31(vec3(id,float(k)));float tt=fract(uT*(1.1+hh*.5)+hh*9.);vec2 o=fract(c)-.5-(vec2(hh,fract(hh*17.))-.5)*.5;float d=length(o);rip+=normalize(o+1e-4)*sin((d-tt*.5)*46.)*exp(-abs(d-tt*.5)*17.)*(1.-tt);}rip*=uLl;}
@@ -136,7 +138,7 @@ const Mundo = {
   preRender() { // reflejo plano para los charcos
     this.uS.pasosCielo.value=Post.q===PERFILES.ultra?12:Post.q.ao>=9?6:Post.q.ao?4:0
     if(this.probePending&&Post.q.ao>=9)this.reflejosDelCampo()
-    this.estampar(); const q = Post.q, R = this.uG; const on = q.charco > 0 && this.uG.uCh.value > .3; R.uRef.value = on ? 1 : 0; renderer.shadowMap.autoUpdate = true; if (!on) return;
+    Sangre.actualizar();this.estampar(); const q = Post.q, R = this.uG; const on = q.charco > 0 && this.uG.uCh.value > .3; R.uRef.value = on ? 1 : 0; renderer.shadowMap.autoUpdate = true; if (!on) return;
     const w = Math.round(Post.w * q.charco), h = Math.round(Post.h * q.charco); if (!this.rr || this.rr.width !== w || this.rr.height !== h) { if (this.rr) this.rr.dispose(); this.rr = RT(w, h, { depthBuffer: true }); R.tRef.value = this.rr.texture; } R.rsz.value.set(Post.w, Post.h);
     const c = this.rc; c.copy(camera, false); c.layers.set(0); c.matrixAutoUpdate = false; camera.updateMatrixWorld(); const S = _m.makeScale(1, -1, 1); c.matrixWorld.copy(S).multiply(camera.matrixWorld); c.matrixWorldInverse.copy(c.matrixWorld).invert(); c.projectionMatrix.copy(camera.projectionMatrix); c.matrixWorldAutoUpdate = false;
     // Menos muestras de nube en la copia reducida del cielo.

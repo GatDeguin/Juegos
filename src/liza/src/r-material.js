@@ -61,10 +61,10 @@ uniform sampler2D tC,tN;uniform vec2 esc;uniform float nk,gan;
 uniform vec4 uH[14];uniform vec4 uHd[14];uniform float uBarro;uniform vec3 uManoL,uManoR,uEjeL,uEjeR,uMuneL,uMuneR;
 #endif
 uniform float uOx;
-vec3 gNor;float gRug;float gHum;float gSan;
+vec3 gNor;float gRug;float gHum;float gSan;float gCorte;
 vec3 pert(vec3 N,vec2 uvv,vec3 t){vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);vec2 s0=dFdx(uvv),s1=dFdy(uvv);vec3 a=cross(q1,N),b=cross(N,q0);vec3 T=a*s0.x+b*s1.x,B=a*s0.y+b*s1.y;float d=max(dot(T,T),dot(B,B));float k=d==0.?0.:inversesqrt(d);return normalize(T*(t.x*k)+B*(t.y*k)+N*t.z);}
 vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3 r1=cross(b,N),r2=cross(N,a);float d=dot(a,r1);vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2);return normalize(abs(d)*N-g);}`)
-      .replace('#include <map_fragment>', `gRug=1.;gHum=0.;gSan=0.;vec3 tn=vec3(0.,0.,1.);float cav=1.;
+      .replace('#include <map_fragment>', `gRug=1.;gHum=0.;gSan=0.;gCorte=0.;vec3 tn=vec3(0.,0.,1.);float cav=1.;
 #ifdef MAPA
   #ifdef TRI
    vec3 bw=pow(abs(vRn),vec3(4.));bw/=bw.x+bw.y+bw.z;vec2 uvt=bw.x>.5?vWp.zy:bw.y>.5?vWp.xz:vWp.xy;uvt*=esc;
@@ -167,12 +167,7 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
 #endif
 #ifdef CUERPO
  {float mb=fb(vR*vec3(17.,11.,17.));float al=smoothstep(.62,.02,vR.y-uBarro*1.1+(mb-.5)*.55);float sal=smoothstep(.58,.92,n3(vR*46.)*.6+n3(vR*120.)*.4+uBarro*.05)*smoothstep(1.0,.25,vR.y-uBarro)*.7;float br=clamp(al*1.15+sal,0.,1.);br*=smoothstep(.15,.65,mb+al*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.105,.074,.050)*(.6+.9*mb),br*.93);gRug=mix(gRug,.55+.35*mb,br);gHum=br*.0;gSan=0.;
- #ifndef SIN_SANGRE
-  for(int i=0;i<14;i++){if(uH[i].w<=0.)continue;vec3 d=vR-uH[i].xyz;float al2=dot(d,uHd[i].xyz);vec3 e=d-uHd[i].xyz*al2*.82;float ns=(fb(vR*55.)-.5)*.9;float r=length(e)/uH[i].w+ns*.5;float s=smoothstep(1.,.55,r);float dr=uHd[i].w;vec2 h=d.xz;float ch=smoothstep(.016+.012*n3(vR*vec3(40.,0.,40.)+float(i)),.0,length(h-vec2(n3(vec3(d.y*22.,float(i),1.))-.5)*.03))*step(d.y,0.)*smoothstep(dr,dr*.6,-d.y);gSan=max(gSan,max(s,ch*.9));}
-  gSan*=smoothstep(.0,.3,.55+fb(vR*90.)-.3);
- #endif
  }
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.006,.005),gSan*.94);gRug=mix(gRug,.22,gSan*.85);
 #endif
  float moj=uMoja*(.55+.45*fb(vR*5.+vWp*.0));
 #ifndef T_PIEDRA
@@ -191,10 +186,64 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
 
 ${rostroGLSL}
  {float mb=fb(vR*30.);float sp=smoothstep(.77,.9,n3(vR*115.)*.55+n3(vR*320.)*.45)*uSucio*.57;float sm=smoothstep(.42,.85,fb(vR*13.+4.)*.8+fb(vR*60.)*.3)*uSucio;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.12,.085,.06),clamp(sp+sm*.5,0.,.85));gRug=mix(gRug,.8,sp);}
- #ifdef CUERPO
- for(int i=0;i<14;i++){if(uH[i].w<=0.)continue;vec3 d=vR-uH[i].xyz;float ns=(fb(vR*70.)-.5)*.9;float al2=dot(d,uHd[i].xyz);vec3 e=d-uHd[i].xyz*al2*.85;float s=smoothstep(1.,.5,length(e)/(uH[i].w*.7)+ns*.5);float ch=smoothstep(.007,.002,length(d.xz-vec2(n3(vec3(d.y*40.,float(i),1.))-.5)*.02))*step(d.y,0.)*smoothstep(uHd[i].w,uHd[i].w*.6,-d.y);gSan=max(gSan,max(s,ch*.85));}
- diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.008,.006),gSan*.92);gRug=mix(gRug,.2,gSan*.8);
- #endif
+#endif
+#if defined(CUERPO) && !defined(SIN_SANGRE)
+ if(uH[0].w>0.){
+   float tajo=0.,carne=0.,reguero=0.,halo=0.;
+   for(int i=0;i<14;i++){
+     float radio=uH[i].w;
+     if(radio<=0.)break;
+     vec3 d=vR-uH[i].xyz;
+     float avance=abs(uHd[i].w);
+     if(abs(d.x)>.21||abs(d.z)>.2||d.y>.2||d.y< -avance-.2)continue;
+     vec3 eje=uHd[i].xyz;
+     float puntada=step(uHd[i].w,0.);
+     // Medir el corte en la superficie, con tolerancia entre la colisión y la prenda.
+     vec3 N=normalize(vRn);
+     float altura=dot(d,N);
+     vec3 tang=d-N*altura;
+     vec3 filo=eje-N*dot(eje,N);
+     filo*=inversesqrt(max(.0001,dot(filo,filo)));
+     float u=dot(tang,filo);
+     float ruido=n3(vR*175.+float(i));
+     float grano=n3(vR*465.);
+     float ancho=length(tang-filo*u)+(ruido-.5)*.006;
+     float largo=radio*mix(2.75,.63,puntada);
+     float distancia=length(vec2(max(0.,abs(u)-largo),ancho));
+     float espesor=radio*(.095+.185*puntada)+.002;
+     float mascara=1.-smoothstep(.026,.089,abs(altura));
+     float borde=1.-smoothstep(espesor*.32,espesor*1.55,distancia);
+     float interior=(1.-smoothstep(espesor*.2,espesor*.8,distancia))*(1.-smoothstep(.63,1.12,abs(u)/largo));
+     tajo=max(tajo,borde*mascara);carne=max(carne,interior*mascara);
+     float r=length(vec2(max(abs(u)-largo*.72,0.),ancho));
+     float tam=radio*(.68+.76*smoothstep(.01,.23,avance));
+     float mojado=1.-smoothstep(.44,1.24,r/tam+(ruido-.5)*.7+(grano-.5)*.36);
+     float motas=smoothstep(.69,.81,n3(vR*109.))*(1.-smoothstep(.045,.18,length(d)));
+     halo=max(halo,mascara*max(mojado,motas));
+     // Varios hilos avanzan a velocidades diferentes. Los bordes siguen el tejido.
+     vec3 bajo=vec3(0.,-1.,0.);
+     vec3 caida=bajo-N*dot(bajo,N);
+     caida*=inversesqrt(max(.0001,dot(caida,caida)));
+     float h=dot(tang,caida);
+     float x=dot(tang,cross(N,caida));
+     float linea=x+.005*(ruido-.5);
+     for(int j=-1;j<=1;j++){
+       float k=float(j),l=avance*(1.-abs(k)*.39-k*.18);
+       float dx=abs(linea-k*radio*(.71+.27*k)+.006*sin(h*(23.+k*17.)+k*3.+float(i)));
+       float anchoHilo=radio*(.116-.063*abs(k))*(.86+.58*ruido);
+       float gota=1.-smoothstep(anchoHilo*.64,anchoHilo*1.48,length(vec2(dx,h-l)));
+       float hilo=(1.-smoothstep(anchoHilo*.36,anchoHilo,dx))*smoothstep(-.008,.005,h)*(1.-smoothstep(l-.008,l+.01,h));
+       reguero=max(reguero,max(gota,hilo)*(1.-smoothstep(.043,.14,abs(altura))));
+     }
+   }
+   gSan=max(max(tajo,reguero),halo);
+   vec3 tinte=mix(vec3(.125,.002,.005),vec3(.215,.002,.004),reguero);
+   diffuseColor.rgb=mix(diffuseColor.rgb,tinte*(.51+.62*n3(vR*228.)),gSan*.96);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.37,.009,.014),tajo);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.0007,.001),carne);
+   gRug=mix(gRug,.27,gSan);gRug=mix(gRug,.19,max(reguero,tajo));
+   gCorte=reguero*.0013+tajo*.0012-carne*.004;
+ }
 #endif
 #if defined(CUERPO) && (defined(T_PIEL) || defined(T_CUERO))
  // Ejes del puño en la malla sin deformar. La oclusión de los dedos
@@ -273,7 +322,7 @@ ${rostroGLSL}
  normal=bmp(normal,relieve+n3(vR*760.)*.00009+n3(vR*330.)*.000125+fb(vR*70.)*.00032);
 #endif
 #ifdef CUERPO
- normal=bmp(normal,gSan*.0012);
+ normal=bmp(normal,gCorte+gSan*.00045);
 #endif`)
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=cav;reflectedLight.indirectSpecular*=cav;reflectedLight.directSpecular*=mix(1.,cav,.7);
 #ifdef T_PIEL

@@ -73,7 +73,13 @@ function buildWeapon(id) {
   const w = WEAPONS[id], g = new THREE.Group(), L = w.len, uS = { value: 0 }, flex={value:0}, metal = pbr({ tipo: 'acero', metal: 1, tono: id === 'mellada' ? 0xa79c8e : 0xd6dade, env: 1.56, doble: true, oxido: id === 'mellada' ? .55 : .1, key: 'hoja' + (id === 'mellada'), un: { uSg: uS, uFlex:flex, uLargo:{value:L} },
     vert: v=>v.replace('#include <common>', '#include <common>\nuniform float uFlex,uLargo;')
       .replace('vR=position;', 'float qFlex=clamp((position.y-.072)/(uLargo-.072),0.,1.); transformed.z+=uFlex*sin(qFlex*3.14159265); vR=position;'),
-    frag: f => f.replace('uniform float uT,uMoja;', 'uniform float uT,uMoja,uSg;').replace('float moj=', `{float h=vR.y;float e=fb(vR*vec3(90.,26.,90.));float s=smoothstep(1.-uSg*1.05,1.12-uSg*.8,e*.75+smoothstep(.25,.9,h)*.45);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.006,.005),s*step(.01,uSg));gRug=mix(gRug,.24,s);}
+    frag: f => f.replace('uniform float uT,uMoja;', 'uniform float uT,uMoja,uSg,uLargo;').replace('float moj=', `{float h=vR.y;float e=fb(vR*vec3(90.,26.,90.));float altura=h/uLargo;
+ float veta=n3(vec3(vR.x*470.,vR.y*9.,vR.z*365.));
+ float filo=smoothstep(.006,.021,abs(vR.x));
+ float carga=e*.76+veta*.56+altura*.28+filo*.26+uSg*.37;
+ gSan=smoothstep(1.09,1.24,carga)*smoothstep(.08,.14,h)*smoothstep(.0,.14,uSg);
+ diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.142,.002,.003)*(.44+.65*e),gSan);
+ gRug=mix(gRug,.19,gSan);}
  diffuseColor.rgb*=.86+.14*n3(vR*vec3(700.,60.,700.));gRug*=${id === 'mellada' ? '1.25' : '.72'};
  float moj=`).replace('#include <opaque_fragment>',`
     // El bisel captura una franja de cielo bajo iluminación difusa.
@@ -84,6 +90,12 @@ function buildWeapon(id) {
     float lado=smoothstep(-.21,.21,vRn.x);
     outgoingLight*=1.-.26*canto*(1.-lado);
     outgoingLight+=vec3(.66,.79,1.)*(.062+.112*uMoja)*borde*(.49+fr)*(.34+.95*lado);
+    if(gSan>0.){
+      vec3 reflejo=outgoingLight;
+      vec3 pelicula=vec3(.115,.0008,.002)*(.40+.86*n3(vR*vec3(192.,23.,220.)));
+      float luz=dot(reflejo,vec3(.3,.55,.15));
+      outgoingLight=mix(reflejo,pelicula*(.58+min(1.25,luz*1.6))+reflejo*(.065+fr*.18),gSan);
+    }
     #include <opaque_fragment>`) }); g.userData.flex=flex; g.userData.sangre = uS; g.userData.metal = metal;
   const grip = (l, y = 0) => { const q = mesh(new THREE.CylinderGeometry(.0135, .0155, l, 10), M.leather, 0, y, 0); q.scale.z = .8; g.add(q); };
   if (id === 'garrote') {

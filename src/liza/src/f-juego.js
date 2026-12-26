@@ -236,7 +236,7 @@ class Avatar {
   }
 }
 const Repe = {
-  abrir(volver) { if (Grab.n < 40) return; this.restore=Grab.retener(Game.en); this.libre=false; this.vol = volver; this.sv = Game.st; Game.st = 'repe'; Post.golpe = 0; Post.satK = 1; Game.show(null); Game.pl.group.visible = false; Hud.visor(null); $('#pain').style.opacity = 0; if (!Game.av) Game.av = new Avatar(Game.pl.gear, Game.pl.blade.id); Game.av.e.blade.stain(Game.pl.blade.bloody); Game.av.e.group.visible = true; const vivos = Grab.ev.filter(e => e.i > Grab.n - Grab.N + 40), ev = vivos.length ? vivos.reduce((a, b) => b.k >= a.k ? b : a) : { i: Grab.n - 60 }; this.ev = ev.i
+  abrir(volver) { if (Grab.n < 40) return; this.restore=Grab.retener(Game.en); this.libre=false; this.vol = volver; this.sv = Game.st; Game.st = 'repe'; Post.golpe = 0; Post.satK = 1; Game.show(null); Game.pl.group.visible = false; Hud.visor(null); $('#pain').style.opacity = 0; if (!Game.av) Game.av = new Avatar(Game.pl.gear, Game.pl.blade.id); Game.av.e.group.visible = true; const vivos = Grab.ev.filter(e => e.i > Grab.n - Grab.N + 40), ev = vivos.length ? vivos.reduce((a, b) => b.k >= a.k ? b : a) : { i: Grab.n - 60 }; this.ev = ev.i
     const first=Math.max(0,Grab.n-Grab.N)
     this.cruces=Grab.cruces.filter(c=>c.i>=first&&c.i<Grab.n)
     this.destacado=this.cruces.reduce((a,b)=>{
@@ -306,7 +306,7 @@ document.querySelectorAll('[data-repe]').forEach(b => b.onclick = () => Repe.abr
 $('#tstart').onclick = () => Game.turnos(); $('#tgo').onclick = () => { if (Game.fin) { Game.fin = false; $('#tgo').textContent = 'Listo'; Object.assign(Game.tur, { k: 0, riv: 1, ron: 1 }); Game.tur.j.forEach(j => { j.p = j.g = 0; }); return Game.turno(); } Game.lec = null; const j = Game.tur.j[Game.tur.k]; if (input.mode !== 'mouse') { if (j.cal) Cam.cal = j.cal; else if (Game.tur.ron === 1 && Game.tur.k) { Game.st = 'setup'; Game.show('setup'); $('#stitle').textContent = `Calibrá a ${j.n}`; $('#serr').hidden = true; const e = Game.empezar; Game.empezar = () => { Game.empezar = e; Game.fight(); }; return Game.toHold(); } } Game.fight(); };
 /* opciones */
 function perfil(k) { Opc.perfil = k; const auto = k === 'auto'; let p = PERFILES[auto ? Game.pa || 'alto' : k]; Post.q = p; Mundo.sun.shadow.mapSize.set(p.sombra, p.sombra); if (Mundo.sun.shadow.map) { Mundo.sun.shadow.map.dispose(); Mundo.sun.shadow.map = null; } Mundo.cuantos(p.gente); Post.scale = 1; onResize(); }
-const OP = { trazado: v => { Opc.trazado=v; Game._pf=null; }, perfil: v => perfil(v), sangre: v => Opc.sangre = v, estable: v => Opc.estable = v, lefty: v => { Opc.lefty = Cam.lefty = v; Cam.last = null; }, vol: v => { Opc.vol = v / 100; Snd.volumen(); }, fov: v => { Opc.fov = +v; if (Game.pl) Game.fv = 1; }, sens: v => input.sens = v / 100 };
+const OP = { trazado: v => { Opc.trazado=v; Game._pf=null; }, perfil: v => perfil(v), sangre: v => { Opc.sangre = v; Game._pf=null; }, estable: v => Opc.estable = v, lefty: v => { Opc.lefty = Cam.lefty = v; Cam.last = null; }, vol: v => { Opc.vol = v / 100; Snd.volumen(); }, fov: v => { Opc.fov = +v; if (Game.pl) Game.fv = 1; }, sens: v => input.sens = v / 100 };
 document.querySelectorAll('[data-op]').forEach(e => e.addEventListener(e.tagName === 'SELECT' || e.type === 'checkbox' ? 'change' : 'input', () => { const v = e.type === 'checkbox' ? e.checked : e.value; OP[e.dataset.op](v); store.get().opc[e.dataset.op] = v; store.save(); }));
 
 /* ---------- Arranque y bucle ---------- */

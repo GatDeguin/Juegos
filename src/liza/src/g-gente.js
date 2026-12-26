@@ -120,8 +120,7 @@ class Cuerpo {
   }
   cara() { const m = this.mo; this.up.uAbertura.value=m.boca; for (const k of ['piel', 'dientes', 'barba', 'cejas', 'pelo']) { const q = this.parts[k]; if (q && q.morphTargetInfluences) { const i = q.morphTargetInfluences; i[0] = .155 + .845 * m.ojos; i[1] = m.boca; i[2] = m.furia; i[3] = m.dolor; } } }
   /* herida: del punto del mundo a la pose de reposo, para que quede pegada a la ropa */
-  herida(b, pt, dir, r) { const i = this.nh++ % 14, inv = this.B[b].clone().invert(), q = pt.clone().applyMatrix4(inv).applyMatrix4(this.R[b]).multiplyScalar(1 / this.S), d = dir.clone().transformDirection(inv).transformDirection(this.R[b]); this.un.uH.value[i].set(q.x, q.y, q.z, r); this.un.uHd.value[i].set(d.x, d.y, d.z, .02); return i; }
-  sangrar(dt, k) { for (const d of this.un.uHd.value) if (d.w > 0) d.w = Math.min(.34, d.w + dt * k * (.36 - d.w)); }
+  herida(b, pt, dir, r, punta=false) { if(!Opc.sangre)return; const i = this.nh++ % 14, inv = this.B[b].clone().invert(), q = pt.clone().applyMatrix4(inv).applyMatrix4(this.R[b]).multiplyScalar(1 / this.S), d = dir.clone().transformDirection(inv).transformDirection(this.R[b]); Sangre.marca(this,q,d,r,punta); return i; }
   punos(lino){
     const mat=pbr({tipo:'cuero',t:'cuero',esc:5,tono:lino?0x875938:0x6b4732,rug:.72,key:'bocamanga',
       frag:f=>f.replace('float moj=',`

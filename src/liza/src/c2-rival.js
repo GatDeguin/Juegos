@@ -19,6 +19,7 @@ class Enemy {
   think(dt, pl) {
     this.t += dt; this.stT += dt; const B = this.body, dx = pl.x - this.x, dz = pl.zz - this.zz, dist = Math.hypot(dx, dz) || 1e-3, want = Math.atan2(dx, dz), G = this.ge; B.tick(dt); this.dolor = Math.max(0, this.dolor - dt * .8); this.boca = Math.max(0, this.boca - dt * 2.4); this.air = Math.min(100, this.air + dt * (this.st === 'guardia' ? 11 : 4));
     const sk = this.skill, L = this.blade.L, legs = Math.min(B.frac('piernaD'), B.frac('piernaI')), arm = B.frac('brazoD'), tired = clamp(1 - this.air / 55, 0, 1), miedo = clamp((G.ne + .4) * (1 - B.vit / 100) - .25, 0, 1); this.tired = tired; this.miedo = miedo;
+    Sangre.sangrar(this,dt)
     if (this.st !== 'muerto' && (B.vit <= 0 || B.z.cabeza <= 0 || B.z.cuello <= 0)) { this.set('muerto'); this.toneT = 0; this.tone = .12; this.drop(); this.boca = 1; return; }
     if (this.st === 'muerto') { this.toneT = 0; this.tone = Math.max(0, this.tone - dt * .5); return; }
     if (this.armed && arm <= 0) this.drop();
@@ -59,7 +60,6 @@ class Enemy {
     const nx = dx / dist, nz = dz / dist, tx = (nx * go + nz * st) * speed, tz = (nz * go - nx * st) * speed; this.vx = damp(this.vx, tx, 9, dt); this.vz = damp(this.vz, tz, 9, dt);
     this.x += this.vx * dt; this.zz += this.vz * dt; const r = Math.hypot(this.x, this.zz); if (r > RING - .35) { this.x *= (RING - .35) / r; this.zz *= (RING - .35) / r; }
     this.tone = damp(this.tone, this.toneT * (1 - B.shock * .0035), this.toneT > this.tone ? (this.st === 'alza' ? 2.6 : 5) : 30, dt); for (let i = 0; i < 17; i++) this.weak[i] = Math.max(0, this.weak[i] - dt * 2.2);
-    if (B.bleed > .7 && Opc.sangre && Math.random() < dt * Math.min(9, B.bleed * 2.2) && this.wound) FX.blood(_a.copy(this.wound.p).applyMatrix4(this.cu.B[this.wound.b]), _b.set(0, -.3, 0), 1, .5);
   }
   set(s) { if (this.st !== s) { this.st = s; this.stT = 0; this.apertura=0; } }
   mix(h0, h1, d0, d1, e) { this.hand.set(lerp(h0.x, h1[0], e), lerp(h0.y, h1[1], e), lerp(h0.z, h1[2], e)); _a.set(...d1).normalize(); this.bdir.copy(d0).lerp(_a, e).normalize(); }
@@ -358,11 +358,11 @@ class Enemy {
       const phase=.19-this.blink, bl=smooth(phase/.064)*(1-smooth((phase-.079)/.111))
       const tension=.104+.092*(this.tired||0)+.090*(this.st==='arma')+.022*Math.sin(this.t*2.7)
       m.ojos=dead?.68:Math.max(bl,tension,this.dolor*.55)
-      m.furia = damp(m.furia, dead ? 0 : ['arma', 'golpe'].includes(this.st) ? 1 : this.st === 'para' ? .6 : .32 * (1 - (this.miedo || 0)), 9, dt); m.dolor = damp(m.dolor, dead ? .2 : clamp(this.dolor + (this.miedo || 0) * .5, 0, 1), 10, dt); m.boca = damp(m.boca, clamp(this.boca * .5 + (this.tired || 0) * (.22 + .16 * Math.sin(this.t * 5.4)) + (dead ? .45 : 0), 0, 1), 14, dt); } C.cara(); C.up.uSudor.value = damp(C.up.uSudor.value, .1 + (this.tired || 0) * .9, .6, dt); C.up.uRubor.value = damp(C.up.uRubor.value, .25 + (this.tired || 0) * .8, .8, dt); if (this.body.bleed > .02) C.sangrar(dt, .35 + this.body.bleed * .4);
+      m.furia = damp(m.furia, dead ? 0 : ['arma', 'golpe'].includes(this.st) ? 1 : this.st === 'para' ? .6 : .32 * (1 - (this.miedo || 0)), 9, dt); m.dolor = damp(m.dolor, dead ? .2 : clamp(this.dolor + (this.miedo || 0) * .5, 0, 1), 10, dt); m.boca = damp(m.boca, clamp(this.boca * .5 + (this.tired || 0) * (.22 + .16 * Math.sin(this.t * 5.4)) + (dead ? .45 : 0), 0, 1), 14, dt); } C.cara(); C.up.uSudor.value = damp(C.up.uSudor.value, .1 + (this.tired || 0) * .9, .6, dt); C.up.uRubor.value = damp(C.up.uRubor.value, .25 + (this.tired || 0) * .8, .8, dt);
     this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });
     if (!this.isAvatar && Game.st !== 'repe') this.blade.orient(dt, v.fwd); this.blade.draw(); if (this.loose) this.loose.draw(); if (Mundo.am.vaho && !dead && Math.sin(this.t * (1.9 + (this.tired || 0) * 3.4)) > .93) FX.vaho(p[3], v.head);
   }
-  scar(i, pt, dir, kind, pw) { if (!Opc.sangre) return; const b = BONES[i].h; this.cu.herida(b, pt, kind === 'punta' ? V(1, 0, 0) : dir, kind === 'punta' ? .021 : clamp(.016 + pw * .0006, .016, .045)); this.wound = { b, p: pt.clone().applyMatrix4(this.cu.B[b].clone().invert()) }; }
+  scar(i, pt, dir, kind, pw) { if (!Opc.sangre) return; const b = BONES[i].h; this.cu.herida(b, pt, kind === 'punta' ? V(1, 0, 0) : dir, kind === 'punta' ? clamp(.024+pw*.0005,.024,.048) : clamp(.023+pw*.00082,.023,.064), kind==='punta'); this.wound = { b, p: pt.clone().applyMatrix4(this.cu.B[b].clone().invert()) }; }
 }
 const prevP = Array.from({ length: 17 }, () => V());
 const M = { init() {
