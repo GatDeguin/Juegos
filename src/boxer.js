@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {rivalSkin} from './rival-skin.js'
 import {groom} from './boxing-hair.js'
 import {uniform,dressLeg} from './ring-kit.js'
 import {prop} from './props.js'
@@ -91,7 +92,7 @@ const skin=[0xffd7bc,0x75443a,0xdca783,0xf7cfb4,0xdca88c,0xbb806e,0xe2b09c,0x8e5
 let red
 // Approximate the solid angle occupied by each padded fist. Use the
 // skinned position: the shadows follow the cheeks through an impact.
-function guardLight(mat){
+function guardLight(mat,rival){
   const centers=[vec(),vec(),vec(),vec()]
   mat.onBeforeCompile=shader=>{
     shader.uniforms.mitts={value:centers}
@@ -99,7 +100,7 @@ function guardLight(mat){
     shader.vertexShader='attribute vec3 atlasPoint; varying vec3 vBody;\n'+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvBody=atlasPoint;')
     shader.fragmentShader='uniform vec3 mitts[4]; varying vec3 vBody;\n'+shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      .replace('#include <roughnessmap_fragment>',rival?'#include <roughnessmap_fragment>':`#include <roughnessmap_fragment>
         vec3 h=vBody/.159;
         vec2 l=vec2(abs(h.x),h.y);
         vec2 seed=(h.xy+h.z*vec2(.617,.764))*vec2(.29,.26);
@@ -127,6 +128,7 @@ function guardLight(mat){
         lightAccess*=1.-facing*min(.54,.011/dist2);
       }
       outgoingLight*=mix(vec3(.11,.055,.039),vec3(1.),lightAccess);
+      ${rival?'':`
       float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
       // Approximate shallow skin scattering. More long wavelengths reach
       // the terminator, especially at grazing angles on thin tissue.
@@ -138,7 +140,7 @@ function guardLight(mat){
         outgoingLight+=directionalLights[0].color*diffuseColor.rgb*
           vec3(.21,.059,.029)*(wrap+.38*transmit)*lightAccess;
       #endif
-      outgoingLight+=diffuseColor.rgb*vec3(.32,.107,.061)*rim*lightAccess;
+      outgoingLight+=diffuseColor.rgb*vec3(.32,.107,.061)*rim*lightAccess;`}
       #include <opaque_fragment>`)
   }
   return (own,opposing)=>{
@@ -215,7 +217,7 @@ export function boxer(scene,hero,rays){
   root.rotation.order='YXZ'
   root.rotation.y=hero?Math.PI:0
   const bodyMat=new T.MeshStandardMaterial({map:map.body,roughness:.5,bumpMap:map.body,bumpScale:.0021,vertexColors:true})
-  const shadeGloves=guardLight(bodyMat)
+  const shadeGloves=guardLight(bodyMat,!hero)
   const geo=g.body.clone(),pos=geo.attributes.position,resting=pos.array.slice()
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   geo.setAttribute('color',rgb)
@@ -298,13 +300,16 @@ export function boxer(scene,hero,rays){
   }
   const trunks=new T.Group();root.add(trunks)
   const skinTone=skinMaterial().clone()
-  const pores=skinTone.map.clone()
-  pores.colorSpace=T.NoColorSpace
-  pores.wrapS=pores.wrapT=T.RepeatWrapping
-  pores.repeat.set(5,5)
-  pores.needsUpdate=true
-  bodyMat.bumpMap=pores;bodyMat.bumpScale=.00054
-  bodyMat.roughnessMap=pores
+  const complexion=hero?null:rivalSkin(bodyMat,skinTone)
+  if(hero){
+    const pores=skinTone.map.clone()
+    pores.colorSpace=T.NoColorSpace
+    pores.wrapS=pores.wrapT=T.RepeatWrapping
+    pores.repeat.set(5,5)
+    pores.needsUpdate=true
+    bodyMat.bumpMap=pores;bodyMat.bumpScale=.00054
+    bodyMat.roughnessMap=pores
+  }
   const feet=[]
   const hips=shorts(trunks,hero?0x102a50:0x751d20,skinTone,feet)
   const gloves=[mitt(!hero),mitt(!hero)]
@@ -395,7 +400,8 @@ export function boxer(scene,hero,rays){
       rgb.addUpdateRange(start*3,(end-start)*3)
     }
     rgb.needsUpdate=true;pos.needsUpdate=true
-    bodyMat.roughness=.941-.146*tired-.064*(1-who.hp/who.maxHp)
+    if(complexion)complexion(id,tired,1-who.hp/who.maxHp,f.frame)
+    else bodyMat.roughness=.941-.146*tired-.064*(1-who.hp/who.maxHp)
     const hip=world(p.hip),chest=world(p.chest),face=world(p.head)
     // The ring projection exaggerates vertical offsets around the eyes.
     // Restore the femur's share of standing height without shifting contact.
