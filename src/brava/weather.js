@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {lightningMap} from './lightning.js'
+import {stormCycle as cycle} from './storm.mjs'
 
 // Tileable scalar density volume. Coarse octaves supply the cloud bodies,
 // the last two octaves erode the sun-facing edges. No network textures.
@@ -34,7 +35,6 @@ export function densityVolume(){
 
 // Broad, single discharge with a soft decay. No strobing in a storm.
 // The timeline is sampled from game time and never from the wall clock.
-const cycle=t=>(t+4.04)/9.9
 export function discharge(t,storm,reduced){
  if(!storm||reduced)return 0
  const age=(cycle(t)%1)*9.9

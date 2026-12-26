@@ -1,18 +1,34 @@
 import {clamp,tube,smooth} from './surf.mjs'
+import {coastAudio} from './coastal-audio.js'
 
 // The live sound and the offline camera reel share this mix. Each emitter has
 // its own noise, position, bandwidth and time constant. No microphone input.
 export function oceanMix(ctx){
  const master=ctx.createGain(),limiter=ctx.createDynamicsCompressor()
- limiter.threshold.value=-10;limiter.knee.value=7;limiter.ratio.value=5
- limiter.attack.value=.005;limiter.release.value=.18
+ limiter.threshold.value=-11;limiter.knee.value=8;limiter.ratio.value=7
+ limiter.attack.value=.002;limiter.release.value=.17
  master.gain.value=0
  const submerged=ctx.createBiquadFilter()
  submerged.type='lowpass';submerged.frequency.value=21000
  // Reserve headroom for coincident rail spray, body impact and surf.
  const output=ctx.createGain()
- output.gain.value=.86
- master.connect(submerged).connect(limiter).connect(output).connect(ctx.destination)
+ output.gain.value=.85
+ const surface=ctx.createGain(),bassCut=ctx.createBiquadFilter()
+ bassCut.type='highpass';bassCut.frequency.value=29;bassCut.Q.value=-3
+ surface.connect(submerged).connect(master)
+ master.connect(bassCut).connect(limiter).connect(output).connect(ctx.destination)
+ const coast=coastAudio(ctx,surface,master)
+ // Early reflections from the moving roof, with more absorption on the
+ // longer path. Feed forward only, so a cut cannot leave a feedback tail.
+ const reflections=ctx.createGain()
+ reflections.gain.value=0
+ for(const [lag,pan,frequency] of [[.027,-.84,2620],[.051,.73,1620]]){
+   const path=ctx.createDelay(.08),absorb=ctx.createBiquadFilter(),side=ctx.createStereoPanner()
+   path.delayTime.value=lag;side.pan.value=pan
+   absorb.type='lowpass';absorb.frequency.value=frequency
+   surface.connect(path).connect(absorb).connect(side).connect(reflections)
+ }
+ reflections.connect(submerged)
  let seed=83441
  function emitter(type,hz,q,pan){
    const waves=ctx.createBuffer(1,24000*7,24000),samples=waves.getChannelData(0)
@@ -25,7 +41,7 @@ export function oceanMix(ctx){
    filter.type=type;filter.frequency.value=hz;filter.Q.value=q
    const gain=ctx.createGain(),position=ctx.createStereoPanner()
    position.pan.value=pan;gain.gain.value=0
-   source.connect(filter).connect(gain).connect(position).connect(master)
+   source.connect(filter).connect(gain).connect(position).connect(surface)
    source.start()
    return {filter,gain:gain.gain,pan:position.pan}
  }
@@ -51,65 +67,68 @@ export function oceanMix(ctx){
      .67*noise*Math.exp(-t*69)+1.51*rough*Math.exp(-t*13))
  }
  function slap(time,rate,volume,pan){
-   const source=ctx.createBufferSource(),gain=ctx.createGain(),position=ctx.createStereoPanner()
-   source.buffer=impulse;source.playbackRate.value=rate
-   gain.gain.value=volume;position.pan.value=pan
-   source.connect(gain).connect(position).connect(master)
-   source.start(time)
+   coast.play(impulse,time,volume,pan,rate)
  }
  const spray=emitter('bandpass',3250,.49,.16)
  let playing=false,prev
  return {
-   output,
+   output,ready:coast.ready,
    update(s,pov=false,time=ctx.currentTime){
-     const continuous=playing&&prev&&s.tick>prev.tick&&s.tick-prev.tick<=8
-     if(continuous){
-       if(s.air&&!prev.air)slap(time,1.48,.39,.15)
-       if(s.touch&&!prev.touch)slap(time,2.39,pov?.195:.124,.78)
-       if(s.held&&!prev.held)slap(time,1.12,.24,.31)
-       if(s.splash>prev.splash+.36||s.failed==='Recepción dura'&&prev.air){
+     const continuous=playing&&prev&&s.tick>=prev.tick&&s.tick-prev.tick<=8&&s.wind===prev.wind
+     if(!continuous)coast.clear(time)
+     if(continuous&&s.tick>prev.tick){
+       if(s.air&&!prev.air)slap(time,1.3,.139,.15)
+       if(s.touch&&!prev.touch)slap(time,2.23,pov?.065:.036,.78)
+       if(s.held&&!prev.held)slap(time,1.37,.162,.31)
+       if(!s.origin&&(s.splash>prev.splash+.36||s.failed==='Recepción dura'&&prev.air)){
          const force=clamp((s.slam?.descent??5.4)/5.4,.48,1.12)
-         slap(time,.78,.85*force,-.12);slap(time+.038,1.37,.36*force,.42)
+         slap(time,.84,.26*force,-.12);slap(time+.053,1.18,.086*force,.42)
        }
        if(s.origin&&s.age>=s.impact&&(prev.age||0)<s.impact){
          const force=clamp((s.entrySpeed??4.6)/4.6,.63,1.12)
-         slap(time,.56,1.14*force,-.16);slap(time+.062,1.74,.47*force,.23)
+         slap(time,.67,.32*force,-.16)
        }
-       if(s.cuts>prev.cuts)slap(time,1.73,.26,-.63)
+       if(s.cuts>prev.cuts)slap(time,1.73,.102,-.63)
      }
-     prev={tick:s.tick,age:s.age,air:s.air,touch:s.touch,held:s.held,splash:s.splash,cuts:s.cuts}
      const tubeDepth=tube(s.t),hit=s.splash*s.splash
      const air=clamp(s.air*3.5),speed=clamp(s.speed*.096,.54,1.16)
      const gust=.56+.21*Math.sin(s.d*.39-s.t)+.18*Math.sin(.94*s.d+s.x*1.48-s.t*1.94)
      const level=pov?1.12:1
      const set=(param,v,lag=.062)=>param.setTargetAtTime(v,time,lag)
      const wet=s.origin?smooth(-.035,.15,s.age-s.impact-(pov?.01:.44)):0
-     set(submerged.frequency,21000-20440*wet,.029)
+     coast.follow(s,pov,time,continuous?prev:null,tubeDepth,wet,air)
+     prev={tick:s.tick,t:s.t,wind:s.wind,age:s.age,origin:!!s.origin,impact:s.impact,
+       air:s.air,touch:s.touch,held:s.held,splash:s.splash,cuts:s.cuts}
+     set(submerged.frequency,18800*Math.exp(-3.64*wet),.023)
+     set(reflections.gain,tubeDepth*(pov?.177:.115)*(1-wet),.084)
      if(!playing){set(master.gain,.66,.026);playing=true}
      const takeoff=s.air?Math.exp(-8*Math.max(0,s.t-s.released)):0
-     set(spray.gain,.36*takeoff+.49*hit+.18*(s.cutPower||0),.018)
+     const wash=s.slam&&!s.origin?Math.exp(-3.9*Math.max(0,s.t-s.slam.t)):0
+     set(spray.gain,.126*takeoff+.067*hit+.082*wash+.108*(s.cutPower||0),.031)
      set(spray.filter.frequency,1580+1940*takeoff+2460*hit)
      set(spray.pan,.63-.92*hit-.61*air)
-     set(body.gain,(1.32+.56*gust+.61*tubeDepth+1.74*hit)*(1-.54*air),.074)
-     set(body.filter.frequency,219-66*tubeDepth+190*hit)
-     set(pocket.gain,.21+tubeDepth*(1.04+.68*gust)+.41*hit+1.16*wet,.15)
+     set(body.gain,(.54+.35*gust+.39*tubeDepth+.59*hit)*(1-.68*air)*(1-.47*wet),.074)
+     set(body.filter.frequency,182-49*tubeDepth+110*hit)
+     set(pocket.gain,.13+tubeDepth*(.42+.34*gust)+.27*hit+.84*wet,.15)
      set(pocket.filter.frequency,113+15*gust-21*tubeDepth,.11)
      set(lip.pan,.62-.99*tubeDepth+.08*s.lean,.19)
      set(lip.filter.frequency,936-491*tubeDepth+226*gust,.092)
-     set(lip.gain,(.22+.094*gust+.27*tubeDepth+.12*hit)*(1-.63*air))
-     const cut=(.11+.068*gust+.033*s.low)*speed*(1-.95*air)*level
+     set(lip.gain,(.078+.04*gust+.086*tubeDepth+.059*hit)*(1-.72*air))
+     const cut=(.041+.024*gust+.021*s.low)*speed*(1-.98*air)*level*(1-.95*wet)
      for(const [rail,sign] of [[left,-1],[right,1]]){
        const load=Math.max(0,-sign*s.lean)
-       set(rail.gain,cut*(.72+1.32*load)+hit*.34,.031)
+       const chop=.77+.14*Math.sin(4.42*s.d+sign)+.09*Math.sin(6.13*s.d-sign*2.4)
+       set(rail.gain,cut*(.55+2.15*load)*chop+hit*.051+wash*.057,.029)
        set(rail.filter.frequency,1310+gust*741+1295*load+2540*hit)
      }
-     set(drag.gain,s.touch?level*(.122+.066*gust):0,.022)
+     set(drag.gain,s.touch?level*(.086+.03*gust)*(.82+.16*Math.sin(s.d*3.6)):0,.022)
      set(drag.filter.frequency,2860+gust*1870)
-     set(wind.gain,(.083+.085*gust+.26*air+(s.wind?.31*gust:0))*speed,.11)
+     set(wind.gain,(.038+.058*gust+.232*air+(s.wind?.133*gust:0))*speed*(1-.68*tubeDepth),.11)
      set(wind.filter.frequency,797+1240*air-384*tubeDepth+(s.wind?410:0))
    },
    silence(time=ctx.currentTime){
      master.gain.setTargetAtTime(0,time,.028)
+     coast.clear(time)
      playing=false
    }
  }

@@ -6,7 +6,7 @@ import {pathToFileURL} from 'node:url'
 const read=f=>fs.readFileSync(f,'utf8')
 const escapeScript=s=>s.replace(/<\/script/gi,'<\\/script')
 export function buildBrava({esbuild,modules,pack,webFile='docs/Brava.html'}){
-  const opts={bundle:true,minify:true,write:false,target:'es2022',nodePaths:[path.resolve(modules)],loader:{'.webp':'dataurl','.woff2':'dataurl'}}
+  const opts={bundle:true,minify:true,write:false,target:'es2022',nodePaths:[path.resolve(modules)],loader:{'.mp3':'binary','.webp':'dataurl','.woff2':'dataurl'}}
   const build=file=>esbuild.buildSync({...opts,entryPoints:['src/brava/'+file]}).outputFiles[0].text
   const js=build('main.js'),css=build('style.css'),worker=read('docs/vision/tasks.js')+'\n'+read('src/brava/worker.js')
   function write(file,models,home){

@@ -6,12 +6,13 @@ import assert from 'node:assert/strict'
 
 export async function soundtrack(page,samples,filename){
  const script=buildSync({entryPoints:['src/brava/sound.js'],bundle:true,write:false,
-   format:'iife',globalName:'BravaSound',target:'es2022'}).outputFiles[0].text
+   loader:{'.mp3':'binary'},format:'iife',globalName:'BravaSound',target:'es2022'}).outputFiles[0].text
  await page.addScriptTag({content:script})
  const {pcm,peak,rms,width}=await page.evaluate(async frames=>{
    const sr=48000,n=frames.length*1600
    const ctx=new OfflineAudioContext(2,n,sr)
    const mix=BravaSound.oceanMix(ctx)
+   if(!await mix.ready)throw Error('No se pudo decodificar el audio de BRAVA')
    frames.forEach(({s,pov},i)=>mix.update(s,pov,i/30))
    mix.silence((n-7200)/sr)
    const audio=await ctx.startRendering()
