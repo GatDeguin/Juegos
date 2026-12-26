@@ -3,6 +3,7 @@ import * as T from 'three'
 import {orbit,swell} from '../src/brava/swell.mjs'
 import {fittedPanel,wetWeave} from '../src/brava/neoprene.js'
 import {fracture} from '../src/brava/skerries.js'
+import {lightningMap} from '../src/brava/lightning.js'
 import {densityVolume,discharge} from '../src/brava/weather.js'
 import {coastalProbe} from '../src/brava/bounce.js'
 
@@ -73,6 +74,23 @@ for(let i=0;i<2700;i++){
  assert.ok(discharge(t,true,false)>=0&&discharge(t,true,false)<1)
 }
 assert.ok(discharge(6.28,true,false)>.5)
+// Re-seeking the first storm frame restores both its angular light map
+// and the direction of the specular glints, even after another flash.
+const bolt=lightningMap()
+bolt.strike(1)
+const map=bolt.texture.image.data.slice(),anchors=bolt.ends.clone()
+const revision=bolt.texture.version
+assert.ok(map.some(n=>n>220))
+bolt.strike(1)
+assert.equal(bolt.texture.version,revision)
+for(const pulse of [2,3,4]){
+ bolt.strike(pulse)
+ assert.notDeepEqual(bolt.texture.image.data,map)
+ assert.ok(Math.abs(bolt.ends.y-Math.atan(-.2782))>.055)
+}
+bolt.strike(1)
+assert.deepEqual(bolt.texture.image.data,map)
+assert.deepEqual(bolt.ends,anchors)
 const {probe,update}=coastalProbe()
 update(false,0,false)
 const air=probe.sh.toArray()

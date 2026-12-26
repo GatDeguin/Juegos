@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {skerries} from './skerries.js'
-import {atmosphere,forkLight} from './weather.js'
+import {atmosphere} from './weather.js'
+import {forkLight} from './lightning.js'
 import {radiance,illumination} from './radiance.js'
 import {waterField,cell,columns,rows,left} from './waterfield.mjs'
 import {swellShader} from './swell.mjs'
@@ -307,9 +308,19 @@ void main(){
  float specular=alpha/(1.-nh*nh*(1.-alpha));
  float spec=specular*specular*(3.68-1.71*filterWidth)+pow(sun,1410.)*1.07+pow(sun,175.)*.4+pow(sun,19.)*.062;
  vec3 env=skyline(reflected);
+ // Integrate the flash over the reflection footprint. Narrow channels
+ // should break up into small glints without aliasing on distant ripples.
+ float arc=0.;
  if(discharge>.001&&reflected.y>0.){
-   float flash=lightning(atan(reflected.x,-reflected.z),reflected.y);
-   env+=vec3(.56,.79,1.)*flash*(hdr?2.3:.9);
+   float blur=clamp(1.2+roughness*17.+1.8*filterWidth,1.5,4.9);
+   float az=atan(reflected.x,-reflected.z);
+   arc=lightning(az,reflected.y,blur);
+   // Unresolved facets reflect the bright patch at sea level. The
+   // glints follow the same animated normals as the reflected channel.
+   vec2 offset=vec2(az-strokeEnds.y,reflected.y-.036);
+   vec2 lobe=offset/vec2(.011+.28*roughness,.055+.49*roughness);
+   arc+=.29*discharge*smoothstep(.12,.58,discharge)*exp(-dot(lobe,lobe));
+   env+=vec3(.56,.79,1.)*arc*(hdr?2.3:.9);
  }
  // The air-facing side of the curl reflects the opening through a column
  // of mist. Limit the horizon mirror image on steep parts of the wall.
@@ -386,7 +397,6 @@ void main(){
  water+=vec3(.032,.115,.093)*shafts*(.42+.86*caustic+jets.g);
  float flash=pow(sat(dot(reflected,normalize(vec3(-.42,.56,-1.)))),8.);
  water+=vec3(.34,.59,.604)*flash*rise*(.26+.53*strand)*(.34+fres)*(.84+.46*filament.x);
- float arc=lightning(atan(reflected.x,-reflected.z),reflected.y);
  water+=vec3(.29,.49,.78)*arc*(.31+.8*fres);
  // Two differently sized advected foam fields break into islands and fine veins.
  float lace=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043).r;
@@ -663,7 +673,8 @@ export function ocean(scene,mirror,key,lighting=illumination()){
        color=linearLight(color);
        color+=mix(vec3(1.,.608,.227),vec3(.22,.26,.28),storm)*(8.6*disk+.42*glow);
      }
-     float flash=lightning(atan(dir.x,-dir.z),dir.y);
+     float footprint=strokeFootprint(dir);
+     float flash=lightning(atan(dir.x,-dir.z),dir.y,clamp(log2(footprint),0.,3.));
      color+=vec3(.63,.85,1.)*flash*(hdr?4.6:1.2);
      gl_FragColor=vec4(color,1.);
    }`
