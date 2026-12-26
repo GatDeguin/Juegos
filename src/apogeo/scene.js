@@ -167,7 +167,7 @@ export async function createScene(root,onLost){
   renderer.setPixelRatio(ratio);renderer.setSize(innerWidth,innerHeight,false)
  }
  window.addEventListener('resize',resize);resize()
- const orbit={yaw:-.48,pitch:.23,radius:103,view:2,idle:true}
+ const orbit={yaw:-.48,pitch:.23,radius:103,view:2}
  orbit.shore={yaw:0,pitch:0,radius:91}
  orbit.dome={yaw:0,pitch:0,radius:91}
  orbit.portrait={yaw:0,pitch:0,radius:91}
@@ -246,8 +246,8 @@ export async function createScene(root,onLost){
    z.light.visible=!free&&z===bay
   }
   if(domeView){
+   dome.pose(cam,story?look:orbit.dome,dt,calm||domeTime===0)
    domeTime+=dt
-   dome.pose(cam,story?look:orbit.dome,domeTime,dt,calm,story)
   }else if(portraitView){
    const {yaw,pitch,radius}=story?{yaw:0,pitch:0,radius:calm?91:111-23*story.u}:orbit.portrait
    const sway=calm?0:t*.17
@@ -268,7 +268,6 @@ export async function createScene(root,onLost){
    else if(aboard)point=pod.pose(cam,q,t,calm)
    else transit(cam,q,side)
   }else if(free){
-   if(orbit.idle&&!calm)orbit.yaw+=dt*.023
    const {yaw,pitch,radius}=orbit
    const c=Math.cos(pitch)
    cam.position.set(Math.sin(yaw)*c*radius,Math.sin(pitch)*radius+3,Math.cos(yaw)*c*radius+4)
@@ -281,8 +280,7 @@ export async function createScene(root,onLost){
    const u=flight?arc.getUtoTmapping(q.travel):1
    const p=arc.getPoint(u)
    q.velocity=q.speed*arc.getLength()
-   const breath=calm?0:Math.sin(t*1.31)*.006
-   if(!calm)p.add(v(input.x*.024,breath+input.y*.014,.012*Math.sin(t*.7)).multiplyScalar(u))
+   if(!calm)p.add(v(input.x*.024,input.y*.014,0).multiplyScalar(u))
    cam.position.copy(p)
    const lookAt=center.clone().lerp(v(0,2,5),[.68,.23,.22,.26][idx]*(1-u))
    lookAt.y+=u*.126
@@ -292,11 +290,13 @@ export async function createScene(root,onLost){
     const turn=arc.getTangentAt(q.travel)
     cam.translateZ(q.pack.lean)
     cam.rotateX(q.pack.pitch)
-    cam.rotateZ((1-u)*(-.176+.016*Math.sin(t*.6))+Math.sin(t*.48)*.008+q.speed*turn.x*.25)
+    cam.rotateZ(-.176*(1-u)+q.speed*turn.x*.25)
    }
   }
   orbiting=free
-  attitude=portraitView?Math.PI:free?0:q.site.yaw*smooth(clamp((smooth(q.travel)-.14)/.82))
+  // The sky, solar light and ray directions share the station's frame.
+  // Walking the EVA arc changes the astronaut's viewpoint only.
+  attitude=portraitView?Math.PI:0
   sunAxis.set(.578-.39*env.dawn,.126-.109*env.dawn,-.814-.168*env.dawn).normalize()
   if(portraitView)sunAxis.set(-.105,.108,-.989).normalize()
   sky.update(domeView?domeTime:t,{...env,attitude,sunAxis,totality:+portraitView,nadir:+domeView})

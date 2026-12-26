@@ -463,16 +463,17 @@ function move(x,y){
  cursor.x=clamp(2*x/innerWidth-1,-1,1)
  cursor.y=clamp(1-2*y/innerHeight,-1,1)
 }
-function rotate(dx,dy){
+function rotate(dx,dy,pointer=false){
  if((mode==='tour'&&sc.orbit.view===6)||(mode==='play'&&game?.segment==='cupola')){
   const gaze=mode==='tour'?sc.orbit.dome:sc.look
   gaze.yaw=clamp(gaze.yaw+dx,-.68,.68)
-  gaze.pitch=clamp(gaze.pitch+dy,-.58,.58)
+  gaze.pitch=clamp(gaze.pitch+(pointer?-dy:dy),-.58,.58)
   return
  }
  if(mode==='tour'){
-   const o=tourControl();o.idle=false
-   o.yaw-=dx;o.pitch=clamp(o.pitch+dy,-1.4,1.4)
+   const o=tourControl(),station=o===sc.orbit
+   o.yaw+=station?dx:-dx
+   o.pitch=clamp(o.pitch+(station&&pointer?-dy:dy),-1.4,1.4)
  }else if(pausedLook){
    sc.look.yaw+=dx;sc.look.pitch=clamp(sc.look.pitch+dy,-1.46,1.46)
  }
@@ -502,7 +503,7 @@ world.onpointerdown=e=>{
 world.onpointermove=e=>{
  if(overlay||mode==='home')return
  if(drag){
-  rotate((e.clientX-drag.x)*.006,(e.clientY-drag.y)*.005)
+  rotate((e.clientX-drag.x)*.006,(e.clientY-drag.y)*.005,true)
   drag.x=e.clientX;drag.y=e.clientY
  }else if(!camUse&&!pausedLook&&mode==='play')move(e.clientX,e.clientY)
 }

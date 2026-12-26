@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {group,box,add,disk,rod,metal,v,surface,batch} from './hardware.js'
 import {finishSurface} from './finishes.js'
-import {clamp,smooth} from './game.js'
+import {clamp} from './game.js'
 
 // The hatch frame lies in the local XY plane. All seven apertures are
 // open to the same planetary sky. The observer can lean past a mullion.
@@ -199,18 +199,21 @@ export function cupola(){
  for(const part of root.children)if(part.material===ink)part.castShadow=false
  root.quaternion.setFromUnitVectors(v(0,0,-1),v(-.115,-.905,-.414).normalize())
  root.position.set(0,14,53)
- let yaw=0,pitch=0
- function pose(cam,control,t,dt,calm,story){
-  const damp=calm||!dt?1:1-Math.exp(-dt*12)
-  yaw+=(clamp(control.yaw,-.68,.68)-yaw)*damp
-  pitch+=(clamp(control.pitch,-.58,.58)-pitch)*damp
-  const gaze=story?0:clamp((control.radius-91)*.009,-.52,.38)
-  const entry=story&&!calm?1-smooth(clamp(story.age/4.6)):0
-  const sway=calm?0:1
-  cam.position.set(-.081-yaw*.185+sway*.039*Math.sin(.41*t),-.191+pitch*.151+sway*.028*Math.sin(.31*t),1.79+gaze+.21*entry+sway*.035*Math.cos(.261*t))
+ // The observer is braced against the window frame. Only player input
+ // moves the eye in station coordinates. Orbit time belongs to the sky.
+ let right=0,up=0,back=0
+ function pose(cam,control,dt,immediate){
+  const follow=immediate?1:1-Math.exp(-dt*18)
+  const settle=(a,b)=>Math.abs(b-a)<.0001?b:a+(b-a)*follow
+  right=settle(right,clamp(control.yaw,-.68,.68))
+  up=settle(up,clamp(control.pitch,-.58,.58))
+  back=settle(back,clamp(((control.radius??91)-91)*.009,-.52,.38))
+  // Translate across the glass first, then turn slightly toward the
+  // side panes. Nearby struts pass faster than the distant Earth.
+  cam.position.set(-.081+.76*right,-.191+.68*up,1.79+back)
   cam.position.applyQuaternion(root.quaternion).add(root.position)
   cam.quaternion.copy(root.quaternion)
-  cam.rotateY(yaw);cam.rotateX(pitch);cam.rotateZ(-.08*entry+sway*.022*Math.sin(.234*t))
+  cam.rotateY(-.41*right);cam.rotateX(.4*up)
  }
  return {root,pose}
 }
