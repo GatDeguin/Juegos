@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,city} from './city.js'
 import {lightProbe,optics} from './optics.js'
 import {makeBike} from './bike.js'
+import {riderRig} from './ray-rider.js'
 import {fallFrame,graze} from './fall.mjs'
 import {center,grade,heading,clamp,stairs,half,surface,lip} from './race.mjs'
 import shutter from './obturador.json'
@@ -11,19 +12,19 @@ export function makeView(canvas,profile=shutter){
   engine.shadowMap.enabled=true
   engine.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.035,460)
-  const footprint={back:{value:V()},front:{value:V()},tram:{value:V()},strength:{value:0},
+  const footprint={trace:{value:false},rig:riderRig(),back:{value:V()},front:{value:V()},tram:{value:V()},strength:{value:0},
     pelvis:{value:V()},chest:{value:V()},slide:{value:0}}
-  const {draw:drawCity,shadow}=city(scene,footprint,engine),bike=makeBike(scene,footprint)
-  const lens=optics(engine,cam,profile,shadow)
+  const {draw:drawCity,shadow,world}=city(scene,footprint,engine),bike=makeBike(scene,footprint)
+  const lens=optics(engine,cam,profile,shadow,world)
   lightProbe(scene)
   let low=false,primed=false,stable=false
-  function resize(mode){
+  function resize(mode,trace=true){
     low=mode==='low'
     const w=canvas.clientWidth,h=canvas.clientHeight
     const scale=Math.min(devicePixelRatio,Math.sqrt((low?680000:2100000)/(w*h)))
     engine.setSize(Math.max(1,w*scale),Math.max(1,h*scale),false)
     engine.shadowMap.enabled=!low
-    lens.resize(canvas.width,canvas.height,low)
+    lens.resize(canvas.width,canvas.height,low,trace)
     cam.aspect=w/h
   }
   const look=V()
@@ -152,5 +153,5 @@ export function makeView(canvas,profile=shutter){
     }
     lens.render(scene,fall?0:r.v,r.s)
   }
-  return {render,resize,engine,stabilize(on){stable=on}}
+  return {render,resize,engine,canTrace:lens.hdr,stabilize(on){stable=on}}
 }

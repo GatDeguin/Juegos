@@ -1,19 +1,27 @@
 // Reflejo de la escena lineal antes de comprimir altas luces. Solo hay
 // búsqueda en materiales húmedos que miran hacia arriba, cerca del jugador.
 export const reflections=`
-uniform sampler2D grit;
 vec2 projectRay(vec3 p){return .5-.5*p.xy/(frustum*p.z);}
 vec3 reflectedStreet(vec3 c,vec3 p,vec3 n,float alpha){
   if(alpha<1.012||p.z< -43.)return c;
+  if(traceEnabled&&alpha>1.75){
+    vec4 hit=tracedLight(p,true);
+    float rim=pow(1.-clamp(-dot(n,normalize(p)),0.,1.),3.);
+    float fade=hit.a*(1.-smoothstep(22.,43.,-p.z));
+    if(alpha>3.5){
+      vec3 bronze=vec3(.94,.64,.32);
+      float polish=clamp(alpha-4.,0.,1.);
+      return c+fade*(.17+.36*polish)*(bronze*hit.rgb-.3*min(c,vec3(.8)));
+    }
+    float glass=clamp(alpha-2.,0.,1.);
+    return mix(c,hit.rgb*vec3(.79,.89,1.),glass*fade*(.31+.46*rim));
+  }
   vec3 nw=mat3(eyeToWorld)*n;
   if(nw.y<.61)return c;
   vec3 pos=(eyeToWorld*vec4(p,1.)).xyz;
   float film=clamp((alpha-1.)/.54,0.,1.);
   // La distorsión queda anclada a la calle, incluso en una repetición.
-  vec2 noise=texture2D(grit,pos.xz*.24).gb-.5;
-  vec2 ripple=texture2D(grit,pos.zx*.59).gb-.5;
-  nw.xz+=(noise+.43*ripple)*mix(.113,.027,film);
-  n=normalize(nw*mat3(eyeToWorld));
+  n=wetNormalWS(nw,pos,film)*mat3(eyeToWorld);
   vec3 view=normalize(p);
   float facing=clamp(-dot(n,view),0.,1.);
   vec3 dir=reflect(view,n);
@@ -24,6 +32,8 @@ vec3 reflectedStreet(vec3 c,vec3 p,vec3 n,float alpha){
   float fresnel=.056+.75*pow(1.-facing,4.);
   float k=(.035+.965*film)*(.14+fresnel)*(1.-smoothstep(19.,43.,-p.z));
   vec3 result=sky*.46;
+  vec4 world=tracedLight(p,false);
+  result=mix(result,world.rgb,world.a);
   // Los pasos se abren con la distancia. Retroceder en el primer cruce
   // permite leer también los bordes de la bóveda y las fachadas delgadas.
   vec3 start=p+n*.039;
@@ -53,7 +63,7 @@ vec3 reflectedStreet(vec3 c,vec3 p,vec3 n,float alpha){
       hit*=smoothstep(.24,.51,sample0.a);
       vec2 offset=px*vec2(1.3,2.25)*(1.23-.84*film);
       vec3 soft=.5*sample0.rgb+.25*(texture2D(beauty,uv+offset).rgb+texture2D(beauty,uv-offset).rgb);
-      result=mix(result,min(soft,vec3(3.5)),hit);
+      result=mix(result,min(soft,vec3(3.5)),hit*(1.-.22*world.a));
       break;
     }
     prev=t;

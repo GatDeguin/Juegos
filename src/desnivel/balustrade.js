@@ -129,10 +129,10 @@ export function casting(main,near){
   return g
 }
 
-function foundry(lamps){
+function foundry(lamps,trace){
   const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.4,envMapIntensity:1.58})
   mat.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{lamps:{value:lamps},patina:{value:grit}})
+    Object.assign(shader.uniforms,{lamps:{value:lamps},patina:{value:grit},traceEnabled:trace})
     const varyings='varying vec3 railPosition; varying vec2 finish; varying vec3 part;\n'
     // La instancia sigue el desnivel y la curva con una cizalla en Z. Su
     // inversa transpuesta mantiene el brillo perpendicular a cada moldura.
@@ -143,7 +143,11 @@ function foundry(lamps){
       finish=uv;
       part=position;
     `)
-    shader.fragmentShader=varyings+bouncedLight+'uniform sampler2D patina;\n'+shader.fragmentShader
+    shader.fragmentShader=varyings+bouncedLight+'uniform sampler2D patina;uniform bool traceEnabled;\n'+shader.fragmentShader
+      .replace('#include <opaque_fragment>',`
+        #include <opaque_fragment>
+        if(traceEnabled&&metal>.8)gl_FragColor.a=4.+buff;
+      `)
       .replace('#include <normal_fragment_maps>',`
         #include <normal_fragment_maps>
         vec2 p=railPosition.zy+railPosition.x*vec2(.44,-.81);
@@ -183,8 +187,8 @@ function foundry(lamps){
 
 // Dos tipos de poste y dos niveles de detalle. En una curva no se desplazan
 // los extremos de las piezas contiguas. Se actualiza solo al cruzar un metro.
-export function balustrade(scene,lamps){
-  const material=foundry(lamps),sets=[]
+export function balustrade(scene,lamps,trace={value:false}){
+  const material=foundry(lamps,trace),sets=[]
   const transforms=Array.from({length:end-quayStart},()=>[])
   function add(s,x,X,y,Y){
     transforms[s-quayStart].push(new T.Matrix4().set(

@@ -188,8 +188,12 @@ export function surfaces(mats,footprint,lamps){
       s.uniforms.grit={value:grit}
       if(key==='wall'){
         s.uniforms.valley={value:mats.sky.map}
-        s.fragmentShader='uniform sampler2D valley;\n'+s.fragmentShader.replace('#include <opaque_fragment>',
-          'outgoingLight+=beyond*glass*(.22+.43*fresnel)*vec3(.68,.9,1.);\n#include <opaque_fragment>')
+        s.uniforms.traceEnabled=footprint.trace
+        s.fragmentShader='uniform sampler2D valley;uniform bool traceEnabled;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+          outgoingLight+=beyond*glass*(.22+.43*fresnel)*vec3(.68,.9,1.);
+          #include <opaque_fragment>
+          if(traceEnabled&&glass>.36)gl_FragColor.a=2.+glass;
+        `)
       }
       if(key==='road'||key==='wood'||key==='berm'){
         Object.assign(s.uniforms,{axleA:footprint.back,axleB:footprint.front,tram:footprint.tram,grounding:footprint.strength,

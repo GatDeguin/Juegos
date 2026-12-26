@@ -52,7 +52,7 @@ export const screens={
  <div class="label">Vista inicial</div><div class="choice">${btn('pov','POV')}${btn('chase','3.ª PERSONA')}${btn('practice','PRACTICAR SALTO')}</div>
  <p class="personal">${record?'Tu récord &nbsp; '+timecode(record.time):'Primer intento'}</p></div>
  <div class="base">${cta('start',web?'CALIBRAR WEBCAM':'IR A LA LARGADA')}${btn('local','COPA LOCAL')}${back}</div>
- <div class="keyGuide">${web?'La cámara se procesa en tu equipo.':keys}</div>${corner(btn('stable','Cámara')+btn('quality','Calidad'))}`,
+ <div class="keyGuide">${web?'La cámara se procesa en tu equipo.':keys}</div>${corner(btn('stable','Cámara')+btn('quality','Calidad')+btn('rays','Ray tracing'))}`,
  cal:()=>`<img class="art" src="${home}" style="opacity:.14"><div class="wash dark"></div>${header('WEBCAM &nbsp; / &nbsp; 01 — 02')}
  <div class="intro"><div class="eyebrow">Calibración</div><h1>TOMÁ EL <br>MANUBRIO</h1><p>Parate de frente, con los pies a la vista. Separá los puños y mantenelos quietos un segundo.</p><div id="detect" class="ok lime" role="status">Iniciando la cámara…</div>
  <div id="learn" hidden><p>Para ajustar la sensibilidad, elegí un gesto y mantenelo tres segundos.</p><div class="options">${btn('left','1 · Izquierda')}${btn('right','2 · Derecha')}${btn('back','3 · Freno')}</div><small id="learned"></small></div></div>
@@ -82,7 +82,7 @@ export const screens={
  <div id="touch">${[['a','←'],['d','→'],['s','Freno'],['w','Gas'],[' ','Saltar']].map(([k,l])=>'<button data-key="'+k+'">'+l+'</button>').join('')}</div>`,
  pause:({web,message})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>PAUSA</h1><p role="status" id="pauseText">${message}</p>
  <div class="options">${cta('resume','SEGUIR')}${btn('restart','Reiniciar')}${back}</div>
- <div class="options">${viewButton}${btn('stable','Cámara')}${btn('sound','Sonido')}${btn('quality','Calidad')}${btn('full','Pantalla completa')}</div>
+ <div class="options">${viewButton}${btn('stable','Cámara')}${btn('sound','Sonido')}${btn('quality','Calidad')}${btn('rays','Ray tracing')}${btn('full','Pantalla completa')}</div>
  <div class="options">${web?btn('recal','Recalibrar')+btn('method','Giro')+manual:btn('activate','Activar webcam')}</div>
  <p class="tip">${web?'Agachate para acelerar. Echá el torso atrás para frenar. Girá con los puños y saltá para despegar.':'Para pasar el tranvía, acelerá y saltá al ver el aviso. El puente de la izquierda evita el salto.'}</p><div class="options keyList">${keys}</div></div>`,
  error:({message,web})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>${web?'WEBCAM':'GRÁFICOS'}</h1><p role="alert">${message}</p><div class="options">${web?cta('activate','REINTENTAR')+manual:''}${back}</div></div>`,

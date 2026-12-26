@@ -867,7 +867,8 @@ export function city(scene,footprint,engine){
   const lights=streetLights(),mats=materials(footprint,lights),chunks=[],planters=balconyMesh()
   const moveAir=ambience(scene,mats.fans),grass=meadows(scene),sky=skyVolume(mats.sky)
   const river=moldau(scene,engine,mats)
-  const ironwork=balustrade(scene,lights.lamps)
+  const ironwork=balustrade(scene,lights.lamps,footprint.trace)
+  const batches=[]
   const fabric=flags(scene),panels=barriers(scene,mats.arrow),jets=fountain(scene,mats)
   for(let start=-48;start<1344;start+=48){
     const g=new Batch(lights),shore=new Batch(lights)
@@ -878,9 +879,11 @@ export function city(scene,footprint,engine){
       details(g,s)
     }
     const mesh=g.mesh(mats)
+    batches.push(mesh)
     if(start+48>885){
       mesh.add(riverStrip(mats.water,start))
       const bank=shore.mesh(mats)
+      batches.push(bank)
       bank.children.forEach(m=>m.layers.enable(1))
       mesh.add(bank)
       g.planters.push(...shore.planters)
@@ -955,5 +958,5 @@ export function city(scene,footprint,engine){
     mats.crown.userData.foliage.clock.value=low?0:r.t
     river(r,camera,low,sky.simple)
   }
-  return {draw,shadow:sun.shadow}
+  return {draw,shadow:sun.shadow,world:{batches,mats,trace:footprint.trace,rig:footprint.rig}}
 }

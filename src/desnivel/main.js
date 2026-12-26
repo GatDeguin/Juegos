@@ -13,6 +13,7 @@ const sound=new RideAudio(samples),keys=new Set(),touch=new Map()
 const get=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('desnivel.'+name))??fallback}catch{return fallback}}
 const save=(k,v)=>{try{localStorage.setItem('desnivel.'+k,JSON.stringify(v))}catch{}}
 let record=get('praga',null),quality=get('quality','high'),volume=get('audio',false)
+let rayTracing=get('rayTracing',true)
 let mode=get('view','pov'),web=false,visible=true,view,camera,page='home',r=createRace()
 let countdown=0,last=0,accum=0,jump=false,failed=false,resuming=false,lostAt=0
 let log=[],events=[],replay,old,isRecord,readout,learning,practice=false
@@ -67,7 +68,7 @@ function resize(){
   main.style.width=hud?w/scale+'px':''
   main.style.height=hud?h/scale+'px':''
   if(view&&!canvas.hidden){
-    view.resize(quality)
+    view.resize(quality,rayTracing)
     if(page==='pause')view.render(r,mode)
   }
 }
@@ -83,6 +84,13 @@ function labels(){
   }
   setText('#sound','Sonido · '+(volume?'Sí':'No'))
   setText('#quality','Calidad · '+(quality==='low'?'Ligera':'Alta'))
+  if($('#rays')){
+    const available=quality!=='low'&&view?.canTrace!==false
+    $('#rays').disabled=!available
+    $('#rays').setAttribute('aria-pressed',String(available&&rayTracing))
+    setText('#rays','Ray tracing · '+(available&&rayTracing?'Sí':'No'))
+    $('#rays').title=quality==='low'?'Requiere calidad Alta':view?.canTrace===false?'El equipo no admite HDR':'Reflejos por trazado de rayos'
+  }
   setText('#swap',page==='replay'?({side:'Lateral',chase:'3.ª persona',pov:'POV'})[replay.mode]:'C · '+(mode==='pov'?'POV':'3.ª persona'))
   setText('#preview',visible?'V · Ocultar':'V · Webcam')
   setText('#method','Giro · '+({auto:'Mixto',tilt:'Inclinación',depth:'Profundidad'})[camera?.pose.mode])
@@ -336,6 +344,7 @@ const actions={
  method(){const p=camera.pose;p.mode=({auto:'tilt',tilt:'depth',depth:'auto'})[p.mode];labels()},
  preview(){visible=!visible;labels()},
  quality(){quality=quality==='high'?'low':'high';save('quality',quality);resize();labels()},
+ rays(){rayTracing=!rayTracing;save('rayTracing',rayTracing);resize();labels()},
  sound(){
    volume=!volume;save('audio',volume);labels()
    if(volume){sound.enable();sound.note(660,.25)}else sound.disable()

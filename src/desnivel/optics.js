@@ -3,6 +3,7 @@ import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import evening from '../../docs/tenis/belfast_sunset_puresky_1k.hdr'
 import stops from './exposicion.json'
 import {reflections} from './reflections.js'
+import {makeRayTracer,resolveRay,wetNormal} from './ray-tracing.js'
 import {bloom} from './bloom.js'
 import {aerialPerspective,atmosphere} from './atmosphere.js'
 import {grit} from './surfaces.js'
@@ -52,15 +53,20 @@ vec3 eye(vec2 uv){
   return vec3((2.*uv-1.)*frustum,-1.)*z;
 }
 `
-const streetShader=cameraGLSL+reflections+`
+const geometryGLSL=cameraGLSL+`
 vec3 closeEdge(vec3 a,vec3 b){return abs(a.z)<abs(b.z)?a:-b;}
+vec3 surfaceNormal(vec2 uv,vec3 p){
+  vec3 dx=closeEdge(eye(uv+vec2(px.x,0.))-p,eye(uv-vec2(px.x,0.))-p);
+  vec3 dy=closeEdge(eye(uv+vec2(0.,px.y))-p,eye(uv-vec2(0.,px.y))-p);
+  return normalize(cross(dx,dy)+vec3(0.,0.,1e-12));
+}
+`
+const streetShader=geometryGLSL+wetNormal+resolveRay+reflections+`
 float contact(vec3 p,out vec3 n,out vec3 indirect){
   indirect=vec3(0.);
   n=vec3(0.,0.,1.);
   if(p.z < -54.)return 1.;
-  vec3 dx=closeEdge(eye(v+vec2(px.x,0.))-p,eye(v-vec2(px.x,0.))-p);
-  vec3 dy=closeEdge(eye(v+vec2(0.,px.y))-p,eye(v-vec2(0.,px.y))-p);
-  n=normalize(cross(dx,dy)+vec3(0.,0.,1e-12));
+  n=surfaceNormal(v,p);
   float span=clamp(-p.z*.085,.085,.88);
   vec2 stepUV=px*min(46.,span/(-p.z*frustum.y*2.*px.y));
   float occ=0.;
@@ -175,7 +181,7 @@ void main(){
 }
 `
 
-export function optics(engine,cam,profile,shadow){
+export function optics(engine,cam,profile,shadow,world){
   const hdr=engine.extensions.has('EXT_color_buffer_float')
   const pass=new T.Scene(),lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const solar=new T.Vector3()
@@ -195,14 +201,17 @@ export function optics(engine,cam,profile,shadow){
   // Resolver reflejos y oclusión antes del obturador. Así los adoquines y
   // su reflejo recorren la misma distancia en pantalla durante la exposición.
   const raw={value:null}
+  const rays=makeRayTracer(engine,geometry,vertexShader,geometryGLSL,u,raw,shadow,world)
   const street=new T.Mesh(geometry,new T.ShaderMaterial({vertexShader,fragmentShader:streetShader,
-    uniforms:{...u,beauty:raw},depthWrite:false,depthTest:false}))
+    uniforms:{...u,beauty:raw,rayMap:rays.rayMap,traceEnabled:world.trace},depthWrite:false,depthTest:false}))
   street.frustumCulled=false
   const lit=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false})
   let target
   return {
     open:u.firstRay.value,close:u.lastRay.value,
-    resize(w,h,low){
+    hdr,
+    resize(w,h,low,trace){
+      rays.resize(w,h,!!trace&&hdr&&!low)
       engine.toneMapping=low||!hdr?T.NoToneMapping:T.ACESFilmicToneMapping
       engine.toneMappingExposure=.94
       if(low||!hdr){
@@ -233,6 +242,7 @@ export function optics(engine,cam,profile,shadow){
       u.ev.value=exposure(s)
       engine.setRenderTarget(target)
       engine.render(scene,cam)
+      rays.render(lens)
       haze.render(lens)
       engine.setRenderTarget(lit)
       engine.render(street,lens)

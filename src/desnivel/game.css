@@ -158,6 +158,7 @@ button,a{cursor:pointer;font:inherit;border:none;text-decoration:none;color:inhe
 button:hover,a:hover{filter:brightness(1.13);text-shadow:0 1px 12px #ffffff4d}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:5px solid #fff;outline-offset:6px}
 button:disabled{filter:grayscale(1);opacity:.58;cursor:wait}
+#rays:disabled{cursor:not-allowed}
 .soft,.choice button,.corner button,#touch button{background:#090e12dc;border:2px solid #ffffff5e;padding:17px 25px;font:var(--race);font-size:34px}
 button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-pressed=true],#touch button:active{background:#fffef6;color:#090e12}
 .corner{display:flex;gap:16px;align-items:center;position:absolute;right:63px;top:56px}
@@ -199,6 +200,7 @@ button.soft:hover,.choice button:hover,.corner button:hover,.choice button[aria-
 .export #clip,.export button:hover{background:var(--acid);color:var(--ink);border-color:var(--acid)}
 .export #clip:hover{background:#fff}
 @media(orientation:landscape){
+ .pauseBody .options:has(#rays) .soft{font-size:30px;padding:17px 19px}
  [data-page=replay] .export{right:60px;top:auto;bottom:165px;opacity:.88}
  [data-page=ride] .corner{top:42px;right:52px}
  .cluster{top:52px;left:65px}

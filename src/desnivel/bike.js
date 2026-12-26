@@ -424,6 +424,7 @@ export function makeBike(scene,footprint){
     const {hip,spine,limbs:joints}=pose
     torso.position.copy(hip);hips.position.copy(hip)
     torso.rotation.copy(spine)
+    if(footprint.trace?.value)footprint.rig.update(wheels,back,front,frame,bar,person,hip,torso,helmet,joints)
     hips.rotation.set(spine.x*.38,spine.y,spine.z)
     helmet.rotation.x=(-torso.rotation.x-.19)*(fall?1-.52*fall.release:1)
     helmet.rotation.y=.11*whip-.14*r.steer
