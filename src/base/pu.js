@@ -13265,7 +13265,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       if(story.stage.previewBag){
         c.fov=47;c.position.set(.12,1.82,3.26);c.lookAt(0,1.54,0)
       }
-      c.updateProjectionMatrix(), story.stage.breathing=!!t?.breathing,story.stage.player=t?.player, story.stage.state=t, story.render(this,!!t&&ke==="fight");
+      c.updateProjectionMatrix(), story.stage.breathing=!!t?.breathing,story.stage.player=t?.player, story.stage.state=t, story.stage.subframe=n, story.render(this,!!t&&ke==="fight");
     }
   };
   var kc = ["Puerto Sur", "Distrito Neón", "Gran Coliseo"], qo = { bagMenu:["Bolsa pesada","Heavy bag"],bag:["Bolsa libre","Free training"],bagDrill:["Precisión · 60 s","Precision · 60 s"], campaign: ["Campaña", "Career"], arcade: ["Arcade", "Arcade"], training: ["Entrenamiento", "Training"], trial: ["Contrarreloj", "Time attack"], tutorial: ["Tutorial", "Tutorial"], practice: ["Sparring", "Sparring"], options: ["Ajustes", "Settings"], board: ["Clasificación", "Rankings"], exit: ["Salir", "Exit"], credits: ["Crédit\
@@ -14669,7 +14669,8 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if(story.active)return false
     let i = qe, e = i.f, t = i.playback ? 0 : Bt.tick();
     const spatial=!i.playback&&Je.status==="ready"&&story.cam.box.enabled&&!story.cam.failed
-    const sample=spatial?story.cam.box.snapshot(performance.now()):null
+    const rawPose=spatial?story.cam.box.snapshot(performance.now()):null
+    const sample=rawPose&&e.duel&&!e.bag?e.duel.capture(rawPose,story.cam.box.last):rawPose
     e.lost=spatial&&!sample&&["count","fight"].includes(e.state)
     if(e.lost)return false
     if(spatial)t=["intro","break"].includes(e.state)?t&Ge.Special:0
@@ -14738,7 +14739,9 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     select(qe?.f.opts.rival ?? 0), at("replay")) : r.opts.mode==="campaign"&&r.opts.rival===17&&r.winner==="player"?story.end(()=>at("results")):at("results"));
     else {
       let o = qe.playback ? Wr : r.bag?1:Y.speed * (r.opts.mode === "practice" && il ? 0.5 : r.opts.mode === "tutorial" ? 0.72 : 1);
-      for (Vs += Math.min(0.15, t / 1e3) * o * 60; Vs >= 1; ) if (Vs--, !Ed()) {
+      const budget=Math.min(0.15,t/1e3)*o*60
+      if(r.duel&&!r.bag)Vs=r.duel.present(r,Vs,budget,Ed,!Y.reduced&&o===1)
+      else for (Vs += budget; Vs >= 1; ) if (Vs--, !Ed()) {
         Vs = 0;
         break;
       }

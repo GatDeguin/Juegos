@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {facialResponse} from './face-impact.js'
 import {rivalSkin} from './rival-skin.js'
 import {groom} from './boxing-hair.js'
 import {uniform,dressLeg} from './ring-kit.js'
@@ -269,6 +270,8 @@ export function boxer(scene,hero,rays){
     skinColor.set(rgb.array);rgb.needsUpdate=true
   }
   const body=new T.SkinnedMesh(geo,bodyMat)
+  const tissue=hero?null:facialResponse(geo,resting)
+  if(tissue)body.userData.impact=tissue.state
   body.castShadow=true;body.receiveShadow=true;body.frustumCulled=false
   root.add(body)
   const bones=Array.from({length:14},()=>{
@@ -347,7 +350,8 @@ export function boxer(scene,hero,rays){
     return hero?vec(-x,y,-z):vec(x,y,z)
   }
   let previous=-99
-  function pose(p,f){
+  function pose(p,f,phase=0,reduced=false){
+    tissue?.restore()
     root.visible=!!p
     if(!p)return
     const id=hero?-1:f.opts.rival,who=hero?f.player:f.enemy
@@ -363,7 +367,7 @@ export function boxer(scene,hero,rays){
       hips.recolor(hero?0x0e3062:kit[id%kit.length])
     }
     const hit=hero?f.duel?.homeHit:f.duel.last
-    const age=hit?f.frame-hit.frame:1000
+    const age=hit?f.frame-hit.frame+phase:1000
     const close=hit?.high&&!hit.blocked&&age<9
     const h=p.face||[0,0,0]
     // Track the other fighter's upper body. The head has already turned
@@ -378,19 +382,25 @@ export function boxer(scene,hero,rays){
     const dart=(fixating?.00015:.00064)*Math.tanh(5*Math.sin(.052*f.frame+id))
     strands.eyes.position.x=clamp(gaze-.0015*h[1]+dart,-.002,.002)
     strands.eyes.position.y=.0008+.006*focus+.00027*Math.sin(f.frame*.089)
-    const blink=close?Math.sin(Math.PI*age/9):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
+    const squint=close&&!hero&&!reduced?
+      T.MathUtils.smoothstep(age,0,1.65)*(1-T.MathUtils.smoothstep(age,4.2,9)):0
+    const blink=close?Math.max(squint,Math.sin(Math.PI*age/9)):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
     const flinch=Math.max(blink,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
     for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+k*((8.183*unit-resting[i*3+1])*(flinch*1.29+(rising?.31:.16))+strands.eyes.position.y*.58))
     const tired=1-who.stamina/100
-    strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)
+    strands.eyes.position.z=.0034-.009*squint
+    strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)-.0037*squint
     const strain=(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038:0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
     const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
     for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
     for(const [j,k] of ribcage)pos.setZ(j,resting[j*3+2]+pulse*k)
+    if(!reduced)tissue?.apply(hit,age)
     const shock=hit?.high&&!hit.blocked?hit.force*Math.exp(-age*.058):0
+    const mark=hero||reduced?shock:shock*(.32+.44*T.MathUtils.smoothstep(age,0,6))
+    const struck=Math.sign(hit?.offset?.[0])||hit?.side
     for(const [j,side,k] of cheeks){
-      const tint=k*(.23*(1-who.hp/who.maxHp)+.42*shock*(side===hit?.side))
+      const tint=k*(.23*(1-who.hp/who.maxHp)+.42*mark*(side===struck))
       rgb.setXYZ(j,skinColor[j*3],skinColor[j*3+1]*(1-tint),skinColor[j*3+2]*(1-.84*tint))
     }
     if(newSkin)rgb.clearUpdateRanges()
@@ -410,7 +420,12 @@ export function boxer(scene,hero,rays){
     const lean=clamp((hip.x-chest.x)*1.3,-.48,.48)
     const turn=qRot(.056+(p.fold||0),yaw,lean)
     const focusTurn=hero?0:clamp(offset*.37,-.096,.096)
-    const orient=qRot(.132+h[0]+(close?.061:0)-.092*focus+.014*Math.sin(.081*f.frame),h[1]+yaw*.22-.45*face.x+focusTurn,h[2]+lean*.32+.023*Math.sin(.061*f.frame+id))
+    const orient=qRot(.132+h[0]+(close?.061*(hero||reduced?1:blink):0)-.092*focus+.014*Math.sin(.081*f.frame),h[1]+yaw*.22-.45*face.x+focusTurn,h[2]+lean*.32+.023*Math.sin(.061*f.frame+id))
+    if(squint&&hit.direction){
+      const [dx,dy,dz]=hit.direction
+      const k=squint*Math.min(1.35,hit.force)
+      orient.multiply(qRot(-(.035*dz+.085*dy)*k,.145*dx*k,-.057*dx*k))
+    }
     const headScale=vec(hero?1.02:1.045+.023*(id%5),1.034,1.044)
     const pivot=rest.pelvis
     transform(0,pivot,hip,qRot(0,yaw*.37,0))

@@ -9,7 +9,7 @@ function travel(e,enemy){
   if(e.action==='recover')return 1-curve(e.t/(enemy?12:10))
   return 0
 }
-function classic(f,away){
+function classic(f,away,phase){
   const e=f.player,t=f.frame/60,w=travel(e,false)
   const cover=e.action==='guard',slip=e.action==='dodge'?Math.sin(Math.PI*e.t/e.duration):0
   const duck=e.side===0?.265*slip:0,roll=e.side*.229*slip
@@ -23,9 +23,15 @@ function classic(f,away){
     const start=[roll*.73+side*(cover?.089:.16),1.566-dip+(cover?.113:0),lean+.18]
     const goal=e.high?away.head:away.chest
     const arc=Math.sin(k*Math.PI)
-    const stop=f.duel.last,age=stop?f.frame-stop.frame:100
+    const stop=f.duel.last,age=stop?f.frame-stop.frame+phase:100
     const target=stop?.side===side&&age<10?[stop.point[0],stop.point[1],stop.point[2]-.078]:
       [goal[0]+side*.049,goal[1]-(e.high?.041:.098),goal[2]-.191]
+    // Carry the pad a short way through contact instead of leaving the
+    // punching glove behind in midair as the cheek starts to move.
+    if(stop?.side===side&&stop.high&&!stop.blocked&&stop.direction&&age<8){
+      const drive=.041*curve((age+.32)/2.2)*(1-curve((age-3)/5))*Math.min(stop.force,1.3)
+      for(let j=0;j<3;j++)target[j]+=drive*stop.direction[j]
+    }
     const fist=mix(start,target,k)
     fist[0]+=side*arc*(e.technique===512?.235:.025)
     fist[1]-=arc*(e.technique===1024||e.special?.22:.018)
@@ -50,6 +56,19 @@ function extend(f,p,other){
   const arms=p.arms.slice();arms[i]=arm
   return {...p,arms}
 }
+// Predict just the next step of the recoil springs for display. Never
+// write render-time values back into the poses used by collision or AI.
+function recoil(f,p,phase){
+  if(!phase||f.state!=='fight')return p
+  const delta=(key,k=315,damping=22)=>{
+    const s=f.duel.load[key]
+    return phase*(s.v-(s.x*k+s.v*damping)/60)/60
+  }
+  const dx=delta('root',96,14),dz=delta('back',96,14)
+  const head=[p.head[0]+dx+delta('headX'),p.head[1]+delta('headY'),p.head[2]+dz+delta('headZ')]
+  const face=[p.face[0]+delta('pitch',232),p.face[1]+delta('yaw'),p.face[2]+delta('roll')]
+  return {...p,head,face}
+}
 export function fighters(scene,rays){
   const home=boxer(scene,true,rays),away=boxer(scene,false,rays)
   // Project nearby gloves and moving feet onto the canvas, reusing its falloff texture.
@@ -72,7 +91,7 @@ export function fighters(scene,rays){
       plane.material.opacity=.84*clamp((.38-h)/.27)
     }
   }
-  return (w,f,pov)=>{
+  return (w,f,pov,phase=0,reduced=false)=>{
     w.hero.pelvis.visible=w.foe.pelvis.visible=!f
     if(!f){
       home.root.visible=away.root.visible=false
@@ -97,9 +116,9 @@ export function fighters(scene,rays){
       return player
     }
     const spatial=f.state==='fight'&&f.ring
-    const foe=spatial?.foe||f.duel.pose
-    const player=spatial?.player||classic(f,foe)
-    away.pose(spatial?foe:extend(f,foe,player),f)
+    const foe=recoil(f,spatial?.foe||f.duel.pose,phase)
+    const player=spatial?.player||classic(f,foe,phase)
+    away.pose(spatial?foe:extend(f,foe,player),f,phase,reduced)
     home.pose(pov?null:player,f)
     project(w)
     f.duel.view=player

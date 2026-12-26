@@ -30,6 +30,8 @@ export class Duel{
     this.sequence=0;this.prefer=0;this.rememberUntil=0;this.patternSide=0
     this.guardUntil=this.escapeUntil=0
     this.stepX=state();this.stepZ=state();this.slip=state()
+    this.captureFrame=null;this.captureTime=-Infinity;this.motion=null
+    this.nextAccent=0
     this.last=null;this.homeHit=null;this.observed.length=0;this.bias=0;this.pattern=0;this.pressure=0
     this.steps=[-1,1].map(side=>({side,x:.158*side,z:.88-side*this.lead*.134,lift:0}))
     this.swingFoot=null
@@ -178,6 +180,36 @@ export class Duel{
       spring(this.load[key],0,soft?96:key==='pitch'?232:315,soft?14:22)
     }
   }
+  // During a speed ramp, more than one pose can arrive between ticks.
+  // Measure between consumed captures, preserving identity for repeated
+  // samples and keeping the corrected interval on the existing replay tape.
+  capture(sample,time){
+    if(!sample||!Number.isFinite(time))return sample
+    if(sample===this.captureFrame)return this.motion
+    const ms=time-this.captureTime
+    this.captureTime=time;this.captureFrame=sample
+    this.motion=sample
+    if(sample[0]&&Number.isFinite(ms)&&ms>sample[0]+2){
+      this.motion=sample.slice()
+      this.motion[0]=ms>220?0:Math.round(ms)
+    }
+    return this.motion
+  }
+  // Work in fractional 60 Hz ticks. Re-evaluate the rate immediately after
+  // contact, even if a display interval straddles two simulation steps.
+  present(f,phase,budget,tick,enabled){
+    while(budget>0){
+      const hit=this.last,age=hit?f.frame-hit.frame:Infinity
+      const ramp=enabled&&hit?.cinema&&age>=0&&age<10?
+        hit.cinema*(1-curve((age-2)/8)):0
+      const rate=Math.max(f.ring ? .48 : 0,1-.76*ramp)
+      const cost=(1-phase)/rate
+      if(budget+1e-9<cost)return phase+budget*rate
+      budget-=cost;phase=0
+      if(!tick())break
+    }
+    return phase
+  }
   avoids(f){
     return this.adaptive&&!f.open&&!f.player.special&&f.enemy.action==='idle'&&
       (f.player.high&&Math.abs(this.slip.x)>.059||this.stepZ.x>.069)
@@ -226,7 +258,16 @@ export class Duel{
       if(counter||force>1.14||!high&&f.enemy.stamina<31)f.queue=[]
       if(force>.8)this.targetZ=.046
     }
-    this.last={frame:f.frame,point,side,force,high,blocked,square,impulse}
+    // Preserve the incoming vector and the local contact BEFORE the recoil.
+    // They are presentation data only. Do not move the collision volumes.
+    const offset=point.map((v,i)=>v-center[i])
+    const clean=high&&!blocked&&square>=.61&&f.opts.mode!=='tutorial'
+    const accent=clean&&f.frame>=this.nextAccent&&
+      (force>=1.00||counter&&force>=.81||p.special&&force>=.8)
+    const cinema=accent?clamp(.77+.38*(force-.88)+(counter ? .09 : 0),.72,1):0
+    if(accent)this.nextAccent=f.frame+132
+    this.last={frame:f.frame,point,side,force,high,blocked,square,impulse,
+      offset,direction:dir.slice(),normal:hit?.normal?.slice(),technique:type,cinema}
     return this.last
   }
   foe(f,prev){

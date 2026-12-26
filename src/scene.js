@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {BoxingRays} from './puerto/rays.js'
+import {impactSpray} from './impact-spray.js'
 import {ringside} from './ringside.js'
 import {clothSolver} from './puerto/cloth.js'
 import {chalk} from './puerto/chalk.js'
@@ -196,6 +197,7 @@ export class Stage {
     if(this.spark)this.spark.active.length=0
     this.last=0
     this.impact=0
+    this.sweat=null;this.spray?.(null)
     this.fall=null
     this.fx?.clear()
   }
@@ -431,7 +433,11 @@ export class Stage {
     if((bout||training)&&!this.fighters)this.fighters=fighters(w.scene,this.rays)
     if(bout&&!this.lowerStand)this.lowerStand=ringside(w.scene)
     this.lowerStand?.(w,bout,reduced)
-    const stance=this.fighters?.(w,bout||training,pov)
+    const strike=bout?.duel.last
+    const facial=strike?.high&&!strike.blocked&&!!strike.offset
+    const elapsed=facial?bout.frame-strike.frame:Infinity
+    const phase=!reduced&&elapsed>=0&&elapsed<19?this.subframe||0:0
+    const stance=this.fighters?.(w,bout||training,pov,phase,reduced)
     if(bout&&pov){
       c.position.z+=ring?(bout.opts.arm3d?-.089:.02):.207
       c.lookAt(c.position.x*.22,1.709+(c.position.y-1.81)*.29,.13)
@@ -453,6 +459,13 @@ export class Stage {
         (1-T.MathUtils.smoothstep(bout.rise,.65,1)):0
       c.lookAt(.15*line,1.235-.58*follow,.71)
       c.fov=40+Math.max(0,1.30-c.aspect)*37
+      c.updateProjectionMatrix()
+    }
+    if(facial&&strike.cinema&&!reduced&&elapsed<15&&bout.state==='fight'){
+      const age=elapsed+phase
+      const push=strike.cinema*T.MathUtils.smoothstep(age,0,2.7)*(1-T.MathUtils.smoothstep(age,3,15))
+      c.fov*=1-(pov?.098:.144)*push
+      c.rotateX((pov?.008:.042)*push)
       c.updateProjectionMatrix()
     }
     const show=gameplay&&!cut&&(pov||(!first&&hands&&this.prefs.gloves))
@@ -478,7 +491,9 @@ export class Stage {
       this.impact=this.flash?(first?1.3:7):0
     }
     if(bout)this.fill.intensity*=.29
-    if(this.sweat&&bout&&!reduced&&quality!==0)this.spark.sweat(this.sweat)
+    if(bout&&!this.spray)this.spray=impactSpray(w.scene)
+    this.spray?.(facial&&!reduced?strike:null,elapsed+(this.subframe||0),quality)
+    if(this.sweat&&bout&&!facial&&!reduced&&quality!==0)this.spark.sweat(this.sweat)
     this.sweat=null
     if(this.dust&&!reduced&&gameplay&&w.inGym&&quality!==0)this.spark.powder(this.dust)
     this.dust=null
