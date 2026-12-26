@@ -140,6 +140,7 @@ function climaDelCielo(m,t){
   const fase=(t+16.4)%19
   const activo=m.am.lluvia&&!Opc.estable&&!m.sinDestellos.matches
   const energia=activo&&fase<1?smooth(fase/.13)*Math.exp(-Math.max(0,fase-.13)*5.5)*(1-smooth((fase-.76)/.24)):0
+  Snd.relampago(energia)
   m.rayo.visible=energia>.01
   m.rayo.material.color.setRGB(5*energia,5*energia,6*energia)
   m.uS.destello.value=energia
