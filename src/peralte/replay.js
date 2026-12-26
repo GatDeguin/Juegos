@@ -1,4 +1,4 @@
-import {landing} from './fall.js'
+import {impacts} from './fall.js'
 // Se guardan solo transformaciones de la partida. Ningún cuadro de la webcam.
 const keys=['t','s','x','v','vx','load','steer','tuck','brake','slide','turn','roll','travel','shake','strikes','cone','gate','hits','edge']
 const capacity=12*60
@@ -25,7 +25,7 @@ export function replay(canvas,ui,done,audio){
     stream?.getTracks().forEach(track=>track.stop())
     mix?.release();mix=null
     stream=null;recorder=null
-    rate.disabled=false;save.textContent='Guardar video'
+    rate.disabled=angle.disabled=false;save.textContent='Guardar video'
   }
   function close(){
     cancelAnimationFrame(h);endRecording()
@@ -43,8 +43,7 @@ export function replay(canvas,ui,done,audio){
     const hits=state.hits,edge=state.edge
     state.fall=b.fall&&b.fall.t<=start?b.fall:a.fall
     if(state.fall){
-      const stamp=state.fall.t+landing(state.fall.kind)
-      if(before<stamp&&start>=stamp)audio.cue('land',1,state.fall.side)
+      impacts(state.fall,before-state.fall.t,start-state.fall.t,(name,hit)=>audio.touch(name,hit))
     }
     for(const key of keys){
       state[key]=['cone','hits','strikes','gate','edge'].includes(key)?a[key]:a[key]+(b[key]-a[key])*u
@@ -66,6 +65,12 @@ export function replay(canvas,ui,done,audio){
     start=clip[0].t;head=0;previous=performance.now()
     for(const [i,hit] of state.history)if(hit.t<=start)state.impacts.set(i,hit)
   }
+  const angle=ui('angle')
+  function setCamera(exterior){
+    state.exterior=exterior
+    angle.textContent=exterior?'Ver POV':'Ver exterior'
+  }
+  angle.onclick=()=>{setCamera(!state.exterior);rewind()}
   rate.onclick=()=>{speed=speed===1?.5:1;rate.textContent=speed===1?'1×':'½×'}
   ui('endWatch').onclick=close
   save.onclick=()=>{
@@ -80,7 +85,7 @@ export function replay(canvas,ui,done,audio){
       recorder.ondataavailable=e=>{if(e.data.size)packets.push(e.data)}
       recorder.onstop=()=>{if(packets.length)download(new Blob(packets,{type:'video/webm'}),name)}
       recorder.start();rewind()
-      rate.disabled=true;save.textContent='Terminar video'
+      rate.disabled=angle.disabled=true;save.textContent='Terminar video'
     }catch{endRecording();save.textContent='Video no disponible'}
   }
   return {
@@ -104,6 +109,8 @@ export function replay(canvas,ui,done,audio){
       watchingFall=fall
       view=world
       state={...r,history:r.impacts}
+      angle.hidden=!fall
+      setCamera(fall)
       clip=fall?accident:frames.filter((f,i)=>i<current&&f.t>=last-7).sort((a,b)=>a.t-b.t)
       ui('cinema').hidden=false
       rewind();h=requestAnimationFrame(update)

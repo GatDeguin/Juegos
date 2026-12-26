@@ -1,3 +1,4 @@
+import {bay,village} from './bay.js'
 import * as T from 'three'
 import { LENGTH, WIDTH, gates, cones, track, grade, clamp } from './route.js'
 import { rider } from './rider.js'
@@ -105,9 +106,23 @@ function tree(b,s,x,h,rng,plants,detailGroup){
   }
 }
 const galleryAt=s=>s>=443&&s<490||s>=1138&&s<1190
-function gallery(env,lamps,start){
+function gallery(env,lamps,start,plants){
+  const ivy=randomSource(start+719)
+  // Enredaderas que atraviesan los huecos de la galería.
+  function vine(s,x){
+    const len=.45+ivy()*1.31,side=Math.sign(x)
+    for(let i=0;i<7;i++){
+      const u=s+(ivy()-.5)*.72,a=x-side*ivy()*.41
+      const h=len*(.52+.43*ivy())
+      const w=.2+ivy()*.35,y=4.87-h
+      const uv=[(Math.floor(ivy()*3)+.01)/3,.994,.98/3,-.488]
+      plants.push(pt(u-w,a,y),pt(u+w,a-.17,y),h,0xbdda91,uv)
+      plants.push(pt(u,a-w,y),pt(u+.18,a+w,y),h,0x94b77e,uv)
+    }
+  }
   for(let s=start;s<start+100;s+=2){
     if(!galleryAt(s))continue
+    if(s%6===0){vine(s,-4.57);vine(s,4.64)}
     for(const h of [5.2,5.6])env.strip(s,s+2,-1.6,14,h,h>5.2?0xc19055:0x363340)
     for(const x of [-5.04,5.08]){
       env.quad(pt(s,x,4.34),pt(s+2,x,4.34),pt(s+2,x,5.3),pt(s,x,5.3),0x51424b)
@@ -196,6 +211,19 @@ function foliageMap(){
         ctx.quadraticCurveTo(x+bend+4,-h*.68,x+5,1)
         ctx.fill()
         if(h>207&&rng()<.48)leaf(tip,-h,Math.atan2(dx-bend,h*.3),4,17,'#ffda80')
+      }
+    }
+    if(i===5){
+      // Espigas y amapolas mezcladas con el pasto de la banquina.
+      for(let j=0;j<14;j++){
+        const x=(rng()-.5)*285,y=-191-rng()*127
+        ctx.strokeStyle='#69702f';ctx.lineWidth=4
+        ctx.beginPath();ctx.moveTo(x*.38,0);ctx.quadraticCurveTo(x*.91,y*.5,x,y);ctx.stroke()
+        for(let k=0;k<5;k++){
+          const a=k*2.513
+          leaf(x+Math.sin(a)*8,y+Math.cos(a)*6,a,9,8,j%3?k%2?'#f45320':'#fb7024':'#ffe084')
+        }
+        leaf(x,y,0,4,3,'#712b13')
       }
     }
     ctx.restore()
@@ -358,8 +386,8 @@ function chunk(group,start,mats,foliage,rng,time,rays){
     }
     for(const j of [-1,1])env.quad(q(-.29,j*.39,.028),q(.01,j*.39,.028),q(.35,0,.028),q(.04,0,.028),0x211e24)
   }
-  gallery(env,lamps,start)
-  road.mesh(group,mats.road,false);paint.mesh(group,mats.paint,false)
+  gallery(env,lamps,start,plants)
+  mats.pavement.push(road.mesh(group,mats.road,false),paint.mesh(group,mats.paint,false))
   env.mesh(group,mats.ground)
   rail.mesh(group,mats.steel)
   if(lamps.pos.length)lamps.mesh(group,mats.lamp,false)
@@ -389,6 +417,11 @@ function cone(mat){
   for(const [lo,hi,c] of [[0,.09,0x2c2930],[.09,.29,0xff4408],[.29,.42,0xfff6cd],[.42,.56,0xff4408],[.56,.67,0xfff6cd],[.67,.82,0xff4306]]){
     const r=y=>lo===0?.344:.272-.282*y
     b.rod(V(0,lo,0),V(0,hi,0),r(lo),r(hi),c,lo===0?4:10)
+  }
+  // Tapas del pie y la punta, visibles cuando el cono vuelca.
+  for(const [y,r,n,c] of [[0,.344,4,0x24252b],[.82,.041,10,0xe34916]]){
+    const p=i=>V(-r*Math.sin(TAU*i/n),y,r*Math.cos(TAU*i/n))
+    for(let i=0;i<n;i++)b.tri(V(0,y,0),p(i),p(i+1),c)
   }
   const g=new T.Group()
   b.mesh(g,mat)
@@ -463,11 +496,12 @@ export function world(canvas){
   const sea=ocean(scene,time,type)
   const post=film(renderer,type,air.noise,time,sun)
   const rng=randomSource(),mats=surfaces(),foliage=foliageMap()
+  mats.pavement=[]
   const rays=rayScene(sunDir,galleryAt)
   rays.bind(mats.road);rays.bind(mats.paint)
   const chips=gravel(scene),dust=particles(scene,time,calm)
   const rocks=new Batch()
-  islands(scene,mats.sandstone.map)
+  islands(scene,mats.sandstone.map,(geo,seed)=>village(scene,Batch,geo,seed))
   stacks(rocks);rockUV(rocks)
   const stacksMaterial=mats.cliff.clone()
   stacksMaterial.fog=false
@@ -482,13 +516,13 @@ export function world(canvas){
   rays.build()
   finish(scene)
   lighthouse(scene,mats)
-  const glide=gulls(scene)
+  const glide=gulls(scene),paragliders=bay(scene,Batch)
   const template=cone(mats.cones)
   const markers=cones.map(({s,x})=>{
     const obj=template.clone()
     obj.position.copy(pt(s,x));scene.add(obj);return obj
   })
-  const body=rider(scene.environment,sun,scene)
+  const body=rider(scene.environment,sun,scene,mats.pavement)
   let scale=1,slow=0,good=0,shadowAt=-1,profile='auto',stable=calm
   let tracing='auto'
   function configure({quality,stability,tracing:rt='auto'}){
@@ -530,13 +564,15 @@ export function world(canvas){
     camera.position.set(p.x+Math.cos(p.h)*lean*motion,p.y+1.34-r.tuck*(stable?.12:.41)+jolt,p.z+Math.sin(p.h)*lean*motion)
     camera.rotation.set(pitch,-aim,(-lean*.68-p.bank*.58+jolt)*motion,'YXZ')
     if(fall){
-      const eye=stable?.72:.245+.054*fall.recoil
+      const eye=stable?.50:.3
       camera.position.y+=(p.y+eye-camera.position.y)*fall.drop
       camera.rotation.z+=fall.bank
       camera.rotation.x+=fall.pitch
-      camera.rotation.y+=fall.side*fall.drop*(stable?.025:.115)
+      camera.rotation.y+=fall.side*fall.drop*(stable?.015:.052+.083*clamp((fall.t-.54)*1.81))
+      if(stable)camera.rotation.x-=.235*fall.brace
     }
     camera.fov=(portrait?88:69)+motion*(r.v*.26+r.tuck*3)
+    body.crash(r,fall,camera,p,stable)
     camera.updateProjectionMatrix()
     for(let i=0;i<chunks.length;i++)chunks[i].visible=(i-1)*100<r.s+335&&i*100>r.s-14
     markers.forEach((obj,i)=>{
@@ -556,7 +592,7 @@ export function world(canvas){
       obj.userData.hit=!!hit
     })
     for(const flag of flags)flag(r)
-    air.advance(camera);glide(r);chips(r);dust(r,renderer.getPixelRatio())
+    air.advance(camera);glide(r);paragliders(r);chips(r);dust(r,renderer.getPixelRatio())
     sea.reflect(renderer,camera,r,scale<.9)
     const anchor=Math.floor(r.s/8)*8
     if(shadowAt!==anchor){

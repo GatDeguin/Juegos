@@ -155,7 +155,7 @@ function island(x,z,r,h,angle,profile){
   return geo
 }
 
-export function islands(scene,map){
+export function islands(scene,map,settle){
   const material=new T.MeshBasicMaterial({map,vertexColors:true,side:T.DoubleSide,fog:false})
   // Perspectiva atmosférica solo en las islas. Las cimas quedan más
   // despejadas que la costa y el color se atenúa al alejarse de la cámara.
@@ -181,6 +181,7 @@ export function islands(scene,map){
     const mesh=new T.Mesh(island(...spec),material)
     mesh.layers.enable(1)
     scene.add(mesh)
+    if(spec[0]<1500)settle(mesh.geometry,spec[0])
   }
 }
 

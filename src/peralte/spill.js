@@ -19,12 +19,12 @@ export function looseBoard(scene,model){
   pivot.visible=false
   scene.add(pivot)
   function animate(r,pose){
-    pivot.visible=!!pose?.loose
+    pivot.visible=!!pose?.loose||!!(r.exterior&&pose?.t<.11)
     if(!pivot.visible)return
-    const {side,skid}=pose,t=pose.t-.11
+    const {side,skid}=pose,t=Math.max(0,pose.t-.11)
     const speed=r.fall.speed
     const reach=1-Math.exp(-2.35*t)
-    const ahead=.87+(.9+speed*.103)*reach
+    const ahead=.87-1.46*(1-clamp(pose.t/.11))+(.9+speed*.103)*reach
     const x=clamp(r.x-side*reach*(skid?1.12:.86),-WIDTH+.56,WIDTH-.56)
     const s=r.s+ahead,p=track(s,x)
     pivot.position.set(p.x,p.y,p.z)

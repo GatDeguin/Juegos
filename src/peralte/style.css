@@ -158,3 +158,4 @@ dd{font-weight:750;text-align:right}
 @media (max-width:440px){#cinema{gap:.35em;padding:.3em .5em}#cinema strong{font-size:1.16em}.links .link{margin:0 auto}#setup label{font-size:13px}#setup select,#setup input{width:60%;font-size:13px}}
 @media(max-height:480px) and (orientation:landscape){.links .link{font-size:11px}.links{flex-wrap:nowrap}.links svg{display:none}#currentMode{font-size:11px}}
 @media(prefers-reduced-motion:no-preference){.sheet:not([hidden]){animation:arrive .18s ease-out}@keyframes arrive{from{opacity:.1;transform:translateY(10px)}}}
+@media(max-width:580px){#cinema strong{display:none}#cinema{gap:.25em;padding:.4em}}

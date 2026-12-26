@@ -122,6 +122,10 @@ export function surfaces(){
         #include <map_fragment>
         float s=vMapUv.y*4.,x=(vMapUv.x-1.)*4.15;
         float dirt=texture2D(map,vMapUv*vec2(.31,.083)).r;
+        // A ras del piso se distinguen el árido y los poros de la mezcla.
+        float nearMix=1.-smoothstep(.53,3.1,length(vViewPosition));
+        float fine=texture2D(map,vMapUv*7.31).r;
+        diffuseColor.rgb*=1.+nearMix*clamp(.97*(fine-.58),-.58,.38);
         float tyre=abs(abs(x+.085*sin(.37*s)+.13*sin(.122*s))-1.98);
         float track=1.-smoothstep(.035,.28,abs(tyre-.79));
         float wear=smoothstep(.21,.78,.52+.28*sin(s*.202)+.25*cos(s*.313));

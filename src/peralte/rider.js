@@ -1,3 +1,4 @@
+import {impact} from './impact.js'
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -91,7 +92,9 @@ function arm(scene,side,leather,hand){
     mesh.position.copy(from)
     mesh.quaternion.setFromUnitVectors(up,to.clone().sub(from).normalize())
   }
-  return (r,wide,fall)=>{
+  return (r,wide,visible,fall)=>{
+    hand.visible=upper.visible=forearm.visible=visible
+    if(!visible)return
     hand.flex(r)
     const carve=clamp(side*r.steer)
     const load=(r.load??r.steer),balance=side*(r.steer-load)
@@ -100,17 +103,7 @@ function arm(scene,side,leather,hand){
       .322+.103*carve-.108*r.tuck+.046*r.brake+pulse-.033*balance,-.623-.031*carve)
     hand.rotation.set(-.14-.16*carve-2*pulse,side*(.64-.29*carve),side*(.39+.14*carve-.12*balance))
     const shoulder=v(side*.22+r.steer*.041,.53-.083*r.tuck,-.054)
-    if(fall){
-      const near=side===fall.side
-      const reach=fall.brace*(near?1:.83)
-      const press=fall.drop*(near?1:.7)
-      const open=fall.brace*(1-fall.drop)
-      hand.position.lerp(v(side*wide*(near?.14:.239),.423-(near?.007:.104)*press+.15*open,-.72+.08*press),reach)
-      hand.rotation.x+=reach*(.22+.17*press)
-      hand.rotation.y-=side*reach*.48
-      hand.rotation.z-=side*reach*.7
-      shoulder.y-=.13*press
-    }
+    if(fall?.t<.1)hand.position.y-=.235*(fall.t/.1)**1.5
     const wrist=hand.localToWorld(v(0,0,.089))
     const axis=wrist.clone().sub(shoulder)
     const dist=clamp(axis.length(),Math.abs(a-b)+.001,a+b-.002)
@@ -125,7 +118,7 @@ function arm(scene,side,leather,hand){
     bone(forearm,wrist,elbow);bone(upper,elbow,shoulder)
   }
 }
-export function rider(environment,worldSun,world){
+export function rider(environment,worldSun,world,road){
   // Cámara independiente para conservar la lectura de la tabla a cualquier
   // relación de aspecto. El eje local pasa por los trucks.
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(60,1,.025,4)
@@ -160,8 +153,9 @@ export function rider(environment,worldSun,world){
   const localSun=new T.Vector3()
   const glove=gloves(leather)
   const hands=[-1,1].map(side=>arm(scene,side,leather,glove(side)))
+  const crash=impact(world,glove,road)
   const receive=riderLight(scene,worldSun,scale)
-  return {flying,draw(renderer,r,aspect,motion,jolt,point,fall){
+  return {flying,crash,draw(renderer,r,aspect,motion,jolt,point,fall){
     const wide=clamp(aspect,.78,2.2)
     camera.aspect=wide
     camera.position.set(r.steer*.025,.8-.057*r.tuck+jolt*.32,0)
@@ -174,7 +168,7 @@ export function rider(environment,worldSun,world){
     const sx=sunDir.x*c+sunDir.z*s,sz=sunDir.z*c-sunDir.x*s
     sun.position.set(sx,sunDir.y-bank*sx-grade(r.s)*sz,sz).normalize()
     pivot.position.set(-.025*pose.lean,.086,-scale*LENGTH/2)
-    pivot.visible=!fall?.loose
+    pivot.visible=!fall?.loose&&!(r.exterior&&fall?.t<.11)
     if(fall&&fall.t<.11)pivot.position.y-=.31*(fall.t/.11)**2
     blink(fall)
     pivot.rotation.y=-pose.yaw
@@ -188,7 +182,7 @@ export function rider(environment,worldSun,world){
     sun.intensity=3.1-2.75*shade
     scene.environmentIntensity=.65-.13*shade
     flex(r,motion)
-    for(const solve of hands)solve(r,wide,fall)
+    for(const solve of hands)solve(r,wide,!fall||fall.t>=1.62||(!r.exterior&&fall.t<.1),fall)
     renderer.render(scene,camera)
   }}
 }

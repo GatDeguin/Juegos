@@ -1,3 +1,4 @@
+import {physics} from './ragdoll.js'
 import recording from './rodaje.wav'
 
 // El final de la toma contiene el contacto seco. Para el rodamiento se
@@ -104,7 +105,8 @@ export class Audio {
       return
     }
     const {s,brake,tuck}=r,slide=r.slide||0,force=r.load??r.steer
-    const scrape=r.fall?clamp((r.t-r.fall.t-.33)*9)*clamp(1.56-r.t+r.fall.t):0
+    const hit=r.fall&&physics(r.fall).contacts[0]
+    const scrape=hit?clamp((r.t-r.fall.t-hit.t)*15)*clamp(1.56-r.t+r.fall.t):0
     const pitch=Math.sqrt(speed),grit=r.edge?1:0
     const cover=clamp(Math.max(Math.min(s-441,493-s),Math.min(s-1135,1193-s))/5)
     const gust=.89+.1*Math.sin(.122*s)+.06*Math.sin(.42*s)
@@ -161,6 +163,11 @@ export class Audio {
     hit.connect(env).connect(pan).connect(this.master);pan.connect(this.send)
     hit.start(t,5.35,.24)
   }
+  touch(name,{side,impact}){
+    const force=clamp(.47+.15*impact)
+    if(name==='land')this.cue(name,force,side)
+    else if(this.ctx&&this.enabled)this.clack(.51*force,side*.71,this.ctx.currentTime,.89)
+  }
   cue(type,power=1,side=0){
     if(!this.ctx||!this.enabled)return
     const c=this.ctx,a=c.createOscillator(),g=c.createGain(),t=c.currentTime
@@ -178,8 +185,7 @@ export class Audio {
       rush.connect(f).connect(gain).connect(pan);rush.start(t,.28);rush.stop(t+.28)
     }
     if(type==='land'){
-      this.clack(.79,side*.54,t,.61)
-      this.clack(.38,-side*.71,t+.095,.9)
+      this.clack(.79*power,side*.54,t,.61)
       this.clack(.2,-side*.89,t+.25,.76)
       a.frequency.setValueAtTime(106,t);a.frequency.exponentialRampToValueAtTime(34,t+dur)
     }

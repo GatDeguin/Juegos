@@ -1,3 +1,4 @@
+import {pad} from './ragdoll.js'
 import * as T from 'three'
 import {clamp} from './route.js'
 import {randomSource} from './surfaces.js'
@@ -67,7 +68,7 @@ const soft=(x,p)=>Math.sign(x)*Math.pow(Math.abs(x),p)
 
 // Cada anillo sigue la tangente de la falange. El perfil de la palma
 // se ensancha en los metacarpianos y se cierra debajo de los dedos.
-function shape(flex,open){
+function shape(flex,open,pressed=false){
   const positions=[],uv=[],colors=[],idx=[]
   function skin(rings,palm=false){
     const steps=palm?48:24,base=positions.length/3
@@ -85,6 +86,12 @@ function shape(flex,open){
           const bulge=.5+.5*Math.cos(c*Math.PI*4.28+Math.PI)
           q.y+=rear*(.0035*bulge-.006*c*c)*Math.max(0,s)
           q.z+=rear*(.014*c*c+.007*c)
+        }
+        // El disco apoya primero. Al cargar peso, las falanges se extienden
+        // contra el suelo sin atravesarlo. La base de la palma queda rígida.
+        if(pressed&&!palm){
+          const reach=T.MathUtils.smoothstep(-q.z,.041,.124)
+          q.y=Math.max(.001-pad,q.y-reach*(.036+Math.max(0,q.y)*.42))
         }
         const ao=shade*(.64+.36*clamp(.53+.77*s))
         positions.push(q.x,q.y,q.z-.089);colors.push(ao,ao,ao)
@@ -159,7 +166,7 @@ function shape(flex,open){
 // las posiciones y normales de los dedos sin reconstruir mallas al girar.
 export function gloves(leather){
   const geo=shape(0,0)
-  const poses=[shape(1,0),shape(0,1)]
+  const poses=[shape(1,0),shape(0,1),shape(0,1,true)]
   for(const name of ['position','normal'])geo.morphAttributes[name]=poses.map(g=>g.attributes[name])
   const material=leather.clone()
   material.map=gloveTexture()

@@ -160,9 +160,9 @@ function finish(){
   ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')
   change('result')
 }
-function event(type){
+function event(type,hit){
   if(type==='fall')notify(r.fall.kind==='edge'?'¡Caída en la banquina!':'¡Caída!',true,1.29)
-  if(type==='land')audio.cue('land',1,r.fall.side)
+  if(type==='land'||type==='palm')audio.touch(type,hit)
   if(type==='recover')notify('De vuelta en pista',false,.83)
   if(r.fall)return
   if(type==='sector')notify(sectors[r.sector],false,1.6)

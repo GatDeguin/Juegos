@@ -8,6 +8,20 @@ La comparación de las islas incluye seis tramos y un aumento de 3×. En la bah�
 
 Un golpe frontal fuerte contra un cono o una salida lateral rápida inicia una caída. Un roce leve conserva el control. La animación dura 2,42 segundos de carrera y después hay 1,45 segundos de protección. La vista Estable y la preferencia de movimiento reducido mantienen nivelado el horizonte. Al recuperar el control, pausá y elegí **Ver última caída** para reproducirla o guardar el WebM. La repetición guarda datos de la simulación y excluye el video de la cámara.
 
+### Contacto con la calzada
+
+La carrera mantiene la cámara en primera persona. Al elegir **Ver última caída**, la repetición cambia al plano exterior durante el golpe. **Ver POV** y **Ver exterior** vuelven a arrancar la toma con el ángulo elegido. El video usa ese ángulo.
+
+El ragdoll activo de `ragdoll.js` integra trece masas a 120 Hz. Las restricciones unen cabeza, hombros, caderas, codos, palmas, rodillas y pies. Las fuerzas de protección extienden los brazos, ceden al aterrizar y levantan el torso al perder velocidad. La trayectoria global sobre la pista, el vuelo de la tabla y la vuelta al juego se calculan por separado. La colisión del cuerpo se resuelve en el plano local de la ruta. No hay colisiones de cada miembro con las barandas ni entre extremidades.
+
+En `impact.js`, cada protector apoya su base en el triángulo real de asfalto o pintura alcanzado por un rayo vertical. Los dedos usan una pose de apoyo compartida. Cada contacto dispara el sonido del lado correspondiente. La repetición conserva la historia de posiciones durante la vida de la caída.
+
+Para verificar las dos direcciones, la postura, los tiempos de contacto y el rebobinado, ejecutá `node tools/test-peralte-ragdoll.mjs`.
+
+### La bahía
+
+`bay.js` genera dos cordones montañosos, terrazas sobre el relieve de las islas y parapentes con celdas y líneas de suspensión. El relieve y los pueblos se incluyen en la reflexión del agua. Las flores usan el mismo atlas de instancias de la banquina.
+
 ## Ray tracing
 
 **Modos y ajustes → Ray tracing** guarda la preferencia en el navegador. El reflejo del asfalto húmedo combina el material PBR con un rayo de un rebote en coordenadas de mundo. El shader WebGL2 de `rays.js` recorre una jerarquía de cajas en la GPU. Usa representaciones simplificadas de la costa, árboles, baranda, carteles de paso y galería, y prueba por separado los conos próximos y la tabla suelta. El alcance es de 39 m y los rayos que no encuentran geometría consultan el cielo. La escena principal sigue rasterizada.
