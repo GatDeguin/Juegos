@@ -28,7 +28,7 @@ function classic(f,away,phase){
     const arc=Math.sin(k*Math.PI)
     const stop=hit
     const upper=e.technique===1024||e.special
-    const aimHeight=e.high?(upper?.096:.041):.098
+    const aimHeight=e.high?(upper?.096:e.technique===512?.058:e.strong?-.019:.029):.098
     const target=stop?.side===side&&age<14?[stop.point[0],stop.point[1],stop.point[2]-.078]:
       [goal[0]+side*.049,goal[1]-aimHeight,goal[2]-.191]
     // Carry the pad a short way through contact instead of leaving the

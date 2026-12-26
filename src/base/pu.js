@@ -136,9 +136,10 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
         this.ring.notice={...contact,incoming:true,frame:this.frame}
       }
       if(this.duel&&!a){
-        this.duel.homeHit={frame:this.frame,high:contact?contact.zone==="head":n.high,
-          side:n.side,blocked:o,point:contact?.point||[n.side*.074,n.high?1.635:1.34,.112],
-          force:dl(n.power/16*(contact?.power||1),.24,1.6)}
+        this.duel.receiveHome({frame:this.frame,high:contact?contact.zone==="head":n.high,
+          side:n.side,blocked:o,point:contact?.point||[n.side*(n.id===0?.017:.074),
+            n.high?(n.id===4?1.705:n.id===0?1.646:1.635):1.34,.112],
+          force:dl(n.power/16*(contact?.power||1),.24,1.6)},this.ring?.player?.head)
       }
       if (this.history.push({ frame: this.frame, round: this.round, move: n.id, key: r, ok: a || o,zone:contact?.zone }), a) {
         this.open = n.recover + 5 + (this.opts.rhythm&&this.opts.rival<3?10:0), this.stats.dodges++, this.emit("dodge", "player", n.id), (contact || e.t <= 10) && this.charge(), e.points++;

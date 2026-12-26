@@ -1,6 +1,7 @@
 // Soft tissue is cosmetic. Work in the rest frame of the head, in metres,
 // so that the deformation survives skinning without moving the hit boxes.
 import * as T from 'three'
+import {swellingField} from './face-damage.js'
 
 const {clamp,smoothstep}=T.MathUtils
 const bell=(x,r)=>Math.exp(-(x*x)/(r*r))
@@ -32,7 +33,7 @@ export function facialResponse(geometry,rest){
     const cheek=mobileSkin*bell(lateral-.427,.31)*bell(y-7.805,.331)
     const fold=mobileSkin*bell(lateral-.172-.50*(7.72-y),.084)*bell(y-7.635,.198)
     mobile[i]=1
-    used.push({i,x:x*.159,y:(y-8.03)*.159,z:(z-.59)*.159,
+    used.push({i,soft,x:x*.159,y:(y-8.03)*.159,z:(z-.59)*.159,
       compliance:.46*mobileSkin+.53*cheek+.22*lip,jaw,lip,cheek,fold,
       buccal:soft*bell(y-7.584,.328)*bell(x,.55),
       lower:smoothstep(7.48-y,-.077,.09),mobileSkin})
@@ -84,8 +85,15 @@ export function facialResponse(geometry,rest){
     normal.needsUpdate=true
   }
   const basis=new T.Quaternion(),angles=new T.Euler(),centre=new T.Vector3(),drive=new T.Vector3()
-  function apply(hit,age){
-    if(!hit?.high||hit.blocked||!hit.offset||age<0||age>=duration)return
+  const swell=swellingField(used)
+  function apply(hit,age,swelling){
+    const shock=hit?.high&&!hit.blocked&&hit.offset&&age>=0&&age<duration
+    if(!shock&&!swelling)return
+    const pos=position.array
+    saved.set(pos)
+    active=true
+    if(swelling)swell(pos,swelling)
+    if(!shock){shade();return}
     // Freeze the indentation in the tissue struck at contact. Re-projecting
     // from the glove each frame would slide the dent as the head recoils.
     const [pitch=0,yaw=0,roll=0]=hit.attitude||[]
@@ -111,14 +119,14 @@ export function facialResponse(geometry,rest){
     const hinge=energy*Math.sin(.469*age)*Math.exp(-.129*age)*(.51+.49*low)
     const lipLag=energy*Math.sin(.926*age)*Math.exp(-.195*age)
     const release=energy*bell(age-4.57,1.86)
-    const jawX=cross*.033*hinge
-    const jawY=(.027*under-.011)*hinge-.009*release
+    const crush=smoothstep(energy,.56,1.27)
+    const jawX=cross*(.033+.009*crush)*hinge
+    const jawY=(.035*under-.011)*hinge-.013*release
     const pad=.063+.014*hit.square
+    const limit=.046+.011*crush
     state.pressure.set(cx,cy,press,Math.max(0,flex+.5*release))
     state.shear.set(cross,under,age,energy)
     state.peak=0
-    const pos=position.array
-    saved.set(pos)
     let nearest=Infinity
     for(const v of used){
       const p=v.i*3
@@ -132,23 +140,23 @@ export function facialResponse(geometry,rest){
       // Volume displaced from the contact patch forms a moving ridge,
       // strongest towards the cheekbone, then travels to the far cheek.
       const rim=press*bell(d-pad,.033)*v.mobileSkin
-      const transit=age-d*25
+      const transit=age-d*29
       const wave=transit>0?energy*bell(d,.194)*Math.sin(transit*1.42)*Math.exp(-.297*transit):0
       const roll=wave*v.cheek
-      const slide=flex*(.73*v.buccal+.47*v.cheek+.34*v.lip)
+      const slide=flex*(.73*v.buccal+.47*v.cheek+.34*v.lip)*(1+.22*crush)
       const purse=lipLag*v.lip
       const tuck=v.fold*local*press
       const opposite=(1-local)*v.cheek*flex
       // The infraorbital rim stops the cheek from climbing through
       // the lid, especially during an uppercut.
       const lift=local*v.cheek*(.0087*press+.005*flex)*(1-.79*under)
-      const opening=v.lower*v.lip*(.014*release+.005*lipLag)
+      const opening=v.lower*v.lip*(.018*release+.005*lipLag)
       tmp.set(
-        (.019*dx-.009*side)*load+.069*x*rim+jawX*v.jaw+
+        (.024*dx-.009*side)*load+.069*x*rim+jawX*v.jaw+
           cross*(.023*slide+.008*purse+.010*opposite)+.052*x*roll,
         (.015*dy+.002)*load+.052*y*rim+jawY*v.jaw+lift+
           (.012*under+.005*local)*slide+.0035*roll-opening,
-        -(.012+.014*dz)*load+.009*rim+.0098*wave*v.compliance+
+        -(.012+.014*dz)*load+.009*rim+.0129*wave*v.compliance+
           .006*roll+.014*opposite-.007*tuck-.009*hinge*v.jaw-.009*purse
       )
       // Smooth saturation avoids a moving hard contour at the travel limit.
@@ -156,7 +164,7 @@ export function facialResponse(geometry,rest){
         const clearance=.0005+Math.max(0,.021-v.y)*.378
         tmp.y*=1/Math.sqrt(1+(tmp.y/clearance)**2)
       }
-      const q=tmp.lengthSq()/(.046*.046)
+      const q=tmp.lengthSq()/(limit*limit)
       tmp.multiplyScalar(1/Math.sqrt(Math.sqrt(1+q*q)))
       state.peak=Math.max(state.peak,tmp.length())
       pos[p]+=tmp.x;pos[p+1]+=tmp.y;pos[p+2]+=tmp.z
@@ -165,7 +173,6 @@ export function facialResponse(geometry,rest){
         state.point.fromArray(pos,p)
       }
     }
-    active=true
     shade()
   }
   return {restore,apply,state}

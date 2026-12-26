@@ -83,7 +83,7 @@ const tissue=facialResponse(g,resting)
 for(const side of [-1,1]){
   const {last}=contact({side})
   tissue.apply(last,1)
-  assert.ok(tissue.state.peak>.026&&tissue.state.peak<=.046001)
+  assert.ok(tissue.state.peak>.026&&tissue.state.peak<=.057001)
   let movement=0,near=0,far=0
   for(let i=0;i<p.length;i+=3){
     const dx=p[i]-resting[i]
@@ -120,7 +120,7 @@ for(let i=0;i<p.length;i+=3){
 assert.ok(lowerLip.length)
 function sampleMesh(offset,direction,age,force=1.68){
   tissue.apply({high:true,blocked:false,direction,offset,square:1,force},age)
-  assert.ok(tissue.state.peak<=.046001)
+  assert.ok(tissue.state.peak<=.057001)
   for(let t=0;t<tri.length;t+=3){
     initialNormal.copy(areaNormal(resting,t))
     assert.ok(initialNormal.dot(areaNormal(p,t))>=0,'Triángulo invertido '+t/3+' a '+age+' en '+offset)

@@ -1,5 +1,6 @@
 // One deterministic fight clock for perception, balance and the visible guard.
 // All distances in the collision model are metres. +Z points away from Vega.
+import {FacialDamage} from './facial-damage.mjs'
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x))
 const blend=(a,b,k)=>a.map((x,i)=>x+(b[i]-x)*k)
 const curve=x=>clamp(x)**2*(3-2*clamp(x))
@@ -14,6 +15,8 @@ const channels=['headX','headY','headZ','yaw','pitch','roll','ribs','fold','root
 export class Duel{
   constructor(f){
     // Saved matches predate this observer. Preserve their original decisions.
+    this.awayDamage=new FacialDamage()
+    this.homeDamage=new FacialDamage()
     this.corners=f.opts.esquina===1
     this.style=(f.opts.rival*7+1)%3
     this.id=f.opts.rival
@@ -23,6 +26,14 @@ export class Duel{
     this.bias=0;this.pattern=0;this.pressure=0;this.exposure=0;this.observed=[]
     this.load=Object.fromEntries(channels.map(k=>[k,state()]))
     this.stepX=state();this.stepZ=state();this.slip=state();this.reset(f);this.foe(f,null)
+  }
+  receiveHome(hit,head){
+    this.homeHit=hit
+    if(!hit.high||hit.blocked)return
+    const [x,y,z]=head||[0,1.68,0]
+    // The near fighter faces the opposite way in the ring.
+    const offset=[x-hit.point[0],hit.point[1]-y,z-hit.point[2]]
+    this.homeDamage.add({...hit,offset})
   }
   reset(f){
     this.next=f.frame+22;this.targetX=this.targetZ=this.evade=0
@@ -204,7 +215,7 @@ export class Duel{
         hit.cinema*(1-curve((age-2)/8)):0
       // Hold a clean heavy connection long enough to read the compression
       // and the first rebound. Keep real camera samples flowing in live play.
-      const rate=Math.max(f.ring ? .48 : .18,1-(.76+.06*curve((ramp-.86)/.14))*ramp)
+      const rate=Math.max(f.ring ? .48 : .115,1-(.76+.128*curve((ramp-.79)/.18))*ramp)
       const cost=(1-phase)/rate
       if(budget+1e-9<cost)return phase+budget*rate
       budget-=cost;phase=0
@@ -262,6 +273,13 @@ export class Duel{
     }
     // Preserve the incoming vector and the local contact BEFORE the recoil.
     // They are presentation data only. Do not move the collision volumes.
+    // Keyboard straights land higher than hooks. When a punch is tracked
+    // its measured contact wins, including glancing shots. Keep simulation
+    // torque above independent of the presentation target for old tapes.
+    if(high&&!blocked&&!hit&&!type){
+      point[0]=center[0]+side*(p.strong?.051:.017)
+      point[1]=center[1]+(p.strong?.019:-.029)
+    }
     const offset=point.map((v,i)=>v-center[i])
     const clean=high&&!blocked&&square>=.61&&f.opts.mode!=='tutorial'
     const accent=clean&&f.frame>=this.nextAccent&&
@@ -272,6 +290,7 @@ export class Duel{
     const attitude=facing?[facing[0],facing[1]-.22*this.pose.yaw-.71*center[0],facing[2]]:null
     this.last={frame:f.frame,point,side,force,high,blocked,square,impulse,attitude,
       offset,direction:dir.slice(),normal:hit?.normal?.slice(),technique:type,cinema}
+    this.awayDamage.add(this.last)
     return this.last
   }
   foe(f,prev){

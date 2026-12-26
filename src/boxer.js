@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {facialResponse} from './face-impact.js'
+import {damageSkin} from './face-damage.js'
 import {rivalSkin} from './rival-skin.js'
 import {groom} from './boxing-hair.js'
 import {uniform,dressLeg} from './ring-kit.js'
@@ -223,18 +224,16 @@ export function boxer(scene,hero,rays){
   const rgb=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   geo.setAttribute('color',rgb)
   geo.setAttribute('atlasPoint',new T.BufferAttribute(resting,3))
-  const lid=[],lips=[],cheeks=[],ribcage=[],jawMotion=[]
+  const lid=[],lips=[],ribcage=[],jawMotion=[]
   const bell=(x,r)=>Math.exp(-((x/r)**2))
   for(let j=0;j<pos.count;j++){
     const x=Math.abs(pos.getX(j)/unit),y=pos.getY(j)/unit,z=pos.getZ(j)/unit
     if(z>1.28&&Math.abs(x-.304)<.212&&Math.abs(y-8.19)<.175)
       lid.push([j,bell(y-8.19,.14)*bell(x-.304,.25)])
     if(y>6.81&&y<7.44&&z>.71)jawMotion.push([j,bell(y-7.22,.24)*bell(x,.52)])
-    if(z>.92&&y>7.6&&y<8.15&&x>.17)cheeks.push([j,Math.sign(pos.getX(j)),bell(y-7.936,.19)*bell(x-.46,.19)])
     if(z>.9&&y>3&&y<5.76&&x<1.38)ribcage.push([j,bell(y-4.57,1.12)])
     if(z>1.08&&Math.abs(y-7.41)<.188&&x<.32)lips.push([j,bell(y-7.41,.084)*bell(x,.24)])
   }
-  const skinColor=rgb.array.slice()
   function pigment(id){
     const beard=hero?.14:[.56,.19,.34,.61,.27,.48,.47,.83,.21,.37,.58,.13,.67,.33,.15,.14,.53,.65][id]
     for(let j=0;j<pos.count;j++){
@@ -267,11 +266,11 @@ export function boxer(scene,hero,rays){
       const flush=face?.11*bell(y-7.73,.152)*bell(x,.098)+.092*bell(x-.746,.13)*bell(y-7.933,.24):0
       rgb.setXYZ(j,shadow,shadow*(1-.26*cheek-flush),shadow*(1-.21*cheek-flush*.84))
     }
-    skinColor.set(rgb.array);rgb.needsUpdate=true
+    rgb.needsUpdate=true
   }
   const body=new T.SkinnedMesh(geo,bodyMat)
-  const tissue=hero?null:facialResponse(geo,resting)
-  if(tissue)body.userData.impact=tissue.state
+  const tissue=facialResponse(geo,resting)
+  body.userData.impact=tissue.state
   body.castShadow=true;body.receiveShadow=true;body.frustumCulled=false
   root.add(body)
   const bones=Array.from({length:14},()=>{
@@ -313,6 +312,7 @@ export function boxer(scene,hero,rays){
     bodyMat.bumpMap=pores;bodyMat.bumpScale=.00054
     bodyMat.roughnessMap=pores
   }
+  const paintDamage=damageSkin(bodyMat)
   const feet=[]
   const hips=shorts(trunks,hero?0x102a50:0x751d20,skinTone,feet)
   const gloves=[mitt(!hero),mitt(!hero)]
@@ -351,7 +351,7 @@ export function boxer(scene,hero,rays){
   }
   let previous=-99
   function pose(p,f,phase=0,reduced=false){
-    tissue?.restore()
+    tissue.restore()
     root.visible=!!p
     if(!p)return
     const id=hero?-1:f.opts.rival,who=hero?f.player:f.enemy
@@ -366,6 +366,7 @@ export function boxer(scene,hero,rays){
       for(const n of [1,2,4])strands['crop'+n].visible=style===n
       hips.recolor(hero?0x0e3062:kit[id%kit.length])
     }
+    const swelling=paintDamage(hero?f.duel?.homeDamage:f.duel.awayDamage,f.frame+phase)
     const hit=hero?f.duel?.homeHit:f.duel.last
     const age=hit?f.frame-hit.frame+phase:1000
     const close=hit?.high&&!hit.blocked&&age<9
@@ -386,7 +387,12 @@ export function boxer(scene,hero,rays){
       T.MathUtils.smoothstep(age,0,1.1)*(1-T.MathUtils.smoothstep(age,4.9,9)):0
     const blink=close?Math.max(squint,Math.sin(Math.PI*age/9)):Math.max(0,1-Math.abs((f.frame+61+id*49)%241-4)/4)
     const flinch=Math.max(blink,hit?.blocked&&age<14?.54*Math.sin(Math.PI*age/14):0)
-    for(const [i,k] of lid)pos.setY(i,resting[i*3+1]+k*((8.183*unit-resting[i*3+1])*(flinch*1.29+(rising?.31:.16))+strands.eyes.position.y*.58))
+    for(const [i,k] of lid){
+      const side=resting[i*3]>0?1:0
+      const narrow=swelling?Math.min(.57,.48*swelling[side]+.32*swelling[2+side]):0
+      const closeLid=flinch*1.29+(rising?.31:.16)+narrow*(1-flinch)
+      pos.setY(i,resting[i*3+1]+k*((8.183*unit-resting[i*3+1])*closeLid+strands.eyes.position.y*.58))
+    }
     const tired=1-who.stamina/100
     strands.eyes.position.z=.0034-.013*squint
     strands.brow.position.y=-.0018*blink-.0012*tired+.00065*Math.sin(f.frame*.073+id)-.0037*squint
@@ -401,21 +407,8 @@ export function boxer(scene,hero,rays){
     const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
     for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
     for(const [j,k] of ribcage)pos.setZ(j,resting[j*3+2]+pulse*k)
-    if(!reduced)tissue?.apply(hit,age)
-    const shock=hit?.high&&!hit.blocked?hit.force*Math.exp(-age*.058):0
-    const mark=hero||reduced?shock:shock*(.32+.44*T.MathUtils.smoothstep(age,0,6))
-    const struck=Math.sign(hit?.offset?.[0])||hit?.side
-    for(const [j,side,k] of cheeks){
-      const tint=k*(.23*(1-who.hp/who.maxHp)+.42*mark*(side===struck))
-      rgb.setXYZ(j,skinColor[j*3],skinColor[j*3+1]*(1-tint),skinColor[j*3+2]*(1-.84*tint))
-    }
-    if(newSkin)rgb.clearUpdateRanges()
-    else if(cheeks.length){
-      rgb.clearUpdateRanges()
-      const start=cheeks[0][0],end=cheeks[cheeks.length-1][0]+1
-      rgb.addUpdateRange(start*3,(end-start)*3)
-    }
-    rgb.needsUpdate=true;pos.needsUpdate=true
+    tissue.apply(reduced||hero?null:hit,age,swelling)
+    pos.needsUpdate=true
     if(complexion)complexion(id,tired,1-who.hp/who.maxHp,f.frame)
     else bodyMat.roughness=.941-.146*tired-.064*(1-who.hp/who.maxHp)
     const hip=world(p.hip),chest=world(p.chest),face=world(p.head)
@@ -431,7 +424,7 @@ export function boxer(scene,hero,rays){
       const [dx,dy,dz]=hit.direction
       const k=squint*Math.min(1.35,hit.force)*(.48+.52*hit.square)
       const turn=T.MathUtils.smoothstep(age,.6,3.83)
-      orient.multiply(qRot(-(.051*dz+.137*dy)*k,(.063+.241*turn)*dx*k,-.034*dx*k))
+      orient.multiply(qRot(-(.059*dz+.18*dy)*k,(.071+.319*turn)*dx*k,-.06*dx*k))
     }
     const headScale=vec(hero?1.02:1.045+.023*(id%5),1.034,1.044)
     const pivot=rest.pelvis
