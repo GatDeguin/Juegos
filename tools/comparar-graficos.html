@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arcade · Comparador gráfico</title>
+<style>
+:root{color-scheme:dark;--paper:#f4f2e8;--fog:#b7b6b0;--lime:#cef669;--rule:#343631}
+*{box-sizing:border-box}
+body{margin:0;background:#141613;color:var(--paper);font:16px/1.45 'Segoe UI',sans-serif}
+a{color:inherit;text-decoration:none}
+main,header{width:min(1380px,94%);margin:auto}
+header,.row,footer,.tools,.strip{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid var(--rule);padding:19px 0}
+.brand,button,select,.play,.label{font-weight:650}
+.brand{font-size:20px;letter-spacing:-.7px}
+.brand i{display:inline-block;width:.69em;height:.84em;background:repeating-linear-gradient(90deg,var(--lime) 0 3px,transparent 3px 5px);transform:skew(-16deg);margin-right:7px}
+.label,small,figcaption{font:600 12px/1.45 Consolas,monospace;text-transform:uppercase;letter-spacing:1px;color:var(--fog)}
+.label{border-left:1px solid var(--rule);margin-left:18px;padding-left:18px;vertical-align:2px}
+button,select,.play{background:#242723;border:1px solid #454942;border-radius:7px;font-size:14px;line-height:1.2;padding:11px 15px;color:var(--paper);cursor:pointer}
+select{min-width:172px}
+button:hover,select:hover,a:hover{border-color:var(--lime);color:var(--lime)}
+:focus-visible{outline:3px solid #feb175;outline-offset:3px}
+main{padding-bottom:50px}
+.row{margin:24px 0 15px;flex-wrap:wrap}
+h1,h2,p,figure{margin:0}
+h1,h2{letter-spacing:-.045em;font-size:clamp(32px,3vw,48px);line-height:1.1}
+h2{font-size:30px}
+h1 small{font-size:14px;letter-spacing:.03em;vertical-align:middle;margin-left:10px;color:var(--lime)}
+.play,button[aria-pressed=true]{color:#141613;background:var(--lime);border-color:transparent}
+.play:hover{color:black;background:#e2ff99}
+.tools{gap:7px;flex-wrap:wrap}
+#pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+figure{min-width:0}
+figure img{display:block;width:100%;border-radius:8px;aspect-ratio:16/9;background:#0d0e0c}
+figcaption{display:flex;justify-content:space-between;margin:9px 1px}
+figure:last-child figcaption{color:var(--lime)}
+.strip{margin-top:12px;align-items:start}
+p{max-width:78ch;color:var(--fog)}
+#note{font-size:17px;color:var(--paper)}
+#tag{color:var(--lime);white-space:nowrap}
+nav{display:flex;align-items:stretch;gap:9px;overflow:auto;scrollbar-color:#54594e transparent;margin:24px 0 12px;padding:5px 4px 12px}
+nav a{flex:none;width:152px;border-radius:6px;padding:4px;border:1px solid transparent;font-size:13px}
+nav img{width:100%;display:block;aspect-ratio:16/9;border-radius:3px;margin-bottom:6px}
+nav a[aria-current=true]{border-color:var(--lime);color:var(--lime)}
+footer,section{border-top:1px solid var(--rule);margin-top:24px;padding-top:24px}
+footer{font-size:14px;align-items:start}
+footer a{white-space:nowrap;text-decoration:underline}
+.sources{display:grid;gap:5px}
+section p{margin:9px 0 22px}
+.sheet{overflow:auto}
+.sheet>div{min-width:700px}
+.sheet img{display:block;width:100%;border-radius:7px}
+.legend{display:grid;grid-template-columns:repeat(6,1fr);text-align:center;font-size:14px;margin-top:8px}
+#pair.large{display:flex;flex-direction:column-reverse;max-width:1280px;margin:auto}
+@media(max-width:800px){
+header,.strip,footer{flex-wrap:wrap}.label{display:none}header{padding:10px 0}
+button,select,.play{font-size:13px;padding:9px 12px}select{min-width:0;max-width:155px}
+.row{margin:18px 0 12px}#pair{grid-template-columns:1fr;gap:2px}#pair.large{flex-direction:column-reverse}
+#note{font-size:15px}nav a{width:126px}.brand{font-size:17px}.tools{gap:5px}
+}
+</style>
+<header>
+ <a class="brand" href="../../Jugar.html"><i></i>Arcade<span class="label">Comparador gráfico</span></a>
+ <div class="tools"><button id="prev" aria-label="Juego anterior">←</button><select id="game" aria-label="Elegir juego"></select><button id="next" aria-label="Juego siguiente">→</button></div>
+</header>
+<main>
+ <div class="row">
+  <h1><span id="name"></span><small id="count"></small></h1>
+  <div class="tools">
+   <button id="pose" aria-pressed="true">Inicio</button>
+   <button id="move" aria-pressed="false">En acción</button>
+   <button id="size" aria-pressed="false">Ampliar</button>
+   <a id="play" class="play">Jugar ↗</a>
+  </div>
+ </div>
+ <div id="pair">
+  <figure><a id="a0" target="_blank"><img id="i0" alt="Partida anterior"></a><figcaption>Antes<span id="m0"></span></figcaption></figure>
+  <figure><a id="a1" target="_blank"><img id="i1" alt="Partida actualizada"></a><figcaption>Ahora<span id="m1"></span></figcaption></figure>
+ </div>
+ <div class="strip" aria-live="polite"><p id="note"></p><a href="#gestos" id="tag">Gestos GNM ↓</a></div>
+ <nav aria-label="Los 22 juegos"></nav>
+ <footer><p id="method">Son dos partidas distintas. El encuadre, el clima y el momento pueden variar. Los FPS indican la frecuencia de cuadros del navegador durante 1,6 segundos de acción a 1280 × 720, en Chrome sin conexión con una GeForce RTX 3060 Ti. El resultado puede cambiar durante la partida.</p><div class="sources"><a id="data">Medición local</a><a id="web"></a></div></footer>
+ <section id="gestos">
+  <h2>Gestos de Google GNM</h2>
+  <p>Estudio en arcilla de la cabeza de referencia en Blender. Cada juego usa una selección de movimientos sobre sus propias caras, con distinta intensidad.</p>
+  <div class="sheet"><div><a href="gestos.png"><img src="gestos.png" alt="Modelo de control en reposo y con cinco expresiones"></a>
+   <div class="legend"><span>Reposo</span><span>Parpadeo</span><span>Respiración</span><span>Concentración</span><span>Esfuerzo</span><span>Sonrisa</span></div>
+  </div></div>
+  <footer><p id="credits"></p><a href="../../arte/GNM-Expresiones.blend">Abrir modelo .blend</a></footer>
+ </section>
+</main>
+<script>
+const list=/*JUEGOS*/
+const el=id=>document.getElementById(id),nav=document.querySelector('nav')
+let current=0,action=false
+for(const {id,name} of list){
+ el('game').add(new Option(name,id))
+ const a=document.createElement('a'),thumb=new Image()
+ thumb.src='despues/'+id+'.jpg'
+ thumb.alt=''
+ a.href='#'+id
+ a.append(thumb,name)
+ nav.append(a)
+}
+el('credits').textContent=list.filter(x=>x.gnm).map(x=>x.name).join(' · ')
+function refresh(){
+ const item=list[current]
+ const {id,name,note,gnm,link,before,after}=item
+ el('game').value=id
+ el('name').textContent=name
+ el('count').textContent=String(current+1).padStart(2,'0')+' / '+list.length
+ el('note').textContent=note
+ el('tag').hidden=!gnm
+ el('play').href=link
+ el('data').href='despues/'+id+'.json'
+ el('web').hidden=!item.web
+ el('web').href='web/'+id+'.json'
+ el('web').textContent='Prueba web · '+item.web+' FPS'
+ for(const i of [0,1]){
+  const url=(i?'despues/':'antes/')+id+(action?'-2':'')+'.jpg'
+  el('i'+i).src=el('a'+i).href=url
+  el('i'+i).alt=name+(i?' actualizado':' anterior')
+  el('m'+i).textContent=(i?after:before)+' FPS'
+ }
+ el('pose').setAttribute('aria-pressed',!action)
+ el('move').setAttribute('aria-pressed',action)
+ Array.from(nav.children).forEach((a,i)=>a.setAttribute('aria-current',i===current))
+ const a=nav.children[current]
+ nav.scrollLeft+=a.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-a.offsetWidth)/2
+}
+function select(){
+ if(location.hash==='#gestos')return
+ current=Math.max(0,list.findIndex(o=>'#'+o.id===location.hash))
+ refresh()
+}
+function step(n){location.hash=list[(current+n+list.length)%list.length].id}
+el('game').onchange=e=>location.hash=e.target.value
+el('prev').onclick=()=>step(-1)
+el('next').onclick=()=>step(1)
+el('pose').onclick=()=>{action=false;refresh()}
+el('move').onclick=()=>{action=true;refresh()}
+el('size').onclick=()=>{const b=el('pair').classList.toggle('large');el('size').setAttribute('aria-pressed',b);el('size').textContent=b?'Restaurar':'Ampliar'}
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'||e.altKey||e.ctrlKey||e.metaKey)return
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();step(e.key==='ArrowRight'?1:-1)}
+})
+addEventListener('hashchange',select)
+if(location.hash==='#gestos')refresh()
+else select()
+</script>
+</html>

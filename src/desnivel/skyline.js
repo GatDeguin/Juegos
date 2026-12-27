@@ -1,3 +1,25 @@
+import {CylinderGeometry,Mesh} from 'three'
+
+// El panorama tiene una escala propia, mucho mayor que el alcance de las
+// sombras y la cámara. Sólo se lleva la profundidad al plano lejano. La
+// proyección XY, incluso en el reflejo del río, usa su distancia real.
+export function valley(material){
+  const radius=2600
+  const shell=new Mesh(new CylinderGeometry(radius,radius,radius*556/302,160,1,true),material)
+  shell.position.set(0,45,-640)
+  shell.renderOrder=9
+  material.map.offset.set(1.565,-.572)
+  const base=material.onBeforeCompile
+  material.onBeforeCompile=shader=>{
+    base(shader)
+    shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+      #include <project_vertex>
+      gl_Position.z=gl_Position.w;
+    `)
+  }
+  return shell
+}
+
 // Cúpulas de cobre y agujas de pizarra entre el primer plano y la colina.
 // Cada perfil se construye en coordenadas del mundo y se ve desde ambas orillas.
 const sandstone=0xe0bf94, bronze=0x77624b, copper=0x41796e, gilt=0xe6af57

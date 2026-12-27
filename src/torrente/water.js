@@ -37,10 +37,13 @@ export function turbulence(){
 
 export function water(U){
  U.nearestGate={value:new T.Vector4()}
+ U.paddleWake={value:new T.Vector4(0,0,0,0)}
  const surface=new T.ShaderMaterial({
   uniforms:U,side:T.DoubleSide,
   vertexShader:waves+`
   attribute vec4 info;
+  attribute vec3 swash;
+  varying vec3 aroundRock;
   varying vec3 P;
   uniform vec4 wash,launchRing;
   varying float washFoam;
@@ -52,7 +55,7 @@ export function water(U){
   uniform float time;
   uniform mat4 reflection;
   void main(){
-   P=position;st=uv;
+   P=position;st=uv;aroundRock=swash;
    float t=time;
    vec2 q=st+vec2(0.,-t*3.5);
    float m=texture2D(grain,q*vec2(.119,.095)).r;
@@ -62,7 +65,9 @@ export function water(U){
    float turbulence=info.x+.31*info.y;
    float jacobian;
    vec3 shift=swell(st,t,.16+1.04*info.x,jacobian);
-   float height=(h+.32*h*h)*turbulence+shift.y;
+   float leeCalm=swash.z*smoothstep(.32,1.55,swash.y)*exp(-swash.x*swash.x*1.76);
+   float bowLip=swash.z*exp(-pow(abs(length(swash.xy)-1.12)*3.5,2.))*(1.-smoothstep(-.31,.69,swash.y));
+   float height=((h+.32*h*h)*turbulence+shift.y)*(1.-.41*leeCalm)+bowLip*.175;
    // Divergent bow wave on each tube. A detached pulse travels downstream
    // from the actual last impact and decays even after the raft has passed.
    vec2 local=st-wash.xy;
@@ -87,12 +92,13 @@ export function water(U){
   fragmentShader:atmosphere+`
   varying vec2 hydraulics;
   varying vec4 crest,reflected;
+  varying vec3 aroundRock;
   varying vec3 P;
   varying vec2 st;
   uniform sampler2D grain,foam,mirror;
   uniform float time,reflections;
   varying float washFoam;
-  uniform vec4 nearestGate;
+  uniform vec4 nearestGate,paddleWake;
   ${rays}
   void main(){
    float r=crest.z,eddy=crest.y;
@@ -189,8 +195,23 @@ export function water(U){
    float gaps=1.-smoothstep(.557,.715,thickness);
    // Light scattered under a gap and the rough, glistening rims around it.
    float rim=dot(roll.gb-.5,vec2(.79,.61));
+   // Microburbujas arrastradas por la corriente. Luz sobre el borde
+   // superior y sombra por debajo de la lámina espumosa.
+   vec2 filmCoord=flow*vec2(15.3,23.9)+.32*roll.gb;
+   float definition=1.-smoothstep(.22,.93,length(fwidth(filmCoord)));
+   vec2 disc=fract(filmCoord)-.5;
+   float radiusFilm=.165+.21*micro.g;
+   float ringFilm=abs(length(disc)-radiusFilm);
+   float beadRim=(1.-smoothstep(.02,.084,ringFilm))*definition;
+   float packet=beadRim*clamp(.85*white+.45*mass,0.,1.);
+   froth*=1.+packet*(.17+.85*dot(disc,vec2(-.73,.68)));
+   float underLight=smoothstep(.24,.76,threads+.41*roll.r)*(1.-white);
+   col+=vec3(.012,.119,.132)*underLight*(.33+.67*lit)*smoothstep(.12,.73,r);
    col=mix(col,body*.82+vec3(.055,.115,.13),dense*.47);
+   float channels=1.-smoothstep(.35,.77,broad*.65+roll.r*.18+clump*.26);
    white*=1.-dense*.78*gaps;
+   white*=1.-.21*channels*(1.-.69*breaking)*(1.-smoothstep(.74,1.22,eddy));
+   col*=mix(vec3(.68,.87,.96),vec3(1.08,1.01,.88),smoothstep(.16,.88,broad));
    froth*=1.+dense*(.55*filaments+.26*(clump-.5)+.38*rim-.128);
    float wake=smoothstep(.04,.94,eddy);
    float pack=smoothstep(.18,.81,broad*.41+chop.r*.28+rip.r*.27);
@@ -203,6 +224,34 @@ export function water(U){
    white*=1.-high*(.75-.54*smoothstep(.35,.74,boils))*(1.-.56*broken);
    white=max(white,smoothstep(.08,.81,washFoam)*clamp(.38+filaments+.43*roll.r,0.,1.));
    col=mix(col,froth,white)*(.59+.41*occlusion);
+   // Pareja de remolinos de signo opuesto en la estela de cada piedra.
+   if(aroundRock.z>.001){
+    vec2 rockP=aroundRock.xy;
+    float wakeRock=aroundRock.z*smoothstep(.33,1.38,rockP.y);
+    float radiusRock=length(rockP);
+    float lip=1.-smoothstep(.04,.34,abs(radiusRock-1.12+.18*rim));
+    float inShadow=exp(-abs(rockP.x)*1.62)*wakeRock;
+    vec2 vortex=vec2(abs(rockP.x)-.87,(rockP.y-1.95)*.59);
+    float len=length(vortex);
+    float spin=3.1*time-4.76*len;
+    vec2 flowV=mat2(cos(spin),-sin(spin),sin(spin),cos(spin))*vortex;
+    float driftV=texture2D(foam,flowV*.24+roll.gb*.055).r;
+    float trace=wakeRock*(1.-smoothstep(.35,1.49,len))*smoothstep(.35,.78,driftV+rim*.53);
+    col=mix(col,body*.56,clamp(inShadow*1.04+aroundRock.z*(1.-smoothstep(.82,1.16,radiusRock)),0.,.83));
+    float veil=lip*aroundRock.z*(1.-smoothstep(-.31,1.16,rockP.y))*(.13+.83*filaments);
+    col=mix(col,froth,clamp(veil+trace*.71,0.,.96));
+   }
+   // White eddy on entry and a pair of broken filaments behind the blade.
+   vec2 bow=vec2(P.x,-P.z)-paddleWake.xy;
+   if(paddleWake.w>0.&&abs(bow.x)<1.1&&abs(bow.y)<1.8){
+    float aft=-bow.y;
+    float across=bow.x*paddleWake.z-.16*aft;
+    float wakeLine=abs(abs(across)-.09-.21*aft+.063*(rim-.42));
+    float streak=(1.-smoothstep(.018,.135,wakeLine))*smoothstep(-.17,.16,aft)*(1.-smoothstep(.14,1.42,aft));
+    float ring=1.-smoothstep(.018,.146,abs(length(bow)-.168+.09*(roll.r-.5)));
+    float churn=clamp((ring+streak)*paddleWake.w*(.37+filaments),0.,1.);
+    col=mix(col,vec3(1.41,1.63,1.61),churn);
+   }
    // Contact shadows on the upstream edge and two narrow trailing eddies.
    vec2 delta=vec2(abs(P.x-nearestGate.x)-nearestGate.y,-P.z-nearestGate.z)/nearestGate.w;
    if(abs(delta.x)<1.3&&delta.y>-.81&&delta.y<2.7){
@@ -219,9 +268,10 @@ export function water(U){
    col*=(.82+.21*shade)*mix(vec3(.65,.79,.89),vec3(1.),max(crest.w,lit));
    col+=crest.w*vec3(.025,.26,.32)*(.46+.54*rip.r)+vec3(.024,.045,.052)*exp(-dist*.33);
    // A moving wash of cool light keeps the runout visible underground.
-   float reach=exp(-dist*.059);
-   vec3 headlight=vec3(.63,.86,.93)*(.34+.37*white)*reach;
-   vec3 filtered=mist(col,P,crest.w)+headlight*crest.w*(.26+.55*white);
+   float reach=frontal(P);
+   vec3 headlight=vec3(.83,.88,.84)*(.08+.71*white)*reach;
+   vec3 submerged=col*vec3(.45,.56,.62)*(.89+.19*reach);
+   vec3 filtered=mist(mix(col,submerged,crest.w),P,crest.w)+headlight*crest.w;
    gl_FragColor=vec4(radiance(filtered),1.);
   }`
  })
@@ -230,6 +280,7 @@ export function water(U){
   const local=rocks.filter(k=>k.s>a-12&&k.s<b+10)
   const splash=falls.filter(k=>k[0]>a-17&&k[0]<b+17)
   let s,w,flat,centreX,level,eddyBase,depthBase,rapid,underground
+  const swash=[]
   const geo=grid(92,204,(u,t)=>{
    if(u===0){
     s=mix(a,b,t);w=width(s)+2;flat=lake(s);centreX=centre(s);level=river(s)
@@ -238,15 +289,21 @@ export function water(U){
    const v=2*u-1,inner=Math.min(w,14)
    const x=v*(flat>.001?mix(w,inner+(w-inner)*v*v,flat):w)
    let eddy=eddyBase+smooth(w-5.2,w-2.4,Math.abs(x))
+   let rx=0,rz=0,weight=0
    for(const r of local){
     const dz=s-r.s,dx=x-r.u
+    const scale=1/Math.max(.5,r.r)
+    const edge=1-smooth(2.05,3.39,Math.hypot(dx*scale,dz*scale*(dz>0?.62:1)))
+    if(edge>weight){rx=dx*scale;rz=dz*scale;weight=edge}
     eddy+=1.16*Math.exp(-dx*dx/(r.r+1)**2-dz*dz/(dz>0?21:7))
    }
    for(const [d,side,,span] of splash)eddy+=1.9*Math.exp(-((s-d)**2)/(span*.4)**2-(w-3-side*x)**2/16)
+   swash.push(rx,rz,weight)
    const shelf=smooth(0,9,w-1.8-Math.abs(x))
    const depth=.34+shelf*(depthBase+.46*Math.sin(s*.73+x*.52))/(1+1.8*eddy)
    return [centreX+x,level,-s,rapid,Math.min(1.76,eddy),underground,depth]
   })
+  geo.setAttribute('swash',new T.Float32BufferAttribute(swash,3))
   const {uv,position}=geo.attributes
   for(let i=0;i<position.count;i++){
    const s=-position.getZ(i)

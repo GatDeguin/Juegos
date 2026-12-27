@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {outfit} from './kit.js'
 import {V,paint} from './city.js'
 import {center,heading,grade,stairs,clamp,surface,gap} from './race.mjs'
-import {fitBike} from './contact.mjs'
+import {fitBike,suspension,airbornePitch,steeringRoom} from './contact.mjs'
 import {brace,ease,graze} from './fall.mjs'
 import {riderPose,wheelAngle} from './rider.mjs'
 import posture from './postura.json'
@@ -80,6 +80,25 @@ function wheel(g,z,spin){
   }
   tube(w,carbon,.035,[-.086,0,0],[.086,0,0])
   batch(w)
+  // Aplanar sólo goma y tacos alrededor de la huella. El eje baja bajo
+  // carga, mientras que llanta y rayos conservan su radio.
+  const axis={value:V(0,1,0)},sag={value:0}
+  w.userData.deflect=(travel,drop)=>{
+    w.position.y=.37+travel-drop
+    sag.value=drop
+    axis.value.set(0,1,0).applyQuaternion(w.quaternion.clone().invert())
+  }
+  for(const part of w.children)if([material(0x121419),material(0x1e2024)].includes(part.material)){
+    const mat=part.material=part.material.clone()
+    mat.customProgramCacheKey=()=>'desnivel-tyre'
+    mat.onBeforeCompile=shader=>{
+      Object.assign(shader.uniforms,{tyreAxis:axis,tyreSag:sag})
+      shader.vertexShader='uniform vec3 tyreAxis;uniform float tyreSag;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        transformed+=tyreAxis*tyreSag*smoothstep(.331,.366,-dot(position,tyreAxis));
+      `)
+    }
+  }
   // La exposición angular cubre casi un radio completo entre dos rayos a
   // máxima velocidad. Integrar cada alambre evita el giro aparente inverso.
   const spokes=new T.ShaderMaterial({
@@ -321,15 +340,17 @@ export function makeBike(scene,footprint){
     const pitch=grade(r.s)
     const bump=!r.air&&stairs(r.s)?.036*Math.sin(r.s*12.566):0
     const clearance=gap(r.s,r.x)?1:clamp((r.y-surface(r.s,r.x))/.55)
-    const flight=r.air?clamp(r.vy*.055,-.32,.26)*clearance:0
+    const flight=r.air?airbornePitch(r,pov):0
     const fit=r.air||fall?.gap?null:fitBike(r)
+    const ride=suspension(r,fall?null:fit,footprint.paving)
+    const room=steeringRoom(r)
     spray(r,fit,!low&&!pov&&!fall)
     root.position.set(center(r.s)+r.x,fit?.y??r.y,-r.s)
     // Counter-rotate the hips as the rear wheel kicks out, then square up
     // before touchdown, including short jumps taken without full speed.
     const whip=r.tram&&!pov?Math.sin(clamp(r.flight/22)*pi)*clearance:0
-    root.rotation.set(fit?.pitch??pitch+flight*(pov?.5:1),
-      -heading(r.s)-r.steer*.12-1.11*whip,-r.lean+.27*whip+.19*graze(r),'YXZ')
+    root.rotation.set(fit?.pitch??pitch+flight,
+      -heading(r.s)-r.steer*.12*room-1.11*whip,-r.lean+.27*whip+.19*graze(r),'YXZ')
     if(fall){
       const f=ease(0,.15,fall.t)
       root.position.copy(fall.bike)
@@ -378,21 +399,29 @@ export function makeBike(scene,footprint){
     const manual=pov&&r.tram?Math.sin(pi*clamp(r.flight/19)):0
     // La precarga asienta ambas suspensiones. El frenado efectivo comprime
     // la horquilla, la rueda libre en el aire la deja extenderse.
-    const dive=r.air?0:r.brake*clamp(r.v/11)
-    const release=clamp(r.shock-1.75*r.impact)*.052
-    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-.034*dive+release-(pov?.016+.076*manual:0)
+    const dive=ride.brake
+    frame.position.y=-r.shock*.16-r.load*.069+bump*.4-.037*dive+ride.rebound
+      +.27*(ride.front+ride.rear)-(pov?.016+.076*manual:0)
+    if(!fall){
+      root.rotation.x+=-.033*dive+.38*(ride.front-ride.rear)-.51*ride.lift+.26*ride.rebound
+      root.position.y+=.5*ride.lift
+    }
     // La horquilla filtra el golpe de los escalones antes de llegar a los puños.
     if(fit&&!fall&&stairs(r.s)){
       root.position.y+=(r.y+.074-fit.y)*.78
       root.rotation.x+=(pitch-fit.pitch)*.81
     }
     frame.position.z=pov?.086+.044*manual:0
-    bar.rotation.set(0,-r.steer*(pov?.16:.27)+graze(r)*.31+(fall?fall.side*.47*fall.release:0),-r.steer*.08,'YXZ')
+    bar.rotation.set(0,-r.steer*room*(pov?.16:.27)+graze(r)*.31+(fall?fall.side*.47*fall.release:0),-r.steer*.08*room,'YXZ')
     // Mantener el eje de dirección y los extremos de la corona en la
     // misma referencia al girar, incluso con la suspensión comprimida.
     bar.position.set(0,1.02,-.381).sub(V(0,0,.054).applyQuaternion(bar.quaternion))
     bar.userData.pull(r.brake*(fall?1-fall.release:1))
-    front.rotation.x=back.rotation.x=wheelAngle(r.s)-(fall?.spin||0)
+    const angle=wheelAngle(r.s)-(fall?.spin||0)
+    back.rotation.x=angle
+    front.rotation.set(angle,bar.rotation.y,0,'YXZ')
+    front.userData.deflect(ride.front,ride.frontSag)
+    back.userData.deflect(ride.rear+ride.lift,ride.rearSag)
     spin.value=r.v*.001*shutter.ms/.37*27/(2*pi)*(fall?1-fall.land:1)
     person.position.copy(root.position)
     person.quaternion.copy(root.quaternion)
@@ -403,7 +432,7 @@ export function makeBike(scene,footprint){
     const inverse=root.quaternion.clone().invert()
     const relative=inverse.clone().multiply(wheels.quaternion)
     const delta=wheels.position.clone().sub(root.position).applyQuaternion(inverse)
-    const hub=(x,w)=>V(x,.37,w.position.z).applyQuaternion(relative).add(delta)
+    const hub=(x,w)=>V(x,0,0).applyQuaternion(w.quaternion).add(w.position).applyQuaternion(relative).add(delta)
     const node=(x,y,z)=>V(x,y,z).add(frame.position)
     for(const {a,seat,stay,stanchion,slider,seal,chain} of links){
       const rear=hub(a*.075,back),lower=hub(a*.086,front)
@@ -419,7 +448,7 @@ export function makeBike(scene,footprint){
       cog.y+=a*.075
       setBone(chain,cog,node(.09,.35+a*.08,.1))
     }
-    const pose=riderPose(r,whip,frame.position,posture)
+    const pose=riderPose(r,whip,frame.position,posture,bar.rotation,ride)
     if(fall)brace(pose,fall)
     const {hip,spine,limbs:joints}=pose
     torso.position.copy(hip);hips.position.copy(hip)
@@ -433,7 +462,9 @@ export function makeBike(scene,footprint){
       const palm=bar.userData.gloves[a<0?0:1]
       const hand=V(.41*a,.03,.103).applyQuaternion(bar.quaternion).add(bar.position).add(frame.position)
       palm.quaternion.copy(bar.quaternion)
-      const elbow=pov?V((.92+.09*r.shock)*a,.845-.07*r.shock,.29):joint.elbow
+      // La cámara retrasada queda dentro de los hombros. Prolongar sólo
+      // el antebrazo hacia el recorte inferior, siempre dentro de la vía.
+      const elbow=pov?V((.443+.145*room)*a,.812-.054*ride.brake-.08*r.shock,.26):joint.elbow
       if(fall){
         if(pov)elbow.lerp(joint.elbow,fall.release)
         hand.lerp(joint.hand,ease(0,.094,fall.t))
@@ -458,7 +489,9 @@ export function makeBike(scene,footprint){
       guard.position.copy(knee.position);guard.rotation.x=-.15+r.tuck*.1
       boot.position.copy(shoe.position);boot.rotation.x=sole.rotation.x=.095*a*Math.cos(angle)-(fall?.release||0)*.66
     }
-    if(fall)fall.eye=V(0,.665,-.067).applyQuaternion(torso.quaternion).add(hip)
+    const head=helmet.position.clone().applyQuaternion(torso.quaternion).add(hip)
       .applyQuaternion(person.quaternion).add(person.position)
+    if(fall)fall.eye=head
+    return head
   }
 }

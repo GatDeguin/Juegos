@@ -54,7 +54,14 @@ class Cuerpo {
   pose(p) { this.huesos(p, this.B); for (let i = 0; i < 21; i++) this.bones[i].matrixWorld.copy(this.B[i]); this.bones[21].matrixWorld.copy(this.B[4]); this.bones[22].matrixWorld.copy(this.B[4]); }
   geo(n) {
     const P = Pack.bin.gente, r = this.d.partes.find(q => q.n === n); if (!r) return null; const g = new THREE.BufferGeometry(), p = Pack.arr(P, r.p), f = new Float32Array(p.length); for (let i = 0; i < p.length; i++) f[i] = p[i] / 32767 * 2.4; g.setAttribute('position', new THREE.BufferAttribute(f, 3)); const n4 = Pack.arr(P, r.nr), N = new Float32Array(r.v * 3); for (let i = 0; i < r.v; i++) for (let k = 0; k < 3; k++) N[i * 3 + k] = n4[i * 4 + k] / 127; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (r.uv) { const u = Pack.arr(P, r.uv), U = new Float32Array(u.length); for (let i = 0; i < u.length; i++) U[i] = u[i] / 32767 * 8; g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); } if (r.c) g.setAttribute('color', new THREE.BufferAttribute(Pack.arr(P, r.c).slice(), 4, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(Pack.arr(P, r.si).slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Pack.arr(P, r.sw).slice(), 4, true)); g.setIndex(new THREE.BufferAttribute(Pack.arr(P, r.i).slice(), 1));
-    if (r.m) { g.morphAttributes.position = r.m.map(m => { const a = Pack.arr(P, m), b = new Float32Array(a.length); for (let i = 0; i < a.length; i++) b[i] = a[i] / 32767 * .06; return new THREE.BufferAttribute(b, 3); }); g.morphTargetsRelative = true; } g.userData = r; return g;
+    if (r.m) { g.morphAttributes.position = r.m.map(m => { const a = Pack.arr(P, m), b = new Float32Array(a.length); for (let i = 0; i < a.length; i++) b[i] = a[i] / 32767 * .06; return new THREE.BufferAttribute(b, 3); }); g.morphTargetsRelative = true; }
+    if(r.m && ['piel','barba','cejas'].includes(n)){
+      const [dx,y,z]=this.d.j.eyL, scale=Math.abs(dx)/.03083
+      GNM.gnmRetarget(g,[0,y,z],[scale,scale],[
+        ['blink',.12,.95],['breath',.17,.90],['focus',.62,.76],['strain',.60,.8]
+      ])
+    }
+    g.userData = r; return g;
   }
   add(n, mat, o = {}) { const g = o.geo || this.geo(n); if (!g) return null; const m = new THREE.SkinnedMesh(g, mat); m.bindMode = THREE.DetachedBindMode; m.bind(this.sk, new THREE.Matrix4()); m.frustumCulled = false; m.castShadow = o.sombra !== false; m.receiveShadow = true; if (o.capa) m.layers.set(o.capa); this.g.add(m); this.parts[n] = m; this.meshes.push(m); return m; }
   piel(o) { const m = pbr({ tipo: 'piel', vc: true, g: this.un, un: this.up, key: 'piel', frag: sombraInterior }); if (this.d.partes.some(q => q.n === 'manos') && !(o && o.sinManos)) this.add('manos', m, o); return this.d.partes.some(q => q.n === 'piel') ? this.add('piel', m, o) : null; }

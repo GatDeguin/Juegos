@@ -4,6 +4,47 @@ import * as T from 'three'
 import {st} from './estado.mjs'
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),UP=V(0,1,0)
 
+export function followBall(d,ball,height){
+ if(d.putt){
+  // En el green, la cámara espera al costado de la línea de juego.
+  // Los putts largos conservan seguimiento sólo entre ambos extremos.
+  const side=d.golfer.F
+  const wide=d.cam.aspect>1.15
+  d.tPos.copy(ball)
+  const end=d.sim?.end,origin=d.addrBall
+  if(end&&origin){
+   const dx=end[0]-origin.x,dz=end[2]-origin.z,len=Math.hypot(dx,dz)
+   const pad=Math.min(.48,len*.5)
+   const dist=len>1e-6?T.MathUtils.clamp(((ball.x-origin.x)*dx+(ball.z-origin.z)*dz)/len,pad,len-pad)/len:0
+   d.tPos.x=origin.x+dx*dist
+   d.tPos.z=origin.z+dz*dist
+  }
+  d.tPos.addScaledVector(side,wide?1.13:1.55).addScaledVector(d.T,-.54)
+  d.tPos.y=height(d.tPos.x,d.tPos.z)+(wide?.87:1.1)
+  d.tLook.copy(ball).addScaledVector(d.T,.13)
+  d.tLook.y=height(ball.x,ball.z)+.02
+  d.tFov=wide?38:49
+  d.k=18
+ }else{
+  d.tPos.copy(d.landCam)
+  d.tLook.copy(ball)
+  // Al inclinarse la visual hacia el cielo, abrir la toma y dejar la bola
+  // en el tercio superior para conservar horizonte y parte del fairway.
+  const range=Math.max(1,Math.hypot(ball.x-d.tPos.x,ball.z-d.tPos.z))
+  const angle=Math.atan2(ball.y-d.tPos.y,range)
+  const tilt=Math.max(0,angle)
+  const deg=T.MathUtils.radToDeg
+  // Curva de zoom continua en la transición entre el arco y la caída.
+  const framing=T.MathUtils.clamp(deg(2*Math.atan(9/range)),17,40)
+  const loft=Math.min(56,19+1.35*deg(tilt))
+  const blend=Math.max(0,4-Math.abs(framing-loft))
+  d.tFov=Math.max(framing,loft)+blend*blend/16
+  d.tLook.y=d.tPos.y+range*Math.tan(angle-Math.min(tilt*.7,T.MathUtils.degToRad(.30*d.tFov)))
+  d.k=10
+ }
+ if(!d._cutDone){d._cutDone=true;d.cut()}
+}
+
 export function frameCameras(d){
  const frame=d.frame
  d.frame=function(ball,ang,putt){

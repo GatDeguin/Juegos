@@ -12,13 +12,14 @@ const main=$('main'),canvas=$('#world'),preview=document.createElement('canvas')
 const sound=new RideAudio(samples),keys=new Set(),touch=new Map()
 const get=(name,fallback)=>{try{return JSON.parse(localStorage.getItem('desnivel.'+name))??fallback}catch{return fallback}}
 const save=(k,v)=>{try{localStorage.setItem('desnivel.'+k,JSON.stringify(v))}catch{}}
-let record=get('praga',null),quality=get('quality','high'),volume=get('audio',false)
+let record=get('praga',null),quality=get('quality','high'),volume=true
 let rayTracing=get('rayTracing',true)
 let mode=get('view','pov'),web=false,visible=true,view,camera,page='home',r=createRace()
 let countdown=0,last=0,accum=0,jump=false,failed=false,resuming=false,lostAt=0
 let log=[],events=[],replay,old,isRecord,readout,learning,practice=false
 let capture=null
 let seated=get('seated',false)===true
+let hideData=false
 let stable=get('stable',false)===true,technique='',clean=0
 let cup=null,players=2
 function choose(n){
@@ -73,6 +74,7 @@ function resize(){
   }
 }
 function labels(){
+  setText('#cleanView',hideData?'H · Mostrar datos':'H · Ocultar datos')
   setText('#stable',stable?'Cámara · Estable':'Cámara · Deportiva')
   if(page==='result')setText('#technique',technique)
   setText('#positionMode',seated?'Postura · Sentado':'Postura · De pie')
@@ -103,7 +105,7 @@ function clearControls(){
 }
 function draw(name,message=''){
   page=name;clearControls();learning=null
-  main.classList.remove('fallen')
+  main.classList.remove('fallen','hideData')
   main.dataset.page=page
   main.innerHTML=screens[page]({web,r,record,isRecord,old,message})
   if(name==='result'&&cup)showStandings()
@@ -138,7 +140,9 @@ function activate(){
 function manual(){
   stopCam();web=false;begin(resuming)
 }
-function begin(resume){
+let startId=0,primed=false
+const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+async function begin(resume){
   if(web&&!camera?.pose.neutral){activate();return}
   sound.silence()
   if(!resume){
@@ -146,12 +150,25 @@ function begin(resume){
     r=createRace(practice);log=[];events=[];old=practice||cup?null:record;isRecord=false;log.push(copyState())
   }
   resuming=false;countdown=resume?1.5:3;lostAt=0;accum=0
-  draw('ride')
+  const attempt=++startId
   try{
-    if(!view)view=makeView(canvas)
+    if(!primed){
+      draw('loading')
+      await paintLoading()
+      if(attempt!==startId||page!=='loading')return
+      if(!view)view=makeView(canvas)
+      await view.ready
+      if(attempt!==startId||page!=='loading')return
+      setText('#preparing','Preparando la largada…')
+      await paintLoading()
+      if(attempt!==startId||page!=='loading')return
+    }
     view.stabilize(stable)
-    resize();view.render(r,mode)
+    draw('ride')
+    view.render(r,mode)
+    primed=true
   }catch(e){
+    if(attempt!==startId||!['ride','loading'].includes(page))return
     console.error(e);stopCam();web=false
     draw('error','No se pudo iniciar WebGL 2. Usá Chrome o Edge con aceleración gráfica.')
     return
@@ -249,7 +266,7 @@ function playback(elapsed){
   const k=clamp((at-a.t)/(b.t-a.t||1))
   const frame={...a,t:at}
   if(b.fall&&at>=b.fall.at)Object.assign(frame,b,{t:at})
-  else if(!a.fall&&Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank','brake'])frame[key]=mix(a[key],b[key],k)
+  else if(!a.fall&&Math.abs(b.s-a.s)<3)for(const key of ['s','x','y','v','vy','tuck','lean','steer','impact','shock','nod','flight','load','crank','brake','transfer'])frame[key]=mix(a[key],b[key],k)
   if(volume){
     if(capture||replay.playing){
       if(at<previous)sound.silence()
@@ -342,11 +359,16 @@ const actions={
  },
  recal(){if(!camera)return activate();camera.pose.reset();draw('cal')},
  method(){const p=camera.pose;p.mode=({auto:'tilt',tilt:'depth',depth:'auto'})[p.mode];labels()},
+ cleanView(){
+   hideData=!hideData
+   if(page==='ride')hud()
+   labels()
+ },
  preview(){visible=!visible;labels()},
  quality(){quality=quality==='high'?'low':'high';save('quality',quality);resize();labels()},
  rays(){rayTracing=!rayTracing;save('rayTracing',rayTracing);resize();labels()},
  sound(){
-   volume=!volume;save('audio',volume);labels()
+   volume=!volume;labels()
    if(volume){sound.enable();sound.note(660,.25)}else sound.disable()
  },
  full:async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}},
@@ -398,6 +420,7 @@ addEventListener('keydown',e=>{
   }
   if(e.repeat&&k!==' ')return
   if(k==='m')actions.sound()
+  if(k==='h'&&(page==='ride'||page==='pause'))actions.cleanView()
   if(k==='c'&&['map','ride','pause','replay'].includes(page))changeMode()
   if(page==='cal'&&camera?.pose.neutral&&['1','2','3'].includes(k))actions[['left','right','back'][+k-1]]()
   if(page==='ride'){
@@ -441,6 +464,8 @@ function hud(now=performance.now()){
   prompt.hidden=!txt
   if(txt)setText('#prompt',txt)
   main.classList.toggle('fallen',r.reset>0)
+  // Keep the countdown, camera status and touch controls available in a clean take.
+  main.classList.toggle('hideData',hideData&&countdown<=0&&!lostAt)
   if(r.fall)main.style.setProperty('--blackout',clamp(1-r.reset/.18))
   const diff=i&&old?.splits?.[i-1]!=null?r.splits[i-1]-old.splits[i-1]:null
   delta.hidden=diff==null||r.t-r.splits[i-1]>5

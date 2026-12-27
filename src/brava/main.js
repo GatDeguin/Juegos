@@ -1,5 +1,5 @@
 import {session,lineup} from './session.mjs'
-import {create,step,dt,tube,ramp} from './surf.mjs'
+import {create,step,dt,tube,ramp,contact} from './surf.mjs'
 import {highlights,shots,shotAt} from './director.mjs'
 import {wipeout} from './wipeout.mjs'
 import {between} from './exposure.js'
@@ -17,7 +17,7 @@ function save(key,val){try{localStorage.setItem('brava.'+key,JSON.stringify(val)
 let film=[]
 let fromCam=false,first=0,final=0,cinema=false,cuts=[],replayPOV=false,replaySpeed=1
 let game,cam,mode='home',pov=read('pov',false),reduced=read('reduce',matchMedia('(prefers-reduced-motion: reduce)').matches)
-let mute=read('mute',true),short=read('short',false),showCamera=read('preview',true),guides=read('guides',true)
+let mute=false,short=read('short',false),showCamera=read('preview',true),guides=read('guides',true)
 let best=read('best',0),record=false,frame=create(),frames=[],replay=0,playing=false,clean=false
 let missingSinceSample=null,staleMs=0,lost=false,hint='',last=0,lag=0,slow=0,perfCount=0,quality=1,trackTime=0
 let match=null,active=null,entries=[],count=1,wind=false,profile=read('quality','auto')
@@ -125,6 +125,30 @@ function init(){
  }
  return true
 }
+// Presentar cada etapa antes de entrar en la inicialización síncrona de
+// WebGL. El tiempo de shaders y texturas no se cobra al primer intento.
+let prepared=qa
+async function prepare(next){
+ const preview=create()
+ preview.board=active?.board||0;preview.wind=!!match?.wind
+ display('loading','<section>'+logo+'<h2>Preparando la ola</h2><p id="stage" role="status"></p><progress aria-labelledby="stage" max="3"></progress>'+back()+'</section>')
+ const label=$('stage')
+ async function stage(n,text){
+   label.textContent=n+' / 3 · '+text
+   main.querySelector('progress').value=n
+   await new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
+   return label.isConnected
+ }
+ if(!await stage(1,'Armando la tabla y el mar')||!init())return
+ if(!await stage(2,'Preparando las luces y los reflejos'))return
+ try{game.draw(preview,pov,reduced)}catch(error){
+   console.error(error)
+   display('error','<section>'+logo+'<h2>No pudimos dibujar la ola</h2><p>Probá con calidad Eco en Personalizar.</p>'+btn('setup','Personalizar','primary')+back()+'</section>')
+   return
+ }
+ if(!await stage(3,'Listo para entrar'))return
+ prepared=true;next()
+}
 function guide(){
  stopCamera()
  display('guide',options()+'<section>'+logo+'<h2>Leé la ola</h2><p>Una línea perfecta combina 3 s en el tubo, 1 s de roce continuo y un aéreo con recepción limpia. Tenés tres intentos en 45 s.</p><ul><li><kbd>← →</kbd> Girá para subir o bajar la pared.</li><li><kbd>Espacio</kbd> Agachate para entrar al tubo.</li><li><kbd>M</kbd> Rozá la pared o agarrá la tabla en el aire.</li><li><kbd>C</kbd> Alterná la cámara. <kbd>Esc</kbd> Pausa. Mando · stick, A y X.</li></ul><p>Para un cutback, girá fuerte medio segundo a la izquierda y volvé a la derecha. En la rampa, soltá Espacio y volvé a apretarlo para caer.</p>'+prefs()+btn('start','Entrar al agua →','primary')+'</section>'+back())
@@ -146,6 +170,7 @@ function resetPose(){
  main.querySelector('.foot').textContent=duck()+'. Extendé la '+hand()+' para rozar. Levantá la '+free()+' para cambiar de vista. El video se procesa acá.'
 }
 function calibrate(){
+ if(!prepared)return prepare(calibrate)
  stopCamera();if(!init())return
  display('cal',options()+'<section>'+logo+'<div class="caption">Calibración</div><h2>Buscá tu centro</h2><p>'+(seated?'Sentate erguido. Mostrá hombros y caderas durante dos segundos.':'Separá los pies. Mostrá hombros, caderas y rodillas durante dos segundos.')+'</p><strong id="detect">Iniciando la cámara…</strong><progress max="1" value="0"></progress><div class="meters" id="meters" hidden><span>Giro</span><meter min="-1" max="1" id="lean"></meter><span>Flexión</span><meter id="squat"></meter><span>Mano</span><meter id="arm"></meter></div><p class="foot">'+duck()+'. Extendé la '+hand()+' para rozar. Levantá la '+free()+' para cambiar de vista. El video se procesa acá.</p>'+prefs()+btn('start','Entrar al agua →','primary')+manual()+'</section>'+back())
  $('start').disabled=true
@@ -168,10 +193,12 @@ function ride(){
  if(!init())return
  film=frames;staleMs=0;lost=false;record=false;clean=false;hint='';main.classList.remove('clean')
  display('ride','<div class="points"><div><span id="score"></span><i id="chain"></i></div><b id="move"></b><div id="goals" aria-label="Objetivos del tramo"></div></div><div id="time"></div><div id="hint"></div>'+btn('pause',icon('pause'),'glass','Pausa')+flip()+(cam?'':touchPad()))
+ main.insertAdjacentHTML('beforeend','<div id="gap" aria-hidden="true" hidden></div>')
  if(cam)video.hidden=!showCamera
  draw();sound.set(!mute)
 }
 function start(){
+ if(!prepared)return prepare(start)
  fromCam=!!cam
  if(recover){recover=false;frame.failed?wipe():ride();return}
  frame=create()
@@ -259,8 +286,16 @@ function coaching(s){
    if(s.held)return 'Grab  ·  Ahora flexioná'
    return cam?'Extendé la '+hand()+' para el grab':pad?'Mantené Mano para el grab':'M  ·  Agarrá la tabla'
  }
+ if(s.inside){
+   if(s.touch)return s.streak>=60?'Roce logrado · Seguí agachado':'Roce · Mantené un segundo'
+   const gap=contact(s).gap
+   if(gap>.55*(1-s.reach)||s.reach>.96&&gap>0){
+     const distance=s.reach>.75?' · Faltan '+Math.max(1,Math.ceil(gap*20)*5)+' cm':''
+     return '→ Girá hacia la pared'+distance
+   }
+   return cam?'Extendé la '+hand():pad?'Mantené Mano':'M  ·  Rozá la pared'
+ }
  if(cycle>4.9&&cycle<7.33)return cam?duck():pad?'Mantené Bajar':'Espacio  ·  Agachate'
- if(s.inside&&!s.touch)return s.x<.71?'Acercate a la pared derecha':cam?'Extendé la '+hand():pad?'Mantené Mano':'M  ·  Rozá la pared'
  if(s.t>12&&s.t<41&&(cycle>12.15||cycle<1.31))return 'Agachate para tomar impulso'
  if(s.t>16.38&&s.t<17.93&&s.cuts===0&&!s.air)return 'Cutback · Izquierda fuerte y volvé'
  if(s.t>41.9&&s.lines===3)return 'Tres líneas perfectas'
@@ -286,7 +321,19 @@ function draw(){
    if(qa&&trackTime){latencies.push(performance.now()-trackTime);trackTime=0}
    $('score').textContent=score(s)
    $('chain').textContent='×'+s.chain
-   $('move').textContent=s.air?(s.held?'Grab · ':'Aéreo · ')+s.air.toFixed(1)+' m':s.inside?(s.touch?'Roce':'Tubo')+' · '+s.inside.toFixed(1)+' s':s.t<s.until?s.label:Math.round(3.6*s.speed)+' km/h'
+   const brushing=s.touch?' · Roce '+(Math.floor(s.streak/6)/10).toFixed(1)+' s':''
+   $('move').classList.toggle('brush',s.touch)
+   const gap=$('gap')
+   gap.hidden=!(guides&&s.inside&&s.reach>.65&&!s.touch&&s.near>.05)
+   if(!gap.hidden){
+     const [a,b]=game.projectGap(s)
+     const w=canvas.clientWidth/2,h=canvas.clientHeight/2
+     const dx=(b.x-a.x)*w,dy=(a.y-b.y)*h
+     gap.hidden=Math.max(Math.abs(a.x),Math.abs(a.y),Math.abs(a.z))>=1
+     gap.style.width=Math.hypot(dx,dy)+'px'
+     gap.style.transform='translate('+(1+a.x)*w+'px,'+(1-a.y)*h+'px) rotate('+Math.atan2(dy,dx)+'rad)'
+   }
+   $('move').textContent=s.air?(s.held?'Grab · ':'Aéreo · ')+s.air.toFixed(1)+' m':s.inside?'Tubo '+s.inside.toFixed(1)+' s'+brushing:s.t<s.until?s.label:Math.round(3.6*s.speed)+' km/h'
    $('time').textContent='0:'+String(Math.ceil(45-s.t)).padStart(2,'0')
    const goals=$('goals'),stamp=s.set+'-'+s.goals
    if(goals.dataset.value!==stamp){
@@ -380,7 +427,7 @@ const actions={
  play(){if(exporting)return;if(replay>=final)replay=first;playing=!playing;$('play').textContent=playing?'Pausa':'Seguir';if(playing)sound.set(!mute);else sound.silence()},
  clean(){if(exporting)return;clean=!clean;main.classList.toggle('clean',clean)},
  full(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(()=>{})},
- sound(){mute=!mute;save('mute',mute);$('sound').innerHTML=icon(mute?'mute':'sound');$('sound').title=mute?'Activar sonido':'Silenciar';$('sound').setAttribute('aria-label',$('sound').title);sound.set(!mute);if(mute)sound.silence()},
+ sound(){mute=!mute;$('sound').innerHTML=icon(mute?'mute':'sound');$('sound').title=mute?'Activar sonido':'Silenciar';$('sound').setAttribute('aria-label',$('sound').title);sound.set(!mute);if(mute)sound.silence()},
  guides(){guides=!guides;save('guides',guides)},
  reduce(){reduced=!reduced;save('reduce',reduced)},
  preview(){showCamera=!showCamera;save('preview',showCamera)},

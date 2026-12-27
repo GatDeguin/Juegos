@@ -20,7 +20,7 @@ La opción **Continuar** aparece en la portada tras la primera reparación compl
 
 En **Jugar con webcam**, aceptá el permiso de video. Poné una mano abierta en el centro de la imagen. Juntá el pulgar y el índice medio segundo y abrí la mano cuando aparezca la estación. Movela como si te miraras al espejo. La mira sigue la base del índice para que puedas cerrar la pinza sin que salte. Con poca luz, apoyá el brazo y mantené la mano entera dentro del cuadro.
 
-Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar. Si soltás en vuelo, seguís por inercia un instante y el sistema frena. Apuntá al aro para retomar el impulso. Si mantenés la pinza, el traje frena automáticamente al llegar. Soltá para operar el panel. En cada puesto hay una reserva nueva de oxígeno. Si te quedás sin oxígeno, podés reintentar ese puesto. La pérdida de la mano y el modo de vista libre detienen el consumo.
+Apuntá al aro naranja hasta que se ponga verde y mantené la pinza para avanzar. Si soltás en vuelo, mantenés la velocidad de deriva hasta que los retropropulsores frenan para el acople. Apuntá al aro para retomar el impulso. Si mantenés la pinza, el traje frena automáticamente al llegar. Soltá para operar el panel. En cada puesto hay una reserva nueva de oxígeno. El indicador «Consumo ×60» significa que un segundo de juego consume un minuto de reserva simulada. Si te quedás sin oxígeno, podés reintentar ese puesto. La pérdida de la mano y el modo de vista libre detienen el consumo.
 
 | Puesto | Maniobra |
 | --- | --- |

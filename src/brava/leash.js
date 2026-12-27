@@ -54,7 +54,8 @@ export function leash(parent,board){
    end.set(.07,.087,.94)
    const pull=clamp(s.speed/11)*(1-.3*flying)
    // Resolve drag in the water frame even when the board yaws across the lip.
-   const drag=axis.set(.49-.23*Math.sin(3.5*s.t),-.49+.115*s.up,1.45).transformDirection(inverse)
+   const wash=(s.wash||0)*flying
+   const drag=axis.set(.49-.23*Math.sin(3.5*s.t)+.62*wash,-.49+.115*s.up-.18*wash,1.45).transformDirection(inverse)
    for(let i=0;i<=segments;i++){
      const t=i/segments
      const shake=.12*Math.sin(.36*s.d+7*t)+.065*Math.cos(t*12-s.t*3)

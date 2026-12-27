@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {plane,halo} from './atmosphere.js'
+import {guest} from './boxer-presentation.js'
 
 function box(root,material,w,h,d,x,y,z){
   const part=new T.Mesh(new T.BoxGeometry(w,h,d),material)
@@ -68,17 +69,11 @@ export function gym(scene){
     light.material.opacity=.73*p
     if(!friends.length){
       for(const [id,x,z,size] of [[0,-.37,-2.23,.86],[7,.32,-2.31,.89],[1,.12,-2.87,1.09],[4,-.64,-2.87,1.11],[12,.78,-2.87,1.02]]){
-        const friend=new w.hero.constructor(id)
-        set.add(friend.root)
-        friend.root.position.set(x,0,z)
-        friend.root.scale.setScalar(size)
-        friend.root.rotation.y=-x*.63
-        friends.push(friend)
+        friends.push(guest(set,id,x,z,size))
       }
     }
     friends.forEach((friend,i)=>{
-      friend.pose({time:t+.54*i,action:i%2===0?'win':'idle',t:Math.min(.85,.06+p*.36),low:false,side:1,special:false,fatigue:0})
-      friend.face.mouth.scale.y=1+.23*Math.sin(4*t+i)
+      friend(t+.54*i,i%2===0,Math.min(.85,.06+p*.36))
     })
   }
 }
@@ -98,17 +93,36 @@ export function passengers(train){
     }
     const person=(t)=>{
       ctx.clearRect(0,0,204,164)
-      const x=i===2?81:101+33*Math.cos(i*3)
-      const y=i===2?98:60+13*Math.sin(i*2.1)
+      // Low cadence and broad shapes keep the cutscene silhouette style.
+      const phase=t*(1.02+i*.17)+i*2.31
+      const nod=Math.max(0,Math.sin(phase*.76))**4
+      const x=(i===2?81:101+33*Math.cos(i*3))+5*Math.sin(phase)
+      const y=(i===2?98:60+13*Math.sin(i*2.1))+2*Math.cos(phase)+3*nod
+      ctx.save()
+      ctx.translate(x,y+25)
+      ctx.rotate(.08*Math.sin(phase*1.33)+(i%2?-.21:.16)*nod)
+      ctx.translate(-x,-y-25)
       ctx.fillStyle='#203246'
       ctx.beginPath()
       ctx.ellipse(x,y,23,28,.08,0,Math.PI*2)
       ctx.ellipse(x-2,y-15,25,18,0,0,Math.PI*2)
       if(i%2)ctx.ellipse(x-22,y-22,12,13,0,0,Math.PI*2)
       ctx.fill()
+      ctx.restore()
+      ctx.fillStyle='#203246'
       ctx.fillRect(x-10,y+20,20,22)
       ctx.beginPath()
       ctx.ellipse(x,y+85,51,54,0,0,Math.PI*2);ctx.fill()
+      if(i===0||i===4){
+        // A passenger leans into the glass, another lifts a hand to the brow.
+        const dir=i===0?1:-1
+        ctx.save()
+        ctx.translate(x+dir*41,y+61)
+        ctx.rotate(dir*(.82-(i===0?.71:.95)*nod))
+        ctx.fillRect(-8,-49,16,69)
+        ctx.beginPath();ctx.ellipse(0,-50,10,14,0,0,Math.PI*2);ctx.fill()
+        ctx.restore()
+      }
       if(i===2){
         ctx.save()
         ctx.translate(134,137);ctx.rotate(.28+.27*Math.sin(6*t))
@@ -122,9 +136,15 @@ export function passengers(train){
       texture.needsUpdate=true
     }
     person(0)
-    if(i===2)windows.push(person)
+    windows.push(person)
   }
-  return t=>windows.forEach(frame=>frame(t))
+  let last=0
+  return t=>{
+    const frame=Math.floor(t*15)
+    if(frame===last)return
+    last=frame
+    for(const draw of windows)draw(frame/15)
+  }
 }
 
 export function sentinel(scene){

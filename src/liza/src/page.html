@@ -55,7 +55,18 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 #logro{position:fixed;z-index:6;left:50%;top:0;transform:translate(-50%,-110%);background:var(--sebo);color:#2b2118;font-family:"Grenze Gotisch";font-size:1.9rem;line-height:1;padding:.7rem 1.4rem .8rem;border-radius:0 0 4px 4px;transition:transform .45s cubic-bezier(.2,.9,.2,1);pointer-events:none}#logro.on{transform:translate(-50%,0)}
 .tira{position:fixed;z-index:5;left:0;right:0;bottom:0;padding:1rem 1.4rem;display:flex;flex-wrap:wrap;gap:.5rem 1.4rem;align-items:center;background:linear-gradient(0deg,rgba(20,16,12,.86),rgba(20,16,12,0))}.tira label{display:flex;gap:.6rem;align-items:center}.tira input{width:8rem}#repe .bar{position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:0}
 #dbg{position:fixed;z-index:7;right:1rem;top:5.2rem;margin:0;font:400 .95rem/1.35 Grenze,serif;white-space:pre;background:rgba(20,16,12,.78);padding:.5rem .8rem;border-radius:3px;pointer-events:none;font-variant-numeric:tabular-nums lining-nums}
-#carga{position:fixed;inset:0;z-index:9;background:#1c1712;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 clamp(1.5rem,8vw,8rem);gap:1rem}#carga h1{font-size:clamp(7rem,30vh,16rem)}#carga .bar{width:min(26rem,80vw);height:5px;border-radius:3px;background:#3a3027}
+#carga{position:fixed;inset:0;z-index:9;background:#1c1712;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:0 clamp(1.5rem,8vw,8rem);gap:1rem}#carga h1{font-size:clamp(4rem,22vh,14rem)}
+#carga{overflow:auto;justify-content:safe center}
+#carga p{margin:0}
+#carga nav{display:flex;gap:1.4em;flex-wrap:wrap}
+#carga .bar{position:relative;overflow:hidden}
+#carga .bar:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,#fff5,transparent);animation:forja 2s infinite linear}
+@keyframes forja{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#carga .bar:after{animation:none}}
+#obj strong,#obj small{display:block;width:fit-content;margin:0 auto .35rem;padding:.15em .55em;border-radius:.3em;background:#180e08df;color:#ffdc97}
+#obj small:empty{display:none}
+#obj small{font-size:.88em;color:#fff2da}
+#carga .bar{width:min(26rem,80vw);height:5px;border-radius:3px;background:#3a3027}
 @media(max-width:560px){#breath{width:5.5rem}#touch{flex-direction:column;text-align:center}.row,dl,.lista div,.set{grid-template-columns:1fr;gap:.15rem}#say{font-size:1.3rem}#he .black,#pts{font-size:1.7rem}.panel{background:linear-gradient(0deg,rgba(28,23,18,.94) 60%,rgba(28,23,18,.2))}}
 @media(max-height:640px){#menu h1{font-size:4.6rem}.panel{gap:.6rem}.row{padding:.42rem .8rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
@@ -76,6 +87,10 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   #touch{right:.6rem;bottom:.6rem;display:grid;grid-template-columns:auto auto}
   #say{bottom:32%}#replica{bottom:25%}
 }
+/* Mantener el aviso de seguimiento y los controles táctiles en toma limpia. */
+body.playing.sinMarcador #hud > :not(#cam):not(#touch),
+body.playing.sinMarcador #logro { visibility:hidden }
+body.playing.sinMarcador #cam canvas { opacity:0 }
 </style>
 </head>
 <body>
@@ -86,7 +101,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <div id="marca"><div class="black" id="pts"></div><div id="feed"></div></div>
   <div id="me"><div class="fig" id="figMe"></div><div id="breath">Aliento<div><i></i></div></div></div>
   <div id="intro" hidden><div class="black" id="iname"></div><p id="isay"></p></div>
-  <div id="obj" hidden><p></p><div class="bar"><i></i></div></div>
+  <div id="obj" hidden><strong id="cuenta"></strong><p></p><small id="motivo" role="status"></small><div class="bar"><i></i></div></div>
   <div id="replica" hidden>Atacá<i></i></div>
   <div id="say" role="status"></div>
   <div id="cam" hidden><div id="camwarn" hidden></div><canvas width="320" height="240"></canvas></div>
@@ -126,7 +141,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
   <dt>Parada</dt><dd>Poné tu hoja en el camino de la suya. Si lo herís en el segundo siguiente, la réplica vale doble. Practicá con Maestro y elegí Réplica. En pausa podés volver a ver el cruce.</dd>
   <dt>Moverte</dt><dd>Inclinate a los costados, agachate o acercate a la cámara. También W A S D, Q y E para inclinarte, C para agacharte.</dd>
   <dt>Heridas</dt><dd>Un brazo herido pierde fuerza y una pierna lastimada te hace renguear. También le pasa a tu rival. Un tajo fuerte puede separar un antebrazo o una pierna sin protección metálica. Desactivá Sangre en Opciones para ocultarlo.</dd>
-  <dt>Atajos</dt><dd>Esc pausa, V foto, R recalibra, M silencia, F muestra el rendimiento.</dd></dl><button class="lnk" data-volver>Volver</button></section>
+  <dt>Atajos</dt><dd>Esc pausa, H alterna la toma limpia, V foto, R recalibra, M silencia, F muestra el rendimiento.</dd></dl><button class="lnk" data-volver>Volver</button></section>
 <section class="panel" id="opciones" hidden><h2>Opciones</h2><div class="set">
   <label for="o1">Gráficos</label><select id="o1" data-op="perfil"><option value="auto">Automático</option><option value="eco">Eco, 30 cuadros</option><option value="medio">Medio</option><option value="alto">Alto</option><option value="ultra">Ultra</option></select>
   <label for="oRT">Trazado de rayos</label><select id="oRT" data-op="trazado"><option value="auto">Auto · Alto y Ultra</option><option value="si">Activado</option><option value="no">Desactivado</option></select>
@@ -142,10 +157,10 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 <section class="panel" id="loot" hidden><h2 id="lhead"></h2><p id="lstats"></p><div class="rows" id="items"></div><div class="acts"><button class="lnk" data-repe="loot">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
 <section class="panel" id="dead" hidden><h2>Quedaste en el barro</h2><p id="dtext"></p><p id="dtip"></p><div class="acts"><button class="go" id="rematch" data-first>Revancha</button><button class="lnk" data-repe="dead">Ver la repetición</button><button class="lnk" id="dmenu">Volver al inicio</button></div></section>
 <section class="panel" id="champ" hidden><h2>La liza es tuya</h2><p id="ctext"></p><div class="acts"><button class="go" id="cmenu" data-first>Volver al inicio</button><button class="lnk" data-repe="champ">Ver la repetición</button><button class="lnk" data-foto>Foto</button></div></section>
-<section class="panel" id="pause" hidden><h2>Pausa</h2><div class="acts"><button class="go" id="cont" data-first>Seguir</button><button class="lnk" data-foto>Foto</button><button class="lnk" id="prepe" data-repe="pause">Repetición</button><button class="lnk" id="popt">Opciones</button><button class="lnk" id="recal">Recalibrar cámara</button><button class="lnk" id="mute">Silenciar</button><button class="lnk" id="quit">Abandonar</button></div></section>
+<section class="panel" id="pause" hidden><h2>Pausa</h2><div class="acts"><button class="go" id="cont" data-first>Seguir</button><button class="lnk" data-foto>Foto</button><button class="lnk" id="toma" aria-pressed="false">Toma limpia · No</button><button class="lnk" id="prepe" data-repe="pause">Repetición</button><button class="lnk" id="popt">Opciones</button><button class="lnk" id="recal">Recalibrar cámara</button><button class="lnk" id="mute">Silenciar</button><button class="lnk" id="quit">Abandonar</button></div></section>
 <div class="tira" id="repe" hidden><button class="go" id="rexit">Listo</button><button class="lnk" id="rcruce" hidden>Ver cruce</button><button class="lnk" id="rcam">Otra cámara</button><button class="lnk" id="rpin">Pausar</button><button class="lnk" id="rslow">Velocidad automática</button><button class="lnk" id="rfoto">Foto</button><button class="lnk" id="rrec">Guardar video</button><div class="bar"><div id="rbar"></div></div></div>
 <div class="tira" id="foto" hidden><button class="go" id="fsave">Guardar foto</button><label>Lente<input id="ffov" type="range" min="14" max="80"></label><label>Desenfoque<input id="ffoc" type="range" min="0" max="150"></label><span class="fine">Arrastrá para girar, rueda para acercarte.</span><button class="lnk" id="fexit">Volver</button></div>
-<div id="carga"><h1>Liza</h1><div class="bar"><div id="cbar"></div></div><p id="ctx">Abriendo el arcón</p></div>
+<div id="carga"><h1>Liza</h1><div class="bar"><div id="cbar"></div></div><p id="ctx" role="status">Abriendo el arcón</p><small id="demora"></small><nav><a class="lnk" href="__HOME__#liza">Biblioteca</a><button class="lnk" id="reintento" hidden>Reintentar</button></nav></div>
 <!-- three.js r170 (MIT). Cuerpos derivados de MakeHuman (CC0). Cielos, texturas y objetos de Poly Haven (CC0). Tipografías Grenze (OFL). -->
 __RECURSOS__
 <script>__THREE__</script>

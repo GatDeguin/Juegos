@@ -174,6 +174,12 @@ body[data-state=loading] .crest svg{animation:shell-pulse 1.15s ease-in-out infi
 @media(prefers-reduced-motion:reduce){body[data-state=loading] .crest svg{animation:none}}
 
 /* The dive gauges yield to a single, two-direction control at the wreck. */
+.inmersivo #score,.inmersivo #air:not(.low){background:#00224058;border-color:#bdfdff22;backdrop-filter:blur(3px)}
+.inmersivo #score{font-size:.87em}
+.inmersivo #aim:not(.lock){border-color:transparent;box-shadow:none;opacity:.56}
+.inmersivo #aim.lock,.inmersivo #signal{box-shadow:0 1px 3px #002c4a}
+.inmersivo #gauge{opacity:.76}
+.inmersivo #pace{background:transparent}
 body[data-chest] #hud :is(#air,#aim,#score,#gauge,#pace,#signal,#hint){display:none}
 body[data-chest] #ocean{cursor:auto}
 body[data-chest=pry] #ocean,body[data-chest=lift] #ocean{cursor:grab}

@@ -59,6 +59,11 @@ export function view(canvas){
  resize()
  return {
   resize,
+  projectGap(s){
+   const {x,y,z,wall}=contact(s)
+   const project=px=>new T.Vector3(px,y,z).project(camera)
+   return [project(x),project(wall)]
+  },
   quality(k,rayTracing=reflections){
    reflections=rayTracing
    if(scale!==k){scale=k;resize()}
@@ -79,7 +84,7 @@ export function view(canvas){
    const {fall}=pose
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)
-   const {spin,water:surface}=boardMotion(s)
+   const {spin,pitch,bank,water:surface}=boardMotion(s)
    const motion=reduced?0:1
    const drift=(s.lean-s.rollLag)*motion,follow=s.pressure*motion
    const height=floor(s.x)+(surface-floor(s.x))*.36*motion
@@ -97,8 +102,13 @@ export function view(canvas){
      camera.position.set(s.x-side+Math.min(0,s.x)*-.24,height+1.065+(.56-.437*motion)*s.air-.193*c+.135*second-.117*final+.16*s.load+.048*follow,z)
      camera.position.y+=.57*spin*motion
      camera.position.x-=.27*spin*motion
+     // The wall and the fingertips were collinear from behind the torso.
+     // Look across the gap as the trailing shoulder opens.
+     const brush=c*s.swing*(1-spin)*motion
+     camera.position.x+=.32*brush
+     camera.position.y+=.16*brush
      camera.fov=wide?68:47+1.8*c+2.65*second-1.91*final
-     camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape,height+.685+.674*s.air-.12*c,-1.44)
+     camera.lookAt(s.x-.54+.138*s.heading+.17*portrait+.26*spin+.96*escape+.44*brush,height+.685+.674*s.air-.12*c,-1.44)
    }
    if(pov&&s.grip>0){
      // Lower the sightline to the rail, keeping the horizon in the top of the frame.
@@ -124,7 +134,14 @@ export function view(canvas){
        camera.fov=43+3*track+20*portrait
      }
    }
-   if(!reduced)camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.006*Math.sin(s.d*1.23))
+   if(!reduced){
+     // The board leads and the body follows. Use the lag recorded by the
+     // simulation so scrubbing or changing the frame rate adds no shake.
+     const wet=1-smooth(.01,.21,s.air)
+     const nod=.094*(pitch-.057)*wet+.018*(s.pressure-s.trim)+.064*s.heave
+     camera.rotateX((pov?.71:1)*clamp(nod,-.022,.022))
+     camera.rotateZ(-.024*drift-.011*follow-.049*s.lean-.018*s.shift-.045*spin+.046*(bank-.86*s.bank)*wet)
+   }
    if(fall)followFall(camera,s,fall,pov,reduced,portrait)
    camera.updateProjectionMatrix()
    // The lens projects sunlight before the main render. With ray tracing

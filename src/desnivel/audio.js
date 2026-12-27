@@ -196,11 +196,13 @@ export class RideAudio{
     }
     if(event==='slide'||event==='graze'){
       const scrape=event==='graze',side=scrape?Math.sign(r.x)*.71:(r.fall?.side||0)*.52
-      const force=scrape?.23+.32*Math.abs(r.graze.force):1
-      if(!scrape)this.note(109,.28,0,.41,side,47)
-      this.hit(330,.28,1.16*force,side)
-      this.hit(1950,.67,.87*force,side)
-      for(let i=0;i<4;i++)this.hit(3300-i*425,.19,.49*force*(1-i*.17),side,.035+i*.048)
+      // Graze is rail contact. Slide is the second hit, on the ground at fall.hit.
+      const plank=wood&&!scrape
+      const force=scrape?.23+.32*Math.abs(r.graze.force):.52+.48*clamp((r.v??16)/19.8)
+      if(!scrape)this.note((plank?132:109)*pitch,.28,0,.41*force,side,47*pitch)
+      this.hit((plank?284:330)*pitch,.28,1.16*force,side)
+      this.hit((plank?1170:1950)*pitch,.67,.87*force,side)
+      for(let i=0;i<4;i++)this.hit((3300-i*425)*pitch*(plank?.72:1),.19,.49*force*(1-i*.17),side,(.035+i*.048)/speed)
     }
     if(event==='preload'||event==='jump'){
       const jump=event==='jump'
@@ -213,7 +215,7 @@ export class RideAudio{
       return
     }
     if(event==='land'||event==='fall'){
-      const crash=event==='fall',force=crash?1:.19+.78*(r.impact??.75)
+      const crash=event==='fall',force=crash?.55+.45*clamp((r.v??16)/19.8):.19+.78*(r.impact??.75)
       const side=crash?-(r.fall?.side||0)*.58:pan
       // Contacto de las dos ruedas y rebote del cuadro.
       const delay=clamp(1.17/(r.v||16),.042,.105)/speed
@@ -225,7 +227,7 @@ export class RideAudio{
       this.hit(2840,.115,.29*force,-side,delay+.063)
       if(crash){
         this.note(618,.37,.04,.102,side,490)
-        this.hit(3680,.21,.47,side,.108)
+        this.hit(3680*pitch,.21,.47*force,side,.108/speed)
       }
     }
     if(event==='gate')this.note(880,.29,0,.085)

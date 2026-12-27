@@ -188,14 +188,13 @@ export class Effects {
       this.shade.geometry.dispose()
       this.shade.geometry=new T.CircleGeometry(1,38)
       this.shadows=Array.from({length:4},()=>{const m=halo(scene,0x00364c,1);m.material.blending=T.NormalBlending;return m})
-      this.ripples=Array.from({length:3},()=>ring(scene,.974))
       this.sun=halo(scene,0xffea8a,2)
       this.flock=this.makeFlock(scene)
     }
     this.clear()
   }
   clear(){
-    for(const part of this.parts||[])part.node.removeFromParent()
+    for(const part of this.parts||[]){part.node.removeFromParent();part.shadow.removeFromParent()}
     this.parts=[]
     this.pending=[];this.outgoing=[]
     this.traces.parts.length=0
@@ -216,11 +215,17 @@ export class Effects {
       source.matrixWorld.decompose(node.position,node.quaternion,node.scale)
       this.world.scene.add(node)
       const side=i===0?-1:1
-      this.parts.push({node,scale:node.scale.clone(),v:new V(side*(1.4+Math.random()),1.65+Math.random(),1.27),side,age:0})
+      // Reuse the robots' deck decal and keep the wings over the dock.
+      const shadow=new T.Mesh(this.world.plane,this.world.shadow)
+      shadow.rotation.x=-PI/2
+      this.world.scene.add(shadow)
+      const edge=-node.position.z/this.world.camera.projectionMatrix.elements[0]
+      const spread=Math.min(1.12+Math.random()*.44,Math.max(.08,edge-.38-side*node.position.x))
+      this.parts.push({node,shadow,scale:node.scale.clone(),v:new V(side*spread,.42+Math.random()*.39,-.43),side,age:0})
     }
   }
   signal(kind,x,y,energy=0,side=1){
-    if(kind==='hit'&&this.id==='vu'||kind==='miss'&&this.id==='vu')this.ripple={x,y:Math.max(.655,Math.min(.86,y)),t:0}
+    if(kind==='miss'&&this.id==='vu')this.ripple={x,y,t:0}
     if(kind==='flow'||kind==='counter'||kind==='down'||kind==='cascade'||kind==='focus')this.pulse=1
     if(['land','parry','block','counter','hit','kill','break','bonus','rescue','damage','hurt','blocked','shot','cascade','focus','down'].includes(kind))this.pending.push({kind,x,y,energy,side})
   }
@@ -338,43 +343,58 @@ export class Effects {
       marker.material.opacity=.91
       marker.geometry.setDrawRange(0,Math.ceil(72*clamp(game.steady/.095))*6)
     }
+    // El agua usa UV del panorama, que se recorta según la relación de aspecto.
+    const {cover,region,waterHit}=w.surface.uniforms, lake=region.value
+    const water=fx&&active&&w.surface.root.visible
+    const u=x=>.5+(x-.5)*cover.value.x, v=y=>.5+(.5-y)*cover.value.y
+    const inside=(x,y)=>((x-lake.x)/lake.z)**2+((y-lake.y)/lake.w)**2<.64
     // Projection on the lake follows the bird, flattening as it climbs.
     this.shadows.forEach((s,i)=>{
       const bird=w.current?.[i]
-      s.visible=!!(fx&&active&&bird?.visible&&game?.cfg.kind==='bird'&&[0,1,4,6,9].includes(b))
+      s.visible=!!(water&&bird?.visible&&game?.cfg.kind==='bird')
       if(!s.visible)return
       const a=w.coords(bird),h=clamp(.7-a.y/w.h)
-      s.position.copy(screen(c,a.x/w.w-.016*h,.688+.125*(1-h)+.002*sin(10*t+i),7))
+      const x=a.x/w.w-.016*h,depth=lake.y+lake.w*(h-.37)
+      if(!inside(u(x),depth)){s.visible=false;return}
+      s.position.copy(screen(c,x,.5+(.5-depth)/cover.value.y+.002*sin(10*t+i),7))
       const width=.68-.4*h
       s.scale.set(width,.095+.023*sin(13*t+i),1)
       s.material.opacity=.55-.5*h
     })
-    if(this.ripple)this.ripple.t+=dt
-    this.ripples.forEach((r,i)=>{
-      const p=this.ripple,s=p?p.t-.135*i:2
-      r.visible=!!(fx&&active&&[0,1,4,6,9].includes(b)&&s>0&&s<1.24)
-      if(!r.visible)return
-      r.material.opacity=.84*(1-s/1.24)
-      r.material.color.set(0xe9ffff)
-      r.position.copy(screen(c,p.x,p.y,4))
-      const size=.073+.345*Math.sqrt(s)
-      r.scale.set(size,size*.17,1)
-    })
+    // Un fallo en el bosque conserva su cartel, sin salpicadura. El frente
+    // se dibuja en el material del río, recortado por ambas orillas.
+    const p=this.ripple
+    if(p&&!p.t){p.u=u(p.x);p.v=v(p.y)}
+    if(p&&water&&inside(p.u,p.v)&&p.t<1.45){
+      p.t+=dt
+      waterHit.value.set(p.u,p.v,p.t,1)
+    }else{
+      this.ripple=null
+      waterHit.value.w=0
+    }
   }
   drones(w,t,cut,dt,active,fx){
     const game=this.stage.state,c=w.camera,n=cut?.scene.no
     this.parts=this.parts.filter(part=>{
-      const {node,v,side,scale}=part
+      const {node,shadow,v,side,scale}=part
       const age=part.age+=dt
-      if(age>1.42||!active||!fx){node.removeFromParent();return false}
-      v.y-=dt*9.81
-      node.position.addScaledVector(v,dt)
-      if(node.position.y<.12&&v.y<0){
-        node.position.y=.12;v.y*=-.38;v.x*=.61;v.z*=.61
-        if(v.y>.8)this.traces.emit(node.position,.46,true,9,false)
+      const fade=clamp((1.61-age)*4)
+      if(!fade||!active||!fx){node.removeFromParent();shadow.removeFromParent();return false}
+      if(!part.rest){
+        node.position.addScaledVector(v,dt)
+        node.position.y-=dt*dt*4.905
+        v.y-=dt*9.81
+        node.rotateZ(dt*side*6);node.rotateX(3.8*dt)
+        if(node.position.y<.11&&v.y<0){
+          node.position.y=.11;v.y*=-.23;v.x*=.54;v.z*=.54
+          if(v.y>.72)this.traces.emit(node.position,.46,true,9,false)
+          else part.rest=true
+        }
       }
-      node.rotateZ(dt*side*6);node.rotateX(3.8*dt)
-      node.scale.copy(scale).multiplyScalar(clamp((1.42-age)*3))
+      node.scale.copy(scale).multiplyScalar(fade)
+      shadow.position.set(node.position.x,.018,node.position.z)
+      const contact=fade*clamp(1.14-node.position.y*.81)
+      shadow.scale.set(.69*contact,.43*contact,1)
       return true
     })
     const train=this.train

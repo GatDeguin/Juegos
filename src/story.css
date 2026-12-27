@@ -49,6 +49,9 @@ html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 @media(max-aspect-ratio:1/1),(max-width:680px){#studio .mixers{grid-template-columns:1fr;gap:1em}#studio{padding:1em}#studio label{min-height:2.55em}#speech{max-width:93vw}}
 @media(prefers-reduced-motion:reduce){#journey *{animation:none!important;transition:none!important}}
 
+#journey #flightNav{position:absolute;display:flex;gap:.4em;bottom:1.1vh;left:50%;transform:translateX(-50%);font-size:clamp(12px,1.85vmin,19px);white-space:nowrap;pointer-events:auto}
+#journey #flightNav button{background:#08172ae8;color:white}
+#journey[data-game="vu"] #speech{bottom:max(9vh,42px)}
 #journey[data-game="pu"] #skipBoutFilm{position:absolute;right:4vw;bottom:6.6vh;padding:.52em 1em;background:#050c17cf;color:white;pointer-events:auto;font-size:clamp(13px,1.6vw,18px)}
 body[data-page="fight"] #ui #replayTag{pointer-events:auto;cursor:pointer}
 body[data-page="fight"] #ui.cleanTape>:not(#vfx){visibility:hidden;pointer-events:none}

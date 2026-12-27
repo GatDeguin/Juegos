@@ -13,6 +13,7 @@ varying vec4 motion;
 const vertexShader=volume+`
 attribute vec4 seed;
 attribute float wake;
+uniform float breath;
 void main(){
   float r=seed.w;
   float size=smoothstep(.021,.128,r);
@@ -31,7 +32,13 @@ void main(){
     r*=.08+.106*(.5+.5*sin(2.2*spin));
     size=0.;
   }
-  center=(viewMatrix*vec4(p,1.)).xyz;
+  if(wake<0.){
+    // Air from the regulator follows the same respiration phase as the sound.
+    float u=fract(breath-.44-seed.y)*5.6;
+    p=vec3(seed.x*(.152+.107*u+.014*cos(clock)),.73*u-.244,-.284-.073*u+seed.z);
+    column=.75*smoothstep(.01,.19,u)*(1.-smoothstep(.68,1.,u));
+    center=p;
+  }else center=(viewMatrix*vec4(p,1.)).xyz;
 
   // Large bubbles flatten and rock as they rise. Maintain an approximately
   // constant volume during the oscillation by expanding the other two axes.
@@ -168,6 +175,10 @@ export function bubblePass(renderer,camera,uniforms,seeds,depth,finish){
       centers.push(seeds[i],seeds[i+1],seeds[i+2],seeds[i+3])
       wake.push(j)
     }
+  }
+  for(let i=0;i<32;i++){
+    centers.push(i%2?1:-1,.024*(i%12),.039*Math.sin(7*i),.002+.009*Math.abs(Math.cos(17*i))**3)
+    wake.push(-1)
   }
   geometry.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(centers),4))
   geometry.setAttribute('wake',new T.InstancedBufferAttribute(new Float32Array(wake),1))

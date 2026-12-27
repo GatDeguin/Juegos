@@ -1,6 +1,6 @@
 import {impacts} from './fall.js'
 // Se guardan solo transformaciones de la partida. Ningún cuadro de la webcam.
-const keys=['t','s','x','v','vx','load','steer','tuck','brake','slide','turn','roll','travel','shake','strikes','cone','gate','hits','edge']
+const keys=['t','s','x','v','vx','load','steer','tuck','brake','pressure','launch','slide','turn','roll','travel','shake','strikes','cone','gate','hits','edge']
 const capacity=12*60
 function download(blob,name){
   if(!blob)return
@@ -48,6 +48,9 @@ export function replay(canvas,ui,done,audio){
     for(const key of keys){
       state[key]=['cone','hits','strikes','gate','edge'].includes(key)?a[key]:a[key]+(b[key]-a[key])*u
     }
+    // Al remontar se reinicia el reloj de la patada. Interpolar ese salto
+    // reproduciría una patada al revés justo antes de volver a pisar la tabla.
+    if(b.launch<a.launch)state.launch=start<b.t-b.launch?a.launch:start-(b.t-b.launch)
     if(state.hits>hits)audio.cue('pass')
     if(!edge&&state.edge)audio.cue('edge',.45,Math.sign(state.x))
     for(const [i,hit] of state.history)if(start>=hit.t&&!state.impacts.has(i)){

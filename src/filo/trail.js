@@ -39,10 +39,11 @@ export function makeLandscape(scene,m,tex){
  const coal=paint(0x192030),gold=paint(0xffbe61,true),orange=paint(0xff490e,true),white=paint(0xe9f5ff),black=paint(0x101621)
  const blue=paint(0x0784be),red=paint(0xd82c0c),finish=label('META'),bright=paint(0xf3faff,true)
  const timber=paint(0x663727),glass=paint(0x48342d,true),lantern=paint(0xff9450,true),hearth=paint(0xffdc96,true)
- const marker=paint(0x9dfaff,true)
+ const marker=new T.MeshBasicMaterial({color:0x75dcf7,transparent:true,side:T.DoubleSide,depthWrite:false,forceSinglePass:true})
+ const lamp=paint(0xff4635,true)
  const brushed=new T.MeshStandardMaterial({color:0x8995a2,roughness:.36,metalness:.43})
- const fabric=paint(0xff5306),wave={value:0}
- fabric.emissive.setHex(0xc63803);fabric.emissiveIntensity=.62
+ const fabric=paint(0xea5523),wave={value:0}
+ fabric.emissive.setHex(0xc63803);fabric.emissiveIntensity=.34
  const fabricGeo=new T.PlaneGeometry(1,1,12,4)
  const stem=paint(0x161e27)
  const fadePole=p=>{
@@ -51,9 +52,29 @@ export function makeLandscape(scene,m,tex){
    if(instanceMatrix[3].z+pathFocus.y>.45)gl_Position=vec4(2.,2.,2.,1.);`)
  }
  stem.onBeforeCompile=fadePole
- fabric.onBeforeCompile=p=>{
+ // Share wind and cut with the shadow pass. The pole and the fabric's
+ // left hem touch at every angle. Low pennants mark only the boundary.
+ const fabricDepth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,side:T.DoubleSide})
+ fabric.onBeforeCompile=fabricDepth.onBeforeCompile=p=>{
   fadePole(p);p.uniforms.clock=wave
-  p.vertexShader='uniform float clock;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n transformed.z+=uv.x*.135*sin(clock*8.+uv.x*7.+position.x);transformed.y+=uv.x*(.07*sin(clock*5.+uv.x*8.+position.x)-.21*(uv.y-.5));')
+  p.vertexShader='uniform float clock;varying vec3 weave;\n'+p.vertexShader.replace('#include <begin_vertex>',`
+   #include <begin_vertex>
+   float height=length(instanceMatrix[1].xyz);
+   float edge=1.-smoothstep(.46,.61,height);
+   float gust=clock*(.87+.1*sin(instanceMatrix[3].z))+instanceMatrix[3].x*.84;
+   float pulse=gust*6.3+uv.x*6.21;
+   transformed.z+=uv.x*(.108*sin(pulse)+.029*sin(3.*pulse+uv.y*3.));
+   transformed.y+=uv.x*(.072*sin(gust*4.+uv.x*6.)-.092-.13*(uv.y-.5));
+   transformed.y*=1.-edge*uv.x*.87;
+   weave=vec3(uv.xy,edge);`)
+  p.fragmentShader='varying vec3 weave;\n'+p.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   float band=1.-smoothstep(.05,.075,abs(weave.x-.14-.06*abs(weave.y-.5)));
+   float hem=1.-smoothstep(.012,.035,min(weave.y,1.-weave.y));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.066,.19,.26),weave.z);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.764,.54),band*.9);
+   diffuseColor.rgb*=1.-.36*hem;`)
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n totalEmissiveRadiance*=1.-weave.z*.97;')
  }
  const lodge=new T.MeshBasicMaterial({map:tex.meta,side:2,alphaTest:.48})
  const trees=new T.MeshBasicMaterial({map:tex.lenga,side:2,alphaTest:.48,transparent:false})
@@ -138,7 +159,7 @@ export function makeLandscape(scene,m,tex){
   add(yield* grid(64,72,(i,j)=>{
    const d=start+j*step,k=2*i-1
    const x=k*14+Math.sign(k)*Math.pow(Math.abs(k),9)*24
-   return [c.center(d)+x,c.y(d,x),-d,x,d]
+   return [c.center(d)+x,c.y(d,x,true),-d,x,d]
   }),m.snow,false)
   if(end>=c.limits[3]&&start<=c.limits[4]&&c.limits[4]>c.limits[3]){
    // Each gallery opens into daylight. Irregular elliptical cross-sections run along the actual course.
@@ -163,7 +184,12 @@ export function makeLandscape(scene,m,tex){
    const flutter=rnd(Math.floor(d)*7+Math.sign(x))
    const h=(low?1.95:2.77)+Math.min(1.42,rise)+.22*flutter
    put(pole,stem,p.x,p.y+h*.5,p.z,.026,h,.026)
-   put(fabricGeo,fabric,p.x+.57,p.y+h-.29,p.z,1.13+flutter*.09,low?.52:.69,1,0,.11+.32*flutter,-.115+.2*flutter)
+   const az=.11+.32*flutter,l=low?.79:1.13+flutter*.09
+   put(fabricGeo,fabric,p.x+.5*l*Math.cos(az),p.y+h-(low?.24:.36),p.z-.5*l*Math.sin(az),l,low?.423:.69,1,0,az,0)
+   if(!low){
+    put(pole,stem,p.x,p.y+.31,p.z,.054,.36,.054)
+    put(pole,stem,p.x,p.y+h-.031,p.z,.038,.063,.038)
+   }
    put(pole,stem,p.x,p.y+.51,p.z,.035,.46,.035)
   }
   function trunk(d,x,w,h,k){
@@ -269,9 +295,15 @@ export function makeLandscape(scene,m,tex){
    const {d,x,w,kind}=f,p=at(d,x)
    if(kind==='gate'){
     for(const k of [-1,1])flag(d,x+k*w)
-    if(c.school)for(let i=0;i<20;i++){
-     const a=at(d-i*2.04,x*Math.cos(i/20*PI),.048)
-     put(stone,marker,a.x,a.y,a.z,.097,.041,.144,-.16,-Math.atan(c.tangent(d-i*2.04)))
+    if(c.school){
+     // Trazos rasantes sobre la curva entre puertas, sin volumen ni sombra.
+     const previous=c.gates[c.gates.indexOf(f)-1]||{x:0,d:11}
+     const path=t=>at(t,previous.x+(x-previous.x)*smooth((t-previous.d)/(d-previous.d)),.027)
+     for(let i=0;i<20;i++){
+      const dist=d-(d-previous.d)*i/20,a=path(dist)
+      const v=path(dist+.25).sub(path(dist-.25))
+      put(plane,marker,a.x,a.y,a.z,.093,.47,1,-PI/2+Math.atan2(v.y,Math.hypot(v.x,v.z)),-Math.atan2(v.x,-v.z))
+     }
     }
    }else if(kind==='tree')trunk(d,x,.63,8,Math.sign(x))
    else if(kind==='log'){
@@ -292,8 +324,9 @@ export function makeLandscape(scene,m,tex){
     for(const k of [-1,1]){const wrap=trunkPoint(k*3);put(cube,orange,wrap.x,wrap.y,wrap.z,.16,.70,.69,0,-.06,.032)}
    }else if(kind==='rock')put(stone,m.rock,p.x,p.y,-d,w,1.36,w)
    else if(kind==='rail'){
+    const deckPoint=u=>V(c.center(u)+x,c.bed(u,x)+.41,-u)
     for(let i=0;i<13;i++){
-     const a=at(d+i,x,.41),b=at(d+i+1,x,.41)
+     const a=deckPoint(d+i),b=deckPoint(d+i+1)
      const yaw=-Math.atan(b.x-a.x),len=1/Math.cos(yaw),angle=Math.atan((b.y-a.y)/len)
      const center=a.clone().lerp(b,.5),rot=new T.Euler(angle,yaw,0,'YXZ')
      const deck=(mat,x,y,z,w,h,l)=>{
@@ -394,7 +427,7 @@ export function makeLandscape(scene,m,tex){
       const facing=Math.atan2(-x,-z),dx=Math.sin(facing),dz=Math.cos(facing)
       put(cube,black,x+.165*dx,y+1.946,z+.165*dz,.414,.454,.259,0,facing)
       put(signal,brushed,x+.311*dx,y+1.946,z+.311*dz,.162,.066,.162,Math.PI/2,facing)
-      put(signal,paintGreen,x+.35*dx,y+1.946,z+.35*dz,.129,.018,.129,Math.PI/2,facing)
+      put(signal,lamp,x+.35*dx,y+1.946,z+.35*dz,.129,.018,.129,Math.PI/2,facing)
      }
     }else {
      put(cube,coal,p.x+w*k,p.y+1.81,p.z,.22,6,.22)
@@ -448,15 +481,15 @@ export function makeLandscape(scene,m,tex){
   for(const [mat,byShape] of bins)for(const [geo,matrices] of byShape){
    const mesh=new T.InstancedMesh(geo,mat,matrices.length)
    for(let i=0;i<matrices.length;i++)mesh.setMatrixAt(i,matrices[i])
-   mesh.castShadow=mat!==shafts&&mat!==trees&&mat!==lodge&&mat!==leaves
+   mesh.castShadow=mat!==marker&&mat!==shafts&&mat!==trees&&mat!==lodge&&mat!==leaves
    mesh.receiveShadow=mat!==shafts;mesh.computeBoundingSphere()
    if(mat===shafts)group.userData.shafts=mesh
+   if(mat===fabric)mesh.customDepthMaterial=fabricDepth
    group.add(mesh)
   }
   scene.add(group)
   return group
  }
- const paintGreen=paint(0x57ff81,true)
  function free(g){
   g.removeFromParent()
   for(const o of g.children)if(o.isInstancedMesh)o.dispose();else o.geometry.dispose()
@@ -474,8 +507,11 @@ export function makeLandscape(scene,m,tex){
    }
   }while(urgent)
  }
- function update(course,s,low){
+ function update(course,s,low,waiting=false,lineHelp='Suave'){
   if(course!==c){clear();c=course}
+  lamp.color.setHex(waiting?0xff4635:0x57ff81)
+  marker.visible=lineHelp!=='Oculta'
+  marker.opacity=lineHelp==='Clara'?.86:.38
   stands.update(c,s,low)
   wave.value=s.t
   const pos=Math.floor(s.d/step)*step,visible=low?120:200

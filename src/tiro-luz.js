@@ -62,7 +62,7 @@ export function meterSky(texture,day,rain=0){
   direct.lerp(new T.Color(.84,.91,1),haze)
  }
  texture.needsUpdate=true
- return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day),field:skyField(texture)}
+ return {sky,sun,mean,direct,harmonics:projectSky(texture,mean,day,rain),field:skyField(texture)}
 }
 
 // Irradiancia hemisférica visible bajo la cubierta. Se proyectan los rayos
@@ -75,13 +75,17 @@ function skyField({image:{width,height,data}}){
  for(let y=0;y<height/2;y+=step){
   const theta=PI*(y+.5*step)/height,t=sin(theta),up=cos(theta)
   if(up<=0)continue
-  const offset=18.5*t/up
+  // Borde inferior del techo. Integrar el ancho angular de cada muestra
+  // en el plano de la abertura, sobre todo cuando el cielo está bajo.
+  const roof=1.15+32*.42+4.6-.9
+  const offset=roof*t/up
+  const spread=Math.min(3.6,.4+.5*PI*step/height*roof/(up*up))
   for(let x=0;x<width;x+=step){
    const a=2*PI*((x+.5*step)/width-.5)
    const k=4*(Math.min(height-1,y+(step>>1))*width+Math.min(width-1,x+(step>>1)))
    const r=unpack(data[k]),g=unpack(data[k+1]),b=unpack(data[k+2])
    const weight=t*up/(1+.23*(.2126*r+.7152*g+.0722*b))
-   rays.push([cos(a)*offset,sin(a)*offset,r*weight,g*weight,b*weight])
+   rays.push([cos(a)*offset,sin(a)*offset,r*weight,g*weight,b*weight,spread])
    total[0]+=r*weight;total[1]+=g*weight;total[2]+=b*weight
   }
  }
@@ -92,8 +96,8 @@ function skyField({image:{width,height,data}}){
   for(const ray of rays){
    const dx=34.8-Math.abs(x+ray[0]),dz=54.3-Math.abs(z+ray[1]-52.5)
    const edge=Math.min(dx,dz)
-   if(edge<=-1.7)continue
-   const weight=edge>=1.7?1:.5+edge/3.4
+   if(edge<=-ray[5])continue
+   const weight=T.MathUtils.smoothstep(edge,-ray[5],ray[5])
    r+=ray[2]*weight;g+=ray[3]*weight;b+=ray[4]*weight
   }
   r*=inv[0];g*=inv[1];b*=inv[2]
@@ -105,7 +109,7 @@ function skyField({image:{width,height,data}}){
 
 // Radiancia difusa en nueve coeficientes RGB. El hemisferio inferior
 // representa el rebote del pasto, sin duplicar el sol ni el HDR especular.
-function projectSky({image:{width,height,data}},mean,day){
+function projectSky({image:{width,height,data}},mean,day,rain){
  const sh=new T.SphericalHarmonics3(),basis=new Float32Array(9)
  const dir=new T.Vector3(),rgb=new T.Vector3()
  const step=Math.max(1,Math.floor(width/128)),factor=(2*PI*PI*step*step)/(width*height)
@@ -120,7 +124,12 @@ function projectSky({image:{width,height,data}},mean,day){
     rgb.set(unpack(data[k]),unpack(data[k+1]),unpack(data[k+2]))
     const luminance=rgb.x*.2126+rgb.y*.7152+rgb.z*.0722
     rgb.multiplyScalar(aperture*.46/(mean*(1+.23*luminance)))
-   }else rgb.set(.055,.103,.034).multiplyScalar(.73+.27*day)
+   }else{
+    // El campo mojado devuelve menos luz difusa bajo botines y camisetas.
+    // El brillo de la película sigue a cargo de las sondas especulares.
+    const ground=(.73+.27*day)*(1.-.21*rain)
+    rgb.set(.055,.103,.034).multiplyScalar(ground)
+   }
    T.SphericalHarmonics3.getBasisAt(dir,basis)
    for(let i=0;i<9;i++)sh.coefficients[i].addScaledVector(rgb,t*factor*basis[i])
   }

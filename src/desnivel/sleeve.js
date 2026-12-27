@@ -17,6 +17,7 @@ export function sleeve(){
   const p=new T.Vector3(),t=p.clone(),u=p.clone(),v=p.clone(),a=p.clone(),b=p.clone(),c=p.clone(),d=p.clone()
   geo.bend=(shoulder,elbow,hand,side)=>{
     a.subVectors(elbow,shoulder);b.subVectors(hand,elbow)
+    const bend=1-T.MathUtils.clamp(a.dot(b)/(a.length()*b.length()),-1,1)
     u.crossVectors(a,b).normalize().multiplyScalar(side)
     for(let i=0;i<=rings;i++){
       const f=i/rings
@@ -33,7 +34,8 @@ export function sleeve(){
       for(let j=0;j<=n;j++){
         const angle=j*Math.PI*2/n,cos=Math.cos(angle),sin=Math.sin(angle)
         const folds=.0028*Math.sin(f*68+cos*3)+.0019*Math.cos(f*92+angle*4)
-        const r=radius+folds
+        const compression=bend*Math.exp(-91*(f-.5)**2)*Math.max(0,-side*sin)
+        const r=radius+folds+.004*compression*Math.cos(71*f+2*cos)
         const k=((n+1)*i+j)*3
         xyz[k]=p.x+r*(cos*u.x+sin*v.x)
         xyz[k+1]=p.y+r*(cos*u.y+sin*v.y)

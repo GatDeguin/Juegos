@@ -52,8 +52,15 @@ export function lowerFabric(T,mat,rig){
       #include <begin_vertex>
       float weight=smoothstep(.06,.82,-uv.y);
       float lift=mix(uPleat.x,uPleat.y,smoothstep(-.09,.09,position.x));
+      // Cada pliegue responde con su propia fase al cambio de apoyo.
+      float angle=uv.x*2.;
+      float bend=.61*lift+.39*uPleat.z;
+      float fold=sin(18.*angle+uv.y*.84+bend*1.32);
+      float ripple=weight*weight*uLoose*(.009*fold*bend+.006*sin(4.*angle+3.*bend)*lift);
+      transformed.x+=sin(angle)*ripple;
+      transformed.z+=cos(angle)*ripple;
       transformed.z+=.039*lift*weight*uLoose;
-      transformed.y+=(.034*abs(lift)+.012*abs(uPleat.z))*weight*uLoose;
+      transformed.y+=(.034*abs(lift)+.012*abs(uPleat.z))*weight*uLoose+.67*ripple;
       transformed.x+=.027*uPleat.z*weight*uLoose;
       vBottom=vec2(abs(position.x),-uv.y);
     `)

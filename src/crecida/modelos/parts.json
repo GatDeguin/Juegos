@@ -1,0 +1,282 @@
+{
+  "name": "Crecida • modelos independientes para la cabalgata POV",
+  "version": "2. Ajustes de orejas, guías de rienda y espacio de marcha tras la inspección",
+  "units": "metres",
+  "root": "Crecida",
+  "axis": "Y",
+  "conventions": "Model-local Blender metres, +X right, +Y deeper along outbound trail (model faces +Y for horse, -Y for buildings and human), +Z up. Independent GLBs with individual ground origins. No shared scene geometry. Export Y up, Three forward -Z.",
+  "stations": {
+    "eye": [
+      0,
+      0,
+      2.36
+    ],
+    "lookDownRadians": 0.12,
+    "verticalFov": 65,
+    "horseAt": [
+      0,
+      0,
+      0
+    ],
+    "landingAt": [
+      0,
+      0,
+      0
+    ],
+    "casaAt": [
+      0,
+      7,
+      0
+    ],
+    "personAt": [
+      0,
+      4.15,
+      0
+    ]
+  },
+  "parts": {
+    "10_caballo": {
+      "envelope": {
+        "min": [
+          -0.48,
+          -1.7,
+          0
+        ],
+        "max": [
+          0.48,
+          1.65,
+          2.14
+        ]
+      },
+      "items": [
+        {
+          "id": "bay horse",
+          "count": 1,
+          "withers": [
+            0,
+            0.35,
+            1.52
+          ],
+          "rump": [
+            0,
+            -0.81,
+            1.48
+          ],
+          "poll": [
+            0,
+            0.94,
+            1.87
+          ],
+          "cheekHalfWidth": 0.132,
+          "muzzle": [
+            0,
+            1.39,
+            1.32
+          ],
+          "chestWidth": 0.56
+        },
+        {
+          "id": "ears",
+          "count": 2,
+          "baseX": [
+            -0.078,
+            0.078
+          ],
+          "baseYZ": [
+            0.94,
+            1.857
+          ],
+          "length": 0.2081,
+          "tipY": 1.01,
+          "tipX": [
+            -0.112,
+            0.112
+          ],
+          "tipZ": 2.05
+        },
+        {
+          "id": "mane",
+          "locks": 52,
+          "from": [
+            0,
+            0.96,
+            1.869
+          ],
+          "to": [
+            0,
+            0.35,
+            1.52
+          ],
+          "dropRight": 0.12
+        },
+        {
+          "id": "bridle",
+          "strapWidth": 0.024,
+          "reinAnchors": [
+            [
+              0.11,
+              1.36,
+              1.32
+            ],
+            [
+              0.18,
+              0.84,
+              1.72
+            ],
+            [
+              0.25,
+              0.11,
+              1.61
+            ]
+          ],
+          "mirrored": true,
+          "materials": "dark leather, brass fittings, stitching"
+        },
+        {
+          "id": "saddle",
+          "center": [
+            0,
+            -0.19,
+            1.5
+          ],
+          "length": 0.62
+        },
+        {
+          "id": "legs",
+          "count": 4,
+          "footX": [
+            -0.17,
+            0.17
+          ],
+          "footY": [
+            -0.83,
+            0.5
+          ]
+        }
+      ]
+    },
+    "20_casa": {
+      "envelope": {
+        "min": [
+          -5.2,
+          -2,
+          0
+        ],
+        "max": [
+          5.2,
+          7,
+          5.7
+        ]
+      },
+      "items": [
+        {
+          "id": "rural timber cabin",
+          "width": 7.8,
+          "depth": 5.2,
+          "eaves": 3.05,
+          "ridge": 4.85,
+          "frontY": 0
+        },
+        {
+          "id": "corrugated roof",
+          "width": 8.8,
+          "depth": 6.15,
+          "frontY": -0.55
+        },
+        {
+          "id": "porch",
+          "width": 7.8,
+          "frontY": -1.35,
+          "deckZ": 0.31,
+          "canopyZ": 2.68
+        },
+        {
+          "id": "steps",
+          "width": 2.1,
+          "frontY": -1.94,
+          "count": 2
+        },
+        {
+          "id": "door",
+          "centerX": 0,
+          "width": 1.05,
+          "height": 2.1
+        },
+        {
+          "id": "illuminated windows",
+          "count": 2,
+          "centerX": [
+            -2.12,
+            2.12
+          ],
+          "centerZ": 1.68,
+          "width": 1.14,
+          "height": 1.25
+        },
+        {
+          "id": "lantern",
+          "position": [
+            1.14,
+            -1,
+            2.13
+          ]
+        }
+      ]
+    },
+    "30_persona": {
+      "envelope": {
+        "min": [
+          -0.99,
+          -0.62,
+          0
+        ],
+        "max": [
+          0.99,
+          0.62,
+          2.2
+        ]
+      },
+      "items": [
+        {
+          "id": "adult wearing yellow hooded raincoat",
+          "count": 1,
+          "height": 1.74,
+          "eyeZ": 1.61,
+          "shoulderWidth": 0.46,
+          "hipZ": 0.92
+        },
+        {
+          "id": "boots",
+          "count": 2,
+          "footX": [
+            -0.12,
+            0.12
+          ],
+          "length": 0.28
+        },
+        {
+          "id": "arms",
+          "count": 2,
+          "length": 0.72,
+          "shoulderZ": 1.43
+        },
+        {
+          "id": "legs",
+          "count": 2,
+          "length": 0.92
+        },
+        {
+          "id": "head",
+          "width": 0.17,
+          "height": 0.225,
+          "hoodRadius": 0.155
+        }
+      ]
+    }
+  },
+  "interfaces": {
+    "10_caballo": "Rigid hierarchy, ears pivot at base, walk animation added at runtime, camera pitch and Y both adjustable. No bounding overlap with cabin, frontmost point <=1.65.",
+    "20_casa": "Front faces rider and both steps lead out to person. Remain behind Y=5.06. Start and destination will be distinct variants.",
+    "30_persona": "Walks from Y=4.15 to side x=-1.08 Y=.2, then climbs behind eye. Feet on ground. Pivot separate upper arms at shoulders and legs at hips for walk wave and boarding. Pass [-1.1,2.3,0] before approaching horse."
+  }
+}

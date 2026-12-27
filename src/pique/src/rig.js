@@ -1,5 +1,7 @@
 // Esqueleto procedural: IK analítica de dos huesos, torsión repartida, dedos con agarre precalculado, pasos con apoyo.
 import * as THREE from 'three'
+import {sastreria,estampa,costura,dermis} from './equipo.js'
+import {prepararTorso,perfilar} from './rostros.js'
 import {A,vista,I3,mm,mv,tr,rot,rotvec,fromvec,frame,between,nrm,add,sub,mul,mad,dot,cross,len,lerp,clamp,mix,Spring,V,smooth,rng} from './util.js'
 export class Rig{
  constructor(sk){Object.assign(this,{N:sk.names,par:sk.parents,h:sk.h,t:sk.t,eye:sk.eye,H:sk.H,g:sk.grip});this.n=this.N.length;this.ix={};this.N.forEach((b,i)=>this.ix[b]=i)
@@ -42,16 +44,24 @@ class Esq extends THREE.Skeleton{constructor(rig){super(Array.from({length:rig.n
 let det={};function detalle(){if(det.p)return det;const mk=(S,f)=>{const h=new Float32Array(S*S);f(h,S);const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),d=x.createImageData(S,S);for(let j=0;j<S;j++)for(let i=0;i<S;i++){const g=(a,b)=>h[((b+S)%S)*S+(a+S)%S],dx=(g(i+1,j)-g(i-1,j)),dy=(g(i,j+1)-g(i,j-1)),l=1/Math.hypot(dx,dy,1),o=(j*S+i)*4;d.data[o]=(-dx*l*.5+.5)*255;d.data[o+1]=(dy*l*.5+.5)*255;d.data[o+2]=(l*.5+.5)*255;d.data[o+3]=255}x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t}
  const R=rng(5);det.p=mk(256,(h,S)=>{const P=Array.from({length:620},()=>[R()*S,R()*S]);for(let j=0;j<S;j++)for(let i=0;i<S;i++){let a=99,b=99;for(const p of P){let x=Math.abs(p[0]-i),y=Math.abs(p[1]-j);x=Math.min(x,S-x);y=Math.min(y,S-y);const q=x*x+y*y;if(q<a){b=a;a=q}else if(q<b)b=q}h[j*S+i]=Math.min(3,Math.sqrt(b)-Math.sqrt(a))*.34}})
  det.t=mk(64,(h,S)=>{for(let j=0;j<S;j++)for(let i=0;i<S;i++){const x=(i%16)-8,y=((j+((i>>4)&1)*8)%16)-8;h[j*S+i]=Math.min(1,Math.hypot(x,y)/4.2)*1.1}});return det}
-export function camisetaTex(o){const S=1024,c=document.createElement('canvas');c.width=S;c.height=S;const x=c.getContext('2d'),k=S/.5;x.fillStyle=o.jersey;x.fillRect(0,0,S,S);const zn=o.zn,K=o.k,Y=z=>S-(z-.75)*S;x.textAlign='center';x.textBaseline='middle';x.lineJoin='round'
- const t=(s,px,py,sz,sx)=>{x.save();x.translate(px,py);x.scale(.5*sx,1);x.font=`900 ${sz}px BS`;x.strokeStyle=o.sombra;x.lineWidth=5;x.strokeText(s,0,0);x.fillStyle=o.tinta;x.fillText(s,0,0);x.restore()};const w=o.word||'';t(w,S*.25,Y(zn-.165*K),w.length>6?78:96,1);t(String(o.num),S*.25,Y(zn-.335*K),235,1);t(String(o.num),S*.75,Y(zn-.27*K),310,1)
+export function camisetaTex(o){
+ const S=2048,c=document.createElement('canvas');c.width=c.height=S
+ estampa(c.getContext('2d'),S,o)
  const T=new THREE.CanvasTexture(c);T.colorSpace=THREE.SRGBColorSpace;T.anisotropy=8;return T}
 const inj=(m,f)=>{m.onBeforeCompile=f;m.customProgramCacheKey=()=>f.toString();return m}
 export class Cuerpo{
  constructor(key,tex,o={}){const J=A[key+'.json'].m;this.key=key;this.rig=new Rig(J.skel);this.g=new THREE.Group();const D=detalle(),K={...J.K,...o};this.K=K;this.pov={value:0};const E=new Esq(this.rig);this.E=E;this.parts={}
-  const mesh=(n,m,cast=true)=>{const s=new THREE.SkinnedMesh(geom(key,n),m);s.bind(E,new THREE.Matrix4());s.frustumCulled=false;s.castShadow=cast;s.receiveShadow=true;this.g.add(s);this.parts[n]=s;return s}
-  const pov=this.pov,piel=new THREE.MeshPhysicalMaterial({map:tex,roughness:.5,normalMap:D.p,normalScale:new THREE.Vector2(.14,.14),specularIntensity:.75,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#ff9a70'),vertexColors:false});piel.color.set(o.tinte||'#fff');this.sudor={value:.2}
-  inj(piel,s=>{s.uniforms.uPov=pov;s.uniforms.uSu=this.sudor;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 color;varying vec4 vC;').replace('#include <uv_vertex>','#include <uv_vertex>\nvC=color;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPov,uSu;varying vec4 vC;').replace('#include <clipping_planes_fragment>','if(uPov>.5&&vC.r>.05)discard;').replace('texture2D( normalMap, vNormalMapUv )','texture2D( normalMap, vNormalMapUv*26. )').replace('#include <roughnessmap_fragment>','float roughnessFactor=roughness-uSu*.16;roughnessFactor+=.07*vC.g;')
-   s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse*=vec3(1.06,.97,.94);reflectedLight.indirectDiffuse*=vec3(1.05,.98,.96);')});mesh('piel',piel);this.piel=piel
+  const mesh=(n,m,cast=true)=>{const geo=geom(key,n)
+   if(n==='piel'&&!geo.userData.seccion)prepararTorso(geo,J)
+   if(n==='jersey')sastreria(geo,J)
+   const s=new THREE.SkinnedMesh(geo,m);s.bind(E,new THREE.Matrix4());s.frustumCulled=false;s.castShadow=cast;s.receiveShadow=true;this.g.add(s);this.parts[n]=s;return s}
+  const pov=this.pov,piel=new THREE.MeshPhysicalMaterial({map:tex,roughness:.5,normalMap:D.p,normalScale:new THREE.Vector2(.29,.29),specularIntensity:.69,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#ff9a70'),vertexColors:false});piel.color.set(o.tinte||'#fff');this.sudor={value:.2}
+  this.dermis=dermis(piel,s=>{
+   s.uniforms.uPov=pov;s.uniforms.uSu=this.sudor
+   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 color;varying vec4 vC;').replace('#include <uv_vertex>','#include <uv_vertex>\nvC=color;')
+   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uPov,uSu;varying vec4 vC;').replace('#include <clipping_planes_fragment>','if(uPov>.5&&vC.r>.05)discard;')
+  },K.tone,J.zn,J.skel.eye[1]+.094*J.k)
+  mesh('piel',piel);this.piel=piel
   const tela=(uv,mapa)=>{const m=new THREE.MeshPhysicalMaterial({map:mapa,roughness:.82,sheen:.5,sheenRoughness:.5,sheenColor:new THREE.Color(K.jersey).lerp(new THREE.Color('#fff'),.4).multiplyScalar(.35),normalMap:D.t,normalScale:new THREE.Vector2(.35,.35),side:THREE.DoubleSide});const tr_={value:new THREE.Color(K.trim)},ti=this.t={value:0};m.userData.tr=tr_;m.userData.ci={value:-1}
    inj(m,s=>{s.uniforms.uTr=tr_;s.uniforms.uCi=m.userData.ci;s.uniforms.uPov=pov;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 color;varying float vB;').replace('#include <uv_vertex>','#include <uv_vertex>\nvB=color.r*.08;');s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uTr;uniform float uCi;varying float vB;').replace('#include <map_fragment>',`#include <map_fragment>
     
@@ -62,36 +72,42 @@ float fb=fwidth(vB)+.0006;float t1=1.-smoothstep(.021-fb,.021+fb,vB);float t2=sm
 #ifndef USE_MAP
 bo*=1.-step(.70,vNormalMapUv.y);
 #endif
-diffuseColor.rgb=mix(diffuseColor.rgb,uTr,bo);if(!gl_FrontFacing)diffuseColor.rgb*=.45;`).replace('texture2D( normalMap, vNormalMapUv )','texture2D( normalMap, vNormalMapUv*vec2(70.,35.) )')});return m}
+diffuseColor.rgb=mix(diffuseColor.rgb,uTr,bo);if(!gl_FrontFacing)diffuseColor.rgb*=.45;`);costura(s)});return m}
   const lum=new THREE.Color(K.jersey).getHSL({}).l;this.tex=camisetaTex({...K,zn:J.zn,k:J.k,tinta:K.trim,sombra:lum>.5?'#d9ccb0':'#07282c'});mesh('jersey',tela(0,this.tex)).material.userData.ci.value=J.skel.h[J.skel.names.indexOf('upperleg01.L')][2]+.083*J.k-.75;mesh('shorts',tela(0,null)).material.color.set(K.jersey)
-  mesh('calzado',inj(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68}),s=>{s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=pow(vColor.rgb,vec3(2.2));')}));const ojo=new THREE.MeshPhysicalMaterial({map:ojoTex(K.iris),roughness:.15,clearcoat:1,clearcoatRoughness:.04});const oj=mesh('ojos',ojo,false);const pe=mesh('pestanas',new THREE.MeshBasicMaterial({color:'#0a0605',transparent:true,opacity:.7,side:THREE.DoubleSide}),false)
-  this.cabeza=[oj,pe];const mp=J.mesh.pelo;this.pelo(o.pelo||mp.tipo,o.colPelo||mp.col,mesh)}
- pelo(tipo,col,mesh){for(const q of this.capas||[]){this.g.remove(q);this.cabeza.splice(this.cabeza.indexOf(q),1)}this.capas=[];const [n,h,den,riz]={rapado:[4,.0045,190,0],corto:[8,.014,150,.15],rulos:[13,.036,62,1],afro:[16,.058,70,1]}[tipo]||[0];const E=this.E
-  for(let i=0;i<n;i++){const u=(i+1)/n,m=new THREE.MeshStandardMaterial({color:new THREE.Color(col).multiplyScalar(.55+.9*u),roughness:.62,side:THREE.DoubleSide});inj(m,s=>{s.uniforms.uH={value:h*u};s.uniforms.uU={value:u};s.uniforms.uD={value:den};s.uniforms.uZ={value:riz};s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 color;varying float vW;varying vec3 vP;uniform float uH;').replace('#include <begin_vertex>','vec3 transformed=position+normalize(normal)*uH*smoothstep(.0,.8,color.r);vW=color.r;vP=position;')
-    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying float vW;varying vec3 vP;uniform float uU,uD,uZ;float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`).replace('#include <clipping_planes_fragment>','float nz=n3(vP*uD*11.)*.62+n3(vP*uD*(2.6+uZ))*.38;if(nz<mix(.16,.62-.1*uZ,uU)+(1.-smoothstep(.0,.9,vW))*.85*sqrt(uU))discard;')});m.customProgramCacheKey=()=>'pelo';const s=mesh('pelo',m,i==n-1);this.capas.push(s);this.cabeza.push(s)}}
- pinta(){this.rig.matrices();for(const c of this.cabeza)c.visible=this.pov.value<.5}
+  mesh('calzado',inj(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.68}),s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb*=pow(vColor.rgb,vec3(2.2));')
+  }))
+  this.perfil=(color,pelo,facial)=>{this.dermis.color.set(color);perfilar(this,J,color,pelo,facial)}
+  this.perfil(K.tone,o.pelo||J.mesh.pelo.tipo,0)
+ }
+ pinta(time=0,speed=0){
+  this.rig.matrices()
+  this.velocidad=speed
+ }
 }
-const ojos={};function ojoTex(c='#4a2c17'){if(ojos[c])return ojos[c];const k=document.createElement('canvas');k.width=256;k.height=4;const x=k.getContext('2d'),g=x.createLinearGradient(0,0,256,0);[[0,'#040303'],[.155,'#040303'],[.175,c],[.33,'#1d120b'],[.37,'#1a120e'],[.42,'#d6ccc2'],[1,'#b99b8b']].forEach(([a,b])=>g.addColorStop(a,b));x.fillStyle=g;x.fillRect(0,0,256,4);const t=new THREE.CanvasTexture(k);t.colorSpace=THREE.SRGBColorSpace;return ojos[c]=t}
 // ---------- actor: pies que apoyan, resortes en manos y torso
 export class Actor{
  constructor(c){this.c=c;this.r=c.rig;this.pos=V();this.vel=V();this.yaw=0;this.z=0;this.vz=0;this.hip=new Spring(.96,3.2);this.lean=new Spring(.08,3);this.side=new Spring(0,3);this.twist=new Spring(0,3);this.mira=new Spring([1,0,0],4.5);this.ha={};this.reset([-6,0],0);this.t=Math.random()*9;this.obj={hip:.96,lean:.08,side:0,twist:0};this.manos={L:null,R:null};this.agarre=null}
- reset(p,yaw){this.pos=[p[0],p[1],0];this.vel=V();this.z=this.vz=0;this.yaw=yaw;this.pie={};for(const s of 'LR')this.pie[s]={p:this.casa(s),de:null,a:0,t:1,yaw,alto:0};this.ha={};this.caida=0;this.paso=null}
- casa(s,w=.17,f=-.04){const k=s=='L'?1:-1,Y=rot([0,0,1],this.yaw);return add(this.pos,mv(Y,[k*(this.abre||w),f+(s=='L'?-.05:.05),0]))}
+ reset(p,yaw){this.pos=[p[0],p[1],0];this.vel=V();this.z=this.vz=0;this.yaw=yaw;this.pivote=0;this.carga=0;this.pie={};for(const s of 'LR')this.pie[s]={p:this.casa(s),de:null,a:0,t:1,yaw,alto:0};this.ha={};this.caida=0;this.paso=null}
+ casa(s,w=.17,f=-.04){const k=s=='L'?1:-1,Y=rot([0,0,1],this.yaw);return add(this.pos,mv(Y,[k*(this.abre||w),f-k*(.05+(this.pivote||0)),0]))}
  mano(s,w,elbow,f,n,dedos=DEDOS.suelto,vel=7){this.manos[s]={w,elbow,f,n,dedos,vel}}
  update(dt,o={}){this.t+=dt;const O=this.obj,sp=Math.hypot(this.vel[0],this.vel[1]),aire=this.z>.015
   // pies
   const Y=rot([0,0,1],this.yaw),other={L:'R',R:'L'}
-  if(aire){for(const s of 'LR'){const f=this.pie[s],k=s=='L'?1:-1,d=this.w([k*.13,.06+(o.cuelga||0)*.25,0]);f.p=[d[0],d[1],0];f.t=1;f.yaw=this.yaw;f.alto=this.z-.02}}
+  if(aire){for(const s of 'LR'){const f=this.pie[s],k=s=='L'?1:-1,d=this.w([k*.13,.06+(o.cuelga||0)*.17-k*(o.recoge||0)*.17,0]);f.p=[d[0],d[1],0];f.t=1;f.yaw=this.yaw;f.alto=this.z-.02}}
   else for(const s of 'LR'){const f=this.pie[s];if(f.t<1){f.t=Math.min(1,f.t+dt/f.dur);const lead=mad(this.casa(s),this.vel,.10);f.a=f.a?lerp(f.a,lead,.25):lead;const e=smooth(0,1,f.t);f.p=lerp(f.de,f.a,e);f.alto=Math.sin(Math.PI*f.t)*f.h;f.yaw+=(this.yaw-f.yaw)*Math.min(1,dt*12);if(f.t>=1){f.alto=0;this.alPisar?.(s,sp,f.p)}}
    else{f.alto=Math.max(0,f.alto-dt*2);const c=mad(this.casa(s),this.vel,.09),d=Math.hypot(c[0]-f.p[0],c[1]-f.p[1]),dy=Math.abs(Math.atan2(Math.sin(this.yaw-f.yaw),Math.cos(this.yaw-f.yaw)));const g=this.pie[other[s]];if((d>.13+.05*sp||dy>.5)&&g.t>=(sp>2.2?.55:1)&&!(g.t<1&&g.t<.55)){f.de=f.p.slice();f.a=null;f.t=0;f.dur=clamp(.30-.035*sp,.17,.30);f.h=.05+.035*sp}}}
   const prev={};if(this.listo)for(const s of 'LR')prev[s]=mv(tr(this.r.Y),sub(this.r.p('wrist.'+s),this.r.o));const resp=Math.sin(this.t*1.7)*.006;this.hip.to(O.hip,dt);this.lean.to(O.lean+clamp((this.vel[0]*Math.sin(this.yaw)-this.vel[1]*Math.cos(this.yaw))*.035,-.12,.18),dt);this.side.to(O.side,dt);this.twist.to(O.twist,dt)
-  const R=this.r,base=[this.pos[0],this.pos[1],0],bob=aire?0:-.012*sp*Math.abs(Math.sin(this.t*7));let hip=this.hip.x+resp+bob+this.z/(R.H/1.9);R.body(base,this.yaw,hip,this.lean.x,this.side.x,this.twist.x,0,this.lean.x*.10)
-  for(const s of 'LR'){const f=this.pie[s],k=s=='L'?1:-1,yy=f.yaw+k*.26,toe=[Math.sin(yy),-Math.cos(yy),0];const pitch=aire?-.85:f.t<1?-.55*Math.sin(Math.PI*Math.min(1,f.t*1.2)):0;const flex=aire?(o.recoge||0)*(s=='L'?.30:.16):0;R.leg(s,add(f.p,[0,0,.085*R.k+f.alto+flex]),add(toe,[0,0,.05]),toe,pitch)}
+  // Transferencia hacia la pierna de apoyo mientras viaja la otra.
+  const fL=Math.sin(Math.PI*this.pie.L.t),fR=Math.sin(Math.PI*this.pie.R.t)
+  this.carga+=((aire?0:(fR-fL)*(.027+.015*clamp(sp/3)))-this.carga)*(1-Math.exp(-dt*23))
+  const R=this.r,base=[this.pos[0],this.pos[1],0],bob=aire?0:-.010*sp*(1-.74*Math.max(fL,fR));let hip=this.hip.x+resp+bob+this.z/(R.H/1.9);R.body(base,this.yaw,hip,this.lean.x,this.side.x,this.twist.x,this.carga,this.lean.x*.10)
+  for(const s of 'LR'){const f=this.pie[s],k=s=='L'?1:-1,yy=f.yaw+k*.26,toe=[Math.sin(yy),-Math.cos(yy),0];const pitch=aire?-.85:f.t<1?-.55*Math.sin(Math.PI*Math.min(1,f.t*1.2)):0;const flex=aire?smooth(.02,.34,this.z)*(o.recoge||0)*(s=='L'?.29:.12):0;R.leg(s,add(f.p,[0,0,.085*R.k+f.alto+flex]),add(toe,[0,0,.05]),toe,pitch)}
   if(this.dirMira)R.look(nrm(this.mira.to(this.dirMira,dt)))
   for(const s of 'LR'){const m=this.manos[s];if(!m)continue;let h=this.ha[s];const loc=v=>mv(tr(R.Y),sub(v,R.o)),ld=v=>mv(tr(R.Y),v);if(m.hold){this.ha[s]=null;R.hold(s,m.hold,m.n,m.f,m.elbow,m.g);continue}
    const tw=loc(m.w);if(!h){const i=R.ix['wrist.'+s];h=this.ha[s]={w:new Spring(this.listo?prev[s]||loc(R.P[i]):tw,m.vel),e:new Spring(ld(m.elbow),5),f:new Spring(ld(m.f),6),n:new Spring(ld(m.n),6),d:m.dedos.c.map(x=>x.slice()),sp:m.dedos.sp}}
    const w=h.w.to(tw,dt,m.vel),e=h.e.to(ld(m.elbow),dt),f=h.f.to(ld(m.f),dt),n=h.n.to(ld(m.n),dt),q=1-Math.exp(-dt*14);h.sp+=(m.dedos.sp-h.sp)*q;h.d.forEach((a,i)=>a.forEach((_,j)=>a[j]+=(m.dedos.c[i][j]-a[j])*q));R.arm(s,add(R.o,mv(R.Y,w)),mv(R.Y,e),mv(R.Y,f),mv(R.Y,n));R.fingers(s,h.d,h.sp)}
-  this.listo=true;this.c.pinta()}
+  this.listo=true;this.c.pinta(this.t,sp)}
  w(v){return add([this.pos[0],this.pos[1],0],mv(rot([0,0,1],this.yaw),v))} d(v){return mv(rot([0,0,1],this.yaw),v)}
  palma(s){return add(this.r.p('wrist.'+s),mv(this.r.r('wrist.'+s),mul(sub(this.r.h[this.r.ix['finger3-1.'+s]],this.r.h[this.r.ix['wrist.'+s]]),1.05)))}
 }

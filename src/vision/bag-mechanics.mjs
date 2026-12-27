@@ -1,7 +1,6 @@
 // SI units, +Z into the gym. The harness constrains the upper attachment
 // only. The filling can rock independently of the suspension and rotate.
-const mass=40, radius=.196, half=.60, chain=.62
-const inertia=mass*(3*radius**2+4*half**2)/12, polar=.5*mass*radius**2
+const radius=.196, half=.60, chain=.62
 const dt=1/240
 const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
@@ -10,8 +9,19 @@ const scale=(a,k)=>[a[0]*k,a[1]*k,a[2]*k]
 const norm=a=>Math.sqrt(dot(a,a))
 const unit=a=>scale(a,1/Math.max(norm(a),1e-9))
 const pulse=[.04,.12,.18,.21,.19,.14,.08,.04]
+// Same compression curve for the surface and the glove supporting it.
+// The impact is available to the arm solver from the following tick.
+export function leatherLoad(t){
+  if(t<0||t>20)return 0
+  if(t<2)return t===0?.68:.94
+  const release=t-2
+  return (1+.339*release)*Math.exp(-.38*release)
+}
 export class BagMechanics{
-  constructor(){
+  constructor(kg=40){
+    this.mass=[25,40,60].includes(kg)?kg:40
+    this.inertia=this.mass*(3*radius**2+4*half**2)/12
+    this.polar=.5*this.mass*radius**2
     this.anchor=[0,2.64,.825]
     this.center=[0,1.42,.825];this.axis=[0,1,0]
     this.v=[0,0,0];this.omega=[0,0,0];this.spin=0;this.twist=0
@@ -26,7 +36,12 @@ export class BagMechanics{
   }
   // A sustained glove is a compliant support. Its pressure can slow a
   // returning bag without generating punch events or repeating a score.
+  give(touch){
+    const impact=touch.bagContact
+    return impact?impact.compression*leatherLoad(this.frame-impact.frame):touch.power*.024
+  }
   support(arm,glove,touch,age){
+    const {mass,inertia}=this
     const offset=add(arm.fist,this.center,-1)
     const h=Math.max(-.426,Math.min(.426,dot(offset,this.axis)))
     const armAxis=scale(this.axis,h)
@@ -41,7 +56,7 @@ export class BagMechanics{
       n=touch.normal
       depth=radius+glove-dot(n,radial)
     }
-    const give=age<=5&&touch?touch.power*.024:.008
+    const give=age<=5&&touch?this.give(touch):.008
     const correction=Math.max(0,depth-give)
     if(age>5&&correction>0){
       const speed=dot(n,add(this.v,cross(this.omega,armAxis)))
@@ -52,6 +67,7 @@ export class BagMechanics{
     return {fist:add(arm.fist,n,correction),elbow:add(arm.elbow,n,correction*.36)}
   }
   strike(h,d,height,angle,correct){
+    const {mass,inertia,polar}=this
     const normal=unit(h.normal),speed=h.speed??h.power*3.5
     const surface=add(this.v,cross(add(this.omega,this.axis,-this.spin),d))
     const relative=add(scale(h.direction,speed),surface,-1)
@@ -69,7 +85,7 @@ export class BagMechanics{
     const impulse=add(scale(normal,-j),tangent,shear)
     const turn=cross(d,impulse),yaw=dot(turn,this.axis)
     const strength=Math.min(1,j/19)
-    const hit={frame:this.frame,side:h.side,point:h.point,height,angle,correct,
+    const hit={frame:this.frame,mass,side:h.side,point:h.point,height,angle,correct,
       power:strength*1.55,impulse:j,compression:Math.min(.054,.0029*j),slip:norm(slip),
       dv:scale(impulse,1/mass),dw:scale(add(turn,this.axis,-yaw),1/inertia),
       ds:-yaw/polar,step:0}
@@ -77,6 +93,7 @@ export class BagMechanics{
     return hit
   }
   simulate(){
+    const {mass,inertia}=this
     for(let k=0;k<4;k++){
       for(const hit of this.dents){
         if(hit.step>=pulse.length)continue

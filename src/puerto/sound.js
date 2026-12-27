@@ -173,7 +173,16 @@ export class BoxingAudio{
     }
     if(at-m.lastCue>.22)m.duckMusic(at,covered?.057:.105,1-k*(covered?.24:.55))
     if(bag){
-      this.links(at+.067-depth*.047,k*k,pos)
+      // Choque inicial, tensión del cuero, resonancia del relleno y por último la cadena.
+      const load=clamp(hit.compression/.054)*(1-.48*slide)
+      const low=clamp(.5-depth*1.46)
+      const weight=Math.sqrt((hit.mass||40)/40)
+      m.noise(at+.003,1730+920*slide,430,.058+.034*load,k*.32,pos,this.out,.002,.93)
+      m.tone(at+.009,(173-42*low)/weight,67/weight,.16+.073*load,k*(.063+.132*load),pos*.72,this.out)
+      m.noise(at+.024,446-95*low,110,.123+.098*load,k*(.23+.23*load),pos,this.out,.012)
+      if(load>.28)m.noise(at+.071,1810,490,.106,.126*load,pos,this.out,.016)
+      const lift=clamp((hit.impulse??energy*19)/24)
+      this.links(at+pick(.062,.094)-depth*.047,k*lift*(.58+.3*load)/weight,pos)
     }else if(!covered){
       this.combo=at-this.lastClean<1.05?Math.min(3,this.combo+1):0
       this.lastClean=at
@@ -185,7 +194,7 @@ export class BoxingAudio{
     if(t-this.lastLink<.14)return
     this.lastLink=t
     this.sample('link',t,k*.091,pick(.51,.71),x,.143,.95)
-    this.sample('link',t+pick(.047,.083),k*.054,pick(.74,1.04),x,.085,.87)
+    if(k>.42)this.sample('link',t+pick(.044,.102),k*pick(.026,.049),pick(.69,1.08),x,.085,.87)
     this.m.noise(t,4900,1530,.125,k*.08,x,this.out,.002)
   }
   motion(f){

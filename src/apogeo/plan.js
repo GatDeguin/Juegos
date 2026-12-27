@@ -19,7 +19,7 @@ const profile=(p,i)=>({name:clean(p?.name,i),hand:value(p?.hand,'hand','right'),
 const old=read('plan')
 const level=(n,initial)=>Number.isFinite(n)?Math.min(100,Math.max(0,n)):initial
 export const plan={
- music:level(old?.music,56),fx:level(old?.fx,84),
+ music:level(old?.music,56),fx:level(old?.fx,84)||84,
  mode:value(old?.mode,'mode','campaign'),station:value(old?.station,'station','0'),
  difficulty:value(old?.difficulty,'difficulty','normal'),quality:value(old?.quality,'quality','auto'),
  rayTracing:value(old?.rayTracing,'rayTracing','auto'),

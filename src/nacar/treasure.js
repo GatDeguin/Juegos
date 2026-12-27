@@ -1,30 +1,31 @@
 import * as T from 'three'
+import {pickupSize} from './game.js'
 import {Sculpt,tint,TAU,random} from './geometry.js'
 import {height} from './game.js'
-import {fragments} from './fracture.js'
 import {jellyfish} from './jelly.js'
 import {pearl} from './pearl.js'
 
-function refill(){
-  return new T.Mesh(new T.SphereGeometry(.61,42,28),new T.ShaderMaterial({
-    uniforms:{time:{value:0}},transparent:true,depthWrite:false,
-    vertexShader:`varying vec3 N;
-      void main(){N=normalMatrix*normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`varying vec3 N;uniform float time;
-      void main(){
-        vec3 n=normalize(N);
-        float rim=max(.0,1.-abs(n.z));
-        vec3 r=reflect(vec3(0.,0.,-1.),n);
-        float light=max(0.,dot(n,normalize(vec3(-.49,.58,.8))));
-        float secondary=max(0.,dot(n,normalize(vec3(.36,-.75,.58))));
-        float shine=1.6*pow(light,70.)+.26*pow(light,11.)+.36*pow(secondary,57.);
-        float ripple=sin(r.x*19.+sin(6.*r.z+time*.75)+1.8*sin(r.y*8.));
-        float sky=smoothstep(.22,.78,r.y+.036*ripple);
-        float film=rim*rim;
-        vec3 c=mix(vec3(.025,.44,.54),vec3(.47,1.,.85),film+sky*.21)+shine;
-        gl_FragColor=vec4(c,.195+.72*film+.36*sky+shine);
-      }`
-  }))
+// Steel cylinder, rubber boot, retaining straps, first stage and hose.
+export function refill(make){
+  const g=new Sculpt(),paint=tint(0x19ead2),boot=tint(0x10263a),metal=tint(0xbad1cf)
+  const band=(y,h,r,c)=>g.tube([[0,y-h,0,r],[0,y+h,0,r]],c,32)
+  g.tube([[0,-.5,0,.001],[0,-.49,0,.17],[0,-.46,0,.2],[0,.31,0,.2],
+    [0,.37,0,.19],[0,.414,0,.146],[0,.44,0,.073],[0,.45,0,.001]],paint,32)
+  band(-.445,.054,.207,boot)
+  for(const y of [-.27,.226]){
+    band(y,.04,.211,boot)
+    band(y,.012,.214,metal)
+  }
+  band(.457,.046,.07,metal)
+  g.tube([[-.13,.512,0,.045],[.13,.512,0,.045]],metal,16)
+  g.tube([[.098,.512,0,.083],[.158,.512,0,.083]],tint(0xff8431),16)
+  g.tube([[-.1,.512,0,.024],[-.25,.51,.006,.024],[-.31,.39,.04,.024],
+    [-.32,.14,.065,.024],[-.296,-.064,.104,.024],[-.18,-.264,.09,.024]],boot,10)
+  for(const [r,z,c] of [[.084,.17,boot],[.065,.19,tint(0xf6ffcc)]]){
+    g.oval(0,.004,z,r,r,.05,c,20,12)
+  }
+  g.tube([[0,-.008,.241,.007],[.031,.032,.235,.006]],boot,6)
+  return new T.Mesh(g.build(),make('MARKER'))
 }
 
 function bloom(){
@@ -41,7 +42,7 @@ function bloom(){
 
 export function items(scene,make,uniforms){
   const lamps=uniforms.lamps.value
-  const pieces=fragments(scene),medusa=jellyfish(make)
+  const medusa=jellyfish(make)
   const glow=bloom()
   const gold=new T.MeshBasicMaterial({color:0xffe383})
   const white=new T.MeshBasicMaterial({color:0xfffbee})
@@ -49,7 +50,7 @@ export function items(scene,make,uniforms){
   const shard=new T.OctahedronGeometry(.105)
   function create(kind){
     const jelly=kind==='jelly',air=kind==='air'
-    const group=new T.Group(),body=jelly?medusa():air?refill():pearl(uniforms)
+    const group=new T.Group(),body=jelly?medusa():air?refill(make):pearl(uniforms)
     const light=new T.Sprite(new T.SpriteMaterial({
       map:glow,color:jelly?0xff1044:air?0x45fffc:0xffcb52,transparent:true,
       blending:T.AdditiveBlending,depthWrite:false,opacity:jelly?.032:air?.067:.157
@@ -75,39 +76,14 @@ export function items(scene,make,uniforms){
         spinner.add(star)
       }
     }
-    if(air){
-      const g=new Sculpt(),c=tint(0xb1fff6)
-      for(const e of [-1,1])g.tube([[e*.24,0,.62,.05],[0,0,.62,.05],[0,e*.24,.62,.05]],c,8)
-      spinner.add(new T.Mesh(g.build(),new T.MeshBasicMaterial({color:0xdcfffc,side:T.DoubleSide})))
-    }
     group.add(spinner)
     scene.add(group)
     return {group,body,spinner,light}
   }
   const pool={air:[create('air')],pearl:[create('pearl')],jelly:[create('jelly'),create('jelly')]}
-  // Keep a brief spray of light where the pearl was when it was picked up.
-  const sparks=new T.InstancedMesh(shard,white.clone(),36)
-  sparks.frustumCulled=false
-  const spark=new T.Object3D()
-  scene.add(sparks)
   return g=>{
     const {pickup}=g
-    const age=pickup?(g.time+(g.chest?.time||0)-pickup.time)/.52:1
-    pieces(pickup,age)
-    sparks.visible=age<1
-    if(sparks.visible){
-      sparks.material.color.setHex(pickup.kind==='air'?0x98fff4:0xffe491)
-      sparks.position.set(pickup.x,pickup.y,-1.65)
-      for(let i=0;i<sparks.count;i++){
-        const angle=i*2.4,r=(.25+(i%7)*.14)*Math.sqrt(age)
-        spark.position.set(r*Math.cos(angle),r*Math.sin(angle)+age*.24,r*.33*Math.cos(i*5))
-        spark.rotation.z=angle+age
-        spark.scale.set(.37,.14,.13).multiplyScalar((1-age)**2)
-        spark.updateMatrix()
-        sparks.setMatrixAt(i,spark.matrix)
-      }
-      sparks.instanceMatrix.needsUpdate=true
-    }
+    const age=pickup?(g.time-pickup.time)/.52:1
     const used={air:0,pearl:0,jelly:0}
     const goal=g.objects.find(o=>!o.done&&o.kind==='pearl')
     for(const l of lamps)l.w=0
@@ -120,7 +96,7 @@ export function items(scene,make,uniforms){
       const {group,body,spinner,light}=list[index]??=create(o.kind)
       const t=g.time+o.phase
       group.position.set(o.x,height(o,g.time),z)
-      let size=Math.min(1,(z+29)/9,-z*.74)
+      let size=Math.min(1,(z+29)/9,o.kind==='jelly'?-z*.74:pickupSize(o.kind,-z))
       // Keep a refill behind the current objective from occupying the same
       // sight line. Let it resolve as the diver moves off-axis or collects it.
       if(o.kind==='air'&&goal&&goal.z<o.z){
@@ -137,10 +113,11 @@ export function items(scene,make,uniforms){
         body.userData.phase.value=o.phase
         body.scale.set(1+.116*seed,1-.13*seed,1+.08*seed)
         body.rotation.set(.105*Math.sin(t*.93),.22*t,.115*Math.cos(1.21*t))
-      }else if(o.kind==='air')body.material.uniforms.time.value=t
+      }else if(o.kind==='air')body.rotation.set(.06,.24*Math.sin(t),.1*Math.cos(.8*t))
       if(o.kind==='pearl'){
+        spinner.visible=!g.immersive
         spinner.rotation.z=t*.76
-        light.scale.setScalar(4.1+Math.sin(t*3.2)*.5)
+        light.scale.setScalar(g.immersive?1.24:4.1+Math.sin(t*3.2)*.5)
       }
     }
     for(const kind in pool)pool[kind].forEach((o,i)=>o.group.visible=i<used[kind])
@@ -153,28 +130,46 @@ export function particles(scene){
     positions.push(rand()*25-12.5,rand()*16-6,-rand()*32)
     sizes.push(rand()**4*.027+.007)
   }
+  // Negative radii identify sediment, with an independent distribution.
+  const sand=random(9211)
+  for(let i=0;i<460;i++){
+    positions.push(6*sand()-3,sand(),-sand()*8)
+    sizes.push(-(.007+sand()**2*.024))
+  }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geo.setAttribute('size',new T.Float32BufferAttribute(sizes,1))
-  const uniforms={t:{value:0},z:{value:0},scale:{value:700}}
+  const uniforms={t:{value:0},z:{value:0},scale:{value:700},stroke:{value:0},surge:{value:0}}
   const mat=new T.ShaderMaterial({
     uniforms,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
-    vertexShader:`uniform float t,z,scale;
-      attribute float size;varying float opacity;
+    vertexShader:`uniform float t,z,scale,stroke,surge;
+      attribute float size;varying float opacity,dust;
       void main(){
         vec3 p=position;
         p.y=mod(p.y+6.+t*size*11.,16.)-6.;
         p.x+=.22*sin(t+p.y);
         p.z=-mod(-p.z-z,32.);
+        dust=step(size,0.);
+        if(dust>.5){
+          float lift=fract(position.y+t*.58);
+          float swell=sin(lift*3.14159);
+          p.z=mod(position.z+z,8.)-8.;
+          p.x=cameraPosition.x+position.x+.31*swell*sin(5.*p.z+t*2.);
+          p.y=-4.13+surge*swell*(1.73+position.y);
+        }
         vec4 v=modelViewMatrix*vec4(p,1.);
+        float nearby=1.-smoothstep(.28,2.13,length(v.xyz));
+        v.x+=nearby*.16*sin(stroke+v.y*3.);
+        v.y+=nearby*.13*cos(stroke+v.x*5.);
         opacity=smoothstep(.2,1.4,-v.z)*(1.-smoothstep(9.,26.,-v.z));
+        if(dust>.5)opacity*=surge*.58*smoothstep(-4.1,-3.58,p.y)*(1.-smoothstep(4.,7.,-v.z));
         gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp(size*scale/-v.z,1.,14.);
+        gl_PointSize=clamp(abs(size)*scale/max(.1,-v.z),1.,14.);
       }`,
-    fragmentShader:`varying float opacity;
+    fragmentShader:`varying float opacity,dust;
       void main(){
         float d=length(gl_PointCoord-.5);
-        gl_FragColor=vec4(.66,.94,1.,opacity*.68*(1.-smoothstep(.12,.5,d)));
+        gl_FragColor=vec4(mix(vec3(.66,.94,1.),vec3(.87,.71,.49),dust),opacity*.68*(1.-smoothstep(.12,.5,d)));
       }`
   })
   const cloud=new T.Points(geo,mat)
@@ -185,7 +180,10 @@ export function particles(scene){
     const r=.02+rand()**2*.12
     seeds.push((i%2?1:-1)*(2.45+rand()*2.7),rand()*12,-rand()*17,r)
   }
-  function update(t,distance,h){
+  function update(t,distance,h,g){
+    uniforms.stroke.value=g.stroke
+    const low=T.MathUtils.smoothstep(-g.y,.97,2.35)
+    uniforms.surge.value=g.chest?0:low*Math.min(.98,.15*g.speed+.008*Math.hypot(g.vx,g.vy))
     uniforms.t.value=t;uniforms.z.value=distance;uniforms.scale.value=h
   }
   return {seeds,update}

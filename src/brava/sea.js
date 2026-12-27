@@ -128,6 +128,11 @@ vec3 surface(int i,int k,out vec2 st,out float curl){
     +(.011+.012*min(1.,abs(z)*.25))*sin(travel*3.28-v*4.6+time*2.12)
     +.009*sin(5.6*travel+v*6.21-time*3.3)+sheet*.038*sin(travel*3.45+v*3.8+time));
  x+=rough*detail*max(t,0.)*(.014+.012*sheet)*sin(travel*1.52+time*1.9+v);
+ // Crossing swell breaks up the parallel ribs. Keep the measured hand
+ // contact strip and the free edge pinned to the sampled profile.
+ float packet=smoothstep(.0,.56,t)*(1.-sheet)*detail*rough;
+ float crossPhase=travel*.81-v*.73-time*1.38+4.3*lift;
+ x+=packet*.031*sin(crossPhase)*sin(travel*2.31+v*.46-time*2.04);
  // An independent, longer crossing swell survives the short-wave LOD.
  float ocean=smoothstep(2.,10.,-x-z*.68)*(1.-smoothstep(-.18,.04,t));
  float longBand=1.-smoothstep(.91,2.75,.076+.001362*spacing*spacing);
@@ -270,6 +275,10 @@ void main(){
  vec3 a=texture2D(field,st*.64).rgb-.5;
  vec3 b=texture2D(field,st*vec2(2.32,.91)+a.rg*.083+vec2(.031,-.046)*time).rgb-.5;
  vec2 warp=(a.xy*.6+b.yz*.4);
+ // Long eddies carry the foam and fine ripples together across the wall.
+ vec2 eddyUV=vec2(.12*film.x-.038*time+.047*film.y,.096*(film.y-flow));
+ vec2 meander=textureLod(field,eddyUV,3.5).gb-.5;
+ film+=rise*(1.-falling)*(1.-smoothstep(9.,28.,dist))*meander*vec2(.46,.61);
  vec2 vein=texture2D(field,vec2(.232*film.x-.064*time,.111*(film.y-flow))+.023*warp).rg-.5;
  vec2 ribbon=vec2(film.x*.50+.12*warp.x+.04*time,(film.y-flow)*.19+.12*warp.y)+.19*rise*vein;
  vec3 fine=texture2D(field,ribbon*vec2(1.75,1.03)).rgb-.5;
@@ -318,6 +327,15 @@ void main(){
  vec2 skin=texture2D(windField,skinUV).zw-.5;
  N=normalize(mix(N,shear,.39*clearFace)+curtain*(.13*jets+.16*noise)+
            (tangent*skin.x+vec3(.0,.0,skin.y))*(.056+.115*rise+.046*outside));
+ // The fingertips split the water. The trailing wave remains on the
+ // surface when the hand lifts, following its recorded contact points.
+ float age=wp.z-trace.z;
+ float elevation=wp.y-brush.y+noise.x*(.039+.057*max(.0,age));
+ float finger=brush.z*smoothstep(-.04,.041,age)*(1.-smoothstep(.16,.48,abs(wp.x-brush.x)));
+ float spread=.032+.078*max(0.,age);
+ float off=abs(elevation);
+ float fork=1.-smoothstep(.0,.66*spread,abs(off-.94*spread));
+ N=normalize(N+vec3(0.,.22*sign(elevation),-.042)*finger*fork);
  vec3 reflected=reflect(-eye,N);
  vec3 sunDir=normalize(vec3(-.28,.022,-1.));
  float sun=sat(dot(reflected,sunDir));
@@ -329,7 +347,11 @@ void main(){
  float nh=sat(dot(N,normalize(sunDir+eye)));
  float alpha=roughness*roughness;
  float specular=alpha/(1.-nh*nh*(1.-alpha));
- float spec=specular*specular*(3.68-1.71*filterWidth)+pow(sun,1410.)*1.07+pow(sun,175.)*.4+pow(sun,19.)*.062;
+ // Keep sharp glints but fragment the broad reflection as the small
+ // slopes turn away from the sun. Average distant facets to avoid shimmer.
+ float facets=smoothstep(-.34,.27,.71*ridges.x+.39*crossing.y+.58*capillary.y);
+ float glitter=mix(.38+.69*facets,.74,filterWidth)*(1.-.43*squeeze);
+ float spec=(specular*specular*(3.68-1.71*filterWidth)+pow(sun,1410.)*1.07+pow(sun,175.)*.24+pow(sun,19.)*.039)*glitter;
  vec3 env=skyline(reflected);
  // Integrate the flash over the reflection footprint. Narrow channels
  // should break up into small glints without aliasing on distant ripples.
@@ -434,8 +456,11 @@ void main(){
  float above=smoothstep(.06,1.44,wp.y);
  float window=thin*above*(.23+.75*hanging)*(.68+.62*strand-.27*jets.x);
  vec3 through=skyline(mix(-eye,exitRay,valid));
- float density=max(.03,(.81-.49*thin+.32*jets.y+.12*noise.g)/max(.19,dot(N,eye)));
- vec3 pane=through*exp(-vec3(1.15,.44,.29)*density)+vec3(.005,.14,.152)*density;
+ // Use the angle inside the sheet. Scattering saturates as the
+ // transmitted fraction approaches zero in a dense roll.
+ float density=max(.03,(.98-.57*thin+.32*jets.y+.28*meander.x+.12*noise.g)/max(.6,-dot(N,wetRay)));
+ vec3 transmission=exp(-vec3(1.15,.44,.29)*density);
+ vec3 pane=mix(vec3(.008,.34,.48)*(.63+.52*sunlight),through,transmission);
  water=mix(water,pane,sat(window*(1.-.59*fres)*valid));
  // Light converges on the inside wall along the path refracted through the rim.
  vec2 source=vec2(film.x*.21+.017*time-.14*film.y,(film.y-flow)*.087);
@@ -459,13 +484,30 @@ void main(){
  float laceBand=smoothstep(.54,.81,lather+.24*noise.g);
  float fiber=texture2D(foam,ribbon*vec2(2.08,1.69)+warp*.072).r;
  float bubble=texture2D(foam,d*1.17+vec2(.013*time,.018*time)+rill.xy*.041).r;
+ // Bolsas de aire entre la cara de la ola y la cortina. El frente
+ // proyectado sobre la capa interior se aparta del externo con el ángulo.
+ vec2 refractionShift=.058*reflected.xy*(.34+.66*fres);
+ float innerVein=texture2D(foam,ribbon*vec2(.72,1.32)+a.rg*.043+refractionShift).r;
+ float depthBand=rise*(1.-smoothstep(5.,17.,dist))*(.54+.46*aeration);
+ float trappedAir=smoothstep(.36,.86,innerVein+.41*fiber)*depthBand;
+ water*=1.-.14*trappedAir;
+ water+=vec3(.021,.205,.231)*trappedAir*(.39+scatter+.53*flash);
  float pattern=smoothstep(.39,.77,.43*fiber+.46*lace2+.23*lace+.18*noise.y);
  float froth=(.09+.26*rise)*laceBand+.051*lace2+(.19+.28*rise)*pattern;
+ // Patches of entrained air pass the rider at the speed of the board,
+ // with slower upward drift on the face. u.x is a reef coordinate in metres.
+ float patchFlow=u.x-.39*time+.55*film.y+.38*warp.x;
+ float packet=smoothstep(.21,.91,sin(.74*patchFlow+.96*sin(.28*patchFlow)));
+ float washBand=arch*(1.-thin)*packet*(1.-smoothstep(3.,10.,dist));
+ froth+=washBand*(.39*laceBand+.31*pattern+.21*fiber);
+ water*=1.+washBand*(.29*shaft-.19);
  froth+=.27*smoothstep(.49,.86,bubble+.32*rill.z)*smoothstep(.28,.74,a.y+.43);
  water+=vec3(.11,.23,.20)*max(.0,noise.g)*rise;
  water+=vec3(.32,.68,.64)*pow(sat(.58+noise.x*.89+fine.g*.32),6.)*rise*.36;
  // Narrow, broken reflections from the bright opening on the moving wall.
  float arcLight=pow(sat(dot(reflected,normalize(vec3(-.28,.38,-1.)))),36.);
+ float polar=pow(sat(arcLight+flash*.23),3.)*depthBand;
+ water+=vec3(.47,.53,.49)*polar*(.27+innerVein);
  water+=vec3(.58,.78,.75)*arcLight*rise*(.18+fres)*(.4+fiber);
  froth+=smoothstep(.29,.97,rim+.50*lather-.08+.34*a.x)*(.37+.27*fiber+.40*aeration);
  // Lenguas finas de espuma en la cresta, sin dientes de recorte en la lejanía.
@@ -524,6 +566,10 @@ void main(){
    float width=.049+.074*load+.104*board.w+.19*abs(noise.b)+.063*max(.0,local.z);
    float railFoam=1.-smoothstep(.01,width,abs(edge+noise.g*.093));
    railFoam*=smoothstep(-1.,-.26,local.z)*(1.-smoothstep(.89,1.28,local.z));
+   // The loaded rail leaves a broken crest just beyond the wetted edge.
+   float washOut=wet*load*railFoam*smoothstep(.0,.093,edge);
+   water*=1.-.13*wet*load*railFoam;
+   froth+=washOut*(.21+.53*ridge+.41*lace);
    froth+=wet*railFoam*(.15+1.12*bubble+.48*load+.45*board.w);
    froth+=wet*smoothstep(.49,.94,local.z)*(1.-smoothstep(1.,1.22,local.z))*(1.-smoothstep(.03,.17,abs(edge)))*(.4+.76*bubble+.8*board.w);
    shadow=(1.-smoothstep(-.08,.21,edge))*(1.-smoothstep(.92,1.16,abs(local.z)));
@@ -537,13 +583,10 @@ void main(){
  froth+=aerated*(.41+.94*striae+.62*bubble+.26*ridge);
  froth+=churn*(.16+.26*noise.g+.54*pattern)+.18*churn*ridge;
  water+=vec3(.046,.19,.18)*churn*(1.-aerated);
- float age=wp.z-trace.z;
- float off=abs(wp.y-brush.y+noise.x*(.039+.057*max(.0,age)));
- float finger=brush.z*smoothstep(-.04,.041,age)*(1.-smoothstep(.16,.48,abs(wp.x-brush.x)));
- float spread=.032+.078*max(0.,age);
  float line=1.-smoothstep(.0,spread,off);
- float fork=1.-smoothstep(.0,.66*spread,abs(off-.94*spread));
  froth+=finger*(line+.47*fork)*(.49+1.13*lace+.42*bubble);
+ float sprayTip=length((wp-trace.xyz)*vec3(1.,1.,.68));
+ froth+=trace.w*(1.-smoothstep(.018,.098,sprayTip))*(.73+.72*lace);
  // Lower-cost tangent-plane approximation in Eco.
  if(!traceWater&&abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
    vec4 p=reflectionMatrix*vec4(wp,1.);
@@ -614,7 +657,13 @@ void main(){
    water=mix(water,vec3(.092,.56,.514),.29*shoal)*(1.-shadow);
    froth+=wash*(.32+.59*fracture);
  }
- water=mix(water,white,sat(froth));
+ // Fine bubbles sit between larger drifting pockets. Thick islands
+ // shade their submerged edges without cutting straight across the wake.
+ float pocket=smoothstep(.18,.71,.52*lace2+.48*fiber+.36*meander.y+.19*bubble);
+ float broken=sat(.37*rise+.31*curtain+.53*churn+.25*impact)*(1.-filterWidth);
+ float cells=1.-exp(-max(.0,froth)*(.76+1.58*pocket+.62*bubble));
+ white*=1.+broken*(.22*pocket-.14);
+ water=mix(water,white,mix(sat(froth),cells,broken));
  // One shadow depth pass serves the board, the rider and the aerated water.
  if(abs(wp.z)<5.4&&abs(delta)<3.4){
    float occlusion=shade(wp)*(.38-.19*arch);

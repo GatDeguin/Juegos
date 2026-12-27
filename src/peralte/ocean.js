@@ -145,7 +145,8 @@ export function ocean(scene,time,type){
         foam+=1.-smoothstep(.18,2.74,shore+1.4*b.x+.76*sin(u.y*.68+elapsed));
         float streak=sin(1.7*u.y+.14*u.x+elapsed*1.2+16.*c.y);
         float riffle=(.045*streak+.25*c.x)*(1.-smoothstep(310.,930.,dist));
-        vec3 water=mix(seaColor,env,fresnel*.46)+shine*.69;
+        // Compress only the hottest sun glints. Keep the wave and foam contrast.
+        vec3 water=mix(seaColor,env,fresnel*.40)+shine*.61/(1.+.19*shine);
         water*=1.+riffle;
         water=mix(water,vec3(1.13,1.18,1.07),clamp(foam*.75,0.,.92));
         float mist=smoothstep(650.,4300.,dist);

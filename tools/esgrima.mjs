@@ -1,10 +1,39 @@
 import {foilControls} from '../src/esgrima-control.mjs'
+import {sala} from '../src/sala.mjs'
+import {traje} from '../src/esgrima-traje.mjs'
+import {academia} from '../src/esgrima-academia.mjs'
+import {ambiente} from '../src/esgrima-ambiente.mjs'
+import {tocado} from '../src/esgrima-tocado.mjs'
+import {revision} from '../src/esgrima-revision.mjs'
 
 // Anclajes únicos de la exportación original. El juego y sus pruebas
 // comparten el controlador, las articulaciones y la misma punta física.
 export function integrateFoil(source,patch){
   let html=source
   const change=(a,b)=>{html=patch(html,a,b)}
+  change('as=td(ui,tn,Ot,n),Qu(),',`as=td(ui,tn,Ot,n),as.ambiente=(${ambiente.toString()})(Ki,tn,aE),Qu(),`)
+  change('ui.compile(tn,Ot),ga("Listo",1)',`
+    const saved=ui.getRenderTarget();ui.setRenderTarget(as.composer.readBuffer)
+    try{await ui.compileAsync(tn,Ot)}finally{ui.setRenderTarget(saved)}
+    ga("Listo",1)`)
+  change('aE=Y7(tn,n)',`aE=Y7(tn,n),(${academia.toString()})(Ki,tn,Yu,aE,n)`)
+  change('focus:3,aperture:.0012,maxblur:.0045','focus:3,aperture:.00069,maxblur:.0022')
+  // Hacer el cambio de lienzo antes de dibujar. Si se hace al final se
+  // presenta un cuadro negro. La estabilidad a 60 Hz permite recuperar escala.
+  change('var Hr=1;function Qu()','var Hr=1,resizeFoil=false,stableFoil=0;function Qu()')
+  change('p3>20&&Hr>.55?Hr-=.05:p3<14&&Hr<1&&(Hr+=.05),t!==Hr&&Qu()',`
+   if(p3>21.8&&Hr>.56){Hr=Math.max(.55,Hr-.05);stableFoil=0}
+   else if(p3<17.35&&Hr<1){if(++stableFoil>=3){Hr=Math.min(1,Hr+.05);stableFoil=0}}
+   else stableFoil=0;
+   resizeFoil=t!==Hr`)
+  change('function bm(n){if(_E(n)', 'function bm(n){if(resizeFoil){Qu();resizeFoil=false}if(_E(n)')
+  change('as.composer.render(n)}function _a()',`
+    as.ambiente(n)
+    const shadow=ui.shadowMap,prior=shadow.autoUpdate;
+    shadow.autoUpdate=false;shadow.needsUpdate=true;
+    try{as.composer.render(n)}finally{shadow.autoUpdate=prior}
+  }function _a()`)
+  change('ue=new L1(tn,{facing:1}),nn=',`ue=new L1(tn,{facing:1}),(${sala.toString()})(Ki,tn,ue,He),(${traje.toString()})(Ki,ue,He),nn=`)
   change('let z=new pt,e0=new b0(new Ss(.05,.17,8,16),r.shoe);e0.rotation.x=Math.PI/2,e0.scale.set(.95,1,.7),e0.position.set(0,.04,-.06),e0.castShadow=!0;let H=new b0(new an(.095,.018,.27),r.sole);H.position.set(0,.009,-.06),H.castShadow=!0,H.receiveShadow=!0,z.add(e0,H),this.g.add(z),this.m["foot"+G]=z',`let z=new pt;{
  // Cortes transversales desde la puntera hasta el contrafuerte.
  const widths=[.001,.027,.047,.053,.051,.045,.041,.043,.04,.021,.001],
@@ -113,7 +142,43 @@ class l2 extends foil.Pose {
   // Reflejar al tirador zurdo en el mundo, sin invertir su pantalla ni
   // la posición del rival. Reiniciar las partículas entre tocados.
   change('function _a(){q.score=', 'function _a(){Ri.reset();q.score=')
+  change('Ai=new D1(tn,i),h2=cE()',`Ai=new D1(tn,i),q.tocado=(${tocado.toString()})(Ki,tn,He,ue,nn,q,Ot),h2=cE()`)
+  change('h2=cE(),Zu=lE()',`h2=cE(),q.revision=(${revision.toString()})(q,He,ue,nn,Ai,()=>Ri),Zu=lE()`)
+  change('requestAnimationFrame(v3);let e=', 'requestAnimationFrame(v3);if(q.revision.paused){Ku=n;return}let e=')
+  change('Ri.reset();q.score=', 'Ri.reset();q.revision.reset();q.score=')
+  change('function ya(n){q.state=n', 'function ya(n){if(n==="menu")q.revision.reset();if(n==="over")document.body.classList.remove("tomaLimpia");q.state=n')
+  change('q.lockout&&q.t-q.lockout>.3&&mE()', 'q.revision.capture(),q.lockout&&q.t-q.lockout>.3&&mE()')
+  change('q.lastPoint=i,q.parried=null', 'q.revision.decision(s),q.lastPoint=i,q.parried=null')
+  change('p.speed>2.4&&Zu.emit(p.point,3+(p.speed*2|0),.6)', 'p.speed>3.6&&Zu.emit(p.point,2,.21)')
+  change('ue.update(n,Yu.reels[2].position);let u=5', 'ue.update(n,Yu.reels[2].position);He.ajustarTela();ue.ajustarTela();let u=5')
+  // La velocidad de los dos apoyos determina el balance. Las posiciones
+  // de los pies, la hoja y el blanco se siguen resolviendo en la misma IK.
+  change('i.pelvis.set(p.x+.02,x,p.z+.03*a)',`
+    const support=((d.front.lift||0)-(d.back.lift||0))/.06
+    const transfer=(d.front.lift||0)+(d.back.lift||0)
+    i.pelvis.set(p.x+.02-.013*support,x+.15*transfer,p.z+.03*a+.019*support)`)
+  change('d.front.lift>.005&&(J.footR.rotation.x=-d.front.lift*4)',`
+    J.footR.rotation.x=d.front.lift*(r>.01?1.9:2.6*Math.cos(d.front.t*Math.PI)),
+    J.footL.rotation.x=-d.back.lift*1.8`)
+  change('let k=Math.min(1,r*1.6),G=',`
+    this.freeArm=(this.freeArm||0)+(Math.min(1,r*1.6)-(this.freeArm||0))*(1-Math.exp(-e*(r>.3?25:13)));
+    let k=this.freeArm,G=`)
+  change('n.crouch=.21+Math.abs(e.vz)*.015',`
+    n.crouch=.21+Math.abs(e.vz)*.015+(n===ue&&q.ai.mode==="attack"?.018*Math.sin(Math.PI*Math.min(1,q.ai.t/.16)):0)`)
+  change('i.hand.copy(_),i.ext=g', 'i.hand.lerp(_,1-Math.exp(-n*(e.mode==="retreat"?17:46))),i.ext=g')
+  change('wi.pos.lerp(t,1-Math.exp(-n*30))','wi.pos.lerp(t,1-Math.exp(-n*24))')
+  change('q.hits.push({who:P,valid:', 'P==="pl"&&q.tocado.marca(b),q.hits.push({who:P,valid:')
+  change('He.headLook.copy(ue.world?',`
+    q.tocado.pose(Gr?.c?.camera?1.14:2,q.score[0]>=De.target||q.score[1]>=De.target)
+    He.headLook.copy(ue.world?`)
+  change('y=.95-r*.2,_=.06+r*.22','y=.95-r*.2,_=.06+r*.22-.117*(this.reaccion||0)')
+  change('nn.updateVisual(),Ai.updateVisual()', 'q.tocado.dibuja(),nn.updateVisual(),Ai.updateVisual()')
+  // Flexión visual de la hoja sin mover los extremos ni la punta física.
+  change('.addScaledVector(l,.5*u-.5*h),t}updateTube(e)',
+    '.addScaledVector(l,.5*u-.5*h),t.y-=(this.flexion||0)*Math.sin(Math.PI*e)**2,t}updateTube(e)')
   change('function ju(n){He.root.set(0,0,2)',`function ju(n){
+    q.tocado.reset()
+    q.revision.clear()
     He.g.scale.x=De.lefty?-1:1
     nn.init=Ai.init=q.pl.init=false
     q.pTipPrev=null
@@ -175,6 +240,7 @@ class l2 extends foil.Pose {
     this.button.add(new b0(new We(.0039,.0039,.004,12),new Ee({color:0xf1e7b4,roughness:.46})))
     e.add(this.mesh,this.tape,this.button)`)
   change('function EE(){se("menu")',`function EE(){
+    window.__pasoGuardia=()=>{_3(1/120);vE(1/120)}
     window.__stepFoil=(source,count=1)=>{
       Gr=source
       q.state="fight"
@@ -185,6 +251,32 @@ class l2 extends foil.Pose {
   section('<b>Con webcam</b>', '<li>Solo el peto metálico', `<b>Con webcam</b> — Parate a 2–3 m de frente y con la mano vacía. Mové el brazo para ubicar la guarda, incliná la muñeca para apuntar y girá el puño para rotar la hoja. Acercate o alejate para moverte. Extendé rápido el brazo hacia el peto para hacer un fondo y recogelo para volver a guardia. Si estás lejos, sostené la extensión para acortar distancia.
       <ul><li><b>Mouse</b> — Mové para apuntar y mantené el clic para extender el brazo. Clic derecho o <kbd>Espacio</kbd> para el fondo. <kbd>W</kbd>/<kbd>S</kbd> o flechas para desplazarte.</li>
       <li><kbd>Shift</kbd> + mouse mueve solo la guarda. La rueda o <kbd>Q</kbd>/<kbd>E</kbd> giran la hoja. <kbd>Shift</kbd> + rueda ajusta la extensión. <kbd>R</kbd> centra la guardia.</li>
+      <li><kbd>P</kbd> pausa o reanuda. <kbd>J</kbd> revisa la última frase de costado. <kbd>H</kbd> oculta o muestra los avisos y el marcador.</li>
       `)
+  change('</style>\n<div id="hud">',`
+#hud.on{top:max(12px,2.6vh,env(safe-area-inset-top))}
+#hud .sb{background:#0b1928f2;border-radius:4px;border:1px solid #c9a9757a;box-shadow:0 5px 18px #050c1670;grid-template-columns:minmax(78px,1fr) clamp(43px,4vw,66px) auto clamp(43px,4vw,66px) minmax(78px,1fr);text-align:center}
+#hud .sb div{font:700 clamp(14px,1.35vw,22px)/1.14 system-ui,sans-serif;letter-spacing:.035em;padding:.63em 1.15em}
+#hud .sb div:first-child,#hud .sb div:last-child{font-size:clamp(12px,1vw,17px);text-transform:uppercase;letter-spacing:.105em}
+#hud .sb .n{font:800 clamp(22px,2.2vw,34px)/1.12 system-ui,sans-serif;padding:.29em 0;letter-spacing:0}
+#hud .sb .p0{color:#c2ffe3;background:#126344;box-shadow:inset 0 -4px #42ec97}
+#hud .sb .p1{color:#ffdedb;background:#882b32;box-shadow:inset 0 -4px #ff574c}
+#hud #clock{color:#f7d896;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+#hud:not(.on)~#frase,.enPausa #parar,.enPausa #msg,.tomaLimpia #hud,.tomaLimpia #msg,.tomaLimpia #parar,.tomaLimpia #pip,#frase [hidden]{display:none!important}
+#frase{font:500 clamp(13px,1.5vw,17px)/1.4 system-ui;color:#f3f5fa;text-align:center}
+#frase button{font:600 14px system-ui;background:#15283cea;color:inherit;border:1px solid #c9a975a8;border-radius:5px;padding:9px 15px;cursor:pointer}
+#frase button:hover,#frase button:focus-visible{background:#27435d}
+#frase #parar{position:fixed;right:12px;bottom:12px;z-index:12;padding:7px 10px}
+#frase section{position:fixed;z-index:15;left:50%;top:50%;translate:-50% -50%;background:#0c1829f7;border:1px solid #998563;border-radius:10px;padding:16px;width:min(90vw,760px);max-height:88vh;overflow:auto;box-sizing:border-box}
+#frase h2{font:650 18px system-ui;color:#f3d598;margin:0 0 12px}
+#frase canvas{position:static;width:100%;height:auto;max-height:44vh;object-fit:contain}
+#frase input{display:block;width:100%;margin:10px auto;accent-color:#ddbc84;cursor:pointer}
+#frase #acciones{margin-top:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
+#frase #datos{color:#bdd1df}
+#frase #seguir{color:#142234;background:#f0d298}
+.enPausa #c{pointer-events:none}
+@media(max-width:480px){#hud .sb{grid-template-columns:65px 35px auto 35px 65px}#hud .sb div{padding:.5em}}
+</style>
+<div id="hud">`)
   return html
 }

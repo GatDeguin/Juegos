@@ -42,7 +42,8 @@
  <p id="guidance"></p><button id="cancelCam">← Cambiar control</button></div>
 </section>
 <section id="hud" class="page" hidden>
- <div id="progress"><div></div></div><div id="timing"></div>
+ <div id="progress"><div></div></div>
+ <div id="timing"><span id="routeNow"></span><span id="clock"></span><div id="sectionNow"></div></div>
  <div id="actions"><button id="angle" class="tool">POV</button><button id="pause" class="tool" aria-label="Pausa">Ⅱ</button></div>
  <div id="speed"><span></span> <em>km/h</em></div>
  <div id="cue"></div><div id="hint"></div><div id="points"></div>
@@ -59,6 +60,7 @@
 </section>
 <section id="settings" hidden class="page panel shade"><div class="inner"><h1>Ajustes<i>//</i></h1>
  <button id="quality"></button><button id="stable"></button><button id="assist"></button>
+ <button id="lineHelp"></button><button id="clean"></button>
  <label>Sensibilidad <input id="sens" type="range" min="50" max="175" step="5"></label>
  <button id="done" class="red">Listo →</button></div>
 </section>

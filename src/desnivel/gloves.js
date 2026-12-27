@@ -77,6 +77,11 @@ export function fabric(paint){
     c.fillStyle='#ee4821';c.fillRect(0,390,w,6)
     c.fillStyle='#dbd6c2';c.textAlign='center';c.font='italic 900 45px Race,Impact'
     c.fillText('D  /  17',512,448,126)
+    for(let i=0;i<430;i++){
+      const x=512+146*Math.sin(37.1*i),y=78+64*Math.cos(12.27*i)
+      c.fillStyle=i%3?'#72513e80':'#c3ae8766'
+      c.fillRect(x,y,1+i%6,1+i%3)
+    }
   })
   tex.anisotropy=8
   return new T.MeshStandardMaterial({map:tex,roughness:.78,bumpMap:tex,bumpScale:.00046,envMapIntensity:.48})

@@ -65,6 +65,13 @@ void main(){
   vec3 milk=mix(vec3(.119,.123,.172),vec3(.526,.534,.538),.5+.5*n.y);
   milk+=vec3(1.07,.94,.8)*wrap*daylight*(.67+.32*shift+.72*caustic);
   milk+=bounce*.28;
+  // Dos capas de aragonito. La capa interna mantiene un reflejo de
+  // color al apartarse el brillo blanco de la superficie.
+  float innerPhase=phase*1.67+.43*sin(114.*terrace)+3.2*fine.b;
+  vec3 prism=.5+.5*cos(innerPhase*vec3(1.,1.17,1.32)+vec3(.49,2.35,4.1));
+  float veil=(.32+.68*rim)*visible*(.39+.61*direct);
+  milk*=1.+(prism-.5)*veil*.59;
+  milk+=vec3(.035,.087,.126)*veil*pow(max(0.,r.y),4.);
   milk+=vec3(.203,.174,.148)*pow(nv,3.45);
   milk*=1.+orient*vec3(.159,.12,.161)+.141*nacre+.009*ridge;
   milk*=1.-.423*pow(1.-max(.0,nl),2.)*(1.-nv*nv);

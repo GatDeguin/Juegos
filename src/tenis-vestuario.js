@@ -8,6 +8,7 @@ const skin={Porcelana:0xffffff,Clara:0xf6e6da,Dorada:0xeed2bd,Bronce:0xdcb79c,Co
 const hair={Negro:0x211c1c,Castaño:0x53311e,Cobrizo:0x9c4424,Rubio:0xe2b16b,Plata:0xb5b6b3}
 const fields=[
   ['sex','Modelo',{Masculino:'m',Femenino:'f'}],
+  ['face','Rostro',{'01':0,'02':1,'03':2,'04':3}],
   ['style','Pelo',{Corto:'short',Rodete:'bun',Cola:'tail'}],
   ['hand','Mano',{Diestra:'right',Zurda:'left'}],
   ['pattern','Diseño',{Liso:0,Franja:1,Degradado:2}],
@@ -15,7 +16,7 @@ const fields=[
   ['color','Remera',colors],['bottom','Prenda inferior',colors],
   ['trim','Gorra y detalles',colors],['frame','Raqueta',colors]
 ]
-const defaults=i=>({name:'',sex:i?'f':'m',hand:'right',style:i?'tail':'short',pattern:i?2:1,
+const defaults=i=>({name:'',face:i?1:0,sex:i?'f':'m',hand:'right',style:i?'tail':'short',pattern:i?2:1,
   color:i?colors.Cielo:colors.Coral,bottom:i?colors.Marfil:colors.Tinta,skin:i?skin.Dorada:skin.Clara,
   hair:i?hair.Castaño:hair.Negro,trim:i?colors.Tinta:colors.Marfil,frame:i?colors.Cielo:colors.Coral})
 const clean=v=>typeof v==='string'?v.replace(/[^\p{L}\p{M}\p{N} .’-]/gu,'').trim().slice(0,12):''
@@ -42,9 +43,9 @@ export function makeLocker({T,renderer,scene,make,dispose,pose,state,reduced,com
   ctx.fillStyle=sky;ctx.fillRect(0,0,512,768)
   stage.background=new T.CanvasTexture(backdrop);stage.background.colorSpace=T.SRGBColorSpace
   const keyLight=new T.DirectionalLight(0xfff1df,2.8),rim=new T.DirectionalLight(0x9adfff,4.4)
-  keyLight.position.set(3,4,4);rim.position.set(-2,3,-3)
+  keyLight.position.set(3.5,3,3.2);rim.position.set(-3,2,-3.2)
   stage.add(root,keyLight,rim,new T.HemisphereLight(0xfffaff,0x97bedc,.52))
-  let draft,player,index=0,angle=0,zoom=false,down=null
+  let draft,player,index=0,angle=0,zoom=0,down=null
   const values=new Map()
   function refresh(){
     const p=draft[index]
@@ -110,7 +111,7 @@ export function makeLocker({T,renderer,scene,make,dispose,pose,state,reduced,com
     if(apply)commit()
   }
   $('avatarBtn').onclick=()=>{
-    draft=profiles.map(p=>({...p}));angle=.31;index=0;zoom=false
+    draft=profiles.map(p=>({...p}));angle=.31;index=0;zoom=0
     $('modelZoom').textContent='Acercar'
     $('menu').inert=true;$('menu').classList.add('hide');modal.classList.remove('hide')
     refresh();$('modelSlot').querySelector('button').focus();click()
@@ -119,7 +120,7 @@ export function makeLocker({T,renderer,scene,make,dispose,pose,state,reduced,com
   $('kitReset').onclick=()=>{draft[index]=defaults(index);refresh()}
   $('kitCancel').onclick=()=>close(false)
   $('kitSave').onclick=()=>close(true)
-  $('modelZoom').onclick=e=>{zoom=!zoom;e.currentTarget.textContent=zoom?'Cuerpo entero':'Acercar'}
+  $('modelZoom').onclick=e=>{zoom=(zoom+1)%3;e.currentTarget.textContent=['Acercar','Ver rostro','Cuerpo entero'][zoom]}
   $('modelLeft').onclick=()=>angle-=Math.PI/4
   $('modelRight').onclick=()=>angle+=Math.PI/4
   slot.onpointerdown=e=>{slot.setPointerCapture(e.pointerId);down=e.clientX}
@@ -147,11 +148,11 @@ export function makeLocker({T,renderer,scene,make,dispose,pose,state,reduced,com
       pose(p,dt);root.rotation.y=angle
       stage.environment=scene.environment
       cam.aspect=r.width/r.height
-      const y=size*(zoom?.754:.492),span=zoom?.98:size*1.24
-      cam.position.set(0,y+.12,Math.max(span, (zoom?.83:1.65)/cam.aspect)*2.01)
+      const y=zoom===2?(f?1.464:1.6):size*(zoom?.754:.492),span=zoom===2?.496:zoom?.98:size*1.24
+      cam.position.set(0,y+(zoom===2?.024:.12),Math.max(span, (zoom===2?.444:zoom?.83:1.65)/cam.aspect)*2.01)
       cam.lookAt(0,y,0);cam.updateProjectionMatrix()
       const prev=renderer.toneMappingExposure
-      renderer.toneMappingExposure=.72
+      renderer.toneMappingExposure=.64
       renderer.setRenderTarget(null);renderer.setScissorTest(false)
       renderer.setViewport(0,0,innerWidth,innerHeight);renderer.clear()
       renderer.setViewport(r.left,innerHeight-r.bottom,r.width,r.height)

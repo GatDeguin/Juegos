@@ -5,6 +5,118 @@ import {V,Kit,rbox,cyl,lathe,sweep,surface,rockGeometry,propMaterial,wind,rnd,re
 const {sin,cos,PI,max,min,abs,hypot,atan2,sqrt,floor}=Math
 const H=(x,z)=>st.api.height(x,z),free=(x,z)=>st.api.surface(x,z)==='rough'
 
+// Al pasar a las copas lejanas se conservan las coordenadas del tronco y
+// la semilla del rodal. Las sombras y el juego usan los árboles originales.
+function foliage(mat,proxy,msaa){
+ const base=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+ const type=proxy?(proxy.pine?'conifera':'frondosa'):'hojas'
+ mat.customProgramCacheKey=()=>key+type+msaa
+ mat.alphaToCoverage=msaa
+ mat.onBeforeCompile=(shader,r)=>{
+  base.call(mat,shader,r)
+  shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
+   varying vec3 gpGrove;
+  `).replace('#include <project_vertex>',`
+   vec2 gpOrigin=instanceMatrix[3].xz;
+   float gpStand=.5+.25*sin(dot(gpOrigin,vec2(.041,.076)))+.25*sin(dot(gpOrigin,vec2(.116,-.052)));
+   float gpSeed=fract(dot(gpOrigin,vec2(.163,.377)));
+   gpGrove=vec3(gpStand,gpSeed,0.);
+   ${proxy?`gpGrove.z=dot(instanceMatrix[0].xyz*position.x+instanceMatrix[2].xyz*position.z,
+     vec3(viewMatrix[0].x,viewMatrix[1].x,viewMatrix[2].x))/(max(.01,length(instanceMatrix[0].xyz))*${proxy.half.toFixed(4)});`:''}
+   #include <project_vertex>`)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
+    varying vec3 gpGrove;`).replace('#include <alphatest_fragment>',`
+    // La cobertura por defecto recorta sólo hacia el interior de la hoja.
+    // Centrar la rampa mantiene vivas las ramas cuando cambia el nivel mip.
+    float gpDistance=length(vViewPosition);
+    float gpFar=smoothstep(105.,650.,gpDistance);
+    #ifdef ALPHA_TO_COVERAGE
+     float gpHalf=clamp(.65*fwidth(diffuseColor.a),.085+.09*gpFar,.43);
+     diffuseColor.a=smoothstep(alphaTest-gpHalf,alphaTest+gpHalf,diffuseColor.a);
+     if(diffuseColor.a<.012)discard;
+    #else
+     #include <alphatest_fragment>
+    #endif
+    vec3 gpTint=mix(vec3(.83,1.,1.13),vec3(1.21,1.02,.82),.69*gpGrove.x+.31*gpGrove.y);
+    diffuseColor.rgb*=gpTint*(.84+.26*gpGrove.y);
+   `)
+  if(!proxy)return
+  // Los dos planos cruzados de la copa comparten una envolvente convexa.
+  // La dirección de las hojas queda como microdetalle y pierde peso al alejarse.
+  shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   float gpY=vMapUv.y;
+   float gpX=gpGrove.z*${proxy.pine?'mix(2.6,7.,gpY)':'1.37'};
+   float gpH=(gpY-${proxy.pine?'.51':'.60'})*2.38;
+   float gpCrown=smoothstep(.2,.41,gpY);
+   vec3 gpEnvelope=normalize(vec3(gpX,.48+gpH,max(.18,.85-.46*(gpX*gpX+gpH*gpH))));
+   normal=normalize(mix(normal,gpEnvelope,(.61+.29*gpFar)*gpCrown));
+   diffuseColor.rgb*=mix(.73,1.10,smoothstep(.22,.94,gpY));
+  `)
+ }
+}
+
+function distantTrees(forest,imps){
+ const m=new T.Matrix4(),c=new T.Color()
+ // Sólo fuera de la cancha. Reusar los otros tres atlas del bosque próximo
+ // evita volver a hornear mapas y conserva la cantidad de árboles y de caras.
+ for(const mesh of [...forest.children]){
+  const id=imps.findIndex(p=>p.geo===mesh.geometry),alt=imps[id===4?5:id+2]
+  const other=new T.InstancedMesh(alt.geo,alt.mat,mesh.count)
+  other.receiveShadow=true;other.count=0
+  const count=mesh.count
+  mesh.count=0
+  for(let i=0;i<count;i++){
+   mesh.getMatrixAt(i,m);mesh.getColorAt(i,c)
+   const e=m.elements,x=e[12],z=e[14]
+   const stand=.5+.25*sin(x*.032+z*.016)+.25*cos(z*.039-x*.028)
+   const u=(sin(.512*x+.709*z)+1)*.5
+   const tree=stand+.34*u>.69?other:mesh
+   const tall=id===4,spread=tall?.77+.48*stand:.68+.52*u+.16*stand
+   const height=(.62+.57*stand+.14*u)*(tall?.91:1)
+   for(const j of [0,2,8,10])e[j]*=spread
+   e[5]*=height;e[4]=e[5]*.055*sin(x*.17);e[6]=e[5]*.041*cos(z*.27)
+   c.multiplyScalar(.75+.33*stand+.18*u)
+   tree.setMatrixAt(tree.count,m);tree.setColorAt(tree.count++,c)
+  }
+  mesh.computeBoundingSphere();other.computeBoundingSphere();forest.add(other)
+ }
+}
+
+function foothills(outer){
+ const mat=outer.material,base=mat.onBeforeCompile,key=mat.customProgramCacheKey()
+ mat.customProgramCacheKey=()=>key+'serranias'
+ mat.onBeforeCompile=(shader,r)=>{
+  base.call(mat,shader,r)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   // Manchones de arbustos en las quebradas y roca desnuda en las crestas.
+   // Las coordenadas están fijadas en metros al terreno, incluso en vuelo.
+   vec3 gpLand=texture(uNoise,P/575.).rgb;
+   vec2 gpSpur=P+77.*(gpLand.rg-.5);
+   vec3 gpGully=texture(uNoise,gpSpur/138.).rgb;
+   vec3 gpUp=inverseTransformDirection(normalize(vNormal),viewMatrix);
+   float gpRock=smoothstep(.17,.49,1.-gpUp.y+.3*gpLand.b+.19*(gpGully.r-.5)+.00045*vWPos.y);
+   float gpSlope=.52*gpLand.g+.28*gpGully.b+.20*fn.r;
+   vec3 gpStone=uPal[7]*vec3(.83,.82,.88)*(.39+.69*gpSlope);
+   vec3 gpBrush=mix(uPal[8]*.67,uPal[1]*.98,smoothstep(.34,.73,gpSlope));
+   float gpRange=smoothstep(395.,1040.,length(P));
+   diffuseColor.rgb=mix(diffuseColor.rgb,mix(gpBrush,gpStone,gpRock),.89*gpRange);
+  `).replace('dn += fN.xy * forestM * 1.6;',`
+   dn+=fN.xy*forestM*mix(1.6,.24,gpRange)+(gpGully.rg-.5)*.25*gpRange;`)
+ }
+}
+
+function landscape(scene,api){
+ const trees=api.trees,imps=trees.variantsInfo.imps
+ const leaves=new Set(trees.group.children.map(o=>o.material).filter(m=>m.map===trees.variantsInfo.broadTex||m.map===trees.variantsInfo.pineTex))
+ for(const m of leaves)foliage(m,null,st.quality!=='low')
+ for(const p of imps)foliage(p.mat,p,st.quality!=='low')
+ if(st.course.id!=='sierra')return
+ if(st.quality!=='low')distantTrees(scene.getObjectByName('farForest'),imps)
+ foothills(scene.getObjectByName('terrainOuter'))
+}
+
 // --- Objetos -------------------------------------------------------------
 const WOOD='#7a5a3c',DARK='#33383a',GREEN='#1d4a35'
 function bench(k,x,y,z,a){
@@ -167,6 +279,7 @@ function holeSign(h,i,course){
 export function buildProps({scene,world,Body}){
  const api=st.api,C=st.course,root=new T.Group(),mat=propMaterial({moss:{bosque:1,sierra:.55,costa:.25}[C.id]||0}),high=st.quality!=='low',density=high?1:.45
  root.name='utileria';scene.add(root);reseed({sierra:11,costa:23,bosque:37,desierto:59}[C.id])
+ landscape(scene,api)
  const solid=(x,z,r,h,y=H(x,z))=>api.trees.colliders.push({x,z,trunkR:r,base:y-1,bottom:y+h-.5,top:y+h-.499,cr:1e-3})
  const put=(kit,{x=0,y=0,z=0,a=0,shadow=true,name=''}={})=>{const m=new T.Mesh(kit.isBufferGeometry?kit:kit.geometry(),mat);m.position.set(x,y,z);m.rotation.y=a;m.castShadow=shadow;m.receiveShadow=true;m.name=name;root.add(m);return m}
  const site=(x,z,r)=>{let lo=1e9,hi=-1e9;for(let i=0;i<24;i++){const a=i*.7854,q=r*(1+floor(i/8))/3,y=H(x+sin(a)*q,z+cos(a)*q);lo=min(lo,y);hi=max(hi,y)}return {lo,hi}}

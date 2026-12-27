@@ -41,13 +41,14 @@
     }
     get camera() {
       let e = 1 - Qi(this.rail / this.scene.rail);
-      return { x: this.rules.motion ? e * this.scene.shift : 0, z: this.rules.motion ? e * 5 : 0 };
+      const bend=this.rules.link&&this.rules.motion?.48*Math.sin(Math.PI*e)**2:0
+      return { x: this.rules.motion ? e * this.scene.shift + Math.sign(this.scene.shift)*bend : 0, z: this.rules.motion ? e * 5 : 0 };
     }
     event(e, t = { x: 0.5, y: 0.5 }, n = 0, s = -1) {
       this.events.push({ name: e, p: { ...t }, n, k: s });
     }
     cover(e) {
-      !this.playing || e === (this.phase === "cover") || (this.phase = e ? "cover" : "open", this.covered = 0, this.loaded = this.ammo === al, e && this.event("cover"));
+      !this.playing || e === (this.phase === "cover") || (this.phase = e ? "cover" : "open", this.covered = 0, this.loaded = this.ammo === al, this.event(e ? "cover" : "uncover"));
     }
     skip() {
       this.moving && (this.rail = this.scene.rail);
@@ -77,6 +78,12 @@
           if (t.pos = { x: t.x + (t.axis === 1 ? n : 0), y: t.y + (t.axis === 2 ? n : 0) }, !ol(t.k) || this.rules.training) continue;
           t.attack -= e;
           let s = Math.min(t.interval - 0.35, [2.5, 1.85, 1.55][this.rules.level]);
+          // Polilla abre las alas después de perder media carga. El núcleo
+          // se mantiene en el mismo lugar durante la cuenta atrás.
+          if(t.k===13&&this.rules.link&&t.life<=t.hp/2&&this.rules.motion){
+            const w=Qi((t.hp*.5-t.life+1)/2)
+            t.pos.y+=.046*Math.sin(2.5*t.age)*w*Qi((t.attack-s)/.65)
+          }
           if (t.attack < s && t.warn === 0 && this.event("danger", t.pos, 0, t.k), t.warn = Ct(1 - t.attack / s), t.attack <= 0) {
             if (this.phase === "cover") {
               this.stats.blocked++, this.event("blocked", t.pos)
@@ -144,6 +151,7 @@
           this.event('cascade',next.pos,0,next.k)
         }
       }
+      if(n.k===13&&this.rules.link&&n.life===n.hp/2)this.event("molt",n.pos)
       t.combo++, t.best = Math.max(t.best, t.combo);
       let s = (n.life ? 30 : Kn(n.k) ? 600 : 100) * Math.min(5, 1 + Math.floor(t.combo / 4));
       if (t.score += s, this.event(n.life ? "hit" : "kill", e, s, n.k), n.life || (t.kills++, this.left--), !this.left) {
@@ -798,9 +806,9 @@ cade.2", ns = (i, e = 1e9) => Number.isInteger(i) && Number(i) >= 0 && Number(i)
           a.code.startsWith("Arrow") && (a.preventDefault(), s.move(["ArrowUp", "ArrowLeft"].includes(a.code) ? -1 : 1)), (a.code === "Enter" || a.code === "Space") && (a.preventDefault(), a.repeat || s.accept());
           return;
         }
-        a.metaKey || a.altKey || (([e.fire, e.cover, "Enter", "Tab", "Space"].includes(a.code) || a.code.startsWith("Arrow")) && a.preventDefault(), !a.repeat && (this.keys.add(a.code), a.code === "Enter" && s.skip(), a.code === e.fire && this.press("key", true), a.code === e.cover && this.press("key", false)));
+        a.metaKey || a.altKey || (([e.fire, e.cover, "Enter", "Tab", "Space"].includes(a.code) || a.code.startsWith("Arrow")) && a.preventDefault(), !a.repeat && (this.keys.add(a.code), a.code === "Enter" && s.skip(), a.code === e.fire && this.press(a.code, true), a.code === e.cover && this.press(a.code, false)));
       }), window.addEventListener("keyup", (a) => {
-        this.keys.delete(a.code), (a.code === e.fire || a.code === e.cover) && this.release("key");
+        this.keys.delete(a.code), (a.code === e.fire || a.code === e.cover) && this.release(a.code);
       });
       let r = (a) => {
         let o = "pointerType" in a ? a.pointerType : "mouse";
@@ -14235,7 +14243,36 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
     L.setAttribute("position", new sn(q, 3));
     let Q = new Ts(L, new ws({ size: 0.1, color: u, transparent: true, opacity: 0.7, depthWrite: false }));
     n.add(Q);
+    // Reflejos sobre la pista húmeda y balizas laterales vistas en perspectiva.
+    // Se dibujan en un plano en el mundo, detrás de las unidades y de la mira.
+    const runway=new Lt({
+      uniforms:{t:{value:0},cold:{value:new ks(.13,.69,1.)},warm:{value:new ks(1.,.32,.048)}},
+      transparent:true,depthWrite:false,blending:ri,
+      vertexShader:`varying vec2 track;
+      void main(){track=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader:`varying vec2 track;uniform float t;uniform vec3 cold,warm;
+      void main(){
+       float x=abs(track.x),z=track.y;
+       float puddle=sin(z*24.+sin(x*13.2))*.046+sin(z*53.-x*11.)*.032;
+       float dx=abs(x-2.12);
+       float lane=abs(fract(z*.41)-.5);
+       float lamp=(1.-smoothstep(.025,.055,dx))*(1.-smoothstep(.23,.29,lane));
+       float glow=exp(-dx*6.7)*(1.-smoothstep(.25,.47,lane));
+       float spread=exp(-abs(x-2.08+puddle)*3.7);
+       float blink=.64+.36*cos(z*1.7-t*3.7);
+       float band=exp(-abs(x-3.35+puddle*3.)*2.3);
+       vec3 light=cold*(lamp*.9+glow*.55+spread*(.19+puddle))*blink+warm*band*(.2+puddle);
+       gl_FragColor=vec4(light,1.);
+      }`
+    })
+    if(r){
+      const strip=new nt(new Gt(8.6,21),runway)
+      strip.rotation.x=-Math.PI/2;strip.position.set(0,.011,-4.5)
+      strip.renderOrder=-1
+      n.add(strip)
+    }
     function oe(R, b) {
+      runway.uniforms.t.value=b?R:0;
       let A = b ? R : 0;
       if (je && (je.position.z = A * 6 % 9), Et.opacity = 0.81 + Math.sin(A * 2.05) * 0.075, r && b) {
         for (let T = 0; T < x; T++) q[T * 3 + 1] = (A * (0.36 + 0.044 * (T % 11)) + T * 3.71) % 10;
@@ -14243,7 +14280,7 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       }
     }
     function fe() {
-      let R = /* @__PURE__ */ new Set([Y, U, D, F]), b = /* @__PURE__ */ new Set([_t, Et]);
+      let R = /* @__PURE__ */ new Set([Y, U, D, F]), b = /* @__PURE__ */ new Set([_t, Et,runway]);
       n.traverse((A) => {
         (A instanceof nt || A instanceof Ts) && (R.add(A.geometry), b.add(A.material));
       }), R.forEach((A) => A.dispose()), b.forEach((A) => A.dispose());
@@ -14343,6 +14380,14 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       vec3 sheen=mix(P+vec3(.05,.035,.04),vec3(1.),.32*metal);
       vec3 shade=P*(key+sky+.23)*bounce+rim+sheen*((.29+.36*metal)*slash+(.29+.57*metal)*card);
       shade+=vec3(.48,.091,.021)*max(0.,-N.y)*(.4+.31*metal);
+      // Persiana de reflejos en la chapa. Usar el vector reflejado mantiene
+      // el brillo en movimiento cuando el dron inclina las alas.
+      float slat=abs(fract((r.x*.31+r.y)*4.5)-.5);
+      float gloss=(1.-smoothstep(.04,.115+fwidth(slat),slat))*smoothstep(.13,.57,r.y);
+      float micro=sin((facet.x*.24+facet.y)*188.)*(1.-smoothstep(.005,.027,fwidth(facet.y)));
+      shade+=metal*vec3(.24,.39,.49)*gloss*(.76+.24*micro);
+      shade+=fres*vec3(.087,.23,.31)*smoothstep(.15,.68,-N.x);
+      shade+=vec3(.57,.12,.033)*charge*charge*(1.-smoothstep(.07,.44,length(facet)));
       shade+=fres*vec3(.85,.09,.012)*charge;
       shade+=hit*(.07+.43*fres)*vec3(1.,.62,.28);
       if(finish>1.5){
@@ -14604,14 +14649,38 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       this.cover = e.rules.motion ? this.cover + (r - this.cover) * Math.min(1, s * 11) : r, this.hand.animate(t, Ct(1 - (t - this.fireTime) / 0.24), this.cover, n.x, n.y, e.rules.motion), this.hand.root.visible = !e.moving && this.cover < 0.995, this.world?.animate(t, e.rules.motion);
       let { x: a, z: o } = e.camera;
       this.camera.position.set(a, 2.6, o), this.camera.rotation.set(-0.021 * o, 0.095 * a, -0.024 * a);
+      // The encounter clock stops at victory. Use the remaining presentation
+      // time for the rescue flight and the last drone's breakup only.
+      const afterClear=e.phase==="won"?Math.max(0,t-e.elapsed-e.rail):0
       for (let c of e.actors) {
         let l = this.units[c.id], h = l.root, d = this.decals[c.id];
         if(c.life<=0&&c.k<20&&e.rules.motion&&this.quality&&story.options.cinematic&&h.visible&&l.wings[0].visible){
           story.stage.fx?.detach(l)
         }
-        if (d.visible = h.visible = !e.moving && c.age >= 0 && (c.life > 0 || c.death < 0.21), !h.visible) continue;
-        let u = 6.15 + (1 - c.pos.y) * 3.1, f = c.r * u * rd * e.rules.size, g = c.life === 0 ? 1 - Qi(c.death / 0.21) : 1;
+        const death=c.death+afterClear
+        const rescue=c.k===20&&c.life>0&&e.phase==="won"
+        const lift=rescue?Qi((afterClear-.065)/(e.rules.motion?.62:.22)):0
+        d.visible=h.visible=!e.moving&&c.age>=0&&(c.life>0||death<.21)&&lift<1
+        if(!h.visible)continue
+        let u = 6.15 + (1 - c.pos.y) * 3.1, f = c.r * u * rd * e.rules.size, g = c.life === 0 ? 1 - Qi(death / 0.21) : 1;
         h.position.set((c.pos.x - 0.5) * u * rd, 2.6 + (0.5 - c.pos.y) * u * ad, -u), h.scale.setScalar(f * g * (e.rules.motion ? 0.85 + 0.15 * Qi(c.age / 0.16) : 1)), d.position.set(h.position.x, 0.018, -u), d.scale.set(f * 2.4 * g, f * 1.4 * g, 1), l.animate(e.rules.motion ? t : 0, c.warn, c.hit, c.id);
+        if(c.k===13&&e.rules.link&&c.life<=c.hp/2&&e.rules.motion){
+          const spread=.28*(1-c.warn)+.27*c.hit
+          l.wings[0].rotation.z-=spread;l.wings[1].rotation.z+=spread
+        }
+        if(rescue){
+          if(e.rules.motion){
+            const side=c.pos.x<.5?-1:1,turn=Math.sin(Math.PI*lift)
+            h.position.x+=side*.84*lift
+            h.position.y+=lift*(u*ad*(.16+c.pos.y))-.13*turn
+            h.position.z-=1.3*lift
+            l.wings[0].rotation.z-=.56*turn
+            l.wings[1].rotation.z+=.56*turn
+            d.position.x=h.position.x;d.position.z=h.position.z
+          }
+          d.scale.multiplyScalar(1-lift)
+          h.scale.multiplyScalar(1-(e.rules.motion?Qi((lift-.57)/.43):lift))
+        }
       }
       story.stage.state=e;story.stage.aim=n;story.render(this,Tt==="game")
     }
@@ -14740,12 +14809,13 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       let n = this.duck.gain;
       n.cancelScheduledValues(e), n.setTargetAtTime(0.31, e, 0.012), this.duckUntil = e + t, n.setTargetAtTime(1, this.duckUntil, 0.14);
     }
-    play(e) {
+    play(e,x=.5) {
       if (!this.canPlay || this.ctx.state === "closed") return;
       let t = this.ctx.currentTime + 3e-3, n = this.effects;
       if (t - (this.last.get(e) ?? -1) < (Rx[e] ?? 0.025)) return;
       this.last.set(e, t);
-      let s = (o, c, l, h, d = "triangle", u = 0) => this.tone(n, t + u, d, o, l, h, c), r = (o, c, l, h, d = 3e-3) => this.air(n, t, o, c, l, h, d), a = (o, c = 0.082, l = 0.33, h = 0.16, d = "bell") => {
+      const pan=Ct((x-.5)*1.52,-.72,.72)
+      const s = (o, c, l, h, d = "triangle", u = 0) => this.tone(n, t + u, d, o, l, h, c, .004, pan), r = (o, c, l, h, d = 3e-3) => this.air(n, t, o, c, l, h, d,pan), a = (o, c = 0.082, l = 0.33, h = 0.16, d = "bell") => {
         o.forEach((u, f) => this.tone(n, t + c * f, d, Ii(u), l, h, Ii(u), 6e-3, f % 2 ? 0.18 : -0.18));
       };
       switch (e) {
@@ -14756,7 +14826,14 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
           this.duckFor(t, 0.33), a([50, 57, 62, 64, 69], 0.067, 0.48), r(400, 5800, 0.38, 0.064, 0.112);
           break;
         case "shot":
-          s(980, 108, 0.138, 0.22), s(231, 48, 0.184, 0.19, "sine"), r(6700, 1480, 0.09, 0.127);
+          // Transitorio central y cola corta. Variación independiente del azar del juego.
+          this.pulse=((this.pulse??0)+1)%5
+          this.tone(n,t,"sine",205+4*this.pulse,.158,.235,53,.002)
+          this.tone(n,t,"triangle",550+14*this.pulse,.067,.125,94,.002)
+          this.air(n,t,5200+this.pulse*170,1380,.123,.34,.0015)
+          this.air(n,t+.012,1400,266,.192,.217,.005,pan*.4)
+          this.air(n,t+.067,4220,2100,.055,.12,.002,-.11)
+          this.tone(n,t+.016,"sine",109,.164,.12,53,.002);
           break;
         case "hit":
           s(1120, 1830, 0.105, 0.12, "bell", 0.031), r(3100, 7e3, 0.091, 0.089);
@@ -14771,10 +14848,19 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
           s(331, 167, 0.115, 0.148, "reed");
           break;
         case "cover":
-          r(4600, 244, 0.23, 0.183, 0.046), s(410, 121, 0.286, 0.145, "sub");
+          r(4600, 244, 0.28, 0.238, 0.024), s(410, 121, 0.286, 0.145, "sub");
+          break;
+        case "uncover":
+          r(1530,3720,.095,.077);s(154,244,.11,.066,"sine")
+          break;
+        case "molt":
+          this.duckFor(t,.29);r(460,3900,.28,.134,.08);s(140,690,.32,.095,"reed")
           break;
         case "reload":
-          a([67, 74, 79], 0.052, 0.271, 0.122), r(1020, 6500, 0.146, 0.101, 0.038);
+          this.air(n,t,5600,670,.078,.32,.001,-.12)
+          this.air(n,t+.061,4200,910,.095,.245,.001,.12)
+          this.tone(n,t+.058,"triangle",219,.096,.15,101,.002)
+          a([67, 74, 79], 0.052, 0.231, 0.097), r(1020, 6500, 0.146, 0.101, 0.038);
           break;
         case "danger":
           this.duckFor(t, 0.28), s(678, 924, 0.159, 0.17, "reed"), s(785, 1030, 0.175, 0.17, "reed", 0.142);
@@ -14835,12 +14921,12 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
     update(e, t, n, s) {
       this.state[0] = e, this.state[1] = t, this.state[2] = n, this.state[3] = s, this.rack?.update(e, t, n, s);
     }
-    play(e) {
-      this.rack?.play(e);
+    play(e,x) {
+      this.rack?.play(e,x);
     }
   };
   var Fn = { start: ["Jugar campaña", "Play campaign"], resume: ["Continuar", "Continue"], modes: ["Modos de juego", "Game modes"], settings: ["Opciones", "Options"], tutorial: ["Tutorial", "Tutorial"], editor: ["Editor de secuencias", "Sequence editor"], credits: ["Créditos", "Credits"], records: ["Récords", "Records"], exit: ["Salir", "Exit"], back: ["Volver", "Back"], home: ["Menú principal",
-  "Main menu"], restart: ["Reintentar", "Retry"], again: ["Volver a jugar", "Play again"], pause: ["Pausa", "Paused"], ready: ["Listo", "Ready"], next: ["Siguiente misión", "Next mission"], new: ["Nueva campaña", "New campaign"], campaign: ["Campaña", "Campaign"], arcade: ["Arcade", "Arcade"], attack: ["Score attack", "Score attack"], duo: ["Cooperativo", "Co-op"], practice: ["Práctica", "Prac\
+  "Main menu"], restart: ["Reintentar", "Retry"], again: ["Volver a jugar", "Play again"], pause: ["Pausa", "Paused"], ready: ["Listo", "Ready"], next: ["Siguiente misión", "Next mission"], new: ["Nueva campaña", "New campaign"], campaign: ["Campaña", "Campaign"], arcade: ["Arcade", "Arcade"], attack: ["Score attack", "Score attack"], duo: ["Cooperativo por turnos", "Turn-based co-op"], practice: ["Práctica", "Prac\
 tice"], bench: ["Rendimiento", "Performance"], mission: ["Misión", "Mission"], sector: ["Sector", "Sector"], life: ["Integridad", "Integrity"], shots: ["Pulsos", "Pulses"], open: ["Expuesto", "Exposed"], cover: ["Cubrirse", "Cover"], safe: ["A cubierto", "In cover"], release: ["Salir de cobertura", "Leave cover"], empty: ["¡Recargá!", "Reload!"], loading: ["Recargando", "Reloading"], loaded: ["\
 Carga completa", "Fully charged"], objective: ["Drones restantes", "Drones left"], help: ["No disparar", "Do not shoot"], rescue: ["Rescate", "Rescue"], danger: ["¡Cubrite!", "Take cover!"], bonus: ["Prisma", "Prism"], clear: ["Sector superado", "Sector clear"], boss: ["Guardián", "Guardian"], blocked: ["Bloqueado", "Blocked"], hit: ["Impacto", "Hit"], damage: ["Daño", "Damage"], prevent: [
   "Protegé la cruz", "Protect the cross"], player: ["Jugador", "Player"], turn: ["Cambio de turno", "Switch player"], score: ["Puntaje", "Score"], accuracy: ["Precisión", "Accuracy"], kills: ["Drones", "Drones"], saved: ["Rescates", "Rescues"], maxcombo: ["Mejor combo", "Best combo"], loss: ["Señal perdida", "Signal lost"], timeout: ["Se acabó el tiempo", "Time expired"], passed: ["Misión cump\
@@ -14904,7 +14990,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
         o.lineWidth = 1.45, o.strokeStyle = "#b3dff838", o.stroke();
       }
       if (!c.moving) for (let D of c.actors) {
-        if (D.age < 0 || D.life <= 0) continue;
+        if (D.age < 0 || D.life <= 0 || D.k === 20 && c.phase === "won") continue;
         let F = D.pos.x * 1600, H = D.pos.y * 900, ie = D.r * 1600 * c.rules.size, Z = ie * 0.816, ae = D.k === 20 ? on : D.k === 21 ? Di : Mn;
         if (h.contrast && (o.beginPath(), o.ellipse(F, H, ie, Z, 0, 0, od), o.lineWidth = 6, o.strokeStyle = bn, o.stroke(), o.lineWidth = 3, o.strokeStyle = It, o.stroke()), D.k === 20) S("+  " + u("help").toUpperCase(), F, H - Z - 21, ae, 22);
         else if (D.k === 21) S("+3 s", F, H + Z + 10, ae, 21);
@@ -14914,7 +15000,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
             let me = Kn(D.k) ? ie * 1.35 : D.hp * 21;
             E(F - me / 2 - 3, le - 6, me + 6, 13, bn), E(F - me / 2, le - 3, me * D.life / D.hp, 7, Kn(D.k) ? Di : Mn);
             for (let _e = 1; _e < D.hp; _e++) E(F - me / 2 + _e * me / D.hp - 1, le - 3, 2, 7, bn);
-            Kn(D.k) && S(ts[D.k][d].toUpperCase(), F, le - 24, Di);
+            Kn(D.k) && S(ts[D.k][d].toUpperCase()+(D.k===13&&c.rules.link&&D.life<=D.hp/2?(d?" · PHASE 2":" · FASE 2"):""), F, le - 24, Di);
           } else E(F-23,le-14,46,23,"#031527ef"), P([F - 17, le - 7, F, le + 5, F + 17, le - 7], bn, 9), P([F - 16, le - 8, F, le + 3, F + 16, le - 8], h.contrast ? It : Mn, 5);
           if (D.warn) {
             let me = D.warn > 0.63 ? Mn : Di;
@@ -14924,6 +15010,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
           }
         }
       }
+      if(!y&&this.shield>0)this.shield=0
       if (this.shield = m ? this.shield + ((y ? 1 : 0) - this.shield) * Math.min(1, n * 14) : y ? 1 : 0, this.shield > 0.01) {
         let D = 900 - 217 * this.shield;
         o.save(), o.globalAlpha = this.shield, E(0, 0, 1600, 900, "#07487950"), P([0, D, 410, D, 480, D + 45, 1120, D + 45, 1190, D, 1600, D, 1600, 900, 0, 900], "#0d1e30f0"), P([0, D, 410, D, 480, D + 45, 1120, D + 45, 1190, D, 1600, D], on, 5);
@@ -14945,7 +15032,7 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
       }
       if (this.fx = this.fx.filter((D) => D.t < 0.56), c.moving) {
         let D = (e.stage === 3 ? u("alt") : u("mission") + "  " + yn(e.m + 1)) + "    /    " + u("sector") + "  " + yn(e.i + 1), F = Qi(c.rail / 0.28);
-        o.save(), o.globalAlpha = F, P([0, 333, 1060, 333, 965, 544, 0, 544], "#061528dc"), E(68, 369, 8, 139, Mn), p(D.toUpperCase(), 105, 381, 23, on, "left", "m"), p(c.scene.title[d].toUpperCase(), 105, 450, 70, It, "left", "italic 800"), p((e.i ? Mt[e.m].title[d] : Mt[e.m].brief[d]).slice(0, 100), 105, 507, 22, It, "left", "600"), o.restore();
+        o.save(), o.globalAlpha = F, P([0, 333, 1060, 333, 965, 544, 0, 544], "#061528dc"), E(68, 369, 8, 139, Mn), p(D.toUpperCase(), 105, 381, 23, on, "left", "m"), p(c.scene.title[d].toUpperCase(), 105, 450, 70, It, "left", "italic 800"), p((e.mode==="campaign"&&e.i?e.i===1?["RIEL   /   Yo abro paso. Cubrí a los de la cruz.","RIEL   /   I’ll clear a path. Protect the rescue units."][d]:["MARA   /   Voy al núcleo. Riel, sacalos de acá.","MARA   /   I’m on the core. Riel, get them out."][d]:e.i ? Mt[e.m].title[d] : Mt[e.m].brief[d]).slice(0, 100), 105, 507, 22, It, "left", "600"), o.restore();
       }
       let w = e.mode === "duo" ? "P" + e.player + " / " : e.mode === "campaign" ? "" : u(e.mode).toUpperCase() + "  /  ";
       p(w + (e.mode === "editor" ? u("test") : yn(e.m + 1) + "   " + Mt[e.m].title[d]).toUpperCase(), 48, 48, 31, It, "left", "italic 800"), p(u("objective") + "   " + c.left, 48, 86, 24, h.contrast ? It : "#c6deeb", "left", "600");
@@ -14956,7 +15043,11 @@ oller disconnected"], nosave: ["Almacenamiento no disponible. Progreso temporal.
       for (let D = 0; D < _; D++) E(D * 39, 0, 33, 25, D < l.life ? l.life === 1 ? Mn : on : "#405363");
       o.restore(), p(u("life").toUpperCase(), 46, 808, 23, It);
       let C = a ? d ? "FIST" : "PUÑO" : r ? "" : Li(h.cover, d), N = y ? h.toggle && !a ? u("release") : u("safe") : u("cover");
-      P([574, 800, 1027, 800, 1012, 872, 559, 872], y ? "#11465b" : bn + "e5"), P([570, 800, 1028, 800, 1012, 872, 555, 872, 570, 800], y ? on : "#8296ae", 2), p((C ? C + "   /   " : "") + N.toUpperCase(), 792, 836, 28, y ? on : It, "center", "800");
+      P([574, 800, 1027, 800, 1012, 872, 559, 872], y ? "#11465b" : bn + "e5"), P([570, 800, 1028, 800, 1012, 872, 555, 872, 570, 800], y ? on : "#8296ae", 2), p((C ? C + "   /   " : "") + N.toUpperCase(), 792, c.playing&&!y?849:836, 27, y ? on : It, "center", "800");
+      if(c.playing&&!y){
+        const urgent=c.ammo<=2
+        p(u("open").toUpperCase(),792,817,17,urgent?Di:It,"center")
+      }
       let G = 1553;
       P([1251, 780, 1600, 780, 1600, 900, 1220, 900], bn + "ca"), o.save(), o.translate(G, 831), o.transform(1, 0, -0.2, 1, 0, 0);
       for (let D = 0; D < 8; D++) E(-D * 22 - 17, -12, 17, 41, D < c.ammo ? It : "#46576a");
@@ -15342,6 +15433,17 @@ modes", Gs = 0, el = 0, Nr = 0, Tn = 0, fd = 0, pd = Ae.master || 0.75, Wc = fal
   }), xt = new Hr(() => Ae.lang, Xc, Ji), tl = new qr(xt, Ni, wn, Sn);
 
   const story=createStory('ve',CHAPTERS,{
+    audioEngine:()=>{
+      On.unlock()
+      const rack=On.rack
+      if(!rack)return
+      return {ctx:rack.ctx,fx:rack.effects,samples:{noise:rack.noise},bus(dest){
+        const gain=rack.ctx.createGain()
+        gain.gain.value=0
+        gain.connect(dest)
+        return gain
+      }}
+    },
     targets:()=>Math.max(1,at.e.actors.filter(a=>a.k<20).length),
     en:()=>!!Ae.lang,volume:()=>Ae.master,effects:()=>Ae.sfx,still:()=>!Ae.motion,flash:()=>Ae.flash,quality:()=>Ae.quality,
     summary:()=>Ht("Misión ","Mission ")+(story.progress.finished?10:(Ae.checkpoint?.m??0)+1)+' / 10',
@@ -15362,7 +15464,7 @@ modes", Gs = 0, el = 0, Nr = 0, Tn = 0, fd = 0, pd = Ae.master || 0.75, Wc = fal
       }
     }
   })
-  if(location.hash==='#qa')window.storyTest={story,get world(){return ln},start:n=>Hs('campaign',n),cam:xt,get game(){return at},get page(){return Tt}}
+  if(location.hash==='#qa')window.storyTest={story,audio:On,input:Sn,settings:Ae,duo:()=>Hs("duo",2),get world(){return ln},start:n=>Hs('campaign',n),cam:xt,get game(){return at},get page(){return Tt}}
  
   function Xc() {
     wn.classList.toggle("tracking", xt.active), Tt === "station" && (tn.innerHTML = hl(xt, Ni.open, Or)), Tt === "game" && xt.status === "error" && Ws(xt.message);
@@ -15648,11 +15750,14 @@ or tap to fire  •  Spare the cross") : i.mode === "duo" && e.elapsed < 2 ? Fn.
     if (Tt !== "game" ? tl.menu(Tt, n, tn) : at && tl.play(n, at.e, Vc, Dx, Ws), Tt === "game" && at && ln) {
       let s = at, r = s.e;
       for (Gs += t; Gs >= Xs; ) r.playing || r.moving ? (Ae.auto && Sn.triggers.size && r.ammo && r.phase === "open" && Vc(), r.update(), r.phase === "open" && !Ae.toggle && Sn.covers.size && _d(true), s.mode === "tutorial" && r.loaded && r.phase === "cover" && Tn === 0 && (Tn = 1)) : Nr += Xs, Gs -= Xs;
-      for (let a of r.events.splice(0)) a.name === "shot" && (ln.fireTime = r.elapsed + r.rail + Nr + Gs), story.foley.play(a.name,a.p.x),story.stage.fx?.signal(a.name,a.p.x,a.p.y),!["charge","cascade","break"].includes(a.name)&&(On.play(a.name), Ur.signal(a,Ae.lang)),story.event(a.name,r.stats.combo),["kill","hit","bonus","rescue","break","cascade"].includes(a.name)&&story.stage.hit(a.p.x,a.p.y,["rescue","bonus"].includes(a.name),6.15+(1-a.p.y)*3.1), a.name === "damage" && Sn.vibrate();
+      for (let a of r.events.splice(0)) a.name === "shot" && (ln.fireTime = r.elapsed + r.rail + Nr + Gs), story.foley.play(a.name,a.p.x),story.stage.fx?.signal(a.name,a.p.x,a.p.y),!["charge","cascade","break"].includes(a.name)&&(On.play(a.name,a.p.x), Ur.signal(a,Ae.lang)),story.event(a.name,r.stats.combo),["kill","hit","bonus","rescue","break","cascade"].includes(a.name)&&story.stage.hit(a.p.x,a.p.y,["rescue","bonus"].includes(a.name),6.15+(1-a.p.y)*3.1), a.name === "damage" && Sn.vibrate();
       On.update(s.m, Math.max(...r.actors.map((a) => a.life ? a.warn : 0)), r.actors.some((a) => Kn(a.k) && a.life > 0), false), ln.draw(r, r.elapsed + r.rail + Nr + Gs, Sn.aim), Ur.draw(s, Sn.aim, t, Fx(), Sn.touch, xt.active), tl.draw(Ur, r), Ni.draw(il, Hc), Nr > (Ae.motion ? 0.75 : 0.36) && Nx();
     } else On.update(-1, 0, false, Tt === "paused" || Tt === "exit" || document.hidden || lt.fromGame && ["settings", "rules", "cal"].includes(Tt));
     requestAnimationFrame(yd);
   }
+  // Preferencia de sesión. El silencio elegido durante el juego sí se respeta.
+  const defaults=$r()
+  for(const k of ["master","sfx","music"])if(Ae[k]===0)Ae[k]=defaults[k]
   xd();
   Jn();
   Ye("home");

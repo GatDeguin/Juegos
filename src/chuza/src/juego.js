@@ -1,4 +1,5 @@
 import * as T from 'three';import RAPIER from '@dimforge/rapier3d-compat';
+import {crearMaquina,moverMaquina,CICLO} from './maquina.js'
 import {Motor,CALIDAD} from './motor.js';import {Brazo,Persona} from './cuerpo.js';import {brazo,ojo,mirada} from './tiro.js';import {DT,LW,GW,HP,RB,RC,LUGARES,BOLAS,Aceite,Mesa,lanzar,pasoBola,trayectoria,ALTO} from './fisica.js';
 import * as Rg from './reglas.js';import {Rival,RIVALES} from './ia.js';import {Gesto} from './gesto.js';import {Camara,silueta} from './camara.js';import {Sonido} from './sonido.js';import SIL from './siluetas.json';import {G as GL,mat} from './pintura.js';
 const $=(s,r=document)=>r.querySelector(s),cl=(v,a,b)=>Math.min(b,Math.max(a,v)),mix=(a,b,t)=>a+(b-a)*t,sm=(a,b,t)=>{t=cl((t-a)/(b-a),0,1);return t*t*(3-2*t)},V=(x,y,z)=>new T.Vector3(x,y,z),esp=s=>new Promise(r=>setTimeout(r,s*1000));
@@ -11,7 +12,7 @@ const nomR=r=>r.map(i=>i+1).join('-'),FLE=['Tercera a la izquierda','Segunda a l
 const TACTIL=matchMedia('(pointer:coarse)').matches;
 const guardado=(()=>{let d={};try{d=JSON.parse(localStorage.getItem('chuza')||'{}')}catch(e){}return Object.assign({pref:{},yo:{},rec:{},des:{},est:{},cap:0},d)})();const guardar=()=>{try{localStorage.setItem('chuza',JSON.stringify(guardado))}catch(e){}};
 export class Juego{
-  constructor(){this.pref=Object.assign({calidad:'auto',vol:.9,mus:.5,cam:'ojos',estable:matchMedia('(prefers-reduced-motion: reduce)').matches,ayuda:'normal',dif:'parejo',auto:true,sentado:false},guardado.pref);this.yo=Object.assign({n:'Vos',mano:'R',bola:'corrientes',campera:0,puno:0,piel:1,control:'mouse',efecto:1},guardado.yo);this.snd=new Sonido;this.snd.vol=this.pref.vol;this.snd.volMus=this.pref.mus;this.cam=new Camara;this.est='carga';this.vt=1;this.ac=0;this.t=0;this.camP=V(0,-3.7,1.66);this.camO=V(0,4,.6);this.lente=25;this.modoCam=this.pref.cam;this.mejor=null;this.keys={}}
+  constructor(){this.pref=Object.assign({calidad:'auto',vol:.9,mus:.5,cam:'ojos',estable:matchMedia('(prefers-reduced-motion: reduce)').matches,ayuda:'normal',dif:'parejo',auto:true,sentado:false},guardado.pref);if(!(this.pref.vol>0))this.pref.vol=.9;this.yo=Object.assign({n:'Vos',mano:'R',bola:'corrientes',campera:0,puno:0,piel:1,control:'mouse',efecto:1},guardado.yo);this.snd=new Sonido;this.snd.vol=this.pref.vol;this.snd.volMus=this.pref.mus;this.cam=new Camara;this.est='carga';this.vt=1;this.ac=0;this.t=0;this.camP=V(0,-3.7,1.66);this.camO=V(0,4,.6);this.lente=25;this.modoCam=this.pref.cam;this.mejor=null;this.keys={}}
   async cargar(cv){this.cv=cv;const a=v=>{$('#barra').style.setProperty('--p',v)};await Promise.all([RAPIER.init(),document.fonts.load('700 40px "Familjen Grotesk"'),document.fonts.load('400 40px "Climate Crisis"')]);a(.1);const m=this.m=new Motor(cv);this.calidad();await m.preparar(a);const s=await m.sede('subsuelo');a(.7);
     this.R=new Brazo(m.B,m.D,'R');this.L=new Brazo(m.B,m.D,'L');m.esc.add(this.R.malla,this.L.malla);for(const o of[this.R,this.L]){o.malla.matrixAutoUpdate=false;o.malla.visible=false}this.lampara=V(0,0,0);for(const o of[this.R.mat,this.L.mat])o.uniforms.uLuzP={value:this.lampara};this.luzB=m.bola.material.uniforms.uLuzP={value:V(0,17.75,.74)};
     this.gente={};const P=(id,r)=>{const p=new Persona(m.B,m.D,id,r);p.grupo.visible=false;p.grupo.matrixAutoUpdate=false;m.esc.add(p.grupo);this.gente[id]=p};
@@ -21,7 +22,7 @@ export class Juego{
     const vis=[];m.esc.traverse(o=>{if(!o.visible){vis.push(o);o.visible=true}});this.escenaMenu();m.r.compile(m.esc,m.cam);m.dibujar(0);for(const o of vis)o.visible=false;this.menu();a(1);$('#carga').classList.add('ido');this.ult=performance.now();requestAnimationFrame(t=>this.lazo(t))}
   calidad(){const q=this.pref.calidad;this.m.adap=1;this.m.calidad(q==='auto'?'alto':q);this.med=[]}
   simple(col,r=.35,met=0){return mat(`varying vec3 vP,vN;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*w;}`,`varying vec3 vP,vN;uniform vec3 uCol;uniform vec2 uRM;void main(){if(uRef>.5&&vP.z<0.)discard;vec3 V=normalize(uOjo-vP),n=normalize(vN);float nv=max(dot(n,V),.02),F=fres(nv,.05,uRM.x);float g=.8+.4*n3(vP*vec3(9.,9.,60.));vec3 e=envS(vP,reflect(-V,n),uRM.x);gl_FragColor=sale(uCol*g*amb(n)*(1.-uRM.y)+e*mix(vec3(F),uCol,uRM.y),vP);}`,{uCol:{value:V(...col)},uRM:{value:new T.Vector2(r,met)}})}
-  barra(){const g=this.brr=new T.Group;const b=new T.Mesh(new T.BoxGeometry(1.44,.05,.20),this.simple([.012,.13,.135],.2)),c=new T.Mesh(new T.BoxGeometry(1.45,.056,.03),this.simple([.70,.045,.03],.3)),d=[-.7,.7].map(x=>{const q=new T.Mesh(new T.BoxGeometry(.03,.03,.7),this.simple([.6,.6,.6],.2,1));q.position.set(x,0,.4);return q});g.add(b,c,...d);g.visible=false;this.m.esc.add(g);this.brr.ms=[b,c,...d]}
+  barra(){this.maquina=crearMaquina(this);this.brr=this.maquina.grupo}
   estante(){const g=this.est3=new T.Group;const a=new T.Mesh(new T.BoxGeometry(3.4,.34,.06),this.simple([.085,.036,.016],.3)),b=new T.Mesh(new T.BoxGeometry(3.44,.02,.085),this.simple([.62,.38,.14],.25,1));a.position.set(0,-1,.73);b.position.set(0,-1.18,.732);g.add(a,b);this.ebolas=Object.keys(BOLAS).filter(k=>k!=='chica');this.eb=this.ebolas.map((k,i)=>{const o=this.m.nuevaBola(k);g.add(o);const r=new T.Mesh(new T.TorusGeometry(.055,.006,10,40),this.simple([.62,.38,.14],.2,1));r.position.set((i-2)*.37,-1,.766);g.add(r);o.material.uniforms.uLuzP={value:V(-.6,-2.2,2.2)};return o});g.visible=false;this.m.esc.add(g)}
   vestir(j){const u=this.R.mat.uniforms,w=this.L.mat.uniforms,g=this.gente.gaston.mat.uniforms;for(const q of[u,w]){q.uPiel.value.set(...PIEL[j.piel][1]);q.uManga.value.set(...CAMP[j.campera][1]);q.uRaya1.value.set(...PUNO[j.puno][0]);q.uRaya2.value.set(...PUNO[j.puno][1])}g.uPiel.value.set(...PIEL[j.piel][1]);g.uCam.value.set(...CAMP[j.campera][1]);g.uBanda.value.set(...PUNO[j.puno][1])}
   // ---------- escenas de menú
@@ -56,8 +57,8 @@ export class Juego{
   jug(){const p=this.partida;return p.J[p.i]}
   planilla(){const p=this.partida;if(!p)return;const T_=this.m.tablero;if(p.modo==='practica'){T_.poner([{n:'PRÁCTICA',c:['','','','','','','','','',''],t:String(p.tiros||0),act:1}]);return}if(p.modo==='remates'){T_.poner([{n:'REMATES',c:['','','','','','','','','',''],t:String(p.hechos),act:1}]);return}
     const f=p.J.map((j,i)=>{const pr=Rg.parciales(j.pl);return {n:j.n.toUpperCase(),c:j.pl.cuadros.map((_,k)=>Rg.signos(j.pl,k).join(k===9?'':' ').trim()),t:String(Rg.total(j.pl)||''),act:i===p.i}});const n=f.length,a=n>2?[f[p.i],f[(p.i+1)%n]]:f;T_.poner(a)}
-  palosNuevos(f=[],pos){this.mesa.quitarBola();this.mesa.armar(f,pos);this.mesa.poses(this.pb);this.pa.set(this.pb);this.alza=null;this.verPalos()}
-  verPalos(k=1){const P=this.m.palos,a=this.pa,b=this.pb;for(let i=0;i<10;i++){const o=i*7,p=P[i];if(b[o+2]<-5||this.alza?.fuera?.[i]){p.visible=false;continue}p.visible=true;p.position.set(mix(a[o],b[o],k),mix(a[o+1],b[o+1],k),mix(a[o+2],b[o+2],k)+(this.alza?.z?.[i]||0));if(this.alza?.dy?.[i])p.position.y=Math.max(p.position.y,this.alza.dy[i]);let s=a[o+3]*b[o+3]+a[o+4]*b[o+4]+a[o+5]*b[o+5]+a[o+6]*b[o+6]<0?-1:1;p.quaternion.set(mix(a[o+3]*s,b[o+3],k),mix(a[o+4]*s,b[o+4],k),mix(a[o+5]*s,b[o+5],k),mix(a[o+6]*s,b[o+6],k)).normalize()}}
+  palosNuevos(f=[],pos){this.mesa.quitarBola();this.mesa.armar(f,pos);this.mesa.poses(this.pb);this.pa.set(this.pb);this.verPalos()}
+  verPalos(k=1){const P=this.m.palos,a=this.pa,b=this.pb;for(let i=0;i<10;i++){const o=i*7,p=P[i];if(b[o+2]<-5){p.visible=false;continue}p.visible=true;p.position.set(mix(a[o],b[o],k),mix(a[o+1],b[o+1],k),mix(a[o+2],b[o+2],k));let s=a[o+3]*b[o+3]+a[o+4]*b[o+4]+a[o+5]*b[o+5]+a[o+6]*b[o+6]<0?-1:1;p.quaternion.set(mix(a[o+3]*s,b[o+3],k),mix(a[o+4]*s,b[o+4],k),mix(a[o+5]*s,b[o+5],k),mix(a[o+6]*s,b[o+6],k)).normalize()}}
   colocar(g,x,y,yaw,esp=false){g.grupo.visible=true;g.grupo.matrix.makeRotationZ(yaw*Math.PI/180);if(esp)g.grupo.matrix.scale(V(-1,1,1));g.grupo.matrix.setPosition(x,y,0);g.grupo.matrixWorldNeedsUpdate=true;g.grupo.quaternion.setFromRotationMatrix(new T.Matrix4().makeRotationZ(yaw*Math.PI/180))}
   async turno(nuevo){const p=this.partida;if(!p)return;const j=this.jug();this.limpiarEscena();this.m.tablero.obj.visible=true;this.planilla();this.vt=1;this.snd.musica=.4;this.guia=null;this.pie=this.mesa.enPie();this.modoCam=this.pref.cam;
     if(p.modo==='practica')this.verAceite(true);if(j.ia)return this.turnoRival(j);
@@ -104,9 +105,21 @@ export class Juego{
     if(fin)return this.final();if(cambio){p.i=(p.i+1)%p.J.length;let g=0;while(Rg.terminada(p.J[p.i].pl)&&g++<7)p.i=(p.i+1)%p.J.length}
     await this.telon(true,.22);if(this.partida===p)this.turno(cambio)}
   barrer(parados,nuevo,faltan){if(this.sede==='salina')return (async()=>{await this.telon(true,.25);for(let i=0;i<4;i++)this.snd.toca(this.snd.uno?.('madera'),{g:.4,r:.9+i*.08,x:0,y:18,t:i*.16});await esp(.5)})();
-    this.snd.motor(1.9);return new Promise(r=>{this.bar={t:0,parados,nuevo,faltan:faltan||[],r};this.brr.visible=true;for(const m of this.brr.ms)this.m.ambiente(V(0,17.8,.5),m.material.uniforms.uAC.value)})}
-  pasoBarra(dt){const b=this.bar;if(!b)return;b.t+=dt;const t=b.t,y=t<.55?17.5:mix(17.5,19.75,sm(.55,1.1,t))*(t<1.15?1:0)+(t>=1.15?mix(19.75,17.5,sm(1.15,1.6,t)):0),z=mix(1.0,.13,sm(0,.35,t))+mix(0,.95,sm(1.6,1.95,t));this.brr.position.set(0,y,z);const up=sm(.12,.52,t),dn=sm(1.35,1.85,t);const a=this.alza={z:{},dy:{},fuera:{}};for(let i=0;i<10;i++){if(b.parados.includes(i)){if(b.nuevo){a.dy[i]=t>.55?y+.07:0;if(t>1.1)a.fuera[i]=true}else a.z[i]=.62*(up-dn)}else{a.dy[i]=t>.55?y+.07:0;if(t>1.08)a.fuera[i]=true}}this.verPalos();
-    if(b.nuevo&&t>1.2){for(let i=0;i<10;i++){const p=this.m.palos[i];if(b.faltan.includes(i)){p.visible=false;continue}p.visible=true;p.position.set(LUGARES[i][0],LUGARES[i][1],.66*(1-dn));p.quaternion.identity()}}if(t>=2){this.brr.visible=false;this.bar=null;this.alza=null;b.r()}}
+    this.snd.motor(CICLO)
+    return new Promise(r=>{
+      this.bar={t:0,parados,nuevo,faltan:faltan||[],r}
+      this.brr.visible=true
+      for(const m of this.maquina.materiales)this.m.ambiente(V(0,17.8,.5),m.uniforms.uAC.value)
+      moverMaquina(this)
+    })
+  }
+  pasoBarra(dt){
+    const b=this.bar
+    if(!b)return
+    b.t+=dt
+    moverMaquina(this)
+    if(b.t>=CICLO){this.brr.visible=false;this.bar=null;b.r()}
+  }
   // ---------- rival
   async turnoRival(j){this.est='rival';this.esc='rival';const R=j.ia,g=this.gente[R.id];this.vestido=g;this.m.vestirBola(this.m.bola,R.bola);const riv=this.partida.J[0],dif=Rg.maximo(riv.pl)-Rg.maximo(j.pl),q=Rg.cuadroActual(j.pl);const t=R.decidir(this.pie,{presion:q>7?.5+(dif>0?.4:0):0});this.m.vestirBola(this.m.bola,t.bola);this.tr=t;this.rt=0;this.colocar(g,t.x-R.mano*.20,0,0);this.quien=j;this.hud(`<h3>Tira ${esc(j.n)}</h3><p>${this.vaDicho?'':this.marcador()}</p>`);this.telon(false);this.saltar=false}
   marcador(){const [a,b]=this.partida.J,x=Rg.total(a.pl),y=Rg.total(b.pl);return x===y?`Van iguales en ${x}.`:y>x?`Va ${y} a ${x}.`:`Vas ganando ${x} a ${y}.`}
@@ -193,9 +206,14 @@ export class Juego{
       if(this.modoCam==='foso'){P=V(.10,19.62,.30);O=V(-.02,12,.42);l=22;k=1;if(tr<.5)P=null}else if(this.modoCam==='bola'&&!ia){P=V(bx+.07,Math.min(by-.85,16.6),.27);O=V(bx*.4,Math.min(by,16.6)+4.5,.24);l=24;k=1-Math.exp(-dt*14);if(tr<.25)P=null}
       else if(this.pref.estable){P=V(this.ex||0,-.4,1.5);O=V(0,mix(6,18.2,sm(.3,1.4,tr)),.35);l=mix(20,46,sm(.4,2,tr))}
       else{const w=sm(.35,1.5,tr);if(tr<(ia?1.1:.55))P=null;else{P=V(bx*.25*(1-sm(10,17,by)),cl(by-5.2,-.4,14.35),mix(1.30,.92,sm(4,16,by)));O=V(bx*.45,mix(Math.min(by+3,18.4),18.4,sm(9,17,by)),mix(.18,.26,w));l=mix(23,36,sm(5,17,by))}}
+      if(this.bar&&!this.pref.estable){
+        // Bajar la mirada hasta la boca de la máquina para que las mordazas
+        // y las bases de los palos sigan visibles durante todo el barrido.
+        P=V(.12,15.28,.45);O=V(0,18.54,.29);l=40;k=1-Math.exp(-dt*7)
+      }
       if(P)this.camA(P,O,l,k)}
     if(this.est==='resultado'){this.tRes+=dt;if(this.tRes>(this.rapido?.5:1.35)){this.rapido=false;this.despues()}}}
-  pasoRival(dt){const g=this.vestido,R=this.quien.ia;this.rt+=dt*(this.rapido?3:1);const t0=1.1;let t=this.rt-t0;if(this.rt<t0){g.reac=null;g.poner('tiro',0)}else g.poner('tiro',Math.min(2,t));const b=this.m.bola;b.visible=true;b.matrixAutoUpdate=true;b.material.uniforms.uMano.value=0;b.material.uniforms.uGiro.value.set(0,0,0);this.luzB.value=GL.uLuzP.value;g.bola(b.position,b.quaternion);const pf=g.pies(),u=this.m.act.uP.uPies.value;pf.forEach((p,i)=>u[i].set(p.x,p.y+.08,.07,.095));const kk=sm(0,2,Math.max(0,t)),cp=V(mix(-1.75,-1.55,kk),mix(-5.9,-3.9,kk),1.18),co=V(.05,mix(-2.6,.9,kk),.86);this.camA(cp,co,29,this.rt<.06?1:1-Math.exp(-dt*6));const pas=t<.38?0:t<.7?1:t<1.1?2:t<1.5?3:4;if(pas!==this.rp){if(t>0&&pas)this.snd.paso(.5);this.rp=pas}if(t>=2.0){this.tr={...this.tr,eje:this.tr.eje,chico:this.chico};this.ult_={};this.suelta();this.trod=0}}
+  pasoRival(dt){const g=this.vestido,R=this.quien.ia;this.rt+=dt*(this.rapido?3:1);const t0=1.1;let t=this.rt-t0;if(this.rt<t0){g.reac=null;g.poner('tiro',0,{preparar:this.rt/t0})}else g.poner('tiro',Math.min(2,t));const b=this.m.bola;b.visible=true;b.matrixAutoUpdate=true;b.material.uniforms.uMano.value=0;b.material.uniforms.uGiro.value.set(0,0,0);this.luzB.value=GL.uLuzP.value;g.bola(b.position,b.quaternion);const pf=g.pies(),u=this.m.act.uP.uPies.value;pf.forEach((p,i)=>u[i].set(p.x,p.y+.08,.07,.095));const kk=sm(0,2,Math.max(0,t)),cp=V(mix(-1.75,-1.55,kk),mix(-5.9,-3.9,kk),1.18),co=V(.05,mix(-2.6,.9,kk),.86);this.camA(cp,co,29,this.rt<.06?1:1-Math.exp(-dt*6));const pas=t<.38?0:t<.7?1:t<1.1?2:t<1.5?3:4;if(pas!==this.rp){if(t>0&&pas)this.snd.paso(.5);this.rp=pas}if(t>=2.0){this.tr={...this.tr,eje:this.tr.eje,chico:this.chico};this.ult_={};this.suelta();this.trod=0}}
   // ---------- entradas
   pasoSwing(dt){const s=this.sw;if(s.tecla){s.pull=Math.min(1,s.pull+dt/.85);this.pm=.4+.2*sm(0,1,s.pull);if(s.pull>.05&&this.est==='apuntar'){this.est='balanceo';this.figA=2;this.hud('')}}}
   lanzarTecla(){const s=this.sw;this.sw=null;if(!s)return;if(s.pull<.25){this.est='apuntar';this.pm=0;this.textoApuntar();return}const e=this.efectos()[this.ef]||this.efectos()[0],h=.5+.5*Math.random();this.tirar({v:6.3+2.3*s.pull,rpm:e.rpm*(.92+.16*h),eje:e.eje,err:(Math.random()+Math.random()-1)*{generosa:.25,normal:.8,libre:.8}[this.pref.ayuda],alto:0})}

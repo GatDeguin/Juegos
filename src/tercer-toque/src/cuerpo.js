@@ -1,5 +1,7 @@
 // Cuerpos: cinemática inversa por pose (portada del generador de las capturas) y malla con esqueleto.
 import * as THREE from 'three';
+import {vestirCara,ribete} from './plantel.js'
+import {gnmRetarget} from '../../gnm/gestos.js'
 const S3 = Math.sqrt, RAD = Math.PI / 180;
 const I = () => [1, 0, 0, 0, 1, 0, 0, 0, 1];
 export const mul = (a, b) => { const o = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) o[i * 3 + j] = a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j]; return o };
@@ -66,7 +68,33 @@ export function materialCuerpo(comun, u) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + RUIDO).replace('#include <color_fragment>', `
 int id=int(vMa.x+.5); vec4 P=pal[id]; vec3 cc=P.rgb; gR=P.a; vec3 gn=normalize(cross(dFdx(vRe),dFdy(vRe))); vec4 d1=det(vRe,gn,7.); vec4 d2=det(vRe,gn,26.); gH=0.;
 if(id==0){ cc*=mix(vec3(.80,.72,.70),vec3(1.12,1.12,1.10),smoothstep(.3,.7,d1.r)); float red=clamp(vMa.y+uGolpe*smoothstep(.11,.02,distance(vRe,uGolpeP)),0.,1.); cc=mix(cc,P.rgb*vec3(1.02,.52,.46),red); cc=mix(cc,P.rgb*vec3(.86,.42,.42),vU2.y); float pz=smoothstep(.2,.75,vU2.x); cc=mix(cc,uPelo*.7,pz*.92); gR=mix(.56,.36,uSudor)+(d1.g-.5)*.22; gH=(d2.b-.5)*.00040+(d1.b-.5)*.0006+(d1.r-.5)*.0016; }
-else if(id==1){ cc=texture2D(tCam,vU2).rgb; vec2 q=vRe.xz*520.; gH=(sin(q.x)*sin(q.y))*.00010+(d1.r-.5)*.0052; cc*=.93+.12*d1.g; }
+else if(id==1){
+  cc=texture2D(tCam,vU2).rgb;
+  vec2 q=vRe.xz*900.;
+  float side=smoothstep(.09,.21,abs(vRe.x));
+  float pull=sin(58.*vRe.z+17.*abs(vRe.x)+8.*vRe.y+cos(29.*vRe.x));
+  float fold=sin(vRe.z*108.+32.*vRe.x+2.43*pull);
+  float tuck=pow(.5+.5*fold,4.)*(.11+.89*side);
+  float shade=smoothstep(.07,.19,abs(vRe.y))*.06;
+  float fabric=sin(q.x+q.y)*sin(q.x-q.y);
+  gH=fabric*.00012+(d1.r-.5)*.0038+.0031*tuck;
+  cc*=(.9+.16*d1.g+.054*pull-.19*tuck+shade);
+  gR=.69+.14*d2.g;
+}
+else if(id==11){
+  float strip=sin(1652.*(vRe.x-vRe.y+.51*vRe.z));
+  gH=.00034*strip+.00039*(d2.g-.5);
+  cc*=.93+.07*strip+.16*(d1.r-.5);
+}
+else if(id==15){
+  float u=vU2.x*6.2831853,v=vU2.y;
+  float seam=1.-smoothstep(.0,.045,abs(v-.63));
+  float edge=1.-smoothstep(.04,.11,abs(v-.44));
+  float rib=sin(139.*u);
+  cc=mix(cc,vec3(.83,.78,.65),.75*edge);
+  cc*=.87+.11*rib-.23*seam+.14*d1.r;
+  gH=.00051*rib-.001*seam;
+}
 else if(id==8){ cc=texture2D(tOjo,vU2).rgb; gR=.12; }
 else if(id==2||id==3||id==4||id==12||id==13){ gH=(d2.a-.5)*.0016+(d1.r-.5)*.003; cc*=.88+.24*d1.g; }
 else { gH=(d2.a-.5)*.0009; cc*=.93+.14*d1.g; }
@@ -93,15 +121,34 @@ export function geoPelo(d) {
   const { meta, b } = d, H = meta.hair; if (!H) return null; const g = new THREE.BufferGeometry(), n = b.hp.length / 3, p = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) p[i] = H.lo[i % 3] + b.hp[i] / 65535 * (H.hi[i % 3] - H.lo[i % 3]); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(b.hn, 3, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(b.hj, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(b.hw, 4, true)); g.setAttribute('aL', new THREE.BufferAttribute(b.hl, 2, true)); g.setIndex(new THREE.BufferAttribute(b.hi, 1)); return g
 }
 export class Cuerpo {
-  constructor(d, HU, comun, o) { // o: {piel, camiseta(textura), short, zapa, zapa2, rod, pelo, vincha}
+  constructor(d, HU, comun, o, pov=false) { // o: {piel, camiseta(textura), short, zapa, zapa2, rod, pelo, vincha}
     this.sk = new Esqueleto(HU, d.meta); this.d = d; this.g = new THREE.Group(); const P = Array.from({ length: 16 }, () => new THREE.Vector4(.5, .5, .5, .6)), c = (i, r, a) => P[i].set(r[0], r[1], r[2], a);
     c(0, o.piel, .45); c(2, o.short, .72); c(3, o.rod || [.02, .02, .022], .85); c(4, [.80, .78, .74], .9); c(5, o.zapa || [.80, .78, .72], .5); c(6, o.zapa2 || [.35, .01, .03], .4); c(7, [.72, .68, .6], .55); c(9, [.72, .66, .56], .25); c(10, o.pelo.map(x => x * .7), .6); c(11, [.86, .84, .78], .8); c(12, [.30, .012, .025], .95); c(13, o.vincha || [.27, .01, .022], .8); c(14, [.9, .88, .84], .7);
     this.u = { pal: { value: P }, tCam: { value: o.camiseta }, uSudor: { value: .3 }, uPelo: { value: new THREE.Vector3(...o.pelo) }, uGolpe: { value: 0 }, uGolpeP: { value: new THREE.Vector3() }, uCola: { value: new THREE.Vector3() }, uCab: { value: new THREE.Vector3(0, d.meta.eye[1] + .1, d.meta.eye[2] + .03) }, uRiz: { value: d.meta.hair?.style === 'rulos' ? 1 : 0 } };
     const bones = HU.bones.map(() => new THREE.Bone()); this.esq = new THREE.Skeleton(bones, bones.map(() => new THREE.Matrix4())); this.esq.boneMatrices = new Float32Array(this.sk.n * 16); this.esq.computeBoneTexture(); this.esq.update = () => { }; const mk = (g, m) => { const s = new THREE.SkinnedMesh(g, m); s.bindMode = 'detached'; s.bind(this.esq, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = true; s.receiveShadow = true; this.g.add(s); return s };
-    d.geo ??= geoCuerpo(d); this.malla = mk(d.geo, materialCuerpo(comun, this.u)); d.gp ??= geoPelo(d); if (d.gp) { this.pelo = mk(d.gp, materialPelo(comun, this.u)); this.pelo.castShadow = false }
+    d.geo ??= geoCuerpo(d)
+    if(!pov){
+      const scale=d.meta.height/1.92
+      gnmRetarget(d.geo,d.meta.eye,[scale,scale],[['focus',.7],['breath',.48]],
+        {zUp:true,skin:i=>d.geo.attributes.aM.getX(i)===0})
+    }
+    this.malla = mk(d.geo, materialCuerpo(comun, this.u)); d.gp ??= geoPelo(d); if (d.gp) { this.pelo = mk(d.gp, materialPelo(comun, this.u)); this.pelo.castShadow = false }
+    if(!pov&&o.detalle){
+      this.cara=vestirCara(this,o)
+      c(15,new THREE.Color(o.borde).toArray(),.74)
+      d.ribete??=ribete(this)
+      this.cuello=mk(d.ribete,this.malla.material)
+    }
     this.v = new Float32Array(NP); this.cola = [0, 0, 0]; this.fase = Math.random() * 6; this.yaw = 0
   }
-  aplicar() { this.sk.pose(this.v); this.esq.boneMatrices.set(this.sk.mat); this.esq.boneTexture.needsUpdate = true }
+  aplicar(time=0,accion=this.j?.a) {
+    this.cara?.posar(time,accion)
+    const face=this.malla.morphTargetInfluences
+    if(face&&!this.cara){
+      face[0]=Math.min(1,.45+.35*this.u.uSudor.value+Math.abs(this.v[2])*.5)
+      face[1]=(.23+.55*this.u.uSudor.value)*(.6+.4*Math.sin(time*2.2+this.fase))
+    }
+    this.sk.pose(this.v); this.esq.boneMatrices.set(this.sk.mat); this.esq.boneTexture.needsUpdate = true }
   poner(x, y, z, yaw) { this.g.position.set(x, y, z); this.g.rotation.z = Math.PI + yaw; this.yaw = yaw }
   mundo(p) { const a = Math.PI + this.yaw, c = Math.cos(a), s = Math.sin(a), g = this.g.position; return [g.x + p[0] * c - p[1] * s, g.y + p[0] * s + p[1] * c, g.z + p[2]] }
 }

@@ -1,6 +1,7 @@
 import {createScene} from './scene.js'
-import {EVA,sites,steps,clamp,mix} from './game.js'
-import {Segment,chapters,lines,afterEVA,checkpoints} from './voyage.js'
+import {EVA,sites,steps,clamp,mix,airPercent,airScale} from './game.js'
+import {flightMenu} from './hand-menu.js'
+import {Segment,chapters,lines,crew,afterEVA,checkpoints} from './voyage.js'
 import {LifeSupport} from './audio.js'
 import {Webcam} from './webcam.js'
 
@@ -13,6 +14,7 @@ const hide=(id,flag=true)=>{$(id).hidden=flag}
 const on=(id,fn)=>{$(id).onclick=fn}
 const sound=new LifeSupport(),video=dom('#modal video')
 const webcam=new Webcam(video,cameraFailed)
+const navigateByHand=flightMenu($('handNav'))
 const cursor={x:0,y:0,down:false,hand:false}
 const keys=new Set()
 const labels=['Energía restablecida','Temperatura estable','Enlace recuperado','Presión nominal']
@@ -49,12 +51,14 @@ function setQuiet(value){
  for(const k of ['play','tools','capture'])hide(k,value)
 }
 function stageHUD(key){
+ repeatTime=0
  const scripted=!!key
  sound.transmit(null)
  setQuiet(false)
  for(const id of ['air','dots'])hide(id,scripted)
  for(const id of ['target','aim','radio'])hide(id)
  $('target').classList.remove('above')
+ hide('domeLight',key!=='cupola')
  hide('stay',key!=='cupola')
  if(key==='cupola')setText('stay','Quedarme')
  hide('look',scripted&&!['retrieve','canopy','splash'].includes(key))
@@ -65,6 +69,7 @@ function stageHUD(key){
  hide('visor',scripted&&(game.area==='rescue'||key==='cupola'))
  $('play').classList.remove('welding')
  $('stage').classList.remove('alarm')
+ $('play').classList.remove('impact','retro')
  if(key)$('play').dataset.segment=key
  else delete $('play').dataset.segment
  for(const id of ['task','action','track'])setText(id,'')
@@ -84,17 +89,34 @@ function beginSegment(key){
   $('world').animate([{opacity:.05},{opacity:1}],{duration:770,easing:'ease-out'})
  dismiss()
 }
+let lastControl=null,repeatTime=0
+function repeatControl(){
+ if(mode!=='play'||overlay||lastControl===null||quiet)return
+ if(!$('radio').hidden||game?.flight?.heat>.24)return
+ repeatTime=4.12
+}
 function transmission(q,dt){
- const list=q.radio||(plan.mode==='campaign'&&q.index===0?[[.32,2]]:[])
+ const list=q.radio||(plan.mode==='campaign'&&q.index===0?[[.32,2],[4.53,16]]:[])
  if(!q.segment)q.age=(q.age||0)+dt
  let id=null,offset=0
  for(const [start,line] of list)if(q.age>=start&&q.age<start+4.12){id=line;offset=q.age-start}
- if(id===1&&!q.alarm){
-  q.alarm=true;sound.cue('fail')
+ const repeating=repeatTime>0&&id===null&&lastControl!==null&&!(q.flight?.heat>.24)
+ if(repeating){
+  id=lastControl;offset=4.12-repeatTime
+  repeatTime=Math.max(0,repeatTime-dt)
+ }else{
+  repeatTime=0
+  if(id!==null&&id<16)lastControl=id
+ }
+ if(id===1&&!q.alarm&&!repeating){
+  q.alarm=true;sound.cue('impact')
+  $('play').classList.add('impact')
   setText('stage','IMPACTO   /   ALERTA');setText('goal','Cuatro sistemas caídos')
   $('stage').classList.add('alarm')
  }
- sound.transmit(id,offset)
+ const speaker=id>=16?crew[id-16]:'CONTROL'
+ sound.transmit(id>=16?null:id,offset)
+ if(id!==null&&dom('#radio b').textContent!==speaker)dom('#radio b').textContent=speaker
  hide('radio',id===null)
  if(id!==null&&dom('#radio span').textContent!==lines[id])dom('#radio span').textContent=lines[id]
 }
@@ -109,11 +131,11 @@ function storyFrame(dt,lost){
  if(key==='entry'){
   const {heat,altitude}=q.flight
   setText('stage',heat>.24?'04   /   SIN SEÑAL':'04   /   ENLACE ACTIVO')
-  setText('goal',q.title+' · '+(altitude/1000).toFixed(1)+' km')
+  setText('goal',(altitude>120000?'Descenso orbital · Tiempo acelerado':q.title)+' · '+(altitude/1000).toFixed(1)+' km')
   setText('track',innerWidth<innerHeight?Math.round(q.flight.speed)+' m/s   ·   '+q.flight.load.toFixed(1)+' g':'')
  }
  if(key==='canopy'){
-  setText('goal','Descenso · '+Math.ceil(q.descent.height)+' m')
+  setText('goal',(q.age<2.85?'Más tarde · Descenso final · ':'Descenso · ')+Math.ceil(q.descent.height)+' m')
   setText('stage',(q.inside?'CABINA':'EXTERIOR')+'   /   '+q.descent.speed.toFixed(1)+' m/s')
   if(q.age<3){
    setText('task','V o el ojo para cambiar de cámara')
@@ -123,7 +145,7 @@ function storyFrame(dt,lost){
  if(key==='cupola'){
   setText('stage',q.stay?'03   /   ESTACIÓN':'03   /   A LA CÁPSULA EN '+Math.ceil(q.seconds-q.age)+' s')
   setText('task',camUse?'Mové la mano en pinza para mirar':'Arrastrá para mirar la Tierra')
-  setText('action','V para quedarte · H para ocultar el visor')
+  setText('action',camUse?'Mano abierta sobre un botón para elegir':'V para quedarte · N para cambiar la luz · H para ocultar el visor')
  }
  hide('target',!q.manual||pausedLook)
  hide('aim',!q.manual||lost||pausedLook)
@@ -173,6 +195,7 @@ function dialog(kind,label,heading,html,buttons,back){
  for(const [i,[text,fn]] of buttons.entries()){
   const button=document.createElement('button')
   button.className=['primary','secondary','plain'][i]||'plain'
+  if(kind==='pause'&&i===0)button.dataset.resume=''
   button.textContent=text;button.onclick=fn
   $('options').append(button)
  }
@@ -185,13 +208,13 @@ function dismiss(){
 }
 function guide(){
  dialog('guide','EVA   /   MANUAL DE VUELO','Cómo jugar',
- '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, cruzá la esclusa y observá la Tierra en la Cúpula. Usá <b>V</b> para quedarte y otra vez para ir a la cápsula. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
+ '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, cruzá la esclusa y observá la Tierra en la Cúpula. Usá <b>V</b> para quedarte y otra vez para ir a la cápsula. Con <b>N</b> podés ver la Tierra de noche o de día. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
  '<p>En la balsa arrastrá para mirar. Al llegar la lancha, usá <b>V</b> para seguir mirando o apuntá al salvavidas para subir.</p>'+
  '<p>Seguí el aro naranja para llegar a cada puesto. Mantené el gesto hasta acoplarte y soltá. El aro se pone verde al apuntar bien.</p>'+
- '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Si perdés la señal, el oxígeno queda en pausa.</p>'+
+ '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Con la mano abierta, apuntá por un segundo a la pausa, Continuar, la vista o los botones de la cúpula. Separá la mano del botón antes de volver a elegir. Si perdés la señal, el oxígeno queda en pausa.</p>'+
  '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
  '<p>En la aproximación, soltá para seguir por inercia y volvé a impulsar para acelerar. El traje frena al llegar. En el descenso usá <b>V</b> o el ojo para entrar a la cabina. Arrastrá o hacé pinza a los lados para inclinar la cápsula.</p>'+
- '<p><b>H</b> reduce el visor durante la historia. <b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada reparación empieza con una reserva de oxígeno nueva.</p>'+
+ '<p><b>L</b> repite el último mensaje de Control cuando el canal está libre. <b>H</b> reduce el visor durante la historia. <b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada puesto tiene una reserva nueva. Por cada segundo de juego se consume oxígeno de '+airScale+' segundos de actividad exterior.</p>'+
  '<p><b>T</b> alterna el trazado de rayos. Mirá el reflejo del casco en el tablero, las sombras bajo los cables y la cápsula en el agua. Podés guardar tu preferencia en Plan de vuelo.</p>'+
  '<p>En <b>Paseo orbital</b>, elegí la vista con <b>1–7</b>. Acercate con la rueda o con dos dedos. <b>6</b> encuadra el eclipse, <b>7</b> abre la Cúpula y <b>H</b> oculta el visor.</p>'+
  '<p><b>C</b> guarda una foto. <b>R</b> inicia o guarda un clip de hasta 30 segundos. Se captura la escena 3D con el sonido del juego. La webcam queda fuera.</p>'+
@@ -246,6 +269,7 @@ async function prepare(target,useCam,keep=false){
   if(plan.mode==='campaign')beginSegment(resume?.key||'eclipse')
   else newMission(Number(plan.station))
   resume=null
+  lastControl=null
  }
  if(target==='tour')document.body.classList.remove('helmet')
  hide('capture',false)
@@ -276,8 +300,10 @@ function newMission(index){
  sc.look.yaw=sc.look.pitch=0
  cursor.x=cursor.y=0
  setText('goal',game.site.name)
- setText('percent','100%')
- $('air').classList.remove('low');dom('#air i').style.width='100%'
+ const percent=airPercent(game.air)+'%'
+ setText('percent',percent)
+ setText('airScale','Consumo ×'+airScale)
+ $('air').classList.remove('low');dom('#air i').style.width=percent
  const who=plan.mode==='campaign'?'EVA 0'+(index+1)+' / 04':plan.mode==='duel'?plan.players[player].name:'PRÁCTICA'
  setText('stage',who+'  ·  '+game.site.view)
  $('dots').innerHTML='<i></i>'.repeat(steps[index])
@@ -386,7 +412,14 @@ async function warmView(){
  }
  if(ticket===cancelPending)warmView()
 }
+function domeLight(){
+ if(!sc||overlay||!(mode==='tour'?sc.orbit.view===6:mode==='play'&&game?.segment==='cupola'))return
+ const dome=sc.orbit.dome
+ dome.night=!dome.night
+ for(const key of ['domeLight','tourLight'])setText(key,dome.night?'Ver día':'Ver noche')
+}
 function setView(i){
+ hide('tourLight',i!==6)
  sc.orbit.view=i
  hide('ray',!sc.rays.available)
  if(i===5||i===6)Object.assign(i===5?sc.orbit.portrait:sc.orbit.dome,{yaw:0,pitch:0,radius:91})
@@ -456,6 +489,7 @@ on('tourCam',()=>camUse?stopCam():startCamera('tour'))
 on('guide',guide);on('audio',toggleSound);on('expand',fullscreen)
 on('ray',toggleRay)
 on('clearView',()=>setQuiet(true))
+on('domeLight',domeLight);on('tourLight',domeLight)
 on('look',toggleLook);on('stay',toggleLook);on('suspend',pause)
 Array.from($('scenes').children).forEach((b,i)=>b.onclick=()=>setView(i))
 
@@ -524,11 +558,13 @@ window.addEventListener('keydown',e=>{
   return
  }
  if(overlay)return
+ if(k==='KeyL'&&!e.repeat)repeatControl()
  if(k==='KeyM')toggleSound()
  if(k==='KeyF')fullscreen()
  if(mode==='home')return
  if(k==='KeyC'&&!preparing)media.still(sc)
  if(k==='KeyR')media.clip(sc)
+ if(k==='KeyN'&&!e.repeat)domeLight()
  if(k==='KeyV')toggleLook()
  if(k==='KeyT')toggleRay()
  if(k==='KeyP')pause()
@@ -587,7 +623,8 @@ function hud(spot,lost){
  position(aim,(cursor.x+1)*.5*innerWidth,(1-cursor.y)*.5*innerHeight)
  aim.classList.toggle('held',cursor.down)
  dom('#aim circle').style.strokeDashoffset=100-100*q.progress
- const air=Math.ceil(q.air*100)
+ $('play').classList.toggle('retro',flight&&q.pack.docking)
+ const air=airPercent(q.air)
  setText('percent',air+'%');$('air').classList.toggle('low',air<25)
  dom('#air i').style.width=air+'%'
  if(air<25&&!warned){warned=true;sound.cue('low');toast('Reserva de oxígeno baja')}
@@ -601,11 +638,13 @@ function hud(spot,lost){
  setText('action',lost?'Oxígeno en pausa · Esc para cambiar de control':
   blocked?'Separá índice y pulgar para activar el control':pausedLook?(camUse?'Mové la mano en pinza':'Arrastrá la vista')+' · V o el ojo para volver':
   q.release&&q.step===0?'Soltá para empezar':done&&(q.index===3||plan.mode!=='campaign')?'Volviendo a la esclusa':
-  !done&&!q.release&&q.idle>6&&q.idle%12>6?q.advice:verb.replace('%',command))
+  !done&&!q.pack.docking&&!q.release&&q.idle>6&&q.idle%12>6?q.advice:verb.replace('%',command))
 }
 function loop(now){
  requestAnimationFrame(loop)
  const dt=clamp((now-previous)/1000,0,.08);previous=now
+ const nav=camUse&&sc&&!preparing&&!document.hidden&&!quiet&&(!overlay||overlay==='pause')
+ if(navigateByHand(dt,webcam,nav,overlay==='pause'||pausedLook||mode==='tour'||game?.segment&&!game.manual))return
  if(!sc||preparing||overlay||mode==='home'||document.hidden)return
  if(sc.needs(mode==='tour'?null:game)){warmView();return}
  readInput(dt)

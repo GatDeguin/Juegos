@@ -3,10 +3,10 @@ import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
 import {measure,gesture} from '../src/peralte/camera.js'
+import {duration} from '../src/peralte/fall.js'
 import {BONUS,LENGTH,clamp,cones,gates,race,step,track} from '../src/peralte/route.js'
 
-const out='qa/peralte/'
-fs.mkdirSync(out,{recursive:true})
+const out=(process.env.ESTUDIO_OUT||'qa/peralte')+'/'
 const file=process.argv.includes('--web')?'docs/Peralte.html':'Peralte.html'
 const points=[]
 points[0]={x:.5,y:.23}
@@ -31,13 +31,20 @@ for(const hz of [60,100,144])for(const clean of [true,false]){
   assert.equal(r.hits,gates.length)
   if(clean)assert.ok(!r.falls&&!r.strikes&&r.t-BONUS*r.hits<50)
   else{
-    assert.ok(r.strikes>0&&r.t-BONUS*r.hits<54)
-    assert.deepEqual(events.filter(e=>['fall','land','recover'].includes(e)),['fall','land','recover'])
+    // Sin esquivar los conos hay un roce y dos impactos frontales. Separar
+    // el tiempo de recuperación del tiempo en que el piloto tiene control.
+    assert.equal(r.strikes,3)
+    assert.equal(r.falls,2)
+    assert.ok(r.t-BONUS*r.hits-duration*r.falls<54)
+    assert.deepEqual(events.filter(e=>['fall','land','recover'].includes(e)),['fall','land','recover','fall','land','recover'])
   }
   assert.equal(events.at(-1),'finish')
   assert.equal(events.filter(e=>e==='sector').length,2)
 }
+console.log('Simulación de 24 puertas con y sin choques a 60, 100 y 144 Hz OK')
+if(process.argv.includes('--sim'))process.exit(0)
 
+fs.mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
 async function open(options={}){

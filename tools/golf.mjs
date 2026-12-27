@@ -9,7 +9,7 @@ function patch(html,from,to){
   return html.replace(from,()=>to)
 }
 
-function integrate(html,tracker,plus){
+export function integrateGolf(html,tracker,plus){
   html=patch(html,'</head>',`<link rel="icon" href="data:,">
 <style>
 body #title{text-align:center;padding:22px 5vw;overflow:auto;justify-content:safe center;text-shadow:0 2px 7px #000}
@@ -131,12 +131,12 @@ export function buildGolf(portable,esbuild){
   const end=web.indexOf('function Vw(s)',start)
   if(start<0||end<0)throw Error('Cambió el cargador de Golf')
   const local=web.slice(0,start)+'function Sv(s){return new URL("golf/"+s,document.baseURI).href}function wv(){return true}'+web.slice(end)
-  const site=integrate(local,tracker,plus).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
+  const site=integrateGolf(local,tracker,plus).replace(/[ \t]+$/gm,'').replace(/^ +\t+/gm,s=>s.replaceAll('\t','  '))
   fs.mkdirSync('docs/golf',{recursive:true})
   for(const [file,bytes] of files)fs.writeFileSync('docs/golf/'+file,bytes)
   fs.writeFileSync('docs/Golf.html',site)
   if(portable){
-    const standalone=integrate(original,tracker,plus)
+    const standalone=integrateGolf(original,tracker,plus)
     fs.writeFileSync('Golf.html',standalone)
     fs.writeFileSync('Golf-Offline.html',standalone)
   }

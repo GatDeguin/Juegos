@@ -1,33 +1,10 @@
+import {valley} from './valley.js'
 import * as T from 'three'
 export function surfaces(scene,tex){
  const atlas=tex.material
  atlas.colorSpace=T.NoColorSpace;atlas.anisotropy=4
- const data={atlas:{value:atlas},dawn:{value:tex.alba},stars:{value:tex.noche},climate:{value:new T.Vector4()},focus:{value:new T.Vector4()},clock:{value:0},view:{value:new T.Vector4()}}
- const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
- uniforms:data,depthWrite:false,depthTest:false,
- vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}',
- fragmentShader:`varying vec2 v;
- uniform sampler2D dawn,stars;
- uniform vec4 climate,view;
- void main(){
-  vec2 dir=v-.5;
-  dir.x*=view.x;
-  dir=mat2(cos(view.z),-sin(view.z),sin(view.z),cos(view.z))*dir;
-  vec2 q=vec2(.556+view.y*.7,.5+view.w)+dir*vec2(.487,.862);
-  // Soft projection near the photographic boundary retains a nonzero derivative.
-  vec2 extent=abs(q-.5),margin=max(extent-.38,vec2(0.));
-  q=.5+sign(q-.5)*(min(extent,vec2(.38))+.119*margin/(.119+margin));
-  vec3 day=texture2D(dawn,q).rgb, night=texture2D(stars,q).rgb;
-  float alpine=clamp(climate.w+climate.z,0.,1.);
-  float sunlit=exp(-14.*length((q-vec2(.911,.681))*vec2(1.58,1.)));
-  day=day*(vec3(.93,.97,1.08)-alpine*.09)+vec3(1.,.53,.18)*sunlit*.74;
-  vec3 col=mix(day,night*vec3(.63,.46,.63),climate.x);
-  col=mix(col,vec3(.55,.62,.73),climate.y*.8);
-  col=mix(col,vec3(.56,.67,.81),climate.w*.91*(1.-smoothstep(.39,.69,v.y)));
-  gl_FragColor=vec4(col,1.);
-  #include <colorspace_fragment>
- }`}))
- sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky)
+ const data={atlas:{value:atlas},dawn:{value:tex.alba},stars:{value:tex.noche},climate:{value:new T.Vector4()},focus:{value:new T.Vector4()},clock:{value:0}}
+ const sky=valley(scene,data)
  const snow=new T.MeshLambertMaterial({side:T.DoubleSide})
  snow.onBeforeCompile=p=>{
   Object.assign(p.uniforms,data)
@@ -65,27 +42,59 @@ export function surfaces(scene,tex){
     vec3 col=mix(cold,hot,sun*(.24+.55*exposure+.21*bank));
     col=mix(col,vec3(.144,.226,.348),.17*(1.-exposure)+.21*tree);
     col+=vec3(.028,.041,.074)*large;
-    float groomPhase=slope.x*83.+sin(s.y*.2)*.5;
+    // Pasadas viejas de máquina y huellas que se pierden con la nieve nueva.
+    // La coordenada del terreno mantiene los cortes quietos al girar la vista.
+    float dist=slope.y;
+    float bankCut=sin(dist*.086)+.44*sin(dist*.213+2.1);
+    float line=slope.x-.46-3.76*bankCut;
+    float footprint=clamp(fwidth(line),.002,.57);
+    float nick=abs(abs(line)-.142);
+    float groove=(1.-smoothstep(.029,.063+footprint,nick))*(1.-smoothstep(.07,.25,footprint));
+    float drift=smoothstep(.36,.81,.57*lee+.43*detail.g);
+    float traffic=mix(.33,.96,groom)*(1.-climate.z)*(1.-climate.y);
+    float tamped=smoothstep(.06,.45,sin(slope.x*1.247+sin(dist*.03)*.35)+.82*drift);
+    float table=clamp(groom+.36*tamped*traffic,0.,1.);
+    float groomPhase=slope.x*138.+sin(s.y*.2)*.5+.26*frost.g;
     float lines=1.-smoothstep(.9,4.7,fwidth(groomPhase));
-    float ripples=(sin(groomPhase)-.23*cos(groomPhase*2.))*.16*groom*near*lines;
+    float ripples=(sin(groomPhase)-.23*cos(groomPhase*2.))*.184*mix(.32,1.,drift)*table*near*lines;
+    ripples+=traffic*near*((.082-.198*groove)*drift-.052*tamped);
+    ripples-=.096*groove*drift*near*traffic;
+    float chalk=texture2D(atlas,vec2(0.,.5)+m(s*vec2(2.7,1.33)+.132*warp)).r;
+    ripples+=near*(chalk-.52)*(.11+.125*drift)*(.37+.63*(1.-groom));
     float wind=sin(23.*s.x+5.*s.y+large*6.+.94*warp.x);
-    ripples+=.031*wind*near*(1.-groom);
+    float crust=smoothstep(.3,.76,.63*lee+.25*large+.12*detail.r);
+    float windFilter=1.-smoothstep(.8,3.1,fwidth(23.*s.x+5.*s.y));
+    ripples+=.027*wind*near*(1.-groom)*(1.-crust)*windFilter;
+    float grains=1.-smoothstep(.65,2.5,length(fwidth(s))*145.);
+    fleck=mix(.5,fleck,grains);
     col*=vec3(.118,.135,.184)+.84*frost.rgb+.24*large+near*(fleck-.5)*.15+ripples;
     col*=1.-block*.68;
     float spec=pow(max(0.,dot(normalize(cameraPosition-wPos),reflect(normalize(vec3(-.74,-.32,.72)),normalize(cross(dFdx(wPos),dFdy(wPos)))))),6.);
-    col+=vec3(1.,.78,.51)*spec*(.055+.215*frost.g);
+    col+=vec3(1.,.78,.51)*spec*(.045+.182*frost.g)*(.51+.79*crust);
     col=mix(col,vec3(.43,.49,.6)*(.62+.48*frost.r),climate.y*.89);
     float vein=texture2D(atlas,m(s*.076+warp*.038)+.5).g;
     float glow=texture2D(atlas,m(s*.191+clock*.002)+.5).g;
     float fresnel=pow(1.-min(1.,abs(dot(normalize(cameraPosition-wPos),normalize(cross(dFdx(wPos),dFdy(wPos)))))),3.);
     vec3 blue=vec3(.021,.104,.211)*(.38+.82*frost.r)+vec3(.027,.355,.59)*pow(glow,3.)+vec3(.11,.69,.75)*pow(vein,5.);
     blue+=vec3(.14,.39,.52)*fresnel*(.43+glow)+vec3(1.,.8,.57)*spec*.17;
+    // Grietas con perspectiva: una segunda lectura queda bajo la superficie.
+    vec3 skyRay=normalize(cameraPosition-wPos);
+    vec2 refrOffset=.041*skyRay.xz/max(.42,abs(skyRay.y));
+    float trapped=texture2D(atlas,m((s+refrOffset)*.076+warp*.038)+.5).g;
+    blue+=vec3(.085,.37,.52)*smoothstep(.58,.88,trapped)*(1.-fresnel);
+    blue*=.78+.32*trapped;
+    // Las ondulaciones reciben luz lateral y quedan más azules en sombra.
+    vec2 dune=vec2(s.x+.26*s.y,s.y-.19*s.x);
+    float ridge=sin(dune.x*41.+warp.x*3.4+sin(dune.y*4.1)+.22*large);
+    float definition=near*(1.-smoothstep(.02,.12,length(fwidth(dune))));
+    col*=1.+.068*ridge*definition*(1.-groom)*(1.-crust);
+    col+=vec3(.04,.074,.111)*definition*pow(1.-abs(skyRay.y),2.)*(.54+.5*frost.b);
     col=mix(col,blue,climate.z);
     float light=exp(-.095*lateral*lateral-.018*(along-5.)*(along-5.))+.11*exp(-.032*lateral*lateral-.006*(along-13.)*(along-13.));
     float lamp=exp(-.26*pow(abs(abs(slope.x)-7.25),2.)-.21*pow(abs(mod(-s.y+8.,16.)-8.),2.));
     col=mix(col,(vec3(.012,.023,.054)+light*vec3(.4,.53,.76)+vec3(1.,.49,.165)*lamp)*(.17+frost.rgb*.97),climate.x);
     float glint=pow(max(0.,sin(dot(normalize(wPos-cameraPosition),vec3(19.,31.,26.))+fleck*57.)),6.);
-    col+=smoothstep(.979,.998,fleck)*glint*near*frost.r*vec3(1.46,1.18,.89)*(.15+sun);
+    col+=smoothstep(.979,.998,fleck)*glint*grains*near*frost.r*vec3(1.46,1.18,.89)*(.075+.78*sun)*(.52+.62*crust);
     col*=1.-.24*tree*band;
     float shade=exp(-7.*lateral*lateral-2.4*along*along)*focus.w;
     outgoingLight=col*(1.-shade*.76);

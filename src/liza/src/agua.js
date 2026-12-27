@@ -33,12 +33,19 @@ vec3 oleaje(vec2 p,float fuerza,out vec3 normalAgua,out float jac){
 }
 `
 function desplazarBarro(v){
-  return v.replace('varying vec3 vR;',`uniform float uMoja,uT;
+  return v.replace('varying vec3 vR;',`uniform float uMoja,uT,uNie,uRojo;
+    uniform sampler2D tH,tRojo;
     ${aguaGLSL}
     varying vec3 vR;`).replace('vR=position;',`
       float zona=cuenca(position.xz)*smoothstep(.16,1.,uMoja);
       vec3 N;float J;
       if(zona>.0)transformed+=oleaje(position.xz,zona,N,J);
+      if(uNie>.5&&max(abs(position.x),abs(position.z))<6.45){
+        vec2 hv=position.xz/13.+.5;
+        vec3 marca=texture2D(tH,hv).rgb;
+        transformed.y+=.005*marca.b-.009*marca.r;
+        if(uRojo>.5)transformed.y-=.003*texture2D(tRojo,hv).r;
+      }
       vR=position;`)
 }
 const superficieDeAgua=`
@@ -69,7 +76,8 @@ const superficieDeAgua=`
     float cresta=1.-smoothstep(.64,.769,jac);
     gEspuma=clamp((cresta*.31+estela*.57)*smoothstep(.32,.64,rayos)*pud,0.,.65);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.43,.39),gEspuma);
-    gRug=mix(gRug,.092+.48*gEspuma,pud);
+    // El barro húmedo dispersa los reflejos puntuales de las antorchas.
+    gRug=mix(gRug,mix(.41,.255,smoothstep(.18,.86,uMoja))+.135*(terron-.25)+.41*gEspuma,pud);
   }
 `
 class HojasFlotantes {

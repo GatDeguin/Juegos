@@ -22,6 +22,7 @@ export async function world(canvas,onLost){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.042,660),refCam=cam.clone()
  const mirror=new T.WebGLRenderTarget(512,288)
  const U={time:{value:0},dark:{value:0},grain:{value:turbulence()},mirror:{value:mirror.texture},reflection:{value:new T.Matrix4()},reflections:{value:1}}
+ U.frente={value:new T.Vector3()};U.haz={value:new T.Vector3()}
  const traceWater=rayScene(U,mirror)
  U.wash={value:new T.Vector4()};U.launchRing={value:new T.Vector4()}
  U.saturation={value:0};U.rush={value:0}
@@ -36,7 +37,7 @@ export async function world(canvas,onLost){
  const shadow=shadows(gl,U)
  const dome=skyDome(scene,U),terrain=landscape(U),stretch=water(U)
  const neoprene=fabric(U.grain.value)
- const boat=raft(scene,U),gates=slalom(scene,U),stroke=paddle(scene,neoprene)
+ const boat=raft(scene,U),gates=slalom(scene,U),stroke=paddle(scene,neoprene,U)
  const recoverRider=recovery(scene,neoprene)
  const hemi=new T.HemisphereLight(0xf1faff,0x436786,1.8)
  const sun=new T.DirectionalLight(0xfff1dc,2.45)
@@ -114,24 +115,33 @@ export async function world(canvas,onLost){
   yaw=approach(yaw,-Math.atan((centre(s+13)-centre(s))/13+.17*f.turn+f.vel*.009),7,inertia)
   roll=approach(roll,(-f.turn*.143+f.roll*.6+f.crash*.109*f.force*f.impactSide*sin(f.crash*15))*move,9,inertia)
   const shake=.013*bob*cos(s*.77)+f.crash*.021*sin(t*32)*move
-  const jolt=move*(f.landing*.169+f.pressure*.049)
+  const rebote=f.landing*Math.sin(Math.min(.47,Math.max(0,t-f.sprayAt))*19.3)
+  const jolt=move*(f.landing*.204+.108*rebote+f.pressure*.055)
   const elevation=f.y+f.heave*(.33+.67*move)
   cam.position.set(centre(s)+f.u,elevation+1.25-jolt,-s)
-  cam.rotation.set(tilt+shake*.52,yaw,roll+shake*.44,'YXZ')
+  cam.rotation.set(tilt+shake*.52-(.20*f.lean+.068*f.blade)*(calm?.52:1),yaw,roll+shake*.44,'YXZ')
   const rush=move*(lipLift*2.6+airflow*6.7+vertigo*3.7+f.landing*7.4+f.pressure*1.8)
-  cam.fov=clamp(67+f.speed*.265+rush+f.power*1.6+Math.max(0,1.36-cam.aspect)*15,67,96)
+  cam.fov=clamp(72+f.speed*.265+rush+f.power*1.6+Math.max(0,1.36-cam.aspect)*15,67,96)
   boat.position.copy(cam.position)
   const trim=move*(f.pitch*.69-.085*f.landing+.044*vertigo)
-  boat.rotation.set(tilt+.114+trim+shake*1.2-.042*f.stroke, yaw-.066*f.turn,roll*1.24+shake+f.roll*.63*move,'YXZ')
+  boat.rotation.set(tilt+.114+trim+shake*1.2-.027*f.blade, yaw-.066*f.turn,roll*1.24+shake+f.roll*.63*move,'YXZ')
   boat.position.add(seat.set(-.105*f.turn,-1.23-.031*cos(t*7.9)*bob+jolt*.63,-.15).applyEuler(boat.rotation))
   const flex=(f.force*f.crash*Math.sin(f.crash*13)*.04+.035*f.landing)*move
   boat.scale.set(1+flex*.35,1-flex*.92,1+flex*.24)
   boat.position.x-=flex*f.impactSide
+  // Lean over the bow during the reach, keeping the point of entry in view.
+  const seated=1-smooth(.01,.35,f.spill)+smooth(1.77,2.24,f.spill)
+  const reach=f.air?0:(.55+.45*f.lean)*seated*(1-lipLift)*(1-smooth(.04,.34,f.landing))
+  cam.position.add(seat.set(0,.10,-(1.08+.09*f.lean)).applyEuler(boat.rotation).multiplyScalar(reach))
   U.wash.value.set(f.u,f.s,f.leftWash,f.rightWash)
   U.launchRing.value.set(f.sprayX,f.sprayS,f.t-f.sprayAt,f.sprayForce)
   U.saturation.value=f.wet;U.rush.value=f.film
   const braced=recoverRider(f,cam,boat,calm)
   cam.updateProjectionMatrix();cam.updateMatrixWorld()
+  // El foco viaja con la cabeza y se orienta unos grados por encima del centro
+  // de la imagen para que la entrada y la roca reciban la luz antes que la proa.
+  U.frente.value.set(0,.084,-.062).applyQuaternion(cam.quaternion).add(cam.position)
+  U.haz.value.set(.076*f.turn+.038*f.roll,.198+(calm?.044:.015)*f.lean,-1).normalize().applyQuaternion(cam.quaternion)
   gates(f);prepare(s);stroke(f,cam,calm,braced)
   for(const {ground,waves,a,b} of segments){
    ground.visible=b>s-14&&a<s+259;waves.visible=b>s-6&&a<s+220
@@ -260,7 +270,7 @@ function bowSpray(boat,U){
  const random=rng(482),origins=[],jets=[]
  // Emit from the waterline along the outside of the two forward tubes.
  // Neighbouring drops break off the same sheet of water in small fans.
- for(const side of [-1,1])for(let i=0;i<116;i++){
+ for(const side of [-1,1])for(let i=0;i<203;i++){
   const phi=.25+random()*.92,when=random()*.89,lift=random()*.82
   for(let j=0;j<10;j++){
    const a=phi+.072*random()
@@ -284,17 +294,22 @@ function bowSpray(boat,U){
     float side=sign(position.x);
     bool impact=jet.w>.5;
     // Independent streams of short wavelets, plus a single burst on landing.
-    float age=impact?impactAge-.183*jet.x:mod(time+jet.x,.63);
+    float age=impact?impactAge-.242*jet.x:mod(time+jet.x,.63);
     float pulse=.72+.28*sin((time-age)*14.+side*1.7);
     float lift=1.+max(0.,side*pull)*.67;
     float local=side<0.?wash.z:wash.w;
     float strength=impact?force*(1.+.44*side*strike):(.5*flow+.89*local)*pulse*lift;
-    float life=impact?.38+.27*jet.z:.27+.18*jet.z;
+    float life=impact?.52+.31*jet.z:.27+.18*jet.z;
     float opacity=smoothstep(0.,.055,age)*(1.-smoothstep(life*.56,life,age));
     opacity*=smoothstep(.025,.42,strength)*(.69+.31*jet.y);
-    float fan=impact&&jet.x<.32?-1.:1.;
+    float fan=impact&&jet.x<.39?-1.:1.;
     vec3 v=vec3(side*fan*(.49+1.56*jet.y),1.93+4.57*jet.z,.65+1.87*jet.x);
     v.y*=.33+.67*min(1.25,strength);
+    if(impact){
+     v.y+=1.54*strength+1.42*jet.z;
+     v.x+=.38*side*(jet.z-.4);
+     v.z*=.76+.47*jet.y;
+    }
     vec3 p=position+age*v;
     p.y-=4.905*age*age;
     v.y-=9.81*age;
@@ -307,7 +322,7 @@ function bowSpray(boat,U){
     float ppm=focal/max(.32,-eye.z);
     vec2 screenSpeed=(velocity.xy+eye.xy*velocity.z/max(.32,-eye.z))*ppm;
     axis=normalize(vec2(screenSpeed.x,-screenSpeed.y)+.0001);
-    float width=max(1.,ppm*(.0025+.006*jet.y*jet.y));
+    float width=max(1.,ppm*(.0025+.006*jet.y*jet.y)*(impact?1.28+.42*strength:1.));
     float extent=width+min(4.*width,length(screenSpeed)*.004);
     gl_PointSize=extent+2.;
     shape=vec3(width,extent,opacity);
@@ -345,17 +360,17 @@ function bowSpray(boat,U){
    void main(){
     float u=uv.x,t=uv.y;
     float phi=.14+u*1.26;
-    float age=t*(.195+.024*cos(18.*u+side));
+    float age=t*(.244+.034*cos(18.*u+side));
     float born=impactAge-age;
-    float surge=force*smoothstep(-.018,.046,born)*(1.-smoothstep(.063,.34,born));
+    float surge=force*smoothstep(-.034,.023,born)*(1.-smoothstep(.118,.435,born));
     float lift=side<0.?wash.z:wash.w;
     float noise=.107*sin(38.*u-16.*(time-age)+side)+.066*cos(83.*u+side*3.8+26.*time);
-    float power=(flow*.31+lift*.58+surge*(1.15+.43*side*strike))*(1.+noise);
+    float power=(flow*.31+lift*.58+surge*(1.79+.51*side*strike))*(1.+noise);
     float envelope=smoothstep(0.,.27,u)*(1.-smoothstep(.8,1.,u));
-    float r=1.08+age*(.67+power*1.38);
+    float r=1.08+age*(.67+power*.84);
     vec3 p=vec3(side*r*sin(phi),.16,-.68-r*.95*cos(phi));
-    p.y+=age*((1.29+power*4.2)*envelope-4.905*age);
-    p.z+=age*(1.24+power*.66);
+    p.y+=age*((1.29+power*4.2+surge*2.55)*envelope-4.905*age);
+    p.z+=age*(1.24+power*.49-1.01*surge);
     band=vec3(u,t,power*envelope);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }`,
@@ -368,7 +383,7 @@ function bowSpray(boat,U){
     float n=texture2D(grain,uv*vec2(2.45,1.32)).r;
     float froth=texture2D(foam,uv+vec2(n*.043)).r;
     float t=band.y;
-    float rim=smoothstep(.03,.24,t)*(1.-smoothstep(.33,.96,t));
+    float rim=smoothstep(.03,.19,t)*(1.-smoothstep(.49,1.,t));
     float breakup=texture2D(grain,vec2(uv.x+side*.08,uv.y)*5.2).g;
     float wet=smoothstep(.05,.49,band.z)*smoothstep(.11,.54,n+froth*.46+(breakup-.5)*.66-t*.81);
     vec3 rgb=mix(vec3(.18,.48,.52),vec3(1.45,1.52,1.55),clamp(froth*.92+n*.62+t*.21,0.,1.));
@@ -380,9 +395,9 @@ function bowSpray(boat,U){
  })
  return (f,cam,dpr)=>{
   uniforms.strike.value=f.spraySide;uniforms.force.value=f.sprayForce
-  uniforms.pull.value=f.side*f.effort*sin(PI*f.stroke/.63)
+  uniforms.pull.value=f.side*f.effort*f.blade
   uniforms.impactAge.value=f.t-f.sprayAt
-  uniforms.flow.value=clamp(rough(f.s)*f.speed/26+.12*Math.abs(f.turn))
+  uniforms.flow.value=clamp(rough(f.s)*f.speed/8+.12*Math.abs(f.turn))
   uniforms.focal.value=.5*innerHeight*dpr*cam.projectionMatrix.elements[5]
   spray.visible=!f.air&&(uniforms.flow.value+f.leftWash+f.rightWash>.025||uniforms.impactAge.value<.85)
   for(const sheet of sheets)sheet.visible=spray.visible

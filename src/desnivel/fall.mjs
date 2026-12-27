@@ -36,7 +36,8 @@ export function fallFrame(r){
   const {kind,side,at,height,hit}=r.fall
   const t=clamp(r.t-at,0,fallTime),block=kind==='block',wall=kind==='wall'
   const drop=kind==='drop',gap=drop||kind==='short'
-  const speed=clamp(r.v/19.8),force=.42+.58*speed
+  const speed=clamp(r.v/19.8),normal=clamp(Math.abs(r.vx)/7.2)
+  const force=.42+.58*(wall?.55*speed+.45*normal:speed)
   const release=ease(.04,.23,t)
   const land=ease(hit-.29,hit,t),after=Math.max(0,t-hit)
   const bounce=.099*force*Math.sin(Math.PI*clamp(after/.21))*(1-clamp(after/.21))
@@ -48,7 +49,7 @@ export function fallFrame(r){
   const riderS=r.s+Math.min(run,slide(advance,t,1.08))
   const bikeS=block?r.s-.62*ease(0,.77,t):r.s+Math.min(run,slide(advance*(wall?.73:.81),t,1))
   const drift=gap?Math.min(1.2,Math.max(.3,Math.abs(r.vx)*.3)):(wall?2.37:1.57)*force
-  const recoil=wall?side*.42*ease(0,.16,t)*(1-ease(.16,.7,t)):0
+  const recoil=wall?side*(.19+.27*normal)*ease(0,.16,t)*(1-ease(.16,.7,t)):0
   const riderX=r.x+out*drift+recoil, bikeX=r.x+out*(wall?1.06:block?.66:-.49)
   const pilot=place(riderS,riderX),bike=place(bikeS,bikeX)
   if(gap&&r.s<catchAt){
@@ -72,8 +73,16 @@ export function fallFrame(r){
   // Los demás apoyos limitan el balanceo en los adoquines y el peralte.
   const axis=V(1,0,0).applyQuaternion(tire)
   const radius=.34*Math.sqrt(Math.max(0,1-axis.y**2))+.033
-  const lift=Math.max(...[.61,-.65].map(z=>radius-V(0,.37,z).applyQuaternion(tire).y),
-    ...[-.45,.45].map(x=>.035-V(x,1.02,-.337).applyQuaternion(tire).y))
+  // Cada apoyo tiene una cota distinta en pendiente. Comparar ambos ejes
+  // con la cota central elevaba de golpe la rueda al empezar el vuelco.
+  const support=(x,y,z,clearance)=>{
+    const p=V(x,y,z).applyQuaternion(tire)
+    const s=bikeS-p.z
+    const rise=gap?0:floor(s,bike.x+p.x-center(s))-bike.y
+    return rise+clearance-p.y
+  }
+  const lift=Math.max(...[.61,-.65].map(z=>support(0,.37,z,radius)),
+    ...[-.45,.45].map(x=>support(x,1.02,-.337,.035)))
   bike.y+=lift+bounce
   if(block)bike.z+=.49*kick
   const floorHeight=pilot.y

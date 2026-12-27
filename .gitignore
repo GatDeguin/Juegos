@@ -1,5 +1,6 @@
 /.work/
 /node_modules/
+/src/chuza/node_modules/
 /*.html
 !/tenis-pov.html
 !/tiro-libre.html

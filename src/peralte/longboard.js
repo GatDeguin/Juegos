@@ -1,4 +1,5 @@
 import {clamp} from './route.js'
+import {coneRecoil} from './stance.js'
 
 // Dimensiones en metros. d crece hacia la nariz. La lija sobre el eje
 // delantero es la referencia vertical para el montaje de los trucks.
@@ -28,10 +29,11 @@ export function top(d,x){
 export function boardPose(r,motion=1){
   const load=r.load??r.steer,slip=r.slide||0
   const course=Math.atan2(r.vx,r.v+1)
-  const lean=r.roll*(1-.31*slip)
+  const recoil=coneRecoil(r)
+  const lean=r.roll*(1-.31*slip)+recoil*.119
   // Ángulo de cada eje para un radio de giro v²/a con reparto simétrico.
   const steering=Math.atan((AXLE-LENGTH/2)*r.turn/Math.max(16,r.v*r.v))
-  const yaw=course*.66+load*slip*.40
+  const yaw=course*.66+load*slip*.40+recoil*.102
   const angle=r.travel/RADIUS
   const vibration=(.0007+.0015*(r.edge?1:0))*Math.sin(r.s*4.1)*clamp(r.v/20)
   return {lean,steering,yaw,angle,settle:motion*(vibration+r.shake*.003*Math.sin(51*r.t))}

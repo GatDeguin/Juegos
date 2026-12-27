@@ -352,10 +352,13 @@ export function makePilot(scene,cam,env,sunField){
     pov[k].hand.rotation.set(T.MathUtils.clamp(.328+.73*flex+.56*trim+.38*flow,-.45,.45),
      T.MathUtils.clamp(-.103+.038*turn+.19*trim+.22*flow,-.18,.18),
      T.MathUtils.clamp(-.061+.52*bend+.23*trim-.77*flow-.039*j,-.18,.16))
-    a.position.y+=.16*trim
+    const brace=f.reset?T.MathUtils.smoothstep(f.t-f.hit.t,0,.18):0
+    a.position.y+=.16*trim+.17*brace
+    a.position.x+=.18*brace
+    a.position.z-=.09*brace
     a.position.z-=.09*trim
     a.rotation.order='YXZ';a.rotation.y=1.229+f.tuck*.23-.43*fold
-    a.rotation.x=-.045+bend*.18
+    a.rotation.x=-.045+bend*.18+.54*brace
     a.rotation.z=.23+.066*j*f.roll
     a.rotateX(twist)
     pov[k].hand.tension(f.t,pressure,side,j)

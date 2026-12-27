@@ -66,14 +66,29 @@ export function integrateAvatar(source,tracker){
 let he=(gt,ve)=>{
  let Se=l.qc.clone().multiply(new wt().setFromAxisAngle(Ot,ve?-1.27:-2.48)),`)
   change('this.handL.position.copy(l.lead)',`
-this.constrainGrip(l,D,U,Q.wrist,pe.wrist);
+this.constrainGrip(l,D,U,Q.wrist,pe.wrist,y);
 c.group.position.copy(l.hosel);
 this.handL.position.copy(l.lead)`)
   // Proyectar el conjunto palo + puños sobre el alcance de los dos brazos
   // antes de calcular los codos. Se conservan las longitudes de los huesos.
   change('}breathe(e){let t=1+.012',`}
-constrainGrip(club,left,right,first,second){
- const shift=this.F.clone().multiplyScalar(.16*Hn.smootherstep(this.theta,1.4,2.45))
+constrainGrip(club,left,right,first,second,spine){
+ // En el remate la bisagra del palo sigue su plano, pero las manos se
+ // elevan con el giro del pecho. Resolver ambas a la vez evita atravesar
+ // el cuerpo o separar el grip del palo. En el impacto no hay corrección.
+ const shift=new _t(),theta=this.theta,r=Math.abs(theta)
+ if(this.kind!=='putter'&&r>.12){
+  const lat=left.clone().sub(right).normalize()
+  const front=new _t().crossVectors(lat,spine).normalize()
+  const out=theta>0,blend=Hn.smootherstep(r,.12,1.24)
+  const lift=Hn.smootherstep(r,.42,2.78)
+  const side=(out?1:-1)*(.128+.052*lift)
+  const high=-.315+(out?.478:.403)*lift
+  const away=.35-.057*lift
+  const target=left.clone().lerp(right,.5)
+    .addScaledVector(lat,side).addScaledVector(spine,high).addScaledVector(front,away)
+  shift.copy(target).addScaledVector(first,-.5).addScaledVector(second,-.5).multiplyScalar(blend)
+ }
  const delta=new _t(),reach=(this.L.upper+this.L.fore)*.987
  const fit=(shoulder,wrist)=>{
   delta.copy(wrist).add(shift).sub(shoulder)
@@ -89,6 +104,25 @@ constrainGrip(club,left,right,first,second){
  for(const point of [club.hosel,club.lead,club.trail,first,second])point.add(shift)
 }
 breathe(e){let t=1+.012`)
+
+  // Base del pie derecho. En la terminación gira sobre la punta de la
+  // suela visible (z=.213, tobillo en .0153), no sobre el centro del pie.
+  // El talón se despega después del golpe. El putt conserva ambos apoyos.
+  change('a?0:e>0?Math.min(e,1.2)*.06:e*.015',
+    'a?0:.106*Hn.smootherstep(e,0,2.05)-.038*Hn.smootherstep(-e,0,2.36)')
+  section('let fe=a?0:Hn.clamp((e-.4)/1.2,0,1)','je=zd(oe,Je,this.L.thigh',`
+   let fe=a?0:Hn.smootherstep(e,.22,2.17),roll=fe*.68
+   const planted=r.clone().addScaledVector(i,-.1).normalize()
+   const forward=r.clone().addScaledVector(i,-.1-.43*fe).normalize()
+   const toe=.213-.0153
+   const Je=de.clone().addScaledVector(Ot,.085),
+    Ue=Ae.clone().addScaledVector(planted,toe)
+     .addScaledVector(forward,.085*Math.sin(roll)-toe*Math.cos(roll))
+     .addScaledVector(Ot,.085*Math.cos(roll)+toe*Math.sin(roll)),
+   `)
+  change('B=r.clone().addScaledVector(i,-.1+fe*.6).normalize()','B=forward')
+  change('crossVectors(Ot,B).normalize(),-fe*.9),[,,]', 'crossVectors(Ot,B).normalize(),roll),[,,]')
+  change('crossVectors(Ot,B).normalize(),-fe*.9);this.shoeR', 'crossVectors(Ot,B).normalize(),roll);this.shoeR')
 
   // No convertir el movimiento de fondo en un tiro si Pose deja de responder.
   section('var bv={nose:0,lSh:11','Wd=class{constructor(){this.charging',tracker+'\nvar ')

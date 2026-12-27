@@ -67,11 +67,19 @@ export class Terreno{
     const bk=d.peralte,ru=[[-.42,.085,.24],[-.12,.11,.26],[.07,.07,.2],[.31,.10,.26],[.55,.06,.22],[-.68,.05,.22]],perf=new Float32Array(p.N*5);for(let i=0;i<perf.length;i++)perf[i]=p.perfil(i*p.L/perf.length)
     const pf=s=>{const f=((s/p.L*perf.length)%perf.length+perf.length)%perf.length,i=f|0;return mix(perf[i],perf[(i+1)%perf.length],f-i)}
     this.s=new Float32Array(0)
+    // Un texel cada 80 cm, separado del mapa físico de deformación.
+    const ex=Math.ceil(nx/4),ez=Math.ceil(nz/4),phase=2*Math.PI*Math.round(p.L/19)/p.L
+    const axis=this.trazo=new Uint8Array(ex*ez*4)
     for(let j=0;j<nz;j++){const z=z0+j*CEL;for(let i=0;i<nx;i++){const n=j*nx+i,q=near[n],x=x0+i*CEL;let h=H[n]
         if(q<0){h+=.05*Math.abs(perlin(x/.9,z/.9,71))*d.rugoso;H[n]=h;continue}
         const rx=x-p.x[q],rz=z-p.z[q],s=q*p.ds+rx*p.tx[q]+rz*p.tz[q],D=-rx*p.tz[q]+rz*p.tx[q],far=Math.sqrt(dist[n])*CEL,ad=far>Math.abs(D)+1.5?far:Math.abs(D),k=p.k[q],zt=p.natural(s)+pf(s)
         const ab=clamp(Math.abs(k)*24-.35)*bk,ban=clamp(D*-Math.sign(k)/w,0,1.3)**2.1*ab,ext=ab>0&&D*k<0,m=ext?1-sstep(w*mix(.95,1.25,clamp(ab)),w*mix(1.6,2.0,clamp(ab)),ad):1-sstep(w*.95,w*1.6,ad)
         if(m<=0){H[n]=h+.05*Math.abs(perlin(x/.9,z/.9,71))*d.rugoso;continue}
+        if((i&3)===0&&(j&3)===0){
+          const z=4*((j>>2)*ex+(i>>2)),a=phase*s,offset=Math.round((D+16)*2048)
+          axis[z]=Math.round(127.5*(1+Math.cos(a)));axis[z+1]=Math.round(127.5*(1+Math.sin(a)))
+          axis[z+2]=offset>>8;axis[z+3]=offset&255
+        }
         const borde=d.lomo*Math.exp(-(((ad-w*1.13)/.55)**2))*(.6+.6*perlin(x/2.1,z/2.1,3))*(1-clamp(ab));let u=0
         for(let g=0;g<6;g++){const[o,dp,an]=ru[g],c=o*w+.55*perlin(s/9,g*3.7,21+g)+.18*perlin(s/2.6,g,31+g),e=(D-c)/an;if(e>-4&&e<4)u+=-dp*Math.exp(-e*e)*(.65+.5*perlin(s/5,g*2.2,41))+dp*.45*Math.exp(-(((Math.abs(e)-1.7)/.7)**2))}
         u=(u*d.surcos+.04*fbm(s/1.3,D/.8,2,51)*d.surcos)*m

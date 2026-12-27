@@ -9,7 +9,7 @@ export const SKINS=[
  {id:'oro',n:'La Doctora',c:['#3a0a1e','#a11d4e','#f7d9a0'],b:'#e2b34c',need:'doctora'}];
 function flightTex(c){const cv=document.createElement('canvas');cv.width=cv.height=256;const g=cv.getContext('2d');const q=g.createLinearGradient(0,0,256,256);q.addColorStop(0,c[1]);q.addColorStop(1,c[0]);g.fillStyle=q;g.fillRect(0,0,256,256);
  g.lineCap='round';for(let k=0;k<3;k++){g.strokeStyle=['rgba(0,0,0,.35)',c[2],'rgba(255,255,255,.65)'][k];g.lineWidth=[17,11,3][k];g.save();g.translate([4,0,-2][k],[5,0,-2][k]);g.beginPath();for(let i=0;i<=60;i++){const t=i/60,a=t*7.2,r=58*(1-t*.84);const x=140+Math.cos(a+2.6)*r,y=96+Math.sin(a+2.6)*r;i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();g.beginPath();g.moveTo(92,122);g.bezierCurveTo(70,190,150,214,226,190);g.stroke();g.beginPath();g.moveTo(84,130);g.bezierCurveTo(60,170,40,200,30,240);g.stroke();g.restore()}
- g.fillStyle=c[2];for(const[x,y,r]of[[140,92,13],[226,190,9],[30,238,8]]){g.beginPath();g.arc(x,y,r,0,7);g.fill()}g.strokeStyle='rgba(0,0,0,.4)';g.lineWidth=6;g.strokeRect(2,2,252,252);
+ g.fillStyle=c[2];for(const[x,y,r]of[[140,92,13],[226,190,9],[30,238,8]]){g.beginPath();g.arc(x,y,r,0,7);g.fill()}g.strokeStyle=c[2];g.lineWidth=11;g.strokeRect(5,5,246,246);
  const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t}
 const lat=(pts,seg=20)=>{const g=new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),seg);g.rotateX(-Math.PI/2);return g}; // y → -z
 let GEO;function geo(){if(GEO)return GEO;const P=[];P.push([0,-.0225]);P.push([.0027,-.0225]);P.push([.0031,-.021]);const r0=.0034;
@@ -22,7 +22,7 @@ let GEO;function geo(){if(GEO)return GEO;const P=[];P.push([0,-.0225]);P.push([.
  return GEO={b:lat(P,24),t:lat(tip,14),s:lat(sh,16),f}}
 const MC={};function mats(sk){if(MC[sk.id])return MC[sk.id];const D=o=>patch(new T.MeshStandardMaterial(o),{direct:true});
  const fm=patch(new T.MeshPhysicalMaterial({map:flightTex(sk.c),side:T.DoubleSide,roughness:.32,envMapIntensity:.8,clearcoat:.5,clearcoatRoughness:.2}),{direct:true});fm.emissiveMap=fm.map;fm.emissive=new T.Color(.06,.045,.03);
- return MC[sk.id]={b:D({color:new T.Color(sk.b).lerp(new T.Color('#8d8578'),.25),metalness:1,roughness:.30,envMapIntensity:1.5}),t:D({color:0x9a9a9c,metalness:1,roughness:.2,envMapIntensity:1.5}),s:D({color:new T.Color(sk.c[0]).multiplyScalar(.7),metalness:.2,roughness:.35}),f:fm}}
+ return MC[sk.id]={b:D({color:new T.Color(sk.b).lerp(new T.Color('#8d8578'),.25),metalness:1,roughness:.30,envMapIntensity:1.5}),t:D({color:0xdadfe6,metalness:.88,roughness:.27,envMapIntensity:1.65}),s:D({color:new T.Color(sk.c[1]),metalness:.2,roughness:.35}),f:fm}}
 export function dartMesh(sk=SKINS[0]){const G=geo(),M=mats(sk),g=new T.Group;for(const k of['b','t','s','f']){const m=new T.Mesh(G[k],M[k]);m.castShadow=true;m.receiveShadow=k!=='f';g.add(m)}g.userData.sk=sk;return g}
 // ------------------------------------------------------------- física
 export const G=9.81,KD=.0105,HZ=600,DT=1/HZ;

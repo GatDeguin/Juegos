@@ -10,8 +10,8 @@ parser.add_argument('--archivo', type=Path, default=Path('Juegos-Arcade-Offline.
 args=parser.parse_args()
 menu=Path('Jugar.html')
 titles=re.findall(r'href="([\w-]+\.html)"',menu.read_text(encoding='utf-8'))
-if len(titles)!=22 or len(set(titles))!=22:
- raise ValueError('Se esperaban 22 enlaces de juego únicos en Jugar.html')
+if len(titles)!=23 or len(set(titles))!=23:
+ raise ValueError('Se esperaban 23 enlaces de juego únicos en Jugar.html')
 for name in titles:
  f=Path(name)
  if args.comparar and f.read_bytes()!=(args.comparar/name).read_bytes():
@@ -22,13 +22,14 @@ files=pages+list(Path('docs/licencias').glob('*.txt'))
 zipfile=args.archivo
 with ZipFile(zipfile,'x',ZIP_DEFLATED,compresslevel=6) as z:
  for f in files:z.write(f, str(f).replace('docs/','').replace('docs\\',''))
- z.writestr('LEEME.txt',f'''ARCADE EN CASA · {len(titles)} JUEGOS
+ z.writestr('LEEME.txt',f'''FICHINES · {len(titles)} JUEGOS
+Convertí tu casa en un salón de arcade con solo la webcam.
 
 Extraé el ZIP completo y abrí Jugar.html en Chrome o Edge con aceleración gráfica.
 Mantené los {len(pages)} archivos HTML en la misma carpeta. No se necesita conexión.
 Elegí una portada y apretá ? o Y en el mando. Las flechas recorren las guías.
-La webcam es opcional y se procesa en el dispositivo. Si el navegador bloquea
-el permiso en un archivo local, podés usar los controles alternativos.
+La webcam se procesa en el dispositivo. Riendas requiere webcam y permiso
+del navegador. En los demás juegos podés usar los controles alternativos.
 Despejá el espacio y hacé gestos cortos. Para patear no hace falta una pelota.
 
 https://gatdeguin.github.io/Juegos/

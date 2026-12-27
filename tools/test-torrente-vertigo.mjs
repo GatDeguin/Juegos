@@ -25,7 +25,7 @@ try{
   await p.evaluate(()=>{
    for(let i=0;i<35&&torrente.mode==='start';i++)tick(100)
    if(torrente.mode!=='ride')throw Error('load')
-   window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
+   // Compare the sky from the neutral seated view before leaning over the paddle.
    tick(2)
   })
   const snap=async(name,n=0)=>{
@@ -72,10 +72,17 @@ try{
    }
    first=image
   }else await p.evaluate(()=>tick())
-  await p.evaluate(()=>torrente.seek(12))
+  await p.evaluate(()=>{
+   window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
+   torrente.seek(12)
+  })
   await snap('rapidos',66)
   await p.evaluate(()=>torrente.seek(2126))
   await snap('borde',13)
+  await p.evaluate(()=>{
+   for(let i=0;i<45&&!torrente.state.air;i++)tick(100)
+   if(!torrente.state.air)throw Error('No se produjo el salto')
+  })
   await snap('vuelo',55)
   await snap('picada',51)
   if(baseline){await p.close();break}

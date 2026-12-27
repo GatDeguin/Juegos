@@ -97,6 +97,18 @@ export function gable(g,x,z,top,w,side){
     g.quad('plain',[e,top,z+.027],[mid,top+3,z+.027],[mid,top+2.82,z+.027],[e,top-.19,z+.027],0xd8c2a8)
     g.quad('plain',[e,top,z+.028],[mid,top+3,z+.028],[mid,top+3.072,z+.028],[e,top+.072,z+.028],0x5a4233)
   }
+  // Alternan pequeños respiraderos dobles y óculos. Las lamas quedan
+  // detrás de las jambas y dentro del plano inclinado del hastial.
+  if((Math.floor(-z/12)+Math.floor(Math.abs(mid)*.63)+side)%3===1){
+    for(const dir of [-1,1]){
+      const c=mid+.48*dir
+      g.box(c,top+1.31,z+.074,.73,1.08,.13,0xcbb596)
+      g.box(c,top+1.31,z+.147,.55,.9,.041,0x362c28)
+      for(let j=-2;j<=2;j++)g.box(c,top+1.31+j*.16,z+.183,.56,.069,.071,0x78604d)
+      g.box(c,top+.77,z+.091,.85,.104,.29,0xe3cbaa)
+    }
+    return
+  }
   const pt=(i,r,offset)=>[mid+r*Math.sin(i*Math.PI/10),top+1.34+r*Math.cos(i*Math.PI/10),z+offset]
   for(let j=0;j<20;j++){
     g.quad('plain',pt(j,.61,.046),pt(j+1,.61,.046),pt(j+1,.47,.1),pt(j,.47,.1),0xf2dabc)

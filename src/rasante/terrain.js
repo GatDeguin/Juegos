@@ -16,7 +16,7 @@ import {stone,mirrorFinish} from './mineral.js'
 import {atmosphere} from './air.js'
 import {grass} from './grass.js'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
-import {path,grade,wall,rockZone,outletSlope,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp} from './flight.mjs'
+import {path,grade,wall,rockZone,outletSlope,floor,valley,eye,needles,widthAt,rng,forest,blend,clamp,lerp,icyBed,mirrorStart,mirrorEnd} from './flight.mjs'
 import {V} from './pilot.js'
 import firnImg from './serac.webp'
 import iceImg from './blueice.webp'
@@ -226,7 +226,7 @@ function canyon(scene,maps,flow,anchors,cracks){
    const flank=1-blend(d,0,Math.min(16,.41*(b[1]-b[0])))
    const bank=snow*flank*flank*blend(b[2],7,38)*(3.9+6.1*rock)
    let light=lerp(l,.31*(1-flank*.78),snow)
-   if(s>=850&&s<2050){
+   if(icyBed(s)){
     const edge=1-blend(d,0,Math.min(14,.36*(b[1]-b[0])))
     light=(.29+.044*rock)*(1-.91*edge*edge)
     for(const [z,cx,r] of needles)if(Math.abs(z-s)<75){
@@ -235,9 +235,10 @@ function canyon(scene,maps,flow,anchors,cracks){
      light*=(.11+.89*blend(stone,1,2.35))*(.44+.56*blend(cast,.43,1.87))
     }
    }
-   return [x,floor(Math.max(s,0),x,b)+scree+bank-(s>1850&&s<2050?.07:0),-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47), .87*light,1.2*light,1.55*light]
+   const recess=.07*blend(s,mirrorStart,mirrorStart+5)*(1-blend(s,mirrorEnd-5,mirrorEnd))
+   return [x,floor(Math.max(s,0),x,b)+scree+bank-recess,-s,x*.045+.15*sin(s*.073)+.04*sin(x*.44),s*.04+.076*sin(x*.47), .87*light,1.2*light,1.55*light]
   })
-  add(s0,s1,geo,s0>=850&&s0<2050?floorIce:bed)
+  add(s0,s1,geo,icyBed(s0)?floorIce:bed)
  }
  function wave(s,j){return sin(s*.11+4*j)*.54+.21*cos(s*.7)+sin(s*.038+j)*.73}
  for(const [s,x,r,H] of needles){
@@ -319,13 +320,18 @@ function canyon(scene,maps,flow,anchors,cracks){
  }
 }
 function water(scene,ice,cracks){
- const refl=new Reflector(new T.PlaneGeometry(71,207),{textureWidth:848,textureHeight:480,color:0x83b8cd,clipBias:.001})
- refl.position.set(0,path(1944)-1.58,-1944)
- refl.rotation.x=-PI/2+Math.atan(grade(1944))
+ // End the reflection where the playable floor curves away from the plane.
+ const centre=(mirrorStart+mirrorEnd)*.5,slope=grade(centre)
+ const length=(mirrorEnd-mirrorStart)*Math.hypot(1,slope)
+ const refl=new Reflector(new T.PlaneGeometry(71,length),{textureWidth:848,textureHeight:480,color:0x83b8cd,clipBias:.001})
+ refl.name='RS-Espejo'
+ refl.position.set(0,floor(centre,0),-centre)
+ refl.rotation.x=-PI/2+Math.atan(slope)
+ refl.renderOrder=1
  scene.add(refl)
  mirrorFinish(refl,ice,cracks)
  return f=>{
-  refl.visible=f.s>1710&&f.s<2055
+  refl.visible=f.s>mirrorStart-165&&f.s<mirrorEnd+55
  }
 }
 function forestLayer(scene,map,flow){

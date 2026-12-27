@@ -46,7 +46,7 @@ const Game = {
       s.replaceChildren(...this.LEC.map((l,i)=>new Option((i+1)+' · '+l.t,i)))
     } Snd.init(); Snd.ui(1); if (modo === 'turnos') { this.st = 'ronda'; return this.show('turnos'); } this.st = 'control'; this.show('control'); },
   async pick(mode) {
-    Snd.init(); this.mode = mode; if (mode === 'mouse') { Cam.stop(); input.mode = 'mouse'; return this.empezar(); }
+    Snd.init(); this.mode = mode; if (mode === 'mouse') { Cam.stop(); input.mode = 'mouse'; return prepararDuelo(); }
     const turn=this.selection=(this.selection||0)+1
     this.st = 'setup'; this.hold = 0; this.show('setup'); const msg = $('#smsg'), btn = $('#sgo'); $('#serr').hidden = true; btn.hidden = true; $('#stitle').textContent = mode === 'mano' ? 'Mostrá la mano' : 'Elegí tu empuñadura'; this.phase = 'load';
     try { if (mode === 'color') Cam.key = null; await Cam.start(mode, t => msg.textContent = t); if (this.st !== 'setup'||turn!==this.selection||Cam.mode!==mode) return; if (mode === 'color') { this.phase = 'key'; msg.textContent = 'Agarrá algo alargado y de color vivo: un fibrón, una regla, una botella. Ponelo dentro del círculo y capturá el color.'; btn.hidden = false; btn.focus(); } else this.toHold(); }
@@ -57,7 +57,7 @@ const Game = {
   setup(dt) {
     Cam.preview($('#big'), true); const a = $('#ring'); if (this.phase !== 'hold') { a.style.transform = 'scaleX(0)'; return; }
     const still = Cam.seen && Cam.vel.length() < .5; if (still) { this.hold += dt; const R = Cam.raw; if (!this.acc) this.acc = { u: R.u, v: R.v, s: R.s, d: R.d.clone() }; else { const k = .1; this.acc.u += (R.u - this.acc.u) * k; this.acc.v += (R.v - this.acc.v) * k; this.acc.s += (R.s - this.acc.s) * k; this.acc.d.lerp(R.d, k); } } else this.hold = Math.max(0, this.hold - dt * 1.5);
-    a.style.transform = `scaleX(${clamp(this.hold / 1.5, 0, 1)})`; if (this.hold >= 1.5 && Cam.n - (this.hn || 0) >= 3) { Cam.setNeutral(this.acc); input.mode = 'cam'; Snd.drum(.5); if (this.recal) { this.recal = false; this.st = 'fight'; this.show(null); } else this.empezar(); }
+    a.style.transform = `scaleX(${clamp(this.hold / 1.5, 0, 1)})`; if (this.hold >= 1.5 && Cam.n - (this.hn || 0) >= 3) { Cam.setNeutral(this.acc); input.mode = 'cam'; Snd.drum(.5); if (this.recal) { this.recal = false; this.st = 'fight'; this.show(null); } else prepararDuelo(); }
   },
   empezar() { $('#touch').hidden = !(matchMedia('(pointer:coarse)').matches && input.mode === 'mouse'); if(this.modo==='maestro')return this.leccion(Number($('#leccion').value)||0); if (this.modo === 'caer') { this.ola = 0; this.run = { ...START(), weapon: 'armas', gear: { head: 'cofia', body: 'gambeson', arms: 'nada', legs: 'nada' } }; this.vida = null; return this.fight(); } this.fight(); },
 
@@ -71,12 +71,22 @@ const Game = {
     this.clean(); Mundo.ambiente(o.amb || r.amb); this.pl = new Player(gear, weapon); this.en = new Enemy(r); if (o.ge) this.en.ge = o.ge; this.en.next = 1.4; this.en.set('saluda'); this.stats = { hits: 0, parries: 0, replicas: 0, taken: 0, best: 0, t: 0 }; this.lastHurt = null; this.slow = this.stop = 0; this.combo = 0; this.repo = -9; $('#replica').hidden=true; input.lmb = input.rmb = false; input.swing = input.th = input.tt = 0; input.prev.copy(input.h); Combat.time = 0; Combat.gcd = -9; Combat.bb.last = -9; Combat.bb.on = Combat.bb.inside = false; Hud.visor(gear.head); Grab.ini(); Mundo.hypeA = Mundo.hypeB = .4; $('#rname').textContent = r.name; $('#rtitle').textContent = r.title; $('#cam').hidden = input.mode === 'mouse'; $('#camwarn').textContent = Cam.mode === 'color' ? 'No veo el objeto' : 'No veo tu mano';
   },
   fight() {
+    tomaLimpia(false)
     const r = this.rival(); this.nuevo(r, this.run.gear, this.run.weapon); if (this.vida) Object.assign(this.pl.body, this.vida); this.st = 'intro'; this.t = 0; if (this.modo !== 'torneo' || !this.run.i) if (this.modo !== 'caer' || !this.ola) this.pts = 0; if (this.modo === 'torneo') this.pts = this.run.pts || 0; this.pts0 = this.pts;
     $('#iname').textContent = r.name + ', ' + r.title; $('#isay').textContent = '«' + r.says + '»'; $('#intro').hidden = false; this.show(null); Snd.drum(); setTimeout(() => Snd.drum(.5), 420); Snd.cheer(.5); Mundo.vitorea(.6);
   },
   puntos(n, t) { if (this.st !== 'fight') return; this.combo = Math.min(5, (this.combo || 0) + 1); this.ct = 3.2; const q = Math.round(n * (1 + (this.combo - 1) * .25) / 5) * 5; this.pts += q; const e = document.createElement('div'); e.textContent = `${t} +${q}` + (this.combo > 1 ? `  por ${this.combo}` : ''); const F = $('#feed'); F.prepend(e); while (F.children.length > 4) F.lastChild.remove(); setTimeout(() => e.remove(), 2600); },
   parada(sp, mv) { this.stats.parries++; this.repo = Combat.time; say(mv > 5 ? 'Desvío' : 'Parada', 1); this.puntos(mv > 5 ? 70 : 45, mv > 5 ? 'Desvío' : 'Parada'); if (this.stats.parries >= 5) this.logro('muro'); if (this.lec) this.lec.par++; },
-  golpe(r, z, sp) { if (this.lec) { this.lec.hit++; if (r.kind === 'punta') { this.lec.pun++; if (input.half) this.lec.med++; } if (r.kind === 'filo') this.lec.fil++; } if (r.tot < 4) return; const elapsed=Combat.time-this.repo, rp=elapsed>0 && elapsed<1; if (rp) { this.stats.replicas++; if(this.lec)this.lec.rep++; say('Réplica',.85); this.logro('reposta'); this.repo = -9; } this.ultimo = { r, half: input.half, z }; this.puntos(r.tot * (rp ? 2 : 1), rp ? 'Réplica' : r.kind === 'punta' ? 'Estocada' : r.kind === 'filo' ? 'Tajo' : 'Golpe'); Grab.marca(r.tot); },
+  golpe(r, z, sp, edge=1, thrust=0, impulse=1) {
+    if(this.lec?.i===0){
+      this.lec.feedback = r.kind==='filo' ? 'Tajo válido' :
+        r.kind==='punta'||thrust>.5 ? 'Entró la punta. Hacé un corte de costado.' :
+        impulse<.22 ? 'Sin envión. Frená la hoja atrás antes de cortar.' :
+        edge<.5 ? 'Pegaste de plano. Mantené la dirección del corte.' :
+        sp<4.5 ? 'Faltó velocidad. Acelerá al acercarte.' :
+        'Golpe sin corte. Pasá el filo de corrido.'
+    }
+    if (this.lec) { this.lec.hit++; if (r.kind === 'punta') { this.lec.pun++; if (input.half) this.lec.med++; } if (r.kind === 'filo') this.lec.fil++; } if (r.tot < 4) return; const elapsed=Combat.time-this.repo, rp=elapsed>0 && elapsed<1; if (rp) { this.stats.replicas++; if(this.lec)this.lec.rep++; say('Réplica',.85); this.logro('reposta'); this.repo = -9; } this.ultimo = { r, half: input.half, z }; this.puntos(r.tot * (rp ? 2 : 1), rp ? 'Réplica' : r.kind === 'punta' ? 'Estocada' : r.kind === 'filo' ? 'Tajo' : 'Golpe'); Grab.marca(r.tot); },
   logro(k) { const s = store.get(); if (s.logros[k] || this.modo === 'turnos') return; s.logros[k] = 1; store.save(); const e = $('#logro'); e.textContent = LOGROS[k][0]; e.classList.add('on'); setTimeout(() => e.classList.remove('on'), 3200); Snd.drum(.4); },
   end(win) { this.st = 'end'; this.t = 0; this.win = win; this.slow = win ? 1.1 : .6; Snd.cheer(1); Mundo.vitorea(1, win ? 0 : 1); $('#intro').hidden = true; if (win) { const ren = this.en.st === 'rendido', S = this.stats; say(ren ? this.en.spec.name + ' se rinde' : 'Victoria', 2.2, true); this.st = 'fight'; if (!S.taken) this.puntos(300, 'Sin un rasguño'); this.puntos(Math.max(0, 260 - S.t * 5), 'Rapidez'); if (ren) this.puntos(120, 'Piedad'); this.st = 'end'; this.logro('sangre'); if (!S.taken) this.logro('limpio'); if (ren) this.logro('piedad'); const u = this.ultimo; if (u && u.half && u.r.kind === 'punta' && this.en.body.gear.body === 'coraza') this.logro('medio'); } else { this.en.set('festeja'); this.run.caidas = (this.run.caidas || 0) + 1; } },
   after() {
@@ -93,7 +103,7 @@ const Game = {
   caida(extra) { this.st = 'dead'; const h = this.lastHurt, r = this.en.spec; $('#dtext').textContent = `Te venció ${r.name}, ${r.title}. ` + (h ? { punta: 'Una estocada', filo: 'Un tajo', golpe: 'Un golpe' }[h.kind] + ' en ' + ZONES[h.zone].name + (this.pl.body.bleed > .3 ? ', y la sangre que perdiste hizo el resto.' : '.') : '') + (extra ? ' ' + extra : ''); $('#dtip').textContent = this.stats.parries < 2 ? 'Cuando arma el golpe, cruzá tu hoja en el camino de la suya. Después de una parada queda abierto.' : r.gear.body === 'coraza' ? 'Contra la placa el filo no sirve. Media espada y de punta al vientre, al cuello o a los brazos.' : r.skill > .4 ? 'Aprende: si repetís el mismo tajo, lo espera. Cambiá de lado o hacé una finta.' : 'Guardá aliento: los tajos amplios seguidos te dejan la espada pesada.'; this.show('dead'); },
 
   /* ---- maestro: se aprende haciendo ---- */
-  LEC: [ { t: 'Tajo', d: 'Mové la espada rápido y de corrido hasta alcanzarlo. Tres tajos.', o: L => L.fil, n: 3, ge: { ag: 0, gu: 0, fi: 0, co: 0, ne: 0 } }, { t: 'Parada', d: 'Va a atacar despacio. Cruzá tu hoja en el camino de la suya. Dos paradas.', o: L => L.par, n: 2, ge: { ag: 1.6, gu: 0, fi: 0, co: 0, ne: 0 } }, {
+  LEC: [ { t: 'Tajo', d: 'Prepará la hoja atrás y cortá de corrido. Solo cuenta el filo.', o: L => L.fil, n: 3, ge: { ag: 0, gu: 0, fi: 0, co: 0, ne: 0 } }, { t: 'Parada', d: 'Va a atacar despacio. Cruzá tu hoja en el camino de la suya. Dos paradas.', o: L => L.par, n: 2, ge: { ag: 1.6, gu: 0, fi: 0, co: 0, ne: 0 } }, {
     t:'Réplica', d:{
       mouse:'Apuntá un poco arriba y a la izquierda del centro. Al ver «Atacá», avanzá y clavá la punta con clic o espacio.',
       cam:'Subí la hoja frente a tu cara, un poco a la izquierda. Al ver «Atacá», empujá el puño hacia la cámara.',
@@ -103,7 +113,12 @@ const Game = {
     o:L=>L.rep, n:1, force:'alto', ge:{ag:1.6,gu:0,fi:0,co:0,ne:0}
   }, { t: 'Estocada', d: { mouse: 'Apuntá y apretá el clic izquierdo o espacio. Dos estocadas.', cam: 'Llevá el puño derecho hacia la cámara, con la hoja apuntando adelante. Dos estocadas.' }, o: L => L.pun, n: 2, ge: { ag: 0, gu: 0, fi: 0, co: 0, ne: 0 } }, { t: 'Media espada', d: { mouse: 'Contra la malla el filo resbala. Mantené el clic derecho para agarrar la hoja y clavá con el izquierdo.', cam: 'Contra la malla el filo resbala. Mostrá la otra mano, como si agarraras la hoja, y empujá las dos hacia la cámara.' }, o: L => L.med, n: 1, ge: { ag: 0, gu: 0, fi: 0, co: 0, ne: 0 }, gear: { head: 'capelina', body: 'malla', arms: 'nada', legs: 'nada' }, cu: 'lope' } ],
   leccion(i) { const l = this.LEC[i]; if (!l) { this.lec = null; this.modo = 'torneo'; const g = this.LEC; say('Ya sabés pelear', 2, true); this.run = START(); return this.fight(); } const b = RIVALS[l.cu ? 4 : 2]; this.nuevo({ ...b, name: 'Maese Gil', title: 'maestro de armas', skill: 0, gear: l.gear || b.gear, amb: 'manana' }, { head: 'nada', body: 'gambeson', arms: 'nada', legs: 'nada' }, 'armas', { ge: l.ge }); this.en.force=l.force; this.lec = { i, rep:0, hit: 0, fil: 0, pun: 0, med: 0, par: 0 }; this.en.set('guardia'); this.en.next = 1; this.st = 'fight'; this.t = 0; this.pts = 0; $('#intro').hidden = true; this.show(null); this.obj(); say(l.t, 1.4, true); },
-  obj() { const L = this.lec, l = this.LEC[L.i], d = typeof l.d === 'string' ? l.d : (input.mode!=='mouse'?l.d.cam:(input.pad?l.d.pad:matchMedia('(pointer:coarse)').matches?l.d.touch:null)||l.d.mouse), n = Math.min(l.n, l.o(L)); $('#obj').hidden = false; $('#obj p').textContent = d; $('#obj i').style.transform = `scaleX(${n / l.n})`; if (n >= l.n && !L.fin) { L.fin = 1; L.tf = 1.5; Snd.cheer(.7); Mundo.vitorea(.8); say('Bien', 1.2, true); } },
+  obj() { const L = this.lec, l = this.LEC[L.i], d = typeof l.d === 'string' ? l.d : (input.mode!=='mouse'?l.d.cam:(input.pad?l.d.pad:matchMedia('(pointer:coarse)').matches?l.d.touch:null)||l.d.mouse), n = Math.min(l.n, l.o(L)); $('#obj').hidden = false;
+    const count=l.t+' · '+n+' / '+l.n
+    for (const [sel,text] of [['#cuenta',count],['#obj p',d],['#motivo',L.feedback||'']]) {
+      const el=$(sel)
+      if(el.textContent!==text)el.textContent=text
+    } $('#obj i').style.transform = `scaleX(${n / l.n})`; if (n >= l.n && !L.fin) { L.fin = 1; L.tf = 1.5; Snd.cheer(.7); Mundo.vitorea(.8); say('Bien', 1.2, true); } },
   finLeccion() { this.leccion(this.lec.i + 1); },
 
   /* ---- duelo por turnos ---- */
@@ -292,7 +307,13 @@ addEventListener('pointermove', e => { const S = Game.st; if (S === 'foto' || S 
 addEventListener('wheel', e => { const k = 1 + Math.sign(e.deltaY) * .07; if (Game.st === 'foto') Foto.r = clamp(Foto.r * k, .7, 7); if (Game.st === 'repe') { Repe.libre = true; Repe.o.r = clamp(Repe.o.r * k, 1, 6); } }, { passive: true });
 canvas.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') return; if (e.button === 0) input.lmb = true; if (e.button === 2) input.rmb = true; }); addEventListener('pointerup', e => { if (e.pointerType === 'touch') return; if (e.button === 0) input.lmb = false; if (e.button === 2) input.rmb = false; });
 addEventListener('contextmenu', e => { if (e.target === canvas) e.preventDefault(); }); addEventListener('blur', () => { input.keys = {}; input.lmb = input.rmb = false; });
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type === 'text') return; const c = e.code, J = ['fight', 'intro'].includes(Game.st); if (J && /^(Arrow|Space|Key[WASDQEC])/.test(c)) e.preventDefault(); input.keys[c] = true; if (e.repeat) return; if (c === 'Escape' || c === 'KeyP') { if (Game.st === 'foto') Foto.salir(); else if (Game.st === 'repe') Repe.salir(); else Game.pause(Game.st !== 'pause'); } if (c === 'KeyR' && Game.st === 'fight') Game.recalibrate(); if (c === 'KeyM') muteBtn(); if (c === 'KeyF') { Game.debug = !Game.debug; $('#dbg').hidden = !Game.debug; Medir.reset(); } if (c === 'KeyV' && ['fight', 'pause'].includes(Game.st)) Foto.abrir(); if (c === 'Space' && J) input.lmb = true; });
+function tomaLimpia(on){
+  document.body.classList.toggle('sinMarcador',on)
+  $('#toma').setAttribute('aria-pressed',String(on))
+  $('#toma').textContent='Toma limpia · '+(on?'Sí':'No')
+}
+$('#toma').onclick=()=>tomaLimpia(!document.body.classList.contains('sinMarcador'))
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' && e.target.type === 'text') return; const c = e.code, J = ['fight', 'intro'].includes(Game.st); if (J && /^(Arrow|Space|Key[WASDQEC])/.test(c)) e.preventDefault(); input.keys[c] = true; if (e.repeat) return; if (c === 'Escape' || c === 'KeyP') { if (Game.st === 'foto') Foto.salir(); else if (Game.st === 'repe') Repe.salir(); else Game.pause(Game.st !== 'pause'); } if (c === 'KeyR' && Game.st === 'fight') Game.recalibrate(); if (c === 'KeyM') muteBtn(); if(c==='KeyH'&&J)$('#toma').click(); if (c === 'KeyF') { Game.debug = !Game.debug; $('#dbg').hidden = !Game.debug; Medir.reset(); } if (c === 'KeyV' && ['fight', 'pause'].includes(Game.st)) Foto.abrir(); if (c === 'Space' && J) input.lmb = true; });
 addEventListener('keyup', e => { input.keys[e.code] = false; if (e.code === 'Space') input.lmb = false; }); document.addEventListener('visibilitychange', () => { if (document.hidden) Game.pause(true); });
 $('#tpause').onclick=()=>Game.pause(true)
 for (const [id, k] of [['tstep','paso'],['tthrust', 'lmb'], ['thalf', 'rmb']]) { const b = $('#' + id); b.addEventListener('pointerdown', e => { e.preventDefault(); input[k] = true; }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => input[k] = false); }
@@ -313,14 +334,64 @@ document.querySelectorAll('[data-op]').forEach(e => e.addEventListener(e.tagName
 /* ---------- Arranque y bucle ---------- */
 let last = performance.now(), slowN = 0, frN = 0, ult = 0;
 function loop(now) {
-  requestAnimationFrame(loop); if (Post.q.fps === 30 && now - ult < 1000 / 30 - 4) return; ult = now; const real = (now - last) / 1000; last = now; Medir.push(real * 1000); const c0 = performance.now(); Game.tick(clamp(real, .001, 1 / 20), now); if (Game.st !== 'pause' || Game._pf !== Post.key || Game._ps) { dibujar(real); Game._pf = Post.key; } Medir.cpu = lerp(Medir.cpu || 4, performance.now() - c0, .05);
+  requestAnimationFrame(loop); if (preparando) return; if (Post.q.fps === 30 && now - ult < 1000 / 30 - 4) return; ult = now; const real = (now - last) / 1000; last = now; Medir.push(real * 1000); const c0 = performance.now(); Game.tick(clamp(real, .001, 1 / 20), now); if (Game.st !== 'pause' || Game._pf !== Post.key || Game._ps) { dibujar(real); Game._pf = Post.key; } Medir.cpu = lerp(Medir.cpu || 4, performance.now() - c0, .05);
   // resolución dinámica: baja de a poco si faltan cuadros, vuelve si sobran
   if (['fight', 'menu'].includes(Game.st) && real < .25 && !document.hidden) { frN++; if (real > 1 / (Post.q.fps === 30 ? 26 : 50)) slowN++; if (frN >= 100) { if (slowN > 45) { if (Post.scale > .62) { Post.scale = Math.max(.6, Post.scale * .86); Post.size(); } else if (Opc.perfil === 'auto' && Post.q !== PERFILES.eco) { const o = ['ultra', 'alto', 'medio', 'eco'], i = o.findIndex(k => PERFILES[k] === Post.q); Game.pa = o[i + 1]; perfil('auto'); Post.scale = .85; Post.size(); } } else if (slowN < 3 && Post.scale < 1) { Post.scale = Math.min(1, Post.scale * 1.07); Post.size(); } frN = slowN = 0; } }
 }
 window.LISTO = false;
+let preparando=false,temporizador
+const pintarCarga=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(ok)))
+$('#reintento').onclick=()=>location.reload()
+function esperaLiza(){
+  clearTimeout(temporizador)
+  $('#demora').textContent=''
+  $('#reintento').hidden=true
+  temporizador=setTimeout(()=>{
+    $('#demora').textContent='La primera carga de gráficos puede tardar. Podés esperar o volver a la biblioteca.'
+    $('#reintento').hidden=false
+  },5500)
+}
+function errorLiza(e){
+  clearTimeout(temporizador)
+  $('#ctx').textContent='No se pudo preparar la escena. Revisá la aceleración gráfica del navegador.'
+  $('#reintento').hidden=false
+  console.error(e)
+}
+async function prepararDuelo(){
+  if(preparando)return
+  if(location.hash==='#quieto')return Game.empezar()
+  preparando=true
+  $('#carga').hidden=false
+  $('#ctx').textContent='Preparando al rival'
+  $('#cbar').style.transform='scaleX(.35)'
+  esperaLiza()
+  try {
+    await pintarCarga()
+    Game.empezar()
+    $('#ctx').textContent='Preparando la primera vista del duelo'
+    $('#cbar').style.transform='scaleX(.78)'
+    await pintarCarga()
+    if(renderer.compileAsync)await renderer.compileAsync(scene,camera)
+    dibujar(.016)
+    await pintarCarga()
+    clearTimeout(temporizador)
+    last=performance.now()
+    preparando=false
+    $('#carga').hidden=true
+  }catch(e){Cam.stop();errorLiza(e)}
+}
+esperaLiza();
 (async () => {
   const bar = $('#cbar'), ct = $('#ctx'); await Pack.load(k => { bar.style.transform = `scaleX(${k * .7})`; }); const paso = async (t, k) => { ct.textContent = t; bar.style.transform = `scaleX(${k})`; if (location.hash !== '#quieto') await new Promise(r => setTimeout(r, 16)); };
   const o = store.get().opc; for (const k in o) if (OP[k]) { const e = document.querySelector(`[data-op=${k}]`); if (e) { if (e.type === 'checkbox') e.checked = o[k]; else e.value = o[k]; } if (k !== 'perfil') OP[k](o[k]); }
   const gl = renderer.getContext(), di = gl.getExtension('WEBGL_debug_renderer_info'), gpu = di ? gl.getParameter(di.UNMASKED_RENDERER_WEBGL) : ''; Game.gpu = gpu; Game.pa = /SwiftShader|llvmpipe|Basic Render/i.test(gpu) ? 'eco' : /Mali|Adreno|PowerVR|Intel.*(HD|UHD)/i.test(gpu) ? 'medio' : /RTX|RX (6|7|9)\d|Apple M[2-9]|Arc/i.test(gpu) ? 'ultra' : 'alto'; if (window.PERFIL) { Game.pa = window.PERFIL; }
-  await paso('Levantando la liza', .75); M.init(); Mundo.init(); FX.init(); await paso('Vistiendo a los rivales', .88); perfil(o.perfil || 'auto'); Game.menu(); await paso('Encendiendo antorchas', .96); if (renderer.compileAsync && location.hash !== '#quieto') { try { await Promise.race([renderer.compileAsync(scene, camera), new Promise(r => setTimeout(r, 6000))]); } catch (e) { } } if (location.hash !== '#quieto') dibujar(.016); $('#carga').hidden = true; window.LISTO = true; last = performance.now(); if (location.hash !== '#quieto') requestAnimationFrame(loop);
-})().catch(e => { $('#ctx').textContent = 'No se pudo iniciar: ' + e.message + '. Probá con la aceleración gráfica activada en Chrome o Edge.'; console.error(e.stack || e); });
+  await paso('Levantando la liza', .75); M.init(); Mundo.init(); FX.init(); await paso('Vistiendo a los rivales', .88); perfil(o.perfil || 'auto'); Game.menu(); await paso('Compilando materiales e iluminación', .91);
+  if (location.hash !== '#quieto') {
+    if(renderer.compileAsync)await renderer.compileAsync(scene,camera)
+    await paso('Dibujando el primer cuadro', .98)
+    await pintarCarga()
+    dibujar(.016)
+  }
+  clearTimeout(temporizador)
+  $('#carga').hidden = true; window.LISTO = true; last = performance.now(); if (location.hash !== '#quieto') requestAnimationFrame(loop);
+})().catch(errorLiza);

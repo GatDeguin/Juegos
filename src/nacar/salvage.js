@@ -25,11 +25,13 @@ function liftingHand(root,material){
     if(!hand.visible)return
     // Anchor the fingertips to the underside of the rotating front lip.
     const length=.78-hingeZ
-    hand.userData.pose(.34,.52,1.7*c.time)
+    const side=c.lado||1
+    hand.scale.x=-side*3.34
+    hand.userData.pose(.34,.45+.26*c.force,1.7*c.time)
     const contact=Math.min(tilt,.64)
-    hand.rotation.set(.58+.28*contact,.53+.28*rise,2.83-.29*rise,'YXZ')
+    hand.rotation.set(.58+.28*contact,side*(.53+.28*rise),side*(2.83-.29*rise),'YXZ')
     offset.set(0,.016,.172).multiplyScalar(hand.scale.y).applyQuaternion(hand.quaternion)
-    hand.position.set(.422+1.17*(1-reach),hingeY+length*sin(contact)+.014-1.15*(1-reach),
+    hand.position.set(side*(.422+1.17*(1-reach)),hingeY+length*sin(contact)+.014-1.15*(1-reach),
       hingeZ+length*cos(contact)+.96*(1-reach)).add(offset)
   }
 }
@@ -129,9 +131,11 @@ export function salvage(scene,make,uniforms){
     const insertion=1-smooth(t,approach-.66,approach)
     const exit=broken?smooth(hit,.06,.67):0
     shaft.visible=insertion<1&&exit<1
-    shaft.position.set(.015+.64*insertion+1.12*exit,eyeY-.018-.76*insertion-.034*load-.6*exit,
+    const side=c.lado||1
+    shaft.scale.x=side
+    shaft.position.set(side*(.015+.64*insertion+1.12*exit),eyeY-.018-.76*insertion-.034*load-.6*exit,
       eyeZ+.37*insertion+.36*exit-.014)
-    shaft.rotation.z=.26-.89*load-.5*exit-.21*insertion+drift
+    shaft.rotation.z=side*(.26-.89*load-.5*exit-.21*insertion+drift)
     material.uniforms.clasp.value.set(lock.position.x,lock.position.y+body.position.y,
       shaft.rotation.z,1-Math.max(exit,insertion))
     flakes(hit,broken)

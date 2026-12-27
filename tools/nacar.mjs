@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib'
 import {copiarPortatil} from './biblioteca.mjs'
 
 const read=file=>fs.readFileSync(file,'utf8').replace(/\r\n?/g,'\n')
-const assets=['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/face.task']
+const assets=['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/face.task','models/hand.task']
 
 export function buildNacar({esbuild,modules,pack}){
   const compile=file=>esbuild.buildSync({entryPoints:['src/nacar/'+file],nodePaths:[path.resolve(modules)],

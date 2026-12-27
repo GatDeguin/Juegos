@@ -1,3 +1,4 @@
+export {abrirRitmo} from './ritmo-gimnasio.js'
 export {BoxingAudio} from './puerto/sound.js'
 export {HeavyBag} from './vision/heavy-bag.mjs'
 export {Duel,Ring,validMotion,ringWorld} from './vision/ring.mjs'
@@ -7,7 +8,7 @@ import {Foley} from './audio.js'
 import {clearAlbum,viewAlbum} from './album.js'
 
 const $=s=>document.querySelector(s)
-const defaults={voice:.92,depth:.88,stability:.62,shade:.74,font:1,reading:1,palms:true,gloves:true,goals:true,pov:1,dominant:0,coach:true,cinematic:true}
+const defaults={voice:.92,depth:.88,stability:.62,shade:.74,font:1,reading:1,palms:true,gloves:true,goals:true,pov:1,southpaw:false,dominant:0,coach:true,cinematic:true}
 const objectives={
   pu:[['Esquivá','Dodge','dodge'],['Bloqueá','Block','block'],['Contraatacá','Counter','counter']],
   ve:[['Interceptá drones','Intercept drones','kill'],['Encadená aciertos','Chain hits','combo'],['Evitá daños','Avoid damage','clean']],
@@ -100,9 +101,11 @@ export function createStory(id,scenes,api){
     const line=cut.scene.lines[++cut.index]
     if(!line){
       const end=cut.end,done=cut.done
-      progress.seen[cut.scene.no]=true
-      if(end){progress.pending=false;progress.finished=true}
-      save()
+      if(!cut.readOnly){
+        progress.seen[cut.scene.no]=true
+        if(end){progress.pending=false;progress.finished=true}
+        save()
+      }
       stop()
       cut=null;cine.hidden=true
       document.documentElement.removeAttribute('data-film')
@@ -131,9 +134,9 @@ export function createStory(id,scenes,api){
     last=performance.now()
   }
   // Skip through the same completion path as the last spoken line, including
-  // the epilogue save. Only Pulso offers this control.
-  let skip
-  if(id==='pu'){
+  // the epilogue save.
+  let skip,filmNav
+  if(id==='pu'||id==='vu'){
     skip=document.createElement('button')
     skip.id='skipBoutFilm'
     skip.onclick=()=>{
@@ -141,14 +144,26 @@ export function createStory(id,scenes,api){
       cut.index=cut.scene.lines.length-1
       nextLine()
     }
-    cine.append(skip)
+    if(id==='vu'){
+      filmNav=document.createElement('div')
+      filmNav.id='flightNav'
+      const restart=document.createElement('button'),advance=document.createElement('button')
+      restart.type=advance.type="button"
+      restart.onclick=()=>{if(cut){cut.index=-1;nextLine()}}
+      advance.onclick=()=>{if(cut)nextLine()}
+      filmNav.append(restart,advance,skip);cine.append(filmNav)
+    }else cine.append(skip)
   }
-  function show(scene,end,done){
+  function show(scene,end,done,readOnly=false){
+    if(filmNav){
+      filmNav.children[0].textContent=tr('Repetir','Replay')
+      filmNav.children[1].textContent=tr('Avanzar','Next')
+    }
     if(skip)skip.textContent=tr('Omitir escena','Skip scene')
     silence()
     task=null;goal.hidden=true
-    progress.pending=end;save()
-    cut={scene,index:-1,t:0,progress:0,elapsed:0,level:0,end,done}
+    if(!readOnly){progress.pending=end;save()}
+    cut={scene,readOnly,index:-1,t:0,progress:0,elapsed:0,level:0,end,done}
     last=performance.now()
     cine.hidden=false
     document.documentElement.dataset.film=id
@@ -202,6 +217,7 @@ export function createStory(id,scenes,api){
     window.addEventListener(type,event=>{
       if(!cut&&!panel.open)return
       const key=event.key
+      if(cut&&filmNav&&filmNav.contains(event.target)&&[' ','Enter'].includes(key))return
       if(cut&&skip&&type==='keydown'&&!event.repeat&&(key==='s'||key==='S'||event.target===skip&&[' ','Enter'].includes(key))){
         event.preventDefault();event.stopImmediatePropagation();skip.click();return
       }
@@ -287,7 +303,8 @@ export function createStory(id,scenes,api){
       label('depth','Paralaje','Parallax',0,1.4)+label('stability','Estabilidad','Stability')+
       toggle('palms','Pausa con dos palmas','Two-palm pause')+toggle('goals','Desafíos extra','Bonus challenges')+
       (id==='pu'?'':'<label>'+tr('Mano de control','Tracking hand')+'<select data-opt="dominant">'+[tr('Automática','Auto'),tr('Izquierda','Left'),tr('Derecha','Right')].map((s,i)=>'<option value="'+i+'" '+(options.dominant===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>')+
-      (id==='pu'?'<label>'+tr('Perspectiva','View')+'<select data-opt="pov">'+[tr('Tribuna','Ringside'),tr('POV con cámara','Webcam POV'),tr('Primera persona','First person')].map((s,i)=>'<option value="'+i+'" '+(options.pov===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label>':toggle('gloves','Guantes articulados','Articulated gloves'))+
+      (id==='pu'?toggle('southpaw','Guardia zurda · números con derecha adelantada','Southpaw · numbers lead with the right')+
+        '<label>'+tr('Perspectiva','View')+'<select data-opt="pov" aria-describedby="povHelp">'+[tr('Tribuna','Ringside'),tr('POV con cámara','Webcam POV'),tr('Primera persona','First person')].map((s,i)=>'<option value="'+i+'" '+(options.pov===i?'selected':'')+'>'+s+'</option>').join('')+'</select></label><small id="povHelp">'+tr('POV con cámara muestra el combate sobre el hombro si no hay webcam. Para ver tus guantes sin webcam, elegí Primera persona.','Webcam POV shows fights over the shoulder without a webcam. Choose First person to see your gloves without a webcam.')+'</small>':toggle('gloves','Guantes articulados','Articulated gloves'))+
       '</section></div><div class="actions"><button data-job="defaults">'+tr('Restaurar estos ajustes','Restore these settings')+'</button><button class="danger" data-job="zero">'+resetLabel()+'</button></div>'
     if(!panel.open)panel.showModal()
   }
@@ -324,6 +341,11 @@ export function createStory(id,scenes,api){
     }
   }
   return {start,end,event,frame,cam,stage,options,settingsName,settings,renew,progress,cue,foley,
+    revisit:(scene,done)=>{
+      if(id!=="pu"||!scenes.includes(scene)||cut)return
+      stage.clear();stage.chapter=scene.no;stage.sector=0
+      show(scene,scene===scenes.at(-1),done,true)
+    },
     album:()=>{previous=document.activeElement;viewAlbum(panel,tr,api.place)},
     recordRound:n=>{progress.round=Math.min(39,n);save()},
     render:(w,gameplay)=>{stage.flash=api.flash?.()??true;stage.draw(w,gameplay,cut,api.still(),api.quality())},

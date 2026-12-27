@@ -33,7 +33,6 @@ export function buildTennis({modules,esbuild,pack}) {
     "}catch(e){video.srcObject?.getTracks().forEach(track=>track.stop());video.srcObject=null;setStatus('No se pudo cargar el detector:")
   swap('Cielo procedural','Cielo procedural de respaldo')
   swap('no se pudo descargar el HDRI','no se pudo cargar el HDRI')
-  swap('else{hdr=null;scene.backgroundIntensity=1;', "else{$('#skyMsg').classList.add('hide');hdr=null;scene.backgroundIntensity=1;")
   const imports = ["import * as THREE from 'three'"]
   for(const module of addons) imports.push("import {"+path.basename(module)+"} from 'three/addons/"+module+".js'")
   const head=original.slice(0,begin)
@@ -42,7 +41,6 @@ export function buildTennis({modules,esbuild,pack}) {
     .replace('#hint:empty{', `body:has(#split:not(.hide)) #hint{bottom:calc(4vh + clamp(29px,3.4vw,53px))}
 body:has(#menu:not(.hide)) #photoBtn{display:none}
 #hint:empty{`)
-    .replace('Descargando cielo HDRI…','Cargando cielo HDRI…')
   buildSport({modules,esbuild,pack,name:'Tenis.html',portable:'Tenis-Offline.html',
     fonts:[['Barlow',[400,600]],['Barlow Condensed',[600,700,800]]],stadium:true,
     head,code:[...imports,code].join('\n'),tail:original.slice(end)})

@@ -1,13 +1,17 @@
 // terreno, cielo y utileria
 import * as T from 'three'
+import {prepararArco,equiparBoxes} from './boxes.js'
 import {CEL} from './pista.js'
+import {protecciones} from './protecciones.js'
+import {vestir} from './hinchada.js'
+import {animarTribuna} from './tribuna.js'
 import {U,brumar} from './luz.js'
 import {clamp,mix,rng,sstep,fbm,perlin} from './mate.js'
 const hx=c=>new T.Color(c)
 export const AMB={canadon:{lej:'#c9a58c',sol:'#ffd9a8',beta:.0020,br:.9,solI:4.8,solC:[1,.86,.68],exp:1.17,env:1},salina:{lej:'#c9b4b6',sol:'#ffd0a0',beta:.0009,br:.85,solI:3.3,solC:[1,.74,.55],exp:1.12,env:1},zonda:{lej:'#7a4a30',sol:'#7a4a30',beta:.0062,br:.13,solI:1.5,solC:[1,.87,.7],exp:1.55,env:1.25}}
 const PAL={rojo:{sand:['#a8603c','#c07a4e','#8f4a2e'],track:['#7a3a22','#93492a','#5b2a19'],st:['#8e3b24','#b2532f','#c96c3c','#7f3322','#d08a5c','#a4452a','#e0a878','#93402a','#b85a34','#6f2c1f']},sal:{sand:['#e4ded6','#f4f0ea','#c9bbae'],track:['#b08f7a','#cdb5a2','#80604c'],st:['#8e5a48','#b07a5e','#c99a7c','#8a5648','#d8b498','#a06a52','#e6ccb4','#8c5a4a','#b88468','#74463c']}}
 const GLSL=`
-uniform sampler2D tN,tM,tSue,tRoc,tSt;uniform vec3 cS0,cS1,cS2,cT0,cT1,cT2;uniform float uSal,uNiv;varying vec3 vP;
+uniform sampler2D tN,tM,tSue,tRoc,tSt,tEje;uniform vec4 uRuta;uniform vec3 cS0,cS1,cS2,cT0,cT1,cT2;uniform float uSal,uNiv;varying vec3 vP;
 float sr(float a,float b,float x){return smoothstep(a,b,x);}
 `
 const FRAG_COL=`
@@ -25,16 +29,64 @@ vec3 rb=texture2D(tRoc,wp.zy*.021,5.).rgb*aw.x+texture2D(tRoc,wp.xy*.021,5.).rgb
 vec3 sand=mix(cS0,cS1,sr(.35,.65,n1));sand=mix(sand,cS2,.6*sr(.52,.72,n2));
 float dk=clamp(mk.b*1.1+sr(.45,.68,n1)*.35,0.,1.);vec3 tr=mix(cT0,cT1,sr(.38,.66,n2));tr=mix(tr,cT2,dk);tr=mix(tr,cT2*.8,mk.a*.75);
 float wz=wp.y+(rb.r-.5)*26.+(r1.r-.5)*.4;vec3 st=texture2D(tSt,vec2(fract(wz/34.),.5)).rgb;st=mix(st,mix(vec3(.112,.018,.0085),vec3(.14,.055,.04),uSal),.33*sr(.55,.95,fract(wz/2.3)));
-float vz=texture2D(tRoc,vec2(wp.x+wp.z,wp.y*.09)*.034).r;st=mix(st,mix(vec3(.07,.014,.008),vec3(.1,.045,.034),uSal),.5*sr(.56,.74,vz));st=mix(st,sand,sr(.6,.88,nG.y));
+float vz=texture2D(tRoc,vec2(wp.x+wp.z,wp.y*.09)*.034).r;st=mix(st,mix(vec3(.07,.014,.008),vec3(.1,.045,.034),uSal),.5*sr(.56,.74,vz));// Vetas discontinuas, canales verticales de erosión y oquedades.
+float erosion=texture2D(tRoc,vec2(wp.x+wp.z*1.27+(r1.r-.5)*1.9,wp.y*.18)*.107).r;
+float veta=sr(.43,.55,erosion+.11*(r2.g-.5))*(1.-sr(.55,.885,erosion));
+float junta=1.-sr(.008,.095,abs(fract((wz+r2.g*2.)*.46)-.55));
+st=mix(st,sand,.15+.24*veta);
+st*=mix(.55,1.28,sr(.22,.73,r1.g*.31+erosion*.44+r2.r*.25))*(1.-junta*.37*sr(.22,.77,erosion));
+st=mix(st,sand,sr(.57,.90,nG.y));
 vec3 col=mix(sand,st,mk.g);float tk=sr(.25,.75,mk.r);col=mix(col,tr,tk);
 float al=mix(mix(s1.r,.5,1.-cer),r1.r,mk.g);col*=mix(.74,1.26,al);
 float ro=mix(.96,.62,dk*tk*.6);float agua=0.;
 #ifndef LEJOS
 if(uSal>.5){float cr=1.-sr(.0,.09,abs(fract(s3.g*9.)-.5));col=mix(col,cS2*.9,cr*.25*(1.-tk));agua=1.-sr(-.012,.006,wp.y-uNiv);agua*=1.-sr(60.,240.,dc)*.25;col=mix(col,vec3(.035,.045,.055),agua);ro=mix(ro,.045,agua);}
 #endif
+// Árido de tres tamaños sobre el talud, con oclusión alrededor de cada piedra.
+vec2 gravelUV=wr*vec2(8.7,11.4);
+float pebbleSeed=fract(52.982*fract(dot(floor(gravelUV),vec2(.06711,.00584))));
+vec2 stone=fract(gravelUV)-.5+.23*vec2(sin(pebbleSeed*61.),cos(pebbleSeed*47.));
+float stoneSize=.06+.17*pebbleSeed;
+float grit=cer*(1.-agua)*(1.-mk.g)*(1.-smoothstep(.25,.8,length(fwidth(gravelUV))))*(1.-tk*dk*.76);
+float gravel=(1.-sr(stoneSize*.57,stoneSize,length(stone)))*grit;
+col*=1.-.4*(1.-sr(.0,stoneSize*1.47,length(stone-vec2(.048,-.055))))*grit;
+col=mix(col,col*vec3(1.86,1.57,1.28)*(.84+.44*pebbleSeed),gravel);
+ro=clamp(ro-.18*dk*tk*cer+.13*gravel,.31,1.);
+// U y V ligadas al recorrido para que las huellas sigan curvas y peraltes.
+// La fase circular conecta la última vuelta del patrón con la primera.
+vec2 treadGrad=vec2(0.);
+#ifndef LEJOS
+vec4 way=texture2D(tEje,(wp.xz-uMap.xy)*uRuta.xy+uRuta.zw);
+vec2 dir=way.rg*2.-1.;
+float trazo=atan(dir.y,dir.x+1e-5)*.159154943;
+float lado=dot(way.ba,vec2(31.875,.12451171875))-16.;
+float valid=smoothstep(.5,.9,dot(dir,dir))*tk*cer;
+float curva=lado+.065*sin(trazo*6.28318)+.087*(s2.r-.5);
+float banda=curva*.728;float fila=floor(banda+.5);
+float centro=(fract(banda+.5)-.5)*1.372;
+float rueda=centro+.084*sin(fila*2.52+trazo*12.56637)+.053*sin(trazo*18.84956);
+float esc=trazo*118.+fila*4.87-abs(rueda)*4.08;
+float taco=abs(fract(esc)-.5);
+float borrar=1.-smoothstep(.26,.98,length(fwidth(dir))*18.8);
+float filo=1.-sr(.071,.111,abs(rueda));
+float pista=valid*(1.-agua)*(.18+.82*sr(.28,.625,s2.r*.55+s1.r*.22+.23*s3.r));
+float tap=filo*borrar*(1.-sr(.16,.315,taco));
+float reborde=1.-sr(.012,.058,abs(abs(rueda)-.12));
+float diente=(1.-sr(.015,.034,abs(abs(rueda)-.049)))*.42+tap;
+col*=1.+pista*(.21*reborde-.13*filo-.35*diente);
+float presion=clamp(mk.a*2.35+mk.b*.43,0.,1.);
+col*=1.-.19*presion*(1.-agua);
+ro=clamp(ro-.1*presion-.05*pista*filo+.05*reborde*pista,.21,1.);
+float dh=.013*pista*(diente-.38*reborde+.43*filo)+.015*presion;
+vec2 h1=dFdx(wp.xz),h2=dFdy(wp.xz);
+float detT=h1.x*h2.y-h1.y*h2.x;
+treadGrad=vec2(h2.y,-h2.x)*dFdx(dh)+vec2(-h1.y,h1.x)*dFdy(dh);
+treadGrad=clamp(treadGrad*sign(detT)/max(abs(detT),.000001),-.49,.49)*cer*(1.-agua);
+#endif
 diffuseColor.rgb=col;
 vec2 dn=(s1.gb*2.-1.)*cer*mix(1.05,.95,tk)+(s2.gb*2.-1.)*.5;dn*=(1.-mk.g)*(1.-agua);
-vec3 nF=normalize(nG+vec3(dn.x,0.,dn.y)*.62);
+dn+=stone*gravel*6.+treadGrad;
+vec3 nF=normalize(nG+vec3(dn.x,0.,dn.y)*.71);
 if(mk.g>.02){vec2 a=(r1.gb*2.-1.)*1.1+(r2.gb*2.-1.)*.9;vec3 rn=vec3(a.y*aw.z,-a.x,a.y*aw.x);nF=normalize(mix(nF,normalize(nG+rn*.75),mk.g));}
 if(agua>.0)nF=normalize(mix(nF,vec3(0.,1.,0.),agua));
 gAo*=mix(1.,mix(.72,1.12,al),.8);
@@ -49,7 +101,9 @@ export class Mundo{
     U.tL.value=this.tL;U.uMap.value.set(t.x0,t.z0,1/((nx-1)*CEL),1/((nz-1)*CEL));U.uBeta.value=a.beta;U.uBr.value=a.br;U.uLej.value=hx(a.lej);U.uSolC.value=hx(a.sol)
     const az=d.sol.az*Math.PI/180,el=d.sol.alt*Math.PI/180;this.sol=new T.Vector3(Math.cos(el)*Math.cos(az),Math.sin(el),-Math.cos(el)*Math.sin(az));U.uSol.value.copy(this.sol)
     const st=new Uint8Array(256*4),C=pal.st.map(hx);for(let i=0;i<256;i++){const f=i/256*C.length,k=f|0,q=sstep(.35,.95,f-k),c=C[k].clone().lerp(C[(k+1)%C.length],q);st.set([c.r*255,c.g*255,c.b*255,255],i*4)}const tS=dt(st,256,1,T.RGBAFormat,T.UnsignedByteType,true);tS.wrapS=T.RepeatWrapping;this.tSt=tS
-    const u={tH:{value:this.tH},tN:{value:this.tN},tM:{value:this.tM},tSue:{value:this.r.suelo},tRoc:{value:this.r.roca},tSt:{value:tS},uSal:{value:d.sal?1:0},uNiv:{value:0},cS0:{value:hx(pal.sand[0])},cS1:{value:hx(pal.sand[1])},cS2:{value:hx(pal.sand[2])},cT0:{value:hx(pal.track[0])},cT1:{value:hx(pal.track[1])},cT2:{value:hx(pal.track[2])}}
+    const ex=Math.ceil(nx/4),ez=Math.ceil(nz/4),sr=4*CEL
+    this.tEje=dt(t.trazo,ex,ez,T.RGBAFormat,T.UnsignedByteType,true)
+    const u={tEje:{value:this.tEje},uRuta:{value:new T.Vector4(1/(ex*sr),1/(ez*sr),.5/ex,.5/ez)},tH:{value:this.tH},tN:{value:this.tN},tM:{value:this.tM},tSue:{value:this.r.suelo},tRoc:{value:this.r.roca},tSt:{value:tS},uSal:{value:d.sal?1:0},uNiv:{value:0},cS0:{value:hx(pal.sand[0])},cS1:{value:hx(pal.sand[1])},cS2:{value:hx(pal.sand[2])},cT0:{value:hx(pal.track[0])},cT1:{value:hx(pal.track[1])},cT2:{value:hx(pal.track[2])}}
     const mk=lej=>{const m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:0});m.userData.u=u
       brumar(m,{clave:'ter'+lej,sinSol:true,previo:s=>{
         s.vertexShader=(lej?'attribute float aCl;varying float vCl;varying vec3 vNW;varying vec3 vP;\n':'uniform highp sampler2D tH;attribute vec3 aO;varying vec3 vP;\n')+s.vertexShader.replace('#include <begin_vertex>',lej?'vec3 transformed=position;vP=position;vCl=aCl;vNW=normal;':
@@ -93,16 +147,22 @@ export class Mundo{
     const ic=new T.IcosahedronGeometry(1,1),pa=ic.attributes.position;for(let i=0;i<pa.count;i++){const k=1+.45*perlin(pa.getX(i)*1.7+pa.getZ(i),pa.getY(i)*1.7,5);pa.setXYZ(i,pa.getX(i)*k*1.15,pa.getY(i)*k*.7,pa.getZ(i)*k)}ic.computeVertexNormals();const nc=pa.count;const cc=d.sal?[214,200,186]:[138,74,48];ic.setAttribute('aC',new T.BufferAttribute(new Uint8Array(nc*4).map((_,i)=>i%4<3?cc[i%4]:255),4,true));ic.setAttribute('aM',new T.BufferAttribute(new Uint8Array(nc*4).map((_,i)=>[230,240,0,0][i%4]),4,true))
     for(let q=0;q<(d.sal?150:900)*this.cal.veg;q++){const x=(r()-.5)*(t.W-6),z=(r()-.5)*(t.D-6);if(!libre(x,z,W+1.6)||enTajo(x,z))continue;const s=.06+.5*r()**3.5;pie.push({x,z,y:alt(x,z)+s*.1,ry:r()*6,rx:r()*.5,s})}this.sembrar(ic,fijo,pie,{dist:80,som:true})
     // fardos y gomas en curvas, banderas en los labios
-    const far=[],gom=[],ban=[];for(let s=0;s<L;s+=3.2){const k=p.en(s).k;if(Math.abs(k)>.045&&!(p.tj&&s>p.tj.s-50&&s<p.tj.s+70)){const q=Math.sign(k)*(W+1.15);if(((s/3.2)|0)%3){const e=en(s,q);far.push({x:e.x,z:e.z,y:e.y-.05,ry:-Math.atan2(e.tz,e.tx)+(r()-.5)*.2,s:1.05})}else{const e=en(s,q);gom.push({x:e.x,z:e.z,y:e.y-.04,ry:r()*6,s:1})}}}
+    const far=[],gom=[],ban=[]
+    for(const {tipo,x,y,z,tx,tz} of protecciones(t).curvas){
+      if(tipo==='fardo')far.push({x,y,z,ry:-Math.atan2(tz,tx)+(r()-.5)*.2,s:1.05})
+      else gom.push({x,y,z,ry:r()*6,s:1})
+    }
     this.sembrar(R.fardo,fijo,far,{dist:120});this.sembrar(R.gomas,fijo,gom,{dist:120});const col=['#00a5a8','#ff5a36','#f2b705','#f1eee6'].map(hx)
     for(const a of p.saltos||[])for(const q of[-1,1]){const e=en(a.lip-1,q*(W+1.7));ban.push({x:e.x,z:e.z,y:e.y-.1,ry:-Math.atan2(e.tz,e.tx)+(q>0?0:3.14),s:1,c:col[1]})}
     for(let i=0;i<7;i++)for(const q of[-1,1]){const e=en(16+i*8,q*(W+1.9));ban.push({x:e.x,z:e.z,y:e.y-.1,ry:-Math.atan2(e.tz,e.tx)+(q>0?0:3.14),s:1.05,c:col[i%3]})}
     this.sembrar(R.bandera,this.mat({k:'ban',dos:true,vc:'uniform float uVto;',v:'float fl=step(.1,aC.a);transformed.z+=fl*sin(uT*7.-position.x*6.+position.y*2.)*.09*position.x*(1.+uVto*.4);',f:'\n#ifdef USE_COLOR\nif(vC.a>.1)diffuseColor.rgb=vColor;\n#endif\n'}),ban,{dist:150})
-    this.arco(en,36);this.labios(en);if(d.noche)this.torres(en,W);if(d.id!=='salina')this.carpas(en,r)
+    this.arco(en,36);prepararArco(this,en);this.labios(en);if(d.noche)this.torres(en,W);if(d.id!=='salina')this.carpas(en,r)
     this.publico(en,W,r)}
-  vallas(en,W){const p=this.t.p,P=[],Uv=[],I=[],N=[],pP=[];let n=0;const paso=4,tj=p.tj,L=Math.floor(p.L/paso);const post=[]
-    for(const q of[-1,1]){const D=q*(W+2.9);for(let i=0;i<L;i++){const s=i*p.L/L;if(tj&&s>tj.s-46&&s<tj.s+tj.largo+24){if(q<0||s>tj.s-6&&s<tj.s+tj.largo+4)continue}const a=en(s,D),b=en(s+p.L/L,D),k=Math.abs(a.k)>.14&&Math.sign(a.k)===q;if(k||this.def.sal&&i%2)continue;post.push(a);const v=(i*5+(q>0?3:0))%8,m=6,dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1
-        for(let e=0;e<=m;e++)for(let h=0;h<=2;h++){const f=e/m,x=a.x+dx*f,z=a.z+dz*f,y=mix(a.y,b.y,f)+.16+h*.5-Math.sin(f*Math.PI)*.05*h/2;P.push(x,y,z);const u=q>0?1-f:f;Uv.push(u,(v+1-h/2*.985-.008)/8);N.push(-dz/l*q*-1,0,dx/l*q*-1);if(e<m&&h<2){const o=n+e*3+h;I.push(o,o+3,o+1,o+1,o+3,o+4)}}n+=(m+1)*3}}
+  vallas(en,W){const p=this.t.p,P=[],Uv=[],I=[],N=[],post=[],tj=p.tj;let n=0
+    for(const {a,b,i,d,dx,dz,l} of protecciones(this.t).vallas){
+        const q=Math.sign(d),v=(i*5+(q>0?3:0))%8,m=6
+        post.push(a)
+        for(let e=0;e<=m;e++)for(let h=0;h<=2;h++){const f=e/m,x=a.x+dx*f,z=a.z+dz*f,y=mix(a.y,b.y,f)+.16+h*.5-Math.sin(f*Math.PI)*.05*h/2;P.push(x,y,z);const u=q>0?1-f:f;Uv.push(u,(v+1-h/2*.985-.008)/8);N.push(-dz/l*q*-1,0,dx/l*q*-1);if(e<m&&h<2){const o=n+e*3+h;I.push(o,o+3,o+1,o+1,o+3,o+4)}}n+=(m+1)*3}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(Uv,2));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setIndex(I);const c=P.length/3;g.setAttribute('aC',new T.BufferAttribute(new Uint8Array(c*4).fill(255),4,true));g.setAttribute('aM',new T.BufferAttribute(new Uint8Array(c*4).map((_,i)=>[235,165,0,0][i%4]),4,true))
     const m=new T.Mesh(g,this.mat({k:'val',dos:true,map:this.r.ban,vc:'uniform float uVto;',v:'transformed+=normal*sin(uT*5.+position.x*1.7+position.z*1.3)*.03*(1.+uVto);if(dot(cameraPosition-(modelMatrix*vec4(position,1.)).xyz,normal)<0.)vMapUv.x=1.-vMapUv.x;'}));m.castShadow=m.receiveShadow=true;m.frustumCulled=false;this.g.add(m)
     const cy=new T.CylinderGeometry(.03,.03,1.5,6);const k=cy.attributes.position.count;cy.setAttribute('aC',new T.BufferAttribute(new Uint8Array(k*4).map((_,i)=>[222,216,204,255][i%4]),4,true));cy.setAttribute('aM',new T.BufferAttribute(new Uint8Array(k*4).map((_,i)=>[230,150,0,0][i%4]),4,true));this.sembrar(cy,this.mat({k:'fijo'}),post.map(a=>({x:a.x,z:a.z,y:a.y+.6})),{dist:90})
@@ -117,24 +177,20 @@ export class Mundo{
     this.inst(this.r.props.torre,this.mat({k:'torre',f:'if(vC.a>.1){diffuseColor.rgb=vec3(1.);totalEmissiveRadiance+=vec3(1.,.93,.82)*14.;}'}),L);this.sp=[];for(let i=0;i<4;i++){const l=new T.SpotLight(0xffffff,0,95,.82,.75,1.35);this.g.add(l,l.target);this.sp.push(l)}}
   carpas(en,r){const L=[],c=['#f1eee6','#00a5a8','#ff5a36','#f2b705'].map(hx),P=[],add=(a,b,c)=>P.push(...a,...b,...c),h=2.2,q=[[-2.2,h,-2.2],[2.2,h,-2.2],[2.2,h,2.2],[-2.2,h,2.2]],z=[0,3.4,0],b=q.map(v=>[v[0],1.85,v[2]]);for(let i=0;i<4;i++){const j=(i+1)%4;add(q[j],q[i],z);add(q[i],q[j],b[i]);add(b[i],q[j],b[j]);const v=q[i],w=.06;add([v[0]-w,0,v[2]],[v[0]+w,0,v[2]],[v[0],2,v[2]]);add([v[0],0,v[2]-w],[v[0],0,v[2]+w],[v[0],2,v[2]])}
     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.computeVertexNormals();const k=P.length/3;g.setAttribute('aC',new T.BufferAttribute(new Uint8Array(k*4).fill(255),4,true));g.setAttribute('aM',new T.BufferAttribute(new Uint8Array(k*4).map((_,i)=>[255,180,0,0][i%4]),4,true))
-    for(let i=0;i<22;i++){const e=en(4+(i%11)*7,(i<11?1:1)*(this.t.p.w/2+13+(i/11|0)*8)+(r()-.5));const dd=this.t.p.loc(e.x,e.z,{i:-1});if(Math.abs(dd.d)<this.t.p.w/2+8)continue;L.push({x:e.x,z:e.z,y:e.y,ry:-Math.atan2(e.tz,e.tx)+(r()-.5)*.1,c:c[i%4]})}this.sembrar(g,this.mat({k:'carpa',dos:true,f:'\n#ifdef USE_COLOR\ndiffuseColor.rgb=vColor;\n#endif\n'}),L,{dist:220})}
-  publico(en,W,r){const p=this.t.p,R=this.r.props,cs=['#f1eee6','#c93a2b','#2c6e9b','#f2b705','#1b1e24','#5a8f4e','#e07b39','#86b7d6','#7a3f86','#d9cdb8'],cp=['#2f3f5c','#1c1e23','#6b6455','#4d5b74','#8c7a5c'],ck=['#c98f6b','#a86f4f','#7d4c35','#deb08e','#b97f5d'],cg=['#17130f','#3a2618','#c93a2b','#f1eee6','#1c2c4a','#5c4630'];const Z=[];const zona=(a,b,q,n,f)=>{for(let i=0;i<n;i++){const s=a+(b-a)*r(),fi=r()*f|0,e=en(s,q*(W+4.1+fi*.85+r()*.35));const o=p.loc(e.x,e.z,{i:-1});if(Math.abs(o.d)<W+3.4||this.t.tajo(e.x,e.z)>.05)continue;Z.push({...e,a:Math.atan2(-(en(s,0).z-e.z),en(s,0).x-e.x)+(r()-.5)*.5})}}
+    for(let i=0;i<22;i++){const e=en(4+(i%11)*7,(i<11?1:1)*(this.t.p.w/2+13+(i/11|0)*8)+(r()-.5));const dd=this.t.p.loc(e.x,e.z,{i:-1});if(Math.abs(dd.d)<this.t.p.w/2+8)continue;L.push({x:e.x,z:e.z,y:e.y,ry:-Math.atan2(e.tz,e.tx)+(r()-.5)*.1,c:c[i%4]})}equiparBoxes(this,L);this.sembrar(g,this.mat({k:'carpa',dos:true,f:'\n#ifdef USE_COLOR\ndiffuseColor.rgb=vColor;\n#endif\n'}),L,{dist:220})}
+  publico(en,W,r){const p=this.t.p,R=this.r.props,cs=['#f1eee6','#c93a2b','#2c6e9b','#f2b705','#1b1e24','#5a8f4e','#e07b39','#86b7d6','#7a3f86','#d9cdb8'],cp=['#2f3f5c','#1c1e23','#6b6455','#4d5b74','#8c7a5c'],ck=['#c98f6b','#a86f4f','#7d4c35','#deb08e','#b97f5d'],cg=['#17130f','#3a2618','#c93a2b','#f1eee6','#1c2c4a','#5c4630'];const Z=[];const zona=(a,b,q,n,f)=>{for(let i=0;i<n;i++){const s=a+(b-a)*r(),fi=r()*f|0,e=en(s,q*(W+4.1+fi*.85+r()*.35));const o=p.loc(e.x,e.z,{i:-1});if(Math.abs(o.d)<W+3.4||this.t.tajo(e.x,e.z)>.05||Z.some(b=>(b.x-e.x)**2+(b.z-e.z)**2<.46))continue;Z.push({...e,a:Math.atan2(-(en(s,0).z-e.z),en(s,0).x-e.x)+(r()-.5)*.5})}}
     const m=this.cal.pub;zona(10,80,1,70*m,3);zona(14,70,-1,46*m,2);for(const a of p.saltos||[]){zona(a.lip-6,a.fin+16,1,34*m,3);zona(a.lip-2,a.fin+14,-1,26*m,2)}
-    const por=[[],[],[],[],[],[]];for(const z of Z)por[r()*6|0].push(z);this.pub=[];const mt=this.pubM=new T.MeshStandardMaterial({roughness:.85});const u=mt.userData.u={uHe:{value:new T.Vector3()},uEx:{value:0},uSu:{value:0}}
-    brumar(mt,{clave:'pub',previo:s=>{s.vertexShader='attribute vec4 aC,aM;attribute vec3 i1,i2,i3,i4;attribute float iF;varying vec3 vK;varying float vA;uniform float uT,uEx,uSu;uniform vec3 uHe;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-      float k=floor(aC.a*255./60.+.5);vK=k<.5?vec3(.1):k<1.5?i1:k<2.5?i2:k<3.5?i3:i4;vA=aM.r;float ar=floor((aM.b*2.-1.)*1.02+.5);vec3 ip=instanceMatrix[3].xyz;float ds=length(ip-uHe);float an=smoothstep(34.,9.,ds)*(1.-uSu)*step(.12,iF)+uEx*smoothstep(90.,20.,ds)*step(.35,fract(iF*7.3));an=clamp(an*1.3-fract(iF*3.7)*.35,0.,1.);
-      if(abs(ar)>.5){float sx=ar;float g=mix(2.55,.12+.22*sin(uT*9.+iF*40.),an);g=mix(g,1.35,uSu*step(.5,fract(iF*5.1))*smoothstep(60.,15.,ds));vec3 pv=vec3(0.,1.42,-.19*sx);vec3 q=transformed-pv;float a=g*-sx;float c=cos(a),n=sin(a);q=vec3(q.x,c*q.y-n*q.z,n*q.y+c*q.z);transformed=pv+q;}
-      transformed.y+=an*max(0.,sin(uT*7.5+iF*30.))*.13;transformed.x+=sin(uT*1.3+iF*20.)*.02*transformed.y;`).replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>')
-      s.fragmentShader='varying vec3 vK;varying float vA;\n'+s.fragmentShader.replace('#include <color_fragment>','diffuseColor.rgb=vK;').replace('#include <aomap_fragment>','gAo*=vA;reflectedLight.indirectDiffuse*=gAo;')}})
-    const dep=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking});por.forEach((l,k)=>{const C=new Map();for(const z of l){const q=(z.x/48|0)+','+(z.z/48|0);(C.get(q)||C.set(q,[]).get(q)).push(z)}for(const z of C.values()){const g=new T.InstancedBufferGeometry().copy(R['per'+k]);const me=this.inst(g,mt,z.map(e=>({x:e.x,z:e.z,y:e.y-.03,ry:e.a,s:.93+r()*.14})),{});const A=n=>new Float32Array(z.length*n),a=[A(3),A(3),A(3),A(3)],f=A(1);z.forEach((_,i)=>{[cs,cp,ck,cg].forEach((c,j)=>hx(c[r()*c.length|0]).toArray(a[j],i*3));f[i]=r()});a.forEach((x,j)=>g.setAttribute('i'+(j+1),new T.InstancedBufferAttribute(x,3)));g.setAttribute('iF',new T.InstancedBufferAttribute(f,1));me.computeBoundingSphere();me.frustumCulled=true;this.celdas.push({m:me,c:me.boundingSphere.center,r:me.boundingSphere.radius,d:200*this.cal.dist,sd:30})}});this.nPub=Z.length}
+    const por=[[],[],[],[],[],[]];for(const z of Z)por[r()*6|0].push(z);this.pub=[];const mt=this.pubM=new T.MeshStandardMaterial({roughness:.85});mt.userData.u={uHe:{value:new T.Vector3()},uEx:{value:0},uSu:{value:0}}
+    const dep=animarTribuna(mt)
+    por.forEach((l,k)=>{const C=new Map(),hincha=vestir(R['per'+k],k);for(const z of l){const q=(z.x/48|0)+','+(z.z/48|0);(C.get(q)||C.set(q,[]).get(q)).push(z)}for(const z of C.values()){const g=new T.InstancedBufferGeometry().copy(hincha);const me=this.inst(g,mt,z.map(e=>({x:e.x,z:e.z,y:e.y-.03,ry:e.a,s:.89+r()*.22,sy:.94+.12*Math.sin(e.x*19+e.z)})),{});me.customDepthMaterial=dep;const A=n=>new Float32Array(z.length*n),a=[A(3),A(3),A(3),A(3)],f=A(1);z.forEach((_,i)=>{[cs,cp,ck,cg].forEach((c,j)=>hx(c[r()*c.length|0]).toArray(a[j],i*3));f[i]=r()});a.forEach((x,j)=>g.setAttribute('i'+(j+1),new T.InstancedBufferAttribute(x,3)));g.setAttribute('iF',new T.InstancedBufferAttribute(f,1));me.computeBoundingSphere();me.frustumCulled=true;this.celdas.push({m:me,c:me.boundingSphere.center,r:me.boundingSphere.radius,d:200*this.cal.dist,sd:30})}});this.nPub=Z.length}
   // ---- por cuadro
   cuadro(cam,dt,foco){const F=this._f||(this._f=new T.Frustum()),M=this._m||(this._m=new T.Matrix4());M.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);F.setFromProjectionMatrix(M);const c=cam.position,D=this.cal.lod,n=[0,0,0,0,0]
     for(const b of this.bal){if(!F.intersectsBox(b.bx))continue;const dx=Math.max(0,Math.abs(c.x-b.c.x)-8),dz=Math.max(0,Math.abs(c.z-b.c.z)-8),d=Math.hypot(dx,dz,Math.max(0,c.y-b.bx.max.y));let l=d<D?0:d<D*2.6?1:d<D*6?2:d<D*12?3:4;l=Math.max(l,this.cal.lod0);const N=this.niv[l];N.o.setXYZ(n[l]++,b.i*80,b.j*80,N.p)}
     this.niv.forEach((N,l)=>{N.g.instanceCount=n[l];N.m.visible=n[l]>0;if(n[l]){N.o.clearUpdateRanges?.();N.o.addUpdateRange?.(0,n[l]*3);N.o.needsUpdate=true}})
     for(const q of this.celdas){const d=Math.hypot(c.x-q.c.x,c.z-q.c.z)-q.r;q.m.visible=d<q.d;q.m.castShadow=q.sd>0&&foco&&Math.hypot(foco.x-q.c.x,foco.z-q.c.z)-q.r<q.sd}
-    this.dom.position.copy(c);if(this.sp&&foco){const o=this.focos.map(f=>[f,f.a.distanceToSquared(foco)]).sort((a,b)=>a[1]-b[1]);this.sp.forEach((l,i)=>{const f=o[i][0];l.position.copy(f.p);l.target.position.copy(f.a);l.target.updateMatrixWorld();l.color.set(f.c);l.intensity=i<4?900*(1-sstep(35,75,Math.sqrt(o[i][1]))):0})}}
+    this.dom.position.copy(c);if(this.sp&&foco){const o=this.focos.map(f=>[f,f.a.distanceToSquared(foco)]).sort((a,b)=>a[1]-b[1]);this.sp.forEach((l,i)=>{const f=o[i][0];l.position.copy(f.p);l.target.position.copy(f.a);l.target.updateMatrixWorld();l.color.set(f.c);l.intensity=i<4?745*(1-sstep(35,75,Math.sqrt(o[i][1]))):0})}}
   // sube a la GPU solo el rectangulo tocado por una rueda
   subir(ren){const gl=ren.getContext(),nx=this.t.nx;let k=0;while(this.cola.length&&k<6){const[i0,j0,n]=this.cola.shift();k++;const h=new Float32Array(n*n),m=new Uint8Array(n*n*4),q=n+2,w=new Uint8Array(q*q*2);for(let j=0;j<n;j++){const o=(j0+j)*nx+i0;h.set(this.t.h.subarray(o,o+n),j*n);m.set(this.t.mask.subarray(o*4,(o+n)*4),j*n*4)}for(let j=0;j<q;j++)for(let i=0;i<q;i++){this.norEn(i0-1+i,j0-1+j,this.nor);const o=((j0-1+j)*nx+i0-1+i)*2;w[(j*q+i)*2]=this.nor[o];w[(j*q+i)*2+1]=this.nor[o+1]}
       const P=(t,x,y,n,f,ty,d)=>{const g=ren.properties.get(t).__webglTexture;if(!g)return;ren.state.bindTexture(gl.TEXTURE_2D,g);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);gl.texSubImage2D(gl.TEXTURE_2D,0,x,y,n,n,f,ty,d)};P(this.tH,i0,j0,n,gl.RED,gl.FLOAT,h);P(this.tM,i0,j0,n,gl.RGBA,gl.UNSIGNED_BYTE,m);P(this.tN,i0-1,j0-1,q,gl.RG,gl.UNSIGNED_BYTE,w)}if(this.cola.length>60)this.cola.splice(0,this.cola.length-60)}
-  soltar(){this.e.remove(this.g);this.g.traverse(o=>{if(o.isMesh&&!o.geometry.userData.fija){if(!Object.values(this.r.props).includes(o.geometry))o.geometry.dispose()}});for(const t of[this.tH,this.tN,this.tM,this.tL,this.tSt])t.dispose();this.env?.dispose()}
+  soltar(){this.e.remove(this.g);const mats=new Set();this.g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.customDepthMaterial)mats.add(o.customDepthMaterial);if(o.isMesh&&o.material)mats.add(o.material);if(o.isMesh&&!o.geometry.userData.fija){if(!Object.values(this.r.props).includes(o.geometry))o.geometry.dispose()}});for(const m of mats)m.dispose();for(const t of[this.tH,this.tN,this.tM,this.tL,this.tSt,this.tEje])t.dispose();this.env?.dispose()}
 }

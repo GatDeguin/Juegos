@@ -1,29 +1,30 @@
 // Fixed-step guided EVA. Units here are fractions of the measured arc, per
-// second. The interlock requests a short coast before firing the retrojets.
+// second. The retrojets only fire inside the stopping distance of the port.
 const bound=(x,lo=0,hi=1)=>Math.max(lo,Math.min(hi,x))
 export class Backpack{
  constructor(index){
   this.rate=[.225,.202,.204,.227][index]
-  this.speed=this.distance=this.thrust=this.coast=0
+  this.speed=this.distance=this.thrust=0
   this.lean=this.rateLean=this.pitch=this.ratePitch=0
   this.docking=false
  }
  step(h,boost,docked){
   const left=1-this.distance
   const accel=.218,brake=.186
-  if(boost)this.coast=.62
-  else this.coast=Math.max(0,this.coast-h)
-  const safe=Math.sqrt(Math.max(0,2*brake*left))
-  this.docking=safe<this.speed+.004&&this.speed>0
-  const target=Math.min(safe,boost?this.rate:this.coast>0?this.speed:0)
+  // Include this step's travel before applying the braking envelope. Releasing
+  // the grip in open flight produces zero thrust, regardless of elapsed time.
+  const margin=brake*h*.5
+  const safe=Math.max(0,Math.sqrt(Math.max(0,margin*margin+2*brake*(left-this.speed*h*.5)))-margin)
+  const target=Math.min(safe,boost?this.rate:this.speed)
   const a=bound((target-this.speed)/h,-brake,accel)
   const speed=Math.max(0,this.speed+h*a)
   this.distance=bound(this.distance+h*(this.speed+speed)*.5)
   this.speed=speed
   this.thrust=docked?0:a/(a<0?brake:accel)
+  this.docking=this.thrust<-.0001
   if(this.distance>.99996&&!docked){
    this.distance=1;this.rateLean-=.092;this.ratePitch+=.11
-   this.speed=this.thrust=0
+   this.speed=this.thrust=0;this.docking=false
   }
   // Torso lag in the harness and the rebound as the wrist catches the rail.
   this.rateLean+=h*(62*(.035*this.thrust-this.lean)-10*this.rateLean)
@@ -53,11 +54,27 @@ function entryTable(){
  return table
 }
 const entry=entryTable()
+export const orbitalHeight=408000,transferFraction=.2
 export function trajectory(progress){
- const u=bound(progress),p=(entry.length-1)*(1-(1-u)**1.28)
+ // Fit the coast into the first fifth of the same 19 s sequence. Match
+ // both altitude and on-screen descent rate at the 120 km interface.
+ const t=Math.abs(progress-transferFraction)<1e-12?transferFraction:bound(progress),start=entry[0]
+ if(t<transferFraction){
+  const w=t/transferFraction
+  const slope=(start.altitude-entry.at(-1).altitude)*1.28*transferFraction/(1-transferFraction)
+  const altitude=orbitalHeight-(orbitalHeight-start.altitude)*w*w*(3-2*w)+slope*w*w*(1-w)
+  // A short retro impulse gives way to free fall. Use the same gravity,
+  // density scale and entry speed as the atmospheric part of the game.
+  const r=6371000,mu=9.81*r*r,k=bound(w/.16)
+  const potential=2*mu*(1/(r+start.altitude)-1/(r+altitude))
+  const speed=Math.sqrt(start.speed**2-potential*k*k*(3-2*k))
+  const density=Math.exp((start.altitude-altitude)/7250),ratio=speed/start.speed
+  return {altitude,speed,heat:start.heat*Math.sqrt(density)*ratio**3,load:start.load*density*ratio**2,descent:0}
+ }
+ const u=(t-transferFraction)/(1-transferFraction),p=(entry.length-1)*(1-(1-u)**1.28)
  const i=Math.min(entry.length-2,Math.floor(p)),a=entry[i],b=entry[i+1],f=p-i
  const sample=k=>a[k]+(b[k]-a[k])*f
- return {altitude:sample('altitude'),speed:sample('speed'),heat:sample('heat'),load:sample('load')}
+ return {altitude:sample('altitude'),speed:sample('speed'),heat:sample('heat'),load:sample('load'),descent:u}
 }
 // Last approach below the cloud deck. Three independently reefed canopies,
 // quadratic drag, and a damped pendulum under a gusting suspension point.

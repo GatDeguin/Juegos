@@ -1,4 +1,5 @@
 import {goal,maxAir,clamp,zones,newDive,advance,resultFor,ranking} from './game.js'
+import {manos,accionManual} from '../vision/manos.mjs'
 import {track,faceControl} from './tracking.js'
 import {readSettings,modes,settingsView} from './settings.js'
 import {controller} from './controller.js'
@@ -27,14 +28,12 @@ const loading=preload().then(async assets=>{
   return true
 }).catch(error=>{console.error(error);return false})
 let filterFace,results=[],quality=prefs.quality,stopPreview
-const tracking={frames:0,gap:0,age:0}
+const tracking={frames:0,gap:0,age:0,manual:0,visible:0,sinManos:false}
+const manosLibres=manos(),palanca=accionManual()
 const pad=controller(()=>state,pause,resume)
 const touches=new Set(),lever=leverInput()
 const activeTime=()=>(game?.time||0)+(game?.chest?.time||0)
 for(const key of ['music','sea','fx'])sound.balance(key,prefs[key])
-try{
-  muted=localStorage.getItem('nacar.muted')==='yes'
-}catch{}
 for(let i=0;i<55;i++){
   const mote=document.createElement('i'),size=i<13?6+Math.random()*16:1+Math.random()*3
   if(i<13)mote.className='bubble'
@@ -57,7 +56,6 @@ $('audio').onclick=()=>{
   enableAudio()
   if(!muted)sound.play('pearl')
   audioLabel()
-  try{localStorage.setItem('nacar.muted',muted?'yes':'no')}catch{}
 }
 audioLabel()
 display('fullscreen',document.fullscreenEnabled)
@@ -89,7 +87,7 @@ function screen(next){
   display('preview',next==='calibrate')
   display('progress',next==='loading')
   pressed=false
-  keys.clear();touches.clear();lever.reset()
+  keys.clear();touches.clear();lever.reset();palanca.reset()
   if(next!=='play')sound.ambient(null)
   document.activeElement?.blur()
 }
@@ -122,11 +120,11 @@ function help(){
   const row=(name,text)=>'<div class="row">'+icon(name)+'<p>'+text+'</p></div>'
   panel('help','Cómo jugar',
     '<p>Avanzás automáticamente. Centrá la mira sobre cada <strong>perla</strong> hasta alcanzarla. Juntá 9 antes de que se agote el aire.</p>'+
-    row('camera','Mové la cabeza hacia los lados, arriba o abajo. Acercate a la webcam para acelerar.')+
+    row('camera','Mové la cabeza hacia los lados, arriba o abajo. Acercate a la webcam para acelerar. Mostrá las palmas para mover cada guante y juntá pulgar e índice para agarrar.')+
     row('keys','Mové el mouse, arrastrá el dedo o usá las flechas. Acelerá con el clic, Espacio o dos dedos en pantalla.')+
     row('pad','Con mando, apuntá con la palanca izquierda. A acelera y Start pausa.')+
-    '<p>Esquivá las medusas rosas (−8 s). Las burbujas con un <strong>+</strong> te dan hasta 7 s de aire.</p>'+
-    row('padlock','Al juntar 9 perlas, el reloj se detiene. Hacé palanca tres veces hacia abajo y levantá la tapa. Usá la cabeza, el dedo o el mouse. También podés pulsar Espacio o A para cada movimiento.')+
+    '<p>Esquivá las medusas rosas (−8 s). Acercate al <strong>tanque turquesa</strong> para recargar hasta un 10 % de la reserva mientras nadás.</p>'+
+    row('padlock','Al juntar 9 perlas, el reloj se detiene. Hacé palanca tres veces hacia abajo y levantá la tapa. Con webcam, cerrá la pinza y bajá la mano. Abrila y repetí. Para la tapa, cerrá la pinza y subí. Podés usar la cabeza, arrastrar con el dedo o el mouse, o pulsar Espacio o A para cada movimiento.')+
     '<small>Sumás 100 puntos por perla, 35 extra al centro y 15 más por cada acierto seguido. En Ajustes podés elegir rutas y turnos.</small>',
     [[icon('camera')+'Jugar con webcam',()=>calibrate(false)],[icon('pad')+'Jugar sin cámara',()=>start('manual'),'outline']])
 }
@@ -167,6 +165,7 @@ function resume(){
   raf=requestAnimationFrame(frame)
 }
 function applyPrefs(){
+  document.body.classList.toggle('inmersivo',!!prefs.immersive)
   const summary=$('summary')
   const group=prefs.players>1?prefs.players+' por turnos · ':''
   summary.textContent=group+modes[prefs.route]
@@ -262,7 +261,7 @@ function finish(){
     '<p>Mejor racha '+game.longest+' · Aciertos al centro '+game.perfect+'</p>'+
     (team?'<div class="results"></div>':
      best?'<p>'+(record?'Nuevo récord':'Mejor tiempo')+' · '+best.toFixed(1)+' s</p><small>Mejor puntaje · '+points+' pts</small>':'')+
-    (won?'':'<small>Buscá las burbujas con un + para sumar aire.</small>'),
+    (won?'':'<small>Buscá los tanques turquesa para recargar aire.</small>'),
     [[more?'Siguiente buzo':team?'Otra ronda':'Volver a bucear',more?nextPlayer:again],['Volver al menú',home,'outline']])
   if(team){
     $('playerResult').textContent=entry.name+' · '+(won?'Tesoro completo':'Sin aire')
@@ -298,9 +297,10 @@ function calibrate(keepGame){
   stop?.();stop=null
   if(!prepare(()=>calibrate(keepGame)))return
   center=previous=reading=null
+  manosLibres.reset();tracking.sinManos=false;tracking.visible=0
   stable=0
   panel('calibrate','Calibrá la webcam',
-    '<p id="status">Permití el acceso a la cámara.</p><small>La imagen se procesa en tu dispositivo. No se graba ni se envía.</small>',
+    '<p id="status">Permití el acceso a la cámara.</p><small id="palms">Mostrá las palmas a ambos lados de la cara o usá solo la cabeza.</small><small>La imagen se procesa en tu dispositivo. No se graba ni se envía.</small>',
     [[keepGame?'Seguir sin cámara':'Jugar sin cámara',fallback,'outline']])
   $('preview').classList.remove('found')
   document.querySelector('#preview i').style.transform='scaleX(0)'
@@ -340,7 +340,16 @@ function calibrate(keepGame){
       const check=filterFace(point,now,prefs.sensitivity)
       if(check){reading=check;lastFaceTime=activeTime()}
     }
-  },cameraError)
+  },cameraError,(list,age,failed)=>{
+    tracking.sinManos=failed
+    const now=performance.now()
+    if(!failed&&age<310){
+      manosLibres.receive(list,now,state==='calibrate');tracking.manual++
+    }
+    tracking.visible=manosLibres.sample(now).filter(h=>h.fresh).length
+    if(state==='calibrate'&&$('palms'))$('palms').textContent=failed?'Seguimiento por cabeza disponible.':
+      tracking.visible===2?'Dos manos visibles · Mantené las palmas abiertas':tracking.visible?'Una mano visible · Podés mostrar las dos':'Mostrá las palmas o jugá solo con la cabeza.'
+  })
 }
 function lost(){
   panel('lostFace','Perdimos tu rostro','La partida está en pausa. Volvé a centrarte frente a la webcam.',
@@ -359,12 +368,21 @@ function event(kind,object){
   sound.play(kind,game,object)
   if(kind==='pearl'){
     const label=game.pearls===goal?'¡9 de 9 perlas!':object.perfect?'¡Al centro!':'Perla'
-    announce(label+'  +'+object.value+(game.chain>=2?'  ·  Racha '+game.chain:''),'#ffe177')
-    world.grab(game.time)
+    if(!prefs.immersive)announce(label+'  +'+object.value+(game.chain>=2?'  ·  Racha '+game.chain:''),'#ffe177')
+  }
+  if(kind==='pearl'||kind==='air'){
+    const hands=game.palms
+    if(game.pickup&&hands?.some(h=>h.fresh)){
+      let best=Infinity
+      for(const h of hands)if(h.fresh){
+        const e=Math.hypot((h.x-.5)*2-game.pickup.x,1-2*h.y-game.pickup.y)-h.pinch*.52
+        if(e<best){best=e;game.pickup.side=h.side}
+      }
+    }
   }
   if(kind==='zone')announce(zones[game.zone])
   if(kind==='miss')announce('Se escapó una perla')
-  if(kind==='air')announce('+'+Math.round(object.value)+' s de aire','#8affed')
+  if(kind==='air')announce('Tanque conectado','#8affed')
   if(kind==='sting'){
     $('mask').className=''
     void $('mask').offsetWidth
@@ -377,6 +395,7 @@ function hud(view){
   $('oxygen').textContent=Math.ceil(pct*100)+'%'
   bar.style.transform='scaleX('+pct+')'
   $('air').classList.toggle('low',pct<.24)
+  $('air').querySelector('b').textContent=game.tank?'CARGA':'AIRE'
   $('score').querySelector('b').textContent=game.pearls
   $('depth').textContent=game.depth.toFixed(1)+' m'
   const shift=-(game.depth%4)*.5+'em'
@@ -395,9 +414,12 @@ function hud(view){
     pad.active?'Apuntá con la palanca · A da impulso':
     matchMedia('(pointer:coarse)').matches?'Arrastrá el dedo para centrar la perla':'Centrá la perla con el mouse o las flechas'
   else if(game.pearls<3&&game.time>6.2&&game.time<9.1)hint='Esquivá las medusas rosas'
-  else if(game.distance>39&&game.distance<49)hint='Las burbujas con un + te dan aire'
+  else if(game.tank)hint='Recargando aire…'
+  else if(game.distance>39&&game.distance<51.4)hint='Acercate al tanque turquesa para recargar'
   else if(game.air<14)hint='Queda poco aire'
   else if(game.time>15&&game.time<18&&mode==='manual'&&matchMedia('(pointer:coarse)').matches)hint='Mantené dos dedos para acelerar'
+  const count=game.palms?.filter(h=>h.fresh).length
+  if(count&&game.time<6)hint=(count===2?'Dos manos':'Una mano')+' · Nadá con la cabeza y mové los guantes'
   if($('hint').textContent!==hint)$('hint').textContent=hint
 }
 function chestHud(c){
@@ -422,7 +444,8 @@ function chestHud(c){
     }
   }
   const direction=pry?'abajo':'arriba'
-  const hint=mode==='webcam'?(pry?'Bajá la cabeza y volvé al centro':'Levantá la cabeza'):
+  const hint=mode==='webcam'&&game.palms?.some(h=>h.fresh)?(c.presa?.waiting?'Abrí los dedos y volvé al centro':c.presa?.active>=0?(pry?'Bajá la mano':'Subí la mano'):'Juntá pulgar e índice y mové la mano hacia '+direction):
+    mode==='webcam'?(pry?'Bajá la cabeza y volvé al centro':'Levantá la cabeza'):
     pad.active?'Mové la palanca hacia '+direction+' o pulsá A':
     matchMedia('(pointer:coarse)').matches?'Deslizá hacia '+direction+' o tocá acá':
     'Arrastrá hacia '+direction+' o pulsá Espacio'
@@ -442,6 +465,8 @@ function frame(now){
   if(mode==='webcam'&&stop&&activeTime()-lastFaceTime>1.45){lost();return}
   const delta=clamp((now-last)/1000,0,.12)
   last=now
+  game.palms=mode==='webcam'&&!tracking.sinManos?manosLibres.sample(now):null
+  game.immersive=prefs.immersive
   if(!game.chest){
     if(mode==='webcam'&&reading)Object.assign(control,reading)
     else if(pad.active){control.x=pad.x;control.y=pad.y}
@@ -454,7 +479,12 @@ function frame(now){
     }else if(game.air<14&&game.time>noticeUntil){sound.play('low');noticeUntil=game.time+2.45}
   }else{
     const c=game.chest,face=mode==='webcam'&&activeTime()-lastFaceTime<.25?reading?.y:null
-    const input=lever.sample(c,face,pad)
+    const hands=game.palms||[]
+    const grip=c.presa=palanca.sample(hands,c)
+    if(grip.active>=0)c.lado=hands[grip.active].side
+    const input=lever.sample(c,grip.active>=0?null:face,pad)
+    input.force=Math.max(input.force,grip.force)
+    input.tap=Math.max(input.tap,grip.tap)
     const phase=c.phase
     workLock(c,delta,input.force,input.tap,event)
     if(phase!==c.phase){

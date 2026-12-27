@@ -4,7 +4,7 @@ import {surfaces} from './surfaces.js'
 import {amberGlass,streetLights,sunDirection} from './lighting.js'
 import {kiln,facade,flashing} from './terracotta.mjs'
 import {linden,leaves,bark,hedge,ivy,breeze,streetTrees} from './park.js'
-import {skyline} from './skyline.js'
+import {skyline,valley} from './skyline.js'
 import {ambience} from './ambiente.js'
 import {meadows} from './grass.js'
 import {skyVolume} from './sky.js'
@@ -37,8 +37,8 @@ export function paint(w,h,draw){
 }
 let seed=37
 const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
-function materials(footprint,lights){
-  const loader=new T.TextureLoader()
+function materials(footprint,lights,manager){
+  const loader=new T.TextureLoader(manager)
   function image(src,repeat=false){
     const t=loader.load(src)
     t.colorSpace=T.SRGBColorSpace;t.anisotropy=4
@@ -172,7 +172,10 @@ function materials(footprint,lights){
       float air=(1.-sun)*(.50+.28*cloud);
       float farHill=smoothstep(.24,.53,vMapUv.y);
       diffuseColor.rgb=mix(base,mix(base,vec3(y),.54)*vec3(.62,.95,1.29)+vec3(.009,.027,.061),air);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.49,.58),(.03+.15*farHill)*(1.-.8*cloud));
+      // Las fachadas de la orilla quedan delante del valle. Evitar que
+      // el fondo sea más contrastado que la última fila con niebla.
+      float skyline=1.-smoothstep(.44,.55,vMapUv.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.49,.58),(.03+.15*farHill+.18*skyline)*(1.-.8*cloud));
     `)
   }
   surfaces(result,footprint,lights.lamps)
@@ -289,7 +292,9 @@ function drain(g,curb){
 function house(g,x,z,y,w,h,d,side){
   const X=x+side*w,Z=z-d,top=y+h
   const u=rand()<.5?0:.5,v=rand()<.5?0:.5,uv=[u+.005,v+.005,u+.495,v+.495]
-  const tint=rand()<.5?0xf7dfca:0xfff8ec
+  // La orientación y la manzana matizan la cal sin consumir otra semilla.
+  const row=Math.abs(Math.floor(z/12)+Math.floor(x*.51))
+  const tint=rand()<.5?[0xf7dfca,0xe6d7ce,0xf9dcb5][row%3]:[0xfff8ec,0xf7eeee,0xe3e6df][row%3]
   if(z===-741||z===-760){
     // Frente coral a la izquierda, ocre enfrente. Cada planta tiene su cornisa.
     const a=side<0?0:.5,b=side<0?.5:0
@@ -307,16 +312,20 @@ function house(g,x,z,y,w,h,d,side){
   const mid=(x+X)/2
   if(w<=11&&z<-425&&z>-885||z<=-730&&z>=-775)dormers(g,x,z,top,w,d,side)
   if(w<=11||z<=-720&&z>=-785)gable(g,x,z,top,w,side)
-  const pitch=Math.hypot(w/2,3),lot=Math.abs(Math.floor(197*x+13*z))
+  const lot=Math.abs(Math.floor(197*x+13*z))
+  // En la segunda hilera alternan cubiertas bajas y de mayor pendiente.
+  // Conservar las cotas de las ventanas y remates modelados de cerca.
+  const ridge=near||z<=-720&&z>=-785?3:2.38+.23*(lot%7)
+  const pitch=Math.hypot(w/2,ridge)
   const tileTint=[0xffede1,0xd9c0ad,0xe8dfdb,0xf8e1c4,0xfff6eb,0xdbccc8][lot%6]
   for(const e of [x,X]){
-    g.quad('tiles',[e,top,z],[e,top,Z],[mid,top+3,Z],[mid,top+3,z],tileTint,[lot%12/16,0,lot%12/16+d/4,pitch/4])
+    g.quad('tiles',[e,top,z],[e,top,Z],[mid,top+ridge,Z],[mid,top+ridge,z],tileTint,[lot%12/16,0,lot%12/16+d/4,pitch/4])
   }
   if(near)flashing(g,mid+side*1.5,top,z-d*.7,side,w)
-  g.quad('plain',[x,top,z],[X,top,z],[mid,top+3,z],[mid,top+3,z],0xd3ae90)
+  g.quad('plain',[x,top,z],[X,top,z],[mid,top+ridge,z],[mid,top+ridge,z],0xd3ae90)
   g.box(mid,top,z-d/2,w+.45,.32,d+.6,ivory)
-  g.box(mid+side*1.5,top+2.5,z-d*.7,.86,3,.78,0xb88163)
-  g.box(mid+side*1.5,top+4,z-d*.7,1,.23,.9,0x8a5a44)
+  g.box(mid+side*1.5,top+ridge-.5,z-d*.7,.86,3,.78,0xb88163)
+  g.box(mid+side*1.5,top+ridge+1,z-d*.7,1,.23,.9,0x8a5a44)
   for(const f of [.37,.733])g.box(x,y+h*f,z-d/2,.25,.13,d,ivory)
   if(w===11||z<-565&&z>-825){
     // Street-facing relief. All offsets go towards the street, clear of the deck.
@@ -859,7 +868,12 @@ function makeTram(mats){
 }
 export function city(scene,footprint,engine){
   seed=123
-  const lights=streetLights(),mats=materials(footprint,lights),chunks=[],planters=balconyMesh()
+  const manager=new T.LoadingManager()
+  const ready=new Promise((resolve,reject)=>{
+    manager.onLoad=resolve
+    manager.onError=()=>reject(new Error('No se pudo cargar la ciudad'))
+  })
+  const lights=streetLights(),mats=materials(footprint,lights,manager),chunks=[],planters=balconyMesh()
   const moveAir=ambience(scene,mats.fans),grass=meadows(scene),sky=skyVolume(mats.sky)
   const river=moldau(scene,engine,mats)
   const ironwork=balustrade(scene,lights.lamps,footprint.trace)
@@ -899,8 +913,10 @@ export function city(scene,footprint,engine){
   tram.scale.set(.643,tramScale,.8)
   mats.sky.map.wrapS=T.MirroredRepeatWrapping
   mats.sky.map.repeat.set(-1.8,2.04)
-  const bg=new T.Mesh(new T.CylinderGeometry(302,302,556,160,1,true),mats.sky)
-  bg.renderOrder=9;scene.add(bg)
+  // Un valle fijo, centrado a mitad de la bajada. La distancia es
+  // escénica, conserva las proporciones del panorama cilíndrico.
+  const bg=valley(mats.sky)
+  scene.add(bg)
   scene.background=new T.Color(0xaad2f1)
   scene.fog=new T.FogExp2(0x9cb5cb,.0057)
   const hemi=new T.HemisphereLight(0xc3dfff,0xffbb86,1.18)
@@ -942,18 +958,11 @@ export function city(scene,footprint,engine){
     snap(sun.target.position,across,46)
     snap(sun.target.position,vertical,44)
     sun.position.copy(sun.target.position).add(sunDir)
-    bg.position.copy(camera.position)
-    // Orientar el eje del valle hacia los puentes. El horizonte sigue la
-    // altura del terreno, independiente del balanceo y la cámara del casco.
-    const level=elevation(r.s),bankView=clamp((36-level)/25)
-    bg.position.y=level
-    const hill=clamp((level-107)/22)
-    mats.sky.map.offset.x=1.565-camera.position.x*.0006
-    mats.sky.map.offset.y=-.572+.07*bankView+.087*hill
+
     tram.position.set(clamp(3.06+(r.s-750)*.195,-16,16),tramY,-crossing)
     footprint.tram.value.copy(tram.position)
     mats.crown.userData.foliage.clock.value=low?0:r.t
     river(r,camera,low,sky.simple)
   }
-  return {draw,shadow:sun.shadow,world:{batches,mats,trace:footprint.trace,rig:footprint.rig}}
+  return {draw,ready,shadow:sun.shadow,world:{batches,mats,trace:footprint.trace,rig:footprint.rig}}
 }

@@ -35,7 +35,7 @@ export const grit=weathering()
 // en el mundo para que la estela coincida con los charcos al tomar curvas.
 export const puddles=`
   float poolAt(vec4 rain,vec4 n,float detail){
-    return smoothstep(.46,.656,.41*rain.r+.22*n.r+.2*rain.g+.17*detail);
+    return smoothstep(.50,.715,.41*rain.r+.22*n.r+.2*rain.g+.17*detail);
   }
 `
 const variants={
@@ -47,7 +47,24 @@ const variants={
     float wet=clamp(.046+.132*burnish+pool*(.935-.29*seam)+.092*(rain.b-.5),.015,1.);
     diffuseColor.rgb*=mix(vec3(.48,.50,.50),vec3(.99,.945,.89),seam)*(.84+.26*n.g);
     diffuseColor.rgb*=mix(1.,.69,wet)*mix(1.,.85,burnish);
-    roughnessFactor=mix(.79-.15*seam,.19,wet)+.073*(n.b-.5);
+    // Depósitos en el borde de la junta y líquenes al abrigo de la piedra.
+    float pore=texture2D(grit,cityPos.xz*vec2(2.07,2.82)).g;
+    float crevice=(1.-seam)*smoothstep(.46,.81,.48*pore+.34*n.b+.18*rain.g);
+    float residue=smoothstep(.13,.22,pool)*(1.-smoothstep(.28,.52,pool));
+    float crown=smoothstep(.25,.81,detail)*burnish*seam;
+    float closeStone=1.-smoothstep(.032,.12,length(fwidth(cityPos.xz)));
+    diffuseColor.rgb*=1.+closeStone*(.14*(pore-.5)+.14*crown+.12*residue);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.054,.069,.027),crevice*.54*closeStone);
+    // En los bajos se acumulan sedimento y agua. La huella se calcula
+    // sobre la misma textura de adoquines que las normales y el neumático.
+    float joint=(1.-seam)*closeStone;
+    float silt=joint*smoothstep(.30,.71,.51*rain.r+.27*pore+.22*n.b);
+    float mineral=smoothstep(.32,.72,.72*rain.g+.28*n.r);
+    diffuseColor.rgb*=mix(vec3(.89,.94,1.01),vec3(1.07,1.01,.94),mineral);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.10,.081,.051),.36*silt);
+    wet=clamp(wet+.08*crown-.18*crevice-.13*silt,0.,1.);
+    roughnessFactor=clamp(mix(.80-.15*seam,.30,wet)+.14*(n.b-.5)+.085*(pore-.5)
+        +closeStone*(.19*crevice-.066*crown)+.12*joint,.225,.96);
     // The receiving deck is paved in lighter limestone.
     diffuseColor.rgb*=1.+.33*smoothstep(758.,773.,-cityPos.z)*(1.-smoothstep(786.,796.,-cityPos.z));
     // Huellas de caliza de medio metro. Atenuar la junta al alejar la cámara.
@@ -74,29 +91,37 @@ const variants={
   wood:`
     vec2 deck=vMapUv*vec2(4.7,16.);
     vec2 footprint=max(fwidth(deck),vec2(.0001));
-    float stagger=mod(floor(deck.y+.0001),3.);
-    float u=deck.x+.975*stagger;
-    float board=fract(sin(floor(deck.y)*17.27+floor(u/2.925)*6.649)*313.71);
+    // Mantener las juntas transversales a 20 cm. Los empalmes
+    // longitudinales varían según la partida de madera y su hilera.
+    float strip=floor(deck.y);
+    float span=2.925+.32*sin(floor(strip/11.)*1.87);
+    float u=deck.x+.975*mod(strip,3.)+.28*sin(strip*1.19);
+    float board=fract(sin(strip*17.27+floor(u/span)*6.649)*313.71);
     float grain=texture2D(grit,cityPos.xz*vec2(.088,1.37)).g;
     float row=abs(fract(deck.y)-.5);
-    float end=abs(mod(u+1.4625,2.925)-1.4625);
+    float end=abs(mod(u+.5*span,span)-.5*span);
     float cut=1.-smoothstep(.0,.014+footprint.x,end);
     float wear=exp2(-1.03*deck.x*deck.x)*(.26+.74*n.r);
     float spike=length(vec2(abs(end-.067),.2*row));
     float resolve=1.-smoothstep(.012,.061,max(footprint.x,.2*footprint.y));
     float iron=1.-smoothstep(.009,.022,spike);
-    float woodTone=(.36+.36*n.g+.24*grain+.59*board);
+    float woodTone=.49+.36*n.g+.24*grain+.33*board;
     woodTone=mix(woodTone,.99, smoothstep(.36,.82,footprint.y));
     diffuseColor.rgb*=vec3(.89,.84,.77)*woodTone*(1.-.38*wear);
     diffuseColor.rgb*=1.-.64*cut*(1.-smoothstep(.015,.055,footprint.x));
     diffuseColor.rgb*=1.-.45*smoothstep(.40,.5,row)*(1.-smoothstep(.05,.37,footprint.y));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.039,.028,.021),iron*resolve);
     diffuseColor.rgb+=vec3(.074,.062,.058)*resolve*(1.-smoothstep(.004,.009,spike));
-    roughnessFactor=.78+.13*n.r-.29*wear-.39*iron*resolve;
-    float varnish=smoothstep(.22,.78,grain*.14+n.r*.54+n.g*.25+board*.07);
-    float wet=(.106+.48*varnish+.072*wear)*(1.-.83*smoothstep(.4,.5,row));
-    diffuseColor.rgb*=1.-.48*wet;
-    roughnessFactor=clamp(roughnessFactor-.31*wet-.14*grain,.23,.92);
+    // La testa bebe humedad y las fibras pulidas conservan reflejos
+    // cortos. El agua retenida no forma una banda uniforme en toda la rampa.
+    vec2 pores=texture2D(grit,cityPos.xz*vec2(.31,.89)).rg;
+    float frayed=resolve*(1.-smoothstep(.0,.105,end))*(.27+.68*pores.y);
+    float damp=smoothstep(.34,.71,.32*pores.x+.23*grain+.27*n.r+.18*board);
+    float joint=smoothstep(.38,.5,row)*(1.-smoothstep(.18,.66,footprint.y));
+    float wet=(.046+.38*damp+.05*wear)*(1.-.81*joint)*(1.-.67*frayed);
+    diffuseColor.rgb*=1.-.42*wet-.2*frayed-.11*joint*pores.y;
+    roughnessFactor=clamp(.78+.11*n.r-.17*wear-.37*iron*resolve
+      -.27*wet-.096*grain+.11*frayed+.075*joint,.33,.95);
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   berm:plankFinish,
@@ -132,10 +157,15 @@ const variants={
     vec2 at=vec2(angle+.003*pane.x,.44+.41*reflected.y+.004*pane.y);
     vec3 beyond=texture2D(valley,at).rgb;
     float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
-    float sheer=.5+.5*sin(77.*pane.x+11.*pane.y+2.*floor(vMapUv.x*2.));
+    // La profundidad de cada hueco se modela en fachada. El tono
+    // interior y la altura de la cortina corresponden a cada planta.
+    float lot=dot(cityPos,abs(inverseTransformDirection(normal,viewMatrix)));
+    float sheer=.5+.5*sin(77.*pane.x+11.*pane.y+lot*3.27+2.*floor(vMapUv.x*2.));
+    float blind=smoothstep(.74,.79,sheer)*smoothstep(.26,.35,fract(zone.y*3.)-.32*sheer);
     vec3 interior=mix(vec3(.009,.011,.018),vec3(.069,.045,.021),pow(sheer,5.));
+    interior=mix(interior,vec3(.17,.124,.079),.64*blind);
     diffuseColor.rgb=mix(diffuseColor.rgb,interior+.26*diffuseColor.rgb,glass*.84);
-    roughnessFactor=mix(.89,.17,glass);
+    roughnessFactor=mix(.89,.15+.12*sheer,glass);
     metalnessFactor=glass*.2;
   `
 }
@@ -204,7 +234,7 @@ export function surfaces(mats,footprint,lamps){
           float underBike=groundShade(cityPos);
           outgoingLight*=underBike;
           #include <opaque_fragment>
-          gl_FragColor.a=1.+.54*wet*underBike;
+          gl_FragColor.a=1.+.54*wet*${key==='road'?'(.68+.32*pool)':'1.'}*underBike;
         `)
       }
       if(['road','stone','wood','berm','wall','plain'].includes(key)){

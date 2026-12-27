@@ -153,7 +153,7 @@ export function immersion(scene,water,lighting){
  return (s,camera,height)=>{
    group.visible=!!s.origin
    if(!group.visible)return false
-   const {age,impact,entrySpeed}=s
+   const {age,impact,entrySpeed,wash=0}=s
    const {x,y,z}=camera.position
    const depth=floor(x)+swell(x,s.d-z,s.t)-y
    const submerged=depth>0
@@ -169,7 +169,7 @@ export function immersion(scene,water,lighting){
    let n=0
    for(let i=0;i<count;i++){
      const j=i*6,a=seeds[j],b=seeds[j+1],c=seeds[j+2],d=seeds[j+3],e=seeds[j+4],f=seeds[j+5]
-     const dir=a*6.2831853
+     const dir=a*6.2831853+wash*(2.45+.45*age)
      let px,py,pz,size,alpha
      if(!submerged){
        const t=age-impact+.14-.31*b
@@ -186,7 +186,7 @@ export function immersion(scene,water,lighting){
        const t=age-impact
        const column=i<2100
        const width=column?.46+1.1*b+.21*t:3.48
-       px=cx+width*Math.cos(dir)*e-.16*t+.09*Math.sin(4*t+11*c)
+       px=cx+width*Math.cos(dir)*e-(.16+.41*wash)*t+.09*Math.sin(4*t+11*c)
        pz=cz+width*Math.sin(dir)*e-.51*t
        if(!column)pz-=1.77
        py=-2.64*c+.69*t*(.32+.96*d)+.06*Math.sin(4.9*t+dir)

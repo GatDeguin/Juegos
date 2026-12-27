@@ -1,3 +1,4 @@
+import {leatherPanel,bendLeather} from './vision/leather-panel.mjs'
 import * as T from 'three'
 import {hide,leatherNormal,leatherAO} from './hide.js'
 import {ringWorld} from './vision/ring.mjs'
@@ -88,7 +89,7 @@ function dress(geo,r){
     p.setXYZ(j,x*f,y,z*f)
   }
   geo.computeVertexNormals()
-  return [geo,p.array.slice()]
+  return leatherPanel(geo)
 }
 
 export function createBag(scene,rays){
@@ -180,26 +181,7 @@ export function createBag(scene,rays){
       if(model.drill&&age<9&&Math.abs(impact.height-padHeight[i])<.15)material.emissiveIntensity=.82
     })
     if(model.dents.length||dented){
-      for(const [geometry,rest] of surfaces){
-        const v=geometry.attributes.position
-        v.array.set(rest)
-        for(const hit of model.dents){
-          const t=model.frame-hit.frame
-          const depth=hit.compression*1.58*(t===0?.57:(1+t*.68)*Math.exp(-.46*t))
-          const sx=r*Math.sin(hit.angle),sy=hit.height*1.48,sz=r*Math.cos(hit.angle)
-          for(let j=0;j<v.count;j++){
-            const x=v.getX(j),y=v.getY(j),z=v.getZ(j)
-            const dist=(x-sx)**2+(y-sy)**2+(z-sz)**2
-            if(dist>.19)continue
-            const pressure=Math.exp(-dist*56)
-            const bulge=.16*Math.exp(-((Math.sqrt(dist)-.17-.008*t)**2)/.0037)
-            const f=1-depth*(pressure-bulge)/r
-            v.setXYZ(j,x*f,y,z*f)
-          }
-        }
-        v.needsUpdate=true
-        geometry.computeVertexNormals()
-      }
+      for(const panel of surfaces)bendLeather(panel,model)
       dented=model.dents.length>0
     }
   }

@@ -222,6 +222,8 @@
     return t;
   }
   var Je = Vf(), fe = Je.opt;
+  fe.quiet=false
+  for(const k of ["music","fx","amb"])if(fe[k]===0)fe[k]=Bh[k]
   function fn() {
     try {
       localStorage.setItem(kh, JSON.stringify(Je)), ia = false;
@@ -239,11 +241,11 @@
 nds."], aSolo: ["Marcá 4 de 5 aves, de a una.", "Tag 4 of 5 birds, one at a time."], aClay: ["6 de 8 discos en arco.", "Mark 6 of 8 discs on curved paths."], aFamily: ["4 de 6 estrellas. Sin aves.", "4 out of 6 stars. No birds."], aTime: ["12 marcas en 45 s. Tenés 24 intentos.", "12 tags in 45 s. You get 24 tries."], aTrack: ["Seguí la estrella 6 s en total, sin pulsar.", "Follow the star for 6\
  s total. No clicks."], aDuel: ["Dos turnos iguales. Gana el mayor puntaje.", "Two equal turns. Highest score wins."], modes: ["Modos", "Modes"], levels: ["Rondas", "Rounds"], round: ["Ronda", "Round"], settings: ["Ajustes", "Settings"], mute: ["Silenciar", "Mute"], sound: ["Sonido", "Sound"], full: ["Pantalla completa", "Fullscreen"], places: ["Escenarios", "Locations"], best: ["Récord", "Best"],
   history: ["Historial", "History"], help: ["Cómo jugar", "How to play"], next: ["Siguiente", "Next"], back: ["Volver", "Back"], close: ["Cerrar", "Close"], pause: ["Pausa", "Pause"], resume: ["Continuar", "Resume"], retry: ["Reintentar", "Retry"], menu: ["Menú principal", "Main menu"], again: ["Otra partida", "Play again"], score: ["Puntos", "Score"], accuracy: ["Precisión", "Accuracy"], goal: [
-  "Meta", "Goal"], attempts: ["Intentos", "Tries"], wave: ["Vuelo", "Wave"], hits: ["Aciertos", "Hits"], miss: ["Fallo", "Miss"], errors: ["Fallos", "Misses"], escape: ["Se escapó", "Got away"], escaped: ["Escaparon", "Escaped"], ready: ["¡Atención!", "Get ready!"], combo: ["Racha", "Streak"], player: ["Jugador", "Player"], turn: ["Pasá el turno", "Pass the controls"], draw: ["¡Empate!", "Tie\
+  "Meta", "Goal"], attempts: ["Intentos", "Tries"], wave: ["Vuelo", "Wave"], hits: ["Aciertos", "Hits"], totalHits: ["Aciertos totales", "Total hits"], miss: ["Fallo", "Miss"], errors: ["Fallos", "Misses"], escape: ["Se escapó", "Got away"], escaped: ["Escaparon", "Escaped"], ready: ["¡Atención!", "Get ready!"], combo: ["Racha", "Streak"], player: ["Jugador", "Player"], turn: ["Pasá el turno", "Pass the controls"], draw: ["¡Empate!", "Tie\
 !"], won: ["¡Ronda superada!", "Round cleared!"], victory: ["¡Aventura completa!", "Adventure complete!"], lost: ["¡Casi!", "So close!"], success: ["¡Objetivo logrado!", "Goal reached!"], winner: ["Gana", "Winner"], failed: ["Probá otra vez", "Try again"], start: ["Empezar", "Start"], tally: ["Marcá", "Tag"], saved: ["Guardado", "Saved"], language: ["Idioma", "Language"], credits: ["Créditos",
   "Credits"], exit: ["Salir", "Exit"], rest: ["Podés cerrar la pestaña.", "You can now close the tab."], nohistory: ["Tus resultados van a aparecer acá.", "Your results will appear here."], now: ["Actual", "Current"], free: ["Elegí el paisaje para los modos rápidos. Arcade sigue su propio recorrido.", "Choose a view for quick modes. Arcade has its own route."], tutorial: ["Tocá o hacé clic so\
-bre cada estrella en movimiento. Con teclado usá las flechas y Espacio. Con mando, stick y A.", "Tap or click each moving star. Use arrows and Space on a keyboard, or stick and A on a controller."], tut2: ["Los círculos anuncian las salidas. Cada intento cuenta. Encadená aciertos para sumar más.", "Rings show where targets will appear. Each try counts. String hits together for bonus points."],
-  tutorialLive: ["Marcá las dos estrellas", "Tag both stars"], trackLive: ["Mantené la mira sobre la estrella", "Keep the reticle on the star"], fire: ["Marcar", "Tag"], aim: ["Mira", "Reticle"], place: ["Lugar", "Location"], controls: ["Controles", "Controls"], video: ["Imagen", "Display"], access: ["Juego", "Gameplay"], size: ["Tamaño de blancos", "Target size"], speed: ["Velocidad", "Speed"],
+bre cada estrella en movimiento. Con teclado usá las flechas y Espacio. Con mando, stick y A.", "Tap or click each moving star. Use arrows and Space on a keyboard, or stick and A on a controller."], tut2: ["Practicá con estrellas. En Arcade marcás aves y en Platos, discos. Los círculos anuncian las salidas.", "Practice with stars. Tag birds in Arcade and discs in Discs. Rings show where targets will appear."],
+  tutorialLive: ["Marcá 2 estrellas. En Arcade, buscá aves.", "Tag 2 stars. Look for birds in Arcade."], trackLive: ["Mantené la mira sobre la estrella", "Keep the reticle on the star"], fire: ["Marcar", "Tag"], aim: ["Mira", "Reticle"], place: ["Lugar", "Location"], controls: ["Controles", "Controls"], video: ["Imagen", "Display"], access: ["Juego", "Gameplay"], size: ["Tamaño de blancos", "Target size"], speed: ["Velocidad", "Speed"],
   still: ["Movimiento reducido", "Reduced motion"], high: ["Alto contraste", "High contrast"], auto: ["Captura automática al apuntar", "Auto-tag on hover"], captions: ["Avisos de sonido", "Sound captions"], vibe: ["Vibración", "Vibration"], quality: ["Calidad 3D", "3D quality"], low: ["Baja", "Low"], medium: ["Media", "Medium"], hi: ["Alta", "High"], text: ["Texto grande", "Large text"], music: [
   "Música", "Music"], fx: ["Efectos", "Effects"], amb: ["Ambiente", "Ambience"], ring: ["Anillo", "Ring"], cross: ["Cruz", "Cross"], dot: ["Punto", "Dot"], left: ["Izquierda", "Left"], right: ["Derecha", "Right"], up: ["Arriba", "Up"], down: ["Abajo", "Down"], remap: ["Presioná una tecla…", "Press a key…"], calibrate: ["Calibrar", "Calibrate"], mouse: ["Ratón", "Mouse"], touch: ["Táctil", "\
 Touch"], pen: ["Lápiz", "Pen"], pad: ["Mando", "Controller"], keys: ["Teclado", "Keyboard"], gain: ["Sensibilidad", "Sensitivity"], dead: ["Zona muerta", "Dead zone"], reset: ["Restablecer", "Reset"], calhelp: ["Marcá el centro de cada anillo con el dispositivo elegido.", "Tag the center of each ring with the selected device."], caldone: ["Corrección guardada", "Correction saved"], badcal: ["Us\
@@ -262,6 +264,21 @@ C and allow camera access."], camControl: ["Mové la palma para apuntar", "Move 
 r"], tvTip: ["Conectá por HDMI. En Windows, usá Win + P y elegí Duplicar.", "Connect via HDMI. On Windows, use Win + P and choose Duplicate."], chooseTV: ["Elegir pantalla", "Choose display"], screen: ["Pantalla", "Display"], camPrivacy: ["Procesamiento local, sin grabar video ni audio.", "Local processing. No video or audio recording."], reachA: ["1/2 · Mové la mano hacia arriba a la izquierda\
  hasta donde te quede cómodo. Mantenela quieta un segundo.", "1/2 · Reach comfortably toward the top left. Hold still for a second."], reachB: ["2/2 · Ahora movela hacia abajo a la derecha y dejala quieta un segundo.", "2/2 · Now move to the bottom right and hold still for a second."], reachOK: ["Alcance guardado. Probá las esquinas del recuadro y empezá a jugar.", "Reach saved. Try the corn\
 ers of the box, then play."], camWait: ["Mostrá la mano para continuar", "Show your hand to continue"], camLive: ["Cámara activa", "Camera on"], camBack: ["Mano detectada · ¡Listo!", "Hand detected · Ready!"], camLost: ["Sin mano · Reloj detenido", "Hand lost · Clock stopped"] };
+  // El resumen usa los importes realmente acreditados por cada tiro.
+  const flightText=(es,en)=>fe.lang==="en"?en:es
+  const lastFlights=new Map()
+  function flightReport(g){
+    const {hits,ammo,escaped,cfg}=g,missing=Math.max(0,cfg.goal-hits)
+    const close=ammo===0?flightText("Sin intentos","Out of tries"):
+      flightText("Último vuelo terminado","Last flight over")+" · "+ye("attempts")+" "+ammo
+    const retry=missing?flightText("Te faltó sumar ","You needed ")+missing+" · "+flightText("Apuntá antes de que termine cada vuelo.","Aim before each flight ends."):""
+    const details=g.hitLog.map(([total,quick,combo,focus])=>"<li>"+total+" = 100 + "+quick+" "+flightText("por rapidez","speed")+(combo?" + "+combo+" "+ye("combo"):"")+(focus?" + 65 "+flightText("por seguimiento","tracking"):"")+"</li>").join("")
+    const bonus=g.win&&ammo?"<li>+"+10*ammo+" · "+ye("attempts")+" × 10</li>":""
+    const prev=g.previousFlight
+    return '<section class="flight-report"><p>'+close+(escaped?" · "+ye("escaped")+" "+escaped:"")+'</p>'+(retry?"<p>"+retry+"</p>":"")+
+      (details||bonus?'<details><summary>'+flightText("Cómo sumaste","Score breakdown")+'</summary><ol>'+details+bonus+'</ol></details>':"")+
+      (prev?'<details><summary>'+flightText("Comparar con el intento anterior","Compare with previous try")+'</summary><p>'+ye("score")+" "+prev.score+" → "+g.score+" · "+ye("hits")+" "+prev.hits+" → "+hits+" · "+ye("accuracy")+" "+prev.acc+"% → "+g.accuracy+"%</p></details>":"")+"</section>"
+  }
   function ye(i) {
     return Gf[i]?.[+(fe.lang === "en")] || i;
   }
@@ -13696,6 +13713,18 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
     }
     return e.make();
   }
+  // Transmisión cálida en los bordes del plumaje y reflejos fríos en el lomo.
+  W_.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.5);
+      float back=smoothstep(-.3,.8,normal.y);
+      // Borde de tinta y reflejo cálido, sin una segunda malla de contorno.
+      outgoingLight+=rim*mix(vec3(.06,.12,.18),vec3(.62,.36,.13),back)*(.28+.72*diffuseColor.rgb);
+      outgoingLight=mix(outgoingLight,vec3(.014,.04,.075),.52*smoothstep(.56,.96,rim));
+      outgoingLight*=mix(vec3(.86,.9,.98),vec3(1.08,1.04,1.),back);
+      #include <opaque_fragment>
+    `)
+  }
   function $d(i) {
     let e = qd[i] || qd[0], t = new vt(), n = new vt(), s = X_(e);
     t.add(n), n.add(Y_(e), s), s.position.set(0.375, 0.201, 0);
@@ -14058,7 +14087,11 @@ rer: Texture samplers can not be part of an uniforms group.") : console.warn("TH
         if(biome==6.) c=c*vec3(.29,.42,.66)+vec3(.018,.035,.14);
         if(biome==7.) c*=vec3(.65,.76,.86);
         if(biome==1. || biome==8.) c*=vec3(1.2,.87,.67);
-        vColor=pow(c,vec3(2.2));
+        // Las puntas se traslucen al moverse y la base permanece en sombra.
+        float sun=smoothstep(.014,.19,y)*(.72+.21*windX*wind);
+        c*=mix(vec3(.72,.79,.85),vec3(1.12,1.06,.95),sun);
+        c+=vec3(.097,.055,.01)*sun*green;
+        vColor=pow(max(c,vec3(0.)),vec3(2.2));
       }`, fragmentShader: `
       varying vec3 vColor;
       void main() {
@@ -17211,7 +17244,7 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
     return s;
   }
   function ev() {
-    let i = { clock: { value: 0 }, panorama: { value: null }, cover: { value: new _e() }, region: { value: new pt() } }, e = new Wt({ transparent: true, depthWrite: false, uniforms: i, vertexShader: `
+    let i = { clock: { value: 0 }, panorama: { value: null }, cover: { value: new _e() }, region: { value: new pt() }, waterHit: { value: new pt(0,0,0,0) } }, e = new Wt({ transparent: true, depthWrite: false, uniforms: i, vertexShader: `
  varying vec2 screenUV;
  void main(){
   vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -17222,6 +17255,7 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
  uniform float clock;
  uniform vec2 cover;
  uniform vec4 region;
+ uniform vec4 waterHit;
  varying vec2 screenUV;
  void main(){
   vec2 p=(screenUV*gl_FragCoord.w-.5)*cover+.5;
@@ -17231,8 +17265,29 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
   float s=sin(132.*p.y+clock*1.6+sin(p.x*42.+clock))*.0017;
   s+=sin(281.*p.y-clock*1.8+sin(p.x*63.))*.0013;
   vec3 color=texture2D(panorama,p+vec2(s*.72,s)).rgb;
-  float sparkle=smoothstep(.00279,.003,s)*.54;
-  gl_FragColor=vec4(color+vec3(sparkle),mask);
+  // Las crestas cambian de ancho con la perspectiva de la orilla.
+  float wave=sin(p.x*185.+sin(p.y*71.+clock)+clock*1.5);
+  float chop=sin(p.y*590.+wave*1.8-clock*2.);
+  float sparkle=smoothstep(.00228,.00294,s+.00024*chop);
+  float ripple=0.;
+  for(int j=0;j<3;j++){
+    float i=float(j);
+    float age=fract(clock*.22+i*.34);
+    vec2 center=region.xy+region.zw*vec2(sin(21.*i)*.47,cos(4.*i)*.41);
+    float rr=length((p-center)*vec2(1.,3.3));
+    float crest=rr-age*.072;
+    ripple+=exp(-abs(crest)*560.)*sin(3.14159*age);
+  }
+  if(waterHit.w>.5){
+    float radius=length((p-waterHit.xy)*vec2(1.,3.5));
+    for(int j=0;j<3;j++){
+      float age=clamp((waterHit.z-.13*float(j))/.98,0.,1.);
+      float front=radius-.066*sqrt(age);
+      ripple+=exp(-abs(front)*430.)*smoothstep(0.,.07,age)*(1.-age);
+    }
+  }
+  color+=vec3(1.,.97,.76)*(.60*sparkle+.37*ripple)+vec3(.016,.044,.055)*chop;
+  gl_FragColor=vec4(color,mask);
  }` }), t = new yt(new Ri(72, 12), e);
     return t.rotation.x = -Math.PI / 2, t.position.set(0, -2.6, -12.4), { root: t, uniforms: i };
   }
@@ -17279,20 +17334,25 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
       let t = Ds(e);
       t.style.cssText = this.photo.style.cssText, this.photo.replaceWith(t), this.photo = t;
       let n = e % 5, s = this.surface.uniforms;
-      s.panorama.value?.dispose(), s.panorama.value = new fr(t), s.region.value.set(...n === 0 ? [0.48, 0.185, 0.34, 0.165] : n === 1 ? [0.52, 0.14, 0.195, 0.09] : [0.54, 0.101, 0.134, 0.07]);
+      s.panorama.value?.dispose(), s.panorama.value = new fr(t), s.region.value.set(...n === 0 ? [0.48, 0.185, 0.34, 0.165] : n === 1 ? [0.52, 0.14, 0.195, 0.09] : [0.567, 0.111, 0.087, 0.049]);
     }
     fit(e) {
       this.quality = e, this.resize(Math.min([0.55, 1, 1.75][e], devicePixelRatio, Math.sqrt(31e5 / (innerWidth * innerHeight))));
     }
     paint(e, t, n, s, r = false) {
       if(t?.cfg.mode==="arcade"){
+        const spare=this.lastPose
         this.lastPose=this.visiblePose
-        this.visiblePose=new Map()
+        this.visiblePose=spare||new Map()
+        this.visiblePose.clear()
       }
       let { w: a, h: o, birds: c, dog: l, stars: h, plates: u, biome: d, quality: f } = this, g = r ? 0 : e, x = a / o, m = x < 0.94, p = this.surface.uniforms, R = this.photo.width / this.photo.height;
       p.cover.value.set(Math.min(1, x / R), Math.min(1, R / x)), this.surface.root.visible = f > 0 && [0, 1, 4].includes(d % 5) && !r, p.clock.value = g, this.weather.update(g, d, x, r ? 0 : f), this.flora.update(g, x, d, r ? 0 : f);
       let E = t ? Math.min(o * 0.111, a * 0.146) : Math.min(o * 0.215, a * (m ? 0.226 : 0.161));
       this.place(l.root, a * (m ? 0.205 : 0.157), o + E * 0.23, 4, E), l.root.rotation.y = Math.min(0.42, 0.18 * x), l.root.rotation.x = -0.145, l.pose(g, n, s);
+      const reaction=t&&!r?Math.sin(Math.PI*Yi((vc-e)/.65)):0
+      l.root.rotation.z=(n==="hit"?-.09:n==="miss"?.13:0)*reaction
+      l.root.position.y+=reaction*(n==="hit"?.14:-.045)*E*4*this.depthScale
       for (let b of c) b.root.visible = false;
       for (let b of [...h, ...u]) b.visible = false;
       if (t) this.current = t.paths.map((b, C) => {
@@ -17301,7 +17361,7 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
           let v = c[(t.n + C + t.cfg.scene) % 3];
           M = v.root, v.pose(g + 0.4 * C, A.dir), M.rotation.set((0.5 - A.y / o) * 0.64, (A.x / a - 0.5) * x * 0.55, 0);
         } else M = (I === "clay" ? u : h)[C], M.rotation.set(I === "clay" ? -0.61 + 0.22 * Math.cos(t.age * 3) : 0.13 * Math.cos(g * 4), Math.sin(g * 3) * 0.27 + (A.x / a - 0.5) * x * 0.45, g * (C ? -0.91 : 0.84));
-        return M.visible = t.stage === "live" && t.live[C], this.place(M, A.x, A.y, A.z, A.r), I === "bird" && (M.lookAt(this.camera.position), M.scale.x /= Math.hypot(1, M.position.x / M.position.z)), M;
+        return M.visible = t.stage === "live" && t.live[C], this.place(M, A.x, A.y, A.z, A.r), I === "bird" && (M.lookAt(this.camera.position), !r&&M.rotateZ(.076*Math.sin(b.phase+4*t.age/b.duration)*A.dir), M.scale.x /= Math.hypot(1, M.position.x / M.position.z)), M;
       });
       else {
         this.current = [];
@@ -17539,7 +17599,7 @@ ns")), i === "sound" && (c = n("quiet", "mute") + s("music", fe.music, 0, 1, 0.0
 n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place" data-a="places">' + Ct("pin") + "<span>" + Us(n) + "</span>" + Ct("next") + "</button>";
     else if (i === "webcam") o = Zt("webcam", df(!!e), true);
     else if (i === "modes") o = Zt("modes", '<div class="modesGrid">' + ov.map((c, l) => '<button class="modeItem" data-a="mode:' + c + '">' + Ct(cv[l]) + "<span>" + ye(c) + "<small>" + ye("a" + c[0].toUpperCase() + c.slice(1)) + "</small></span>" + Ct("next") + "</button>").join("") + "</div>" + $t(ct("places", Us(n), "pin", "flat") + ct("help", "help", "help", "flat")), true);
-    else if (i === "levels") o = Zt("levels", "<p>" + ye("levelInfo") + '</p><div class="levelsGrid">' + lh.map((c, l) => '<button class="' + (Je.unlocked === l + 1 && !Je.completed ? "gold" : "") + '" data-a="lv:' + l + '" ' + (l >= Je.unlocked ? "disabled" : "") + ' aria-label="' + ye("round") + " " + (l + 1) + '">' + (l >= Je.unlocked ? Ct("lock") : l + 1) + "</button>").join("") + "</div>" + $t(
+    else if (i === "levels") o = Zt("levels", '<p id="levelProgress" role="status">' + ye("levelInfo") + '</p><div class="levelsGrid">' + lh.map((c, l) => '<button class="' + (Je.unlocked === l + 1 && !Je.completed ? "gold" : "") + '" data-a="lv:' + l + '" ' + (l >= Je.unlocked ? "disabled" : "") + ' aria-label="' + ye("round") + " " + (l + 1) + '">' + (l >= Je.unlocked ? Ct("lock") : l + 1) + "</button>").join("") + "</div>" + $t(
     pi("play", ye("round") + " " + Je.unlocked)), true);
     else if (i === "places") hh.length || (hh = hc.map((c, l) => Ds(l, true).toDataURL("image/webp", 0.85))), o = Zt("places", "<p>" + ye("free") + '</p><div class="sceneGrid">' + hc.map((c, l) => '<button class="sceneItem ' + (l === n ? "sel" : "") + '" data-a="scene:' + l + '"><img alt="" src="' + hh[l] + '"><span>' + Us(l) + "</span></button>").join("") + "</div>", true);
     else if (i === "help") o = Zt("help", '<div class="guide">' + Ct("target") + "<p>" + ye("tutorial") + "</p>" + Ct("star") + "<p>" + ye("tut2") + "</p></div><p>" + ye("aimInfo") + "</p>" + $t(pi("practice", "start") + ct("cal", "calibrate", "target")));
@@ -17563,9 +17623,10 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
       let c = a === "duel", l = c ? r === e.score ? "draw" : ye("winner") + " · " + ye("player") + " " + (r > e.score ? 1 : 2) : e.win ? a === "arcade" ? t === 39 ? "victory" : "won" : a === "learn" ? "tutorialWin" : "success" : "lost", h = "<p>" + ye(a) + " · " + Us(e.cfg.scene) + "</p>";
       h += c ? $t(zt(ye("player") + " 1", Xn(r)) + zt(ye("player") + " 2", Xn(e.score))) : '<div class="total">' + Ct("trophy") + Xn(e.score) + "</div>", c || (h += $t(a === "track" ? zt("track", e.track.toFixed(2) + " s") + zt("goal", "6 s") : zt("hits", e.hits) + zt("errors", e.missed) + zt("escaped", e.escaped) + zt("accuracy", e.accuracy + "%"))), !e.win && !c && (h += "<p>" + ye("goal") + " ·\
  " + e.cfg.goal + (a === "track" ? " s" : "") + "</p>");
+      if(a==="arcade")h+=flightReport(e)
       let u = e.win && (a === "arcade" && t < 39 || a === "learn");
       h += pi(u ? "next" : "retry", u ? "next" : c ? "again" : "retry", u ? "next" : "retry"), h += $t((u ? ct("retry", "retry", "retry", "flat") : "") + ct("home", "menu", "map", "flat")), o = Zt(l, h, false, false);
-    } else i === "game" && e && (o = '<div class="hud"><div class="stats"><div>' + zt(a === "arcade" ? "round" : a === "duel" ? "player" : "wave", a === "arcade" ? "" + (t + 1) : a === "duel" ? s : '<i id="wave"></i>') + "</div>" + zt("score", '<i id="score"></i>') + zt(a === "track" ? "track" : "hits", '<i id="hits"></i>') + (a === "track" ? "" : zt("attempts", '<i id="ammo"></i>') + zt("accuracy",
+    } else i === "game" && e && (o = '<div class="hud"><div class="stats"><div>' + zt(a === "arcade" ? "round" : a === "duel" ? "player" : "wave", a === "arcade" ? "" + (t + 1) : a === "duel" ? s : '<i id="wave"></i>') + "</div>" + zt("score", '<i id="score"></i>') + zt(a === "track" ? "track" : a === "arcade" ? "totalHits" : "hits", '<i id="hits"></i>') + (a === "track" ? "" : zt("attempts", '<i id="ammo"></i>') + zt("accuracy",
     '<i id="acc"></i>')) + '</div><div class="timer">' + Ct("time") + '<b id="time"></b></div>' + Ns("pause", "pause", "pause") + '</div><div id="announce"></div><div id="hint"></div><div id="combo"></div><div id="cap"></div>' + (ae.ready ? '<div id="camWait"></div>' : "") + (a !== "track" && !ae.ready ? ct("fire", "", "target", "fire", "fire") : ""));
     if (Lt.innerHTML = o + '<div id="note" role="status"></div>', i === "webcam" && H.game?.cfg.mode === "duel") for (let c of Lt.querySelectorAll("[data-a=camRoom],[data-a=camPinch],[data-a=camAuto]")) c.disabled = true;
     if (i === "settings" && H.game?.cfg.mode === "duel") for (let c of Lt.querySelectorAll('[data-range=size],[data-range=speed],[data-a="toggle:auto"]')) c.disabled = true;
@@ -17926,13 +17987,20 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
     let e = H.mode === "track";
     Cn("hits", e ? i.track.toFixed(1) + " / 6 s" : i.hits + (H.mode === "duel" ? "/6" : "/" + i.cfg.goal)), Cn("ammo", i.ammo), Cn("acc", i.accuracy + "%"), Cn("score", Xn(i.score)), Cn("time", (i.clock < 10 ? i.clock.toFixed(1) : Math.ceil(i.clock)) + "s"), Cn("wave", i.n + 1 + (i.limit ? "" : "/" + i.cfg.waves)), Cn("announce", i.stage === "ready" && i.n === 0 ? ye("ready") + "  " + (H.mode === "\
 arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.combo > 1 ? ye("combo") + " ×" + i.combo : ""), Cn("hint", e ? ye("trackLive") : H.mode === "learn" ? ye("tutorialLive") : i.stage === "ready" && H.mode !== "duel" ? ye("goal") + " · " + i.cfg.goal : ""), performance.now() > If && Cn("cap", "");
+    if(H.mode==="arcade"){
+      const timer=sn("time")
+      const left=i.stage==="live"?i.clock/i.paths[0].duration:i.stage==="ready"?1:0
+      if(timer)timer.parentElement.style.setProperty("--flight",Math.round(100*left)+"%")
+      if(i.stage==="ready")Cn("hint",ye("goal")+" · "+i.cfg.goal+" "+ye("totalHits").toLowerCase()+" · "+flightText("Fallo o escape corta la racha","Miss or escape breaks the streak"))
+      else if(i.stage==="rest"&&i.escaped>0)Cn("hint",ye("escaped")+" "+i.escaped+" · "+ye("wave")+" "+(i.n+1)+"/"+i.cfg.waves)
+    }
     for (let t = 0; t < 2; t++) {
       let n = sn("preview" + t);
       if ((i.stage === "ready" || fe.high && i.stage === "live") && i.live[t]) {
         n || (n = document.createElement("div"), n.id = "preview" + t, n.className = "preview", Lt.append(n));
         let s = i.at(t, i.rem);
         qr(n, s), n.style.width = n.style.height = s.r * 2.15 + "px";
-        let r = i.stage === "ready" ? s.dir > 0 ? "›" : "‹" : "";
+        let r = i.stage === "ready" ? s.dir > 0 ? "➜" : "⬅" : "";
         n.textContent !== r && (n.textContent = r);
       } else n?.remove();
     }
@@ -17949,6 +18017,7 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
     }, 2300));
   }
   function St(i, e = false) {
+    sn("aim")?.classList.remove("vu-on-target")
     e && mi.push(H.page), Ef(), H.page = i, H.assign = "", Fs.clear(), $n = null, i === "cal" && (H.calStep = 0), Os(), uc(), wc(), Vi = 0, i === "cal" && (Eh = [], H.calStep = 0, Rh()), i === "game" && H.game && (_c(H.game), bt.paint(Gi, H.game, rn, 0.5, fe.still)), wh = performance.now();
   }
   function Sc() {
@@ -17980,10 +18049,12 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
   function Rn(i, e = 0, t = 1) {
     mi = [], H.mode = i, H.level = e, H.player = t;
     let n = vf(i, e, H.scene), s = i === "duel" && t === 2 && H.game ? H.game : pc(), r = H.game = new lc(n, s.speed, s.size, innerWidth, innerHeight);
+    r.hitLog=[];r.previousFlight=lastFlights.get(e)
     bh = "", Sh = 0, yh = 0, Mh = 0, rn = "point", Vi = 0, Th = 0, bt.land(r.cfg.scene), bt.fit(fe.quality), dc(), r.onEvent = (a, o) => {
       let c = i === "duel";
       if(a==="win"&&i==="arcade"&&!story.progress.finished)story.recordRound(e+1)
       if(a==="hit"){
+        const initial=r.score-yh,combo=25*Math.min(8,r.combo-1)
         const p=r.at(o,r.rem),x=p.x/innerWidth,y=p.y/innerHeight
         story.stage.hit(x,y,true,p.z)
         story.stage.fx?.signal('hit',x,y)
@@ -17993,8 +18064,14 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
           r.score+=65
           story.cue("focus");story.foley.play("focus",x);story.stage.fx?.signal("focus",x,y)
         }
+        r.hitLog.push([r.score-yh,initial-100-combo,combo,r.score-yh-initial])
         r.steady=0
       }else if(a==="miss"){
+        if(H.mode==="learn"||H.mode==="arcade"){
+          const mark=document.createElement('span')
+          mark.className="vu-miss";mark.textContent="×";mark.setAttribute("aria-hidden","true")
+          qr(mark,Dt);Lt.appendChild(mark);setTimeout(()=>mark.remove(),290)
+        }
         story.foley.play('miss',Dt.x/innerWidth)
         story.stage.fx?.signal("miss",Dt.x/innerWidth,Dt.y/innerHeight)
       }else if(a==="fly"){
@@ -18004,12 +18081,13 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
       }
       story.event(a,r.combo,r.age<r.paths[0].duration*.55)
       if ((a === "miss" || a === "hit") && (bh += a === "hit" ? "+" : "-"), a === "win" || a === "lose") {
+        if(i==="arcade")lastFlights.set(e,{score:r.score,hits:r.hits,acc:r.accuracy})
         let l = c ? t === 1 || r.score >= H.prev : r.win;
         zh({ mode: i, level: r.cfg.level, seed: r.cfg.seed, score: r.score, sequence: bh, accuracy: r.accuracy, hits: r.hits, scene: r.cfg.scene, rule: [r.size, r.speed, +(ae.ready ? !ae.prefs.manual : fe.auto), +ae.ready].join("-") }, r.win), Mh = i==="arcade"&&!fe.still?1.18:.61, rn = l ? "win" : "lose", Vt.cue(l ? "win" : "lose"), l && Vt.cue("bark");
       } else if (a === "hit") {
         let l = r.at(o, r.rem);
-        vh(l, "+" + (r.score - yh), true), yh = r.score, Vt.cue(r.combo > 1 ? "combo" : "hit", l.x / innerWidth * 2 - 1), rn = "hit", vc = Gi + 0.65, xc("hits"), sn("cap")&&fe.captions&&(sn("cap").textContent+=" "+r.hits+"/"+(H.mode==="duel"?6:r.cfg.goal)), ph();
-      } else a === "fly" ? (Vt.cue("fly"), rn = "idle", xc(r.cfg.kind === "bird" ? "capt" : "lights")) : a === "ready" ? (Vt.cue(a), rn = "point") : a === "escape" ? (Vt.cue(a), xc("escape"), rn = "miss", vc = Gi + 0.72) : (Vt.cue("miss"), vh(Dt, ye("miss"), false), rn = "miss", vc = Gi + 0.6);
+        vh(l, "+" + (r.score - yh), true), yh = r.score, Vt.cue(r.combo > 1 ? "combo" : "hit", l.x / innerWidth * 2 - 1), rn = "hit", vc = Gi + 0.65, xc(H.mode==="arcade"?"totalHits":"hits"), sn("cap")&&fe.captions&&(sn("cap").textContent+=" "+r.hits+"/"+(H.mode==="duel"?6:r.cfg.goal)), ph();
+      } else a === "fly" ? (Vt.cue("fly",r.at(0).x/innerWidth*2-1), rn = "idle", xc(r.cfg.kind === "bird" ? "capt" : "lights")) : a === "ready" ? (Vt.cue(a), rn = "point") : a === "escape" ? (Vt.cue(a), xc("escape"), rn = "miss", vc = Gi + 0.72) : (Vt.cue("miss"), vh(Dt, ye("miss"), false), rn = "miss", vc = Gi + 0.6);
     }, St("game"), Vt.cue("start");
     story.start(i==="arcade"?e:-1)
   }
@@ -18035,6 +18113,19 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
       story.recordRound(0)
     }
     Rn("arcade", story.progress.pending ? 39 : story.progress.round ?? Je.unlocked - 1)
+  }
+  function openFlightLevel(action,index){
+    const button=Lt.querySelector('[data-a="'+action+'"]')
+    if(H.page!=="levels"||!button||button.disabled||index<0||index>=Je.unlocked||Lt.hasAttribute("aria-busy"))return
+    const label=flightText("Abriendo ronda ","Opening round ")+(index+1)+"…"
+    sn("levelProgress").textContent=label
+    Lt.setAttribute("aria-busy","true")
+    button.classList.add("vu-loading")
+    button.setAttribute("aria-label",label)
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      Lt.removeAttribute("aria-busy")
+      if(button.isConnected&&H.page==="levels")Rn("arcade",index)
+    }))
   }
   function Ah(i) {
     if(i==="album")return story.album();if(i==="studio")return story.settings();if(i==="camCal")story.cam.resetCenter()
@@ -18077,7 +18168,8 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
         break;
       }
       case "play":
-        playJourney();
+        if(H.page==="levels")openFlightLevel(i,Je.unlocked-1)
+        else playJourney();
         break;
       case "practice":
         Rn("learn");
@@ -18101,7 +18193,7 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
         H.scene = +t, bt.land(H.scene), mi = [], St("modes");
         break;
       case "lv":
-        +t < Je.unlocked && Rn("arcade", +t);
+        openFlightLevel(i,+t)
         break;
       case "second":
         Rn("duel", 0, 2);
@@ -18246,7 +18338,8 @@ arcade" ? ye("round") + " " + i.cfg.level : ye(H.mode)) : ""), Cn("combo", i.com
       else if (s.stage === "done") (Mh -= e) <= 0 && mv();
       else if (ae.ready && !n) ae.press = 0, Vi = 0;
       else {
-        let r = (H.mode === "track" || H.mode === "arcade" || fe.auto || ae.ready) && s.stage === "live" ? bt.hit(Dt, bt.current) : -1, a = r >= 0;
+        let r = (H.mode === "track" || H.mode === "learn" || H.mode === "arcade" || fe.auto || ae.ready) && s.stage === "live" ? bt.hit(Dt, bt.current) : -1, a = r >= 0;
+        if(H.mode==="learn")sn("aim")?.classList.toggle("vu-on-target",a)
         if(H.mode==="arcade"){
           s.steady=r>=0&&s.focus===r?(s.steady||0)+Math.min(e,.05):0
           s.focus=r

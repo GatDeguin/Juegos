@@ -1,5 +1,5 @@
 import {wrap} from './mate.js'
-export const CAMPOS=['x','y','z','yaw','pit','roll','ro','yo','cf','cr','hd','pre','spin','spinF','g0','gx','vel','trP','flipA','vx','vy','vz','wy','desliza','cai','rpm','nr','tAire']
+export const CAMPOS=['x','y','z','yaw','pit','roll','ro','yo','cf','cr','hd','pre','spin','spinF','g0','gx','vel','trP','flipA','vx','vy','vz','wy','desliza','cai','rpm','nr','tAire','apoyo']
 const ANG=new Set(['yaw','pit']),DIS=['aire','tr','causa','pred','p','s','d','hx','hz','rx','rz','fx','fy','fz','ux','uy','uz']
 export const N=CAMPOS.length
 export function sacar(m,o={}){for(const k of CAMPOS)o[k]=m[k];return o}

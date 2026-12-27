@@ -238,7 +238,8 @@ export function effects(){
       if(event==='air'){
         touch(1,.73,pan,.89)
         touch(2,.39,-pan,.95,.27)
-        tone(350,712,.56,.057,pan,.07)
+        swish(2370,590,1.06,pan,.27,.06)
+        touch(2,.43,pan,.81,1.18)
       }
     }
     if(event==='miss'){swish(400,94,.34,pan,.65);tone(247,142,.46,.066,pan)}
@@ -278,6 +279,7 @@ export function effects(){
     const rate=1+effort*.18+tension*.27
     const moving=g.chest?0:Math.min(1,Math.hypot(g.vx,g.vy)/10)
     breath+=dt*rate/4.9
+    g.respiration=breath
     const phase=breath%1,inhale=Math.sin(Math.PI*clamp(phase/.416,0,1))**1.28
     const flutter=1+.064*Math.sin(t*30)+.083*Math.sin(t*16)
     mix(regulator.gain,.117*inhale*flutter,now,.062)
@@ -303,7 +305,7 @@ export function effects(){
     boosted=fast
     lastSpeed=g.speed
     if(g.chest)return
-    cycle+=dt*(.78+.31*effort)
+    cycle=g.stroke/Math.PI
     if(Math.floor(cycle)>stroke){
       stroke=Math.floor(cycle)
       swish(rand(270,336),95,.14+.18*effort+.24*moving,stroke%2?.61:-.61,.52)

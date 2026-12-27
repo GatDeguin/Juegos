@@ -1,8 +1,10 @@
 import * as T from 'three'
+import {gnmRetarget} from './gnm/gestos.js'
 import {facialResponse} from './face-impact.js'
 import {damageSkin} from './face-damage.js'
 import {rivalSkin} from './rival-skin.js'
 import {groom} from './boxing-hair.js'
+import {wardrobe} from './boxing-wardrobe.js'
 import {uniform,dressLeg} from './ring-kit.js'
 import {prop} from './props.js'
 import {boxingArm,skinMaterial,gloveFrame} from './boxing-arm.js'
@@ -89,9 +91,8 @@ function mesh(root,g,m){
   root.add(obj);obj.castShadow=true;obj.receiveShadow=true
   return obj
 }
-const kit=[0x751c16,0x115563,0x9b3b1a,0x254b65,0x832329,0x271935,0x11605b,0x59171c]
+const kit=[0x751c16,0x115563,0x9b3b1a,0x254b65,0x20678b,0x271935,0x11605b,0x59171c]
 const skin=[0xffd7bc,0x75443a,0xdca783,0xf7cfb4,0xdca88c,0xbb806e,0xe2b09c,0x8e5541,0xffdbbe,0x905037,0xc98562,0xf6c797,0xc0896c,0xf1b588,0xc37d5b,0xf1cead,0xfad9c7,0xcda584]
-let red
 // Approximate the solid angle occupied by each padded fist. Use the
 // skinned position: the shadows follow the cheeks through an impact.
 function guardLight(mat,rival){
@@ -155,11 +156,9 @@ function guardLight(mat,rival){
 }
 function mitt(opponent){
   if(!opponent)return prop()
-  if(red)return red.clone()
-  red=prop()
-  for(const m of red.children){
+  const glove=prop()
+  for(const m of glove.children){
     m.geometry=m.geometry.clone()
-    const c=m.geometry.attributes.color
     // Fit the laced end to the narrower skinned wrist without shrinking
     // the striking surface or moving the origin of contact.
     if(m.name==='Puno'){
@@ -170,12 +169,8 @@ function mitt(opponent){
         p.setXYZ(j,p.getX(j)*(1-.109*tension),y,p.getZ(j)*(1-.074*tension))
       }
     }
-    for(let i=0;i<c.count;i++){
-      const b=c.getZ(i),g=c.getY(i),r=c.getX(i)
-      if(b>r*2)c.setXYZ(i,1.86*b,g*.34,r+.007)
-    }
   }
-  return red.clone()
+  return glove
 }
 function shorts(root,club,skinTone,feet,hero){
   const outfit=uniform(club)
@@ -274,6 +269,9 @@ export function boxer(scene,hero,rays){
     }
     rgb.needsUpdate=true
   }
+  gnmRetarget(geo,[0,8.19*unit,1.28*unit],[1.55,1.72],[
+    ['focus',.78],['strain',.7],['breath',.43],['blink',.15]
+  ])
   const body=new T.SkinnedMesh(geo,bodyMat)
   const tissue=facialResponse(geo,resting)
   body.userData.impact=tissue.state
@@ -321,7 +319,8 @@ export function boxer(scene,hero,rays){
   const paintDamage=damageSkin(bodyMat)
   const feet=[]
   const hips=shorts(trunks,hero?0x102a50:0x751d20,skinTone,feet,hero)
-  const gloves=[mitt(!hero),mitt(!hero)]
+  const left=mitt(!hero),gloves=[left,left.clone()]
+  const dress=hero?null:wardrobe(root,cap,strands,left)
   for(const glove of gloves){
     glove.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true}})
     root.add(glove)
@@ -396,8 +395,8 @@ export function boxer(scene,hero,rays){
       bodyMat.color.set(hero?0xdeb598:skin[id])
       bodyMat.color.multiply(new T.Color(.83,.955,1.03))
       skinTone.color.set(hero?0xdeb598:skin[id]).multiply(new T.Color(.82,1.1,1.21))
-      const style=hero?2:[1,4,2,1,2,0,4,0,1,4,2,1,4,1,2,4,1,0][id]
-      for(const n of [1,2,4])strands['crop'+n].visible=style===n
+      if(hero)strands.crop1.visible=strands.crop4.visible=false
+      else dress(id)
       hips.recolor(hero?0x0e3062:kit[id%kit.length])
     }
     const swelling=paintDamage(hero?f.duel?.homeDamage:f.duel.awayDamage,f.frame+phase)
@@ -437,12 +436,17 @@ export function boxer(scene,hero,rays){
     strands.brow.position.x=1.325*Math.sin(tilt)
     strands.brow.position.y+=1.325*(1-Math.cos(tilt))-.0024*squint
     strands.brow.position.z=.0049*squint
-    const strain=.0042*gasp+(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038*(hero||reduced?1:blink):0)
+    const strain=.006*(p.speech||0)+.0042*gasp+(.00077+.0034*tired)*(1+.55*Math.cos(f.frame*.092))+(close?.0038*(hero||reduced?1:blink):0)
     for(const [i,k] of lips)pos.setY(i,resting[i*3+1]-k*strain)
     const pulse=Math.sin(.073*f.frame+id)*(.0046+tired*.0061)
     for(const [i,k] of jawMotion)pos.setY(i,resting[i*3+1]-k*(strain*.83+Math.max(0,pulse)*.34))
     compress(!hero&&!reduced&&hit?.weight?hit:null,age,pulse)
     tissue.apply(reduced||hero?null:hit,age,swelling)
+    const faceWeights=body.morphTargetInfluences
+    faceWeights[0]=(fixating?.84:.31)*(1-.55*flinch)
+    faceWeights[1]=clamp((reduced?0:squint+.7*gasp)+.32*tired,0,1)
+    faceWeights[2]=clamp(strain*103,0,1)
+    faceWeights[3]=flinch
     pos.needsUpdate=true
     if(complexion)complexion(id,tired,1-who.hp/who.maxHp,f.frame)
     else bodyMat.roughness=.941-.146*tired-.064*(1-who.hp/who.maxHp)

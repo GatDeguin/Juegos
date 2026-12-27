@@ -4,6 +4,16 @@ import {light} from './lighting.js'
 export const atmosphere=light+`
 uniform float dark;
 uniform sampler2D sky;
+uniform vec3 frente,haz;
+// Hotspot, penumbra y derrame del faro. La posición física es común a las
+// dos vistas. Al reflejar en el río no se mueve el emisor de la linterna.
+float frontal(vec3 world){
+ vec3 d=world-frente;
+ float axis=max(0.,dot(haz,normalize(d)));
+ float spill=smoothstep(.56,.953,axis);
+ float spot=smoothstep(.907,.999,axis);
+ return (.12*spill+.69*spot+.33*pow(axis,45.))/(1.+.00236*dot(d,d));
+}
 vec3 mist(vec3 col,vec3 P,float underground){
  float d=distance(cameraPosition,P);
  vec3 haze=mix(vec3(.75,.864,.936),vec3(.069,.225,.295),dark);

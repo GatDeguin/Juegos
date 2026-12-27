@@ -4,10 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0627">
-<title>Arcade · Elegí tu juego</title>
+<title>FICHINES · Tu salón de arcade en casa</title>
+<meta name="description" content="Convertí tu casa en un salón de arcade con solo la webcam. Elegí un juego y jugá con el cuerpo. Consultá los controles de cada juego en Cómo jugar.">
 <link rel="apple-touch-icon" sizes="180x180" href="arcade-ios-180.png">
 <link rel="icon" type="image/png" sizes="64x64" href="arcade-64.png">
-<meta name="apple-mobile-web-app-title" content="Arcade">
+<meta name="apple-mobile-web-app-title" content="FICHINES">
 <style>
 @font-face{font-family:Barlow;src:url(barlow-condensed-latin-800-italic.woff2);font-weight:800;font-style:italic;font-display:swap}
 @font-face{font-family:Space;src:url(space-grotesk-latin-500-normal.woff2);font-weight:500;font-display:swap}
@@ -41,17 +42,18 @@ main{width:min(91vw,155svh,2120px);margin:auto;padding-block:2.5svh 2svh;positio
 header,footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 header{position:relative;z-index:10;margin-bottom:clamp(22px,3.5svh,62px)}
 h1,h2,p{margin:0}
-h1{text-align:center;display:grid;justify-items:center;row-gap:.38em;font-size:1em}
-.brand{width:clamp(226px,min(28vw,44svh),650px);position:relative;filter:drop-shadow(0 3px 1px #130628) drop-shadow(0 0 1.5em #a121f784);animation:logoIn .6s cubic-bezier(.15,.8,.3,1.2)}
+.marquee{text-align:center;display:grid;justify-items:center;row-gap:.38em;pointer-events:none}
+.brand{width:clamp(246px,min(33vw,52svh),760px);font-size:1em;position:relative;filter:drop-shadow(0 3px 1px #130628) drop-shadow(0 0 1.5em #a121f784);animation:logoIn .6s cubic-bezier(.15,.8,.3,1.2)}
 .logo{width:100%;height:auto;display:block;position:relative;overflow:visible}
-.brand i{position:absolute;top:27%;right:96%;width:32%;height:56%;transform:skewX(32deg);background:linear-gradient(180deg,#72ffff 0% 13%,transparent 14% 28%,#9a66ff 29% 45%,transparent 46% 60%,#ff47be 61% 82%,transparent 83%);clip-path:polygon(0 0,100% 0,90% 100%,31% 90%);filter:drop-shadow(0 0 5px #ef54ff)}
+.brand i{position:absolute;top:27%;right:96%;width:25%;height:56%;transform:skewX(32deg);background:linear-gradient(180deg,#72ffff 0% 13%,transparent 14% 28%,#9a66ff 29% 45%,transparent 46% 60%,#ff47be 61% 82%,transparent 83%);clip-path:polygon(0 0,100% 0,90% 100%,31% 90%);filter:drop-shadow(0 0 5px #ef54ff)}
 .brand i+i{left:96%;transform:scaleX(-1) skewX(32deg)}
-.glint{display:block;position:absolute;width:10%;aspect-ratio:1;left:16%;top:-9%;background:#fff;clip-path:polygon(0 50%,43% 42%,50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%);animation:glint 3.2s ease-in-out infinite}
-.glint+.glint{left:83%;top:57%;animation-delay:1.6s}
+.glint{display:block;position:absolute;width:8%;aspect-ratio:1;left:13%;top:-9%;background:#fff;clip-path:polygon(0 50%,43% 42%,50% 0,57% 42%,100% 50%,57% 58%,50% 100%,43% 58%);animation:glint 3.2s ease-in-out infinite}
+.glint+.glint{left:85%;top:57%;animation-delay:1.6s}
 @keyframes logoIn{from{opacity:0;transform:translateY(-25%) scale(.76)}}
 @keyframes glint{0%,25%,100%{transform:rotate(0) scale(.2);opacity:.18}12%{transform:rotate(90deg) scale(1.12);opacity:1}}
-.heading{display:flex;align-items:center;gap:.95em;font-weight:700;letter-spacing:.29em;text-indent:.29em;color:var(--paper);font-size:clamp(12px,min(1.16vw,1.9svh),25px);text-transform:uppercase;text-shadow:0 0 12px #d9baff85}
-.heading svg{color:var(--accent);width:1.52em;height:1.18em;animation:alien 2s steps(2) infinite}
+.heading{display:flex;align-items:center;gap:.8em;letter-spacing:.012em;font-size:clamp(12px,min(1.22vw,2.06svh),26px);text-shadow:0 1px 5px var(--bg)}
+.heading strong{color:var(--accent);white-space:nowrap}
+.heading svg{color:var(--accent);width:1.4em;height:1.08em;animation:alien 2s steps(2) infinite}
 .heading svg:last-child{color:#ff6ecb;animation-delay:1s}
 @keyframes alien{50%{transform:translateY(-.24em)}}
 .styleMenu{justify-self:start;position:relative}
@@ -137,8 +139,8 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
 [data-style=comic] .horizon,[data-style=comic] .floor{display:none}
 [data-style=comic] .brand{filter:drop-shadow(3px 4px #190934);rotate:-3deg}
 [data-style=comic] .brand i{background:#ff3551;clip-path:polygon(0 5%,99% 14%,99% 98%,30% 97%,68% 71%,6% 69%,54% 55%);filter:none}
-[data-style=comic] .heading{margin-top:.24em;rotate:-2deg;background:#201334;color:white;padding:.23em 1em;text-shadow:none}
-[data-style=comic] .heading svg{color:#ffec3d}
+[data-style=comic] .heading{margin-top:.24em;rotate:-1deg;background:#201334;color:white;padding:.23em .8em;text-shadow:none}
+[data-style=comic] .heading :is(svg,strong){color:#ffec3d}
 [data-style=comic] header button,[data-style=comic] footer button{border:2px solid #130b26;border-radius:6px;box-shadow:3px 4px 0 #180d30;font-weight:bold}
 [data-style=comic] .styleMenu>button,[data-style=comic] .actions button{transform:skew(-5deg)}
 [data-style=comic] nav{transform:skewX(-3deg)}
@@ -204,15 +206,15 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
 #themes button:disabled{opacity:.66;cursor:default}
 
 
-@media (max-aspect-ratio:6/5),(max-width:740px) and (orientation:portrait){
+@media (aspect-ratio < 6/5){
  :root{--gap:clamp(13px,3.3vw,22px)}
  main{width:min(91vw,685px);padding-block:max(1.35em,env(safe-area-inset-top)) max(1.58em,env(safe-area-inset-bottom))}
  header{margin-bottom:1.55em;display:flex;align-items:flex-start;justify-content:space-between}
- header h1{padding-top:1.15em;position:absolute;top:0;width:100%;pointer-events:none}
+ .marquee{position:absolute;top:0;width:100%}
  header{height:clamp(100px,17vw,135px)}
- .brand{width:min(47vw,335px)}
- .brand i{width:23%}
- .heading{font-size:clamp(10px,2vw,14px)}
+ .brand{width:47%}
+ .brand i{width:18%}
+ .heading{font-size:clamp(11px,2vw,14px)}
  .styleMenu,.actions{z-index:3}
  .actions button,#themeBtn{min-height:42px;width:42px;padding:0}
  #themeName,.drop{display:none}
@@ -248,13 +250,13 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
  [data-style=orbit] nav a{aspect-ratio:2.32}
  [data-style=orbit] nav .art{translate:-50% -1.7%}
 }
-@media(min-width:565px) and (max-aspect-ratio:6/5){
+@media(min-width:565px) and (aspect-ratio < 6/5){
  :root{--gap:clamp(12px,1.6svh,20px)}
  main{width:min(90vw,max(500px,59svh),685px)}
  header{height:clamp(85px,10.2svh,119px);margin-bottom:1.15em}
- header h1{padding-top:.6em}
- .brand{width:42%}
- .brand i{width:20%}
+ /* Dos controles a cada lado dejan libre el centro para las alas. */
+ #guideBtn{position:absolute;left:calc(42px + .45em)}
+ .brand{width:43%}
  .heading{font-size:clamp(11px,1.3svh,15px)}
  nav a{aspect-ratio:1.61}
  [data-style=orbit] #spot{height:clamp(215px,26svh,340px)}
@@ -266,16 +268,20 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
  [data-style=comic] nav a .copy p{font-size:min(2.3vw,1.37svh,15px)}
 }
 @media (max-width:564px) and (orientation:portrait){
- header h1{padding-top:0}
  .actions button,#themeBtn{width:39px;min-height:40px;border-radius:.76em}
  .actions{gap:5px}
  header{height:auto;min-height:calc(17vw + 27px);margin-bottom:1.25em}
- .brand{width:46vw}
- .brand i{width:16%}
- .heading{font-size:2.55vw}
+ .marquee{top:50%;translate:0 -50%}
+ .brand{width:min(52vw,70vw - 70px)}
+ .brand i{width:13%}
+ [data-style=orbit] .brand:before{inset-inline:-12%}
+ .heading{font-size:min(3.18vw,15px);line-height:1.4;position:relative}
+ .heading strong{display:block}
+ .heading svg{position:absolute;bottom:.12em;right:calc(50% + 5.9em)}
+ .heading svg:last-child{right:auto;left:calc(50% + 5.9em)}
+ [data-style=comic] .heading{padding-inline:.35em}
  .actions button{width:36px;min-height:38px}
  .actions{flex-direction:column}
- header h1{padding-top:.47em}
  #themes{font-size:14px}
 }
 @media (max-width:369px) and (orientation:portrait){
@@ -289,8 +295,8 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
  :root{--gap:clamp(8px,2.65svh,14px)}
  body{font-size:clamp(11px,2.65svh,14px)}
  main{width:min(91vw,171svh);padding:2svh 0}
- .brand{width:40svh}
- .heading{font-size:2.66svh}
+ .brand{width:47svh}
+ .heading{font-size:min(1.5vw,2.75svh)}
  .actions button,#themeBtn{min-height:9svh}
  .actions button{width:9svh}
  #themes{font-size:12px}
@@ -307,6 +313,13 @@ footer>div,.keys span{display:flex;align-items:center;gap:.64em}
  [data-style=orbit] nav a{aspect-ratio:3.1}
  .hero{gap:.4em} .step button{width:28px}
  .hero p{font-size:1em}
+}
+@media (min-aspect-ratio:6/5) and (max-aspect-ratio:8/5) and (max-width:940px){
+ .brand{width:30vw}
+ .brand i{width:21%}
+ .heading{font-size:1.36vw}
+ .actions button,#themeBtn{min-height:min(5.8vw,48px)}
+ .actions button{width:min(5.8vw,48px)}
 }
 html.still *,html.still *:before,html.still *:after{animation:none!important;transition:none!important}
 html.still nav a{transform:none}
@@ -326,8 +339,10 @@ nav a[data-darts] .art,#spot[data-darts] .art{background-image:url(ultima-ronda.
 nav a[data-hoop] .art,#spot[data-hoop] .art{background-image:url(pique.webp);background-size:cover;background-position:58% 40%}
 nav a[data-net] .art,#spot[data-net] .art{background-image:url(tercer-toque.webp);background-size:cover;background-position:62% 40%}
 nav a[data-moto] .art,#spot[data-moto] .art{background-image:url(polvareda.webp);background-size:cover;background-position:50% 10%}
-nav a[data-longboard] .art,#spot[data-longboard] .art{background-image:url(peralte.webp);background-size:cover;background-position:80% 50%}
 nav a[data-dive] .art,#spot[data-dive] .art{background-image:url(nacar.webp);background-size:cover;background-position:72% 20%}
+nav a[data-ride] .art,#spot[data-ride] .art{background-image:url(riendas.jpg);background-size:cover;background-position:50% 60%}
+[data-ride]{--view1:url(jugando-riendas.jpg);--view2:url(riendas-desierto.jpg)}
+nav a[data-longboard] .art,#spot[data-longboard] .art{background-image:url(peralte.webp);background-size:cover;background-position:80% 50%}
 nav a[data-raft] .art,#spot[data-raft] .art{background-image:url(torrente.webp);background-size:cover;background-position:80% 50%}
 nav a[data-eva] .art,#spot[data-eva] .art{background-image:url(apogeo-aurora.jpg);background-size:cover;background-position:50% 47%}
 
@@ -342,8 +357,8 @@ nav a[data-eva] .art,#spot[data-eva] .art{background-image:url(apogeo-aurora.jpg
 [data-hoop]{--view1:url(pique-red.webp);--view2:url(pique-pov.webp)}
 [data-net]{--view1:url(tercer-toque-pov.webp);--view2:url(tercer-toque-estadio.webp)}
 [data-moto]{--view1:url(polvareda-carrera.jpg);--view2:url(polvareda-pov.jpg)}
-[data-longboard]{--view1:url(jugando-pe.jpg);--view2:url(peralte-galeria.jpg)}
 [data-dive]{--view1:url(jugando-na.jpg);--view2:url(nacar-arcos.jpg)}
+[data-longboard]{--view1:url(jugando-pe.jpg);--view2:url(peralte-galeria.jpg)}
 [data-raft]{--view1:url(jugando-to.jpg);--view2:url(torrente-lago.jpg)}
 [data-eva]{--view1:url(jugando-apogeo.jpg);--view2:url(apogeo-vuelo.jpg)}
 html:not(.still) :is(nav a.active,#spot)[data-preview] .art::before,
@@ -355,13 +370,13 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
 
 @media(min-aspect-ratio:6/5) and (orientation:landscape){
  html:not([data-style=orbit]) nav{grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(3,1fr)}
- /* 56 columnas permiten dos filas de siete portadas y una de ocho. */
+ /* Con 23 juegos entran siete en la primera fila y ocho en cada una de las siguientes. */
  html:not([data-style=orbit]) nav:has(>a:nth-child(22)){grid-template-columns:repeat(56,minmax(0,1fr));column-gap:min(var(--gap),1.5vw,2.5svh)}
  html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a{grid-column:span 8}
- html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a:nth-child(n+15){grid-column:span 7}
- html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a:nth-child(n+15) h2{font-size:min(1.41vw,2.4svh,33px)}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(23)) a:nth-child(n+8){grid-column:span 7}
+ html:not([data-style=orbit]) nav:has(>a:nth-child(23)) a:nth-child(n+8) h2{font-size:min(1.41vw,2.4svh,33px)}
  html:not([data-style=orbit]) nav:has(>a:nth-child(22)) a[data-darts] h2{font-size:min(1.27vw,2.16svh,30px)}
- html:not([data-style=orbit]) nav a:nth-child(n+15) .copy p{font-size:min(.76vw,1.29svh,18px);letter-spacing:-.015em}
+ html:not([data-style=orbit]) nav a:nth-child(n+8) .copy p{font-size:min(.76vw,1.29svh,18px);letter-spacing:-.015em}
  nav a[data-eva] .copy p{white-space:normal;max-width:100%;text-wrap:balance}
  nav a[data-eva] .copy p span{display:block;font-size:0}
  html:not([data-style=orbit]) nav a{aspect-ratio:1.14}
@@ -369,8 +384,8 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
  html:not([data-style=orbit]) nav h2{font-size:min(1.64vw,2.8svh,38px)}
  html:not([data-style=orbit]) nav :is(a:nth-child(7),a[data-darts]) h2{font-size:min(1.45vw,2.48svh,34px)}
  html:not([data-style=orbit]) nav .copy p{font-size:min(.88vw,1.5svh,20px)}
- [data-style=orbit] nav{grid-template-rows:repeat(11,1fr);gap:calc(var(--gap)*.48)}
- [data-style=orbit] nav a{aspect-ratio:9.1;padding:0 4%;align-items:center}
+ [data-style=orbit] nav{grid-template-rows:repeat(12,1fr);gap:calc(var(--gap)*.42)}
+ [data-style=orbit] nav a{aspect-ratio:10;padding:0 4%;align-items:center}
  [data-style=orbit] nav h2{font-size:min(1.78vw,3.04svh,44px)}
  [data-style=orbit] nav a:nth-child(odd):last-child{grid-column:1/-1;aspect-ratio:auto;padding:0 2%}
  [data-style=orbit] nav a .num{display:none}
@@ -382,9 +397,9 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
 }
 @media(max-height:600px) and (min-aspect-ratio:6/5) and (orientation:landscape){
  html:not([data-style=orbit]) nav a{aspect-ratio:1.55}
- [data-style=orbit] nav a{aspect-ratio:10.2}
+ [data-style=orbit] nav a{aspect-ratio:11.6}
 }
-@media(max-aspect-ratio:6/5){
+@media(aspect-ratio < 6/5){
  nav a:nth-child(odd):last-child{grid-column:1/-1;width:calc((100% - var(--gap))/2);justify-self:center}
  nav a[data-darts] h2{font-size:min(4.16vw,28px)}
  html:not([data-style=orbit]) nav a[data-darts] .play{position:absolute;right:6%;top:7%}
@@ -394,6 +409,7 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
 #how::backdrop{background:#010417ce;backdrop-filter:blur(8px)}
 #how .mast,#how .walk{display:flex;align-items:center;gap:.6em;padding:.8em 1.2em}
 #how .mast{font:800 italic 1.12em Barlow,sans-serif;text-transform:uppercase;letter-spacing:.07em}
+#how .mast svg{width:1.16em;height:1.22em;fill:url(#chrome);stroke:var(--shine);stroke-width:2}
 #how button{min-height:42px;min-width:42px;font-size:1em;padding:0 .85em;background:#192140;color:white;border-color:#ffffff38}
 #how #count{color:var(--tint);margin-left:auto}
 #how #dismiss{font:400 24px/1 system-ui;padding:0}
@@ -442,22 +458,24 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
    <button id="motion" role="switch" aria-checked="true">Animaciones<span></span></button>
   </div>
  </div>
- <h1>
-  <span class="sr">Arcade</span>
-  <div class="brand" aria-hidden="true">
+ <div class="marquee">
+  <h1 class="brand">
+   <span class="sr">FICHINES</span>
    <i></i><i></i>
-   <svg class="logo" viewBox="-7 -6 446 110">
+   <svg class="logo" aria-hidden="true" viewBox="-7 -6 517 110">
     <defs>
      <linearGradient id="chrome" x1="0" x2="0" y1="0" y2="1">
       <stop offset="0" stop-color="var(--cap)"/><stop offset=".14" stop-color="var(--ice)"/><stop offset=".44" stop-color="var(--ice2)"/><stop offset=".49" stop-color="var(--sky)"/><stop offset=".5" stop-color="var(--line)"/><stop offset=".56" stop-color="var(--hot)"/><stop offset=".86" stop-color="var(--peach)"/><stop offset="1" stop-color="var(--end)"/>
      </linearGradient>
      <g id="word" transform="translate(23,5) skewX(-12)" fill-rule="evenodd" stroke-linejoin="round">
-      <path id="aGlyph" d="M0 83 16 0H59L68 83H45L44 68H27L24 83ZM30 50H43L41 17H36Z"/>
-      <path d="M73 83V0H125L136 11V41L126 51 139 83H114L104 56H96V83ZM96 18V38H111L114 35V21L111 18Z"/>
-      <path d="M143 13 156 0H194L205 11V30H182V22L179 19H169L166 22V61L169 64H179L182 61V53H205V72L194 83H156L143 70Z"/>
-      <use href="#aGlyph" x="209"/>
-      <path d="M282 0H333L346 13V70L333 83H282ZM305 19V64H319L323 60V23L319 19Z"/>
-      <path d="M353 0H412L409 19H376V32H405V50H376V64H412L409 83H353Z"/>
+      <path id="fGlyph" d="M0 0H62L58 20H24V34H54L50 54H24V83H0Z"/>
+      <path id="iGlyph" d="M69 0H94V83H69Z"/>
+      <path d="M101 13 114 0H152L163 11V30H140V22L137 19H127L124 22V61L127 64H137L140 61V53H163V72L152 83H114L101 70Z"/>
+      <path d="M170 0H194V31H212V0H236V83H212V52H194V83H170Z"/>
+      <use href="#iGlyph" x="174"/>
+      <path d="M275 0H300L323 42V0H345V83H321L297 40V83H275Z"/>
+      <path d="M352 0H411L407 19H375V32H404L401 50H375V64H411L407 83H352Z"/>
+      <path d="M418 12 430 0H469L480 11V26H457V21L454 18H444L441 21V29L469 38 480 49V71L468 83H429L418 72V56H441V62L444 65H454L457 62V54L429 45 418 34Z"/>
      </g>
     </defs>
     <use href="#word" y="6" stroke="var(--outline)" stroke-width="11" fill="var(--outline)"/>
@@ -466,12 +484,12 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
     <use href="#word" stroke="var(--shine)" stroke-width="2" fill="url(#chrome)"/>
    </svg>
    <b class="glint"></b><b class="glint"></b>
-  </div>
-  <span class="heading"><svg aria-hidden="true"><use href="#alien"/></svg>Elegí tu juego<svg aria-hidden="true"><use href="#alien"/></svg></span>
- </h1>
+  </h1>
+  <p class="heading"><svg aria-hidden="true"><use href="#alien"/></svg><span>Convertí tu casa en un salón de arcade <strong>con solo la webcam.</strong></span><svg aria-hidden="true"><use href="#alien"/></svg></p>
+ </div>
  <div class="actions">
    <button id="guideBtn" aria-label="Cómo jugar" title="Cómo jugar (?)" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.2"/><path d="M9.1 9a3 3 0 1 1 4.6 2.4Q12 12.3 12 13.6M12 17h.01"/></svg></button>
-   <button id="sound" title="Activar sonido" aria-label="Sonidos del menú" aria-pressed="false"><svg><use href="#mute"/></svg></button>
+   <button id="sound" title="Silenciar menú" aria-label="Sonidos del menú" aria-pressed="true"><svg><use href="#volume"/></svg></button>
    <button id="full" title="Pantalla completa" aria-label="Pantalla completa" aria-pressed="false"><svg><use href="#expand"/></svg></button>
  </div>
 </header>
@@ -482,79 +500,79 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
   <div class="hero"><span id="meta"></span><strong></strong><p></p><button id="go"><svg><use href="#start"/></svg>Jugar</button></div>
  </div>
  <nav aria-label="Juegos">
-  <a href="Pulso.html" style="--x:0%;--y:0%;--tone:#ff6956;--i:0" data-story="Subí al ring y encadená golpes para llegar al título.">
+  <a href="Pulso.html" style="--x:0%;--y:0%;--tone:#ff6956;--i:0" id="pulso" data-story="Subí al ring y encadená golpes para llegar al título.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">01</span>
    <div class="copy"><h2>Pulso Boxing</h2><p>Boxeo <span>•</span> 18 rivales</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="VectorZero-Webcam.html" style="--x:33.333333333333336%;--y:0%;--tone:#6dbeff;--i:1" data-story="Apuntá y abrí paso a tu equipo en diez misiones.">
+  <a href="VectorZero-Webcam.html" style="--x:33.333333333333336%;--y:0%;--tone:#6dbeff;--i:1" id="vectorzero" data-story="Apuntá y abrí paso a tu equipo en diez misiones.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">02</span>
    <div class="copy"><h2>Vector Zero</h2><p>Acción <span>•</span> 10 misiones</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Vuelo-Salvaje-Webcam.html" style="--x:66.66666666666667%;--y:0%;--tone:#37ffd7;--i:2" data-story="Guiá a las aves por diez paisajes junto a Alma, Tomi y Chispa.">
+  <a href="Vuelo-Salvaje-Webcam.html" style="--x:66.66666666666667%;--y:0%;--tone:#37ffd7;--i:2" id="vuelo-salvaje" data-story="Guiá a las aves por diez paisajes junto a Alma, Tomi y Chispa.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">03</span>
    <div class="copy"><h2>Vuelo Salvaje</h2><p>Aventura <span>•</span> 40 rondas</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Tenis.html" style="--x:100%;--y:0%;--tone:#d4fa45;--i:3" data-story="Armá tu avatar y dominá el saque en cuatro sedes.">
+  <a href="Tenis.html" style="--x:100%;--y:0%;--tone:#d4fa45;--i:3" id="tenis" data-story="Armá tu avatar y dominá el saque en cuatro sedes.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">04</span>
    <div class="copy"><h2>Tenis POV</h2><p>Tenis <span>•</span> 1 o 2 jugadores</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="tiro-libre.html" style="--x:0%;--y:100%;--tone:#55d9ff;--i:4" data-story="Elegí tu equipo, apuntá al ángulo y disputá la copa por turnos.">
+  <a href="tiro-libre.html" style="--x:0%;--y:100%;--tone:#55d9ff;--i:4" id="tiro-libre" data-story="Elegí tu equipo, apuntá al ángulo y disputá la copa por turnos.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">05</span>
    <div class="copy"><h2>Tiro Libre</h2><p>Fútbol <span>•</span> 1 a 6 jugadores</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Golf.html" style="--x:33.333333333333336%;--y:100%;--tone:#86fa85;--i:5" data-story="Recorré cuatro canchas de tres hoyos en solitario o por turnos.">
+  <a href="Golf.html" style="--x:33.333333333333336%;--y:100%;--tone:#86fa85;--i:5" id="golf" data-story="Recorré cuatro canchas de tres hoyos en solitario o por turnos.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">06</span>
    <div class="copy"><h2>Golf Serrano</h2><p>Golf <span>•</span> 1 a 4 jugadores</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Feria_Nocturna.html" style="--x:66.66666666666667%;--y:100%;--tone:#ff8cdb;--i:6" data-story="Recorré la feria y superá tu récord en cada caseta.">
+  <a href="Feria_Nocturna.html" style="--x:66.66666666666667%;--y:100%;--tone:#ff8cdb;--i:6" id="feria-nocturna" data-story="Recorré la feria y superá tu récord en cada caseta.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">07</span>
    <div class="copy"><h2>Feria Nocturna</h2><p>Destreza <span>•</span> 8 casetas</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="esgrima.html" style="--x:100%;--y:100%;--tone:#bfa1ff;--i:7" data-story="Desviá la hoja rival y encontrá el momento para la estocada.">
+  <a href="esgrima.html" style="--x:100%;--y:100%;--tone:#bfa1ff;--i:7" id="esgrima" data-story="Desviá la hoja rival y encontrá el momento para la estocada.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">08</span>
    <div class="copy"><h2>Esgrima</h2><p>Florete <span>•</span> 3 dificultades</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Desnivel.html" data-bike data-preview style="--tone:#d5ff21;--i:8" data-story="Bajá entre tilos y tejados de Praga. Saltá el tranvía y corré hasta el río.">
+  <a href="Desnivel.html" data-bike data-preview style="--tone:#d5ff21;--i:8" id="desnivel" data-story="Bajá entre tilos y tejados de Praga. Saltá el tranvía y corré hasta el río.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">09</span>
    <div class="copy"><h2>Desnivel</h2><p>Downhill <span>•</span> Praga</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="FILO.html" data-snow style="--tone:#6ef1ff;--i:9" data-story="Tallá tu línea en la nieve, cruzá el glaciar y llegá bajo la aurora austral.">
+  <a href="FILO.html" data-snow style="--tone:#6ef1ff;--i:9" id="filo" data-story="Tallá tu línea en la nieve, cruzá el glaciar y llegá bajo la aurora austral.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">10</span>
    <div class="copy"><h2>FILO</h2><p>Snowboard <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Brava.html" data-surf data-preview style="--tone:#ff7454;--i:10" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
+  <a href="Brava.html" data-surf data-preview style="--tone:#ff7454;--i:10" id="brava" data-story="Bajá la cadera para entrar al tubo. Extendé la derecha para rozar el agua o agarrar la tabla en un aéreo. Levantá la izquierda para cambiar de cámara.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">11</span>
    <div class="copy"><h2>BRAVA</h2><p>Surf <span>•</span> Punta Aguja</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Rasante.html" data-wings data-preview style="--tone:#ffce23;--i:11" data-story="Cruzá el arco, rozá el hielo y abrí el paracaídas sobre el lago. Volá solo o desafiá a otro piloto por turnos.">
+  <a href="Rasante.html" data-wings data-preview style="--tone:#ffce23;--i:11" id="rasante" data-story="Cruzá el arco, rozá el hielo y abrí el paracaídas sobre el lago. Volá solo o desafiá a otro piloto por turnos.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">12</span>
    <div class="copy"><h2>Rasante</h2><p>Wingsuit <span>•</span> Patagonia</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
-  <a href="Liza.html" data-sword data-preview style="--tone:#e8b04a;--i:12" data-story="Subí a la liza con una espada mellada, ganale la armadura a cada rival y llegá a La Condestable.">
+  <a href="Liza.html" data-sword data-preview style="--tone:#e8b04a;--i:12" id="liza" data-story="Subí a la liza con una espada mellada, ganale la armadura a cada rival y llegá a La Condestable.">
    <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
    <span class="num" aria-hidden="true">13</span>
    <div class="copy"><h2>Liza</h2><p>Espada <span>•</span> 7 rivales</p></div>
@@ -614,18 +632,24 @@ html:not(.still) :is(nav a.active,#spot)[data-preview] .art::after{background-im
    <div class="copy"><h2>Nácar</h2><p>Buceo <span>•</span> 9 perlas</p></div>
    <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
   </a>
+  <a href="Riendas.html" id="riendas" data-ride data-preview data-webcam-required style="--tone:#ffc06c;--i:22" data-story="Cabalgá bajo la tormenta en Misiones para rescatar a un vecino o llevá medicinas por el desierto. Necesitás webcam.">
+   <span class="case"><span class="art"></span><span class="vignette"></span><span class="flash"></span></span>
+   <span class="num" aria-hidden="true">23</span>
+   <div class="copy"><h2>Riendas</h2><p>Cabalgata <span>•</span> Webcam</p></div>
+   <span class="play" aria-hidden="true"><svg><use href="#start"/></svg></span>
+  </a>
  </nav>
 </section>
 <footer>
  <div class="keys"><span><kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd></span>Elegir <kbd>Enter</kbd> Jugar</div>
  <button id="shuffle" title="Elegir un juego al azar"><svg><use href="#dice"/></svg>Al azar</button>
- <div class="webcam"><svg><use href="#cam"/></svg>Webcam opcional</div>
+ <div class="webcam"><svg><use href="#cam"/></svg><span id="camHint">Webcam opcional</span></div>
 </footer>
 </main>
 <dialog id="how" aria-labelledby="gameName">
- <div class="mast">Cómo jugar <span id="count"></span><button id="dismiss" aria-label="Cerrar guía">×</button></div>
+ <div class="mast"><svg aria-hidden="true" viewBox="-20 -3 85 89"><use href="#fGlyph" transform="skewX(-12)"/></svg>Cómo jugar <span id="count"></span><button id="dismiss" aria-label="Cerrar guía">×</button></div>
  <div class="sheet"><img id="playShot" alt=""><div aria-live="polite"><h2 id="gameName"></h2><p id="firstGoal"></p></div></div>
- <div class="moves"><div><b>Sin cámara</b><p id="manualHelp"></p></div><div><b>Con webcam</b><p id="cameraHelp"></p></div></div>
+ <div class="moves"><div><b id="manualLabel">Sin cámara</b><p id="manualHelp"></p></div><div><b>Con webcam</b><p id="cameraHelp"></p></div></div>
  <div class="walk"><button id="howPrev" aria-label="Guía anterior">←</button><button id="howNext" aria-label="Guía siguiente">→</button><button id="launchGuide">Jugar ▶</button></div>
 </dialog>
 <canvas id="burst" aria-hidden="true"></canvas>
@@ -641,7 +665,9 @@ let index=0, audio, effects, timer, launching=false
 const read=k=>{try{return localStorage.getItem('arcade.'+k)}catch{return null}}
 const save=(k,v)=>{try{localStorage.setItem('arcade.'+k,v)}catch{}}
 const icon=(b,id)=>b.querySelector('use').setAttribute('href','#'+id)
-let audible=read('sound')==='1'
+let audible=true
+// Silencio del selector sólo para esta pestaña, incluso al volver de un juego.
+try{audible=sessionStorage.getItem('arcade.menuMuted')!=='1'}catch{}
 function audioState(){
  sound.setAttribute('aria-pressed',audible)
  sound.title=audible?'Silenciar menú':'Activar sonido'
@@ -655,7 +681,7 @@ function arm(){
  }catch{}
 }
 function ping(notes,volume=.042){
- if(!audible||!audio||audio.state!=='running')return
+ if(!audible||!audio||audio.state==='closed')return
  const wave={comic:'square',neon:'triangle',orbit:'sine'}[html.dataset.style]
  notes.forEach((frequency,i)=>{
    const start=audio.currentTime+i*.058,osc=audio.createOscillator(),level=audio.createGain()
@@ -668,7 +694,11 @@ function ping(notes,volume=.042){
  })
 }
 addEventListener('pointerdown',arm,{passive:true})
-sound.onclick=()=>{audible=!audible;save('sound',Number(audible));audioState();arm();ping([494,740,988])}
+sound.onclick=()=>{
+ audible=!audible
+ try{sessionStorage.setItem('arcade.menuMuted',Number(!audible))}catch{}
+ audioState();arm();ping([494,740,988])
+}
 audioState()
 function setMotion(){
  effects=!reduce.matches&&read('motion')!=='0'
@@ -718,7 +748,8 @@ setStyle(read('style'))
 function updateSpot(){
  const card=cards[index]
  spot.style.cssText=card.style.cssText
- for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto','eva','longboard','raft','dive']){
+ $('#camHint').textContent=card.hasAttribute('data-webcam-required')?'Webcam necesaria':'Webcam opcional'
+ for(const tag of ['preview','sword','wings','surf','snow','bike','pins','darts','hoop','net','moto','dive','longboard','raft','eva','ride']){
   spot.toggleAttribute('data-'+tag,card.hasAttribute('data-'+tag))
  }
  spot.querySelector('strong').textContent=card.querySelector('h2').textContent
@@ -825,6 +856,8 @@ spot.onpointercancel=()=>swipe=null
 const guide=$('#how')
 // The offline builder replaces literal filenames. The guide follows the selected link even when the shelf is reordered.
 const lessons={
+ "Riendas":["jugando-riendas.jpg","En Misiones, rescatá al vecino y volvé al puesto. En el desierto, entregá el botiquín antes del anochecer.","Necesitás webcam. Podés practicar sin reloj y regular la sensibilidad. Esc pausa, C recalibra y M controla el sonido.","Mové la cabeza hacia la franja verde. Acercate para galopar y alejate para ir al paso. Bajá la cabeza ante las ramas y sostenela baja en la casa."],
+ "Peralte":["jugando-pe.jpg","Pasá por las 24 puertas turquesas de Punta Dorada. Cada una descuenta 1,5 segundos. Los conos y la banquina te frenan.","Girá con ← y →, acelerá con ↑ y frená con ↓. En pantalla táctil, mantené pulsados los controles. Esc pausa el descenso.","Mirá al frente para calibrar. Inclinate a los lados para girar y agachate para acelerar. Para frenar, levantá una mano por encima de la nariz."],
  "Pulso":["jugando-pu.jpg","Esquivá el primer recto y respondé cuando baje la guardia.","J y K arriba, N y M abajo. Movete con las flechas y usá Espacio para el especial.","Acercá los puños a las marcas y volvé al centro entre golpes."],
  "VectorZero-Webcam":["jugando-ve.jpg","Interceptá dos drones rojos sin tocar al robot de rescate.","Apuntá con el mouse y hacé clic. Mantené Espacio para cubrirte y recargar.","Apuntá con el índice y hacé pinza para disparar. Cerrá el puño para cubrirte."],
  "Vuelo-Salvaje-Webcam":["jugando-vu.jpg","Seguí un ave hasta que el aro se vuelva dorado y sacá la foto.","Mové el cursor y hacé clic sobre el ave. También podés tocar la pantalla.","Seguí el vuelo con la palma. Si activaste la pinza, juntá índice y pulgar para marcar."],
@@ -842,11 +875,10 @@ const lessons={
  "Ultima-Ronda":["jugando-ur.jpg","Buscá el triple 20 para sumar 60 puntos. El primer triple de la sesión se ve en cámara lenta.","Apuntá con el mouse. Mantené el clic hasta que se cierre el aro y soltá. También podés usar las flechas y Espacio.","Juntá el pulgar y el índice como si agarraras un dardo. Mové la mano para apuntar, acercala a la cámara y abrí los dedos."],
  "Pique":["jugando-pi.jpg","Buscá un tiro limpio. Soltá la pelota en lo más alto del salto y dejá la mano arriba.","Movete con W A S D. Mantené Espacio y soltá para tirar. Un toque corto amaga. Usá E para cambiar de mano y C para cambiar la cámara.","Levantá las dos manos, extendé los brazos y quebrá la muñeca para tirar. Cruzá la mano por abajo para cambiar de lado."],
  "Tercer-Toque":["jugando-tt.jpg","Rematá cuando el tiempo se estira. Si la guía se pone roja, hay un bloqueo. Buscá el hueco.","Apuntá con el mouse y hacé clic cuando llega la pelota. Para sacar, mantené el clic y soltá en la zona ámbar. C cambia la cámara.","Juntá los brazos para recibir, levantá las manos para armar y bajá el brazo de arriba hacia adelante para rematar."],
- "Nacar":["jugando-na.jpg","Juntá nueve perlas antes de agotar el aire. Esquivá las medusas y abrí el cofre del fondo.","Apuntá con el mouse, las flechas o el dedo. Acelerá con el clic o Espacio. Para abrir el cofre, arrastrá tres veces hacia abajo y una hacia arriba.","Mové la cabeza para apuntar y acercate para acelerar. Ante el candado, bajá la cabeza y volvé al centro tres veces. Levantala para abrir la tapa."],
- "Peralte":["jugando-pe.jpg","Pasá por las 24 puertas turquesas de Punta Dorada. Cada una descuenta 1,5 segundos. Los conos y la banquina te frenan.","Girá con ← y →, acelerá con ↑ y frená con ↓. En pantalla táctil, mantené pulsados los controles. Esc pausa el descenso.","Mirá al frente para calibrar. Inclinate a los lados para girar y agachate para acelerar. Para frenar, levantá una mano por encima de la nariz."],
- "Polvareda":["jugando-po.jpg","En El Cañadón, saltá los 27 metros de El Tajo y aterrizá con las ruedas alineadas.","Acelerá con ↑, frená con ↓ y doblá con ← →. Mantené Espacio al subir la rampa y soltalo en el borde. C cambia la cámara y R te devuelve a la pista.","Agarrá un manubrio imaginario por tres segundos. Incliná los puños para doblar y el torso hacia adelante para acelerar o atrás para frenar. Agachate y estirate sin saltar."]
+ "Polvareda":["jugando-po.jpg","En El Cañadón, saltá los 27 metros de El Tajo y aterrizá con las ruedas alineadas.","Acelerá con ↑, frená con ↓ y doblá con ← →. Mantené Espacio al subir la rampa y soltalo en el borde. C cambia la cámara y R te devuelve a la pista.","Agarrá un manubrio imaginario por tres segundos. Incliná los puños para doblar y el torso hacia adelante para acelerar o atrás para frenar. Agachate y estirate sin saltar."],
+ "Nacar":["jugando-na.jpg","Juntá nueve perlas antes de agotar el aire. Esquivá las medusas y abrí el cofre del fondo.","Apuntá con el mouse, las flechas o el dedo. Acelerá con el clic o Espacio. Para abrir el cofre, arrastrá tres veces hacia abajo y una hacia arriba.","Apuntá con la cabeza y acercate para nadar. Cada palma mueve un guante. Para el cofre, juntá pulgar e índice y bajá la mano tres veces, soltando entre tirones. Subila en pinza para abrir. También podés usar la cabeza."]
 }
-lessons.Torrente=['jugando-to.jpg','Pasá entre las 27 puertas amarillas. Cada una que pierdas suma dos segundos.','Girá con ← →. Espacio rema, Q y E eligen el lado y S frena. Con dos dedos también frenás.','Bajá un hombro para girar y una mano desde el hombro para remar. Mantené las dos manos a la altura de los hombros para frenar.']
+lessons.Torrente=['jugando-to.jpg','Esquivá las rocas y pasá entre las boyas amarillas. Cada puerta perdida suma 2 segundos al tiempo final.','Girá con ← → o A y D. Mantené Espacio para remar. En pantalla táctil, tocá los lados para girar y el centro para remar.','Mostrá ambos hombros y quedate quieto un segundo. Bajá el hombro del lado al que querés ir. Subí una mano hasta el hombro y bajala para remar.']
 lessons.Apogeo=['jugando-apogeo.jpg','Tras el eclipse, repará los cuatro sistemas. Cruzá la esclusa, mirá la Tierra desde la Cúpula y volvé en la cápsula. En el mar, subí a la lancha cuando quieras.','Apuntá al aro y mantené el clic o el toque. Soltá entre pasos. V te deja en la Cúpula o cambia la cámara durante el descenso. H reduce el visor. En Paseo orbital, 7 abre la Cúpula.','Mostrá la palma abierta, juntá índice y pulgar para calibrar y volvé a abrir. Usá la pinza para impulsar y reparar. En el descenso movela a los lados para compensar el balanceo.']
 $('#playShot').src=lessons.Pulso[0]
 function showGuide(step=0){
@@ -862,6 +894,7 @@ function showGuide(step=0){
  $('#playShot').src=pic
  $('#playShot').alt='Partida de '+title
  $('#firstGoal').textContent=goal
+ $('#manualLabel').textContent=card.hasAttribute('data-webcam-required')?'Antes de jugar':'Sin cámara'
  $('#manualHelp').textContent=manual
  $('#cameraHelp').textContent=camera
  if(!guide.open){guide.showModal();$('#launchGuide').focus()}

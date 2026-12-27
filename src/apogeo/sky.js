@@ -253,6 +253,14 @@ void main(){
   terrain+=water*shine*mix(vec3(1.08,.94,.74),vec3(2.4,.91,.16),dawn);
   terrain*=1.-.66*shade;
   vec3 cloudsRGB=vec3(1.064,1.084,1.103)*pow(volume.y,1.43)+vec3(.025,.055,.086);
+  // La altura aparente de los frentes de nubes queda definida por la
+  // diferencia de cobertura en la dirección de la sombra proyectada.
+  float cloudRelief=clamp((coverage-shade)*2.48,-.63,.72);
+  float rimCloud=smoothstep(.045,.54,clouds)*(1.-smoothstep(.73,1.,clouds));
+  float forwardScatter=pow(max(.0,dot(d,sun)),6.);
+  cloudsRGB*=1.+.32*cloudRelief;
+  cloudsRGB+=vec3(1.,.76,.47)*rimCloud*(.093+.45*forwardScatter)*(.47+.53*dawn);
+  terrain+=water*vec3(.0,.063,.071)*smoothstep(.09,.27,base.g)*(1.-shade);
   vec3 sunny=mix(terrain,cloudsRGB,clouds);
   sunny=mix(sunny,vec3(.36,.61,.96),volume.z*.63);
   float steep=clamp(dot(-norm,d),0.,1.);
@@ -262,6 +270,9 @@ void main(){
   vec3 lights=cityLights(uv,map,clouds)*(.42+.58*smoothstep(0.,.38,steep));
   vec3 night=vec3(.011,.025,.069)+map.b*vec3(.09,.18,.27)+clouds*volume.y*vec3(.115,.18,.27)+lights;
   night+=vec3(.034,.14,.32)*pow(1.-steep,5.);
+  night+=lights*rimCloud*vec3(.39,.27,.19);
+  float airglow=exp(-abs(steep-.071)*41.);
+  night+=vec3(.018,.108,.069)*airglow;
   float k=clamp(day+dawn*smoothstep(-.3,.12,h+.12-.34*abs(d.x-.181)),0.,1.);
   sunny*=mix(vec3(1.),vec3(.86,.55,.41)+.19*event,dawn);
   if(nadir>.5){

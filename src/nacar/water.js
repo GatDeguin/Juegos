@@ -19,8 +19,10 @@ uniform sampler2D detail;
   attribute float flank;
   varying vec3 skinUV;
 #endif
-#ifdef CLOWN
+#ifdef FISH
   attribute float fan;
+#endif
+#ifdef CLOWN
   uniform vec4 traits;
 #endif
 #ifdef TURTLE
@@ -31,9 +33,13 @@ void main(){
   vec3 normalLocal=normal;
   C=color;
   #ifdef BAIT
-    p.z+=max(0.,.05-p.x)*.21*sin(time*11.+float(gl_InstanceID)*2.4+p.x*22.);
+    float seed=float(gl_InstanceID)*2.4;
+    float beat=time*(10.6+1.7*sin(seed))+seed+p.x*22.;
+    float bend=max(0.,.048-p.x);
+    p.z+=bend*.24*sin(beat);
+    if(bend>0.)normalLocal.x-=.24*(22.*bend*cos(beat)-sin(beat))*normal.z;
     p=(instanceMatrix*vec4(p,1.)).xyz;
-    normalLocal=mat3(instanceMatrix)*normal;
+    normalLocal=mat3(instanceMatrix)*normalLocal;
     C*=instanceColor;
   #endif
   #ifdef REEF
@@ -52,13 +58,16 @@ void main(){
         p.y+=.085*rough;
       }
     }
-    if(type>2.5&&type<3.5)p.x+=.074*sin(time*1.76+p.y*2.+anchor.z);
+    if(type>2.5&&type<3.5){
+      float lift=smoothstep(-4.39,-3.26,p.y);
+      p.x+=lift*.086*sin(time*1.53+p.y*1.67+anchor.z*.87+p.x*.49);
+    }
     if(type>5.5)p.z+=.071*sin(time*1.4+1.7*p.x+1.12*p.y);
   #endif
   #ifdef FOLIAGE
     bladeUV=uv;
     p=(instanceMatrix*vec4(p,1.)).xyz;
-    float bend=sin(time*1.34+p.z*.87+p.x*.49+uv.y*1.6);
+    float bend=sin(time*1.53+(p.z+modelMatrix[3].z-travel)*.87+p.x*.49+uv.y*1.6);
     p.x+=uv.y*uv.y*(.15+.18*bend);
     p.z+=uv.y*.075*sin(time*1.6+p.x);
     normalLocal=normalize(mat3(instanceMatrix)*normal-vec3(0.,bend*.25*uv.y,0.));
@@ -68,47 +77,57 @@ void main(){
         skinUV=vec3(position.xy/vec2(1.28,.96)+.5,flank);
         #ifdef CLOWN
         float cycle=time*traits.y+traits.x;
+        #else
+        // Vary the cadence without splitting each species' shared material.
+        float size=length(modelMatrix[0].xyz);
+        float cycle=time*(10.6-6.5*size)+size*31.;
+        #endif
         if(fan!=0.){
-          // Rotate the pectoral membrane around its attachment, independent of the tail.
-          float angle=fan*(.24+.35*sin(.69*cycle+.55*fan));
+          // Sweep back on the power stroke and feather the membrane on recovery.
+          float side=sign(fan),phase=.69*cycle+.48*side;
+          float angle=side*(.31+.45*sin(phase));
           mat2 stroke=mat2(cos(angle),-sin(angle),sin(angle),cos(angle));
-          vec2 joint=vec2(.199,.125*fan);
+          vec2 joint=vec2(.199,fan);
           p.xz=joint+stroke*(p.xz-joint);
           normalLocal.xz=stroke*normalLocal.xz;
+          float tilt=.32*cos(phase);
+          mat2 feather=mat2(cos(tilt),sin(tilt),-sin(tilt),cos(tilt));
+          p.xy=vec2(.199,.014)+feather*(p.xy-vec2(.199,.014));
+          normalLocal.xy=feather*normalLocal.xy;
         }
+        // Travel from the shoulder to the tail. The normal follows the local
+        // derivative so the caustic highlights stay attached to the flank.
         float beat=cycle+4.55*p.x;
-        float swing=.23*pow(max(.0,.26-p.x),1.45);
-        p.z+=swing*sin(beat);
-        float slope=4.55*swing*cos(beat)-.3335*pow(max(.0,.26-p.x),.45)*sin(beat);
-        normalLocal.x-=slope*normal.z;
-        #else
-        float beat=time*6.5+length(modelMatrix[0].xyz)*24.+p.x*4.;
-        float swing=max(0.,.26-p.x)*.17;
-        p.z+=swing*sin(beat);
-        // Tilt the normals with the tail so highlights follow its movement.
-        if(swing>0.)normalLocal.x-=(4.*swing*cos(beat)-.17*sin(beat))*normal.z;
-        #endif
+        float reach=max(0.,.3-p.x),gain=.245*sqrt(reach);
+        p.z+=reach*gain*sin(beat);
+        normalLocal.x-=gain*(4.55*reach*cos(beat)-1.5*sin(beat))*normalLocal.z;
       #endif
       #ifdef RAY
         skinUV=vec3(position.xz/vec2(4.4,2.4)+.5,flank);
         // Integrate the wing tangent from a stable shoulder to a trailing flexible tip.
-        float span=max(0.,abs(p.x)-.45);
+        float cycle=time*1.96+.22*sin(time*.81);
+        float span=max(0.,abs(p.x)-.46);
         if(span>0.){
           vec2 arc=vec2(0.);
-          float phase=time*1.96-.055+p.z*.71;
+          float phase=cycle-.055+p.z*.97;
           float angle=0.;
           for(int i=0;i<6;i++){
             float d=span*(float(i)+.5)/6.;
-            angle=(.075+.995*sin(phase-1.02*d))*smoothstep(0.,1.56,d);
+            angle=(.075+1.12*sin(phase-1.16*d))*smoothstep(0.,1.32,d);
             arc+=vec2(cos(angle),sin(angle))*(span/6.);
           }
           float side=sign(p.x);
-          p.xy=vec2(side*(.45+arc.x-p.y*sin(angle)),arc.y+p.y*cos(angle));
+          p.xy=vec2(side*(.46+arc.x-p.y*sin(angle)),arc.y+p.y*cos(angle));
           normalLocal.xy=mat2(cos(angle),side*sin(angle),-side*sin(angle),cos(angle))*normalLocal.xy;
         }
-        float tail=max(0.,-1.-p.z);
-        p.x+=tail*tail*.051*sin(1.65*time-1.43*tail);
-        p.y+=tail*.082*cos(time*1.96-tail*1.7);
+        // Flex the back behind the head. The whip continues the same delayed wave.
+        float back=max(0.,.65-p.z),tail=max(0.,-1.-p.z);
+        float wave=cycle-back*1.34;
+        float amp=.11*back*back/(1.+back);
+        p.y+=amp*sin(wave);
+        normalLocal.z+=(.11*back*(2.+back)/((1.+back)*(1.+back))*sin(wave)
+                        -1.34*amp*cos(wave))*normalLocal.y;
+        p.x+=tail*tail*.063*sin(1.65*time-1.43*tail);
       #endif
       #ifdef TURTLE
         if(joint>.5){
@@ -125,6 +144,25 @@ void main(){
         }
       #endif
 
+  #ifdef TIBURON
+    float back=max(0.,.65-p.x);
+    float cycle=4.17*time-2.94*back+.16*sin(time);
+    float swing=sin(cycle);
+    p.z+=.067*back*back*swing;
+    normalLocal.x+=.067*back*(2.*swing-2.94*back*cos(cycle))*normalLocal.z;
+    p.y+=.055*max(0.,abs(p.z)-.215)*sin(cycle+1.83);
+  #endif
+  #ifdef PULPO
+    float r=length(p.xz);
+    float tip=smoothstep(.39,.94,r);
+    float cycle=1.9*time+5.*r+sin(3.*atan(p.z,p.x+.00001));
+    p.xz+=vec2(-p.z,p.x)*.089*tip*sin(cycle);
+    p.y+=.046*tip*cos(cycle);
+    float mantle=smoothstep(.32,.79,p.y)*(1.-smoothstep(.01,.24,p.z));
+    p.xz*=1.+.095*mantle*sin(time*2.28);
+    p.y+=.038*mantle*cos(time*2.28);
+    C*=1.+.105*sin(2.*time+position.y*8.+position.x*3.);
+  #endif
   P=(modelMatrix*vec4(p,1.)).xyz;
   N=mat3(modelMatrix)*normalLocal;
   gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -282,6 +320,22 @@ void main(){
     sss=mix(.31,.095,skinUV.z);
     c=mix(c,vec3(.037,.126,.145),.065);
   #endif
+  #ifdef TIBURON
+    rough=.34;
+    sss=.105;
+  #endif
+  #if defined(CALIZA) || defined(PULPO)
+    vec4 mottle=texture2D(stone,(world.xy+world.z*vec2(.53,.71))*.52);
+    #ifdef PULPO
+      rough=.49;
+      sss=.24;
+      n=normalize(n+(mottle.rga-.5)*.25);
+    #else
+      rough=.84;
+      c*=.32+1.15*mottle.b;
+      n=normalize(n+(mottle.rga-.5)*.98);
+    #endif
+  #endif
   #ifdef TURTLE
     rough=.48;
     sss=.19;
@@ -302,7 +356,7 @@ void main(){
   float net=pow(max(0.,c1+.78*c2),1.55)*(.55+.8*shift);
   float depth=max(.0,level-P.y);
   vec3 radiance=vec3(5.6,4.75,4.3)*exp(-depth*vec3(.056,.036,.024));
-  float ripple=net*1.66*(1.-.60*deep);
+  float ripple=net*1.72*exp(-.049*max(.0,depth-5.))*(1.-.21*deep);
   float mottled=.53+.55*shift;
   vec3 diffuse=mix(vec3(.051,.058,.081),vec3(.28,.4,.49),.5+.5*n.y)*(.98-.39*deep);
   vec3 rgb=c*(diffuse+bounce+vec3(.052,.054,.068));
@@ -314,6 +368,13 @@ void main(){
   float edge=pow(1.-clamp(dot(n,v),0.,1.),3.);
   rgb+=edge*vec3(.019,.086,.124)*(1.-rough*.75);
   rgb+=ripple*(.014+.073*direct)*max(.0,n.y)*vec3(.56,.85,1.);
+  // Separación cromática en el contorno de las cáusticas y luz
+  // transmitida por los tejidos finos a contraluz.
+  float waveEdge=clamp((c1-c2)*2.3,-1.,1.);
+  float slit=smoothstep(.24,1.34,net)*direct*(1.-deep*.72);
+  rgb+=c*waveEdge*slit*vec3(.24,.029,-.128);
+  rgb+=vec3(.047,.109,.121)*edge*sss*(.28+.72*shift);
+  rgb=max(rgb,vec3(0.));
   #ifdef REEF
   if(!mirrorPass){
     for(int i=0;i<3;i++){
@@ -333,7 +394,7 @@ void main(){
 
 export function lighting(maps){
   const {wave,detail,stone}=patterns(maps)
-  const uniforms={wave:{value:wave},detail:{value:detail},time:{value:0},travel:{value:0},deep:{value:0},
+  const uniforms={breath:{value:0},wave:{value:wave},detail:{value:detail},time:{value:0},travel:{value:0},deep:{value:0},
     sunDepth:{value:null},flux:{value:null},sunView:{value:new T.Matrix4()},fromSun:{value:new T.Matrix4()},
     penumbra:{value:0},toSun:{value:new T.Vector3()},mirrorPass:{value:false},stone:{value:stone},
     lamps:{value:[new T.Vector4(),new T.Vector4(),new T.Vector4()]},wreck:{value:new T.Vector4(0,0,0,0)},

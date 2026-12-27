@@ -84,7 +84,7 @@ export class Foley {
         note(121,28,.75,.24)
         note(5200,110,.8,.44,'noise')
         for(let i=0;i<6;i++)note(1800+Math.random()*2500,510,.19,.05,'triangle',.055+i*.057)
-      }else if(kind==='shot')note(1600,140,.19,.052,'triangle')
+      }else if(kind==='shot')note(1220,410,.083,.033,'triangle')
       else if(kind==='charge'){note(210,735,.28,.063);note(420,1470,.26,.037,'triangle',.048)}
       else if(kind==='blocked'){note(180,540,.41,.101);note(3410,145,.46,.26,'noise')}
       else if(kind==='train')for(let j=0;j<6;j++)note(240,69,.31,.166,'noise',j*.237)

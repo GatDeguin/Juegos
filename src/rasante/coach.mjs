@@ -6,7 +6,9 @@ export function guide(f){
  const side=coast<0?-1:1
  const east=side>0
  const cue=(label='',dir=0,choose=false)=>({label,dir,choose})
- if(f.reset)return cue('Impacto · +2 s')
+ if(f.reset>27)return cue('Impacto · +2 s')
+ if(f.reset)return cue('Volviendo al control')
+ if(f.hit)return cue('En vuelo · '+f.checkpoint+' m')
  if(s>1545&&s<1680||s>3045&&s<3185){
   const arch=s<1680
   if(Math.abs(coast)<.55)return cue(arch?'← Exterior    /    Arco →':'← Esquivá la aguja →',0,true)

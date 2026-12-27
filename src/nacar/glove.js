@@ -107,11 +107,12 @@ export function sewGlove(g){
   digit(4,seam,.067,-.012,-.077,.0156)
 
   const joints=bones.map(()=>new T.Vector4())
-  function pose(pull,reach,t){
+  function pose(pull,reach,t,fingers=null,weight=0){
     bones.forEach(({w:l},i)=>{
       const thumb=i===4
-      const curl=thumb?.16+.13*pull+.23*reach:
-        .115+.155*pull+.046*(3-i)+.038*sin(t-i*.51)+reach*(.34-.038*i)
+      let curl=thumb?.16+.13*pull+.52*reach:
+        .115+.155*pull+.046*(3-i)+.038*sin(t-i*.51)+reach*(.73-.047*i)
+      if(fingers)curl=mix(curl,.09+(thumb?.62:.78)*fingers[i],weight)
       // Solve a two-link chain to a target, sharing the bend with the distal joint.
       const a=.46*l,b=l-a,forward=l*(1-.57*curl*curl),down=l*curl*.84
       const bend=Math.acos(T.MathUtils.clamp((forward*forward+down*down-a*a-b*b)/(2*a*b),-1,1))

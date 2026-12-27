@@ -59,16 +59,17 @@
  </section>
  <footer><svg><use href="#iss"/></svg><span>ISS</span><b></b>408 KM <em>ALTITUD</em><b></b>27 600 KM/H <em>VELOCIDAD</em></footer>
 </div>
+<div id="handNav" hidden aria-hidden="true"></div>
 <div id="visor" hidden></div>
 <div id="play" hidden>
  <div id="mission"><div id="stage"></div><strong id="goal"></strong><div id="dots"></div></div>
- <div id="air"><span>O₂</span><b id="percent"></b><div><i></i></div></div>
+ <div id="air"><span>O₂</span><b id="percent"></b><div><i></i></div><small id="airScale"></small></div>
  <div id="radio" role="status" hidden><b>CONTROL</b><span></span></div>
  <div id="hint" aria-live="polite"><span id="task"></span><small id="action"></small></div>
  <div id="target"><i></i><span></span></div>
  <div id="aim"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" pathLength="100"/></svg><b></b></div>
  <button id="look" class="circle" title="Mirar alrededor (V)" aria-label="Mirar alrededor"><svg><use href="#eye"/></svg></button>
- <button id="stay" hidden>Quedarme</button>
+ <div id="domeControls"><button id="stay" hidden>Quedarme</button><button id="domeLight" title="Cambiar luz de la Tierra (N)" hidden>Ver noche</button></div>
  <button id="clearView" class="circle" title="Ocultar visor (H)" aria-label="Ocultar visor" hidden><svg viewBox="0 0 24 24"><path d="M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4" stroke="currentColor" stroke-width="2" fill="none"/></svg></button>
  <div id="track"></div>
 </div>
@@ -77,7 +78,7 @@
  <div class="tourbar">
   <small id="tourHelp"></small>
   <div id="scenes"><button>Día</button><button>Noche</button><button>Aurora</button><button>Amanecer</button><button>Amerizaje</button><button>Eclipse</button><button>Cúpula</button></div>
-  <div class="tools"><button id="tourCam">Webcam</button><button id="hideUI">Ocultar visor</button><button id="homeBtn">Volver</button></div>
+  <div class="tools"><button id="tourLight" title="Cambiar luz de la Tierra (N)" hidden>Ver noche</button><button id="tourCam">Webcam</button><button id="hideUI">Ocultar visor</button><button id="homeBtn">Volver</button></div>
  </div>
 </div>
 <div id="capture" hidden>

@@ -2,6 +2,8 @@
 // leaving the player in charge of lateral speed, strokes and race line.
 export const length=2400, step=1/120
 export const drops=[[320,6],[875,12],[1540,9],[2130,21]]
+// A compact spillway clears the hull as it begins the ballistic arc.
+export const lipLength=1.9
 export const falls=[[38,1,20,9],[168,-1,30,13],[403,1,15,7],[758,-1,26,15],[989,1,26,15],[1250,-1,20,11],[1650,1,29,13],[1820,-1,19,7],[1987,1,21,12],[2269,-1,32,20]]
 export const chambers=[[491,694],[1340,1490],[1892,1935]]
 export const sections=[[0,'Rápidos del Cóndor'],[245,'Salto del Puma'],[490,'Gruta Azul'],[700,'Garganta del Viento'],[910,'Lago Espejo'],[1150,'Los Torbellinos'],[1340,'Caverna del Hielo'],[1500,'Salto del Zorro'],[1685,'Cañón de las Águilas'],[1940,'Rápidos del Diablo'],[2050,'Gran Cascada'],[2175,'Lago Austral']]
@@ -34,7 +36,7 @@ function base(s){
 }
 export function river(s){
  let y=base(s)
- for(const [lip,h] of drops)y-=h*smooth(lip,lip+5,s)
+ for(const [lip,h] of drops)y-=h*smooth(lip,lip+lipLength,s)
  return y
 }
 export function froth(s){

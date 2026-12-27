@@ -217,7 +217,12 @@ export class Stage {
     const voice=cut?.level||0,beat=motion*sin(time*1.78)
     const first=this.id==='pu', wild=this.id==='vu'
     const ring=first&&this.state?.state==='fight'?this.state.ring:null
-    const pov=first&&!cut&&gameplay&&!(this.state?.duel&&this.state.state==="count")&&(this.prefs.pov===2||this.prefs.pov===1&&!!(hands||ring))
+    const fighting=first&&!cut&&gameplay&&!(this.state?.duel&&this.state.state==='count')
+    // El saco también crea un ring para guantes de teclado, sin seguimiento.
+    const trackedView=!!(hands||ring&&(!this.state.bag||this.state.bag.camera))
+    const pov=fighting&&(this.prefs.pov===2||this.prefs.pov===1&&trackedView)
+    const shoulder=fighting&&this.prefs.pov===1&&!trackedView
+    if(first)this.firstPerson=pov
     if(first){
       const bag=!cut&&(this.previewBag?(this.demoBag??=new HeavyBag()):this.state?.bag)
       w.inGym=!!bag
@@ -241,7 +246,6 @@ export class Stage {
       this.chalk(bag,quality>0&&!reduced)
       this.key.visible=!!cut&&[0,2,6,12,13,16,18].includes(n)&&j===0
       const actor=w.hero
-      actor.leather.roughness=.31;w.foe.leather.roughness=.32
       if(cut){
         c.clearViewOffset()
         const end=n===18,showHero=cut.line.who==='Vega'||end||this.key.visible||[4,9,10,14].includes(n)
@@ -252,12 +256,8 @@ export class Stage {
         star.root.scale.setScalar(1)
         star.root.position.set(0,0,0)
         star.root.rotation.y=.27*sin(n+2*j)+.068*beat
-        star.pose({time:t*.86,action:end&&j===1?'win':'idle',side:1,t:.85,low:false,special:false,fatigue:n>8?.31:.05})
-        star.skull.rotation.y+=.12*sin(t*1.1)
-        if(cut.line.who==='Vega'){
-          star.face.mouth.scale.y+=voice*1.8
-          star.skull.rotation.x+=voice*.05
-        }
+        star.acting={time:t*.86,action:end&&j===1?'win':'idle',side:1,t:.85,
+          voice:cut.line.who==='Vega'?voice:0,fatigue:n>8?.31:.05}
         const dir=(n+j)%2?1:-1
         const close=this.key.visible
         this.key.position.set(-.33,1.78+.016*beat,.89)
@@ -275,7 +275,7 @@ export class Stage {
           other.root.scale.setScalar(1)
           other.root.position.set(-.74,0,-.26)
           other.root.rotation.y=1.2
-          other.pose({time:t,action:'guard',side:-1,t:.61,fatigue:.22,low:false,special:false})
+          other.acting={time:t,action:'guard',side:-1,t:.61,fatigue:.22}
           star.root.position.set(.7,0,.15);star.root.rotation.y=-1.03
           c.position.set(-.8+.9*ease,1.34+.77*ease,3.28-.54*ease)
           c.lookAt(0,1.51,0)
@@ -432,14 +432,15 @@ export class Stage {
       })
     }
     const training=first&&!cut&&this.state?.bag&&this.state.ring?.player&&!pov?this.state:null
-    if((bout||training)&&!this.fighters)this.fighters=fighters(w.scene,this.rays)
+    const showcase=first&&!bout&&!w.inGym?(!cut&&w.previewHero?'hero':'anchors'):null
+    if((bout||training||showcase)&&!this.fighters)this.fighters=fighters(w.scene,this.rays)
     if(bout&&!this.lowerStand)this.lowerStand=ringside(w.scene)
     this.lowerStand?.(w,bout,reduced)
     const strike=bout?.duel.last
     const facial=strike?.high&&!strike.blocked&&!!strike.offset
     const elapsed=facial||strike?.weight?bout.frame-strike.frame:Infinity
     const phase=!reduced&&elapsed>=0&&elapsed<19?this.subframe||0:0
-    const stance=this.fighters?.(w,bout||training,pov,phase,reduced)
+    const stance=this.fighters?.(w,bout||training,pov,phase,reduced,showcase)
     if(bout&&pov){
       c.position.z+=ring?(bout.opts.arm3d?-.089:.02):.207
       c.lookAt(c.position.x*.22,1.709+(c.position.y-1.81)*.29,.13)
@@ -448,10 +449,19 @@ export class Stage {
         const age=bout.frame-blow.frame,k=blow.force*(blow.blocked?.21:1)*Math.exp(-age*.188)*sin(age*.48)
         c.position.z+=.073*k;c.rotateZ(blow.side*k*.035);c.rotateX((blow.high?.038:-.027)*k)
       }
-      c.fov=(ring?65:59)+Math.max(0,1.18-c.aspect)*27
+      c.fov=(ring?65:63)+Math.max(0,1.18-c.aspect)*27
       c.updateProjectionMatrix()
     }
-    if(bout&&!pov){
+    if(shoulder&&(bout||training)){
+      // Mirar por encima del hombro. Mantener la cara y el pecho libres
+      // de la silueta propia, incluso cuando se cierra la guardia.
+      c.clearViewOffset()
+      const line=bout?.duel.pose?.chest?.[0]||0
+      c.position.set(-.96,2.04,2.56)
+      c.lookAt(.16*line,training?1.34:1.52,.38)
+      c.fov=50+Math.max(0,1.3-c.aspect)*39
+      c.updateProjectionMatrix()
+    }else if(bout&&!pov){
       c.clearViewOffset()
       const line=bout.duel.pose?.chest?.[0]||0
       const sway=bout.state==='fight'&&motion?Math.sin(bout.frame/150)*.055:0

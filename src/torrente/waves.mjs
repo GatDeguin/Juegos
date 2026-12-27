@@ -1,4 +1,4 @@
-import {rough,clamp,approach,river,froth,falls,width,smooth} from './channel.mjs'
+import {rough,clamp,approach,river,froth,falls,width,smooth,lipLength} from './channel.mjs'
 
 // Heading in the (cross-stream, downstream) frame, wavelength, amplitude,
 // steepness and current. Use one spectrum for the GPU mesh and hull probes.
@@ -61,7 +61,7 @@ export function buoyancy(f,dt,reset=false){
  f.pitch+=f.spin*dt
  f.bankRate+=((roll-f.roll-.037*f.turn)*128-12.6*f.bankRate)*dt
  f.roll+=f.bankRate*dt
- const v=clamp(f.speed/25)
+ const v=clamp(f.speed/7.5)
  const strike=(level,rate,side)=>clamp((.12*rough(s)+.082*(rate-f.up)+.67*(level-f.heave)+.075*side*f.vel)*v)
  f.leftWash=approach(f.leftWash,strike(a,left,1),21,dt)
  f.rightWash=approach(f.rightWash,strike(b,right,-1),21,dt)
@@ -82,6 +82,7 @@ export function launch(f,lip,height){
  const slope=(river(lip)-river(lip-2))*.5
  const vy=clamp(f.up*.48+f.speed*(slope+.035+f.pitch*.21),-2.95,1.15)
  f.air={lip,height,start:river(lip)+f.heave,t:0,vy,pitch:f.pitch,roll:f.roll}
+ f.stroke=f.blade=f.boost=f.power=0
  f.heave=0;f.up=0;f.landing=0
 }
 
@@ -96,7 +97,7 @@ export function flight(f,dt){
  f.pressure=f.leftWash=f.rightWash=0
  const water=river(f.s)+surfaceLevel(f.u,f.s,f.t)+.13*froth(f.s)
  f.airGap=Math.max(0,f.y-water)
- if(f.s<=a.lip+5||f.y>water||vy>=0)return false
+ if(f.s<=a.lip+lipLength||f.y>water||vy>=0)return false
  // Impact is the closing velocity along the local surface normal. Convert
  // some forward momentum to spray and store compression for the rebound.
  const slope=(river(f.s+.6)-river(f.s-.6))/1.2
@@ -113,6 +114,8 @@ export function flight(f,dt){
  f.spin=-2.25*force;f.bankRate=-side*force*1.7
  f.pressure=force
  burst(f,force,side)
+ f.wet=clamp(f.wet+.45*force)
+ f.film=Math.max(f.film,1.143*force)
  return true
 }
 

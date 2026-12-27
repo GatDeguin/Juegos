@@ -10,6 +10,8 @@ import {Rig,materialMoto,discoRueda,P0} from './moto3d.js'
 import {Polvo} from './polvo.js'
 import {Post} from './post.js'
 import {Camara,CAMS} from './camara.js'
+import {reincorporar} from './peloton.js'
+import {confirmar,recibir,cruce} from './carrera.js'
 import {sacar,mezclar,Cinta} from './estado.js'
 import {clamp,mix,rng,perlin,sstep} from './mate.js'
 export const CAL={eco:{esc:.6,msaa:0,bloom:3,an:2,som:1024,lod:7,lod0:1,dist:.55,veg:.45,pub:.4,polvo:260,terr:140,riv:4,lodR:1,mot:0},medio:{esc:.8,msaa:0,bloom:4,an:4,som:1536,lod:12,lod0:0,dist:.75,veg:.7,pub:.65,polvo:480,terr:260,riv:6,lodR:1,mot:.55},alto:{esc:1,msaa:4,bloom:5,an:8,som:2048,lod:18,lod0:0,dist:1,veg:1,pub:1,polvo:800,terr:420,riv:6,lodR:0,mot:.7},ultra:{esc:1.25,msaa:4,bloom:6,an:16,som:4096,lod:30,lod0:0,dist:1.4,veg:1.35,pub:1.4,polvo:1200,terr:700,riv:6,lodR:0,mot:.7}}
@@ -29,7 +31,7 @@ export class Juego{
     this.post=new Post(r,cal);this.rigs={};this.medir()
   }
   color(k,v,i){LIV.h[i]=v;this.mats.h.userData.u.uPal.value[i].set(v)}
-  rig(k){if(this.rigs[k])return this.rigs[k];const g=new Rig(this.res.moto,this.mats[k],this.disco);return this.rigs[k]=g}
+  rig(k){if(this.rigs[k])return this.rigs[k];const g=new Rig(this.res.moto,this.mats[k],this.disco);if(k==='h')g.equipar();return this.rigs[k]=g}
   medir(){const w=this.lz.clientWidth||innerWidth,h=this.lz.clientHeight||innerHeight,d=Math.min(devicePixelRatio||1,1.75)*this.cal.esc*(this.din||1),W=Math.max(320,Math.round(w*d)),H=Math.max(200,Math.round(h*d));if(this.W!==W||this.H!==H){this.W=W;this.H=H;this.r.setSize(W,H,false);this.post.tam(W,H)}this.asp=w/h;for(const c of[this.cam?.c,this.camM])if(c&&c.aspect!==this.asp){c.aspect=this.asp;c.updateProjectionMatrix()}}
   async calidad(q){this.op.calidad=q;const c=this.cal=CAL[q];c.an=Math.min(c.an,this.maxAn);this.sol.shadow.mapSize.set(c.som,c.som);this.sol.shadow.map?.dispose();this.sol.shadow.map=null;this.post.cal=c;this.post.w=0;this.din=1;this.W=0;this.medir();const id=this.def?.id;if(id){this.def=null;await this.pista(id,()=>{})}}
   async pista(id,prog=()=>{}){
@@ -45,7 +47,7 @@ export class Juego{
   // ------- corredores
   limpiar(){for(const c of this.cor)c.rig.raiz.removeFromParent();for(const k in this.rigs)this.rigs[k].raiz.removeFromParent();this.cor=[];this.polvo?.limpiar();if(this.fan){this.fan=null}}
   corredor(k,datos,s,d,v,ia){const D=DIF[this.op.dif],m=new Moto(this.ter,ia?{tol:1.25,asist:1,mu:1}:{asist:D.asist,tol:D.tol,susp:[.82,1,1.25][this.op.susp],rel:this.op.rel});m.envT=0;m.env=0;m.poner(s,d,v);const rig=this.rig(k);this.esc.add(rig.raiz);rig.nuevo();const c={m,rig,k,...datos,ia:null,pv:sacar(m),st:{},fin:0,pts:0,vs:[],tv:0,sucio:.12};if(ia)c.ia=new Piloto(m,datos,D.ia,(Math.random()*1e5)|0);this.cor.push(c);return c}
-  preparar(tipo,op={}){this.limpiar();this.tipo=tipo;this.meta=36;this.vueltas=op.vueltas||(this.def.id==='salina'?2:3);this.tC=0;this.hT=0;this.esT=1;this.lenta=0;this.fun=1;this.pap?.removeFromParent();this.cinta=null;this.envSeg=0;this.usados={};this.cadena=0;this.mejorSalto=0;this.fan=null;this.fanN=[];this.eventos=[];this.res_=null
+  preparar(tipo,op={}){this.limpiar();this.tipo=tipo;this.meta=36;this.vueltas=op.vueltas||(this.def.id==='salina'?2:3);this.tC=0;this.hT=0;this.esT=1;this.lenta=0;this.fun=1;this.pap?.removeFromParent();this.cinta=null;this.envSeg=0;this.usados={};this.cadena=0;this.mejorSalto=0;this.fan=null;this.fanN=[];this.eventos=[];this.res_=null;this.clasificacion=null;this.recepcion=null;this.vol=0;this.lt=0
     const yo={n:this.op.nombre,num:this.op.num};const s0=8
     if(tipo==='carrera'){const n=Math.min(this.cal.riv,6),pu=[...Array(n+1).keys()].map(i=>(i-n/2)*(this.p.w-1.7)/n),mio=Math.floor(n/2);let j=0;this.yo=this.corredor('h',yo,s0,pu[mio],0,false);for(let i=0;i<=n;i++){if(i===mio)continue;const q=RIVALES[j++];this.corredor(q.id,q,s0,pu[i],0,true)}this.fase='gatera';this.tG=2.6+Math.random()*1.6;this.gatera(true)}
     else if(tipo==='salto'){const a=this.p.saltos.reduce((x,y)=>y.vi>x.vi?y:x);this.rampa=a;this.yo=this.corredor('h',yo,a.s-50,0,9,false);this.fase='corre';this.resta=90}
@@ -67,32 +69,64 @@ export class Juego{
       else if(c===yo&&c.fin){if(!c.ia)c.ia=new Piloto(m,{hab:.9,riesgo:.5,larga:1,fatiga:0,truco:0,agr:.1,num:41},1,3);i=c.ia.paso(DT,V,0);i.truco=i.whip=i.flip=0;const L=this.p.L,q=((m.s%L)+L)%L,a=this.p.saltos[0];if(q>a.fin+3&&q<a.fin+200&&!m.aire){i.gas=0;i.comp=0;i.freno=m.vel>.7?.75:0;if(m.vel<=.7){m.vx*=.98;m.vz*=.98}}}
       else if(c===yo){if(!c.ia)c.ia=new Piloto(m,{hab:.9,riesgo:.6,larga:1,fatiga:0,truco:this.auto==='show'?1:.2,agr:.2,num:41},1,3);i=c.ia.paso(DT,V,0);if(c.fin&&!this.auto){i.gas=Math.min(i.gas,.35)}}
       else{i=c.ia.paso(DT,V,m.s/(this.p.L*this.vueltas));if(c.fin)i.gas=Math.min(i.gas,.4)}
+      const antes=m.s
       m.paso(i);if(c===yo){if(m.env)this.envSeg=Math.max(0,m.envT/.55)}
+      // Al quedar clavado contra una protección conservar el retroceso
+      // manual con R. En Cachorro también ayudar si se insiste con gas.
+      m.trabado=!m.cai&&!c.fin&&!m.aire&&m.vel<1.5&&i.gas>.55?(m.trabado||0)+DT:0
+      if((c.ia||this.op.dif==='cachorro')&&m.trabado>(c.ia?1.55:2.65)){
+        reincorporar(m,V,4)
+        c.pv=sacar(m)
+        if(c===yo){this.recepcion=null;this.cadena=0;this.fun=.9;this.cam.nuevo=true;this.emit('asistencia',{})}
+      }else if(m.ev.some(e=>e.t==='vuelve')&&V.some(a=>a!==m&&Math.hypot(a.x-m.x,a.z-m.z)<2.55)){
+        reincorporar(m,V,7)
+        c.pv=sacar(m)
+      }
       if(m.ev.length){for(const e of m.ev)this.suceso(c,e);m.ev.length=0}
-      const L=this.p.L,k=Math.floor((m.s-this.meta)/L);if(this.tipo!=='salto'&&this.tipo!=='escuela'&&!c.fin&&k>=0&&k>c.vs.length-1+0){if(k>=1&&c.vs.length<k+1){const tv=this.tC-c.tv;c.vs[k]=tv;c.tv=this.tC;if(c===yo)this.emit('vuelta',{n:k,t:tv});if(k>=this.vueltas){c.fin=this.tC;if(c===yo)this.terminar()}}else if(k===0&&c.vs.length===0){c.vs[0]=0;c.tv=this.meta0?0:0}}}
-    choques(V)
+      if(!this.clasificacion&&this.tipo!=='salto'&&this.tipo!=='escuela'){
+        const vuelta=cruce(c,antes,this.meta,this.p.L,this.vueltas,this.tC,DT)
+        if(vuelta&&c===yo)this.emit('vuelta',vuelta)
+      }
+    }
+    confirmar(this)
+    // Comparar a todos en el mismo paso, independientemente del índice en la parrilla.
+    if(yo.fin&&!this.clasificacion)this.terminar()
+    choques(V,DT)
     this.hT+=DT;if(this.hT>=1/60){this.hT-=1/60;this.cinta.grabar(V);if((this.grT=(this.grT+1)%2)===0&&!yo.fin){const m=yo.m;this.fanT.push(+m.x.toFixed(2),+m.y.toFixed(2),+m.z.toFixed(2),+m.yaw.toFixed(2),+m.pit.toFixed(2),+(m.roll+m.ro).toFixed(2))}}
-    if(this.tipo==='salto'){this.resta-=DT;const m=yo.m;if(this.resta<=0&&!m.aire&&!yo.fin){yo.fin=this.tC;this.terminar()}const L=this.p.L,u=m.s-(this.rampa.s-50);if(!yo.fin&&u>(this.rampa.fin-this.rampa.s)+50+26&&!m.aire&&!m.cai&&!this.vol){this.vol=.4}if(this.vol){this.vol-=DT;if(this.vol<=0){this.vol=0;const d=m.d;m.poner(this.rampa.s-50,clamp(d,-2,2),10);yo.pv=sacar(m);this.cam.nuevo=true;this.fun=1}}}
+    if(this.tipo==='salto'){this.resta-=DT;const m=yo.m;if(this.resta<=0&&!m.aire&&!yo.fin&&!this.recepcion){yo.fin=this.tC;this.terminar()}const L=this.p.L,u=m.s-(this.rampa.s-50);if(!yo.fin&&!this.recepcion&&u>(this.rampa.fin-this.rampa.s)+50+26&&!m.aire&&!m.cai&&!this.vol){this.vol=.4}if(this.vol){this.vol-=DT;if(this.vol<=0){this.vol=0;const d=m.d;m.poner(this.rampa.s-50,clamp(d,-2,2),10);yo.pv=sacar(m);this.cam.nuevo=true;this.fun=1}}}
     if(this.op.marcas!==false)for(const c of C){const m=c.m;if(!m.aire&&!m.cai&&m.vel>2){c.md=(c.md||0)+m.vel*DT;if(c.md>.3){c.md=0;if(c===yo||C.length<5||Math.random()<.4){const q=this.ter.marca(m.x+m.fx*-.72-m.ux*.95,m.z+m.fz*-.72-m.uz*.95,.0012+.0045*clamp(m.desliza+Math.abs(m.wy)*.12)+.0015*clamp(m.nr/3000),.17);if(q&&Math.hypot(m.x-yo.m.x,m.z-yo.m.z)<40)this.mundo.cola.push(q)}}}}}
   rafaga(){const t=this.tC,c=11,f=t%c,n=Math.floor(t/c),s=n%2?1:-1;this.raf=f>3&&f<7.2?sstep(3,3.6,f)*(1-sstep(6.4,7.2,f))*s:0;this.avisoR=f>1.2&&f<6.6?s:0;return this.raf*1.75*(this.op.dif==='cachorro'?.4:1)}
   suceso(c,e){const yo=c===this.yo,m=c.m,cam=this.cam,cx=cam.c.position,D=Math.hypot(cx.x-m.x,cx.z-m.z)
+    if(e.t==='proteccion'){
+      const f=e.f*(e.tipo==='valla'?.48:1)
+      if(yo)cam.golpe(-(.4+2.45*f))
+      if(yo||D<36){
+        this.snd?.golpe(f,yo?0:D)
+        this.polvo.impacto(m,.12+.52*f)
+      }
+      return
+    }
     if(e.t==='aterriza'){const f=clamp(e.vn/11);if(D<60)this.polvo.impacto(m,f*(D<25?1:.5));if(e.cal<0){return}
-      if(yo){cam.golpe(-(.6+f*3.2));this.snd?.golpe(f,0);if(e.dist>5){this.mejorSalto=Math.max(this.mejorSalto,e.dist);this.puntuar(e)}else if(e.cal===3)this.emit('suave',e)}else this.snd?.golpe(f*.6,D)}
-    else if(e.t==='caida'){this.polvo.impacto(m,.8);if(yo){this.cadena=0;this.emit('caida',e);cam.golpe(-3);this.snd?.caida(0)}else this.snd?.caida(D);this.publico(yo?1:.3,true)}
-    else if(e.t==='vuelve'&&yo){this.fun=1;c.pv=sacar(m);cam.nuevo=true;this.emit('vuelve',e)}}
+      if(yo){cam.golpe(-(.6+f*3.2));this.snd?.golpe(f,0);if(!c.fin){this.ui?.C?.vibrar(e.fz);recibir(this,e)}}else this.snd?.golpe(f*.6,D)}
+    else if(e.t==='caida'){this.polvo.impacto(m,.8);if(yo&&!c.fin){this.recepcion=null;this.cadena=0;this.emit('caida',e);cam.golpe(-3);this.snd?.caida(0)}else this.snd?.caida(D);this.publico(yo?1:.3,true)}
+    else if(e.t==='vuelve'&&yo&&!c.fin){this.fun=1;c.pv=sacar(m);cam.nuevo=true;this.emit('vuelve',e)}}
   puntuar(e){const mul=[0,1,1.35,2][e.cal],L=[];let p=0;const us=this.usados,cobra=(id,n,v)=>{const k=us[id]=(us[id]||0)+1,q=v*(k===1?1:Math.max(.25,1-.18*(k-1)));p+=q;L.push(n)}
     for(const t of e.trucos||[]){const d=TRUCOS[t.id];cobra(d.id,d.n,d.v*(.7+Math.min(1.1,t.t)*.6))}if(e.giros>=1)cobra('mortal',e.giros>1?`${e.giros===2?'Doble':'Triple'} mortal`:'Mortal',1200*e.giros*(1+.35*(e.giros-1)));if(e.giros<=-1)cobra('frontal','Mortal adelante',1500);if(e.whip>17&&!L.length)cobra('whip',e.whip>38?'Whip enorme':'Whip',160+e.whip*8)
-    if(L.length>1)p*=1+.3*(L.length-1);const tajo=this.p.tj&&e.dist>24&&Math.abs(((this.yo.m.s%this.p.L)+this.p.L)%this.p.L-(this.p.tj.s+this.p.tj.largo+10))<26;if(tajo)p+=300
+    if(L.length>1)p*=1+.3*(L.length-1);const tajo=!!e.tajo;if(tajo)p+=300
     if(p>0){this.cadena++;p=Math.round(p*mul*(1+.1*Math.min(5,this.cadena-1))/10)*10;this.yo.pts+=p;this.envSeg=Math.min(6,this.envSeg+p/420)}else if(e.cal===3){this.envSeg=Math.min(6,this.envSeg+.5);this.yo.pts+=50;p=50}
     this.publico(clamp(.3+p/1500));this.emit('salto',{...e,pts:p,trucos:L,mul,tajo})}
   publico(k,susto=false){const u=this.mundo.pubM?.userData.u;if(!u)return;if(susto){this.su=1}else this.ex=Math.max(this.ex||0,k);this.snd?.publico(k,susto)}
   emit(t,d){this.eventos.push({t,d});this.ui?.suceso?.(t,d)}
-  terminar(){const O=this.orden(),yo=this.yo;this.fase='fin';this.finT=0;if(O.indexOf(yo)<3)this.confeti(true);this.emit('fin',{puesto:O.indexOf(yo)+1})}
+  terminar(){const O=this.orden(),yo=this.yo
+    this.clasificacion=O
+    this.recepcion=null
+    for(const c of O)c.faltan=Math.max(1,Math.ceil(this.meta+this.vueltas*this.p.L-c.m.s))
+    this.fase='fin';this.finT=0;if(O.indexOf(yo)<3)this.confeti(true);this.emit('fin',{puesto:O.indexOf(yo)+1})}
   // papel picado sobre la llegada
   confeti(nace,dt=0){if(nace){if(!this.pap){const g=new T.PlaneGeometry(.085,.055),m=brumar(new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.6}),{clave:'pap'});this.pap=new T.InstancedMesh(g,m,420);this.pap.frustumCulled=false;const c=['#00a5a8','#ff5a36','#f4f0e7','#f2b705','#6b3fa0'].map(x=>new T.Color(x));for(let i=0;i<420;i++)this.pap.setColorAt(i,c[i%5])}
     const m=this.yo.m;this.paP=Array.from({length:420},()=>{const a=2+Math.random()*26,b=(Math.random()-.5)*13;return{x:m.x+m.hx*a+m.rx*b,y:m.y+2+Math.random()*7,z:m.z+m.hz*a+m.rz*b,r:Math.random()*6,s:2+Math.random()*5,f:Math.random()*6}});this.esc.add(this.pap);return}
     if(!this.pap?.parent||!this.paP)return;const o=this._o||(this._o=new T.Object3D());this.paP.forEach((q,i)=>{q.r+=q.s*dt;q.y-=(.55+.25*Math.sin(q.f+q.r))*dt;q.x+=Math.sin(q.r*.7+q.f)*.35*dt+this.viento.x*.3*dt;q.z+=Math.cos(q.r*.5+q.f)*.35*dt;const g=this.ter.alt(q.x,q.z)+.01;if(q.y<g){if(this.fase==='fin'&&i%4){const m=this.yo.m,a=Math.random()*14-5,b=(Math.random()-.5)*12;q.x=m.x+m.hx*a+m.rx*b;q.z=m.z+m.hz*a+m.rz*b;q.y=m.y+3.5+Math.random()*3}else{q.y=g;q.s=0;q.f=0}}o.position.set(q.x,q.y,q.z);o.rotation.set(q.s?q.r:-Math.PI/2,q.f+q.r*.4,q.s?q.r*.7:0);o.updateMatrix();this.pap.setMatrixAt(i,o.matrix)});this.pap.instanceMatrix.needsUpdate=true}
-  orden(){return this.cor.slice().sort((a,b)=>a.fin&&b.fin?a.fin-b.fin:a.fin?-1:b.fin?1:b.m.s-a.m.s)}
+  orden(){return this.clasificacion||this.cor.slice().sort((a,b)=>a.fin&&b.fin?a.fin-b.fin:a.fin?-1:b.fin?1:b.m.s-a.m.s)}
   // ------- cuadro de juego
   avanzar(dt){const yo=this.yo;if(this.lenta>0){this.lenta-=dt;this.esT+=(.36-this.esT)*(1-Math.exp(-9*dt))}else this.esT+=(1-this.esT)*(1-Math.exp(-7*dt));const q=dt*this.esT;this.ac=Math.min(this.ac+q,.12);let n=0;while(this.ac>=DT&&n<30){for(const c of this.cor)sacar(c.m,c.pv);this.paso();this.ac-=DT;n++}
     this.al=this.ac/DT;const m=yo.m;if(m.aire&&m.tAire>.3&&!this.lt&&this.op.lenta!==false&&(m.flipA>2.2||m.tr===3&&m.trP>.9||this.ter.tajo(m.x,m.z)>20&&m.pred?.t<1.3&&m.pred.t>.7)){this.lt=1;this.lenta=.75}if(!m.aire)this.lt=0
@@ -102,7 +136,7 @@ export class Juego{
     if(this.def.noche&&this.fase!=='gatera'){const k=.25+Math.abs(this.raf)*1.6;if(Math.random()<q*13*k){const a=Math.random()*6.28,r=8+Math.random()*34,f=this.yo.m,x=f.x+f.hx*20+Math.cos(a)*r,z=f.z+f.hz*20+Math.sin(a)*r;this.polvo.soplo(x,this.ter.alt(x,z)+.5+Math.random()*3,z,0,.1,0,3,10,.10+.10*Math.abs(this.raf),4.5)}}
     this.viento.x=this.def.noche?-this.yo.m.hz*this.raf*9+.8:.7;this.viento.z=this.def.noche?this.yo.m.hx*this.raf*9+.4:.35;U.uVto.value=this.def.noche?.7+Math.abs(this.raf)*2:.6;this.polvo.paso(q,this.viento);this.confeti(false,q)}
   // dibuja las motos desde un proveedor de estado (vivo o repeticion)
-  motos(dt,leer,pov){const cx=this.cam.c.position;this.cor.forEach((c,i)=>{const s=leer(c,i),yo=c===this.yo,D=Math.hypot(cx.x-s.x,cx.z-s.z),r=c.rig;r.raiz.visible=D<230&&(yo||D>(this.fase==='gatera'?.8:1.35));if(!r.raiz.visible)return;const l=yo&&D<16?0:D<(this.cal.lodR?0:9)?0:1;r.nivel(l,yo&&l===0)
+  motos(dt,leer,pov){const cx=this.cam.c.position;this.cor.forEach((c,i)=>{const s=leer(c,i),yo=c===this.yo,D=Math.hypot(cx.x-s.x,cx.z-s.z),r=c.rig;r.raiz.visible=D<230&&(yo||D>(pov?.32:.58));if(!r.raiz.visible)return;const l=yo&&D<16?0:D<(this.cal.lodR?0:9)?0:1;r.nivel(l,yo&&l===0)
       if(s.cai>0&&s.cai<9){this.rodar(c,s,dt,pov&&yo);return}c.tum=null;r.sueltos=false;const fi=yo&&this.fase==='fin'&&c.fin&&this.festeja?this.festeja:0
       r.actualizar(s,dt,{pov:yo&&pov,flip:s.aire&&Math.abs(s.flipA)>.6?1:0,fiesta:fi});r.ubicar(s);r.sellar();r.mat.userData.u.uSu.value=c.sucio;r.mat.userData.u.uPov.value=yo&&pov?1:0})}
   // caida: piloto y moto se separan y conservan inercia
@@ -112,12 +146,13 @@ export class Juego{
     const vis=!(pov&&s.cai<.0);r.raiz.matrix.makeTranslation(s.x,Math.max(h,s.y-.62),s.z).multiply(M.makeRotationY(-s.yaw)).multiply(new T.Matrix4().makeRotationZ(Math.atan2(this.ter.alt(s.x+s.hx,s.z+s.hz)-this.ter.alt(s.x-s.hx,s.z-s.hz),2)));r.raiz.matrixWorldNeedsUpdate=true;r.sellar()}
   dibujar(cam,dt,op={}){const m=this.mundo,r=this.r;U.uVI.value.setFromMatrix4(cam.matrixWorld);U.uT.value=this.t;const f=op.foco||this.yo?.st||cam.position;const D=op.sombra||13;
     const tx=2*13/this.cal.som,q=new T.Vector3(f.x,f.y,f.z);if(op.adel){q.x+=op.adel.x;q.z+=op.adel.z}this.sol.target.position.copy(q);this.sol.position.copy(q).addScaledVector(this.dirSol,38);this.sol.target.updateMatrixWorld()
-    m.cuadro(cam,dt,f);m.subir(r);const u=m.pubM.userData.u;u.uHe.value.set(f.x,f.y,f.z);this.ex=Math.max(0,(this.ex||0)-dt*.45);this.su=Math.max(0,(this.su||0)-dt*.4);u.uEx.value=this.ex;u.uSu.value=this.su
+    m.signal(this.modo==='juego'?this.fase:'',this.tC);m.cuadro(cam,dt,f);m.subir(r);const u=m.pubM.userData.u;u.uHe.value.set(f.x,f.y,f.z);this.ex=Math.max(0,(this.ex||0)-dt*.45);this.su=Math.max(0,(this.su||0)-dt*.4);u.uEx.value=this.ex;u.uSu.value=this.su
     if(this.gt?.visible){this.gt.rotation.z=-(this.gtA||0)}
     if(this.def.noche){const F=this.polvo.u.fo.value;m.sp.forEach((l,i)=>F[i].set(l.position.x,l.position.y,l.position.z,l.intensity/900*.55))}
-    r.info.reset();this.post.dibujar(this.esc,cam,this.polvo,{exp:this.amb.exp,mot:this.op.estable?0:this.cal.mot*(op.mot??1),corte:op.corte,T:this.t,nit:this.cal.msaa?0:.5,fundido:op.fundido||0,bl:this.def.noche?.16:.09},op.dest||null)}
-  cuadroJuego(dt){const q=this.pausa?0:this.avanzar(dt),yo=this.yo,a=this.al||0;const pov=this.cam.modo==='pov'&&!yo.m.cai&&this.fase!=='fin';if(yo.m.cai&&!this.cC){this.cC=this.cam.modo;if(this.cC==='pov')this.cam.poner('persecucion')}else if(!yo.m.cai&&this.cC){this.cam.poner(this.cC);this.cC=null}
+    r.info.reset();this.post.dibujar(this.esc,cam,this.polvo,{exp:this.amb.exp,mot:this.op.estable?0:this.cal.mot*(op.mot??1),corte:op.corte,T:this.t,nit:this.cal.msaa?0:.5,fundido:op.fundido||0,bl:this.def.noche?.116:.079},op.dest||null)}
+  cuadroJuego(dt){const q=this.pausa?0:this.avanzar(dt),yo=this.yo,a=this.al||0;if(yo.m.cai&&!this.cC){this.cC=this.cam.modo;if(this.cC==='pov')this.cam.poner('persecucion')}else if(!yo.m.cai&&this.cC){this.cam.poner(this.cC);this.cC=null}
     if(this.fase==='fin'){this.finT+=dt;this.festeja=sstep(.3,1.2,this.finT);if(this.finT>.05&&!this.finC){this.finC=this.cam.modo;this.cam.poner('llegada')}}else if(this.finC){this.cam.poner(this.finC);this.finC=null;this.festeja=0}
+    const pov=this.cam.modo==='pov'&&!yo.m.cai
     const s=mezclar(yo.pv,yo.m,a,yo.st);s.pred=yo.m.pred;const nue=this.cam.nuevo;this.motos(q||1e-4,(c)=>c===yo?s:mezclar(c.pv,c.m,a,c.st),pov);this.fantasma(q);this.cam.paso(s,yo.rig,Math.max(q,1e-4),{lado:yo.m.d>0?-1:1});this.dibujar(this.cam.c,dt,{foco:s,adel:{x:s.hx*5,z:s.hz*5},fundido:this.fun,corte:nue,mot:this.pausa?0:1})
     this.snd?.cuadro(this,dt)}
   fantasma(dt){const F=this.fan;if(!F||!this.fr)return;const f=this.tC*30,i=f|0,n=F.length/6;if(i>=n-1){this.fr.raiz.visible=false;return}const t=f-i,g=k=>mix(F[i*6+k],F[i*6+6+k],t),s={x:g(0),y:g(1),z:g(2),yaw:F[i*6+3],pit:g(4),roll:g(5),ro:0,yo:0,cf:.1,cr:.1,hd:.66,pre:0,vel:12,aire:0,trP:0,tr:0,gx:.5,g0:0,spin:this.t*30,spinF:this.t*30,vy:0,wy:0};this.fr.raiz.visible=Math.hypot(s.x-this.yo.m.x,s.z-this.yo.m.z)>3;this.fr.nivel(1);this.fr.actualizar(s,Math.max(dt,1e-4),{});this.fr.ubicar(s);this.fr.sellar()}

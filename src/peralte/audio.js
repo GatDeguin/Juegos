@@ -1,4 +1,5 @@
 import {physics} from './ragdoll.js'
+import {stance} from './stance.js'
 import recording from './rodaje.wav'
 
 // El final de la toma contiene el contacto seco. Para el rodamiento se
@@ -81,6 +82,8 @@ export class Audio {
     this.body.filter.Q.value=3
     this.rubber=layer('bandpass',670,0,buf,1.33)
     this.rubber.filter.Q.value=13
+    this.sole=layer('bandpass',1250,.58,buf,2.14)
+    this.sole.filter.Q.value=.69
     this.ready=c.decodeAudioData(recording.slice().buffer).then(sample=>{
       this.sample=sample
       const loop=rollingLoop(c,sample)
@@ -98,7 +101,7 @@ export class Audio {
     const t=this.ctx.currentTime, k=r?r.v/25:0
     if(!r){
       this.previous=null
-      for(const layer of [this.air,this.wind,this.wheel,this.skid,this.breakers,this.body,this.hiss,this.rubber,this.front,this.rear]){
+      for(const layer of [this.air,this.wind,this.wheel,this.skid,this.breakers,this.body,this.hiss,this.rubber,this.sole,this.front,this.rear]){
         if(layer)approach(layer.gain,0,t,.026)
       }
       approach(this.send.gain,0,t,.022)
@@ -133,6 +136,10 @@ export class Audio {
       approach(this.rear.pan,.16-.32*force,t)
     }
     const texture=.89+.09*Math.sin(s*1.12)+.07*Math.sin(s*2.71)
+    const push=stance(r).push
+    const friction=brake*Math.sqrt(k)*(.35-.19*slide)+push*.13
+    approach(this.sole.gain,friction*texture,t,.021)
+    approach(this.sole.filter.frequency,(680+1580*k+119*Math.sin(s*7))*pitch,t,.028)
     approach(this.wheel.gain,k*texture*((this.front ? .19 : .51)+.24*grit),t)
     approach(this.wheel.filter.frequency,(90+k*188)*pitch,t)
     approach(this.wheel.noise.playbackRate,(.48+k*.83)*pitch,t)
@@ -144,7 +151,7 @@ export class Audio {
     approach(this.rubber.pan,-force*.61,t,.04)
     approach(this.body.filter.frequency,(84+125*k)*pitch,t,.028)
     approach(this.body.gain,k*(.12+.22*Math.abs(force)+.54*r.shake),t,.045)
-    if(this.previous!==null&&s>this.previous&&s-this.previous<6){
+    if(r.v>0&&this.previous!==null&&s>this.previous&&s-this.previous<6){
       for(const joint of joints)if(this.previous<joint&&s>=joint){
         this.clack(.35*k,-.2,t,pitch)
         this.clack(.28*k,.2,t+.77/(r.v*speed),pitch*.87)
@@ -191,7 +198,11 @@ export class Audio {
     }
     if(type==='crash'||type==='edge'){
       this.clack(power*.87,side*.75,t,.83+power*.16)
-      if(type==='crash')this.clack(power*.34,side*.95,t+.13,.68)
+      if(type==='crash'){
+        // A hollow first knock, then the cone tumbling away from the wheels.
+        this.clack(power*.37,side*.92,t+.071+.086*power,.89)
+        this.clack(power*.16,side,t+.173+.115*power,.62)
+      }
       const burst=c.createBufferSource(),hit=c.createGain(),f=c.createBiquadFilter()
       burst.buffer=this.wheel.noise.buffer;burst.playbackRate.value=.72+.42*power
       f.type='lowpass';f.frequency.setValueAtTime(type==='edge'?1700:3400,t)

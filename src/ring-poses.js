@@ -1,5 +1,6 @@
 import {solveArm,shoulderAt} from './vision/arm.mjs'
 import {boxer} from './boxer.js'
+import {portraitPose} from './boxer-presentation.js'
 const clamp=x=>Math.min(1,Math.max(0,x))
 const curve=x=>clamp(x)**2*(3-2*clamp(x))
 const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k)
@@ -14,8 +15,14 @@ function classic(f,away,phase){
   const age=hit?f.frame-hit.frame+phase:100
   const finish=f.state==='count'&&f.down==='enemy'&&hit?.high&&age<12
   const w=finish?1-curve((age-2)/10):e.action==='recover'&&age<15?1-curve((e.t+phase)/10):travel(e,false)
-  const cover=e.action==='guard',slip=e.action==='dodge'?Math.sin(Math.PI*e.t/e.duration):0
-  const duck=e.side===0?.265*slip:0,roll=e.side*.229*slip
+  const cover=e.action==='guard',dodging=e.action==='dodge'
+  // Leave the punch line early, then settle the weight back onto both feet.
+  // Carry the slip through the last few frames of a late successful dodge.
+  const ageSlip=f.frame-(f.duel.visualSlip?.frame??-100)+phase
+  const carry=ageSlip<12&&!cover&&!w&&!f.ring?1-curve((ageSlip-4)/8):0
+  const sideSlip=carry?f.duel.visualSlip.side:e.side
+  const slip=Math.max(carry,dodging?curve((e.t+phase)/6)*(1-curve((e.t+phase-19)/10)):0)
+  const duck=sideSlip===0?.28*slip:0,roll=sideSlip*.318*slip
   const dip=duck+(!e.high?.067*w:0)
   const hurt=e.action==='stun'?Math.sin(Math.PI*e.t/e.duration):0
   const lean=.078*w-.086*hurt
@@ -23,14 +30,17 @@ function classic(f,away,phase){
   const chest=[roll*.64,1.47-dip,lean-.055]
   const arms=[-1,1].map(side=>{
     const k=side===e.side?w:0
-    const start=[roll*.73+side*(cover?.089:.16),1.566-dip+(cover?.113:0),lean+.18]
+    const tuck=sideSlip&&side!==sideSlip?slip:0
+    const start=[roll*.93+side*(cover?.089:.16-.062*tuck),
+      1.566-dip+(cover?.113:0)-.155*tuck,lean+.18-.095*slip]
     const goal=e.high?away.head:away.chest
     const arc=Math.sin(k*Math.PI)
     const stop=hit
     const upper=e.technique===1024||e.special
-    const aimHeight=e.high?(upper?.096:e.technique===512?.058:e.strong?-.019:.029):.098
+    const over=e.technique===4096,shovel=e.technique===8192
+    const aimHeight=e.high?(upper?.096:over?.009:e.technique===512?.058:e.strong?-.019:.029):.098
     const target=stop?.side===side&&age<14?[stop.point[0],stop.point[1],stop.point[2]-.078]:
-      [goal[0]+side*.049,goal[1]-aimHeight,goal[2]-.191]
+      [goal[0]+side*(shovel?.095:.049),goal[1]-aimHeight,goal[2]-.191]
     // Carry the pad a short way through contact instead of leaving the
     // punching glove behind in midair as the cheek starts to move.
     if(stop?.side===side&&stop.weight&&age<10){
@@ -48,9 +58,13 @@ function classic(f,away,phase){
       fist[0]+=side*.038*clear
       fist[1]-=.027*clear
     }
-    fist[0]+=side*arc*(e.technique===512?.235:.025)
-    fist[1]-=arc*(upper?.22:.018)
-    const elbow=mix([roll*.4+side*.22,1.238-dip,.051],[side*.155,target[1]-.085,.305],k)
+    fist[0]+=side*arc*(e.technique===512?.235:over?.124:shovel?.164:.025)
+    fist[1]+=arc*(upper?-.22:over?.183:shovel?-.162:-.018)
+    const elbow=mix([roll*.62+side*.22,1.238-dip-.074*tuck,.051-.047*slip],[side*.155,target[1]-.085,.305],k)
+    if(over||shovel){
+      elbow[0]+=side*arc*(over?.106:.073)
+      elbow[1]+=arc*(over?.188:-.083)
+    }
     return {fist,elbow,compression:stop?.side===side&&age<8?stop.force*Math.exp(-age*.39):0}
   })
   return {head,chest,hip:[roll*.23,.99-dip*.47,-.127],yaw:e.side*.56*w,arms,face:[-.42*hurt,e.side*.34*hurt,0]}
@@ -118,13 +132,24 @@ export function fighters(scene,rays){
       plane.material.opacity=.84*clamp((.38-h)/.27)
     }
   }
-  function update(w,f,pov,phase=0,reduced=false){
+  function update(w,f,pov,phase=0,reduced=false,showcase=null){
     w.hero.pelvis.visible=w.foe.pelvis.visible=!f
     if(!f){
       home.root.visible=away.root.visible=false
-      if(shadows)for(const s of shadows)s.plane.visible=false
+      if(showcase){
+        if(showcase==='hero')portraitPose(home,true,-1,w.foe,reduced)
+        else{
+          if(w.hero.root.visible)portraitPose(home,true,-1,w.hero,reduced)
+          if(w.foe.root.visible)portraitPose(away,false,w.index,w.foe,reduced)
+        }
+        project(w)
+      }else if(shadows)for(const s of shadows)s.plane.visible=false
       return null
     }
+    // Las escenas desplazan y reorientan el par. El combate vuelve a
+    // coordenadas del cuadrilátero antes de resolver brazos y apoyos.
+    home.root.rotation.y=Math.PI;away.root.rotation.y=0
+    home.root.scale.setScalar(1);away.root.scale.setScalar(1)
     if(f.bag){
       // No AI opponent in the gym. The very same fists that met the
       // cylinder drive Vega's full rig in the ringside camera.

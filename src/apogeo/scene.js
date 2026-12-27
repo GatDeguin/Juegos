@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {makeBay,v,batch,surface} from './hardware.js'
-import {stationReturn,transit,cockpit,starts} from './homeward.js'
+import {stationReturn,transit,cockpit} from './homeward.js'
+import {approachPath} from './approach.js'
 import {cupola} from './cupola.js'
-import {sight} from './voyage.js'
+import {sight,strikeTime} from './voyage.js'
 import {suit} from './gloves.js'
 import {createSky} from './sky.js'
 import {optics} from './optics.js'
@@ -104,6 +105,37 @@ function lighting(scene){
  }
  return {illuminate,sun,hemi}
 }
+// The station is behind the observer in the eclipse shot. Insulation and
+// fasteners cross the tether from that side, tumbling freely past the suit.
+function debris(scene){
+ const foil=new T.InstancedMesh(new T.OctahedronGeometry(1),
+  new T.MeshBasicMaterial({side:T.DoubleSide}),64)
+ const m=new T.Object3D(),color=new T.Color()
+ foil.frustumCulled=false;foil.visible=false
+ const paths=[]
+ for(let i=0;i<foil.count;i++){
+  const rand=n=>.5+.5*Math.sin(i*n+1.75)
+  const size=.005+.021*rand(14.67)**3
+  paths.push({x:-1.41+rand(.56)*.49,y:8.85+.74*rand(7.3),
+   z:44.22+.64*rand(6.73),vx:.62+rand(1.13)*1.74,vy:rand(2.3)-.79,
+   vz:.87+rand(4.16)*1.13,size,spin:rand(18.58)*8,delay:rand(9.8)*.34})
+  foil.setColorAt(i,color.setHex([0xe1e7fc,0xffae5c,0x86919e,0xffefc9][i%4]))
+ }
+ scene.add(foil)
+ return age=>{
+  foil.visible=age>=0&&age<4.9
+  if(!foil.visible)return
+  paths.forEach(({x,y,z,vx,vy,vz,size,spin,delay},i)=>{
+   const t=age-delay
+   m.position.set(x+vx*t,y+vy*t,z+vz*t)
+   m.rotation.set(spin*t+i,t*(spin+3),2*t+i)
+   const r=t<0?0:size
+   m.scale.set(r,r*.51,r*.11)
+   m.updateMatrix();foil.setMatrixAt(i,m.matrix)
+  })
+  foil.instanceMatrix.needsUpdate=true
+ }
+}
 export async function createScene(root,onLost){
  const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance',alpha:false})
  const canvas=renderer.domElement
@@ -121,6 +153,7 @@ export async function createScene(root,onLost){
  environment(renderer,scene)
  await new Promise(resolve=>setTimeout(resolve,0))
  const lights=lighting(scene)
+ const fragments=debris(scene)
  const bays=sites.map((s,i)=>makeBay(scene,i))
  const hands=suit(cam)
  const rays=raytracing(renderer,scene,cam,sky,iss,bays,lights,compact)
@@ -130,20 +163,7 @@ export async function createScene(root,onLost){
  function route(index,side){
   const key=(index+1)*side
   if(approaches.has(key))return approaches.get(key)
-  const s=sites[index],c=bays[index].g.position
-  const a=v(...starts[index]),b=bays[index].g.localToWorld(v(.102*side,.135,1.36))
-  const from=Math.atan2(a.x-c.x,a.z-c.z),to=Math.atan2(b.x-c.x,b.z-c.z)
-  const turn=Math.atan2(Math.sin(to-from),Math.cos(to-from))
-  const path=new T.CatmullRomCurve3(Array.from({length:61},(_,i)=>{
-   const u=i/60,lift=Math.sin(u*Math.PI)
-   const p=a.clone().lerp(b,u)
-   p.y+=lift*(index===0?2:3.5);p.z+=lift*(index===0?2.4:4.8)
-   const az=from+turn*smooth(clamp((u-.08)/.81))
-   const range=Math.hypot(p.x-c.x,p.z-c.z)
-   const radius=mix(range,Math.max(range,Math.hypot(b.x-c.x,b.z-c.z)+(1-u)*7),smooth(u))
-   p.x=c.x+Math.sin(az)*radius;p.z=c.z+Math.cos(az)*radius
-   return p
-  }))
+  const path=approachPath(index,side)
   approaches.set(key,path)
   return path
  }
@@ -169,7 +189,8 @@ export async function createScene(root,onLost){
  window.addEventListener('resize',resize);resize()
  const orbit={yaw:-.48,pitch:.23,radius:103,view:2}
  orbit.shore={yaw:0,pitch:0,radius:91}
- orbit.dome={yaw:0,pitch:0,radius:91}
+ orbit.dome={yaw:0,pitch:0,radius:91,night:false}
+ const domeNight={...environments[6],day:0}
  orbit.portrait={yaw:0,pitch:0,radius:91}
  let coast,lock,pod,atSea=false,inside=false
  const look={yaw:0,pitch:0}
@@ -202,6 +223,9 @@ export async function createScene(root,onLost){
   adapt(dt)
   elapsed+=dt
   const story=q?.segment?q:null
+  const hit=story?.segment==='eclipse'?story.age-strikeTime:-1
+  const recoil=hit>=0&&!calm?Math.exp(-2.15*hit)*Math.sin(10*hit):0
+  fragments(hit)
   const atLock=story?.area==='lock',aboard=story?.area==='capsule'
   if(atLock&&!lock){lock=stationReturn(scene);rays.register(lock.root)}
   const boarding=q?.segment==='cross'
@@ -238,7 +262,8 @@ export async function createScene(root,onLost){
    return coast.update(t,dt,orbit.shore,cam.aspect,story,input,look,calm)
   }
   if(idx!==prevIndex)prevLight.x=1e3
-  const target=environments[idx],jump=prevIndex===-1||portraitView||prevIndex===5||domeView||prevIndex===6
+  const target=domeView&&orbit.dome.night?domeNight:environments[idx]
+  const jump=prevIndex===-1||portraitView||prevIndex===5||idx!==prevIndex&&(domeView||prevIndex===6)
   prevIndex=idx
   for(const k in env)env[k]=mix(env[k],target[k],jump?1:1-Math.exp(-dt*1.64))
   for(const z of bays){
@@ -254,12 +279,12 @@ export async function createScene(root,onLost){
    const d=3.68*(radius/91)**1.72
    const height=2*d/cam.projectionMatrix.elements[5]
    portrait.position.set(0,9+.025*Math.sin(sway*1.6),46)
-   portrait.rotation.set(-.083+.033*Math.sin(sway),-.19+.093*Math.sin(sway*.71),-.164+.058*Math.sin(sway*.84),'YXZ')
+   portrait.rotation.set(-.083+.033*Math.sin(sway)+.16*recoil,-.19+.093*Math.sin(sway*.71)-.23*recoil,-.164+.058*Math.sin(sway*.84)+.12*recoil,'YXZ')
    portrait.updateMatrixWorld(true)
    cam.rotation.set(.043+pitch,Math.PI+yaw,-.18,'YXZ')
    const lift=.085+.093*smooth(clamp((radius-100)/70))
    cam.position.set(-Math.min(.28,height*.16*cam.aspect),-lift*height,d).applyQuaternion(cam.quaternion).add(portrait.position)
-   if(story&&!calm)cam.rotateZ(.021*Math.exp(-Math.abs(story.age-4.65)*3)*Math.sin(t*43))
+   cam.rotateZ(-.052*recoil)
   }else if(story){
    if(atLock){
     if(boarding)pod.pose(cam,q,t,calm)
@@ -302,13 +327,18 @@ export async function createScene(root,onLost){
   sky.update(domeView?domeTime:t,{...env,attitude,sunAxis,totality:+portraitView,nadir:+domeView})
   solarDir.copy(sunAxis).applyAxisAngle(up,attitude)
   lights.illuminate(env,solarDir,portraitView?portrait:domeView?dome.root:null)
+  if(hit>=0){
+   const warning=calm?.52:.48+.52*Math.cos(5.6*hit)
+   lights.sun.color.setRGB(1,.58-.38*warning,.29-.21*warning)
+   lights.sun.intensity+=3*warning
+  }
   if(domeView){
-   lights.hemi.intensity=1.54
-   scene.environmentIntensity=.68
+   lights.hemi.intensity=.67+.87*env.day
+   scene.environmentIntensity=.29+.39*env.day
    lights.sun.target.position.copy(dome.root.position)
    lights.sun.position.copy(v(.48,.48,.93).normalize().applyQuaternion(dome.root.quaternion)).multiplyScalar(86).add(dome.root.position)
    lights.sun.color.setRGB(1,.854,.788)
-   lights.sun.intensity=2.47
+   lights.sun.intensity=.37+2.1*env.day
   }else if(inside){
    lights.hemi.intensity=1.9;scene.environmentIntensity=.86
    lights.sun.intensity=1.3

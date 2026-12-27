@@ -53,6 +53,40 @@ try{
     return [n,worst]
   })
   assert.ok(ring[0]===120&&ring[1]<=1.001,ring.join());console.log('120 tiros dentro del aro')
+  const contact=await page.evaluate(()=>{
+    const g=UR,steps=[],grips=[],pulls=[],original={step:g.A.step,grip:g.A.grip,pull:g.A.pull}
+    g.startMatch({mode:'free',players:[person('A')]});step(1.6);g.seed(42)
+    const fov=g.camObj().fov
+    g.hold=0;g.pull=0;g.lock={x:0,y:0,ax:.05,ay:.072};g.raw.x=g.raw.y=0;step(1)
+    const zoom=fov-g.camObj().fov
+    g.A.step=()=>steps.push(g.walk)
+    g.A.grip=()=>{if(g.st==='retirar')grips.push(g.pt)}
+    g.A.pull=()=>pulls.push(g.pt)
+    let frames=0
+    for(let i=0;i<3;i++){
+      g.fire({})
+      for(let n=0;n<90&&g.g.me.darts===i;n++){
+        g.tick(1/60)
+        if(g.fl){
+          if(g.lastHit===g.gt||g.g.me.darts!==i)throw Error('Sumó durante el vuelo')
+          if(!frames++)g.draw()
+        }
+      }
+      if(g.g.me.darts!==i+1||g.lastHit!==g.gt||g.detail!==g.stuck.at(-1))throw Error('Impacto y marcador desfasados')
+      g.draw()
+      if(!g.post.contact.opacity.value)throw Error('Sin detalle de la punta')
+      step(1)
+    }
+    step(5)
+    Object.assign(g.A,original)
+    return {zoom,frames,steps,grips,pulls}
+  })
+  assert.ok(contact.zoom>=0&&contact.zoom<4.5&&contact.frames>=30)
+  assert.equal(contact.steps.length,4)
+  assert.equal(contact.grips.length,3)
+  assert.equal(contact.pulls.length,3)
+  assert.ok(contact.pulls.every((t,i)=>t-contact.grips[i]>.14))
+  console.log('Encuadre, vuelo, impacto, pasos, agarre y extracción OK')
   await page.evaluate(()=>{window.iv=setInterval(()=>UR.tick(.016),16);UR.startMatch({mode:'free',players:[person('A')]})})
   await page.waitForFunction(()=>UR.st==='tiro'&&UR.hs?.m==='aim')
   await page.mouse.move(320,120);await page.waitForTimeout(500);await page.mouse.down();await page.waitForTimeout(700);await page.mouse.up()

@@ -72,6 +72,8 @@ export const screens={
  <div class="league"><div class="eyebrow" id="turnLabel"></div><h1 id="who"></h1>
  <p id="turnHint"></p><div class="choice">${btn('pov','POV')}${btn('chase','3.ª persona')}</div></div>
  <div class="base">${cta('raceTurn','CORRER')}${back}</div>`,
+ loading:()=>`<img class="art" src="${map}"><div class="wash dark"></div>${brand}
+ <div class="pauseBody"><h1>PRAGA</h1><p role="status" id="preparing">Preparando la ciudad…</p><div class="options">${back}</div></div>`,
  ride:({web})=>`<div class="wash trackshade"></div><div class="cluster"><div class="stage"><b id="zone"></b><span id="sector"></span></div>
  <div class="time"><span id="clock"></span><small id="ms"></small></div><div class="progress"><span id="progress"></span></div><div id="delta" class="split" hidden></div></div>
  <div class="speed"><div id="air" class="air" hidden></div><div class="digits"><span id="speed"></span><small>KM/H</small></div>
@@ -83,7 +85,7 @@ export const screens={
  pause:({web,message})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>PAUSA</h1><p role="status" id="pauseText">${message}</p>
  <div class="options">${cta('resume','SEGUIR')}${btn('restart','Reiniciar')}${back}</div>
  <div class="options">${viewButton}${btn('stable','Cámara')}${btn('sound','Sonido')}${btn('quality','Calidad')}${btn('rays','Ray tracing')}${btn('full','Pantalla completa')}</div>
- <div class="options">${web?btn('recal','Recalibrar')+btn('method','Giro')+manual:btn('activate','Activar webcam')}</div>
+ <div class="options">${btn('cleanView','H · Ocultar datos')}${web?btn('recal','Recalibrar')+btn('method','Giro')+manual:btn('activate','Activar webcam')}</div>
  <p class="tip">${web?'Agachate para acelerar. Echá el torso atrás para frenar. Girá con los puños y saltá para despegar.':'Para pasar el tranvía, acelerá y saltá al ver el aviso. El puente de la izquierda evita el salto.'}</p><div class="options keyList">${keys}</div></div>`,
  error:({message,web})=>`<div class="wash dark"></div>${brand}<div class="pauseBody"><h1>${web?'WEBCAM':'GRÁFICOS'}</h1><p role="alert">${message}</p><div class="options">${web?cta('activate','REINTENTAR')+manual:''}${back}</div></div>`,
  result:({r,old,isRecord})=>`<img class="art" src="${finish}"><div class="wash"></div>${brand}

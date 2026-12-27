@@ -244,10 +244,11 @@ export class Duel{
   receive(f,hit,blocked,counter){
     const p=f.player,r=this.load,side=p.side,high=p.high
     const type=p.special?1024:p.technique
-    const dir=hit?.direction||[type===512?-side*.77:-side*.16,type===1024?.81:high?.08:-.11,type?.63:.98]
+    const dir=hit?.direction||(type===4096?[-side*.35,-.48,.804]:type===8192?[-side*.53,.54,.653]:
+      [type===512?-side*.77:-side*.16,type===1024?.81:high?.08:-.11,type?.63:.98])
     const center=(high?this.pose?.head:this.pose?.chest)||[0,high?1.68:1.47,.83]
     const point=hit?.point||(blocked&&this.pose?plus(this.pose.arms[side<0?0:1].fist,0,0,-.082):
-      plus(center,side*(type===512?.095:.051),high?(type===1024?-.096:-.058):-.119,
+      plus(center,side*(type===512||type===8192?.095:.051),high?(type===1024?-.096:type===4096?-.009:-.058):-.119,
         !high&&this.exchange?-.143:-.09))
     const dx=clamp((point[0]-center[0])/.112,-1,1)
     const square=hit?.normal?clamp(-dot(dir,hit.normal)):.94

@@ -1,0 +1,21 @@
+RIENDAS · CABALGATA EN PRIMERA PERSONA
+
+Three.js r180 y GLTFLoader bajo licencia MIT. Ver three.txt.
+MediaPipe Tasks Vision y Face Landmarker bajo Apache 2.0. Ver Apache-2.0.txt.
+El seguimiento usa el worker de Nácar incluido en la colección.
+Tipografías Archivo y Grenze bajo SIL Open Font License 1.1. Ver archivo.txt y grenze.txt.
+
+Blender 5.3 y los scripts de src/crecida/modelos generaron el caballo,
+la casa de madera y el personaje. La cara adapta los datos de Google
+GNM Head OpenXR 4.0, ajustados a la capucha, con la malla reducida
+y colores por vértice. Ver gnm.txt y Apache-2.0.txt.
+
+Texturas de tierra, relieve, corteza, tablones, piedras y hierba del
+paquete de Liza, Poly Haven CC0. Ver liza.txt. Texturas de terreno y
+rocas de Polvareda, creadas para la colección. Ver polvareda.txt.
+La referencia de la montura y el atlas de vegetación son imágenes de
+ImageGen. Las vistas de biblioteca se capturaron del motor del juego.
+
+Síntesis original de ambiente y efectos. Conversión por lotes en REAPER 7.80,
+conversión de fuentes externas PCM en Wwise 2026.1.5 y mezcla interactiva
+con Web Audio. La partida no requiere instalar esos programas.

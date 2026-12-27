@@ -29,8 +29,31 @@ export class Persona{
     this.Cw=V(m.Cw);this.w=this.H.ix[(this.mano<0?'Left':'Right')+'Hand'];this.pelo=[];const g=this.malla.geometry,ax=ver(buf,m.aux),id2=ver(buf,m.idx),I=[];for(let i=0;i<id2.length;i+=3)if(ax[id2[i]*4]===5)I.push(id2[i],id2[i+1],id2[i+2]);const pg=g.clone();pg.setIndex(I);const N=11;for(let k=0;k<N;k++){const mt=mPelo();mt.uniforms.uCapa.value=k/(N-1);mt.uniforms.uLargo.value=ropa.largo||.03;mt.uniforms.uPelo.value.set(...(ropa.uPelo||[.02,.011,.006]));const s=new T.SkinnedMesh(pg,mt);s.frustumCulled=false;s.bind(this.malla.skeleton,new T.Matrix4);s.bindMode='detached';this.pelo.push(s);this.grupo.add(s)}
     this.mats=[this.mat,...this.pelo.map(p=>p.material)];this.qa=new T.Quaternion;this.previo=null}
   muestra(c,t,out){const C=this.clips[c],f=Math.max(0,Math.min(C.n-1.001,t*24)),i=f|0,u=f-i,nb=this.H.r.length;for(let b=0;b<nb;b++){const o=(i*nb+b)*4,p=o+nb*4;const r=out.r[b];r.set(C.q[o],C.q[o+1],C.q[o+2],C.q[o+3]);this.qa.set(C.q[p],C.q[p+1],C.q[p+2],C.q[p+3]);r.x+=(this.qa.x-r.x)*u;r.y+=(this.qa.y-r.y)*u;r.z+=(this.qa.z-r.z)*u;r.w+=(this.qa.w-r.w)*u;r.normalize()}out.raiz.set(0,1,2).fromArray(C.r,i*3);v3.fromArray(C.r,(i+1)*3);out.raiz.lerp(v3,u)}
-  poner(clip,t,mezcla){const H=this.H,C=this.clips[clip],D=C.n/24;if(clip==='espera'||clip==='cruzado')t%=(D-.05);this.muestra(clip,t,H);
+  poner(clip,t,mezcla){const H=this.H,C=this.clips[clip],D=C.n/24,reloj=t;if(clip==='espera'||clip==='cruzado')t%=(D-.05);this.muestra(clip,t,H);
     if(mezcla&&mezcla.w>0){const A={r:H.r.map(q=>q.clone()),raiz:H.raiz.clone()};this.muestra(mezcla.clip,mezcla.t,H);for(let i=0;i<H.r.length;i++)H.r[i].slerp(A.r[i],1-mezcla.w);const z=H.raiz.clone();H.raiz.lerp(A.raiz,1-mezcla.w)}
+    if(this.id==='zurda')this.gesto(clip,reloj,mezcla?.preparar)
     H.resolver();H.aplicar(this.malla)}
+  gesto(clip,t,fase){
+    // El pulso sigue al torso y a la mano que sostiene la bola. La espera
+    // termina en la pose exacta del primer fotograma del lanzamiento.
+    const H=this.H,u=this.mat.uniforms.uRostro.value
+    const espera=clip==='espera',previa=fase!==undefined
+    const k=previa?1-T.MathUtils.smoothstep(fase,.52,1):espera?1:0
+    const s=previa?fase:((t%4.62)+4.62)%4.62
+    const respiracion=Math.sin(s*(previa?4.85:2.72))
+    const mirada=Math.sin(2.72*s+.2)
+    const parpadeo=1-T.MathUtils.smoothstep(Math.abs(s-(previa?.26:1.54)),.008,.085)
+    u.set((espera?.0028:.0013)*k*mirada,-.001*k,k*parpadeo,espera?.52+.32*mirada:0)
+    if(!k)return
+    const girar=(nombre,x,y,z)=>{
+      const r=this.qa.setFromEuler(new T.Euler(x*k,y*k,z*k))
+      H.r[H.ix[nombre]].multiply(r)
+    }
+    girar('Spine',.019*respiracion,.026*mirada,espera?-.105:.032*respiracion)
+    girar('Spine2',.025*respiracion,0,.028*mirada)
+    girar('Head',-.034+.035*respiracion,.045*mirada,espera?-.43+.115*mirada:.095*mirada)
+    girar('LeftShoulder',.027*respiracion,0,.024*mirada)
+    girar('RightShoulder',.015*respiracion,0,-.02*mirada)
+  }
   bola(pos,quat){pos.copy(this.Cw).applyQuaternion(this.H.g[this.w]).add(this.H.p[this.w]).applyMatrix4(this.grupo.matrix);quat.copy(this.grupo.quaternion).multiply(this.H.g[this.w])}
   pies(){return ['LeftFoot','RightFoot'].map(b=>this.H.p[this.H.ix[b]].clone().applyMatrix4(this.grupo.matrix))}}

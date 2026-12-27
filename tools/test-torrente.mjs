@@ -27,7 +27,7 @@ assert.equal(rower.read(t+1800).turn,0)
 assert.equal(measure([],1),null)
 function run(auto){
  const f=fresh(),events={}
- while(!f.done&&f.t<280){
+ while(!f.done&&f.t<625){
   const next=gates[f.next]||{s:length,u:0},last=gates[f.next-1]||{s:0,u:0}
   const u=mix(last.u,next.u,clamp((f.s-last.s+f.speed*.17)/(next.s-last.s)))
   advance(f,{turn:auto?(.6*(u-f.u)-.04*f.vel):0,paddle:auto},step,k=>{events[k]=(events[k]||0)+1})

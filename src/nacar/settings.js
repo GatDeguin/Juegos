@@ -14,11 +14,13 @@ export function readSettings(){
   try{
     const saved=JSON.parse(localStorage.getItem(store))||{}
     for(const key of ['music','sea','fx'])if(Number.isFinite(saved[key]))settings[key]=clamp(saved[key],0,1)
+    if(!(settings.sea>0||settings.fx>0)){settings.sea=defaults.sea;settings.fx=defaults.fx}
     settings.players=clamp(Math.round(Number(saved.players)||1),1,4)
     settings.sensitivity=clamp(Math.round(Number(saved.sensitivity)||100),60,150)
     settings.route=valid(modes,saved.route,'classic')
     settings.quality=valid(qualities,localStorage.getItem('nacar.quality')||saved.quality,settings.quality)
     settings.accent=valid(equipment,saved.accent,'gold')
+    settings.immersive=saved.immersive===true
     if(typeof saved.stable==='boolean')settings.stable=saved.stable
     if(Array.isArray(saved.names))settings.names=names.map((d,i)=>String(saved.names[i]||d).slice(0,15))
   }catch{}
@@ -54,6 +56,7 @@ export function settingsView({prefs,sound,panel,apply,close,isMuted,enable,inDiv
     '<div class="setting" id="look" hidden>'+select('quality','Calidad',qualities)+
       select('accent','Guantes',equipment)+
       '<label>Cámara estable<input id="stable" type="checkbox"></label>'+
+      '<label>Vista inmersiva<input id="immersive" type="checkbox"></label>'+
       '<small id="profile"></small></div>',
     [['Listo',done]],done)
   const tabs=[...document.querySelectorAll('[data-tab]')]
@@ -127,8 +130,10 @@ export function settingsView({prefs,sound,panel,apply,close,isMuted,enable,inDiv
       labels();save(prefs)
     }
   }
-  get('stable').checked=prefs.stable
-  get('stable').onchange=()=>{prefs.stable=get('stable').checked;save(prefs)}
+  for(const key of ['stable','immersive']){
+    get(key).checked=!!prefs[key]
+    get(key).onchange=()=>{prefs[key]=get(key).checked;save(prefs);apply()}
+  }
   tabs[0].focus({preventScroll:true})
   return silence
 }

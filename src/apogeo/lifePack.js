@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {metal,lit,box,rod,ring,disk,group,add,surface,silver,dark,steel,black,orange} from './hardware.js'
 import {finishSurface} from './finishes.js'
+import {initialAir,airPercent} from './game.js'
 
 // Folded Beta-cloth insulation. Use suit coordinates in metres. The
 // creases should keep their size across rounded shells and stitched seams.
@@ -63,11 +64,11 @@ const label=surface(1024,512,(c,w,h)=>{
  c.strokeStyle='#94afb1';c.lineWidth=3;c.strokeRect(14,16,996,236)
  c.fillStyle='#8fded4';c.font='bold 42px Consolas,monospace'
  c.fillText('PLSS    PRIMARY',44,78)
- c.font='bold 88px Consolas,monospace';c.fillText('O₂   96%',44,187)
+ c.font='bold 83px Consolas,monospace';c.fillText('O₂  '+airPercent(initialAir)+'%',44,187)
  c.fillStyle='#dce7e5';c.font='bold 29px Consolas,monospace'
  c.fillText('PACK',519,76);c.fillText('VENT',519,144);c.fillText('PUMP',519,212)
  for(let i=0;i<21;i++)for(let k=0;k<3;k++){
-  c.fillStyle=i<18-k?'#53d5b6':'#254441'
+  c.fillStyle=i<(k?18-k:21*initialAir)?'#53d5b6':'#254441'
   c.fillRect(618+i*17,51+k*68,14,24)
  }
  for(let i=0;i<5;i++){

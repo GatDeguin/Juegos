@@ -60,7 +60,7 @@ export class BodyExchange{
     // Only one fresh high punch, cancelled by defence, special or low.
     const cancel=16|32|64|128|256
     if(p.action!=='recover'||keys&cancel||edge&12||!this.open(f))this.queued=0
-    else if(!p.high&&edge&3&&!this.queued)this.queued=(edge&3)|(keys&3584)
+    else if(!p.high&&edge&3&&!this.queued)this.queued=(edge&3)|(keys&(3584|4096))
     if(!this.queued||p.t+1<p.duration)return 0
     const mask=this.queued
     this.queued=0

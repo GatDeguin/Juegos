@@ -12,8 +12,11 @@ export function shape(t,z=0){
   // The pocket peels away down the line. Each set has its own length and pitch.
   const swell=Math.sin(.41*t+.53*z)
   const curl=tube(t+z*.044)*smooth(-4.32-.82*swell,-.50,z)
-  const rise=1+.10*swell+.055*Math.sin(.98*z-1.8*t)
-  const throwWidth=2.15+.092*Math.sin(t*.73+z*.52)
+  // Uneven sets steepen and recede along the peeling crest. The analytical
+  // face below the lip remains the same surface the fingers test against.
+  const set=curl*Math.sin(.95*t+.81*z+.61*Math.sin(1.34*t))
+  const rise=1+.10*swell+.055*Math.sin(.98*z-1.8*t)+.072*set
+  const throwWidth=2.15+.092*Math.sin(t*.73+z*.52)-.113*set
   const kick=ramp(t-z*.11)
   const radius=.60+.087*Math.sin(t*1.46+z*.36)
   return {curl,radius,kick,rise,throwWidth,h:floor(toe),base:1.23+.075*Math.sin(t*2+z*.58)}

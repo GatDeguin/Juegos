@@ -1,18 +1,26 @@
-# Juegos · Arcade en casa
+# FICHINES
 
-[Elegí un juego](https://gatdeguin.github.io/Juegos/) en Chrome o Edge con aceleración gráfica. Podés empezar sin cámara. Si preferís jugar de pie frente al televisor, activá **Webcam** desde el menú de cada juego, aceptá el permiso y seguí la calibración. Usá la pantalla completa o duplicá la pantalla en el televisor.
+**Convertí tu casa en un salón de arcade con solo la webcam.**
 
-Para instalar el acceso directo en iPhone, abrí [Arcade](https://gatdeguin.github.io/Juegos/) en Safari y elegí **Compartir** y **Agregar a inicio**. El ícono utiliza la letra A de la biblioteca. Si tenías un acceso anterior, podés volver a agregarlo para que tome el nuevo dibujo.
+[**Abrir FICHINES en privado con GitHub Codespaces**](https://codespaces.new/GatDeguin/Juegos?quickstart=1)
+
+Iniciá sesión con tu cuenta de GitHub. Elegí crear o reanudar el entorno. Cuando arranque, abrí **Puertos → Fichines (8080) → Abrir en el navegador** si la biblioteca no aparece sola. Mantené la visibilidad **Privada**. Podés guardar la dirección de la biblioteca en Favoritos y volver a usarla mientras ese entorno esté activo.
+
+Para jugar a distancia no hace falta dejar encendida tu PC. [Codespaces consume tiempo de cómputo y almacenamiento](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces). Cuando termines, detené el entorno desde [tus Codespaces](https://github.com/codespaces). Si volvés a un entorno anterior, actualizalo con `git pull --ff-only` y recargá la biblioteca.
+
+También podés abrir la edición web en tu PC con Node.js 22 o posterior. Desde la carpeta del juego ejecutá `node tools/fichines-privado.mjs` y entrá en [FICHINES local](http://127.0.0.1:8080/). No necesitás compilar ni instalar dependencias para usar la edición incluida.
+
+Usá Chrome o Edge con aceleración gráfica. Para jugar con el cuerpo, activá **Webcam** desde el menú del juego, aceptá el permiso y seguí la calibración. Podés usar la pantalla completa o duplicar la pantalla en el televisor. En **Riendas** necesitás webcam. En los demás juegos también podés empezar sin cámara.
 
 ## Tu primer minuto
 
-Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y las dos formas de control. Recorré las 22 guías con las flechas, cerrá con Escape o entrá con **Jugar**.
+Elegí la portada y apretá **?** o el botón **Y** del mando para abrir **Cómo jugar**. Vas a ver una captura de la partida, un desafío y los controles disponibles. Recorré las guías con las flechas, cerrá con Escape o entrá con **Jugar**.
 
-Para jugar sin conexión, [descargá los 22 juegos en un ZIP de 462 MB](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Arcade-22-Nacar.zip), extraé la carpeta completa y abrí **Jugar.html**. También podés [compilar la colección](#compilar-y-verificar).
+Para jugar sin conexión, [descargá la edición anterior de 22 juegos en un ZIP de 462 MB](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Arcade-22-Nacar.zip), extraé la carpeta completa y abrí **Jugar.html**. También podés [compilar la colección](#compilar-y-verificar).
 
-## Novedades de los 22 juegos
+## Novedades de la biblioteca
 
-Las últimas ocho portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo**, **20 Peralte**, **21 Torrente** y **22 Nácar**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
+Las últimas nueve portadas son **15 La Última Ronda**, **16 Pique**, **17 Tercer Toque**, **18 Polvareda**, **19 Apogeo**, **20 Peralte**, **21 Torrente**, **22 Nácar** y **23 Riendas**. Para elegir una con el teclado, escribí los dos dígitos seguidos y apretá Enter.
 
 En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individual. En RASANTE, **Paso** indica la separación mínima y **Suelo** muestra la distancia vertical al terreno. En BRAVA, apretá M en el aire y cambiá de cámara con C para ver el agarre del canto.
 
@@ -20,56 +28,43 @@ En Tenis POV, la ayuda de saque acompaña a la pelota en pantalla ancha individu
 
 ## Elegí el estilo de la biblioteca
 
-Tocá la paleta de arriba a la izquierda. **Neón** muestra todas las portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo, el sonido y las animaciones. El sonido empieza apagado.
+Tocá la paleta de arriba a la izquierda. **Neón** muestra todas las portadas sobre una pista iluminada. **Cómic** usa viñetas de tinta y color. **Órbita** amplía el juego seleccionado y te deja recorrer las portadas con los botones o deslizando el dedo sobre la imagen grande. El navegador recuerda el estilo y las animaciones. El sonido arranca activado al interactuar. Si silenciás el menú, se mantiene en silencio en esa pestaña.
 
 Hacé clic o tocá una portada para jugar. Con teclado, elegí con las flechas o las teclas numéricas y arrancá con Enter. **Al azar** o la tecla R sortean un juego y te dejan decidir si abrirlo. Con un mando estándar, usá la cruceta o la palanca izquierda, A para abrir y X para sortear. Los controles dentro de cada juego son los de la tabla.
 
 | Juego | Qué podés jugar | Controles |
 | --- | --- | --- |
-| [Pulso Boxing](https://gatdeguin.github.io/Juegos/Pulso.html) | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. En Boxeo 3D, tirá golpes cortos al cuerpo o al rostro, cubrite las mejillas y esquivá con la cabeza. |
-| [Vector Zero](https://gatdeguin.github.io/Juegos/VectorZero-Webcam.html) | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
-| [Vuelo Salvaje](https://gatdeguin.github.io/Juegos/Vuelo-Salvaje-Webcam.html) | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
-| [Tenis POV](https://gatdeguin.github.io/Juegos/Tenis.html) | Cuatro sedes y vestuario 3D. Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
-| [Tiro Libre](https://gatdeguin.github.io/Juegos/tiro-libre.html) | Fútbol para 1 a 6 personas por turnos. Tiros libres, penales, córners, centros y pases en tres estadios. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
-| [Golf Serrano](https://gatdeguin.github.io/Juegos/Golf.html) | Golf para 1 a 4 personas por turnos, en cuatro canchas de tres hoyos. Cada jugador viste a su avatar. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
-| [Feria Nocturna](https://gatdeguin.github.io/Juegos/Feria_Nocturna.html) | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
-| [Esgrima](https://gatdeguin.github.io/Juegos/esgrima.html) | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
-| [Desnivel](https://gatdeguin.github.io/Juegos/Desnivel.html) | Downhill contrarreloj por Praga en primera o tercera persona. | Girá con los puños, agachate para acelerar, echá el torso atrás para frenar y saltá para despegar. También podés usar las flechas y Espacio. |
-| [BRAVA](https://gatdeguin.github.io/Juegos/Brava.html) | Surf en Punta Aguja. Una ola de 45 segundos con tres tubos, aéreos y repetición. Hasta cuatro surfistas por turnos. | Inclinate, agachate y extendé la mano elegida. Con teclado usá ← →, Espacio y M. C alterna POV y tercera persona. Esc pausa. |
-| [FILO](https://gatdeguin.github.io/Juegos/FILO.html) | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
-| [RASANTE](https://gatdeguin.github.io/Juegos/Rasante.html) | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
-| [Liza](https://gatdeguin.github.io/Juegos/Liza.html) | Duelo medieval en primera persona contra siete rivales. Elegí Torneo, Maestro, Hasta caer o Por turnos. | Mové la espada con el mouse. Clic para estocar, clic derecho para media espada y W A S D para moverte. También podés usar la mano, un objeto de color o un mando. |
+| **Pulso Boxing** | Vega e Inés intentan salvar el gimnasio del barrio. Hay 18 rivales en tres circuitos. | J y K para golpes altos, N y M para bajos, flechas para esquivar o cubrirte, espacio para el especial. En Boxeo 3D, tirá golpes cortos al cuerpo o al rostro, cubrite las mejillas y esquivá con la cabeza. |
+| **Vector Zero** | Mara y Riel deben liberar un tren de evacuación a lo largo de diez misiones y treinta sectores. | Mové la mira, hacé clic o juntá índice y pulgar. Espacio o puño para cubrirte y recargar. Protegé a los robots con cruz. |
+| **Vuelo Salvaje** | Alma, Tomi y Chispa reconstruyen una ruta migratoria en 40 rondas y diez paisajes. | Marcá las aves con el mouse, tocá la pantalla o seguí el vuelo con la palma. Podés activar la pinza en el menú de cámara. |
+| **Tenis POV** | Cuatro sedes y vestuario 3D. Individual contra la CPU, dobles cooperativos, versus a pantalla dividida o práctica con 20 pelotas. | J1 usa el mouse y la rueda, J2 las flechas. Para sacar, pulsá dos veces el control de saque de tu jugador (clic o espacio para J1, Enter para J2). Con cámara, mové la muñeca como una raqueta. |
+| **Tiro Libre** | Fútbol para 1 a 6 personas por turnos. Tiros libres, penales, córners, centros y pases en tres estadios. | Apuntá con las flechas y mantené Espacio para cargar el tiro. Con cámara, apuntá con la mano y pateá al aire. |
+| **Golf Serrano** | Golf para 1 a 4 personas por turnos, en cuatro canchas de tres hoyos. Cada jugador viste a su avatar. | Apuntá con ← y →, elegí el palo con ↑ y ↓ y mantené Espacio para cargar potencia. Soltá para golpear. También podés jugar con la pantalla táctil o hacer el swing frente a la webcam. |
+| **Feria Nocturna** | Ocho casetas con récords individuales. | Elegí una caseta y apuntá con el mouse, la pantalla táctil o la palma de la mano. |
+| **Esgrima** | Florete en primera persona contra la CPU. Tres dificultades y combates a 5, 10 o 15 tocados. | Mové el mouse para dirigir la hoja. Mantené el clic para extender el brazo y pulsá Espacio para la estocada. También podés usar la webcam. |
+| **Desnivel** | Downhill contrarreloj por Praga en primera o tercera persona. | Girá con los puños, agachate para acelerar, echá el torso atrás para frenar y saltá para despegar. También podés usar las flechas y Espacio. |
+| **BRAVA** | Surf en Punta Aguja. Una ola de 45 segundos con tres tubos, aéreos y repetición. Hasta cuatro surfistas por turnos. | Inclinate, agachate y extendé la mano elegida. Con teclado usá ← →, Espacio y M. C alterna POV y tercera persona. Esc pausa. |
+| **FILO** | Snowboard en la Patagonia. Seis recorridos, cámaras POV y tercera persona y repetición con modo foto. | Con webcam, inclinate para girar y levantá las manos para frenar. Con teclado usá las flechas, Espacio para el salto y V para cambiar de vista. |
+| **RASANTE** | Wingsuit por la Patagonia. Practicá 15 segundos en el Ojo de Hielo o bajá los 4 km hasta el lago. | Bajá un hombro para girar y recogé ambos codos para picar. Con teclado usá Espacio, ← → y ↑. C alterna casco y tercera persona. |
+| **Liza** | Duelo medieval en primera persona contra siete rivales. Elegí Torneo, Maestro, Hasta caer o Por turnos. | Mové la espada con el mouse. Clic para estocar, clic derecho para media espada y W A S D para moverte. También podés usar la mano, un objeto de color o un mando. |
 | [Chuza](docs/Chuza.html) | Bowling para 1 a 6 jugadores. Jugá la historia, practicá remates o competí por turnos. | Movete con ← → y elegí el efecto con ↑ ↓. Mantené Espacio y soltá para tirar. Con webcam, balanceá el brazo con la mano vacía. |
 | [La Última Ronda](docs/Ultima-Ronda.html) | Dardos en un bar. Desafiá a cuatro rivales o jugá por turnos con hasta cuatro personas. | Apuntá con el mouse y soltá el clic cuando se cierre el aro. Con webcam, juntá el pulgar y el índice y abrilos al lanzar. |
 | [Pique](docs/Pique.html) | Básquet en primera persona en tres canchas. Practicá triples y jugá uno contra uno. | Movete con W A S D, cambiá de mano con E y soltá Espacio en lo alto del salto. Con webcam, extendé los brazos para tirar. |
 | [Tercer Toque](docs/Tercer-Toque.html) | Vóley en cuatro sedes. Entrená la recepción, el armado y el remate antes de empezar la gira. | Apuntá y hacé clic cuando llegue la pelota. Con webcam, juntá los brazos para recibir, levantá las manos para armar y bajá el brazo para rematar. |
 | [Polvareda](docs/Polvareda.html) | Motocross en tres circuitos. Corré contra el pelotón, practicá saltos o competí por turnos. | Acelerá, frená y doblá con las flechas. Mantené Espacio y soltalo al final de la rampa. Con webcam, incliná el torso para acelerar o frenar y girá los puños para doblar. |
-| [Apogeo](https://gatdeguin.github.io/Juegos/Apogeo.html) | Del eclipse al rescate en el mar. Cuatro reparaciones, viaje de regreso y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
-| [Peralte](https://gatdeguin.github.io/Juegos/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
-| [Torrente](https://gatdeguin.github.io/Juegos/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
-| [Nácar](https://gatdeguin.github.io/Juegos/Nacar.html) | Buceo en primera persona. Juntá nueve perlas y abrí el cofre del fondo, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
-
-## Nácar
-
-[Abrí la portada 22 en la biblioteca](https://gatdeguin.github.io/Juegos/#nacar) · [Jugá en el navegador](https://gatdeguin.github.io/Juegos/Nacar.html) · [Descargá solo Nácar](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
-
-Cuando juntás la novena perla, el reloj y el oxígeno se detienen. Para soltar el candado oxidado, arrastrá tres veces hacia abajo. Después deslizá hacia arriba para levantar la tapa. Con webcam, bajá la cabeza y volvé al centro entre tirones. Levantala para abrir. También podés hacer un clic, tocar la pantalla o pulsar **Espacio** o **A** en cada paso.
-
-Con auriculares, abrí **Ajustes → Sonido** y probá la mezcla. La respiración sigue el esfuerzo, los arcos devuelven un eco corto y los avisos cambian de lado cuando pasás junto a las medusas. En **Partida** elegí una de tres rutas o jugá por turnos. La webcam se calibra para cada persona y se procesa en el dispositivo. También podés jugar con el mouse, el teclado o la pantalla táctil.
-
-**Esc** o **P** abre la pausa, **C** recalibra la webcam y **F** guarda una foto sin indicadores. **R** inicia o termina una grabación en navegadores compatibles. Solo se guardan el arrecife y el sonido del juego. Para compilar ejecutá `node tools/nacar.mjs` desde la raíz del proyecto.
-
-![Inmersión en Nácar](docs/jugando-na.jpg)
+| [Apogeo](docs/Apogeo.html) | Del eclipse al rescate en el mar. Cuatro reparaciones, viaje de regreso y duelo por turnos. | Apuntá al aro y mantené el clic o juntá índice y pulgar. Soltá al acoplarte. |
+| [Peralte](docs/Peralte.html) | Descenso en longboard en primera persona por Punta Dorada. | Inclinate para girar, agachate para acelerar y levantá una mano para frenar. También podés jugar con las flechas o la pantalla táctil. |
+| [Torrente](docs/Torrente.html) | Rafting en primera persona por un río de montaña de 2,4 km con rápidos, grutas, lagos y cuatro saltos. | Bajá un hombro para girar y subí y bajá una mano para remar. También podés usar ← → y Espacio o tocar la pantalla. |
+| [Nácar](docs/Nacar.html) | Buceo en primera persona. Juntá nueve perlas y abrí el cofre del fondo, solo o por turnos con hasta cuatro personas. | Mové la cabeza, el mouse o el dedo. También podés usar las flechas. Acercate a la cámara o mantené Espacio para acelerar. |
+| [Riendas](docs/Riendas.html) | Cabalgá por Misiones y regresá con un vecino antes de la crecida o cruzá el desierto para entregar medicinas. [Guía y pruebas](src/crecida/README.md). | Requiere webcam. Inclinate a los lados, acercate para galopar o alejate para ir al paso. Bajá la cabeza al pasar bajo ramas y al llegar a la casa. |
 
 ## Torrente
 
-Abrí `Torrente-Offline.html` en Chrome o Edge con aceleración gráfica, o elegí la portada **21** en `Jugar.html`. En **Jugar con webcam**, aceptá el permiso de video y mostrá ambos hombros durante un segundo. Podés jugar sentado. Bajá el hombro del lado al que querés ir. Para remar, levantá una mano hasta el hombro y bajala rápido. Para frenar, sostené ambas manos a la altura de los hombros. La cámara se procesa en el dispositivo. Si perdés el encuadre, la partida se pausa sola.
+Abrí `Torrente-Offline.html` en Chrome o Edge con aceleración gráfica, o elegí la portada **21** en `Jugar.html`. En **Jugar con webcam**, aceptá el permiso de video y mostrá ambos hombros durante un segundo. Podés jugar sentado. Bajá el hombro del lado al que querés ir. Para remar, levantá una mano hasta el hombro y bajala rápido. La cámara se procesa en el dispositivo. Si perdés el encuadre, la partida se pausa sola.
 
 La corriente te lleva hasta el Lago Austral. Las rocas y las orillas te frenan. Pasá entre las boyas amarillas para ganar velocidad. Cada puerta perdida suma dos segundos al tiempo final. El navegador guarda tu mejor marca.
 
-Con teclado, usá **← →** o **A y D** para girar y mantené **Espacio** para remar. Usá **Q** o **E** para elegir el lado y **S** para frenar. En pantalla táctil, mantené pulsado un lado para girar y tocá el centro para remar y usá dos dedos para frenar. Con **Esc** pausás, recalibrás o cambiás el control. **F** alterna la pantalla completa y **M** el sonido. En **Ajustes** podés reducir el balanceo o activar gráficos ligeros.
-
-Elegí Contrarreloj, Práctica en 12 tramos o Copa local para 2 a 4 personas. Desde Pausa podés guardar una foto y exportar hasta los últimos ocho segundos con el sonido estéreo del juego, sin cámara ni micrófono. Probá la Gruta Azul para escuchar los rebotes en las paredes y la Gran Cascada para sentir cómo cambia el viento en el aire.
+Con teclado, usá **← →** o **A y D** para girar y mantené **Espacio** para remar. En pantalla táctil, mantené pulsado un lado para girar y tocá el centro para remar. Con **Esc** pausás, recalibrás o cambiás el control. **F** alterna la pantalla completa y **M** el sonido. En **Ajustes** podés reducir el balanceo o activar gráficos ligeros.
 
 Compilá las dos ediciones con `node tools/torrente.mjs`. Ambos HTML incluyen el detector y se pueden abrir sin conexión. Si usás un servidor, la cámara necesita HTTPS o localhost. Usá `node tools/test-torrente.mjs` para probar ambas ediciones con una cámara simulada y `node tools/torrente-run.mjs` para una bajada completa en Chrome.
 
@@ -85,19 +80,15 @@ Con teclado, usá **← →** para girar, **↑** para acelerar y **↓** para f
 
 Para generar las dos versiones autónomas, ejecutá `node tools/peralte.mjs`. Usá `node tools/test-peralte.mjs` para probar la edición local y agregá `--web` para la de `docs/`. Peralte usa [Three.js](docs/licencias/three.txt), [MediaPipe Tasks Vision y Pose Landmarker](docs/licencias/Apache-2.0.txt), [Archivo](docs/licencias/archivo.txt) y [Barlow Condensed](docs/licencias/barlow-condensed.txt). La portada y el panorama se crearon con ImageGen. Los efectos se sintetizan con Web Audio. La detección se ejecuta en el equipo, sin grabar ni transmitir video.
 
-En **Modos y ajustes** podés jugar un duelo de dos personas, practicar la llegada o ajustar el volumen. La repetición de los últimos siete segundos permite guardar un WebM con el audio del juego si el navegador lo admite. La webcam no usa el micrófono.
+## Nácar
 
-## Apogeo
+Elegí **22 · Nácar** en la biblioteca · [Descargá solo Nácar](https://github.com/GatDeguin/Juegos/releases/download/nacar-cofre/Nacar.html) · [Guía técnica](src/nacar/EFECTOS.md) · [Créditos](docs/licencias/nacar.txt)
 
-[Jugá en órbita](https://gatdeguin.github.io/Juegos/Apogeo.html) · [Descargá el juego completo](https://raw.githubusercontent.com/GatDeguin/Juegos/main/docs/Apogeo.html) · [Manual y créditos](src/apogeo/README.md)
+Cuando juntás la novena perla, el reloj y el oxígeno se detienen. Para soltar el candado oxidado, arrastrá tres veces hacia abajo. Después deslizá hacia arriba para levantar la tapa. Con webcam, bajá la cabeza y volvé al centro entre tirones. Levantala para abrir. También podés hacer un clic, tocar la pantalla o pulsar **Espacio** o **A** en cada paso.
 
-En **Historia completa** recibís un aviso de impacto durante el eclipse. Repará la estación, entrá por la esclusa y contemplá la Tierra desde la Cúpula antes de abordar la cápsula. Con **V** podés detenerte allí o continuar. También podés entrar desde **Paseo orbital** con **7**. Durante el descenso podés alternar la cámara exterior y la cabina con **V**. Desplazá la pinza a los lados para compensar el balanceo. Después del amerizaje, podés quedarte en la balsa hasta que quieras subir a la lancha. El progreso se guarda en el navegador.
+Con **Jugar con webcam**, permití el acceso al video y mantené la cara centrada hasta que se llene la barra. La cámara se procesa localmente. Mové la cabeza hacia los lados, arriba o abajo para dirigir al buzo. Si perdés el encuadre, la partida se pausa sola. Con **C** podés recalibrar.
 
-En **Plan de vuelo** podés practicar la soldadura de P3 al amanecer o competir de a dos por turnos. Con auriculares se distingue de qué lado se encastra cada conector.
-
-En **Paseo orbital**, apretá **6** para ver el eclipse. Acercate con la rueda y buscá la ISS reflejada en el casco. Alterná el trazado de rayos con **T** o el botón **RT**. En **Plan de vuelo** podés guardar la preferencia gráfica.
-
-![Soldadura en Apogeo](docs/jugando-apogeo.jpg)
+El buzo avanza solo. Mantené la perla en la mira hasta alcanzarla. Las medusas rosas te quitan ocho segundos de aire y las burbujas con un **+** te devuelven hasta siete. Para pausar o cambiar el control, usá **Esc** o el botón de pausa. El navegador guarda el mejor tiempo.
 
 ## Liza
 
@@ -132,13 +123,7 @@ Requiere WebGL 2. Generá las versiones web y autónoma con `node tools/brava.mj
 
 En **Vuelo completo** arrancás de pie en la cornisa de La Aguja. Con **Espacio** o un toque, el piloto se agacha, toma impulso y abre el traje en la caída. Con webcam, quedate en el centro tras calibrar, con los pies en el piso. El reloj y el fantasma arrancan al entrar en el recorrido. Para ver el salto desde afuera, llevá la repetición hasta el extremo izquierdo y elegí **Órbita**.
 
-[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-canon/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
-
-En **Las Lengas**, mirá cómo la pared izquierda se eleva sobre el bosque mientras la derecha se abre hacia el valle. Cada ladera usa un perfil de elevación independiente del valle del río Fitz Roy, adaptado a la escala del cañón. [Compará las paredes antes y después en cuatro escenas](https://github.com/GatDeguin/Juegos/releases/download/rasante-canon/Comparar-Canon.html).
-
-Durante el descenso, mirá las laderas entre el lago y las agujas del Fitz Roy. El relieve usa elevaciones del U.S. Geological Survey distribuidas por [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). La escala y la orilla están adaptadas al recorrido ficticio. [Compará el relieve en tres momentos del vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-fitz-roy/Comparar-Fitz-Roy.html).
-
-Pulsá **T** o elegí **Ray tracing** en la pausa para ver cómo cambian las sombras del hielo y los reflejos de los témpanos en el lago. El trazado de rayos híbrido se activa en **Auto** y **Alta** en equipos compatibles con WebGL 2. En **Auto** puede desactivarse si baja la fluidez. [Descargá el comparador de siete escenas con y sin rayos](https://github.com/GatDeguin/Juegos/releases/download/rasante-raytracing/Comparar-RayTracing.html) y abrilo en el navegador.
+[Descargá RASANTE sin conexión](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante-Offline.html) · [Mirá y escuchá 12 segundos de vuelo](https://github.com/GatDeguin/Juegos/releases/download/rasante-audio/Rasante.mp4) · [Compará 11 escenas en primera persona](https://github.com/GatDeguin/Juegos/releases/download/rasante-guantes-pov/Rasante-POV.zip)
 
 Pulsá **C** para ver desde el casco cómo se flexionan los dedos durante los giros y cómo cambia la luz sobre los guantes al entrar al arco. [Modelo y pruebas de la cámara de casco](informes/rasante/Guantes-POV/Revision.md) · [Historial de la edición RSI 13](informes/rasante/RSI13/Memoria.md)
 
@@ -168,11 +153,11 @@ Probá **Escuela** para aprender a enlazar puertas. Después elegí **La cornisa
 
 ## Desnivel
 
-[Jugá la bajada](https://gatdeguin.github.io/Juegos/Desnivel.html?v=forja) · [Compará las vistas de Praga](https://gatdeguin.github.io/Juegos/desnivel/mirador.html) · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-forja/Desnivel-Offline.html)
+Elegí **09 · Desnivel** en la biblioteca. Para comparar las vistas de Praga, abrí `desnivel/mirador.html` en el mismo servidor · [Descargá el juego sin conexión](https://github.com/GatDeguin/Juegos/releases/download/desnivel-forja/Desnivel-Offline.html)
 
 En **Calidad · Alta**, podés activar o desactivar **Ray tracing** desde el mapa o la pausa. En equipos compatibles con WebGL 2 y renderizado HDR, los adoquines mojados, el vidrio y el bronce reflejan también objetos fuera de cámara. El juego usa un rebote y geometría simplificada para la bici y el ciclista. **Calidad · Ligera** desactiva el trazado de rayos.
 
-Desde el mirador bajás entre tilos, cúpulas, balcones con geranios y tejados hasta el Moldava. Para ver el salto sobre el tranvía, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Escenas y pruebas de esta versión](informes/desnivel/Mirador.md) · [Comparación anterior de iluminación](https://gatdeguin.github.io/Juegos/desnivel/praga.html).
+Desde el mirador bajás entre tilos, cúpulas, balcones con geranios y tejados hasta el Moldava. Para ver el salto sobre el tranvía, elegí **Calidad · Alta** y **Practicar salto**. Con **C** alternás entre la vista del casco y el seguimiento de la bici. Podés cambiar a **Ligera** desde la pausa. [Escenas y pruebas de esta versión](informes/desnivel/Mirador.md) · La comparación anterior de iluminación está en `desnivel/praga.html`.
 
 Elegí **Jugar con webcam** y seleccioná la vista inicial. En **Calibrar webcam**, aceptá el permiso de video, parate de frente con los pies visibles y sostené un manubrio imaginario un segundo. Levantá ambas manos por encima de los hombros para pasar a la práctica. Bajalas y repetí el gesto para largar. Durante la carrera, el mismo gesto alterna entre POV y tercera persona.
 
@@ -283,7 +268,7 @@ Con **Jugar con cámara**, dejá espacio libre a tu alrededor y ubicate a unos t
 
 ## Tenis POV
 
-[Jugá en el navegador](https://gatdeguin.github.io/Juegos/Tenis.html?v=eca77059) · [Descargá Tenis sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tenis-red/Tenis-Offline.html) · [Compará la misma dejada antes y después](informes/tenis/20261221-1653/dejadas.md)
+Elegí **04 · Tenis POV** en la biblioteca · [Descargá Tenis sin conexión](https://github.com/GatDeguin/Juegos/releases/download/tenis-red/Tenis-Offline.html) · [Compará la misma dejada antes y después](informes/tenis/20261221-1653/dejadas.md)
 
 Para llegar a una **pelota corta**, calibrá de frente y dejá espacio para un paso. Acercate a la cámara apenas veas que el rival la deja corta. Mantené la posición y llevá la raqueta hacia la pelota antes del segundo pique. Con **Aro de ayuda** activado, el avatar frena cerca del pique previsto. Al volver a la posición de calibración, retrocede al fondo. También podés avanzar y retroceder con la rueda del mouse.
 
@@ -361,11 +346,25 @@ Los datos se guardan en el navegador. Una partida local y una de GitHub Pages us
 
 ## Sin conexión
 
-Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los 22 juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
+Extraé el paquete completo o compilá la colección y abrí **Jugar.html**. Mantené los juegos en la misma carpeta que el menú. También podés abrir **Liza-Offline.html**, **FILO-Offline.html**, **Desnivel-Offline.html** o el HTML de otro juego directamente. El [ZIP de la edición 4.1.0](https://github.com/GatDeguin/Juegos/releases/download/v4.1.0/Juegos-4.1.0-Offline.zip) incluye los nueve juegos publicados hasta FILO. La voz del árbitro de tenis usa la síntesis de voz del navegador y puede requerir una voz en español instalada en el equipo. Algunos navegadores limitan el permiso de cámara al abrir archivos locales. En ese caso usá la versión HTTPS.
 
 ## Cámara y privacidad
 
 El navegador solicita solo video. Los cálculos de manos, rostro y postura se ejecutan en tu dispositivo. La edición web descarga los modelos de este mismo sitio al activar el seguimiento. Los juegos no envían los fotogramas ni piden acceso al micrófono. Tenis POV estima la postura de hasta dos personas y sigue sus muñecas. Tiro Libre sigue la postura de una persona, incluidas manos y piernas. Golf Serrano sigue el cuerpo y el movimiento de las manos durante el swing. Solo pide permiso al elegir **Jugar con cámara**. Feria Nocturna reconoce una mano y Esgrima combina postura y seguimiento de la mano armada. Los tres primeros juegos estiman 21 puntos por mano, postura de los dedos, hombros, ojos e inclinación. Una webcam común estima la profundidad a partir de una imagen plana. Las oclusiones, la distancia y la iluminación pueden afectar la precisión.
+
+## Expresiones faciales
+
+Pulso, Liza, Pique, Tercer Toque, Golf, Tenis, Tiro Libre y La Última Ronda usan movimientos derivados de [Google GNM Head OpenXR 4.0](https://huggingface.co/google/gnm-v4/tree/main/v4_0). Cada juego combina los gestos que necesita con la animación de sus propios personajes. La transferencia trabaja sobre las mallas en reposo y respeta la dirección de la cara y la distancia entre ojos. Los juegos usan datos precalculados y funcionan sin descargar el modelo ni enviar imágenes. La atribución está en [gnm.txt](docs/licencias/gnm.txt).
+
+Para explorar los gestos, abrí [GNM-Expresiones.blend](arte/GNM-Expresiones.blend), seleccioná la cabeza y mové de a uno los controles de forma en las propiedades de la malla. Los primeros cinco después de Base corresponden a parpadeo, respiración, concentración, esfuerzo y sonrisa. Les siguen los 68 controles originales. Es una malla de referencia con UV y sin textura de piel.
+
+La compilación usa `src/gnm/campo.js`. Para regenerarlo, colocá el archivo oficial `gnm_openxr_head.npz` de la carpeta `v4_0` en un directorio local y ejecutá `python tools/gnm-expresiones.py directorio` con NumPy. El programa verifica el SHA-256. Con Blender podés regenerar también la malla mediante `blender -b --factory-startup --python-exit-code 1 -P tools/gnm-expresiones.py -- directorio arte/GNM-Expresiones.blend`. Guardá tus ediciones en otro archivo antes de reemplazarla. Probá la transferencia con `node tools/test-gnm.mjs`.
+
+## Comparar gráficos
+
+Ejecutá `node tools/partidas-graficas.mjs qa/capturas/antes` con los HTML portátiles originales y repetí con `qa/capturas/despues` tras compilar los cambios. Usá la misma pantalla y GPU. Chrome registra dos imágenes por juego y una muestra corta de cuadros del navegador. Las partidas son independientes y pueden diferir en pose, clima y encuadre. La variante `node tools/partidas-graficas.mjs qa/capturas/web all web` sirve los recursos de `docs/` dentro de Playwright y comprueba también los datos faciales sin modificar los HTML.
+
+Para armar el comparador ejecutá `node tools/comparar-graficos.mjs qa/capturas`. La muestra facial se genera con `blender -b arte/GNM-Expresiones.blend -P tools/gnm-muestra.py -- directorio qa/detalle` usando el directorio del modelo. Abrí `qa/detalle/index.html` y usá las flechas para recorrer las partidas.
 
 ## Compilar y verificar
 
@@ -419,7 +418,11 @@ Con el sitio compilado, `node tools/test-fx.mjs` verifica las tomas de audio y l
 
 Para compilar solo FILO usá `node tools/filo.mjs`. Ejecutá `node tools/test-filo.mjs` para recorrer las pistas y probar la interfaz en Chrome. Con `OFFLINE=1` se prueba el HTML autónomo. Con `CAM_FIXTURE` podés indicar una imagen de cuerpo entero para simular el video de calibración.
 
+Para compilar las dos ediciones autónomas de Nácar, ejecutá `node tools/nacar.mjs`. Probá la partida y la cámara simulada con `node tools/test-nacar.mjs`. Agregá `--web` para probar el HTML de `docs/` o `--quick` para omitir las dos partidas en tiempo real.
+
 ## Créditos
+
+Nácar usa [Three.js](docs/licencias/three.txt), [MediaPipe Tasks Vision y Face Landmarker](docs/licencias/Apache-2.0.txt) y [Archivo](docs/licencias/archivo.txt). La portada se generó con ImageGen. El arrecife, los animales y los guantes se modelan en el navegador y los efectos de sonido se sintetizan con Web Audio.
 
 Polvareda incluye los modelos y circuitos del juego original, Three.js, MediaPipe y las fuentes Saira Extra Condensed y Saira Semi Condensed. [Créditos de Polvareda](docs/licencias/polvareda.txt).
 

@@ -46,14 +46,16 @@ export function createRace(practice=false){
   const s=practice?drill.start:0
   return {practice,s,x:0,v:practice?drill.speed:0,vx:0,y:elevation(s),vy:0,t:0,lean:0,steer:0,tuck:0,air:false,
     falls:0,best:0,max:0,impact:0,shock:0,nod:0,gate:s,cool:0,reset:0,hold:0,flight:0,jumpAt:0,
-    bestAt:0,tram:false,warning:'',hint:0,splits:[],done:false,brake:0,load:0,crank:0}
+    bestAt:0,tram:false,warning:'',hint:0,splits:[],done:false,brake:0,transfer:0,load:0,crank:0}
 }
 export function cue(r,txt,duration=1.3){r.warning=txt;r.hint=duration}
 export function recover(r){
   delete r.fall
   delete r.graze
+  delete r.takeoff
+  delete r.touchdown
   Object.assign(r,{s:r.gate,x:0,y:elevation(r.gate),v:r.practice?drill.speed:5,vx:0,vy:0,air:false,lean:0,
-    steer:0,tuck:0,brake:0,hold:0,load:0,flight:0,cool:.28,reset:0,impact:0,shock:0,nod:0,tram:false})
+    steer:0,tuck:0,brake:0,transfer:0,hold:0,load:0,flight:0,cool:.28,reset:0,impact:0,shock:0,nod:0,tram:false})
 }
 export const fallTime=1.15
 function crash(r,reason,kind,side,height=0){
@@ -66,6 +68,12 @@ function crash(r,reason,kind,side,height=0){
   r.reset=fallTime
   cue(r,reason,fallTime)
   return 'fall'
+}
+// Outside elbow, sleeve and rail radius at rest. Project the outside arm
+// at rail height, converting the clearance back to track X on bends.
+export function railReach(s,lean,side){
+  const outward=Math.max(0,side*lean)
+  return (.575*Math.cos(outward)+1.12*Math.sin(outward))/Math.cos(heading(s))
 }
 export function step(r,u,dt){
   if(r.done)return
@@ -87,12 +95,20 @@ export function step(r,u,dt){
   r.steer=mix(r.steer,clamp(u.turn,-1,1),dt*10)
   const hill=-Math.sin(grade(prev))
   // Rolling resistance, gradient, pedalling, aerodynamic drag and brakes.
-  if(!r.air)r.v=clamp(r.v+dt*(hill*9.81+1.12+3*tuck-(.021-.008*tuck)*r.v*r.v-14*brake-(stairs(prev)?.75:0)),0,19.8)
+  if(!r.air){
+    // Power builds as cadence rises. Braking and cornering share grip.
+    const cadence=smooth(clamp(r.v/11))
+    const drive=(.54+1.56*r.tuck)*(1+cadence*.96)*(1-brake)
+    const grip=(deck(prev)?7.9:stairs(prev)?5.4:6.75)*(1-.2*r.steer*r.steer)
+    r.v=clamp(r.v+dt*(hill*9.81+drive-(.021-.008*r.tuck)*r.v*r.v-grip*brake-(stairs(prev)?.75:0)),0,19.8)
+  }
   const curve=heading(prev+6)-heading(prev-2)
   const slide=r.v*r.v*curve*.019
   const target=r.steer*Math.min(7.2,r.v*.62)-slide
   r.vx=mix(r.vx,target,dt*(r.air?1.8:6.6))
-  r.lean=mix(r.lean,clamp(.48*r.steer+curve*.85,-.81,.81),dt*6)
+  const turn=clamp(.48*r.steer+curve*.85,-.81,.81)
+  const room=half(prev)-Math.sign(turn)*r.x
+  r.lean=mix(r.lean,turn*smooth(clamp((room-.575)/1.05)),dt*6)
   const ds=(v0+r.v)*.5*dt*Math.cos(heading(prev))*Math.cos(grade(prev))
   const goal=r.practice?drill.end:end
   r.s=Math.min(goal,prev+ds)
@@ -104,13 +120,22 @@ export function step(r,u,dt){
     r.x=split+(bridgeSide?-.01:.01)
     r.vx=0
   }
-  const limit=half(r.s)-.43
+  const side=Math.sign(r.x)
+  const limit=half(r.s)-railReach(r.s,r.lean,side)
   if(Math.abs(r.x)>limit){
-    if(Math.abs(r.vx)>4.45&&r.v>10&&r.cool<=0)return crash(r,'CHOQUE · VOLVÉS AL CONTROL','wall',-Math.sign(r.x))
-    if(r.cool<=0&&r.v>3)r.graze={at:r.t,force:clamp(r.vx*.21,-1,1)}
-    r.x=clamp(r.x,-limit,limit)
-    r.vx*=-.42
-    r.v*=r.cool>0?Math.exp(-dt*.46):.89
+    // Iniciar la caída en el primer contacto, no al otro lado del borde.
+    r.x=side*limit
+    if(Math.abs(r.vx)>4.45&&r.v>10&&r.cool<=0){
+      if(!r.air)r.y=surface(r.s,r.x)
+      return crash(r,'CHOQUE · VOLVÉS AL CONTROL','wall',-side)
+    }
+    const strike=Math.max(0,side*r.vx)
+    if(r.cool<=0&&r.v>3){
+      r.graze={at:r.t,force:side*clamp(.23+strike*.19)}
+      cue(r,'ROCE · SOLTÁ EL GIRO',.75)
+    }
+    r.vx=side*Math.min(side*r.vx,-.42*strike)
+    r.v*=r.cool>0?Math.exp(-dt*.7):1-clamp(.055+.029*strike,0,.2)
     r.cool=.35
   }
   r.impact*=Math.exp(-9*dt)
@@ -130,6 +155,10 @@ export function step(r,u,dt){
   if(!r.air&&ramps.some(d=>prev<d&&r.s>=d)){
     r.air=true;r.vy=1.4+r.v*.13;r.jumpAt=prev;event='jump'
   }
+  if(event==='jump'){
+    delete r.touchdown
+    r.takeoff={at:r.t,kind:r.tram?'tram':u.jump?'manual':'ramp'}
+  }
   if(!r.air&&gap(r.s,r.x))return crash(r,'TE SALISTE DEL PUENTE','drop',1)
   const ground=surface(r.s,r.x)
   if(r.air){
@@ -139,6 +168,9 @@ export function step(r,u,dt){
     if(gap(r.s,r.x)&&r.y<elevation(catchAt)-.16)return crash(r,'FALTÓ VELOCIDAD · ACELERÁ ANTES','short',r.x>1.4?-1:1)
     if(!gap(r.s,r.x)&&r.y<=ground&&r.vy<=0){
       if(r.tram&&r.y<ground-.25)return crash(r,'SALTO CORTO · TOMÁ MÁS IMPULSO','short',r.x>1.4?-1:1)
+      // Closing speed relative to the supporting surface, not the horizon.
+      const rise=(ground-surface(prev,r.x-r.vx*dt))/dt
+      r.touchdown={at:r.t,load:clamp((rise-r.vy)*.14)}
       r.air=false;r.impact=clamp(-r.vy*.11);r.cool=.21;r.vy=0;event='land'
       if(r.flight>r.best){r.best=r.flight;r.bestAt=r.t}
       if(r.flight>5)cue(r,'SALTO   '+r.flight.toFixed(1).replace('.',',')+' m')
@@ -146,6 +178,8 @@ export function step(r,u,dt){
     }
   }
   // Fork compression peaks after contact. The rider's head settles more slowly.
+  const transfer=r.air?0:brake*clamp(r.v/9)*(stairs(r.s)?.74:deck(r.s)?1:.88)
+  r.transfer=mix(r.transfer,transfer,1-Math.exp(-dt*(transfer>r.transfer?17:9)))
   r.shock=mix(r.shock,r.impact,1-Math.exp(-dt*23))
   const tilt=r.air?clamp(r.vy*.011,-.067,.046):-.068*r.shock
   r.nod=mix(r.nod,tilt,1-Math.exp(-dt*(r.air?23:12)))

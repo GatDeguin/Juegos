@@ -20,6 +20,15 @@ function hardware(bytes,name,envMapIntensity){
     }
     surface[i*2]=buf.getUint8(a+12)
     surface[i*2+1]=buf.getUint8(a+13)
+    if(name==='casco'){
+      // El acabado mate se concentra en la nuca y el borde inferior.
+      // Usar posición local conserva la continuidad entre paneles.
+      const [x,y,z]=pos.subarray(i*3,i*3+3)
+      const rim=T.MathUtils.smoothstep(.65*z-y,.02,.18)
+      const stain=rim*(.6+.4*Math.sin(119*x+37*y)*Math.sin(81*z+33*x))
+      surface[i*2]=Math.min(255,surface[i*2]+53*stain)
+      for(let j=0;j<3;j++)rgb[i*3+j]*=1-(.23+.04*j)*stain
+    }
   }
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.BufferAttribute(pos,3))

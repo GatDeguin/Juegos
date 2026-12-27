@@ -36,6 +36,13 @@ export function patch(m,{baked=null,lmx=1,direct=false,skin=false,glass=0,uB=nul
 #endif`);
    if(trans)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*bk*${trans.toFixed(2)};`)
   }
+  if(skin)f=f.replace('#include <opaque_fragment>',`
+    float rimSkin=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+    float softSkin=smoothstep(-.65,.32,normal.y);
+    outgoingLight+=vec3(.48,.18,.095)*rimSkin*diffuseColor.rgb*(.64+softSkin);
+    outgoingLight*=mix(vec3(.89,.84,.81),vec3(1.05,1.,.97),softSkin);
+    #include <opaque_fragment>
+  `)
   if(glass)f=f.replace('#include <opaque_fragment>',`float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);float al=clamp(mix(diffuseColor.a,min(1.,diffuseColor.a+.55),fr),0.,1.);gl_FragColor=vec4((totalDiffuse+totalEmissiveRadiance)*al+totalSpecular,al);`);
   s.fragmentShader=f};
  m.customProgramCacheKey=()=>[baked,direct,skin,glass,!!uB,trans,occl].join();return m
@@ -80,6 +87,37 @@ export function captureEnv(r,scene,pos=[.1,1.45,1.75],hide=[]){
 }
 // ------------------------------------------------------------------ posproceso
 const VS='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
+// Segundo punto de vista del mismo impacto. Sólo se ven el tablero, las
+// luces y los dardos reales. Se reutilizan las sombras de la vista principal.
+export class ContactView{
+ constructor(scene,board,post,tip){
+  this.tip=tip
+  this.cam=new T.PerspectiveCamera(25,1.6,.035,4)
+  this.tracking=new T.Vector3()
+  this.cam.layers.set(1)
+  board.g.traverse(o=>o.layers.enable(1))
+  scene.traverse(o=>{if(o.isLight)o.layers.enable(1)})
+  this.rt=new T.WebGLRenderTarget(320,200,{type:T.HalfFloatType})
+  this.frame=new T.Vector4(0,0,1,1)
+  this.opacity={value:0}
+  Object.assign(post.mFin.uniforms,{closeup:{value:this.rt.texture},crop:{value:this.frame},showHit:this.opacity})
+ }
+ render(r,scene,dart,opacity,aspect){
+  this.opacity.value=dart?opacity:0
+  if(!this.opacity.value)return
+  const {x,y,z}=dart.tip||this.tracking.set(0,0,-this.tip).applyQuaternion(dart.m.quaternion).add(dart.m.position)
+  const side=(dart.tip?.x??dart.x)<0?-1:1,depth=Math.max(0,z)
+  const w=Math.min(.36,.36/aspect),h=w*aspect/1.6
+  this.frame.set(1-w-.023,1-h-(aspect<.9?.145:.175),w,h)
+  const follow=Math.min(depth*3,1)
+  this.cam.position.set(x+side*(.174+.051*follow),y+.068,depth+.192+.105*follow)
+  this.cam.lookAt(x,y,depth+.025+.056*follow)
+  const shadows=r.shadowMap.autoUpdate
+  r.shadowMap.autoUpdate=false
+  r.setRenderTarget(this.rt);r.render(scene,this.cam)
+  r.shadowMap.autoUpdate=shadows
+ }
+}
 export class Post{
  constructor(r){this.r=r;this.cam=new T.OrthographicCamera(-1,1,1,-1,0,1);this.q=new T.Mesh(new T.PlaneGeometry(2,2));this.q.frustumCulled=false;this.sc=new T.Scene();this.sc.add(this.q);this.lv=5;this.msaa=4;this.dof=1;this.focus=2.37;this.ap=1;this.exp=1;this.fade=0;this.sat=1;this.vig=1;this.desat=0;
   const M=(f,u,d={})=>new T.ShaderMaterial({vertexShader:VS,fragmentShader:f,uniforms:u,depthTest:false,depthWrite:false,defines:d,toneMapped:false});
@@ -101,11 +139,21 @@ export class Post{
    vec3 agx(vec3 x){const mat3 I=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);const mat3 O=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);
     x=I*x;x=clamp((log2(max(x,1e-6))+12.47393)/16.5,0.,1.);vec3 x2=x*x,x4=x2*x2;x=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
     float l=dot(x,vec3(.2126,.7152,.0722));x=pow(max(x,0.),vec3(1.22));x=mix(vec3(dot(x,vec3(.2126,.7152,.0722))),x,1.22);x=O*x;return max(x,0.);}
+   uniform sampler2D closeup;uniform vec4 crop;uniform float showHit;
    float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+t*61.7)*43758.5453);}
    void main(){vec2 q=v-.5;float r2=dot(q*vec2(asp,1.),q*vec2(asp,1.));vec2 ca=q*r2*.0018;
    vec3 s;vec4 df=texture2D(c,v);s=texture2D(a,v).rgb;s.r=mix(s.r,texture2D(a,v+ca).r,.9);s.b=mix(s.b,texture2D(a,v-ca).b,.9);
    vec3 bl=(texture2D(a,v+vec2(px.x,0)).rgb+texture2D(a,v-vec2(px.x,0)).rgb+texture2D(a,v+vec2(0,px.y)).rgb+texture2D(a,v-vec2(0,px.y)).rgb)*.25;s=max(s+clamp((s-bl)*sh,-.25*s,.25*s+.02),0.);
    vec2 dp=px*1.6;vec4 d2=(texture2D(c,v+dp)+texture2D(c,v-dp)+texture2D(c,v+vec2(dp.x,-dp.y))+texture2D(c,v-vec2(dp.x,-dp.y)))*.25;df=mix(df,d2,.5);s=mix(s,df.rgb,df.a*useD);vec3 g=texture2D(b,v).rgb;s=s+g*.055;s*=ex;s*=mix(1.,1.-smoothstep(.12,1.05,r2)*.72,vg);
+   if(showHit>0.){
+    vec2 uv=(v-crop.xy)/crop.zw;
+    vec2 border=min(uv,1.-uv)*crop.zw/px;
+    float edge=min(border.x,border.y);
+    if(edge>0.){
+     vec3 inset=mix(vec3(1.4,.86,.36),texture2D(closeup,uv).rgb*ex,smoothstep(.6,2.,edge));
+     s=mix(s,inset,showHit);
+    }
+   }
    s=agx(s);s=pow(s,vec3(1./1.0));
    float l=dot(s,vec3(.3,.6,.1));s=mix(s,vec3(l)*vec3(1.02,1.,.95),ds);s+=vec3(-.006,.0,.010)*(1.-smoothstep(0.,.35,l))+vec3(.012,.004,-.012)*smoothstep(.4,1.,l);
    s+=(h(gl_FragCoord.xy)-.5)*.022*(1.-l*.6);s=mix(s,fl,clamp(fade,0.,1.));gl_FragColor=vec4(s,1.);}`,{a:{value:null},b:{value:null},c:{value:null},t:U.t,ex:{value:1},fade:{value:0},useD:{value:1},vg:{value:1},ds:{value:0},asp:{value:1.7},sh:{value:.35},px:{value:new T.Vector2},fl:{value:new T.Color(0x040302)}});

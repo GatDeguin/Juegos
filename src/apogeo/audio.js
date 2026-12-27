@@ -127,6 +127,11 @@ export class LifeSupport{
    if(k===1||k===3)this.pulse(k===1?520:1300,220,.38,.38,.021,this.pan,true)
    const win=name==='complete'
    this.pulse(win?485:950,win?793:1090,win?.083:.067,win?.43:.157,k===2?.12:.075,radio)
+  }else if(name==='impact'){
+   // Transmitted through the tether, followed by the headset warning.
+   this.pulse(145,39,.42,.38,0,radio)
+   this.pulse(1340,96,.51,.19,.01,radio,true)
+   for(const delay of [.17,.45,1.3,1.58])this.pulse(825,700,.105,.14,delay,radio)
   }else if(name==='low'||name==='fail'){
    this.pulse(580,463,.13,.225,0,radio)
    this.pulse(580,name==='low'?460:148,.14,name==='low'?.23:.77,.24,radio)

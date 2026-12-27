@@ -37,6 +37,7 @@ export async function testArcade(p,{menu,fair,foil,fixture}){
     await wait(()=>window.__live&&document.getElementById('menu').classList.contains('on'))
     await p.evaluate(()=>document.fonts.ready)
     assert.equal(await p.locator('#cards button').count(),8)
+    await wait(()=>Number(getComputedStyle(document.querySelector('#loading')).opacity)===0)
     await snap('fe-menu')
     for(const [width,height] of [[390,844],[960,540]]){
       await p.setViewportSize({width,height})
@@ -47,17 +48,30 @@ export async function testArcade(p,{menu,fair,foil,fixture}){
       const card=p.locator('#cards .card').nth(i)
       const title=await card.locator('b').innerText()
       await card.click()
-      await p.waitForSelector('#hud.on')
+      await p.waitForSelector('#hud.on:not(.preparando)')
       assert.equal(await p.innerText('#htitle'),title)
       if(i===3){
         const left=await p.innerText('#hleft')
+        await p.waitForTimeout(1170)
         await p.mouse.move(480,254)
         await p.mouse.down()
         await p.waitForFunction(n=>+document.querySelector('#hleft').textContent<n,+left)
         await p.mouse.up()
         await snap('fe-patitos')
         await p.click('#hmenu')
-      }else await p.keyboard.press('Escape')
+      }else{
+        if([0,1,5,7].includes(i)){
+          await p.waitForSelector('#hud.on:not(.preparando)')
+          assert.match(await p.innerText('#hhelp'),/Mantené.*soltá/)
+          const left=await p.innerText('#hleft')
+          await p.mouse.move(480,270);await p.mouse.down();await p.waitForTimeout(180)
+          assert.equal(await p.innerText('#hleft'),left)
+          await p.mouse.up()
+          await p.waitForTimeout(90)
+          assert.equal(await p.innerText('#hleft'),left)
+        }
+        await p.keyboard.press('Escape')
+      }
       await p.waitForSelector('#menu.on')
     }
     console.log('fe ocho casetas, corcho y menú OK')

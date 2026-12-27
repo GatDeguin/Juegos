@@ -5,10 +5,11 @@ const V=(...xyz)=>new T.Vector3(...xyz)
 // Separate the body frame from the moving deck. The stance at release is
 // preserved, so an off-balance turn and a hard landing start differently.
 export function tumble(s,root,hip,face){
- const {age:t,impact,origin,landing,lip}=s
+ const {age:t,impact,origin,landing,lip,wash=0}=s
  const a=t/impact,entry=clamp(a),drag=1-Math.exp(-4.8*Math.max(0,t-impact))
  const curl=smooth(.08,.89,a),rise=smooth(1.17,2.5,t)
- const left=(lip?.74:landing?.43:.64)
+ const current=wash*smooth(.61,1.28,t)
+ const left=(lip?.74:landing?.43:.64)+.095*current
  const reach=(lip?.49:landing?.77:.52)
  const x=hip.x-left*(.76*entry+.24*curl+.36*drag)+.14*rise
  const z=hip.z-reach*(.72*entry+.28*curl+.38*drag)+.16*rise
@@ -21,7 +22,7 @@ export function tumble(s,root,hip,face){
  const centre=V(x,y,z)
  const roll=(lip?.87:landing?.43:.69)*smooth(0,1.33,a)-.24*rise
  const pitch=-(landing?1.22:.98)*smooth(.02,1.22,a)-.49*drag+.57*rise
- root.rotation.set(pitch,.24*curl+.21*drag,roll,'YXZ')
+ root.rotation.set(pitch-.089*current*drag,.24*curl+(.21+.28*current)*drag,roll+.18*current*drag,'YXZ')
  root.position.copy(centre).sub(hip.clone().applyQuaternion(root.quaternion))
  root.updateMatrixWorld(true)
  const head=root.localToWorld(face.clone())

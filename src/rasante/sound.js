@@ -156,7 +156,7 @@ export function air(createContext=()=>new AudioContext()){
    return
   }
   const ice=f.s>900&&f.s<2050,woods=f.s>2660&&f.s<3630
-  const power=.57+.43*blend(f.speed,22,66)
+  const power=.57+.43*blend(f.hit?.speed??f.speed,22,66)
   thump(t,121,.29*power)
   strike(t,.42,ice?4350:woods?1450:2670,180,.87*power,0,.024,'lowpass')
   for(let i=0;i<5;i++)strike(t+.028+i*.034,.13,ice?5500:woods?1530:3050,540,.22*power/(1+i*.55),random()-.5)

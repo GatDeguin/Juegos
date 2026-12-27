@@ -38,12 +38,13 @@ for(let i=0;i<4;i++){
  assert.ok(Math.abs(p.speed-coast)<1e-8)
  assert.ok(Math.abs(p.distance-x-.5*coast)<1e-7)
  run(140,false)
- assert.equal(p.speed,0)
+ assert.ok(Math.abs(p.speed-coast)<1e-8)
+ assert.equal(p.thrust,0)
  let braking=false
  for(let j=0;j<1200&&p.distance<1;j++){
   const v=p.speed
-  run(1,true)
-  if(p.thrust<0){braking=true;assert.ok(p.speed<v)}
+  run(1,i%2===1)
+  if(p.thrust<0){braking=true;assert.ok(p.docking&&p.speed<v)}
   assert.ok(p.distance<=1&&p.speed>=0)
  }
  assert.ok(braking&&p.distance===1&&p.speed===0)

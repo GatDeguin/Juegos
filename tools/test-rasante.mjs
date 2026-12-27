@@ -7,7 +7,6 @@ import {measure,Wings} from '../src/rasante/pose.mjs'
 import {run,controls} from './rasante-flight.mjs'
 
 const out='qa/rasante/'
-fs.mkdirSync(out,{recursive:true})
 function landmarks(deg,reach=1,other=reach){
  const a=deg*Math.PI/180,points=[]
  for(const [i,r] of [[11,-1],[12,1],[15,-1-2*reach],[16,1+2*other]]){
@@ -104,6 +103,7 @@ if(fs.existsSync(logPath)){
  console.log('Clip · '+log.inputs.length+' entradas reproducidas')
 }
 if(process.argv.includes('--physics'))process.exit()
+fs.mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 const failures=[]
 try{

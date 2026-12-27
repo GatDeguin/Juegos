@@ -22,8 +22,7 @@ export async function testGolf(p,{menu,golf,fixture}){
     }
   })
   const checkNoLibraryButton=async()=>{
-    assert.equal(await p.locator('#library, a[href="index.html"], a[href="Jugar.html"]').count(),0)
-    assert.equal(await p.getByText(/biblioteca/i).count(),0)
+    assert.equal(await p.locator('a[data-fichines]:visible').count(),0)
   }
   const back=async()=>{
     await checkNoLibraryButton()
@@ -36,7 +35,7 @@ export async function testGolf(p,{menu,golf,fixture}){
     await p.waitForURL('**/'+golf)
     await p.waitForSelector('#loading',{state:'detached'})
     await p.waitForSelector('#bKey')
-    await checkNoLibraryButton()
+    assert.equal(await p.locator('a[data-fichines][href$="#golf"]:visible').count(),1)
     if(!fixture)assert.equal(await p.evaluate(()=>videoRequests.length),0)
   }
   const name='Golf Serrano'

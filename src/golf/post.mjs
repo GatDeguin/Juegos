@@ -67,6 +67,9 @@ void main(){
   vec3 al=clamp(c/(lum+.02)*.28,0.,.7);
   // Oclusión con tinte: los rincones conservan el color del material.
   c*=mix(vec3(ao),pow(vec3(ao),1.-.45*al),.7);c+=g.rgb*al*uGI;
+ }
+ // La geometría distante conserva bruma aun fuera del alcance del pase de oclusión.
+ if(z<1.){
   float dy=D.y*L,it=abs(dy)>.01?(1.-exp(-uFall*dy))/(uFall*D.y):L,od=uDens*exp(-uFall*uEye.y)*it;
   // Keep depth cues on the distant hills but preserve contrast at the
   // playing distances, including the long par 5 on the coast.

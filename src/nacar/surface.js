@@ -78,12 +78,21 @@ void main(){
   vec2 ripple=texture2D(detail,p*.4-time*.053).rg-.5;
   vec3 n=normalize(N+vec3(grain.x,.0,grain.y)*.35+vec3(ripple.x,.0,ripple.y)*.19);
   float cosine=clamp(dot(ray,n),0.,1.);
-  float fresnel=.02+.98*pow(1.-cosine,5.);
-  float escape=smoothstep(.59,.715,cosine);
+  // For a ray going from water to air, the transmitted angle approaches
+  // grazing incidence at the edge of Snell's window. Reflect entirely beyond it.
+  float transmitted=1.-1.333*1.333*(1.-cosine*cosine);
+  float cost=sqrt(max(0.,transmitted));
+  vec2 n1=vec2(1.333*cosine,cosine),n2=vec2(cost,1.333*cost);
+  vec2 r=(n1-n2)/max(n1+n2,vec2(.0001));
+  float fresnel=.5*dot(r,r);
+  float escape=smoothstep(.0,.028,transmitted);
   vec4 mirror=reflectView*vec4(P,1.);
   vec2 uv=.5+.5*mirror.xy/mirror.w+n.xz*.108;
   vec3 reflectionColor=texture2D(reflection,clamp(uv,.005,.995)).rgb;
-  vec3 color=reflectionColor*.65+vec3(.004,.182,.24);
+  float visibility=1.-smoothstep(.4,.5,max(abs(uv.x-.5),abs(uv.y-.5)));
+  vec3 reflected=reflect(ray,n);
+  vec3 distant=waterColor(reflected);
+  vec3 color=mix(distant,reflectionColor*.84+vec3(.004,.108,.159),visibility);
   if(escape>.001){
     vec3 refracted=refract(ray,-n,1.333);
     vec3 sky=atmosphere(normalize(refracted+.023*ray));

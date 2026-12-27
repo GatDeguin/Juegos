@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="es-AR"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101a1b">
+<title>Riendas · FICHINES</title>
+<link rel="icon" href="data:,">
+<style>/*STYLE*/</style>
+</head>
+<body data-view="inicio">
+<canvas id="bosque" aria-label="Vista desde la montura"></canvas>
+<div id="lens"></div>
+<header>
+ <a class="library" href="index.html#riendas">← Biblioteca</a>
+ <div id="hud" hidden><b id="goal"></b><span id="meters"></span><div class="track"><i id="route"></i></div></div>
+ <div class="tools">
+  <div id="clock" hidden><small>Crecida en</small> <b id="seconds"></b></div>
+  <button id="sound" aria-label="Sonido" aria-pressed="true" title="Sonido · M"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3z"/><path class="on" d="M16 8q4 4 0 8m3-11q6 7 0 14"/><path class="off" d="M16 9l6 6m0-6-6 6"/></svg></button>
+  <button id="unlock" hidden style="border-radius:6px">Activar audio</button>
+  <button id="full" aria-label="Pantalla completa" title="Pantalla completa"><svg viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5M3 15v5h6m6 0h6v-5"/></svg></button>
+  <button id="pause" hidden aria-label="Pausa" title="Pausa · Esc"><svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
+ </div>
+</header>
+<main>
+ <section id="inicio">
+  <div class="eyebrow"><i></i> Cabalgata bajo la tormenta</div>
+  <h1>Riendas</h1>
+  <div id="missions" role="group" aria-label="Elegí una misión">
+   <button id="rescate" aria-pressed="true">Rescate</button><button id="botiquin" aria-pressed="false">Medicinas</button>
+  </div>
+  <p id="story"></p>
+  <label id="training"><input type="checkbox" id="practice"> Practicar gestos sin reloj antes de salir</label>
+  <button class="primary" id="start" disabled><svg viewBox="0 0 24 24"><rect x="2" y="6" width="13" height="12" rx="2"/><path d="M15 10l7-4v12l-7-4"/></svg><span id="label">Preparando el bosque…</span></button>
+  <div id="try"><button id="listen" aria-pressed="false">Probar sonido</button><span id="sampleLabel" role="status">Sin activar la cámara</span></div>
+  <p class="fine">Tu rostro se procesa acá. No se graba video ni se pide micrófono.</p>
+ </section>
+ <section id="panel" hidden>
+  <div id="kicker" class="eyebrow"></div>
+  <h2 id="title"></h2>
+  <div id="preview" hidden><video playsinline muted></video><i></i><div class="track"><i id="lock"></i></div></div>
+  <p id="desc" role="status"></p>
+  <div id="settings" hidden>
+   <div role="group" aria-label="Sensibilidad" id="sense"><span>Sensibilidad</span>
+    <button aria-pressed="false">Baja</button><button aria-pressed="true">Media</button><button aria-pressed="false">Alta</button>
+   </div>
+   <small id="senseHint">Alta requiere movimientos más cortos.</small>
+  </div>
+  <div id="feedback" hidden></div>
+  <div id="health" hidden></div>
+  <div id="actions"><button class="primary" id="primary"></button><button id="retry">Recalibrar</button><button id="home">Volver</button></div>
+ </section>
+</main>
+<div id="how">
+ <span><b>← →</b> Mové la cabeza a los lados</span>
+ <span><b>↑</b> Acercate para galopar</span>
+ <span><b>↓</b> Alejate para ir al paso</span>
+ <span><b>⌄</b> Agachate bajo las ramas</span>
+</div>
+<div id="ride" hidden>
+ <aside><small id="gait">Al paso</small> <span id="speed"></span>
+  <div class="track"><i id="energy"></i></div>
+  <small class="sub">Aliento</small>
+ </aside>
+ <div id="hint" role="status"><span></span><strong id="distance"></strong><div class="track" hidden><i id="hold"></i></div></div>
+ <div id="balance" aria-label="Dirección y zona libre">
+  <div id="readout"></div><div id="lane"><b hidden></b><em></em><i></i></div><small id="signal"></small>
+ </div>
+</div>
+<noscript>Habilitá JavaScript para jugar.</noscript>
+<script type="text/plain" id="tracker">/*WORKER*/</script>
+<script type="application/json" id="assets">/*MODELS*/</script>
+<script>/*GAME*/</script>
+</body></html>

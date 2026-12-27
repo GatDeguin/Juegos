@@ -8,6 +8,35 @@ const radical=(n,b)=>{
  while(n>0){f/=b;x+=f*(n%b);n=Math.floor(n/b)}
  return x
 }
+// Plano de falta con cabezal fijo. Los cuatro vértices del arco y el balón
+// definen los límites angulares. Durante la carrera también entra el pateador.
+export function freeKickFrame(aspect,shot,pelvis,ball,goalkeeper,post,age,review=false){
+ const B=shot.B,fade=T.MathUtils.smoothstep(age,.02,.56)
+ const wide=Math.abs(B.x)>16
+ const position=review?(wide?V(Math.sign(B.x)*37.5,12.4,B.z+22):V(shot.sign*25,12.4,B.z+6.4)):
+  B.clone().addScaledVector(shot.f,-10.8).addScaledVector(shot.lane,11.25).setY(9.2)
+ const target=B.clone().multiplyScalar(.6-.48*fade).setY(1.12)
+ const anchors=[ball,goalkeeper]
+ for(const sign of [-1,1])anchors.push(V(sign*(post+.22),-.18,0),V(sign*(post+.22),2.75,0))
+ if(fade<1)for(const y of [-.25,2.18])anchors.push(pelvis.clone().setY(y).lerp(ball,fade))
+ const ray=V(),forward=V(),right=V(),up=V(),vertical=V(0,1,0)
+ let slope=0
+ for(let i=0;i<3;i++){
+  forward.subVectors(target,position)
+  const length=forward.length()
+  forward.normalize();right.crossVectors(forward,vertical).normalize();up.crossVectors(right,forward)
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity
+  for(const p of anchors){
+   ray.subVectors(p,position)
+   const z=Math.max(.1,ray.dot(forward)),x=ray.dot(right)/z,y=ray.dot(up)/z
+   x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)
+  }
+  slope=Math.max(-x0/aspect,x1/aspect,-y0,y1)
+  if(i<2)target.addScaledVector(right,.5*length*(x0+x1)).addScaledVector(up,.5*length*(y0+y1))
+ }
+ const room=review?1.23:1.32
+ return {position,target,fov:2*T.MathUtils.radToDeg(Math.atan(Math.max(slope*room,review?.125:.134)))}
+}
 // El eje de transmisión queda anclado sobre la banda. La distancia al arco
 // y al ejecutante determina el zoom, incluida la pantalla vertical.
 export function broadcastFrame(aspect,base,runner,ball,follow,sign=1){

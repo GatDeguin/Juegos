@@ -2,7 +2,8 @@ import * as T from 'three'
 import {TAU,random} from './geometry.js'
 import {reefFish} from './fish.js'
 import {manta} from './manta.js'
-import {separate,baitfish} from './school.js'
+import {visitors} from './fauna.js'
+import {separate,baitfish,glide} from './school.js'
 const {cos,sin}=Math
 
 import {turtle} from './turtle.js'
@@ -17,10 +18,11 @@ function swimClown(f,t,a,cam){
   mesh.position.y+=f.lift+.28*cos(rise)
   const arc=.86-.44*T.MathUtils.smoothstep(f.x,2.4,3.35)
   mesh.position.z+=arc*sin(turn)
-  const weight=T.MathUtils.smoothstep(Math.abs(sin(a)),.14,.59)
+  const sweep=t*.92+i*2.82
+  mesh.position.z+=.95*sin(sweep)
   const vx=-6.4*.38*sin(a)+.23*1.45*cos(drift)
   const vy=-.7*sin(2*t+i)+.63*.38*cos(a)-.28*.89*sin(rise)
-  const vz=1.8*.38*cos(a)+arc*rate*cos(turn)*weight
+  const vz=1.8*.38*cos(a)+arc*rate*cos(turn)+.95*.92*cos(sweep)
   const pitch=Math.atan2(vy,Math.hypot(vx,vz)+.25)
   const delta=mesh.position.x-cam.x
   const close=T.MathUtils.smoothstep(mesh.position.z,-4.5,-1.35)*
@@ -67,8 +69,8 @@ export function shoals(scene,make){
       fish.push({mesh,y,x,lift,phase,z:-5-kind*3.8-school*12-rand()*3.8,i,kind})
     }
   }
-  const ray=manta(make),small=baitfish(scene,make)
-  let last=-1
+  const ray=manta(make),small=baitfish(scene,make),passage=visitors(scene,make)
+  let last=-1,lastDistance=0
   const tortoise=new T.Mesh(turtle(),make('TURTLE'))
   scene.add(ray,tortoise)
   ray.scale.setScalar(1.62)
@@ -80,43 +82,50 @@ export function shoals(scene,make){
     obj.visible=d>-44
   }
   return (t,distance,cam,wreck)=>{
+    const dt=last<0||t<last||t-last>.25||Math.abs(distance-lastDistance)>3?null:t-last
     for(const f of fish){
       const {mesh,i,phase}=f,a=t*.38+phase
-      const z=(f.z+distance+68)%70-68
+      // Recycle only after every point on the swimming arc is behind the eye.
+      const z=(f.z+distance+64)%70-64
       mesh.visible=z>-36
-      if(!mesh.visible)continue
+      if(!mesh.visible){f.active=false;continue}
       mesh.position.set(6.4*cos(a)+f.x-1.6,f.y+.35*cos(2*t+i)+.63*sin(a),z+sin(a)*1.8)
       if(f.kind===0){
         swimClown(f,t,a,cam)
-        const turn=.95*sin(t*.92+i*2.82)
-        mesh.position.z+=turn
-        mesh.rotation.y+=.47*Math.cos(t*.92+i*2.82)
       }else{
-        const phase=t*(.84+.32*sin(2.62*i))+i*4.13
-        const vx=-2.432*sin(a)-.65*sin(phase)
-        const vz=.684*cos(a)+.87*cos(phase*.84)
+        const rate=.84+.32*sin(2.62*i),phase=t*rate+i*4.13
+        const vx=-2.432*sin(a)-.68*rate*sin(phase)
+        const vz=.684*cos(a)+1.04*.84*rate*cos(phase*.84)
+        const vy=-.7*sin(2*t+i)+.63*.38*cos(a)-.36*.75*rate*sin(phase*.75)
         mesh.position.x+=.68*cos(phase)
         mesh.position.z+=1.04*sin(phase*.84)
         mesh.position.y+=.36*cos(phase*.75)
-        mesh.rotation.set(.18*sin(phase),Math.atan2(-vz,vx),.235*sin(phase+.67),'YZX')
+        mesh.rotation.set(.18*sin(phase),Math.atan2(-vz,vx),Math.atan2(vy,Math.hypot(vx,vz)+.35),'YZX')
       }
     }
-    separate(fish,t,last<0||t<last?0:Math.min(.1,t-last),cam)
-    if(wreck?.w>0){
+    passage(t,distance,cam,wreck)
+    separate(fish,dt,cam)
+    for(const f of fish){
+      const {mesh}=f
+      if(!mesh.visible)continue
       // Let the school swim over the opened lid, including the diver's sight line.
-      for(const {mesh} of fish){
-        if(!mesh.visible)continue
+      if(wreck?.w>0){
         const p=mesh.position
-        const avoid=T.MathUtils.smoothstep(p.z-wreck.z,-2.8,-.89)*
+        const avoid=T.MathUtils.smoothstep(p.z-wreck.z,-4.2,-1.35)*
           (1-T.MathUtils.smoothstep(Math.abs(p.x-wreck.x),1.96,3.18))
         p.y+=avoid*Math.max(0,wreck.y+3.47-p.y)
       }
+      glide(f,mesh,f.active?dt:null)
+      f.active=true
     }
-    last=t
-    animal(ray,distance-28,1,.46,3.87,t)
-    ray.rotation.set(-.092+.05*sin(t*1.96),.80+.231*sin(t*1.28),-.225+.091*sin(t*1.22),'YXZ')
+    last=t;lastDistance=distance
+    // The disc heaves after the downstroke and glides in a shallow arc.
+    const cycle=t*1.96+.22*sin(t*.81),pass=(distance+43)%74-61
+    ray.visible=pass>-34
+    ray.position.set(pass*.46+.42*sin(t*.59),3.87+.44*sin(.61*t)+.13*cos(cycle),pass*1.27-10)
+    ray.rotation.set(-.07-.095*cos(.61*t)+.062*sin(cycle),1.04+.11*cos(t*.59),-.15+.1*sin(.59*t),'YXZ')
     animal(tortoise,distance-11,-1,.74,1.49,t)
-    small(t,distance,cam,tortoise,ray)
+    small(t,distance,cam,tortoise,ray,dt)
     tortoise.rotation.set(-.095+.062*sin(t*1.84),-1.16+.13*sin(.9*t),.115+.155*sin(t*1.41),'YXZ')
   }
 }

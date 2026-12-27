@@ -2,18 +2,51 @@
 // no mueve las coordenadas reglamentarias de las líneas ni las del rebote.
 export function dressSurface(T,court,heights){
   const mat=court.material,original=mat.onBeforeCompile,base=mat.customProgramCacheKey()
-  const depth={value:0},tile={value:null},layers={value:0}
+  const depth={value:0},tile={value:null},layers={value:0},finish={value:0}
   const planes=new Map([['bajo',court.geometry]])
   mat.customProgramCacheKey=()=>base+'.relieve'
   mat.onBeforeCompile=sh=>{
     original(sh)
-    Object.assign(sh.uniforms,{uHeight:tile,uRelief:depth,uSteps:layers})
-    sh.fragmentShader='uniform sampler2D uHeight; uniform float uRelief; uniform float uSteps;\n'+sh.fragmentShader
+    Object.assign(sh.uniforms,{uHeight:tile,uRelief:depth,uSteps:layers,uFinish:finish})
+    sh.fragmentShader='uniform sampler2D uHeight; uniform float uRelief; uniform float uSteps; uniform float uFinish;\n'+sh.fragmentShader
       .replace('#include <normal_fragment_maps>',`
         vec2 uvDetail=vNormalMapUv;
         vec3 ray=cameraPosition-vArena;
         float weight=1.-smoothstep(2.4,7.6,length(ray));
         vec2 gradX=dFdx(uvDetail),gradY=dFdy(uvDetail);
+        // La pintura porosa del cemento, los barridos de arcilla y las
+        // franjas de corte tienen escalas diferentes a la de los mapas normales.
+        vec2 ground=vArena.xz;
+        vec2 axis=mat2(.93,.367,-.367,.93)*ground;
+        float worn=exp(-.37*pow(abs(abs(ground.y)-11.44),2.))*exp(-.065*ground.x*ground.x);
+        vec2 rub=vec2(axis.x*.165,axis.y*1.3);
+        float patchiness=texture2D(uHeight,rub).r-.5;
+        float brushed=texture2D(uHeight,ground*.074).r-.5;
+        float track=smoothstep(-.36,.36,sin(ground.y*1.43+brushed*.34));
+        float abraded=clamp(worn*(.46+patchiness),0.,1.);
+        if(uFinish>1.5){
+          diffuseColor.rgb*=vec3(.96,.93,.92)+vec3(.11,.15,.10)*track;
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.39,.91,.66),abraded);
+        }else if(uFinish>.5){
+          diffuseColor.rgb*=1.+.28*brushed+.26*patchiness+.14*abraded;
+        }else{
+          // En cemento se pule el granulado de pintura en apoyos laterales.
+          // Las frenadas siguen las dos diagonales de fondo sin repetir una
+          // cuadrícula de desgaste en la zona de la red o fuera de la pista.
+          vec2 lane=vec2(ground.x*sign(ground.y),abs(ground.y)-12.12);
+          float brake=abs(abs(lane.x+.24*sin(2.9*lane.y))-(2.52+.31*lane.y));
+          float cut=exp(-.62*brake*brake-.82*lane.y*lane.y);
+          float pivot=exp(-1.9*pow(abs(abs(lane.x)-.89),2.)-2.84*lane.y*lane.y);
+          float traffic=clamp(.61*cut+.72*pivot+.5*abraded,0.,1.);
+          vec2 sole=vec2(lane.x+.38*lane.y,lane.y-.38*lane.x);
+          float drag=texture2D(uHeight,sole*vec2(.024,.113)).r-.5;
+          float paint=texture2D(uHeight,axis*vec2(.62,.83)).r-.5;
+          float polish=traffic*(.8+.45*drag);
+          roughnessFactor+=.11*paint*weight-.135*polish;
+          diffuseColor.rgb*=1.+.17*brushed+.13*patchiness+.19*paint*weight;
+          diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.23,1.145,1.086),polish);
+        }
+        roughnessFactor=clamp(roughnessFactor-.16*abraded+.09*patchiness,.32,1.);
         float hollow=0.;
         if(weight>0. && uSteps>0.){
           float stepH=1./uSteps;
@@ -38,6 +71,7 @@ export function dressSurface(T,court,heights){
   return (surface,tier)=>{
     const high=tier==='alto',on=tier!=='bajo'
     const scale=surface==='pasto'?.0037:surface==='arcilla'?.0026:.00105
+    finish.value=surface==='pasto'?2:surface==='arcilla'?1:0
     const map=heights[surface]
     layers.value=high?10:on?5:0;tile.value=map
     depth.value=scale*map.repeat.x/18

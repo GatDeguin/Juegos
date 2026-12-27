@@ -1,4 +1,4 @@
-import {advance,fresh,step,length,score,gates,sections,drops,clamp} from './course.mjs'
+import {advance,fresh,step,length,score,gates,sections,drops,clamp,speedOf} from './course.mjs'
 import {lastRun,photo,record} from './review.js'
 import {world} from './world.js'
 import {camera} from './camera.js'
@@ -12,10 +12,12 @@ const main=document.querySelector('main'),keys=new Set()
 const videoMode=()=>mode==='ride'||mode==='start'
 const read=(k,def)=>{try{return JSON.parse(localStorage.getItem('torrente-'+k))??def}catch{return def}}
 const write=(k,v)=>{try{localStorage.setItem('torrente-'+k,JSON.stringify(v))}catch{}}
-const settings={rays:read('rays',true),color:read('color',0),vibrate:read('vibrate',false),sound:read('sound',true),eco:read('eco',false),still:read('still',matchMedia('(prefers-reduced-motion: reduce)').matches),hud:read('hud',true)}
+const settings={rays:read('rays',true),color:read('color',0),vibrate:read('vibrate',false),sound:true,eco:read('eco',false),still:read('still',matchMedia('(prefers-reduced-motion: reduce)').matches),hud:read('hud',true)}
 let mode='home',f=fresh(),view,loading,webcam=false,holding=false,disconnected=false
 let pointer=0,drag=null,shotUntil=0,endNotice=0,elapsed=0,last=0,count=3,back='home'
-let best=read('best',0),wasRecord=false
+// Preserve records from the former speed scale without comparing different races.
+const recordKey='current-v2-'
+let best=read(recordKey+'best',0),wasRecord=false
 artwork(touch)
 const fmt=t=>[Math.floor(t/60),Math.floor(t%60)].map(s=>String(s).padStart(2,'0')).join(':')+','+Math.floor(t*10)%10
 const button=(id,label,cls='action')=>'<button data-action="'+id+'" class="'+cls+'">'+label+'</button>'
@@ -130,7 +132,8 @@ function home(){
 function help(){
  back=mode
  show('help',head('Cómo jugar')+
- '<p>Llegá al Lago Austral en el menor tiempo posible. La corriente te lleva. Esquivá las piedras y cruzá entre las <b>boyas amarillas</b>. Cada puerta que te saltees suma 2 segundos. Si un golpe fuerte te tira al agua, te agarrás de la cuerda y volvés a bordo automáticamente.</p>'+
+ '<p>Llegá al Lago Austral en el menor tiempo posible. La corriente te lleva. Esquivá las piedras y cruzá entre las <b>boyas amarillas</b>. Cada puerta que te saltees suma 2 segundos.</p>'+
+ '<p>Si caés al agua, <b>usá el control de remar</b> al salir a la superficie para tirar de la cuerda. Cuanto más fuerte el golpe, más cuesta subir. Si esperás, recibís ayuda.</p>'+
  '<p><b>Webcam</b> · Bajá el hombro del lado al que querés girar. Bajá una mano desde el hombro para remar de ese lado. Una palada rápida da más impulso. Sostené ambas manos a la altura de los hombros para frenar. Podés jugar sentado.</p>'+
  '<p><b>Teclado</b> · Girá con ← → o A y D. Espacio rema en automático. Q y E reman a izquierda y derecha. Frená con S o ↓. Esc abre la pausa, la foto y la repetición.</p>'+
  '<p><b>Mando</b> · Usá la palanca izquierda, A para remar y B para frenar.</p>'+
@@ -156,7 +159,7 @@ function apply(){
  for(const id of ['speed','clock','track'])$(id).hidden=!settings.hud
 }
 function set(key,v){
- settings[key]=v;write(key,v)
+ settings[key]=v;if(key!=='sound')write(key,v)
  if(key==='sound')audio.set(v)
  apply()
  const box=document.querySelector('input[name="'+key+'"]')
@@ -234,14 +237,14 @@ function finish(){
   html=head(final?'Clasificación':'Turno completo','Copa local')+table+
    (final?primary('again','Revancha'):primary('next','Sigue '+safe(players[next])))
  }else if(kind===1){
-  const key='practice-'+practice,record=read(key,0)
+  const key=recordKey+'practice-'+practice,record=read(key,0)
   if(!record||result<record)write(key,result)
   html=head(f.passed===target?'Tramo limpio':'Tramo completo',sections[practice][1])+time+
     row('Puertas',f.passed+' / '+target)+row('Choques',f.hit)+row('Mejor tiempo',fmt(read(key,result)))+
     primary('restart','Repetir tramo')+button('choose','Elegir tramo')
  }else{
   wasRecord=!best||result<best
-  if(wasRecord){best=result;write('best',best)}
+  if(wasRecord){best=result;write(recordKey+'best',best)}
   html=head('Lago Austral',wasRecord?'Nuevo récord personal':'Descenso completo')+time+stats+row('Mejor tiempo',fmt(best))+primary('restart','Otra bajada')
  }
  show('result',html+media()+link('home','Volver al inicio'))
@@ -253,7 +256,8 @@ function nextPilot(restart){
 }
 function notice(text,life=1.1){
  if(!settings.hud&&mode==='ride')return
- $('notice').textContent=text;endNotice=f.t+life
+ if($('notice').textContent!==text)$('notice').textContent=text
+ endNotice=f.t+life
 }
 function cue(key,state,slowMotion=false){
  const hit=key==='rock'||key==='bank'||key==='land'
@@ -271,12 +275,11 @@ function event(key,n){
  if(key==='gate')notice('Puerta '+(f.next-f.first)+'  ✓'+(n>=2?'   ·   Racha ×'+n:''),.69)
  if(key==='miss')notice('Puerta perdida   +2 s',.94)
  if(key==='splash')notice('¡Al agua!',.58)
- if(key==='surface')notice('Volviendo al gomón',.91)
  if(key==='jump')notice('Salto de '+n+' m',.95)
 
 }
 function drawUI(){
- $('value').textContent=Math.round(3.6*Math.hypot(f.speed,f.airSpeed))
+ $('value').textContent=Math.round(3.6*speedOf(f))
  $('value').style.color=f.power>.4?'var(--acid)':'white'
  $('time').textContent=fmt(score(f))
  $('points').textContent=f.passed+' / '+target
@@ -285,7 +288,7 @@ function drawUI(){
  $('track').querySelector('i').style.width=(f.s-startAt)/(endAt-startAt)*100+'%'
  $('lean').firstChild.style.left=50+f.turn*49+'%'
  if(mode==='ride'&&f.t>endNotice)$('notice').textContent=''
- if(kind===1&&mode==='ride'&&settings.hud&&f.t>endNotice){
+ if(kind===1&&mode==='ride'&&!f.spill&&settings.hud&&f.t>endNotice){
   const gate=gates[f.next]
   if(gate&&gate.s<endAt&&gate.s-f.s<54){
    const diff=gate.u-f.u-.2*f.vel
@@ -293,7 +296,12 @@ function drawUI(){
   }
  }
  const next=drops.find(([s])=>s>=f.s&&s-f.s<38)
- if(mode==='ride'&&next&&settings.hud)notice('Cascada   ·   '+Math.ceil(next[0]-f.s)+' m',.1)
+ if(mode==='ride'&&f.spill>=1.065&&settings.hud){
+  const control=webcam?'Remá':touch?'Mantené el centro':pad()?'Mantené A':'Mantené Espacio'
+  const progress=Math.floor(clamp((f.spill-1.065)/.725)*20)*5
+  const action=f.assist>.5&&f.haul<.3?'Subiendo con ayuda':control+' para subir'
+  notice(progress===100?'¡A bordo!':action+' · '+progress+'%',.14)
+ }else if(mode==='ride'&&!f.spill&&next&&settings.hud)notice('Cascada   ·   '+Math.ceil(next[0]-f.s)+' m',.1)
  else if(mode==='ride'&&f.braking>.56&&settings.hud)notice('Frenando',.16)
  $('splash').style.opacity=String(1-f.impact*.45)
 }
@@ -350,7 +358,8 @@ function frame(now){
  const gesture=webcam&&sample.paddle
  const side=keys.has('KeyQ')?-1:keys.has('KeyE')?1:gesture?sample.side:0
  const brake=brakePointer!==null||keys.has('KeyS')||keys.has('ArrowDown')||game?.brake||(webcam&&sample.brake)
- const paddle=side!==0||keys.has('Space')||keys.has('ArrowUp')||now<shotUntil||game?.paddle
+ const pullCenter=f.spill&&drag!==null&&!pointer&&brakePointer===null
+ const paddle=pullCenter||side!==0||keys.has('Space')||keys.has('ArrowUp')||now<shotUntil||game?.paddle
  const input={turn,paddle,side,strength:gesture?sample.strength:1,brake}
  elapsed+=dt
  while(elapsed>=step&&!f.done){

@@ -44,7 +44,7 @@ try{
   requestAnimationFrame(control)
  },{gates,length})
  for(const s of [26,325,555,910,999,1341,1728,2144,2180,2340]){
-  await p.waitForFunction(s=>torrente.state.s>=s,s,{timeout:75000})
+  await p.waitForFunction(s=>torrente.state.s>=s,s,{timeout:150000})
   await p.screenshot({path:output+'run-'+s+'.jpg',quality:94})
   console.log(s,await p.evaluate(()=>[torrente.state.hit,torrente.state.passed,torrente.stats]))
  }

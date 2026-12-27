@@ -1,11 +1,17 @@
+import {medida} from '../vision/manos.mjs'
 // A session owns its worker and stream even if permission arrives after cancellation.
-export function track(video,onPoint,onError){
+export function track(video,onPoint,onError,onHand=()=>{}){
   let stream,worker,request,closed=false,busy=false,previous=-1
+  let manual,ready=false,scanning=false,lastScan=-1
+  function stopHands(){
+    manual?.terminate();manual=null;ready=scanning=false
+    if(!closed)onHand([],Infinity,true)
+  }
   function stop(){
     if(closed)return
     closed=true
     cancelAnimationFrame(request)
-    worker?.terminate()
+    worker?.terminate();stopHands()
     stream?.getTracks().forEach(track=>track.stop())
     video.srcObject=null
   }
@@ -17,8 +23,16 @@ export function track(video,onPoint,onError){
   async function tick(time){
     if(closed)return
     request=requestAnimationFrame(tick)
-    if(busy||video.readyState<2||video.currentTime===previous)return
+    if(video.readyState<2||video.currentTime===previous)return
     previous=video.currentTime
+    if(ready&&!scanning&&time-lastScan>=39){
+      scanning=true;lastScan=time
+      createImageBitmap(video).then(image=>{
+        if(closed||!manual){image.close();return}
+        manual.postMessage({image,time},[image])
+      }).catch(stopHands)
+    }
+    if(busy)return
     busy=true
     try{
       const image=await createImageBitmap(video)
@@ -38,7 +52,20 @@ export function track(video,onPoint,onError){
       await video.play()
       if(closed)return
       const url=URL.createObjectURL(new Blob([document.querySelector('#tracker').textContent],{type:'text/javascript'}))
+      const [loader,wasm,face,hand]=JSON.parse(document.querySelector('#assets').textContent)
       worker=new Worker(url)
+      try{
+        manual=new Worker(url)
+        manual.onerror=stopHands
+        manual.onmessage=({data})=>{
+          if(closed||!manual)return
+          if(data.error)return stopHands()
+          if(data.ready){ready=true;return}
+          scanning=false
+          onHand(data.slots.map(s=>medida(s.points,data.aspect,s.category)),performance.now()-data.time,false)
+        }
+        manual.postMessage({assets:[loader,wasm,hand],hands:true})
+      }catch{stopHands()}
       URL.revokeObjectURL(url)
       worker.onmessage=({data})=>{
         if(closed)return
@@ -48,7 +75,7 @@ export function track(video,onPoint,onError){
         onPoint(data.point,performance.now()-data.time)
       }
       worker.onerror=()=>fail('No se pudo abrir el detector de rostro.')
-      worker.postMessage({assets:JSON.parse(document.querySelector('#assets').textContent)})
+      worker.postMessage({assets:[loader,wasm,face]})
     }catch(e){
       fail(e.name==='NotAllowedError'?'No hay permiso para usar la webcam. Habilitalo en el navegador y volvé a intentar.':
         'No se pudo abrir la webcam. Comprobá que esté conectada y libre.')

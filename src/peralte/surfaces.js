@@ -132,6 +132,17 @@ export function surfaces(){
         float line=x-1.92*sin(.106*s+.4)-.68;
         float skid=(1.-smoothstep(.036,.128,abs(abs(line)-.66)))*smoothstep(.54,.94,sin(s*.192));
         diffuseColor.rgb*=clamp(.91+.18*dirt-.23*track*wear-.32*skid,.44,1.1);
+        // Las juntas siguen la ruta. La profundidad del betún y el agregado
+        // dependen de la distancia de la cámara y del ancho en pantalla.
+        float erosion=texture2D(map,vMapUv*vec2(2.8,.47)).r;
+        float repair=abs(fract((s+.43*sin(3.2*x)+.12*erosion+.015*fine)*.089)-.5)*11.24;
+        float roadAA=clamp(fwidth(s),.001,.45);
+        float tar=(1.-smoothstep(.006,.019+roadAA,repair))*(1.-smoothstep(.028,.21,roadAA));
+        float gravel=smoothstep(.48,.85,erosion)*smoothstep(2.43,4.08,abs(x));
+        diffuseColor.rgb*=1.-.36*tar-.065*wear+.32*gravel;
+      `).replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        roughnessFactor=clamp(roughnessFactor+.067+.12*gravel-.048*track-.092*tar,.71,.97);
       `)
     }
     return mat

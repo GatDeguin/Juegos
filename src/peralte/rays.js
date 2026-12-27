@@ -209,20 +209,18 @@ vec3 reflectRoad(vec3 origin,vec3 ray,vec3 sky){
 const surface=`
   if(rtMode!=0){
     float distanceToEye=length(vViewPosition);
-    vec2 ground=vMapUv*vec2(4.15,4.);
-    float filmNoise=texture2D(map,ground*vec2(.042,.019)).r;
-    float wet=smoothstep(.32,.79,.49+.17*sin(ground.y*.67+sin(ground.x*3.))
-      +.16*cos(ground.x*4.5+ground.y*.32)+.11*sin(ground.y*2.4-ground.x*1.5)+.84*(filmNoise-.56));
-    wet*=1.-smoothstep(13.,27.,distanceToEye);
-    if(wet>.025){
+    // El árido seco dispersa el rebote. Sólo las rodadas y las juntas
+    // más pulidas conservan un brillo tenue a ras de la calzada.
+    float sheen=(1.-smoothstep(.72,.87,roughnessFactor))*(1.-smoothstep(8.,20.,distanceToEye));
+    if(sheen>.06){
       vec3 eyeRay=normalize(vViewPosition);
-      vec3 N=normalize(mix(nonPerturbedNormal,normal,.23-.118*wet));
+      vec3 N=normalize(mix(nonPerturbedNormal,normal,.75));
       vec3 ray=inverseTransformDirection(reflect(-eyeRay,N),viewMatrix);
       vec3 start=rtWorld+.008*inverseTransformDirection(N,viewMatrix);
-      vec3 sky=getIBLRadiance(eyeRay,N,.15);
+      vec3 sky=getIBLRadiance(eyeRay,N,roughnessFactor);
       vec3 reflected=reflectRoad(start,ray,sky);
       float F=.042+.958*pow(1.-clamp(dot(N,eyeRay),0.,1.),5.);
-      outgoingLight=outgoingLight*(1.-wet*(.16+.56*F))+reflected*wet*F*.74;
+      outgoingLight=mix(outgoingLight,reflected,.12*sheen*F);
     }
   }
   #include <opaque_fragment>

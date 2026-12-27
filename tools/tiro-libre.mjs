@@ -7,6 +7,7 @@ export function buildFreeKick(options){
   const start=html.indexOf(marker), end=html.indexOf('</script>',start)
   if(start<0||end<0)throw Error('No se encontró el módulo de Tiro Libre')
   const head=html.slice(0,start)
+    .replace('src/tiro-portada.jpg','data:image/jpeg;base64,'+fs.readFileSync('src/tiro-portada.jpg').toString('base64'))
     .replace(/<link rel="preconnect"[\s\S]*?<link [^>]*rel="stylesheet">/,'<!--FONTS-->')
     .replace(/<script type="importmap">.*?<\/script>/,'')
   const code=html.slice(start+marker.length,end)

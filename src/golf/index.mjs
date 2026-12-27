@@ -12,11 +12,15 @@ import {Avatar,poseFromDriver,idlePose} from './cuerpo.mjs'
 import {polishClubs,adapt} from './materiales.mjs'
 import {Effects} from './efectos.mjs'
 import {World,Body,Ragdoll,blend} from './fisica.mjs'
+import {dressCourse} from './salida.mjs'
 import {buildProps} from './utileria.mjs'
 import {frameCameras,cameraTick} from './camaras.mjs'
-import {openMenu,scoreCard,turnSign,pauseButton} from './menu.mjs'
+import {openMenu,scoreCard,turnSign,pauseButton,styles} from './menu.mjs'
 
 export {courseUniforms,ground,Post}
+export {puttLaunch,puttEstimate} from './putt.mjs'
+export {MAX_TRACE,startTrace,traceFrame} from './estela.mjs'
+export {followBall} from './camaras.mjs'
 export const noise=(...f)=>{const n=N(...f);st.perlin=n.perlin;return n}
 export const savedQuality=()=>{try{return loadSaved(localStorage).quality}catch{return null}}
 // Los árboles no crecen en el mar, en la playa ni en paredes de roca.
@@ -38,7 +42,7 @@ export function install(api){
  let storage;try{storage=localStorage}catch{}
  const saved=loadSaved(api.test?undefined:storage),params=new URLSearchParams(location.search),courseOf=id=>COURSES.find(c=>c.id===id)||COURSES[0]
  st.preferences=saved
- let match,avatars=[],fx,world,props,crowd,marks=[],mood={},last=V(),started=false,choice,before='',posed=false
+ let match,avatars=[],fx,world,props,garden,crowd,marks=[],mood={},last=V(),started=false,choice,before='',posed=false
  const A=()=>api.A,g=()=>api.golfer
 
  const setPlayers=list=>{
@@ -72,7 +76,7 @@ export function install(api){
  const plus={
   edit:null,
   st,courses:COURSES,saved,get match(){return match},set match(v){},get avatars(){return avatars},get fx(){return fx},get physics(){return world},get mood(){return mood},
-  boot(){st.course=courseOf(params.get('cancha')||saved.course);api.setCourse(st.course);setPlayers(api.test?[saved.players[0]]:saved.players)},
+  boot(){styles();st.course=courseOf(params.get('cancha')||saved.course);api.setCourse(st.course);setPlayers(api.test?[saved.players[0]]:saved.players)},
   light(sky,c){
    const q=c.sun,e=Math.max(.02,sky.sunDir.y),soft=Math.pow(e/Math.max(e,.3),.55)
    sky.sunColor.multiply(new T.Color(...q.tint));sky.sunIntensity*=q.power*soft
@@ -91,6 +95,7 @@ export function install(api){
    for(const c of Object.values(d.clubs))c.group.traverse(m=>{if(m.isMesh&&swap.has(m.material))m.material=swap.get(m.material)})
    crowd=new T.Group();crowd.name='espera';s.add(crowd)
    marks=avatars.map(()=>{const m=api.ball.clone();m.visible=false;s.add(m);return m})
+   garden=dressCourse(api,o.markers)
    world=new World();props=buildProps({scene:s,world,Body});frameCameras(api.director)
   },
   dispose(scene){
@@ -162,6 +167,18 @@ export function install(api){
     for(const s of d.footShadows||[])s.visible=!mood.fall&&!(a.state==='holed'&&mood.joy>.5);me.setHeadVisible(d.head.visible);me.update(p,dt,{wind})
    }
    if(a.state==='address'&&before==='intro')turnSign(match,api)
+   if(a.state!==before){
+    const flight=a.state==='flight'
+    const distance=document.getElementById('hDist'),lie=document.getElementById('hLie')
+    distance.previousElementSibling.textContent=flight?'Dist. inicial':'Al hoyo'
+    lie.previousElementSibling.textContent=flight?'Suelo inicial':'Suelo'
+    if(a.state==='settle'||a.state==='holed'){
+     const sunk=a.state==='holed'&&a.sim?.result==='holed'
+     api.hud.setDist(sunk?0:api.distance())
+     if(sunk)lie.textContent='En el hoyo'
+     else api.hud.setLie(a.lie)
+    }
+   }
    before=a.state;d.clubs[d.kind].group.visible=true;if(plus.edit&&a.title){posed=true;fitting(dt);return}
    if(posed){posed=false;api.ball.visible=true;seat();avatars.forEach(v=>v.group.visible=true)}
    crowd.visible=!intro&&(a.state!=='photo');const at=crowd.visible&&avatars.length>1?spots():[];let j=0
@@ -173,7 +190,7 @@ export function install(api){
    })
    const b=api.ball.position;if(a.state==='flight'){const h=world.ball(last,b,Math.max(dt,1e-3));if(h){api.audio.trunk();fx.burst(b,'grass',12,0)}}
    squashTick(b,last,dt);last.copy(b)
-   world.update(dt);props.update(dt,cam);st.waves?.update(dt)
+   world.update(dt);props.update(dt,cam);garden(cam);st.waves?.update(dt)
    for(const m of st.waters||[])m.material.uniforms.time.value+=dt
    cameraTick(api,mood,dt,match);const dir=V();cam.getWorldDirection(dir);dir.y=0;dir.normalize();movePatch(cam.position,dir,b)
   },

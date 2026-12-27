@@ -1,16 +1,70 @@
 import * as T from 'three'
-import {rng,blend,path,grade} from './flight.mjs'
+import {rng,blend,floor,grade,mirrorStart,mirrorEnd} from './flight.mjs'
+
+// The suit stops at contact, but the ice fragments keep moving. Solve each
+// arc from the recorded hit time so that pausing and seeking never emit more.
+function iceBurst(scene){
+ const rand=rng(321),seeds=[]
+ for(let i=0;i<176;i++)seeds.push(rand(),rand(),rand(),rand())
+ const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
+ geo.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seeds),4))
+ geo.instanceCount=seeds.length/4
+ const age={value:0},power={value:1}
+ const mat=new T.ShaderMaterial({
+  uniforms:{age,power},transparent:true,depthWrite:false,
+  vertexShader:`
+   uniform float age,power;
+   attribute vec4 seed;
+   varying vec2 st;
+   varying float alpha,mist;
+   void main(){
+    mist=step(.73,seed.w);
+    float t=age+.018;
+    vec3 v=vec3(17.*seed.x-8.5,1.2+seed.y*4.2,3.-seed.z*19.)*power;
+    vec3 p=v*t-vec3(0.,4.905*t*t,0.);
+    vec4 eye=modelViewMatrix*vec4(p,1.);
+    float size=mix(.013+.054*seed.w,.15+.29*seed.y+.56*t,mist);
+    float spin=seed.z*6.28+(seed.y-.5)*29.*t;
+    vec2 facet=position.xy*vec2(1.,mix(.34+.6*seed.x,1.,mist));
+    eye.xy+=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*facet*size;
+    st=uv*2.-1.;
+    gl_Position=projectionMatrix*eye;
+    float a=smoothstep(.12,.65,-eye.z)*(1.-smoothstep(.13+.12*seed.w,.46,t));
+    alpha=a*mix(.95,.21,mist);
+   }`,
+  fragmentShader:`
+   varying vec2 st;
+   varying float alpha,mist;
+   void main(){
+    float shape=mix(1.-smoothstep(.32,1.,abs(st.x)+abs(st.y)),exp(-4.*dot(st,st)),mist);
+    gl_FragColor=vec4(.74,.93,1.,alpha*shape);
+   }`
+ })
+ const cloud=new T.Mesh(geo,mat)
+ cloud.name='RS-Escarcha';cloud.frustumCulled=false;cloud.renderOrder=4
+ scene.add(cloud)
+ return f=>{
+  const contact=f.hit?.ice
+  cloud.visible=!!(contact&&f.reset&&f.t-f.hit.t<.45)
+  if(!cloud.visible)return
+  age.value=f.t-f.hit.t
+  power.value=.62+.5*blend(f.hit.speed,18,76)
+  cloud.position.set(contact.x,contact.y,-contact.s)
+  cloud.rotation.x=Math.atan(grade(contact.s))
+ }
+}
 
 // Project both ends of each exposure through the current camera. The flecks
 // remain fixed to the valley as the player banks, cuts to the helmet or seeks.
 export function slipstream(scene){
- const rand=rng(752),count=1800
+ const rand=rng(752),count=1800,burst=iceBurst(scene)
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  const seeds=[]
  for(let i=0;i<count;i++)seeds.push(rand(),rand(),rand(),rand())
  geo.setAttribute('seed',new T.InstancedBufferAttribute(new Float32Array(seeds),4))
  geo.instanceCount=count
- const uniforms={level:{value:path(1944)-1.58},slope:{value:grade(1944)},origin:{value:new T.Vector3()},air:{value:new T.Vector3()},
+ const centre=(mirrorStart+mirrorEnd)*.5
+ const uniforms={level:{value:floor(centre,0)-centre*grade(centre)},slope:{value:grade(centre)},origin:{value:new T.Vector3()},air:{value:new T.Vector3()},
   clock:{value:0},veil:{value:0},leaves:{value:0},rush:{value:0}}
  const material=new T.ShaderMaterial({
   uniforms,transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
@@ -27,7 +81,7 @@ export function slipstream(scene){
     float chip=step(.69,seed.w);
     float leaf=step(.74,seed.w)*leaves;
     // Low spray follows the sloping mirror. Keep it under the flier.
-    if(chip>.5)p.y=level-(p.z+1944.)*slope+seed.y*.52;
+    if(chip>.5)p.y=level-p.z*slope+seed.y*.52;
     vec4 eye=viewMatrix*vec4(p,1.);
     float z=-eye.z;
     vec3 dir=mat3(viewMatrix)*air;
@@ -58,13 +112,14 @@ export function slipstream(scene){
  spray.frustumCulled=false;spray.renderOrder=5
  scene.add(spray)
  return (f,velocity)=>{
+  burst(f)
   spray.visible=velocity.z<0&&f.speed>29
   if(!spray.visible)return
   uniforms.air.value.copy(velocity)
   uniforms.origin.value.set(f.x,f.y,-f.s-9)
   uniforms.clock.value=f.t
   uniforms.rush.value=blend(f.speed,29,55)*(.78+.32*blend(f.s,870,1170))
-  uniforms.veil.value=blend(f.s,1850,1875)*(1-blend(f.s,2010,2030))*(1.-blend(f.gap,.3,2.5))
+  uniforms.veil.value=blend(f.s,mirrorStart-8,mirrorStart+5)*(1-blend(f.s,mirrorEnd-10,mirrorEnd))*(1.-blend(f.gap,.3,2.5))
   uniforms.leaves.value=blend(f.s,2670,2850)*(1-blend(f.s,3590,3680))
  }
 }

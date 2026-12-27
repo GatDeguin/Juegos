@@ -16,15 +16,24 @@ export function bend(a,b,guide,first,last){
 }
 
 // Las posiciones son locales al cuadro, antes de orientar la bici en la pista.
-export function riderPose(r,whip,frame,profile){
-  const {tuck,brake,shock,load,steer,crank}=r
+export function riderPose(r,whip,frame,profile,bar,ride){
+  const {tuck,shock,load,steer,crank}=r
+  const brake=ride?.brake??r.brake
+  // El manillar ya puede volver al centro mientras la masa aún deriva.
+  // Compensar con cadera y rodillas según el apoyo real de ambos ejes.
+  const turn=r.air?0:clamp(r.v/12)*(.67*r.lean+.33*clamp(r.vx/7,-1,1))
+  const axle=ride?ride.front-ride.rear:0
+  const lift=ride?.rebound||0
+  const pedalStroke=!r.air?Math.sin(crank)*clamp(r.v/8)*(1-brake):0
   const flight=r.air?clamp(r.flight/5)*clamp((r.vy+12)/5):0
   const breath=.004*Math.sin(r.t*4.3)*(1-.85*flight)
-  const hip=V(.089*whip,profile.height-.104*tuck-.152*shock-.061*load+.043*flight+breath,
+  const hip=V(.089*whip-.064*turn+.009*pedalStroke,
+    profile.height-.104*tuck-.152*shock-.061*load+.043*flight+breath+.41*lift-.016*Math.abs(turn),
     profile.back+.095*brake+.074*flight+.063*shock)
-  const spine=new Euler(-profile.reach-.22*tuck+.17*brake+.20*flight,.35*whip,-.26*whip+.12*r.lean)
+  const spine=new Euler(-profile.reach-.22*tuck+.17*brake+.20*flight+.55*axle-.052*shock,
+    .35*whip-.13*turn,-.26*whip+.12*r.lean+.053*turn-.014*pedalStroke)
   const q=new Quaternion().setFromEuler(spine)
-  const grip=new Euler(0,-steer*.27,-steer*.08,'YXZ')
+  const grip=bar||new Euler(0,-steer*.27,-steer*.08,'YXZ')
   const limbs=[-1,1].map(side=>{
     const hand=V(.41*side,.03,.049).applyEuler(grip).add(V(0,1.02,-.381)).add(frame)
     const shoulder=V(.205*side,.444,0).applyQuaternion(q).add(hip)
@@ -44,8 +53,8 @@ export function riderPose(r,whip,frame,profile){
   }
   for(const limb of limbs){
     const {side,shoulder,hand,ankle,socket}=limb
-    limb.elbow=bend(shoulder,hand,V(side*profile.elbow,-.55,.69-.19*flight),lengths[0],lengths[1])
-    limb.knee=bend(socket,ankle,V(side*profile.knee+.10*whip,.06,-1),lengths[2],lengths[3])
+    limb.elbow=bend(shoulder,hand,V(side*(profile.elbow+.16*shock)-.12*turn,-.55+.16*brake,.69-.19*flight),lengths[0],lengths[1])
+    limb.knee=bend(socket,ankle,V(side*(profile.knee+.085*shock)+.10*whip+.24*turn,.06,-1),lengths[2],lengths[3])
   }
   return {hip,spine,limbs}
 }

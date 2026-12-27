@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {chestRig} from './chest.js'
 import {rider} from './rider.js'
 import {makeLandscape} from './trail.js'
 import {surfaces} from './shading.js'
@@ -7,7 +8,7 @@ import {clamp,mix,slideAmount} from './mountain.js'
 export function createView(canvas,assets){
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
  r.shadowMap.type=T.PCFSoftShadowMap
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,16/9,.035,355)
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(61,16/9,.035,1000)
  const sun=new T.DirectionalLight(0xffdfb6,2.6),ambient=new T.HemisphereLight(0xd8edff,0xc2d5ff,1.6)
  const rim=new T.DirectionalLight(0x98c7ff,1.5)
  rim.position.set(-4,3,-5)
@@ -55,15 +56,7 @@ export function createView(canvas,assets){
  }))
  shadow.rotation.x=-Math.PI/2;shadow.scale.set(1.41,.91,1);shadow.position.set(-.09,.028,0)
  a.root.add(shadow)
- const kit=new T.Group();camera.add(kit)
- const nose=a.deck.clone();kit.add(nose)
- const mitts=a.arms.map(({hand,fore})=>{
-  const g=new T.Group(),glove=hand.clone(),sleeve=fore.clone()
-  sleeve.scale.set(1.25,.648,1.25)
-  glove.position.y=.644;glove.scale.setScalar(1.32)
-  glove.rotation.x=.13
-  g.add(glove,sleeve);kit.add(g);return g
- })
+ const chest=chestRig(a)
  const dark=new T.Color(0x26385c),light=new T.Color(0xcfd9ed)
  let last=null,ratio=1
  function resize(o){
@@ -75,7 +68,7 @@ export function createView(canvas,assets){
  function lens(f){camera.fov=f;camera.updateProjectionMatrix()}
  function shop(o,t,turn){
   if(last!=='shop'){trail.clear();a.dress(o);last='shop'}
-  m.sky.visible=fx.snow.visible=fx.trail.visible=kit.visible=bird.visible=false
+  chest.toggle(false);m.sky.visible=fx.snow.visible=fx.trail.visible=bird.visible=false
   shadow.visible=true
   a.root.visible=true;a.root.position.set(0,0,0);a.root.rotation.set(0,turn,0)
   a.deck.position.set(-.57,.83,.15);a.deck.rotation.set(Math.PI/2,0,.05)
@@ -86,26 +79,25 @@ export function createView(canvas,assets){
   ambient.intensity=1.48;ambient.color.set(0xfff3eb)
   fog.density=0;r.render(scene,camera)
  }
- const sight=new T.Vector3()
  const iceLight=new T.Color(0x68c3ff),iceFog=new T.Color(0x4192bc)
  let programShadows
- function draw(c,s,o,mode,history,at,orbit=0){
+ function draw(c,s,o,mode,history,at,orbit=0,waiting=false){
   const low=o.quality==='eco',u=m.data
   if(last!==c){
    camera.clearViewOffset();a.dress(o);a.deck.position.set(0,0,0);a.deck.rotation.set(0,0,0)
    last=c
   }
-  const {d,x,t,air,lean}=s,side=o.stance==='regular'?1:-1,w=c.climate(d)
-  const pos=c.center(d)+x,z=-d,y=c.y(d,x)+(s.rail?.42:0)
+  const {d,x,t,air,lean}=s,home=o.stance==='regular'?1:-1,side=s.switched?-home:home,w=c.climate(d)
+  const pos=c.center(d)+x,z=-d,y=c.y(d,x)
   const slope=Math.atan((c.y(d+.4,x)-c.y(d-.4,x))/.8)
   const turn=Math.atan(c.tangent(d))
   const eyes=mode===1,top=mode===2
   m.ice.visible=!top
-  a.root.visible=!eyes;m.sky.visible=fx.snow.visible=fx.trail.visible=true
+  a.root.visible=true;m.sky.visible=fx.snow.visible=fx.trail.visible=true
   a.root.position.set(pos,y+air,z)
-  a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin,air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
+  a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin+(s.align||0),air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
   a.pose({...s,slide:slideAmount(c,s),finish:c.length-2},side)
-  trail.update(c,s,low)
+  trail.update(c,s,low,waiting,o.lineHelp)
   if(programShadows!==r.shadowMap.enabled){
    programShadows=r.shadowMap.enabled
    r.compileAsync(trail.programs,camera,scene)
@@ -120,27 +112,31 @@ export function createView(canvas,assets){
    wings[0].rotation.z=-(wings[1].rotation.z=.14+.066*Math.sin(t*2.17))
   }
   const shake=o.stable?0:(s.bump*.05+s.land*.023+s.v*.00024)*Math.sin(t*32)
-  let heading=turn*.69+s.ang*.29,roll=0
-  kit.visible=eyes
+  // Anticipation follows the surface, with no hidden camera state across cuts or seeks.
+  const load=o.stable?0:clamp(s.v/19)*(1-clamp(air*3))
+  const ahead=Math.atan(c.tangent(d+.21*s.v))
+  const tilt=load*(Math.atan((c.y(d+1.15,x)-c.y(d,x))/1.15)-slope)
+  const heading=turn*.69+s.ang*.29+(ahead-turn)*.27*load
+  let roll=0
+  chest.toggle(eyes)
   if(eyes){
-   lens((camera.aspect<1?88:70)+Math.min(5,s.v*.23))
-   const crouch=clamp(s.tuck+.4*Math.abs(lean)+.35*s.land)
-   camera.position.set(pos+lean*.36,y+air+1.51-.68*crouch+shake,z-.14)
-   roll=o.stable?0:-lean*.158
-   camera.rotation.set(-.24+.32*slope-.022*s.rise,-heading,roll,'YXZ')
-   nose.position.set(.029*side-lean*.122+side*.16*clamp(air),-.557+.085*crouch-.023*s.land+.137*clamp(air),-.18)
-   nose.rotation.set(-.14+.156*clamp(air)+.127*s.grip,s.ang*.245-side*.036-.32*s.brake*side,-lean*.39+.26*s.grip*side)
-   for(let i=0;i<2;i++){
-    const k=i*2-1,g=mitts[i]
-    const f=clamp(.23+lean*k*.84+(k===side?s.grip*.62:.15)+.32*s.tuck+.09*s.land)
-    const factor=Math.min(1,camera.aspect)
-    const wave=o.stable?0:.022*Math.sin(t*4.65+k)+.015*s.land
-    const lift=clamp(air*.87)
-    const reach=clamp(f+.22*(side===k?1:0)+.51*lift)
-    g.position.set(k*(1.11-.23*reach)*factor,-.774+.193*reach+wave+(.34-.19*k*side)*lift,-.42-.085*reach)
-    g.rotation.set(-1.39+.16*reach+.31*lift,k*(.54-.075*reach)*factor,k*.21,'YXZ')
-    g.rotateY(k*(-.46+.13*f))
-   }
+   // Anclaje a la parte alta del pecho. La tabla se mueve bajo el jugador.
+   const lift=clamp(air*.78),absorb=4*s.land*(1-s.land)
+   const crouch=clamp(s.tuck+.35*Math.abs(lean)+.18*s.brake+.40*absorb)
+   const hold=s.grip*lift
+   const lag=clamp(lean-s.vx/Math.max(1,Math.min(10,s.v*.72)),-1,1)
+   const across=home*(s.lookSide??1)
+   const sideEye=.378*across+.228*lean+(o.stable?0:.035*lag)
+   const behind=.215+.034*crouch+.047*lift
+   const eyeHeight=1.485-.34*crouch-.134*lift-.21*hold
+   const co=Math.cos(heading),si=Math.sin(heading)
+   camera.position.set(pos+sideEye*co-behind*si,y+air+eyeHeight+shake,z+sideEye*si+behind*co)
+   lens((camera.aspect<1?91:83)+Math.min(4,s.v*.17))
+   roll=o.stable?0:-lean*.091-s.ang*.051+lag*.039+.038*Math.sin(s.spin)*lift
+   const pitch=-.443+.42*slope+.19*tilt-.109*lift-.12*hold-.065*crouch
+   const yaw=-heading+across*.046+(o.stable?0:.062*lag+.157*Math.sin(s.spin)*lift)
+   camera.rotation.set(pitch,yaw,roll,'YXZ')
+   chest.fit(camera,s,side,lag,o.stable,across)
   }else if(top){
    // Film straight down. The part of the run just completed goes into the upper frame.
    const across=clamp(Math.min(1,camera.aspect)*1.39-.9*Math.sin(turn),-.66,2.2)
@@ -157,16 +153,16 @@ export function createView(canvas,assets){
    const grab=clamp(s.airTime*1.8)*s.grip*clamp(air*.61)
    const action=o.stable?0:Math.max(grab,slide*.74)
    const bend=o.stable?0:lean
-   const az=heading-.32*bend-side*(o.stable?0:1.54*grab+.94*slide)
+   const az=heading-.32*bend-home*(s.lookSide??1)*(o.stable?0:1.54*grab+.94*slide)
    const back=(narrow?4.12:3.04)+s.v*.009+air*.105-(.53+.13*air)*action-.27*carve
-   const cx=pos-back*Math.sin(az)+.28*side*(1-action)
+   const cx=pos-back*Math.sin(az)+.28*home*(s.lookSide??1)*(1-action)
    const cz=z+back*Math.cos(az)
    const cy=Math.max(y+air*.91+1.86+shake-.39*carve-2.48*action,c.y(-cz,cx-c.center(-cz))+.77)
    camera.position.set(cx,cy,cz)
    lens((narrow?66:50)+s.v*.126-4.8*action)
-   const aim=heading-.25*bend-.041*side
+   const aim=heading-.18*bend-.041*home*(s.lookSide??1)
    const alt=clamp((slope+.19)*.15,-.083,.098)
-   camera.rotation.set(-.32+alt+.075*carve,-aim,-.09*bend,'YXZ')
+   camera.rotation.set(-.32+alt+.075*carve,-aim,-.059*bend,'YXZ')
    if(action){
     const rest=camera.quaternion.clone()
     camera.lookAt(pos,y+air+.51,z)
@@ -183,10 +179,8 @@ export function createView(canvas,assets){
   fog.color.copy(light).lerp(dark,w.night).lerp(iceFog,w.ice*.62)
   u.clock.value=t;u.climate.value.set(w.night,w.storm,w.ice,w.forest)
   u.focus.value.set(pos,d,c.school?1:w.park,1-clamp(air))
-  const pitch=camera.getWorldDirection(sight).y
-  u.view.value.set(Math.min(2.03,camera.aspect),heading*.127+(mode===3?-.17*Math.sin(orbit):0),roll,
-   -.194+.082*w.night+.38*clamp(pitch+.316,-.22,.75))
-  fx.update(c,s,history,at,w,innerHeight*ratio,low)
+  u.grade.value=c.drop/c.length
+  fx.update(c,s,history,at,w,innerHeight*ratio,low,side)
   r.render(scene,camera)
  }
  return {r,resize,shop,draw,ready}

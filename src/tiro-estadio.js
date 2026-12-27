@@ -1,5 +1,31 @@
 // Las filas comparten malla. Cada espectador conserva su ropa, postura y demora.
 import * as T from 'three'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+
+// Piezas que no se mueven entre sí. Hornear únicamente el transform local
+// de cada pieza conserva el seguimiento del conjunto (cámaras de prensa).
+export function combineRigid(group){
+ group.updateMatrixWorld(true)
+ const origin=group.matrixWorld.clone().invert(),sets=new Map()
+ group.traverse(o=>{
+  if(!o.isMesh)return
+  const key=[o.material.uuid,o.castShadow,o.receiveShadow,!!o.geometry.index].join('/')
+  if(!sets.has(key))sets.set(key,[])
+  sets.get(key).push(o)
+ })
+ for(const parts of sets.values()){
+  if(parts.length===1)continue
+  const merged=mergeGeometries(parts.map(part=>part.geometry.clone().applyMatrix4(
+   new T.Matrix4().multiplyMatrices(origin,part.matrixWorld)
+  )))
+  if(!merged)continue
+  const first=parts[0],batch=new T.Mesh(merged,first.material)
+  batch.castShadow=first.castShadow
+  batch.receiveShadow=first.receiveShadow
+  for(const part of parts)part.removeFromParent()
+  group.add(batch)
+ }
+}
 const V=(...xyz)=>new T.Vector3(...xyz)
 // Perfiles independientes. Los brazos rotan desde la manga sin tensar el pecho.
 // Todas las medidas se expresan en metros desde el escalón de cada fila.
@@ -145,11 +171,22 @@ export function goalLine(scene,post,height,depth,backHeight){
 const clothUV=`
  vec2 jerseyAt(float variant,vec2 coord){
   float k=floor(variant*10.);
-  vec2 center=k<1.?vec2(595.,77.):k<2.?vec2(773.,129.):k<3.?vec2(544.,459.):
-   k<4.?vec2(414.,302.):k<5.?vec2(904.,370.):k<6.?vec2(545.,533.):
-   k<7.?vec2(376.,813.):k<8.?vec2(961.,952.):k<9.?vec2(1178.,556.):vec2(1041.,160.);
-  vec2 px=center+vec2(19.,-11.)*clamp(coord,vec2(-1.),vec2(1.));
+  vec2 center=k<1.?vec2(595.,77.):k<2.?vec2(375.,641.):k<3.?vec2(625.,636.):
+   k<4.?vec2(414.,302.):k<5.?vec2(239.,473.):k<6.?vec2(1134.,414.):
+   k<7.?vec2(1373.,707.):k<8.?vec2(811.,957.):k<9.?vec2(980.,886.):vec2(951.,702.);
+  vec2 px=center+vec2(16.,-9.)*clamp(coord,vec2(-1.),vec2(1.));
   return vec2(px.x,1024.-px.y)/vec2(1536.,1024.);
+ }
+`
+// El reloj y la excitación ya viajan en cada cuadro de repetición.
+// Una misma grada comparte una tendencia, cada hincha conserva un desfase.
+const reaction=`
+ float crowdResponse(vec3 seat,float phase,float intensity,float moment){
+  float group=.5+.5*sin(seat.x*.4+seat.z*.27+seat.y*.47);
+  float onset=.128+group*.145+.35*phase;
+  float energy=smoothstep(onset,onset+.32,intensity);
+  float accent=.5+.5*sin(moment*(2.1+1.34*phase)+phase*20.+seat.y*.63);
+  return energy*(.62+.21*accent+.17*group);
  }
 `
 export function fans(scene,material,uniforms,people,seats,atlas){
@@ -160,10 +197,10 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  const skin=[0x98644b,0xc58b63,0xd8a079,0x724533,0xc79d82,0x6d4d38,0xdda484]
  material.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms,{facesMap:{value:atlas}})
-  sh.vertexShader='attribute vec2 portrait;varying vec3 faceCoord,kitCoord;uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec2 portrait;varying vec3 faceCoord,kitCoord;uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+reaction+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
    float phase=person.x,amp=person.y,stand=person.w;
-   float cheer=smoothstep(phase*.48,phase*.48+.5,uE);
+   float cheer=crowdResponse(instanceMatrix[3].xyz,phase,uE,uT);
    float beat=sin(uT*(4.+phase*5.)+amp*17.);
    float y=position.y-stand*.51;
    float variation=fract(phase*62.46+amp*9.);
@@ -172,7 +209,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    float gesture=fract(variation*5.59+side*.304+amp);
    float crowdWave=.5+.5*sin(uT*.93+variation*52.);
    transformed.x*=mix(.865,1.12,variation);
-   transformed.y+=.045*side*sin(phase*12.)*smoothstep(.62,1.26,y);
+   transformed.y+=.026*side*sin(phase*12.)*smoothstep(.62,1.26,y);
    float strength=smoothstep(.24,.8,y);
    // Coordenadas en la cara. La textura nunca se proyecta sobre el pecho.
    float fh=y-1.162;
@@ -183,17 +220,18 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    float oneSide=step(0.,position.x*(phase-.5));
    float held=step(.44,amp)*mix(.35,1.96,fract(amp*13.41))*mix(step(.77,phase),1.,oneSide);
    float bend=smoothstep(.42,.94,y);
-   float yaw=sin(amp*17.3+phase*4.8+uT*.37)*(.14*bend+.42*smoothstep(.92,1.17,y));
-   float lift=mix(held+.14*beat+gesture*.49,1.37+gesture*1.14+beat*.21,cheer)*w;
+   float yaw=sin(amp*17.3+phase*4.8+uT*(.28+.51*amp))*(.11*bend+.38*smoothstep(.92,1.17,y))*(1.-.58*cheer);
+   float salute=(1.46+gesture*1.11+beat*.21)*mix(.21,1.,smoothstep(.13,.29,amp+oneSide*.23));
+   float lift=mix(held+.10*beat+gesture*.4,salute,cheer)*w;
    transformed.x+=side*w*(.085*gesture-.029+.038*crowdWave);
    transformed.y+=w*(.068*gesture-.041);
    vec2 delta=transformed.yz-vec2(.935+stand*.51,.078);
    transformed.yz+=mat2(cos(lift)-1.,-sin(lift),sin(lift),cos(lift)-1.)*delta;
    transformed.xz=mat2(cos(yaw),sin(yaw),-sin(yaw),cos(yaw))*transformed.xz;
-   transformed.x+=strength*(.051*sin(uT*(1.+phase)+amp*30.)+person.z*.022+.129*(phase-.5));
-   transformed.z+=strength*(.19*amp-.045);
+   transformed.x+=strength*(.037*sin(uT*(.8+phase)+amp*30.)+person.z*.022+.129*(phase-.5));
+   transformed.z+=strength*(.155*amp-.045+(.064-.109*cheer)*smoothstep(.12,.56,uE));
    transformed.y+=strength*(.078*sin(phase*51.)+.05*position.x);
-   transformed.y+=strength*cheer*(.058+.09*amp)*(.7+.3*beat);
+   transformed.y+=strength*cheer*(.069+.131*amp)*(.7+.3*beat);
    vec3 cloth=instanceColor;
    // La grada permanece en sombra bajo la cubierta, con variación por sector.
    float shade=sin(instanceMatrix[3].x*.92+instanceMatrix[3].z*1.13);
@@ -212,7 +250,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    vec3 faceInk=texture2D(facesMap,faceCoord.xy).rgb;
    vec3 weave=texture2D(facesMap,jerseyAt(kitCoord.z,vec2(kitCoord.x*4.7,(kitCoord.y-.783)*4.3))).rgb;
    float weight=smoothstep(.53,.65,kitCoord.y)*(1.-smoothstep(.93,1.014,kitCoord.y))*(1.-smoothstep(.163,.218,abs(kitCoord.x)));
-   vec3 tex=mix(tint,weave*.71,weight*(.48+.39*kitCoord.z));
+   vec3 tex=mix(tint,weave*.48,weight*(.38+.31*kitCoord.z));
    diffuseColor.rgb*=mix(tex,faceInk*.94,faceCoord.z*.89);
   `)
  }
@@ -275,7 +313,7 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  let i=0
  for(const {p,yaw} of chairs){
   const color=new T.Color(choose([0x295985,0x1c3550,0x314f62]))
-  m.rotation.y=yaw
+  m.rotation.set(0,yaw,0)
   for(const [w,h,d,y,z] of [[.45,.35,.05,.602,-.26],[.446,.048,.363,.407,-.091],[.092,.4,.11,.2,-.12]]){
    m.position.copy(p).add(V(Math.sin(yaw)*z,y,Math.cos(yaw)*z));m.scale.set(w,h,d);m.updateMatrix()
    batch.setMatrixAt(i,m.matrix);batch.setColorAt(i++,color)
@@ -306,16 +344,16 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level,localX; uniform float uE,uT;\n'+sh.vertexShader
+  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level,localX; uniform float uE,uT;\n'+reaction+sh.vertexShader
    .replace('#include <uv_vertex>',`#include <uv_vertex>
     cloth=fract(2.71*place.y+place.w*3.27);
     level=position.y;localX=position.x;
     vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*139.,1024.-centerPx.y+uv.y*139.)/vec2(1536.,1024.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
-    float wake=smoothstep(.18+place.z*.48,.49+place.z*.48,uE);
+    float wake=crowdResponse(instanceMatrix[3].xyz,place.z,uE,uT);
     // Extender la base de las figuras de pie hasta la fila de apoyo.
     transformed.y-=raised*(1.-smoothstep(.38,.79,position.y));
-    float turned=sin(place.x*9.63+place.w*33.41)*.54*smoothstep(.91,1.13,position.y);
+    float turned=sin(place.x*9.63+place.w*33.41+uT*(.19+.41*place.z))*.47*smoothstep(.91,1.13,position.y)*(1.-.54*wake);
     transformed.xz=mat2(cos(turned),sin(turned),-sin(turned),cos(turned))*(transformed.xz-vec2(0.,.175))+vec2(0.,.175);
     float pitch=(.09*(place.w-.5)+.039*sin(uT*(1.+place.z)+place.x)+wake*(place.w-.4)*.24);
     float lean=smoothstep(.24,.9,position.y);
@@ -326,8 +364,8 @@ function terrace(scene,blocks,atlas,rand,uniforms){
     transformed.x*=1.+.184*slant*shoulder;
     transformed.x+=lean*(place.z-.5)*.255-.053*slant*smoothstep(.93,1.23,position.y);
     transformed.z+=lean*(place.w-.5)*.15;
-    transformed.y+=lean*(.135*sin(place.x+place.z*9.2)+.024*cos(uT*1.76+place.w*8.));
-    transformed.x+=.079*lean*sin(place.x+place.w*4.66+uT*.61);
+    transformed.y+=lean*(.135*sin(place.x+place.z*9.2)+.018*cos(uT*(.77+place.z)+place.w*8.));
+    transformed.x+=.052*lean*sin(place.x+place.w*4.66+uT*(.45+.37*place.w));
     transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
     transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
   sh.fragmentShader='varying float cloth,level,localX;\n'+clothUV+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -335,7 +373,8 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    float neck=smoothstep(.54,.598,h);
    float sleeve=smoothstep(.144,.181,abs(localX));
    vec3 team=mix(vec3(.027,.057,.094),vec3(.17,.399,.597),smoothstep(.23,.63,cloth));
-   if(cloth>.69) team=mix(vec3(.65,.71,.74),vec3(.09,.31,.48),step(.89,cloth)*step(.5,fract(12.*localX)));
+   float stripes=.5+.5*sin(75.4*localX)*(1.-smoothstep(.018,.063,fwidth(localX)));
+   if(cloth>.69) team=mix(vec3(.65,.71,.74),vec3(.09,.31,.48),step(.89,cloth)*stripes);
    if(cloth<.075) team=vec3(.23,.046,.031);
    team*=.66+.14*cos(localX*44.+h*13.+cloth)+.093*sin(h*51.+3.*cloth);
    team=mix(vec3(.026,.04,.058),team,smoothstep(.055,.124,h));
@@ -349,7 +388,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    diffuseColor.rgb=mix(team,diffuseColor.rgb,neck);
    float torso=smoothstep(.105,.33,h)*(1.-smoothstep(.59,.73,h));
    vec3 dye=mix(vec3(.71,.78,.87),vec3(1.24,1.07,.91),cloth);
-   if(cloth>.858)dye=vec3(2.08,.49,.37);
+   if(cloth>.909)dye=vec3(1.52,.54,.45);
    if(cloth<.101)dye=vec3(.5,.47,.42);
    diffuseColor.rgb*=mix(vec3(1.),dye,torso);
    diffuseColor.rgb*=.17+.56*smoothstep(.08,.62,h);`)

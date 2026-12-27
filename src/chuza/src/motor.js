@@ -57,6 +57,9 @@ void main(){vec3 c=texture2D(t,u).rgb;
     const u=s.uP;for(let i=0;i<10;i++){const p=this.palos[i],A=u.uPal.value[i*2],B=u.uPal.value[i*2+1];if(!p.visible){A.z=B.z=-9;continue}const k=this.chico?.63:1;A.set(0,0,.115*k).applyMatrix4(p.matrixWorld);B.set(0,0,.33*k).applyMatrix4(p.matrixWorld);this.ambiente(A,p.material.uniforms.uAC.value)}
     const b=this.bola;if(b.visible){const rr=b.userData.k==='chica'?RC:RB;u.uBola.value.set(b.position.x,b.position.y,b.position.z,rr);this.ambiente(b.position,b.material.uniforms.uAC.value)}else u.uBola.value.w=0;
     s.sala.material.uniforms.uDim.value=this.dim;if(s.globos)s.globos.material.uniforms.uDim.value=this.dimG??1;u.uAlto.value=h*this.q.ref;u.uFocal.value=h*this.q.ref/(2*Math.tan(c.fov*Math.PI/360));r.info.reset();
+    // En el barrido, la carcasa del mural tapa la parte alta del elevador.
+    // Usar el mismo límite en ambos pases evita palos suspendidos en el barniz.
+    G.uCorte.value=this.maquina?.visible?.6:-9
     // reflejo sobre z = 0
     const R=this.cr;R.projectionMatrix.copy(c.projectionMatrix);R.projectionMatrixInverse.copy(c.projectionMatrixInverse);const S=new T.Matrix4().makeScale(1,1,-1);R.matrixWorld.copy(S).multiply(c.matrixWorld);R.matrixWorldInverse.copy(c.matrixWorldInverse).multiply(S);
     const ojo=G.uOjo.value.clone();G.uOjo.value.z*=-1;G.uRef.value=1;s.piso.visible=false;if(s.sal){s.sal.visible=false;if(this.act.sal){this.ambiente(new T.Vector3(0,4,.5),s.sal.material.uniforms.uAC.value)}}r.setRenderTarget(this.rR);r.setClearColor(0,1);r.clear();r.render(this.esc,R);G.uRef.value=0;G.uOjo.value.copy(ojo);s.piso.visible=true;if(s.sal){s.sal.visible=true;s.sal.material.uniforms.uRefl.value=this.rR.texture}u.uRefl.value=this.rR.texture;

@@ -1,6 +1,6 @@
 # Nácar · Guía de efectos
 
-En la primera inmersión, mirá hacia el borde superior para ver las olas desde abajo. Seguí las manchas de luz de la arena hasta la sombra del primer arco. Al pasar por la primera perla, fijate en la mano derecha y en los fragmentos que se separan. Cerca de la segunda perla hay una boya a la izquierda y una medusa a la derecha.
+En la primera inmersión, mirá hacia el borde superior para ver las olas desde abajo. Seguí las manchas de luz de la arena hasta la sombra del primer arco. Al pasar por la primera perla, fijate en la brazada y en cómo el guante se cierra sobre la perla. Cerca de la segunda perla hay una boya a la izquierda y una medusa a la derecha.
 
 | Dónde se ve | Cómo se genera | Código |
 | --- | --- | --- |
@@ -11,11 +11,11 @@ En la primera inmersión, mirá hacia el borde superior para ver las olas desde 
 | Cielo a través del agua | Refracción hacia un cielo procedural con nubes calculadas recorriendo nueve muestras de una capa de ruido tridimensional. | [surface.js](surface.js) |
 | Agua e iluminación del fondo | Absorción por canal según distancia y profundidad, cáusticas animadas y niebla más densa junto al fondo. Los haces volumétricos se integran en 16 pasos hasta la primera superficie opaca. | [water.js](water.js), [optics.js](optics.js) |
 | Algas y partículas | Instancias en GPU, hojas recortadas por alfa y raíces fijas. El movimiento de las partículas en suspensión se calcula en el shader de vértices. | [reef.js](reef.js), [treasure.js](treasure.js) |
-| Burbujas ambientales | Las burbujas grandes se aplanan y oscilan al subir. Cada píxel visible calcula la reflexión y la refracción en las dos caras de la burbuja a partir del color y la profundidad de la escena. Fuera del encuadre se aproxima el reflejo con la luz del agua. Las recargas de aire se dibujan por separado. | [bubbles.js](bubbles.js), [optics.js](optics.js), [treasure.js](treasure.js) |
+| Burbujas ambientales | Las burbujas grandes se aplanan y oscilan al subir. Cada píxel visible calcula la reflexión y la refracción en las dos caras de la burbuja a partir del color y la profundidad de la escena. Fuera del encuadre se aproxima el reflejo con la luz del agua. Los tanques turquesa transfieren hasta un 10 % de la capacidad en 1,2 segundos mientras continúa el consumo. | [bubbles.js](bubbles.js), [optics.js](optics.js), [treasure.js](treasure.js) |
 | Boyas y banderas | La altura del oleaje determina la fuerza de flotación. La corriente deforma una malla de tela con integración de Verlet y restricciones de longitud y flexión. | [markers.js](markers.js) |
 | Guantes | Cada dedo articulado resuelve dos ángulos por cinemática inversa a partir del objetivo de su punta. | [diver.js](diver.js) |
 | Perlas | El ángulo de la mirada y pequeñas variaciones de espesor cambian el color del nácar. El brillo recibe las sombras y cáusticas del arrecife. El reflejo de la arena se aproxima con el mapa de luz existente y el de la superficie con las olas. | [pearl.js](pearl.js) |
-| Perlas y medusas | Fractura de Voronoi en 3D al recoger una perla. Pulsos de luz sobre ramificaciones fractales en las medusas. El brillo emisivo se difumina antes del mapeo tonal fílmico ACES. | [fracture.js](fracture.js), [treasure.js](treasure.js), [optics.js](optics.js) |
+| Perlas y medusas | La perla pasa del arrecife al guante y acompaña el giro de la muñeca. Pulsos de luz sobre ramificaciones fractales en las medusas. El brillo emisivo se difumina antes del mapeo tonal fílmico ACES. | [diver.js](diver.js), [treasure.js](treasure.js), [optics.js](optics.js) |
 
 ## El cofre de las nueve perlas
 

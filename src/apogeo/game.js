@@ -2,6 +2,8 @@ import {Backpack} from './dynamics.js'
 export const clamp=(n,a=0,b=1)=>Math.min(b,Math.max(a,n))
 export const mix=(a,b,x)=>a+(b-a)*x
 export const smooth=t=>t*t*(3-2*t)
+export const initialAir=1, airScale=60
+export const airPercent=air=>Math.ceil(100*clamp(air))
 export const sites=[
  {name:'Energía solar',zone:'S3',view:'Día',pos:[-25.1,5.6,9.25],yaw:1.26,anchor:[-24,5.6,6.6],seconds:95},
  {name:'Refrigeración',zone:'Columbus',view:'Noche',pos:[-13.15,2.75,19.1],yaw:2.25,anchor:[-10.1,1.4,17.5],seconds:110},
@@ -46,14 +48,14 @@ export class EVA{
   this.jobs=[0,0,0]
  }
  get site(){return sites[this.index]}
- get air(){return clamp(1-this.elapsed/this.reserve)}
+ get air(){return clamp(initialAir*(1-this.elapsed/this.reserve))}
  get score(){return Math.max(0,Math.round((600+400*this.air-this.misses*35)*this.precision))}
  get advice(){
   if(this.phase==='flight')return 'Soltá para seguir por inercia. Los retropropulsores frenan al llegar.'
   return ['Sostené hasta que trabe. Soltá entre palancas.','Mantené el centro naranja entre las marcas verdes.','Seguí el número del cable hasta el lado derecho.',this.step?'Sostené TEST hasta confirmar la presión.':'Si perdés el arco, retomá desde la marca.'][this.index]
  }
  get instructions(){
-  if(this.phase==='flight')return ['Avanzá hasta '+this.site.zone,this.pack.docking?'Frenado de aproximación':this.grab?'Mantené % para impulsar':this.speed>0?'En deriva · Volvé a apuntar para impulsar':'Apuntá al aro y mantené %']
+  if(this.phase==='flight')return [this.pack.docking?'Frenando en '+this.site.zone:'Avanzá hasta '+this.site.zone,this.pack.docking?'Retropropulsores activos':this.grab?'Mantené % para impulsar':this.speed>0?'En deriva · Volvé a apuntar para impulsar':'Apuntá al aro y mantené %']
   if(this.phase==='done')return ['Sistema en línea','Preparando traslado']
   if(this.release&&this.step>0)return ['Paso completado','Soltá para continuar']
   const i=this.step

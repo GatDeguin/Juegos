@@ -56,11 +56,26 @@ function gloveFinish(material,geometry,section){
   material.normalMap=leatherNormal()
   material.normalScale=new T.Vector2(.44,.44)
   material.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute float finish; varying float vFinish;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;')
-    shader.fragmentShader='varying float vFinish;\n'+shader.fragmentShader
+    shader.vertexShader='attribute float finish; varying float vFinish; varying vec3 vHide;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n vFinish=finish;vHide=position*1000.;')
+    shader.fragmentShader='varying float vFinish; varying vec3 vHide;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`#include <color_fragment>
+       // Doble costura en la vuelta del guante. La puntada se curva con la pieza.
+       float foldLine=vHide.y+.00125*vHide.x*vHide.x-1.64*sin(vHide.z*.052);
+       float cuff=abs(abs(foldLine+83.)-16.);
+       float aa=max(.21,fwidth(foldLine)*.64);
+       float edgeBand=1.-smoothstep(.63,1.91+aa,cuff);
+       float thread=1.-smoothstep(.42,1.1+aa,abs(cuff-3.1));
+       float dash=smoothstep(-.47,.14,sin((vHide.x+.52*vHide.z)*1.21));
+       float seamFade=1.-smoothstep(.62,2.86,aa);
+       float sewn=thread*dash*seamFade;
+       diffuseColor.rgb*=1.-.49*edgeBand*seamFade;
+       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.63,.37),.73*sewn);
+       float creaseGlove=exp(-abs(foldLine-15.)*.035)*sin(foldLine*.59+sin(vHide.x*.18));
+       diffuseColor.rgb*=1.+.135*creaseGlove*seamFade;
+      `)
       .replace('#include <roughnessmap_fragment>',T.ShaderChunk.roughnessmap_fragment
-        .replace('float roughnessFactor = roughness;', 'float roughnessFactor = vFinish;'))
+        .replace('float roughnessFactor = roughness;', 'float roughnessFactor = clamp(vFinish+.22*sewn+.054*creaseGlove,.22,.96);'))
   }
 }
 export function prop(){
@@ -153,7 +168,7 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     const a=h?.active?h:{x:side*.53,y:0,tilt:0,roll:0,depth:0,curl:[.8,.86,.9,.92,.96]}
     root.visible=!!show&&(pov||!!h?.active)
     if(!root.visible)return
-    const scale=pov?1.12:wild?.63:.79
+    let scale=pov?1.12:wild?.63:.79
     const phase=player?player.t/Math.max(player.duration||1,1):0
     let punch=pov&&player&&player.side===side?
       player.action==='wind'?.45*phase*phase:player.action==='hit'?.45+.55*Math.sin(phase*1.57):
@@ -180,6 +195,9 @@ export function poseHands(gloves,show,hands,pov,c,player,time,state,id,dt,arms=n
     if(glove){
       const inv=c.quaternion.clone().invert()
       root.position.set(...ringWorld(glove.fist)).sub(c.position).applyQuaternion(inv)
+      // Compensar sólo la ampliación del primer plano. El punto de contacto
+      // y el codo siguen anclados en el espacio del ring.
+      if(pov&&id==='pu')scale=.91+.21*T.MathUtils.smoothstep(-root.position.z,.66,1.18)
       const local=xyz=>{
         const v=new T.Vector3(...ringWorld(xyz)).sub(c.position).applyQuaternion(inv).sub(root.position)
         return v.divideScalar(scale)

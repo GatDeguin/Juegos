@@ -47,7 +47,7 @@ function toggleGhost(){
  else if(state==='replay'&&$('[data-do=ghost]'))$('[data-do=ghost]').textContent=duel?'Fantasma activo':'Fantasma apagado'
 }
 let pass,coach=true
-let state='home',mode='chase',id='valley',f,view,loading,web=false,stable=false,assist=false,show=true,preview=true,muted=true,quality='auto',timer,session=0
+let state='home',mode='chase',id='valley',f,view,loading,web=false,stable=false,assist=false,show=true,preview=true,muted=false,quality='auto',timer,session=0
 let countdown=0,last=0,acc=0,history=[],inputs=[],replay={at:0},recap,adaptive=false
 let raysWanted=true
 const toast=text=>{const el=$('#toast');el.textContent=text;el.hidden=false;clearTimeout(timer);timer=setTimeout(()=>el.hidden=true,3250)}
@@ -131,6 +131,7 @@ function loadView(){
  return loading
 }
 async function prepare(cam){
+ if(!muted)audio.start()
  profile()
  const token=++session
  unhook();web=cam;show=true;keys.clear()
@@ -281,6 +282,7 @@ function updateReplay(delta){
    audio.glide(ticks*dt,(finalTick-ticks)*dt,bank,f.s,undefined,brake)
   }else{
    if(previous*dt< -free&&replay.at*dt>=-free)audio.pushOff()
+   if(a.reset&&a.hit&&previous*dt<a.hit.t&&replay.at*dt>=a.hit.t)audio.note(true,a)
    audio.update(a,!a.reset,undefined,replay.mode)
   }
   replay.soundTick=replay.at
@@ -291,7 +293,7 @@ function updateReplay(delta){
   $('#orbitHint').hidden=replay.mode!=='orbit'
   $('[data-do=orbit]').setAttribute('aria-pressed',replay.mode==='orbit')
   $('[data-do=orbit]').textContent=replay.mode==='orbit'?'Recentrar':'Órbita'
-  $('#where').textContent=(a.brake?'Paracaídas':names[sector(a.s)])+' · '+km(a.speed)+' km/h'
+   $('#where').textContent=(a.reset?guide(a).label:a.brake?'Paracaídas':names[sector(a.s)])+' · '+km(a.speed)+' km/h'
   $('#rtime').textContent=a.brake?clock(a.t+a.penalty):a.t<0?'SALTO · −'+clock(-a.t):clock(a.t+a.penalty)+' · '+meters(a.gap)
   $('#seek').value=Math.round(replay.at)
   $('[data-do=play]').textContent=replay.running?'Pausa':'Reproducir'
@@ -318,21 +320,21 @@ function syncHUD(){
  }
  const speed=departure<0?posed().speed:f.speed
  $('#speed').textContent=km(speed)
- $('.gap').hidden=departure<0
+ $('.gap').hidden=departure<0||!!f.reset
  $('.ticks').style.setProperty('--v',clamp(km(speed)/265)*100+'%')
  $('#gap').textContent=meters(f.gap)
  $('#floor').textContent=Math.max(0,Math.round(f.y-floor(f.s,f.x)))+' m'
  $('#rec').hidden=!record.active
  if(state!=='flight')return
  const counter=$('#split')
- counter.hidden=departure<0||!opponent||!duel
+ counter.hidden=departure<0||!opponent||!duel||!!f.reset
  if(!counter.hidden){
   const delta=split(opponent,f)
   counter.querySelector('b').textContent=diffText(delta)
   counter.dataset.sign=Math.abs(delta)<.005?'even':delta<0?'ahead':'behind'
  }
  const near=r.end-f.s<100&&!f.reset
- const text=departure<0?'':near?(web?'Prepará una mano · al hombro al final':'Paracaídas · Espacio al final'):(coach||f.reset)?guide(f).label:''
+ const text=departure<0?'':near?(web?'Prepará una mano · al hombro al final':'Paracaídas · Espacio al final'):(coach||f.hit)?guide(f).label:''
  const msg=$('#msg')
  if(msg.textContent!==text)msg.textContent=text
  const chain=$('#chain')

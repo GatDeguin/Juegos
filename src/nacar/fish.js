@@ -107,15 +107,14 @@ export function reefFish(kind){
       const arch=(.126+.028*sin(11*u))*sin(PI*u)**.65
       return [x-t*(.04+.078*u+peak),side*h*(base+t*(arch+peak)),.026*t*sin(4*u)]
     },kind===1?black:wing,clown)
-    if(!slender){
-      const begin=g.pos.length/3
-      fin(10,(u,t)=>{
-        const a=PI*(u-.5)
-        return [.199-t*(.14+.157*cos(a)),.014-.086*t+sin(a)*(.022+.071*t),
-          side*(w*.125+.076*t+.042*sin(t*PI))]
-      },wing,clown)
-      if(clown)pectoral.push([begin,g.pos.length/3,side])
-    }
+    const begin=g.pos.length/3
+    fin(10,(u,t)=>{
+      const a=PI*(u-.5),reach=slender?.72*t:t
+      return [.199-reach*(.14+.157*cos(a)),.014+h*(-.086*t+sin(a)*(.022+.071*t)),
+        side*(w*.125+.076*reach+.042*sin(t*PI))]
+    },wing,clown)
+    // Signed attachment depth gives the shader both the pivot and the side.
+    pectoral.push([begin,g.pos.length/3,side*w*.125])
     const x=.385,y=.052*h,z=side*.103*w,r=slender?.034:.053
     g.oval(x,y,z,r,r,.028,black,14,8)
     g.oval(x,y,z+side*.012,r*.84,r*.84,.021,gold,14,8)
@@ -126,10 +125,8 @@ export function reefFish(kind){
   const mask=new Float32Array(shape.attributes.position.count)
   mask.fill(1,0,bodyCount)
   shape.setAttribute('flank',new T.BufferAttribute(mask,1))
-  if(clown){
-    const fan=new Float32Array(mask.length)
-    for(const [start,end,side] of pectoral)fan.fill(side,start,end)
-    shape.setAttribute('fan',new T.BufferAttribute(fan,1))
-  }
+  const fan=new Float32Array(mask.length)
+  for(const [start,end,pivot] of pectoral)fan.fill(pivot,start,end)
+  shape.setAttribute('fan',new T.BufferAttribute(fan,1))
   return {shape,skin:markings(kind)}
 }

@@ -49,6 +49,10 @@ export function landscape(U){
    mat2 turn=mat2(.848,.53,-.53,.848);
    vec3 grit=texture2D(rock,turn*P.yz*.372).rgb*weights.x+texture2D(rock,turn*P.zx*.372).rgb*weights.y+texture2D(rock,turn*P.yx*.372).rgb*weights.z;
    vec3 stone=pow(tex,vec3(1.22))*(.64+1.25*grit);
+   float layer=P.y*.92+.16*P.z-.19*P.x+.22*detail.r+.31*sin(.27*P.x+.4*P.z);
+   float joint=1.-smoothstep(.012,.057,abs(fract(layer)-.5));
+   stone*=mix(vec3(.91,.93,1.),vec3(1.14,1.03,.94),smoothstep(.29,.67,detail.r+.18*sin(layer)));
+   stone*=1.-joint*.24*smoothstep(.15,.73,grit.r)*(1.-abs(n.y));
    float foliage=smoothstep(.64,1.1,n.y*.5+detail.r*.69+grit.g*.56)*smoothstep(.23,1.55,f.x)*(1.-f.y);
    vec3 moss=mix(vec3(.034,.111,.054),vec3(.51,.597,.164),smoothstep(.14,.62,detail.b*grit.g*2.));
    stone=mix(stone,moss,foliage*.92);
@@ -71,14 +75,17 @@ export function landscape(U){
    float spec=pow(max(0.,dot(micro,normalize(sun+V))),20.);
    col+=wet*(.114*max(micro.y,0.)+spec*.69*sunlit)*vec3(.92,.97,1.);
    col+=vec3(.02,.32,.44)*f.y*exp(-abs(f.x)*.62)*(.7+detail.g);
-   float lamp=max(0.,dot(V,n))*exp(-.027*dot(P-cameraPosition,P-cameraPosition));
-   col+=f.y*stone*lamp*1.53;
+   col*=1.-.23*f.y;
    float bounce=exp(-.24*abs(f.x))*(.42+detail.r+.28*grit.b);
    col+=f.y*vec3(.065,.17,.19)*(.23+bounce);
-   vec3 ray=normalize(P-cameraPosition);
-   float beam=smoothstep(.54,.985,-ray.z+.11*ray.x)*exp(-distance(P,cameraPosition)*.064);
-   float ledge=pow(max(0.,dot(micro,V)),1.7);
-   vec3 lift=vec3(.82,.83,.76)*beam*(.17+ledge)*(.18+stone);
+   vec3 beam=normalize(frente-P);
+   float power=frontal(P);
+   float ledge=max(0.,dot(micro,beam));
+   vec3 quartz=vec3(1.,.907,.729)*stone*(1.32+.65*grit.g);
+   vec3 lift=power*quartz*(.38+3.17*ledge)*ao;
+   float film=.19+.76*wet+.31*smoothstep(.34,.68,grit.r);
+   float specLamp=pow(max(0.,dot(micro,normalize(beam+V))),13.+25.*detail.r);
+   lift+=power*(.074+.71*film*specLamp)*vec3(1.12,1.07,.91);
    vec3 waterline=vec3(.036,.129,.124)*exp(-abs(f.x-.32)*1.57)*(.81+.84*detail.r);
    gl_FragColor=vec4(radiance(mist(col,P,f.y)+f.y*(lift+waterline)),1.);
   }`
@@ -161,8 +168,8 @@ export function landscape(U){
    const flip=random()<.5
    const angles=[random()*.9-.45,1.32+random()*.54]
    if(k<3){
-    const variant=k*2+Number(flip)
-    const crown=w*(.79+.21*(angles[0]+.45))
+    const variant=k*2+Number(flip)+(Math.sin(x*2.24+z*.56)>.27?6:0)
+    const crown=w*(.82+.28*(angles[0]+.45))*(variant>=6?.78:1)
     grove[variant].push([x,y,z,crown,h,(angles[0]+angles[1])*6,5,tint,shade])
     return
    }

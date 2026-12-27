@@ -53,6 +53,7 @@ export class Cloth{
 }
 export class Strands{
  constructor(roots,width){
+  this.delta=new T.Matrix4();this.last=new T.Matrix4();this.step=0
   this.roots=roots;this.width=width;this.k=7;const n=roots.length*this.k
   this.p=new Float32Array(3*n);this.q=new Float32Array(3*n)
   const g=this.geo=new T.BufferGeometry(),ix=[],uv=[],col=[]
@@ -61,25 +62,72 @@ export class Strands{
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(ix)
  }
  update(dt,M,wind,caps,time,reset){
-  const {p,q,k,roots}=this,first=roots[0].p.clone().applyMatrix4(M),center=V(0,1.72,.03).applyMatrix4(M)
-  if(Math.hypot(first.x-p[0],first.y-p[1],first.z-p[2])>.6)reset=true
-  const steps=3,h=Math.min(dt,1/30)/steps
-  for(let s=0;s<(reset?30:steps);s++)roots.forEach((r,i)=>{
-   const root=r.p.clone().applyMatrix4(M),d=r.d.clone().transformDirection(M),seg=r.len/(k-1),o=3*i*k
-   if(reset&&!s)for(let j=0;j<k;j++)for(let c=0;c<3;c++)q[o+3*j+c]=p[o+3*j+c]=root.getComponent(c)+d.getComponent(c)*seg*j
-   for(let j=2;j<k;j++)for(let c=0;c<3;c++){const a=o+3*j+c,v=(p[a]-q[a])*.95,hh=reset?.00012:h*h;q[a]=p[a];p[a]+=v+(c===1?-9.81*hh:(c?wind.z:wind.x)*hh*(.7+.6*Math.sin(time*3.1+i+j*.6)))}
-   root.toArray(p,o);t1.copy(root).addScaledVector(d,seg).toArray(p,o+3)
-   for(let it=0;it<3;it++)for(let j=2;j<k;j++){
-    const a=o+3*(j-1),b=a+3,x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],l=Math.hypot(x,y,z)+1e-9
-    if(j===2||it===2){const e=seg/l;p[b]=p[a]+x*e;p[b+1]=p[a+1]+y*e;p[b+2]=p[a+2]+z*e}
-    else{const f=(l-seg)/l*.5;p[a]+=x*f;p[a+1]+=y*f;p[a+2]+=z*f;p[b]-=x*f;p[b+1]-=y*f;p[b+2]-=z*f}
+  const {p,q,k,roots}=this,center=V(0,1.722,.045).applyMatrix4(M)
+  const first=roots[0].p.clone().applyMatrix4(M)
+  const delta=this.delta.multiplyMatrices(M,this.last.clone().invert())
+  const turn=delta.elements[0]+delta.elements[5]+delta.elements[10]
+  // Un nuevo apoyo tras cambiar de golpe puede estar a sólo unos cm.
+  // No interpretar ese salto ni una pausa como velocidad de las puntas.
+  reset=reset||!this.step||dt>.12||turn<2.5||Math.hypot(first.x-p[0],first.y-p[1],first.z-p[2])>.13
+  this.last.copy(M)
+  const steps=reset?9:3,h=Math.min(Math.max(dt,0),1/30)/3
+  const velocity=reset?0:Math.min(1.35,h/this.step)
+  this.step=h
+  const root=V(),d=V(),fall=V(),old=V(),now=V()
+  roots.forEach((r,i)=>{
+   root.copy(r.p).applyMatrix4(M);d.copy(r.d).transformDirection(M)
+   const seg=r.len/(k-1),o=3*i*k
+   for(let j=2;j<k;j++){
+    const a=o+3*j,f=(j-1)/(k-2)
+    if(reset){
+     // La dirección de nacimiento manda en la raíz. El resto cae en
+     // coordenadas del mundo, incluso al inclinarse para un putt.
+     if(j===2)now.copy(root).addScaledVector(d,seg)
+     fall.copy(d).multiplyScalar(1-f*.68);fall.y-=.6+1.3*f
+     now.addScaledVector(fall.normalize(),seg).toArray(p,a)
+     now.toArray(q,a)
+    }else{
+     // Transportar también el historial evita sumar dos veces la
+     // aceleración de la cabeza. Las puntas conservan más inercia.
+     const carry=1-.48*f*f
+     for(const buf of [p,q]){
+      old.fromArray(buf,a)
+      now.copy(old).applyMatrix4(delta)
+      old.lerp(now,carry).toArray(buf,a)
+     }
+    }
    }
-   for(let j=2;j<k;j++)push(p,o+3*j,caps,.004+.002*(i%3))
+   root.toArray(p,o);t1.copy(root).addScaledVector(d,seg).toArray(p,o+3)
+   for(let s=0;s<steps;s++){
+    const hh=reset?.0001:h*h,drag=(reset?.72:Math.exp(-11*h))*(s?1:velocity)
+    for(let j=2;j<k;j++){
+     const a=o+3*j,air=hh*(.58+.18*Math.sin(time*3.1+i+j*.6))
+     for(let c=0;c<3;c++){
+      const b=a+c,v=(p[b]-q[b])*drag
+      q[b]=p[b];p[b]+=v+(c===1?-9.81*hh:(c?wind.z:wind.x)*air)
+     }
+    }
+    for(let it=0;it<3;it++){
+     for(let j=2;j<k;j++){
+      const a=o+3*(j-1),b=a+3
+      if(it===2)push(p,b,caps,.004+.002*(i%3))
+      const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2],l=Math.hypot(x,y,z)||1
+      if(j===2||it===2){const e=seg/l;p[b]=p[a]+x*e;p[b+1]=p[a+1]+y*e;p[b+2]=p[a+2]+z*e}
+      else{const f=(l-seg)/l*.5;p[a]+=x*f;p[a+1]+=y*f;p[a+2]+=z*f;p[b]-=x*f;p[b+1]-=y*f;p[b+2]-=z*f}
+     }
+    }
+   }
+   if(reset)q.set(p.subarray(o,o+3*k),o)
   })
-  const P=this.geo.attributes.position.array,N=this.geo.attributes.normal.array
+  const P=this.geo.attributes.position.array,N=this.geo.attributes.normal.array,previous=V()
   roots.forEach((r,i)=>{for(let j=0;j<k;j++){
    const a=3*(i*k+j),b=3*(i*k+Math.min(k-1,j+1)),c=3*(i*k+Math.max(0,j-1));t1.set(p[b]-p[c],p[b+1]-p[c+1],p[b+2]-p[c+2]).normalize()
-   t2.set(p[a]-center.x,(p[a+1]-center.y)*.3,p[a+2]-center.z).normalize();t3.crossVectors(t2,t1).normalize()
+   t2.set(p[a]-center.x,(p[a+1]-center.y)*.3,p[a+2]-center.z).normalize()
+   t3.crossVectors(t2,t1)
+   if(t3.lengthSq()<1e-8)t3.set(1,0,0).transformDirection(M)
+   t3.normalize()
+   if(j&&t3.dot(previous)<0)t3.negate()
+   previous.copy(t3)
    const w=this.width*(1-.75*Math.pow(j/(k-1),2))*.5
    for(const e of [0,1]){const o=2*a+3*e,f=(e*2-1)*w;P[o]=p[a]+t3.x*f;P[o+1]=p[a+1]+t3.y*f;P[o+2]=p[a+2]+t3.z*f;N[o]=t2.x;N[o+1]=t2.y;N[o+2]=t2.z}
   }})

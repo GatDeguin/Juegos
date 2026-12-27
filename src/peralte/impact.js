@@ -4,6 +4,8 @@ import {clamp,grade} from './route.js'
 import {randomSource} from './surfaces.js'
 import {leathers} from './leathers.js'
 import {pad,physics} from './ragdoll.js'
+import {boardGap} from './fall.js'
+import {stance} from './stance.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z),up=v(0,1,0)
 const navy=0x273748,carbon=0x121d29,orange=0xf24916,bone=0xffedbc
@@ -59,17 +61,17 @@ function suit(group,m,shadow,dress){
     block(shoe,m.dark,0,0,.045,.113,.125,.251,.046)
     block(shoe,m.bone,0,-.054,.046,.117,.037,.261,.018)
     block(shoe,m.orange,0,0,.058,.119,.018,.123,.008).rotation.x=.27
-    return (p,ground)=>{
+    return (p,ground,stand)=>{
       const k=p['knee'+d],foot=p['foot'+d]
       leg(p['hip'+d],k,foot)
       contactShadow(k,.081,ground,kneeShadow)
       contactShadow(foot,.079,ground,footShadow)
       shoe.position.copy(foot)
-      shoe.rotation.set(Math.max(-.88,(k.y-foot.y-.03)*-2),d*.32,d*.14)
+      shoe.rotation.set(Math.max(-.88,(k.y-foot.y-.03)*-2)*(1-stand),d*.32,d*.14*(1-stand))
     }
   })
-  return (p,side,ground,t)=>{
-    for(const leg of legs)leg(p,ground)
+  return (p,side,ground,t,stand)=>{
+    for(const leg of legs)leg(p,ground,stand)
     const center=(name)=>v().lerpVectors(p[name+'-1'],p[name+'1'],.5)
     const right=v().subVectors(p.shoulder1,p['shoulder-1']).normalize()
     const top=center('shoulder'),back=right.clone().cross(top.clone().sub(center('hip'))).normalize()
@@ -78,6 +80,39 @@ function suit(group,m,shadow,dress){
     helmet.position.copy(p.head)
     const look=clamp((t-.54)*1.82)
     helmet.rotation.set(-.08-.12*clamp((p.head.y-.2)*3)+.21*look,side*(.08+.48*look),right.y*.55,'YXZ')
+  }
+}
+// La mano interior recoge la tabla mientras las piernas vuelven bajo el
+// cuerpo. Se conservan los puntos del ragdoll hasta iniciar la recuperación.
+function getUp(p,r,fall){
+  const {rise,stand,t,side}=fall
+  if(!rise)return
+  const reach=T.MathUtils.smoothstep(t,2.24,2.78)*(1-T.MathUtils.smoothstep(t,2.95,3.27))
+  const step=stance(r),stride=Math.sin((t-1.38)*6.9)*(1-stand)
+  const shoulderY=.62+stand*(.58-.225*r.tuck)
+  p.head.y=T.MathUtils.lerp(p.head.y,shoulderY+.185,rise)
+  for(const d of [-1,1]){
+    const inside=d===-side
+    const shoulder=p['shoulder'+d],hip=p['hip'+d]
+    const hand=p['hand'+d],foot=p['foot'+d]
+    shoulder.lerp(v(.188*d,shoulderY,.12),rise)
+    hip.lerp(v(.132*d,.4+stand*(.36-.17*r.tuck),.57-.43*stand),rise)
+    const grip=inside?reach:0
+    const target=v(.36*d,.44+.27*stand+.05*d*stride,-.29-.09*d*stride)
+    target.lerp(v(d*.125,.096+pad,-Math.min(.34,boardGap(r.fall,t))),grip)
+    hand.lerp(target,rise)
+    const walk=v(.16*d,.079+.101*Math.max(0,stride*d),.41+stride*d*.27)
+    const mounted=d<0?v(-.035,.175,-.37):v(step.across,.079+step.gap,-.12-.64*step.exposure)
+    foot.lerp(walk.lerp(mounted,stand),rise)
+    const bend=(joint,a,b,pole,l1,l2)=>{
+      const axis=b.clone().sub(a).normalize()
+      const span=clamp(a.distanceTo(b),Math.abs(l1-l2)+.001,l1+l2-.001)
+      const along=(l1*l1-l2*l2+span*span)/(2*span)
+      pole.addScaledVector(axis,-axis.dot(pole)).normalize()
+      joint.lerp(a.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,l1*l1-along*along))),rise)
+    }
+    bend(p['elbow'+d],shoulder,hand,v(d,-.35,.36),.354,.396)
+    bend(p['knee'+d],hip,foot,v(d*.3,0,-1),.444,.433)
   }
 }
 function contactShadow(p,radius,ground,shade){
@@ -207,7 +242,7 @@ export function impact(scene,glove,road){
     return {base,normal}
   }
   return (r,fall,camera,point,stable)=>{
-    rig.visible=!!fall&&(r.exterior||fall.t>=.1)&&fall.t<1.62
+    rig.visible=!!fall&&(r.exterior||fall.t>=.1&&fall.stand<1)
     if(!rig.visible)return
     const {bones,t,side}=fall
     rig.position.set(point.x,point.y,point.z)
@@ -215,20 +250,21 @@ export function impact(scene,glove,road){
     rig.updateMatrixWorld(true)
     const p={}
     for(const [name,a] of Object.entries(bones))p[name]=v(a.x-bones.head.x,a.y,a.z-bones.head.z)
+    getUp(p,r,fall)
     for(const solve of arms)solve(p,ground,t,r)
     body.visible=!!r.exterior
     if(body.visible){
-      torso(p,side,ground,t)
+      torso(p,side,ground,t,fall.stand)
       const hip=v().lerpVectors(p.hip1,p['hip-1'],.5)
       contactShadow(hip,.12,ground,shade)
       const d=Math.sign(-r.fall.x)||1
       const zoom=clamp(1.14/camera.aspect,1,2.8)
-      const pos=v(d*1.59,.59+p.head.y*.61,-1.68*zoom+t*.68)
+      const pos=v(d*(1.59+.43*fall.rise),.59+p.head.y*.61,-1.68*zoom+t*.68)
       camera.position.copy(rig.localToWorld(pos))
       camera.lookAt(rig.localToWorld(v(0,p.head.y*.57+.03,.21)))
       camera.fov=54
     }else{
-      const blend=clamp((t-.1)*10)
+      const blend=clamp((t-.1)*10)*(1-fall.stand)
       const eye=stable?.42+.45*p.head.y:p.head.y+.064+.022*fall.recoil
       const extra=.174*clamp((1-camera.aspect)*2)
       camera.position.lerp(rig.localToWorld(v(0,eye,extra+.076)),blend)

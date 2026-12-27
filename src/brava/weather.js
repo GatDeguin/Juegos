@@ -135,6 +135,10 @@ export const atmosphere=`
    vec3 mass=mix(dark,lit,clamp(.095+.84*lighting+.22*top,0.,1.));
    mass+=vec3(.61,.246,.091)*sunlit*lighting*(1.-storm);
    vec3 result=mix(base,mass,veil*cloud.r*(.69+.3*storm));
+    // Share the low maritime haze with the reflected and transmitted sky.
+    float mist=exp(-abs(d.y)*19.)*(.16+.07*storm);
+    vec3 coastal=mix(vec3(.55,.69,.76),horizon,.74*sunlit);
+    result=mix(result,coastal,mist*(1.-.44*sunlit));
    // Scatter the flash in the cloud bank at the head of the channel.
    if(discharge>.001){
      vec2 delta=vec2(az-strokeEnds.x,height-.229)*vec2(8.,11.);

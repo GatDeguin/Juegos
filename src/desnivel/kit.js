@@ -55,6 +55,14 @@ export function outfit(paint){
       c.fillStyle='#170c0821';c.fillRect(0,j,w,1)
       for(let i=0;i<w;i+=6)c.fillRect(i+j%6,j,2,2)
     }
+    // Salpicaduras de la cubierta trasera, con más carga en el dobladillo
+    // y una franja más estrecha a la altura del dorsal.
+    for(let i=0;i<650;i++){
+      const depth=((i*17.421)%1)**2
+      const x=512+(183-85*depth)*Math.sin(i*331.51)*Math.sin(i*27.05)
+      c.fillStyle=i%6?'#43241654':'#f5bc874a'
+      c.fillRect(x,h-12-depth*259,1+i%4,1+i%6)
+    }
     for(let i=0;i<3800;i++){
       const x=(i*571.4)%w,y=h-135*Math.sin(i*2.54)**8
       c.fillStyle=i%4?'#46241655':'#ffe4b85a';c.fillRect(x,y,1+i%3,1+i%4)
@@ -128,10 +136,16 @@ export function outfit(paint){
   }
   function ripple(r){
     const wind=Math.min(1,r.v/20),phase=r.t*16+r.s*.48
+    const brake=r.transfer??r.brake
     for(const {j,dx,dz,a,b,loose} of folds){
+      // El hombro exterior estira la espalda. El lado interior recoge
+      // tela al frenar e inclinarse, con la costura sujeta a la cintura.
+      const turn=dx*r.lean
+      const gather=turn*.68+brake*.28+r.load*.22
       const fold=(.002+.009*wind*wind)*loose*(Math.sin(a-phase)+.45*Math.sin(b-phase*1.42))
-        +.012*r.shock*Math.cos(a)+.0025*Math.sin(r.t*4.3)
+        +(.012*r.shock+.013*gather)*Math.cos(a-2*turn)+.0025*Math.sin(r.t*4.3)
       pos.array[j]=rest[j]+dx*fold
+      pos.array[j+1]=rest[j+1]+dx*(.014*r.lean+.006*brake*Math.sin(a))
       pos.array[j+2]=rest[j+2]+dz*(fold+.007*wind*loose)
     }
     pos.needsUpdate=true

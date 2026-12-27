@@ -47,7 +47,7 @@ const server=createServer((req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r))
 const b=await chromium.launch({channel:process.env.CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
-fs.mkdirSync('qa',{recursive:true})
+if(!process.env.MEMORIA)fs.mkdirSync('qa',{recursive:true})
 try{
  const p=await b.newPage({viewport:{width:1280,height:720}})
  p.setDefaultTimeout(22000)
@@ -79,7 +79,7 @@ try{
  const click=id=>p.click('#'+id)
  const snap=async label=>{
   await p.waitForTimeout(330)
-  await p.screenshot({path:'qa/filo-'+(offline?'offline-':'')+label+'.jpg',quality:93})
+  if(!process.env.MEMORIA)await p.screenshot({path:'qa/filo-'+(offline?'offline-':'')+label+'.jpg',quality:93})
  }
  const check=async page=>p.waitForFunction(name=>window.filoTest?.state.page===name,page)
  const advance=(t,u)=>p.evaluate(([t,u])=>filoTest.advance(t,u),[t,u])

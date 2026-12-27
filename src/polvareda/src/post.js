@@ -13,11 +13,21 @@ export class Post{
         c=pow(max(c,0.),vec3(1.24));float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*1.22;c=d*c;c=pow(max(c,0.),vec3(2.2));c=e*c;return pow(clamp(c,0.,1.),vec3(1./2.2));}
       float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
       void main(){vec2 q=u;vec2 c=u-.5;q+=c*dot(c,c)*lente;vec3 o;
-        if(mot>.001){float z=texture2D(tZ,q).r;vec4 w=mI*vec4(q*2.-1.,z*2.-1.,1.);w/=w.w;vec4 p=mP*w;vec2 b=(p.xy/p.w*.5+.5-q)*mot;float zl=cn.x*cn.y/(cn.y-z*(cn.y-cn.x));b*=smoothstep(1.4,2.6,zl)*texture2D(t,q).a;float l=length(b);if(l>.045)b*=.045/l;float j=h(gl_FragCoord.xy+T)-.5;o=vec3(0.);float s=0.;for(int i=0;i<8;i++){vec2 r=q+b*((float(i)+j)/7.-.5);float zz=texture2D(tZ,r).r;zz=cn.x*cn.y/(cn.y-zz*(cn.y-cn.x));float k=max(texture2D(t,r).a*step(1.8,zz),.0001);o+=min(texture2D(t,r).rgb,vec3(30.))*k;s+=k;}o/=max(s,.0001);if(s<.01)o=texture2D(t,q).rgb;}
+        if(mot>.001){float z=texture2D(tZ,q).r;vec4 w=mI*vec4(q*2.-1.,z*2.-1.,1.);w/=w.w;vec4 p=mP*w;vec2 b=(p.xy/p.w*.5+.5-q)*mot;float zl=cn.x*cn.y/(cn.y-z*(cn.y-cn.x));b*=smoothstep(1.4,2.6,zl)*texture2D(t,q).a;float l=length(b);if(l>.022)b*=.022/l;if(l<.72*px.x){o=texture2D(t,q).rgb;}else{float j=h(gl_FragCoord.xy+T)-.5;o=vec3(0.);float s=0.;for(int i=0;i<8;i++){vec2 r=q+b*((float(i)+j)/7.-.5);float zz=texture2D(tZ,r).r;zz=cn.x*cn.y/(cn.y-zz*(cn.y-cn.x));// El polvo y el talud no arrastran las siluetas de los pilotos.
+          vec4 tap=texture2D(t,r);
+          float edge=1.-smoothstep(.075,.37,abs(zl-zz)/max(.5,zl));
+          float k=max(tap.a*step(1.8,zz)*edge,.0001);o+=min(tap.rgb,vec3(30.))*k;s+=k;}o/=max(s,.0001);if(s<.01)o=texture2D(t,q).rgb;}}
         else{o=texture2D(t,q).rgb;}
         // reconstruccion de bordes
         vec3 n1=texture2D(t,q+vec2(px.x,0.)).rgb,n2=texture2D(t,q-vec2(px.x,0.)).rgb,n3=texture2D(t,q+vec2(0.,px.y)).rgb,n4=texture2D(t,q-vec2(0.,px.y)).rgb;if(rj>0.&&mot<.001){vec3 av=(n1+n2+n3+n4)*.25;o=max(o+(o-av)*rj*.35,0.);}
-        o+=texture2D(tB,q).rgb*bl;o*=exp;float vg=dot(c*vec2(1.05,1.15),c*vec2(1.05,1.15));o*=1.-vin*vg;vec3 e=agx(o);e+=(1.-e)*vec3(-.004,.001,.008)+e*vec3(.008,0.,-.01);e+=(h(gl_FragCoord.xy*.71+fract(T)*91.)-.5)*gr;e=mix(e,fun,cr);gl_FragColor=vec4(e,1.);}`,
+        // Comprimir el halo en el centro de los focos. Conservar la
+        // luminancia del metal y el tono de las camisetas bajo las torres.
+        vec3 halo=texture2D(tB,q).rgb;
+        float bright=dot(o,vec3(.2126,.7152,.0722));
+        float spread=dot(halo,vec3(.2126,.7152,.0722));
+        o+=halo*bl/(1.+spread*.068+bright*.36);o*=exp;
+        float shoulder=dot(o,vec3(.2126,.7152,.0722));
+        o/=1.+max(0.,shoulder-1.5)*.064;float vg=dot(c*vec2(1.05,1.15),c*vec2(1.05,1.15));o*=1.-vin*vg;vec3 e=agx(o);e+=(1.-e)*vec3(-.004,.001,.008)+e*vec3(.008,0.,-.01);e+=(h(gl_FragCoord.xy*.71+fract(T)*91.)-.5)*gr;e=mix(e,fun,cr);gl_FragColor=vec4(e,1.);}`,
       {t:v(null),tB:v(null),tZ:v(null),mI:v(new T.Matrix4()),mP:v(new T.Matrix4()),cn:v(new T.Vector2()),px:v(new T.Vector2()),mot:v(0),exp:v(1),vin:v(.75),gr:v(.022),T:v(0),rj:v(0),cr:v(0),lente:v(0),bl:v(.09),fun:v(new T.Color(.12,.05,.03))})
     this.pv=new T.Matrix4();this.pvA=new T.Matrix4();this.tam(1,1)}
   tam(w,h){if(w===this.w&&h===this.h)return;this.w=w;this.h=h;for(const k of['A','B'])this[k]?.dispose();this.bl?.forEach(b=>b.dispose());const o={type:T.HalfFloatType,minFilter:T.LinearFilter,magFilter:T.LinearFilter};this.A=new T.WebGLRenderTarget(w,h,{...o,samples:this.cal.msaa,depthTexture:new T.DepthTexture(w,h,T.UnsignedIntType)});this.B=new T.WebGLRenderTarget(w,h,{...o,depthBuffer:false});this.bl=[];let a=w,b=h;for(let i=0;i<this.cal.bloom;i++){a=Math.max(2,a>>1);b=Math.max(2,b>>1);this.bl.push(new T.WebGLRenderTarget(a,b,{...o,depthBuffer:false}),new T.WebGLRenderTarget(a,b,{...o,depthBuffer:false}))}}

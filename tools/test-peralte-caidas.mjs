@@ -3,18 +3,18 @@ import fs from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
 import {race,advance,cones} from '../src/peralte/route.js'
-import {fallPose} from '../src/peralte/fall.js'
+import {fallPose,duration,boardGap,remount} from '../src/peralte/fall.js'
 
 function collision(hz,cone,side,offset=0){
   const r=race(),events=[],poses=[]
   Object.assign(r,{v:19,gate:cone?2:0,s:cone?cones[0].s-.66:35,
     x:cone?cones[0].x+offset:3.62*side,vx:cone?0:side*4.4})
-  for(let i=0;i<3*hz;i++){
+  for(let i=0;i<(duration+1)*hz;i++){
     advance(r,{brake:0,tuck:0,steer:0},1/hz,e=>events.push(e))
     if(r.fall){
       const a=fallPose(r,false)
       assert.equal(fallPose(r,true).bank,0)
-      if(a.loose)poses.push(a)
+      poses.push({...a,gap:boardGap(r.fall,a.t),launch:r.launch})
     }
   }
   return {r,events,poses}
@@ -25,7 +25,12 @@ for(const cone of [true,false])for(const side of [-1,1]){
     assert.equal(r.falls,1)
     assert.deepEqual(events.filter(k=>['fall','land','recover'].includes(k)),['fall','land','recover'])
     assert.ok(poses.some(p=>p.drop>.99&&p.brace>.99))
-    assert.ok(poses.some(p=>p.blink>.9))
+    const pickup=poses.filter(p=>p.t>=1.48&&p.t<2.88)
+    assert.ok(pickup[0].gap>2&&pickup.at(-1).gap<.5)
+    assert.ok(pickup.every((p,i)=>p.loose&&(!i||p.gap<=pickup[i-1].gap)))
+    assert.ok(poses.every(p=>!p.blink&&p.gap>=-.6))
+    assert.ok(poses.some(p=>p.rise===1&&p.stand>0&&p.stand<1&&p.loose))
+    assert.ok(poses.some(p=>p.t>remount&&!p.loose&&p.launch>.23&&p.launch<.64))
     assert.ok(poses.every(p=>p.skid===!cone))
     if(!cone)assert.ok(poses.every(p=>p.side===side))
     assert.equal(r.fall,null)
@@ -60,6 +65,7 @@ try{
   await p.click('#manual')
   await wait('run')
   await p.keyboard.down('ArrowUp')
+  await p.waitForFunction(()=>Number(document.getElementById('speed').textContent)>=37)
   await p.keyboard.down('ArrowRight')
   await p.waitForFunction(()=>document.getElementById('pace').textContent==='Caída')
   await p.keyboard.up('ArrowRight')

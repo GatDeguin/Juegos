@@ -35,7 +35,7 @@ function volume(value){
 const volumeKey='peralte:volume'
 try{
   const value=localStorage.getItem(volumeKey)
-  if(value!==null&&Number.isFinite(+value))volume(+value)
+  if(+value>0&&Number.isFinite(+value))volume(+value)
 }catch{}
 $('volume').oninput=()=>{
   if(!audio.enabled&&+$('volume').value>0)audio.toggle()
@@ -185,7 +185,7 @@ function start(newRace=true){
   audio.start()
   if(newRace||!r){
     r=race();reel.reset()
-    if(practice())Object.assign(r,{s:1200,sector:2,gate:16,cone:cones.findIndex(c=>c.s>=1200),v:12})
+    if(practice())Object.assign(r,{s:1200,sector:2,gate:16,cone:cones.findIndex(c=>c.s>=1200)})
   }
   try{
     view??=world($('game'))
@@ -230,11 +230,11 @@ function readInput(){
     tuck:+has('ArrowUp','KeyW')||pose.input.tuck}
 }
 function updateHud(){
-  write('speed',state==='countdown'&&!resuming?'0':String(Math.round(r.v*3.6)))
+  write('speed',String(Math.round(r.v*3.6)))
   write('timer',time(r.t))
   write('distance',Math.max(0,Math.ceil(LENGTH-r.s)).toLocaleString('es-AR')+' m')
   write('score',r.hits+' / '+maxGates())
-  write('pace',r.fall?(r.t-r.fall.t<1.55?'Caída':'Recuperando'):r.edge?'Banquina':r.slide>.22?'Derrape':r.brake>.25?'Frenando':r.tuck>.36?'Aerodinámica':'')
+  write('pace',r.fall?(r.t-r.fall.t<1.55?'Caída':'Recuperando'):r.edge?'Banquina':r.slide>.22?'Derrape':r.brake>.25?'Frenando':r.launch>0&&r.launch<.8?'Impulso':r.tuck>.36?'Aerodinámica':'')
   $('progress').style.transform='scaleX('+(practice()?(r.s-1200)/600:r.s/LENGTH)+')'
   if(mode==='camera'){
     $('lean').style.left=(50+pose.input.steer*48)+'%'

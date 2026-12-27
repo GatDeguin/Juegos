@@ -26,57 +26,181 @@ function flange(g,r,out,z,m=wrap){
   disk(g,j%4?steel:gold,(r+.206)*Math.cos(a),(r+.206)*Math.sin(a),z,.023,.069,6)
  }
 }
-function hatch(g,z,sign){
+function hatch(g,z,sign,skin){
  const hinge=group(g,-.91,0,z),door=group(hinge,.91,0,0)
  for(const [r,d,m] of [[.854,.12,steel],[.783,.16,ivory],[.655,.188,dark],[.617,.203,silver],[.54,.21,ivory],[.186,.27,black],[.158,.31,steel]])
   disk(door,m,0,0,0,r,d,64)
+ // Both handles drive the same through spindle. Keep the moving assembly
+ // out of the fixed batch, including the reverse side seen during repress.
+ const wheel=group()
+ for(const side of [1,-1]){
+  const face=group(door),handle=group(wheel,0,0,.212*side)
+  if(side<0)face.rotation.y=handle.rotation.y=pi
+  for(const [lo,hi,depth] of [[.186,.54,.106],[.655,.783,.081]]){
+   const band=new T.RingGeometry(lo,hi,64),p=band.attributes.position
+   for(let i=0;i<p.count;i++)band.attributes.uv.setXY(i,.5+p.getX(i)/1.6,.5+p.getY(i)/1.6)
+   add(face,band,skin,0,0,depth)
+  }
+  ring(handle,orange,0,0,0,.323,.035)
+  for(let j=0;j<6;j++){
+   const spoke=group(handle);spoke.rotation.z=j*pi/3
+   box(spoke,steel,0,.163,0,.042,.32,.036)
+   box(spoke,silver,0,.193,.018,.019,.158,.006)
+   disk(spoke,black,0,.316,.026,.027,.04,10)
+   disk(spoke,silver,0,.316,.049,.016,.009,6)
+   disk(spoke,silver,0,.086,.072,.009,.01,6)
+   if(!j)box(spoke,gold,0,.326,.034,.012,.038,.009)
+  }
+  disk(handle,steel,0,0,0,.106,.14,24)
+  disk(handle,black,0,0,.073,.068,.011,16)
+  disk(handle,gold,0,0,.083,.056,.034,6)
+  disk(handle,steel,0,0,.101,.026,.008,6)
+ }
  for(let j=0;j<12;j++){
   const rib=group(door);rib.rotation.z=j*pi/6
-  box(rib,steel,0,.719,0,.087,.213,.191,.014)
-  disk(rib,dark,0,.694,.097,.021,.024,6)
+  box(rib,steel,0,.719,0,.087,.213,.191)
   box(rib,silver,0,.35,0,.028,.36,.24)
+  box(rib,dark,0,.63,0,.107,.061,.21)
+  for(const side of [-1,1]){
+   disk(rib,dark,0,.694,.097*side,.025,.024,8)
+   disk(rib,silver,0,.694,.113*side,.016,.012,6)
+   box(rib,j%3?steel:gold,0,.788,.099*side,.057,.034,.009)
+  }
  }
  for(const y of [-.43,.43]){
   rod(door,steel,[-.91,y-.135,0],[-.91,y+.135,0],.076)
   box(door,dark,-.786,y,0,.24,.16,.23,.02)
+  for(const s of [-1,1]){
+   rod(door,silver,[-.91,y+s*.088,0],[-.91,y+s*.121,0],.081)
+   box(door,steel,-.775,y,s*.12,.163,.118,.016)
+   disk(door,silver,-.743,y,s*.128,.026,.022,6)
+  }
  }
  label(door,0,.535,.13,.66,.096,sign)
  label(door,0,-.502,.132,.47,.068,'UNLOCK  >','#ffaa38')
- batch(door)
- const wheel=group(door,0,0,.212)
- ring(wheel,orange,0,0,0,.323,.035)
- for(let j=0;j<6;j++){
-  const spoke=group(wheel);spoke.rotation.z=j*pi/3
-  box(spoke,steel,0,.163,0,.042,.32,.036)
-  disk(spoke,black,0,.316,.026,.027,.04)
-  disk(spoke,silver,0,.316,.049,.016,.009,6)
+ if(z===0){
+  const back=group(door);back.rotation.y=pi
+  label(back,0,.535,.13,.66,.096,'QUEST   /   EVA')
+  label(back,0,-.502,.132,.47,.068,'AIRLOCK SIDE','#ffaa38')
  }
- disk(wheel,steel,0,0,0,.106,.14)
- disk(wheel,gold,0,0,.08,.061,.038,6)
- batch(wheel)
+ batch(door);batch(wheel);door.add(wheel)
  return (turn,open)=>{hinge.rotation.y=-1.83*open;wheel.rotation.z=-pi*1.55*turn}
 }
 function airlock(scene){
+ // One pair of maps for all three bulkheads. Paint the contact shadows
+ // of the fixed ribs and fasteners, leaving the spindle free to turn.
+ function lining(frame){
+  const map=surface(1024,1024,c=>{
+   const r=frame?1.69:.8
+   c.translate(512,512);c.scale(512/r,512/r)
+   const shade=c.createRadialGradient(0,0,0,0,0,r)
+   const stops=frame?[[0,'#575c60'],[1.01,'#808688'],[1.16,'#e3e1d6'],[1.39,'#d1d0c9'],[1.63,'#a09f94'],[1.69,'#454952']]:
+    [[0,'#1c2431'],[.18,'#343841'],[.23,'#b3b2ae'],[.41,'#e3ded1'],[.52,'#c6c4ba'],[.548,'#6d6f6f'],[.655,'#797970'],[.707,'#e8e2d5'],[.779,'#888984']]
+   for(const [at,color] of stops)shade.addColorStop(at/r,color)
+   c.fillStyle=shade;c.fillRect(-r,-r,2*r,2*r)
+   const n=frame?32:12
+   for(let i=0;i<n;i++){
+    c.save();c.rotate(2*pi*i/n)
+    if(frame){
+     c.fillStyle='#414651';c.beginPath();c.arc(0,1.064,.034,0,2*pi);c.fill()
+     if(i%2===1){
+      c.fillStyle='#4b535864';c.fillRect(-.005,1.01,.01,.68)
+      c.fillStyle='#fff7';c.fillRect(.005,1.01,.007,.68)
+      for(let k=0;k<13;k++)c.fillRect(-.021,1.1+k*.04,.007,.022)
+     }
+    }else{
+     const seam=c.createLinearGradient(-.064,0,.064,0)
+     for(const [at,col] of [[0,'#10182100'],[.5,'#101821b8'],[1,'#10182100']])seam.addColorStop(at,col)
+     c.fillStyle=seam;c.fillRect(-.064,.182,.128,.61)
+     c.rotate(pi/12)
+     c.fillStyle='#444b50';c.textAlign='center'
+     c.scale(.001,.001);c.font='bold 24px monospace';c.fillText(String(i+1).padStart(2,'0'),0,-700)
+     c.fillRect(-42,-677,84,4)
+    }
+    c.restore()
+   }
+  })
+  return metal(0xffffff,.19,.69,{map,normalMap:ivory.normalMap,normalScale:new T.Vector2(.067,.067),roughnessMap:ivory.roughnessMap,side:frame?T.DoubleSide:T.FrontSide})
+ }
+ const cladding=lining(true),skin=lining(false)
+ const diffuser=metal(0xbac5c9,.09,.6,{emissive:0x98cffd,emissiveIntensity:.78})
  const root=group(scene,0,6,34),hull=group(root)
  bore(hull,1.64,-2.1,4.2)
  bore(hull,1.48,-15.55,4.3,rubber)
  for(let j=0;j<6;j++)ring(hull,steel,0,0,-13.6-.67*j,1.442,.057)
  for(const z of [0,-4.2,-13.4]){
-  flange(hull,.858,1.69,z);ring(hull,dark,0,0,z,.87,.052)
+  flange(hull,.858,1.69,z,cladding);ring(hull,dark,0,0,z,.87,.052)
   for(const sign of [-1,1]){
    const x=sign*1.23
-   for(const y of [-.47,.47])disk(hull,silver,x,y,z,.064,.26)
-   rod(hull,orange,[x,-.47,z+.11],[x,.47,z+.11],.037)
+   for(const y of [-.47,.47]){
+    disk(hull,steel,x,y,z,.097,.099,16)
+    disk(hull,silver,x,y,z,.064,.26,14)
+   }
+   for(const side of [-1,1]){
+    rod(hull,orange,[x,-.47,z+side*.11],[x,.47,z+side*.11],.037)
+    for(const y of [-.37,.37])rod(hull,dark,[x,y-.027,z+side*.11],[x,y+.027,z+side*.11],.041,10)
+   }
    box(hull,dark,0,sign*1.186,z,.89,.208,.095,.018)
-   box(hull,lamp,0,sign*1.186,z,.74,.088,.116)
+   box(hull,diffuser,0,sign*1.186,z,.74,.088,.116)
+   for(const x of [-.404,.404])disk(hull,silver,x,sign*1.186,z,.018,.115,6)
+   for(const s of [-1,1]){
+    const bay=group(hull,s*1.032,sign*.727,z)
+    bay.rotation.z=s*sign*.59
+    box(bay,steel,0,0,0,.185,.322,.05)
+    box(bay,rubber,0,0,0,.141,.282,.072)
+    for(let i=-2;i<=2;i++)box(bay,silver,0,i*.044,0,.114,.018,.088)
+    box(bay,gold,0,.123,0,.107,.015,.078)
+   }
   }
  }
  for(let j=0;j<12;j++){
   const g=group(hull);g.rotation.z=j*pi/6
   box(g,rubber,0,1.51,-2.1,.79,.135,4)
-  for(let k=0;k<5;k++)box(g,j%3?ivory:steel,0,1.42,-.51-k*.795,.702,.082,.731,.037)
+  // Group the lights, air returns, stowage and lines into separate bays.
+  // Keep the central clearance and the approach to CLOSE unobstructed.
+  for(let k=0;k<5;k++){
+   const z=-.51-k*.795
+   box(g,j%3?ivory:steel,0,1.42,z,.702,.082,.731)
+   for(const x of [-.286,.286])box(g,silver,x,1.374,z,.018,.013,.731)
+   if(j%3===0){
+    box(g,black,0,1.357,z,.248,.052,.655)
+    box(g,diffuser,0,1.329,z,.155,.017,.596)
+    for(const x of [-.097,.097])box(g,silver,x,1.323,z,.014,.024,.622)
+   }else if((j+k)%4===0){
+    box(g,steel,0,1.359,z,.473,.066,.496)
+    box(g,black,0,1.321,z,.405,.016,.408)
+    for(let i=-4;i<=4;i++)box(g,silver,0,1.309,z+i*.044,.392,.028,.014).rotation.x=.43
+   }else if(j===2||j===8||j===10){
+    box(g,wrap,0,1.334,z,.51,.102,.625,.039)
+    for(const x of [-.164,.164]){
+     box(g,steel,x,1.281,z,.046,.016,.615)
+     box(g,silver,x,1.273,z+.151,.069,.027,.077)
+    }
+    box(g,dark,0,1.28,z+.182,.201,.016,.069)
+    box(g,silver,.025,1.27,z+.182,.128,.003,.042)
+   }else if(k%2===1){
+    box(g,rubber,0,1.354,z,.486,.066,.55)
+    box(g,steel,0,1.314,z,.443,.033,.516)
+    for(const x of [-.136,0,.136]){
+     rod(g,black,[x,1.306,z+.11],[x,1.267,z+.11],.05,8)
+     rod(g,silver,[x,1.268,z+.11],[x,1.25,z+.11],.033,6)
+     box(g,x?diffuser:go,x,1.289,z-.129,.067,.021,.032)
+    }
+   }
+  }
   rod(g,j%3?silver:orange,[.313,1.286,-.22],[.313,1.286,-3.98],.024)
-  if(j%3===0)box(g,lamp,0,1.34,-2.1,.153,.049,3.3)
+  for(const z of [-.226,-2.1,-3.974]){
+   box(g,steel,.313,1.342,z,.06,.125,.049)
+   rod(g,dark,[.313,1.286,z-.042],[.313,1.286,z+.042],.031,8)
+  }
+  if(j===1||j===5||j===7||j===11){
+   for(const offset of [-.02,.02]){
+    const x=-.247+offset
+    const path=new T.CatmullRomCurve3([[x+.088,1.41,-.24],[x,1.326,-.41],[x,1.325,-2.1],[x,1.326,-3.79],[x+.088,1.41,-3.96]].map(p=>v(...p)))
+    add(g,new T.TubeGeometry(path,18,.018,6),offset>0?gold:dark)
+   }
+   for(let k=0;k<4;k++)box(g,silver,-.247,1.342,-.914-.795*k,.092,.09,.053)
+  }
  }
  // Eight equipment bays around a continuous, open passage.
  bore(hull,1.64,-8.8,9.2)
@@ -107,14 +231,32 @@ function airlock(scene){
   }
  }
  const control=group(hull,1.057,-.16,-.108);control.rotation.y=pi
- box(control,dark,0,0,0,.342,.382,.096,.018)
+ box(control,dark,0,0,0,.278,.382,.096,.018)
  disk(control,silver,0,0,.077,.108,.048)
  disk(control,warning,0,0,.108,.078,.051)
  label(control,0,-.139,.06,.253,.042,'CLOSE')
+ for(const x of [-.109,.109])for(const y of [-.115,.155])disk(control,silver,x,y,.05,.012,.015,6)
+ box(hull,black,0,1.186,-.063,.792,.114,.014)
  batch(hull)
- const indicator=group(root,0,1.157,-.07)
- const bars=Array.from({length:14},(_,i)=>box(indicator,warning,(i-6.5)*.055,0,0,.043,.055,.021))
- const outer=hatch(root,0,'QUEST   /   EVA'),inner=hatch(root,-4.2,'ISS   /   NODE 1'),dock=hatch(root,-13.4,'APOGEO   /   01')
+ const indicator=group(root,0,1.186,-.082)
+ // A single draw for the gauge. Only the number of filled bars changes.
+ const gauge=new T.MeshBasicMaterial({toneMapped:false,vertexColors:true})
+ for(let i=0;i<14;i++)box(indicator,gauge,(i-6.5)*.055,0,0,.043,.055,.021)
+ batch(indicator)
+ const strip=indicator.children[0].geometry
+ const colors=new T.BufferAttribute(new Float32Array(strip.attributes.position.count*3),3)
+ strip.setAttribute('color',colors)
+ let filled=-1
+ function setPressure(value){
+  const count=Math.floor(14*value)
+  if(filled===count)return
+  filled=count
+  const threshold=count*colors.count/14
+  for(let i=0;i<colors.count;i++)(i<threshold?go:warning).color.toArray(colors.array,i*3)
+  colors.needsUpdate=true
+ }
+ setPressure(0)
+ const outer=hatch(root,0,'QUEST   /   EVA',skin),inner=hatch(root,-4.2,'ISS   /   NODE 1',skin),dock=hatch(root,-13.4,'APOGEO   /   01',skin)
  const keys=['return','hatch','enter','seal','pressure','station','board','cross']
  return {root,pose(cam,q){
   const n=keys.indexOf(q.segment),f=q.progress,u=q.u
@@ -123,7 +265,7 @@ function airlock(scene){
   inner(1,n===5?range(f,0,.19):+(n>5))
   dock(n===6?u:+(n>6),n===7?range(f,0,.33):0)
   const pressure=n===4?range(f,.23,.72):+(n>4)
-  bars.forEach((bar,i)=>bar.material=i+1<=14*pressure?go:warning)
+  setPressure(pressure)
   if(!n)return
   let z=2.48,yaw=0
   if(n===2){z=mix(z,-2.41,range(f,.18,.81));yaw=pi*range(f,.62,1)}
@@ -135,10 +277,11 @@ function airlock(scene){
   if(n===1||n===6)return v(0,0,n===1?.32:-13.08).add(root.position)
  }}
 }
-export const starts=[[-34,21,88],[-30,11,34],[0,10,42],[30,14,34]]
+import {starts,dockEye} from './approach.js'
+export {starts}
 export function transit(cam,q,side){
  const home=q.segment==='return',i=home?3:q.index-1,s=sites[i],u=q.u
- const from=v(.102*side,.135,1.36).applyAxisAngle(v(0,1,0),s.yaw).add(v(...s.pos))
+ const from=dockEye(i,side)
  const to=home?v(0,6,36.48):v(...starts[q.index])
  const a=v(...s.pos);a.y+=.126
  const b=home?v(0,6,34):v(...sites[q.index].pos).lerp(v(0,2,5),[.68,.23,.22,.26][q.index])
@@ -155,6 +298,7 @@ export function stationReturn(scene){
  }}
 }
 
+import {orbitalHeight} from './dynamics.js'
 // Instrument faces are geometry in the pod. They remain visible with
 // the visor hidden, in helmet photographs and in recorded gameplay.
 function instruments(frame,side){
@@ -187,7 +331,7 @@ function instruments(frame,side){
   const flight=q.flight,k=q.segment,d=q.descent
   const landing=!!d||['escape','out'].includes(k)
   const drop=k==='canopy'
-  const h=drop?d.height:landing?0:flight?.altitude??408000
+  const h=drop?d.height:landing?0:flight?.altitude??orbitalHeight
   const speed=drop?d.speed:landing?0:flight?.speed??7650
   const heat=flight?.heat||0
   c.fillStyle='#04121d';c.fillRect(0,0,448,768)
@@ -195,7 +339,7 @@ function instruments(frame,side){
   text(side<0?'APG   /   NAV':'APG   /   SYS',29,51,36)
   const lit=heat>.24?amber:cyan
   if(side<0){
-   meter('ALTITUD',138,h<1000?h.toFixed(1):(h/1000).toFixed(1),h<1000?'M':'KM',Math.sqrt(h/(flight?120000:landing?99:408000)),cyan)
+   meter('ALTITUD',138,h<1000?h.toFixed(1):(h/1000).toFixed(1),h<1000?'M':'KM',Math.sqrt(h/(landing?99:orbitalHeight)),cyan)
    meter('VELOCIDAD',327,speed>150?speed.toFixed(0):speed.toFixed(1),'M/S',Math.sqrt(speed/(landing?24:7650)),lit)
    const angle=drop?d.swing:flight?.load*.021||0
    c.save();c.translate(219,577)
@@ -207,7 +351,8 @@ function instruments(frame,side){
    c.restore()
    c.fillStyle='#ffbe63'
    for(const s of [-1,1])c.fillRect(219+40*s,574,s*47,7)
-   text(drop?'PARACAÍDAS':landing?'A FLOTE':flight?'REENTRADA':'ÓRBITA',224,738,34,ink,'center')
+   const phase=flight?(h>120000?'TRÁNSITO ACELERADO':'REENTRADA'):'ÓRBITA'
+   text(drop?'PARACAÍDAS':landing?'A FLOTE':phase,224,738,34,ink,'center')
   }else{
    const load=drop?d.load:landing?q.load??1:flight?.load||0
    meter('CARGA',138,load.toFixed(2),'G',load/6,load>3?amber:cyan)
@@ -225,39 +370,62 @@ function instruments(frame,side){
 }
 function atmosphere(){
  return new T.ShaderMaterial({
-  uniforms:{time:{value:0},descent:{value:0},heating:{value:0}},
+  transparent:true,depthWrite:false,
+  uniforms:{time:{value:0},descent:{value:0},heating:{value:0},km:{value:408}},
   vertexShader:`varying vec2 st;
-   void main(){st=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+   varying vec3 sight;
+   void main(){
+    st=uv-.5;
+    vec4 eye=modelViewMatrix*vec4(position,1.);
+    sight=eye.xyz*mat3(modelViewMatrix);
+    gl_Position=projectionMatrix*eye;
+   }`,
   fragmentShader:noiseGLSL+`
-   uniform float time,descent,heating;
+   uniform float time,descent,heating,km;
    varying vec2 st;
+   varying vec3 sight;
    void main(){
     float d=descent;
-    vec2 p=st*2.6;
-    p.y+=.075*p.x+.08*p.x*p.x*(1.-d);
+    vec2 ray=sight.xy/max(.1,-sight.z);
+    // The seal is 11 cm in front of this layer. Glass highlights follow
+    // the frame while the distant horizon follows the viewing direction.
+    vec2 pane=(2.2*st-ray*.11-vec2(0.,.078))/.474;
+    float rim=smoothstep(.68,1.,length(pane));
+    vec2 p=ray*2.08-vec2(0.,.118)+pane*.011*rim;
+    p.y+=.075*p.x+(.035+.145*smoothstep(4.,280.,km))*p.x*p.x;
+    p.y+=.21*smoothstep(95.,394.,km);
     float h=p.y+.12;
     float low=smoothstep(.45,.94,d);
     vec3 air=mix(vec3(.002,.007,.026),vec3(.055,.31,.67),low);
     air+=vec3(.42,.26,.13)*pow(max(0.,1.-max(h,0.)),4.)*low;
-    vec2 path=vec2(p.x,-1.)/max(.07,abs(h));
-    float c=fbm(.85*path+vec2(0.,time*.34));
-    vec3 ground=mix(vec3(.018,.114,.245),vec3(1.1,1.,.92),smoothstep(.39,.74,c)*(1.-.8*low));
-    vec3 col=mix(ground,air,smoothstep(-.018,.018,h));
-    col+=vec3(.36,.68,1.)*exp(-abs(h)*(28.-15.*low));
-    // Shear the incandescent flow past the side window.
+    vec2 path=vec2(p.x,-1.)/(.09+max(0.,-h));
+    vec2 clouds=path*(.43+.43*smoothstep(10.,290.,km))+vec2(0.,time*.21);
+    float c=fbm(clouds),detail=fbm(clouds*3.3+vec2(0.,time*.038));
+    float shadow=fbm(clouds+vec2(.037,-.048));
+    vec3 sea=vec3(.018,.114,.245)*(1.-.42*shadow);
+    vec3 ground=mix(sea,vec3(.99,.97,.92)*(.54+.64*detail),smoothstep(.39,.74,c+.27*(detail-.5))*(1.-.8*low));
+    ground=mix(air*.67+vec3(.045,.12,.22),ground,smoothstep(0.,.12,-h));
+    vec3 col=mix(ground,air,smoothstep(-.023,.022,h));
+    col+=vec3(.32,.57,.86)*exp(-abs(h)*(27.-15.*low));
+    // Broad, slower flow behind faster wisps close to the pane. Keep a
+    // view of the cloud deck through the cooler middle of the wake.
     vec2 wind=mat2(.906,-.423,.423,.906)*p;
     float r=length(p);
-    vec2 stream=vec2(wind.x*3.1+.78*wind.y*wind.y,wind.y*1.53-time*1.77);
-    stream.x+=.63*fbm(stream*1.45+time*.51)+.197*sin(3.*wind.y+time);
+    vec2 stream=vec2(wind.x*2.6+.78*wind.y*wind.y,wind.y*1.53-time*1.45);
+    float roll=fbm(stream*1.45+time*.51);
+    stream.x+=.83*roll+.197*sin(3.*wind.y+time);
     float burn=heating;
-    float eddy=fbm(stream+fbm(stream*1.77+time*.42)*1.48);
-    float trails=pow(noise2(stream*vec2(9.,1.)+eddy),5.);
-    float flame=burn*max(0.,r*.72+eddy*1.85+trails*.56-.68-.21*p.y);
-    col*=1.-.87*burn;
-    col+=vec3(2.85,.224,.012)*flame+vec3(2.8,1.68,.45)*pow(flame,4.);
+    float eddy=fbm(stream+roll*1.48);
+    vec2 wake=wind*vec2(12.,4.)+pane*.81-vec2(0.,time*6.4);
+    float trails=smoothstep(.43,.83,fbm(wake+vec2(2.7*eddy,roll)));
+    float flame=burn*smoothstep(.25,1.34,r*.84+eddy+.37*trails-.18*p.y);
+    col*=1.-.73*flame;
+    col+=vec3(1.58,.27,.053)*flame+vec3(1.16,.91,.47)*flame*flame*trails;
+    float gleam=.21+.79*pow(max(0.,dot(pane,vec2(.60,.78))),6.);
+    col=mix(col,col*.58+vec3(.087,.173,.234)*gleam+flame*vec3(.38,.16,.047),rim);
     float cloud=smoothstep(.68,.8,d)*(1.-smoothstep(.81,.96,d));
     col=mix(col,vec3(1.2,1.18,1.14),cloud*smoothstep(.18,.64,fbm(p*3.+time*.72)));
-    gl_FragColor=vec4(col,1.);
+    gl_FragColor=vec4(col,1.-smoothstep(132.,408.,km));
    }`
  })
 }
@@ -314,8 +482,16 @@ export function cockpit(scene,afloat=false){
  flange(frame,.627,2.78,0,rubber)
  flange(door,.51,.625,0,wrap)
  flange(frame,.691,1.02,-.041,rubber)
- ring(door,silver,0,0,.017,.494,.016)
- ring(door,black,0,0,.014,.475,.012)
+ ring(door,silver,0,0,.058,.494,.016)
+ ring(door,black,0,0,.05,.475,.012)
+ bore(door,.453,-.014,.104,rubber)
+ ring(door,steel,0,0,-.061,.453,.009)
+ for(let j=0;j<16;j++){
+  const a=(j+.5)*pi/8,x=.553*Math.cos(a),y=.553*Math.sin(a)
+  disk(door,steel,x,y,.049,.023,.028,16)
+  disk(door,silver,x,y,.068,.014,.011,6).rotateY(a)
+  disk(door,black,x,y,.074,.005,.002,6)
+ }
  for(let j=0;j<20;j++){
   const g=group(frame);g.rotation.z=j*pi/10
   if(j%5===0)box(g,steel,0,1.419,.022,.18,1.51,.147)
@@ -373,7 +549,8 @@ export function cockpit(scene,afloat=false){
   nav(q,t);systems(q,t);water?.(q)
   if(shield){
    shield.visible=entry||k==='chute'
-   plasma.uniforms.time.value=t;plasma.uniforms.descent.value=entry?f:1
+   plasma.uniforms.time.value=t;plasma.uniforms.descent.value=q.flight?.descent??0
+   plasma.uniforms.km.value=(q.flight?.altitude??orbitalHeight)/1000
    plasma.uniforms.heating.value=burn
    heat.intensity=burn*(2.3+.46*Math.sin(19*t))
    root.position.set(0,6+away*22,66+away*139)

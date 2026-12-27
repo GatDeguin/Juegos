@@ -116,7 +116,14 @@ const RayosLiza=(()=>{
     for(const {f,l} of Mundo.fires){
       if(!l||l.intensity<=0)continue
       const {x,y,z}=f.position,r=y>2?.114:.235
-      pieza(a.set(x,y,z),b.set(x,y+r*2.75,z),r,llama)
+      // Trace the support as well as the emissive tip, using the mesh anchors.
+      if(y>2){
+        pieza(a.set(x,0,z),b.set(x,2.45,z),.036,palo)
+        pieza(a.set(x,2.42,z),b.set(x,2.5,z),.107,hierro)
+      }else{
+        pieza(a.set(x,.57,z),b.set(x,.72,z),.28,hierro)
+      }
+      pieza(a.set(x,y+r*.6,z),b.set(x,y+r*2.75,z),r*.76,llama)
     }
     // Un modelo futuro más complejo nunca debe escribir fuera del atlas.
     if(!n||filas+2*n-1>maxNodos)return

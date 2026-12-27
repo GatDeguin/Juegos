@@ -218,6 +218,18 @@ export function stone(map,ice,flow,bed=false,cracks=null){
      vec3 scatterLight=vec3(.007,.13,.16)*(.26+.74*clear)*(1.1-bubbles)*(.23+.77*skyLight);
      vec3 sunIce=vec3(1.,.73,.48)*directLightIce*(.038+.29*bright+.99*glint);
      outgoingLight=(fieldLight.y*ambient*frostLight+fieldLight.w*sunIce)*density+scatterLight;
+     // Vetas a dos profundidades. La segunda se desplaza por refracción
+     // durante el vuelo rasante y se extingue al mirar de canto.
+     vec3 eyeIce=normalize(cameraPosition-mineralPoint);
+     float incidence=abs(dot(eyeIce,macroNormal));
+     vec2 slip=mix(eyeIce.xy,eyeIce.zy,eastFace);
+     vec2 layerUV=mix(southUV,eastUV,eastFace)*vec2(.052,.041)+offsetUV;
+     vec3 deeper=texture2D(seracMap,layerUV+.026*slip/max(.32,incidence)).rgb;
+     float fracture=smoothstep(.44,.87,deeper.r+.35*pressureEast.g-.18*flake.b);
+     float edgeIce=pow(1.-incidence,3.);
+     float layerFade=(1.-smoothstep(28.,97.,length(vViewPosition)))*(1.-capWeight);
+     outgoingLight*=1.-.23*fracture*layerFade;
+     outgoingLight+=vec3(.015,.095,.137)*layerFade*(skyLight+.23)*(fracture+.69*edgeIce)*(.41+.59*deeper.g);
      // Blue skylight in the occluded wall. Thin fissures scatter the low
      // warm sun where the source is still visible over the opposite ridge.
      float coolShade=(1.-directLightIce)*(.66+.34*(1.-skyLight));
@@ -316,6 +328,17 @@ export function stone(map,ice,flow,bed=false,cracks=null){
     vec3 strataLight=vec3(1.,.63,.32)*(.11+wet*.3)*facing*sunlit*ledge;
     outgoingLight=mix(outgoingLight,((.31+.12*highFace)*outgoingLight+.77*slate+.74*strataLight)*shelter,.77*steep);
     outgoingLight*=mix(1.,.67+.41*occlusion,cover);
+   #endif
+   #if (defined(GLACIER) && ICEBED) || defined(RIVERBED)
+    // Both materials carry the same broken crust over the glacier lip.
+    float lipDistance=abs(-mineralPoint.z-2050.);
+    if(lipDistance<24.){
+     vec4 drifts=texture2D(schist,mineralPoint.xz*vec2(.044,.065));
+     vec4 grains=texture2D(schist,mineralPoint.xz*.31+.09*drifts.rg);
+     float frostEdge=1.-smoothstep(1.5,7.+drifts.a*12.+grains.b*5.,lipDistance);
+     vec3 rime=mix(vec3(.047,.105,.17),vec3(.55,.71,.82),smoothstep(.12,.94,.68*drifts.a+.45*grains.b));
+     outgoingLight=mix(outgoingLight,rime,frostEdge);
+    }
    #endif
    #include <opaque_fragment>
   `).replace('#include <fog_fragment>',`
@@ -417,13 +440,16 @@ export function stone(map,ice,flow,bed=false,cracks=null){
 }
 
 // Distort only the reflected light, keeping the flying suit and the horizon sharp.
-// The irregular lines and the sun flecks stay anchored to the 207 m sheet.
+// The irregular lines and the sun flecks stay anchored to the ice sheet.
 export function mirrorFinish(refl,ice,cracks){
  const m=refl.material
+ m.transparent=true
+ m.depthWrite=false
+ m.uniforms.halfLength={value:refl.geometry.parameters.height*.5}
  m.uniforms.ice={value:ice}
  m.uniforms.faults={value:cracks}
  m.vertexShader='varying vec2 sheet;\n'+m.vertexShader.replace('vUv = textureMatrix','sheet=position.xy; vUv = textureMatrix')
- m.fragmentShader='varying vec2 sheet; uniform sampler2D ice; uniform sampler2D faults;\n'+m.fragmentShader
+ m.fragmentShader='varying vec2 sheet; uniform sampler2D ice; uniform sampler2D faults; uniform float halfLength;\n'+m.fragmentShader
  m.fragmentShader=m.fragmentShader.replace('vec4 base = texture2DProj( tDiffuse, vUv );',`
   vec2 uv=sheet*vec2(.055,.096);
   vec3 veins=texture2D(ice,uv).rgb;
@@ -441,6 +467,8 @@ export function mirrorFinish(refl,ice,cracks){
   glass+=vec3(1.,.52,.22)*shaft*(.04+.82*fleck+.17*chips.b);
   float cut=smoothstep(.41,.85,veins.r+.47*chips.g);
   glass+=vec3(1.,.63,.24)*shaft*cut*cut*.88;
-  gl_FragColor=vec4(glass,1.);
+  float border=halfLength-abs(sheet.y);
+  float frost=smoothstep(.6,12.+9.*veins.g+3.*chips.b,border);
+  gl_FragColor=vec4(glass,frost);
  `)
 }

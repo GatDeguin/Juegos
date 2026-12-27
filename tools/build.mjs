@@ -13,15 +13,17 @@ import {buildFilo} from './filo.mjs'
 import {buildLiza} from './liza.mjs'
 import {buildDardos} from './dardos.mjs'
 import {buildPique} from './pique.mjs'
-import {buildTorrente} from './torrente.mjs'
+import {buildPolvareda} from './polvareda.mjs'
 import {buildPeralte} from './peralte.mjs'
 import {buildNacar} from './nacar.mjs'
-import {buildPolvareda} from './polvareda.mjs'
+import {buildRiendas} from './crecida.mjs'
+import {buildTorrente} from './torrente.mjs'
 import {buildApogeo} from './apogeo.mjs'
 import {buildTercerToque} from './tercer-toque.mjs'
 import {copiarPortatil} from './biblioteca.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 import {buildDesnivel,localMenu} from './desnivel.mjs'
+import {portadas} from './fichines.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
@@ -88,8 +90,9 @@ buildDardos({modules,esbuild,pack:portable?{}:null})
 buildPique({modules,esbuild,pack})
 buildTercerToque({pack})
 buildPolvareda({modules,esbuild,pack})
-buildNacar({modules,esbuild,pack})
 buildPeralte({modules,esbuild,pack})
+buildNacar({modules,esbuild,pack})
+buildRiendas({modules,esbuild,pack})
 buildTorrente({modules,esbuild,pack})
 buildApogeo({pack:portable})
 if(portable)copiarPortatil('Chuza.html')
@@ -108,3 +111,4 @@ for(const [k,name] of Object.entries(games)){
   if(portable)fs.writeFileSync(name,html.replace('<!--MODULE-->',()=>offline+code))
   console.log(name,scripts[k].length,'escenas',Math.round(fs.statSync('docs/'+name).size/1024),'KiB web')
 }
+portadas({portable,ids:pulsoOnly?['pulso']:[]})

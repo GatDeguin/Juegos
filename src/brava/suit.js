@@ -119,13 +119,18 @@ export function suit(parent,mat){
      float crease=sin(21.*seam-42.*h+4.*sin(16.*seam+8.*h));
      float tension=exp(-51.*(h-.64)*(h-.64))+.7*flex;
      float wet=sin(seam*108.+h*32.)*cos(h*26.+2.*crease);
+     // Moisture catches along the stitched channels, while the knee
+     // patches stay rough. Keep the mottling attached to the fabric.
+     float damp=smoothstep(.29,.74,texture2D(caustics,tailoring*vec2(2.31,.74)).g+.18*fold+.21*channel);
+     roughnessFactor=clamp(roughnessFactor+.09*kneepad+.042*ridge-.096*damp,.16,.61);
+     diffuseColor.rgb*=1.-.12*damp;
      normal=normalize(normal+vec3(.108,.15,.088)*fold+vec3(.023,-.058,.02)*stitch
        +vec3(.75,-1.,.41)*(.092*crease*tension+.029*wet+.038*tuck-.021*tape));
      #include <normal_fragment_maps>
    `).replace('#include <opaque_fragment>',`
      // Broad, broken reflections on stretched rubber, a duller knee patch.
      float film=pow(max(0.,dot(R,normalize(vec3(.61,.75,.22)))),15.);
-     outgoingLight+=vec3(.07,.155,.19)*film*(.36+.21*fold+.34*mantle);
+     outgoingLight+=vec3(.07,.155,.19)*film*(.26+.21*fold+.34*mantle+.21*damp);
      outgoingLight*=.94-.25*kneepad+.04*ridge-.31*zip;
      outgoingLight=mix(outgoingLight,min(outgoingLight,vec3(.17,.235,.26)),.48*lowerPanel);
      outgoingLight+=vec3(.029,.054,.057)*lowerPanel*(.19+.24*tape+.44*yoke+.12*wet+.17*tuck);

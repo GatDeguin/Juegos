@@ -67,8 +67,10 @@ export function suit(board,ankle){
   const mesh=new T.Mesh(geo,weave())
   mesh.position.copy(ankle.position);mesh.quaternion.copy(ankle.quaternion);mesh.scale.copy(ankle.scale)
   board.add(mesh)
-  return (r,motion)=>{
+  const flex=(r,motion)=>{
     mesh.morphTargetInfluences[0]=clamp(.08+.44*r.tuck+.23*Math.abs(r.steer)+.24*r.brake+
       motion*(.028*Math.sin(4*r.t)+.045*(r.v/25)*Math.sin(7.6*r.t)))
   }
+  flex.mesh=mesh
+  return flex
 }

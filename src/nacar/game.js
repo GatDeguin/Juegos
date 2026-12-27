@@ -1,4 +1,5 @@
 export const goal=9, maxAir=70, rangeX=3.8, rangeY=2.35
+export const tankDuration=1.2
 export const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v))
 export const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt))
 export const zones=['Jardín de coral','Arcos azules','Fosa luminosa']
@@ -26,7 +27,14 @@ export function newDive(route='classic'){
   return {route,radius:calm?1.36:expert?.84:1.06,cruise:calm?.88:expert?1.16:1,
     time:0,remainder:0,chain:0,longest:0,misses:0,stings:0,refills:0,perfect:0,points:0,
     distance:0,x:0,y:0,vx:0,vy:0,air:maxAir,pearls:0,zone:0,
-    speed:0,depth:6,immune:0,objects,result:null}
+    speed:0,stroke:0,tank:null,depth:6,immune:0,objects,result:null}
+}
+// El objeto suspendido y el que se acerca al guante comparten tamaño
+// aparente en el fotograma exacto en que se transfiere su representación.
+export function pickupSize(kind,ahead){
+  const d=clamp((ahead-.63)/4.61,0,1)
+  const small=kind==='air'?.31:.168
+  return small+(1-small)*d*d*(3-2*d)
 }
 export function height(o,t){
   return o.y+Math.sin(t*(o.kind==='jelly'?1.45:1.1)+o.phase)*(o.kind==='jelly'?.41:.12)
@@ -47,8 +55,19 @@ export function update(g,dt,control,emit){
   const cruise=(3.15+zone*.35)*g.cruise
   g.speed=damp(g.speed,cruise*(control.fast?1.52:1),3,dt)
   g.distance+=g.speed*dt
+  g.stroke+=dt*(1.72+.53*g.speed)
   g.depth=6+.105*g.distance-g.y
-  g.air=Math.max(0,g.air-dt)
+  // A finite pony bottle feeds the regulator over time. Consumption continues
+  // during the transfer and the main tank cannot exceed its working capacity.
+  let flow=0
+  if(g.tank){
+    const fraction=clamp((g.time-g.tank.start)/tankDuration,0,1)
+    const total=g.tank.capacity*fraction
+    flow=total-g.tank.delivered
+    g.tank.delivered=total
+    if(fraction>=1)g.tank=null
+  }
+  g.air=clamp(g.air-dt+flow,0,maxAir)
   for(const o of g.objects){
     if(o.done||o.z-g.distance>2)continue
     const ahead=o.z-g.distance
@@ -66,7 +85,7 @@ export function update(g,dt,control,emit){
       }
     }else if(ahead<1.72&&offset<(o.kind==='air'?Math.max(1.06,g.radius):g.radius)){
       o.done=true
-      g.pickup={x:o.x,y:height(o,g.time),kind:o.kind,time:g.time}
+      g.pickup={x:o.x-g.x,y:height(o,g.time)-g.y,z:-ahead,kind:o.kind,time:g.time,scale:pickupSize(o.kind,ahead)}
       if(o.kind==='pearl'){
         g.pearls++;g.chain++
         g.longest=Math.max(g.longest,g.chain)
@@ -76,8 +95,7 @@ export function update(g,dt,control,emit){
         g.points+=o.value
         emit('pearl',o)
       }else{
-        o.value=Math.min(maxAir-g.air,7)
-        g.air+=o.value
+        g.tank={start:g.time,capacity:.1*maxAir,delivered:0}
         g.refills++
         emit('air',o)
       }

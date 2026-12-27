@@ -1,6 +1,7 @@
 // Golfista articulado. Recibe posiciones de articulaciones (swing, espera o
 // ragdoll) y deforma una única malla. Suma pelo, toalla y pollera simulados.
 import * as T from 'three'
+import {gnmRetarget} from '../gnm/gestos.js'
 import {J,NB,grip,buildBody,buildHair} from './malla.mjs'
 import {accessories,merge} from './accesorios.mjs'
 import {makeMaterials} from './materiales.mjs'
@@ -57,7 +58,15 @@ export function poseFromDriver(g,out={}){
  // Bisagra de cadera: lleva la pelvis hacia atrás hasta que los brazos pasan libres por delante.
  {const reach=out.sho[0].distanceTo(out.wri[0]),back=clamp((.6-reach)*.9,0,.11)*w;for(const v of [...out.hip,...out.sho,out.head])v.addScaledVector(g.F,-back)
   if(back>.001)for(const s of [0,1])out.knee[s].copy(solve(out.hip[s],out.ankle[s],L.thigh,L.shin,V().copy(g.F)).mid)}
- for(const s of [0,1])out.elb[s].copy(solve(out.sho[s],out.wri[s],L.upper,L.fore,V(0,-1,0).addScaledVector(g.F,-.5).addScaledVector(g.T,s?-.35:.35)).mid)
+ // El eje del codo gira con la cintura escapular. En la terminación
+ // se abre hacia el costado mientras la muñeca sube por delante.
+ const turn=smooth(abs(g.theta),.05,1.21)*(g.kind==='putter'?0:1)
+ for(const s of [0,1]){
+  const sign=s?-1:1
+  const rest=V(0,-1,0).addScaledVector(g.F,-.5).addScaledVector(g.T,sign*.35)
+  const elbow=V(sign*.99,-.94,.13).applyQuaternion(out.chest)
+  out.elb[s].copy(solve(out.sho[s],out.wri[s],L.upper,L.fore,rest.lerp(elbow,turn)).mid)
+ }
  return out
 }
 
@@ -126,7 +135,8 @@ export class Avatar{
    const q=h.attributes.position.array,n=h.attributes.normal.array;for(let i=0;i<q.length;i++)q[i]+=n[i]*.0014
    add(h,mats.glove)
   }
-  add(body.skin,mats.skin);add(body.shirt,mats.shirt);if(body.arms)add(body.arms,mats.shirt)
+  gnmRetarget(body.skin,[0,1.717,.13],[1.07,1.07],[['smile',.49],['focus',.51]])
+  this.gnmSkin=add(body.skin,mats.skin);add(body.shirt,mats.shirt);if(body.arms)add(body.arms,mats.shirt)
   for(const h of body.hems)add(h,mats.trim)
   for(const h of body.joins||[])add(h,mats.shirt)
   add(body.pants,mats.pants)
@@ -189,6 +199,8 @@ export class Avatar{
   this.time+=dt;this.blink-=dt;if(this.blink<-.16)this.blink=1.6+Math.random()*3.5
   this.mats.uBlink.value=this.blink<0?sin(clamp(-this.blink/.16,0,1)*PI):0
   this.smile+=((p.smile||0)-this.smile)*(1-exp(-dt*6));this.mats.uSmile.value=this.smile
+  this.gnmSkin.morphTargetInfluences[0]=this.smile
+  this.gnmSkin.morphTargetInfluences[1]=.53*(1-this.smile)
   const wind=env.wind||V(),caps=[[p.hip[0],p.knee[0],.087],[p.hip[1],p.knee[1],.087],[hm,sm,.13]]
   for(const c of this.cloths)c.update(dt,M[0],wind,caps,this.time,this.fresh)
   this.strands?.update(dt,M[7],wind,[[p.head,p.head,.098],[nb,sm,.075],[hm,sm,.128]],this.time,this.fresh)

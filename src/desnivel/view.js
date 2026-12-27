@@ -2,6 +2,7 @@ import * as T from 'three'
 import {V,city} from './city.js'
 import {lightProbe,optics} from './optics.js'
 import {makeBike} from './bike.js'
+import {pavingProfile} from './contact.mjs'
 import {riderRig} from './ray-rider.js'
 import {fallFrame,graze} from './fall.mjs'
 import {center,grade,heading,clamp,stairs,half,surface,lip} from './race.mjs'
@@ -14,7 +15,8 @@ export function makeView(canvas,profile=shutter){
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(72,1,.035,460)
   const footprint={trace:{value:false},rig:riderRig(),back:{value:V()},front:{value:V()},tram:{value:V()},strength:{value:0},
     pelvis:{value:V()},chest:{value:V()},slide:{value:0}}
-  const {draw:drawCity,shadow,world}=city(scene,footprint,engine),bike=makeBike(scene,footprint)
+  const {draw:drawCity,ready,shadow,world}=city(scene,footprint,engine),bike=makeBike(scene,footprint)
+  const mounted=ready.then(()=>{footprint.paving=pavingProfile(world.mats.road.map.image)})
   const lens=optics(engine,cam,profile,shadow,world)
   lightProbe(scene)
   let low=false,primed=false,stable=false
@@ -27,7 +29,7 @@ export function makeView(canvas,profile=shutter){
     lens.resize(canvas.width,canvas.height,low,trace)
     cam.aspect=w/h
   }
-  const look=V()
+  const look=V(),visor=V()
   const ease=x=>{const t=clamp(x);return t*t*(3-2*t)}
   function frameCamera(cam,r,mode,fall){
     const pov=mode==='pov',s=r.s,dir=heading(s),pitch=grade(s)
@@ -44,14 +46,19 @@ export function makeView(canvas,profile=shutter){
       cam.lookAt(pos.x+.48*arc,pos.y+.76-1.02*arc,pos.z-.5)
       cam.fov=cam.aspect<1?86:49+19*arc
     }else if(pov){
-      const bounce=!stable&&stairs(s)&&!r.air?.012*Math.sin(s*12.566):0
       const flight=ease((s-735)/14)*ease((767-s)/12)*ease((r.x+2.5)/1.4)
-      cam.position.copy(pos).add(V(.8*Math.sin(r.lean),1.416+.041*flight-.74*(1-Math.cos(r.lean))-r.tuck*.08-r.shock*(stable?.06:.13)+bounce,.166-.11*flight+r.brake*.07)
+      // Cámara de casco estabilizada, con retraso de encuadre para incluir
+      // ambos puños. La cabeza real del modelo absorbe el primer movimiento.
+      const bend=heading(s+2+r.v*.18)-dir
+      const brace=r.transfer??r.brake
+      cam.position.copy(pos).add(V(.8*Math.sin(r.lean),1.416+.041*flight-.74*(1-Math.cos(r.lean))-r.tuck*.08-r.shock*(stable?.06:.13),.218-.11*flight+brace*.07+.09*Math.abs(r.lean))
         .applyEuler(new T.Euler(pitch,-dir,0,'YXZ')))
+      if(!fall)cam.position.addScaledVector(visor,stable?.12:.38)
       const drop=.238*flight
       cam.fov+=2+flight*9
       cam.rotation.set(pitch*.78-.352+.044*ease((s-117)/19)*ease((228-s)/18)-drop+r.nod*(stable?.22:1),
-        -dir-r.steer*(stable?.048:.098)-.066*flight,-r.lean*(stable?.055:.28),'YXZ')
+        -dir-r.steer*(stable?.048:.098)-.066*flight-clamp(bend,-.2,.2)*(stable?.12:.36),
+        -r.lean*(stable?.055:.28),'YXZ')
     }else{
       const jump=ease((s-732)/16)*ease((772-s)/18)*ease((r.x+2.5)/1.4)
       const catchup=ease((s-756)/15)*ease((798-s)/17)
@@ -121,7 +128,12 @@ export function makeView(canvas,profile=shutter){
   }
   function render(r,mode){
     const fall=r.fall?fallFrame(r):null
-    bike(r,mode==='pov',fall,low)
+    const head=bike(r,mode==='pov',fall,low)
+    if(mode==='pov'&&!fall){
+      const reference=V(1.25*Math.sin(r.lean),1.47-.18*r.tuck-.127*r.shock-.72*(1-Math.cos(r.lean)),-.25-.103*r.tuck)
+        .applyEuler(new T.Euler(grade(r.s),-heading(r.s),0,'YXZ')).add(V(center(r.s)+r.x,r.y,-r.s))
+      visor.copy(head).sub(reference).clampLength(0,.22)
+    }else visor.set(0,0,0)
     frameCamera(cam,r,mode,fall)
     if(!fall&&!low&&r.v>.05&&profile.ms>0){
       project(r,mode,-.0005*profile.ms,lens.open)
@@ -153,5 +165,5 @@ export function makeView(canvas,profile=shutter){
     }
     lens.render(scene,fall?0:r.v,r.s)
   }
-  return {render,resize,engine,canTrace:lens.hdr,stabilize(on){stable=on}}
+  return {render,ready:mounted,resize,engine,canTrace:lens.hdr,stabilize(on){stable=on}}
 }

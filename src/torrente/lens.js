@@ -155,15 +155,17 @@ export function lens(gl,U,cam){
     if(wet>.005){
      float deposit=smoothstep(.035,.74,wet);
      drop=beads(p,10.,.27,13.)*.87+beads(p,25.,.43,7.)*.58;
-     drop*=deposit*(.16+.97*edge);
+     drop+=beads(p,16.,.24,51.)*.38*smoothstep(.45,.92,wet);
+     drop*=deposit*(.16+1.19*edge);
      if(pulse>.002){
       vec2 runoff=p+vec2(.008*sin(p.y*8.+2.*clock),.084*clock*clock);
       drop+=beads(runoff,7.5,.054,seed)*pulse*(.22+edge);
       drop+=beads(runoff,40.,.15,seed+17.)*pulse*.54;
       vec4 flow=textureLod(grain,vec2(p.x*.93,p.y*.34+clock*.32),2.5);
-      float splash=pulse*pulse*smoothstep(.29,.8,flow.r+edge*.19)*(.26+.88*edge);
-      film=(flow.gb-.5)*.032*splash;
-      veil=splash*.118;
+      float runoffLine=smoothstep(.18,.9,edge+flow.g*.35+(.4-p.y)*.18);
+      float splash=pulse*(.73+.46*pulse)*smoothstep(.23,.73,flow.r+edge*.19)*(.24+1.16*runoffLine);
+      film=(flow.gb-.5)*.051*splash;
+      veil=splash*.21;
      }
     }
     vec2 uv=clamp(tc-drop.xy*vec2(res.y/res.x,1.)*.041+film,.001,.999);
@@ -222,7 +224,7 @@ export function lens(gl,U,cam){
   uniforms.speed.value=calm?0:Math.min(1.6,Math.max(0,(Math.hypot(f.speed,f.airSpeed)-11)/18)+f.landing*.58)
   uniforms.wet.value=calm?0:f.wet
   uniforms.haze.value=calm?0:f.mist+.25*f.wet
-  uniforms.pulse.value=calm?0:f.film*Math.min(1,elapsed*10)
+  uniforms.pulse.value=calm?0:f.film*Math.min(1,elapsed*14)
   uniforms.clock.value=Math.min(1.5,elapsed)
   uniforms.runtime.value=f.t
   uniforms.seed.value=Math.floor(f.sprayS)+22

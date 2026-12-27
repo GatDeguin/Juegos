@@ -45,7 +45,13 @@ void main(){vec3 P=vP,V=normalize(uOjo-P);float dist=length(uOjo-P);float carril
  vec3 al;float r,ac=0.;
  if(pista){float s=h11(carril+3.7);vec2 uv=vec2(x/LW+.5,P.y/19.25);if(mod(carril,2.)>.5)uv.x=1.-uv.x;uv.y=fract(uv.y+(carril==0.?0.:s));al=texture2D(uPista,uv).rgb;
   float d=abs(x)/(LW*.5);ac=carril==0.?texture2D(uAceite,vec2(x/LW+.5,P.y/18.288)).r:(1.-clamp((d-.52)/.34,0.,1.)*.88)*clamp((12.2-P.y)/2.7,0.,1.);
-  float rz=n2(vec2(x*170.,P.y*1.1))*.6+n2(vec2(x*31.,P.y*.35))*.4;r=mix(.16,.035,ac)+(rz-.45)*.035;
+  float rz=n2(vec2(x*170.,P.y*1.1))*.6+n2(vec2(x*31.,P.y*.35))*.4;r=mix(.205,.105,ac)+(rz-.45)*.035;
+  // Vetas en el barniz y canales arrastrados por la bola en el mapa de aceite.
+  float hair=n2(vec2(x*412.,P.y*3.4));
+  float wear=(1.-smoothstep(.012,.085,fwidth(x)))*smoothstep(.61,.89,hair);
+  float pooled=ac*(.6+.4*rz);
+  al*=1.+(rz-.5)*.27-wear*.22+pooled*.065;
+  r=clamp(r+wear*.12*(1.-pooled)-pooled*.014,.025,.38);
   // marcas embutidas
   float b=LW/39.;for(int i=-3;i<=3;i++){float fi=float(i),X=fi*5.*b,Y=4.86-abs(fi)*.18;float t=(Y-P.y)/.15;if(t>0.&&t<1.&&abs(x-X)<.016*t){float on=(uFlecha==fi&&carril==0.)?1.:0.;al=mix(vec3(.045,.018,.008),vec3(1.,.42,.05),on);if(on>.5){gl_FragColor=sale(vec3(4.,1.25,.10),P);return;}}}
   float bi=min(floor((LW*.5-abs(x))/b)+1.,20.);if((bi==3.||bi==5.||bi==8.||bi==11.||bi==14.)){vec2 q=vec2(LW*.5-abs(x)-(bi-.5)*b,P.y-2.1);if(dot(q,q)<.00009)al=vec3(.05,.018,.008);}
@@ -57,11 +63,14 @@ void main(){vec3 P=vP,V=normalize(uOjo-P);float dist=length(uOjo-P);float carril
  if(uBola.w>0.)o*=oc(P,uBola.xyz,uBola.w)*mix(1.,so(P,uBola.xyz,uBola.w,vec3(uBola.x*.6,uBola.y+.4,2.4)),.55);
  for(int i=0;i<4;i++)if(uPies[i].w>0.)o*=oc(P,uPies[i].xyz,uPies[i].w);
  vec3 n=normalize(vec3((n2(P.xy*vec2(5.,.8))-.5)*.006+(n2(vec2(x*38.,P.y*.6))-.5)*.004,(n2(P.xy*vec2(3.,.9)+9.)-.5)*.004,1.));
- float nv=max(dot(n,V),.01),F=fres(nv,.05,r*.5);F=F+.6*F*(1.-F);al*=.86;
+ float nv=max(dot(n,V),.01),F=fres(nv,.041,r*.65)*.68;al*=.86;
  vec2 sp=vS.xy/vS.w*.5+.5;sp.x+=n.x*.16*min(1.,3./dist);sp.y+=n.y*.5;
  float hd=textureLod(uRefl,sp,3.).a;float sep=max(hd-dist,0.)/max(hd,.01);float rad=r*r*1.5*sep*uFocal+.8; // radio de borrosidad en píxeles del reflejo
  float an=1./max(nv,.09);an=min(an,7.);vec3 rf=vec3(0);float ws=0.;float lod=max(0.,log2(max(rad*.9,1.)));float ph=h21(gl_FragCoord.xy+fract(uT)*61.)-.5;
  for(int i=-3;i<=3;i++){float t=(float(i)+ph*.8)/3.;float w=exp(-t*t*2.);vec2 s=sp+vec2(0,t*rad*an*.55/uAlto);rf+=textureLod(uRefl,clamp(s,.001,.999),lod).rgb*w;ws+=w;}rf/=ws;
+ // Comprimir las fuentes intensas sin borrar el contacto de bola y palos.
+ float brillo=max(max(rf.r,rf.g),rf.b);
+ rf/=1.+.42*max(0.,brillo-.42);
  vec3 col=al*irr*o*(1.-F)+rf*F*mix(1.,o,.35);
  if(pista&&carril==0.&&uVerAceite>0.&&P.y<18.){vec3 a=mix(vec3(.9,.30,.05),vec3(.02,.42,.60),smoothstep(.05,.6,ac));col=mix(col,a*.55,uVerAceite*(.12+.34*ac)*smoothstep(18.,13.,P.y));}
  if(uGuia>0.&&carril==0.&&P.y>.15&&P.y<4.6){float X=uGX+tan(uGA)*P.y;float s=abs(x-X);float d=smoothstep(.009,.004,s)*step(.5,fract(P.y*2.2));col+=vec3(2.2,.72,.06)*d*uGuia;}
@@ -71,7 +80,7 @@ export const mMural=(o)=>mat(/*glsl*/`${VP}varying vec2 vUv;void main(){vec4 w=m
 // --- globos
 export const mGlobo=()=>mat(/*glsl*/`${VP}varying float vI;attribute float ib;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(normal);vI=ib;gl_Position=projectionMatrix*viewMatrix*w;}`,/*glsl*/`${VP}varying float vI;uniform float uDim;void main(){if(uRef>.5&&vP.z<.0)discard;float k=max(dot(normalize(vN),normalize(uOjo-vP)),0.);gl_FragColor=sale(vec3(1.,.74,.46)*vI*uDim*mix(.62,1.05,k),vP);}`,{uDim:{value:1}});
 // --- palos
-export const mPalo=(chico,inst)=>mat(/*glsl*/`${VP}varying float vS;void main(){mat4 M=modelMatrix${inst?'*instanceMatrix':''};vec4 w=M*vec4(position,1.);vP=w.xyz;vL=position;vN=normalize(mat3(M)*normal);vS=fract(M[3][0]*7.31+M[3][1]*3.17);gl_Position=projectionMatrix*viewMatrix*w;}`,/*glsl*/`${VP}varying float vS;uniform float uSem,uK;void main(){if(uRef>.5&&vP.z<-.002)discard;vec3 V=normalize(uOjo-vP),n=normalize(vN);float z=vL.z/uK;float an=atan(vL.y,vL.x);float sd=${inst?'floor(vS*97.)':'uSem'};
+export const mPalo=(chico,inst)=>mat(/*glsl*/`${VP}varying float vS;void main(){mat4 M=modelMatrix${inst?'*instanceMatrix':''};vec4 w=M*vec4(position,1.);vP=w.xyz;vL=position;vN=normalize(mat3(M)*normal);vS=fract(M[3][0]*7.31+M[3][1]*3.17);gl_Position=projectionMatrix*viewMatrix*w;}`,/*glsl*/`${VP}varying float vS;uniform float uSem,uK;void main(){if((uRef>.5&&vP.z<-.002)||(uCorte>0.&&vP.z>uCorte))discard;vec3 V=normalize(uOjo-vP),n=normalize(vN);float z=vL.z/uK;float an=atan(vL.y,vL.x);float sd=${inst?'floor(vS*97.)':'uSem'};
  vec3 c=vec3(.80,.775,.70);float st=step(.2585,z)*step(z,.2665)+step(.2715,z)*step(z,.2795);
  float ra=n3(vec3(an*2.2,z*150.,sd*3.)),pz=smoothstep(.07,.10,z)*smoothstep(.175,.14,z);float sc=pz*smoothstep(.60,.78,ra)*n3(vec3(an*7.,z*30.,sd));c=mix(c,vec3(.25,.23,.22),sc*.65);c=mix(c,vec3(.62,.55,.43),.25*n3(vL*vec3(40.,40.,22.)+sd));c=mix(c,vec3(.62,.022,.016),st);c=mix(c,vec3(.09,.08,.07),step(z,.011));
  float r=.16+.3*sc;vec3 A=mix(amb(n),amb(normalize(n+V*.6)),.35);float ao=smoothstep(-.02,.16,vP.z)*.45+.55;
@@ -85,7 +94,12 @@ export const mBola=(tex)=>mat(/*glsl*/`${VP}varying float vH;attribute vec4 pi;a
 vec3 tx(vec3 d){vec2 u=vec2(fract(atan(d.y,d.x)/(2.*PI)+1.),asin(clamp(d.z,-1.,1.))/PI+.5);vec3 a=textureLod(uTex,u,.6).rgb;return a*a*(a*.305+.695);}
 void main(){if(uRef>.5&&vP.z<.0)discard;vec3 V=normalize(uOjo-vP),n=normalize(vN),d=normalize(vL);float g=length(uGiro);vec3 c=vec3(0);
  if(g>.02){vec3 k=uGiro/g;float j=h21(gl_FragCoord.xy);for(int i=0;i<9;i++){float a=g*((float(i)+j)/9.-.5);c+=tx(d*cos(a)+cross(k,d)*sin(a)+k*dot(k,d)*(1.-cos(a)));}c/=9.;}else c=tx(d);
- float r=mix(.09,.34,uMate);float ho=vH*(1.-uLisa);if(ho>.5){c=vec3(.012);r=.6;}
+ // Inclusiones de nácar en el poliéster, fijas al giro local.
+ float flake=n2(d.xy*248.+d.z*57.);
+ float sparkle=smoothstep(.74,.97,flake)*(1.-smoothstep(.004,.021,length(fwidth(d))))*(1.-uMate);
+ float broad=pow(1.-clamp(dot(n,V),0.,1.),2.);
+ c+=sparkle*vec3(.26,.19,.11)*(.25+broad)+broad*c.bgr*.16*(1.-uMate);
+ float r=mix(.078,.34,uMate)+.036*(flake-.43);float ho=vH*(1.-uLisa);if(ho>.5){c=vec3(.012);r=.6;}
  vec3 A=amb(n);float nv=max(dot(n,V),.02),F=fres(nv,mix(.055,.035,uMate),r);vec3 R=reflect(-V,n);vec3 e=envS(vP,R,r)*uDim;
  float ap=1.-smoothstep(.0,.35,vP.z);vec3 mad=vec3(.42,.25,.11)*uAC[4]*1.3;e=mix(e,mad,smoothstep(.05,-.3,R.z)*(uMano>.5?.5:1.));
  vec3 L=uLuzP-vP;float ld=length(L);L/=ld;float nl=max(dot(n,L),0.);vec3 lc=uLuzC/(1.+ld*ld*(uMano>.5?1.6:.8));
@@ -109,13 +123,49 @@ void main(){if(uRef>.5&&vP.z<.0)discard;int m=int(vA.x+.5);vec3 V=normalize(uOjo
  if(m==1){float w=n3(vL*vec3(22.,22.,9.));n=normalize(n+(vec3(n3(vL*17.+1.),n3(vL*17.+5.),n3(vL*17.+8.))-.5)*.22);c*=.8+.35*w;}else{float t=n3(vL*vec3(900.));c*=.72+.45*t;}
  float nl=max(dot(n,L),0.),nv=max(dot(n,V),.02);float F=m==1?fres(nv,.06,r):.0;vec3 sh=m==1?vec3(0):c*pow(1.-nv,3.)*.6;vec3 col=c*(amb(n)+lc*nl)+sh*amb(n)+envS(vP,reflect(-V,n),r)*F*1.5+(m==1?lc*ggx(n,V,L,.42)*nl*c*2.2:vec3(0));gl_FragColor=sale(col,vP);}`,{uPiel:{value:new T.Vector3(.47,.245,.155)},uManga:{value:new T.Vector3(.012,.13,.135)},uRaya1:{value:new T.Vector3(.70,.045,.03)},uRaya2:{value:new T.Vector3(.93,.87,.74)}},{m:{side:T.DoubleSide}});
 export const mGente=()=>mat(vSkin(false),/*glsl*/`${VP}varying vec4 vA;uniform vec3 uPiel,uCam,uBanda,uPan,uZap,uPelo;
+uniform vec4 uRostro;
+// Rasgos sobre las coordenadas de reposo de La Zurda, en milímetros.
+// Acompañan al esqueleto sin depender de la cámara ni de la iluminación.
+float ovalo(vec2 p,vec2 r){
+  float d=length(p/r);
+  return 1.-smoothstep(.68,1.08,d);
+}
+vec3 rostro(vec3 base){
+  vec3 p=vL*1000.;
+  float x=abs(p.x),lado=sign(p.x);
+  vec2 ojo=vec2(x-31.,p.z-1577.-(x-31.)*.1);
+  float parpado=1.-uRostro.z;
+  vec3 piel=uPiel*(.94+.11*n3(vL*145.));
+  vec3 c=base;
+  c*=1.-.21*ovalo(ojo,vec2(25.,13.));
+  c=mix(c,piel*vec3(1.27,.83,.82),.41*ovalo(vec2(x-41.,p.z-1544.),vec2(21.,17.)));
+  float ceja=1592.+5.*sin((x-13.)*.079)+lado*1.1*uRostro.w;
+  c=mix(c,vec3(.039,.018,.011),ovalo(vec2(x-32.,p.z-ceja),vec2(22.,3.4)));
+  if(abs(ojo.x)<18.&&abs(ojo.y)<14.){
+    vec2 pupila=ojo-uRostro.xy*vec2(1000.*lado,1000.);
+    vec3 iris=mix(vec3(.72,.65,.55),vec3(.08,.031,.017),ovalo(pupila,vec2(6.7)));
+    iris=mix(iris,vec3(.005),ovalo(pupila,vec2(3.8)));
+    iris+=vec3(1.8)*ovalo(pupila-vec2(1.7*lado,1.6),vec2(1.3));
+    float linea=5.7*parpado*(1.-pow(min(1.,abs(ojo.x)/15.),2.));
+    c=mix(piel*.83,iris,ovalo(ojo,vec2(15.,.1+6.8*parpado))*parpado);
+    c=mix(c,vec3(.02,.008,.005),ovalo(vec2(ojo.x,ojo.y-linea),vec2(16.,1.7)));
+  }
+  c*=1.-.59*ovalo(vec2(x-8.,p.z-1538.),vec2(4.8,2.6));
+  float boca=p.z-1516.-.005*x*x*(.6+uRostro.w);
+  c=mix(c,piel*vec3(1.16,.39,.47),.85*ovalo(vec2(x,boca),vec2(25.,6.8)));
+  c=mix(c,vec3(.061,.01,.008),ovalo(vec2(x,boca),vec2(25.,1.75)));
+  return c;
+}
 void main(){if(uRef>.5&&vP.z<.0)discard;int m=int(vA.x+.5);if(m==5)discard;vec3 V=normalize(uOjo-vP),n=normalize(vN);if(dot(n,V)<0.)n=-n;vec3 c;float r=.8,f0=.02;
  if(m==0){c=uPiel*(.88+.2*n3(vL*40.));c=mix(c,vec3(uPiel.r,uPiel.g*.62,uPiel.b*.55),vA.z*.5);r=.46;f0=.03;}
  else if(m==1){float x=abs((vA.w*255.-128.)/400.);c=(x<.055||(x>.0595&&x<.0665))?uBanda:uCam;c*=.75+.4*n3(vL*13.);n=normalize(n+(vec3(n3(vL*11.),n3(vL*11.+4.),n3(vL*11.+8.))-.5)*.25);}
  else if(m==2){c=uPan*(.7+.5*n3(vL*15.));n=normalize(n+(vec3(n3(vL*13.),n3(vL*13.+4.),n3(vL*13.+8.))-.5)*.25);}
  else if(m==3){c=vP.z<.018?vec3(.35,.28,.20):uZap;r=.3;f0=.05;}else{float k=vA.y;c=k>.95?vec3(.008):k>.80?vec3(.085,.042,.020):vec3(.46,.41,.37);r=.1;f0=.05;}
+ if(uRostro.w>=0.&&(m==0||m==4)&&vL.y>.108&&vL.z>1.47&&vL.z<1.62&&abs(vL.x)<.065){
+   c=rostro(c);r=m==4?.24:.49;
+ }
  vec3 A=amb(n)*(m==0?vec3(1.05,.98,.95):vec3(1));float nv=max(dot(n,V),.02),F=fres(nv,f0,r);A*=.55+.45*smoothstep(.0,.9,vP.z);vec3 L=normalize(vec3(.4,-.7,2.2));vec3 kl=uAC[4]*.55*max(dot(n,L),0.);
- vec3 col=c*(A+kl)*(1.-F)+envS(vP,reflect(-V,n),r)*F+(m==1||m==2?c*pow(1.-nv,3.)*A*.7:vec3(0));gl_FragColor=sale(col,vP);}`,{uPiel:{value:new T.Vector3(.47,.245,.155)},uCam:{value:new T.Vector3(.012,.13,.135)},uBanda:{value:new T.Vector3(.93,.87,.74)},uPan:{value:new T.Vector3(.02,.022,.03)},uZap:{value:new T.Vector3(.30,.02,.015)}},{m:{side:T.DoubleSide}});
+ vec3 col=c*(A+kl)*(1.-F)+envS(vP,reflect(-V,n),r)*F+(m==1||m==2?c*pow(1.-nv,3.)*A*.7:vec3(0));gl_FragColor=sale(col,vP);}`,{uPiel:{value:new T.Vector3(.47,.245,.155)},uCam:{value:new T.Vector3(.012,.13,.135)},uBanda:{value:new T.Vector3(.93,.87,.74)},uPan:{value:new T.Vector3(.02,.022,.03)},uRostro:{value:new T.Vector4(0,0,0,-1)},uZap:{value:new T.Vector3(.30,.02,.015)}},{m:{side:T.DoubleSide}});
 export const mPelo=()=>mat('uniform float uLargo;'+vSkin(true),/*glsl*/`${VP}varying vec4 vA;uniform vec3 uPelo;uniform float uCapa;void main(){vec3 V=normalize(uOjo-vP),n=normalize(vN);float e=smoothstep(.15,.9,vA.y);vec3 q=vL*vec3(620.,620.,620.);float k=n3(q),k2=n3(vL*90.);if(vA.y<.12||k*.8+k2*.35<uCapa*.86+(1.-e)*.55)discard;vec3 A=amb(n);float s=pow(max(0.,1.-abs(dot(normalize(cross(n,vec3(1,0,0))),V))),8.);vec3 c=uPelo*(.35+.9*uCapa)*(.7+.7*k2);gl_FragColor=sale(c*A*1.6+envS(vP,reflect(-V,n),.5)*(.02+.10*s)*(.3+uPelo*2.),vP);}`,{uPelo:{value:new T.Vector3(.02,.011,.006)},uLargo:{value:.03},uCapa:{value:0}},{m:{side:T.DoubleSide}});
 // --- salina
 export const mSal=(o)=>mat(/*glsl*/`${VP}varying vec4 vS;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;vS=gl_Position;}`,/*glsl*/`${VP}varying vec4 vS;uniform sampler2D uRefl;uniform float uDim;

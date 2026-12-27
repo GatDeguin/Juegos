@@ -75,6 +75,11 @@ h2{font-size:clamp(27px,3.2vw,43px);margin:.4em 0 .48em;letter-spacing:-.035em}
 #air i{height:100%;background:var(--ice);display:block}
 #air.low i{background:var(--fire)}
 #air.low b{color:#ff8e69}
+#air small{white-space:nowrap;letter-spacing:0;font-size:.91em;color:#b9e4ff}
+#play.retro #target i{border-color:#ffbf6e transparent;transform:rotate(90deg)}
+#play.retro #target span{color:#ffd299;border-bottom:2px solid #f68b39}
+#play.impact{box-shadow:inset 0 0 11vmin #e4361747}
+#play.impact #radio{border-left:3px solid #ff8253}
 #hint,.tourbar,#toast{position:absolute;bottom:var(--top);left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:65vw}
 #hint{padding:.85em 1.5em;background:linear-gradient(90deg,#04112270,#041122e6 20%,#041122e6 80%,#04112270);border-radius:10px;font-size:clamp(16px,1.32vw,26px);font-weight:650}
 #action,.tourbar small{display:block;color:#ceebff;margin-top:.5em;letter-spacing:.055em;line-height:1.3}
@@ -220,8 +225,17 @@ h2{font-size:clamp(27px,3.2vw,43px);margin:.4em 0 .48em;letter-spacing:-.035em}
 #target.above span{top:auto;bottom:calc(100% + 13px)}
 #play[data-segment=entry] #track:not(:empty){left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--top) + 123px);white-space:nowrap;letter-spacing:.06em}
 
-#stay{position:absolute;left:50%;bottom:var(--top);transform:translateX(-50%);background:#041122c9;padding:.78em 1.32em;border:1px solid #cff1ff6e;font-size:clamp(13px,1vw,18px);white-space:nowrap}
-#stay:hover{background:#1a405b}
+#handNav{position:fixed;top:-14px;left:-14px;z-index:7;width:28px;height:28px;border:2px solid #041122;border-radius:50%;pointer-events:none;background:conic-gradient(#76ffd4 var(--dwell,0deg),#102a4180 0);box-shadow:0 0 0 1px #fff}
+#handNav:after{content:"";position:absolute;inset:5px;border-radius:50%;background:#0d233caa;border:1px solid white}
+#domeControls{display:flex;gap:7px;position:absolute;left:50%;bottom:var(--top);transform:translateX(-50%)}
+#domeControls button{background:#041122c9;padding:.78em 1.32em;border:1px solid #cff1ff6e;font-size:clamp(13px,1vw,18px);white-space:nowrap}
+#domeControls button:hover{background:#1a405b}
+@media(max-width:680px){
+ #domeControls{bottom:calc(var(--top) + 44px)}
+ #domeControls button{padding:.6em .8em}
+ #play[data-segment=cupola] #hint{display:none}
+ #tour .tools{flex-wrap:wrap}
+}
 #play[data-segment=cupola] #hint{bottom:calc(var(--top) + 58px)}
 @media(max-width:470px){
  #scenes{grid-template-columns:repeat(4,1fr)}

@@ -43,3 +43,30 @@ input:not([type=range]){background:none;border:0;border-bottom:3px solid var(--c
 
 /* Dejá libre el botón de la webcam en la portada. */
 body[data-p=portada] a.library{right:4%;top:calc(var(--u)*6.2 + 12px)}
+
+/* Cronometraje de carrera. La banda central conserva el rango real de salida. */
+#hud::before{height:19%;background:linear-gradient(180deg,#100e13a1,#100e1322 61%,transparent)}
+#hud #ht,#hud #hp{isolation:isolate;padding:.35em .94em .5em}
+#ht:before,#hp:before,#he:after{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);background:linear-gradient(112deg,#121419ef,#121419ac);border-top:1px solid #ffffff5c}
+#hp:before{border-left:.33em solid var(--c);box-shadow:-.32em 0 #10151b}
+#hp:has(#pn:empty):has(#pd:empty){visibility:hidden}
+#ht:before{border-right:.33em solid var(--t);box-shadow:.32em 0 #14191e}
+#ht #tt,#hp #pn{font-variant-numeric:tabular-nums}
+#ht #td,#hp #pd{color:#fefaf2;font-family:var(--x);font-weight:650;font-size:calc(var(--u)*1.24);letter-spacing:.015em}
+#hp #pn{font-size:calc(var(--u)*5)}
+#hp #pd{margin-bottom:.22em}
+#he{padding:.46em .87em .69em;isolation:isolate}
+#he:after{border-bottom:2px solid var(--c)}
+#he b{font-family:var(--x);letter-spacing:.09em;font-size:calc(var(--u)*1.18)}
+#seg{margin-top:.33em}
+#seg i{background:#f2eee42e;box-shadow:inset 0 0 0 1px #fffcf11c}
+#gat{top:54%;width:calc(var(--u)*24.7);max-width:89vw;padding:.56em 1.24em .93em;isolation:isolate}
+#gat:before{content:"";position:absolute;inset:0;z-index:-1;transform:skewX(-10deg);background:linear-gradient(108deg,#161821e6,#1a1716ab);border-left:.3em solid var(--c)}
+#gat.bien:before{border-color:var(--t)}
+#gat b{font-size:min(9vw,calc(var(--u)*3.13))}
+#gat div{margin-top:.55em;transform:skewX(-10deg);height:calc(var(--u)*.98);background:#fff2}
+#gat div:after{background:#28ece547;border-color:#c8fffc}
+#gat div:before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(5% - 1px),#f5fffc66 5%);z-index:1}
+#gat.bien i{background:#26ecbe}
+#gran b{font-size:calc(var(--u)*5.4);text-shadow:.045em .058em #161218d9,0 .15em .41em #130c077a}
+@media(max-width:550px){#hud #ht,#hud #hp{padding:.32em .66em}#ht #td,#hp #pd{font-size:12px}#hud #hp{gap:.28em}#gat{padding-inline:.6em}#gat b{font-size:min(7.85vw,calc(var(--u)*2.85))}}

@@ -20,6 +20,45 @@ export function physique(id){
 // Una proyección breve anticipa el cruce de dos carreras. El último tramo
 // de un duelo conserva el espacio para disputar la pelota con el pie.
 const desired=V(),away=V(),dv=V(),oldVelocity=V()
+// La anticipación sola no alcanza cuando dos jugadores llegan al mismo
+// punto. Sacar al corredor de la zona de contacto y anular únicamente
+// la velocidad hacia el otro conserva el desplazamiento tangencial.
+function separate(o,others){
+ for(let pass=0;pass<3;pass++){
+  let touched=false
+  for(const a of others){
+   if(a===o)continue
+   const clear=.22+(o.shape?.shoulder||.2)+(a.shape?.shoulder||.2)
+   away.subVectors(o.p,a.p).setY(0)
+   if(away.lengthSq()>=clear*clear)continue
+   const d=away.length()
+   if(d>1e-6)away.divideScalar(d)
+   else if(o.velocity.lengthSq()>.00001)away.copy(o.velocity).normalize().negate()
+   else away.set(1,0,0)
+   o.p.addScaledVector(away,clear-d)
+   const inward=o.velocity.dot(away)
+   if(inward<0)o.velocity.addScaledVector(away,-inward)
+   touched=true
+  }
+  if(!touched)break
+ }
+}
+
+// Acotar sólo la extensión del botín que va a cortar el pase. El pie de
+// apoyo del defensor y los dos del rival conservan sus anclajes.
+export function contestFoot(boot,owner,field){
+ for(const a of field){
+  if(a===owner||a.p.distanceToSquared(owner.p)>2.56)continue
+  for(const foot of [a.J.la,a.J.ra]){
+   away.subVectors(boot,foot)
+   if(away.lengthSq()>=.18*.18)continue
+   if(away.lengthSq()<1e-6)away.subVectors(owner.p,a.p).setY(0)
+   boot.copy(foot).addScaledVector(away.normalize(),.18)
+   boot.y=Math.max(.081,boot.y)
+  }
+ }
+}
+
 export function pursue(o,target,top,dt,others){
  const vel=o.velocity??=V(),body=o.shape
  const distance=desired.subVectors(target,o.p).setY(0).length()
@@ -35,7 +74,7 @@ export function pursue(o,target,top,dt,others){
   if(gap>3.8||gap<.001)continue
   dv.subVectors(vel,other.velocity)
   const near=clamp(-away.dot(dv)/Math.max(.01,dv.lengthSq()),0,.34)
-  const min=close?.56:.81
+  const min=close?.664:.81
   if(gap<min)desired.addScaledVector(away,(min-gap)*8.9/gap)
   if(near>.015){
    away.addScaledVector(dv,near)
@@ -53,7 +92,40 @@ export function pursue(o,target,top,dt,others){
  const stop=vel.dot(dv)<0
  vel.add(dv.clampLength(0,dt*(stop?11.8:acc))).setY(0)
  o.p.addScaledVector(oldVelocity,dt*.5).addScaledVector(vel,dt*.5)
+ if(others&&dt>0)separate(o,others)
  return vel.length()
+}
+
+// Los tiempos y alturas sorteados de la barrera se conservan. Varían la
+// preparación, el impulso de cada tobillo y la absorción tras el vuelo.
+export function wallMotion(t,height,drive,seed,grounded){
+ const duration=Math.sqrt(8*height/9.81),u=clamp(t/duration)
+ const lead=sin(seed*2.1+drive*4.5)
+ const prep=.23+.065*lead+.06*(drive-1)
+ const load=ease((t+prep)/(prep*.54))*(1-ease(1+t/(prep*.46)))
+ const landing=t-duration,settle=.215+.065*cos(seed+drive*5)
+ const absorb=sin(Math.PI*clamp(landing/settle))
+ const crouch=grounded?.104*ease((t+.166)/.15)*(1-ease((t-.36)/.3)):
+  load*(.116-.02*lead)+absorb*(.069+.084*height)
+ const tuck=grounded?0:sin(Math.PI*u)
+ const heel=side=>grounded?0:
+  (.026+.014*side*lead)*ease((t+.063+.024*side*lead)/.077)*(1-ease(t/.117))+
+  (.022-.017*side*lead)*ease((landing+.088)/.07)*(1-ease((landing+.012)/.086))
+ return {duration,crouch,tuck,up:grounded?0:4*height*u*(1-u),left:heel(-1),right:heel(1),load,absorb}
+}
+
+// Un solo salto con carga y recepción. El perfil de la carrera entrega
+// posición y velocidad de la misma curva para los anclajes del paso.
+export function goalMotion(t,style){
+ const u=clamp(t/2),jump=style==='salto',slide=style==='rodillas'
+ const launch=t-2.22,a=clamp(launch/.51)
+ const kneel=slide?ease((t-1.19)/.35)*(1-ease((t-3.16)/.73)):0
+ const height=jump?.5*9.81*.51*.51*a*(1-a):0
+ const absorb=jump?.108*sin(Math.PI*clamp((launch+.23)/.23))+
+   .124*sin(Math.PI*clamp((launch-.51)/.31)):0
+ const lift=style==='avion'?.16:slide?1.15:1.63
+ const spread=ease((t-lift)/.49)*(1-ease((t-(style==='avion'?2.1:2.86))/.89))
+ return {u,distance:9*ease(u),speed:27*u*(1-u),height,kneel,absorb,spread}
 }
 
 function leg(s){

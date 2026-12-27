@@ -135,6 +135,19 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
   diffuseColor.rgb*=mix(vec3(.55,.59,.61),vec3(1.08,1.04,.99),a)*(.83+.25*e+.16*wear);
   float ox=smoothstep(.56,.83,a*.54+e*.49)*uOx*(1.-.80*roce);
   diffuseColor.rgb*=1.-.135*marca+.12*roce;
+  // Película de agua en el acero y estrías del bruñido, en la pose de reposo.
+  vec2 etch=vec2(vR.x+.32*vR.z,vR.y-.18*vR.z);
+  float caida=sin(etch.x*384.+.64*sin(etch.y*42.)+3.8*e);
+  float polishFade=1.-smoothstep(.0012,.0056,length(fwidth(etch)));
+  float runnel=smoothstep(.49,.97,caida)*smoothstep(.42,.68,c*.68+.32*e)*uMoja;
+  diffuseColor.rgb*=1.-.19*runnel+.076*caida*polishFade;
+  // El acero expuesto al roce se bruñe. El material acumulado queda
+  // en zonas protegidas, sin arrastrar el patrón al mover la armadura.
+  float deposito=(1.-arista)*smoothstep(.44,.73,.6*e+.4*a)
+    *smoothstep(.41,.69,n3(oblicuo*vec3(155.,56.,132.)));
+  float rayaFina=polishFade*smoothstep(.71,.85,b*.38+c*.62)*(.21+.79*arista);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.77,.72,.66),deposito)+.135*rayaFina;
+  gRug=clamp(gRug-.084*runnel-.048*roce+.13*deposito-.055*rayaFina,.14,.84);
   #ifdef FORJA
     // En los gavilanes se pule sobre todo el extremo y el arranque de la hoja.
     float punta=smoothstep(.055,.091,abs(vR.x));
@@ -142,6 +155,11 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
     float uso=max(max(punta,encaje),arista);
     float mellas=smoothstep(.64,.79,.75*fb(oblicuo*440.)+.25*e)*uso;
     gRug=clamp(gRug-.054*uso+.26*mellas,.118,.46);
+    float cordon=abs(abs(vR.x)-.0052-.0016*cos(vR.y*153.));
+    float grabado=(1.-smoothstep(.00023,.00071,cordon))*polishFade;
+    grabado*=smoothstep(.078,.108,vR.y)*(1.-smoothstep(.292,.322,vR.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.61,.325,.094),grabado*.76);
+    gRug+=.13*grabado;
     diffuseColor.rgb*=1.+.12*uso-.54*mellas;
   #endif
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.18,.085,.04),ox);gRug=mix(gRug,.82,ox);cav=.9;}

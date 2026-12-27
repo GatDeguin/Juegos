@@ -73,7 +73,13 @@ export function makeMaterials(look){
   key:'skin',...FACE,uniforms:{...FACE.uniforms,uAdapt:adapt},pars:'uniform float uHide;uniform vec3 uAdapt;',wrap:[.2,.1,.06],
   height:`float h=-smoothstep(.62,.8,gn(p*900.))*.00012*lod;h+=(gf(p*170.)-.5)*.00022*lod;h+=gf(p*38.)*.0005;return h;`,
   color:`if(uHide>.5&&p.y>1.56&&abs(p.x)<.14)discard;float mot=gf(p*55.)-.5;diffuseColor.rgb*=vec3(1.+mot*.1,1.-mot*.07,1.-mot*.09);float pk=smoothstep(.7,.78,gn(p*310.))*smoothstep(1.6,1.72,p.y);diffuseColor.rgb*=(1.-pk*.07)*uAdapt;`,
-  rough:`float oil=smoothstep(.07,.0,abs(p.x))*smoothstep(1.64,1.76,p.y);roughnessFactor=clamp(roughnessFactor-.12*oil+(gn(p*240.)-.5)*.16,.2,.9);`})
+  rough:`float oil=(1.-smoothstep(.0,.07,abs(p.x)))*smoothstep(1.64,1.76,p.y);
+   float hands=smoothstep(.434,.516,abs(p.x));
+   float knuckle=hands*smoothstep(.22,.29,p.z);
+   diffuseColor.rgb*=mix(vec3(1.),vec3(1.046,.952,.932),knuckle);
+   float crease=(1.-smoothstep(.002,.004,abs(length(vec2(p.z-.22,p.y-1.13))-.024)))*hands;
+   diffuseColor.rgb*=1.-.064*crease;
+   roughnessFactor=clamp(roughnessFactor-.078*oil+.06*hands+(gn(p*240.)-.5)*.11,.41,.89);`})
  const shirtColor=`
  float band=0.;float y=p.y;
  if(uPat>.5&&uPat<1.5)band=step(.5,fract(y*15.));
@@ -84,7 +90,13 @@ export function makeMaterials(look){
  float wear=gf(p*21.);diffuseColor.rgb*=.93+.13*wear;`
  // Torsión del torso: al cargar el swing aparecen pliegues diagonales en la cintura.
  const twist=`float tz=smoothstep(.98,1.1,rest.y)*(1.-smoothstep(1.2,1.36,rest.y));float ang=atan(rest.x,rest.z);
- transformed+=objectNormal*tz*abs(uTw)*.0042*sin(ang*7.+sign(uTw)*rest.y*64.)*(.7+.5*sin(rest.y*31.+ang*2.));`
+ float sidePull=rest.x*uTw;
+ float slip=sin(ang*5.+rest.y*48.+uTw*5.+sidePull*18.);
+ float gathers=tz*(.001+.005*abs(uTw))*slip*(.75+.28*sin(rest.y*31.+ang*2.));
+ float sleeve=smoothstep(.19,.255,abs(rest.x))*(1.-smoothstep(.38,.46,abs(rest.x)));
+ float crease=sin((rest.y+abs(rest.x)*.43)*111.+uTw*rest.x*19.);
+ transformed+=objectNormal*(gathers+.0028*sleeve*crease*(.42+abs(uTw)));
+ transformed.y+=tz*sidePull*.021;`
  m.shirt=detail(new T.MeshPhysicalMaterial({vertexColors:true,color:C(look.color1,'#2c6aa8'),roughness:.82,sheen:.5,sheenRoughness:.55,sheenColor:C(look.color1,'#2c6aa8').lerp(new T.Color(1,1,1),.35),side:T.DoubleSide,envMapIntensity:.9}),{
   key:'shirt',height:fabric(2600,.55),color:shirtColor,vertex:twist,pars:'uniform float uTw;uniform float uPat;uniform vec3 uCol2;',uniforms:{uTw,uCol2,uPat}})
  m.trim=detail(new T.MeshStandardMaterial({vertexColors:true,color:C(look.color2,'#f4f2ea'),roughness:.8,side:T.DoubleSide}),{key:'trim',height:fabric(3100,.2)})
@@ -100,15 +112,32 @@ export function makeMaterials(look){
   rough:`roughnessFactor=clamp(roughnessFactor+(gf(p*90.)-.5)*.3+.25*smoothstep(.06,.02,p.y),.2,.95);`})
  m.sole=new T.MeshStandardMaterial({color:0x2b2d2c,roughness:.75,side:T.DoubleSide})
  m.glove=detail(new T.MeshPhysicalMaterial({color:C(look.colorGuante,'#f3f1ec'),roughness:.55,sheen:.2}),{
-  key:'glove',height:`float per=smoothstep(.3,.42,length(fract(p*210.)-.5));return per*.0002*lod+(gf(p*95.)-.5)*.0013;`,color:`diffuseColor.rgb*=.9+.16*gf(p*60.);`})
+  key:'glove',height:`float per=smoothstep(.3,.42,length(fract(p*210.)-.5));return per*.0002*lod+(gf(p*95.)-.5)*.0013;`,
+  color:`float cuff=dot(p-vec3(.53582,1.13279,.21932),vec3(.29,-.79,.54));
+  float hem=1.-smoothstep(.001,.003,abs(cuff+.008));
+  float holes=(1.-smoothstep(.13,.22,length(fract(p.xz*169.)-.5)))*(1.-smoothstep(.001,.003,length(fwidth(p))));
+  diffuseColor.rgb*=(.9+.16*gf(p*60.))*(1.-.23*hem-.21*holes);`,rough:`roughnessFactor+=.17*gf(p*93.);`})
  m.cap=detail(new T.MeshPhysicalMaterial({vertexColors:true,color:C(look.colorGorra,'#f5f3ee'),roughness:.84,sheen:.3,side:T.DoubleSide}),{key:'cap',height:fabric(2300,.25)})
  const eyeTex=iris()(look.ojos||'#5b3b22')
  m.eyes=new T.MeshPhysicalMaterial({map:eyeTex,roughness:.12,clearcoat:1,clearcoatRoughness:.04,envMapIntensity:1.3})
  m.lash=detail(new T.MeshStandardMaterial({color:0x2a1c14,roughness:.8,side:T.DoubleSide}),{key:'lash',...FACE})
  const hc=C(look.colorPelo,'#2b1b12')
- // Pelo: dos lóbulos especulares a lo largo de la fibra (Kajiya-Kay aproximado).
- m.hair=new T.MeshPhysicalMaterial({color:hc,vertexColors:true,roughness:.5,side:T.DoubleSide,anisotropy:.8,anisotropyRotation:Math.PI/2,specularIntensity:.08,specularColor:hc.clone().lerp(new T.Color(1,.82,.6),.35),envMapIntensity:.45})
- m.scalp=new T.MeshStandardMaterial({color:hc.clone(),vertexColors:true,roughness:.9,envMapIntensity:.5})
+ // En contraluz el casquete y los mechones comparten un reflejo tenue teñido.
+ const reflected=hc.clone().lerp(new T.Color(1,.82,.6),.18)
+ m.hair=new T.MeshPhysicalMaterial({color:hc,vertexColors:true,roughness:.72,side:T.DoubleSide,anisotropy:.44,anisotropyRotation:Math.PI/2,specularIntensity:.045,specularColor:reflected,envMapIntensity:.33})
+ m.scalp=new T.MeshPhysicalMaterial({color:hc.clone(),vertexColors:true,roughness:.92,specularIntensity:.08,specularColor:reflected,envMapIntensity:.4})
+ // Las láminas muy finas se ven de canto durante un putt. Comprimir
+ // sólo su término especular, conservando color, luces y sombras difusas.
+ for(const mat of [m.hair,m.scalp]){
+  mat.onBeforeCompile=s=>{
+   s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+    float peak=max(max(totalSpecular.r,totalSpecular.g),totalSpecular.b);
+    vec3 tint=mix(vec3(.42),sqrt(max(vec3(0.),diffuseColor.rgb)),.58);
+    outgoingLight=totalDiffuse+totalSpecular*tint/(1.+peak*6.)+totalEmissiveRadiance;
+    #include <opaque_fragment>`)
+  }
+  mat.customProgramCacheKey=()=>'gp-hair-soft'
+ }
  m.lens=new T.MeshPhysicalMaterial({color:0x0b1216,roughness:.03,metalness:.5,clearcoat:1,iridescence:.8,iridescenceIOR:1.7,envMapIntensity:1.6,side:T.DoubleSide})
  m.frame=new T.MeshPhysicalMaterial({color:0x15171a,roughness:.3,clearcoat:.6})
  m.metal=new T.MeshPhysicalMaterial({color:0xd9d2c2,metalness:1,roughness:.24,anisotropy:.7})
@@ -123,6 +152,19 @@ export function polishClubs(mats){
    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;').replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;')
    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;'+NOISE).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
 {float sm=gf(vOP*140.),sc=smoothstep(.9,.97,gn(vec3(vOP.x*40.,vOP.y*900.,vOP.z*60.)));roughnessFactor=clamp(roughnessFactor+(sm-.45)*.28+sc*.2,.06,.95);}`)}
+  if(name==='grip'){
+   p.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     vec2 groove=vec2(vGrip.y*127.+vGrip.x*7.,vGrip.y*127.-vGrip.x*7.);
+     vec2 ridges=(1.-smoothstep(vec2(.06),vec2(.19),abs(fract(groove)-.5)))*(1.-smoothstep(vec2(.25),vec2(.75),fwidth(groove)));
+     float pattern=max(ridges.x,ridges.y);
+     diffuseColor.rgb*=1.-pattern*.38;
+     roughnessFactor=clamp(roughnessFactor+.18*pattern,.63,.99);`)
+    s.vertexShader='varying vec2 vGrip;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGrip=vec2(uv.x,position.y);')
+    s.fragmentShader='varying vec2 vGrip;\n'+s.fragmentShader
+   }
+  }
   p.customProgramCacheKey=()=>'club-'+name;return p}
- return {chrome:swap('chrome',{anisotropy:.75,anisotropyRotation:.4}),faceMetal:swap('faceMetal',{anisotropy:.9}),steel:swap('steel',{anisotropy:.85,anisotropyRotation:Math.PI/2}),graphite:swap('graphite',{clearcoat:1,clearcoatRoughness:.12}),putter:swap('putter',{anisotropy:.6})}
+ return {grip:swap('grip',{roughness:.76}),carbon:swap('carbon',{clearcoat:.44,clearcoatRoughness:.26}),chrome:swap('chrome',{anisotropy:.75,anisotropyRotation:.4}),faceMetal:swap('faceMetal',{anisotropy:.9}),steel:swap('steel',{anisotropy:.85,anisotropyRotation:Math.PI/2}),graphite:swap('graphite',{clearcoat:1,clearcoatRoughness:.12}),putter:swap('putter',{anisotropy:.6})}
 }

@@ -1,3 +1,4 @@
+import {bayTilt} from './approach.js'
 import * as T from 'three'
 import {finishSurface} from './finishes.js'
 import {discharge,plume,fracture} from './damage.js'
@@ -215,7 +216,7 @@ function lead(g,col,a,i,links){
 }
 export function makeBay(scene,index){
  const s=sites[index],g=group(scene,...s.pos)
- g.rotation.set([-.26,-.26,-.245,-.15][index],s.yaw,0,'YXZ');g.updateMatrixWorld()
+ g.rotation.set(bayTilt[index],s.yaw,0,'YXZ');g.updateMatrixWorld()
  const {light,skin,chassis}=frame(g,index)
  const fix=group(g),updates=[],links=[],knobs=[]
  const led=(x,y,i)=>{

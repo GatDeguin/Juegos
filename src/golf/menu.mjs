@@ -8,6 +8,45 @@ import desierto from './vistas/desierto.jpg'
 
 const VIEW={sierra,costa,bosque,desierto}
 const CSS=`
+/* Marcador de torneo. El panel inferior respeta el área del golpe. */
+#hud{--gpInk:#081c18ef;--gpGold:#ffdb8a;--gpFog:#c6dfd7;font-size:clamp(13px,min(1.3vw,2.38vh),26px);font-variant-numeric:tabular-nums}
+#hud .panel:not(#score){background:linear-gradient(115deg,#10372fe8,var(--gpInk));border-radius:.3em;border:1px solid #def5dc33;box-shadow:0 .28em .9em #011b141f}
+#hud #topL,#hud #bottom{gap:0;align-items:stretch}
+#hud #holeBox,#hud #club{background:linear-gradient(124deg,#115245f5,#093c35f5);border-right:2px solid var(--gpGold);border-radius:.3em 0 0 .3em}
+#hud #holeBox .n{font:700 2.4em/1 Georgia,serif;color:#fff9e7}
+#hud #holeBox .l,#hud #club .s,#hud #meter .lbl,#hud #infoBox .k{font-size:.7em;color:var(--gpFog);font-weight:600;letter-spacing:.11em;opacity:1}
+#hud #holeBox .l,#hud #club .s:first-child,#hud #mVal{color:var(--gpGold)}
+#hud #infoBox,#hud #meter{border-radius:0 .3em .3em 0;border-left:0;align-content:center}
+#hud #infoBox{gap:.14em 1.45em;padding:.65em .92em}
+#hud #infoBox .v{text-align:right}
+#hud #infoBox #hDist{color:var(--gpGold)}
+#hud #windArrow{width:2em;height:2em;border-radius:50%;outline:1px solid #fff6c559;padding:.17em;background:#03120d7d}
+#hud #windArrow path{fill:var(--gpGold)}
+#hud #total{border-bottom:2px solid var(--gpGold);padding:.36em 1em}
+#hud #bottom{bottom:max(3vw,4.9vh);max-width:96vw}
+#hud #club{display:grid;grid-template-columns:auto auto;align-items:baseline;text-align:left;gap:.04em .7em;padding:.5em 1em}
+#hud #club .s:first-child{grid-column:1/-1}
+#hud #club .n{font-size:1.1em}
+#hud #club #cDist{font-size:.84em;white-space:nowrap}
+#hud #meter{width:clamp(16em,30vw,32em);padding:.55em .94em}
+#hud #bar{height:.55em;background:#c2e0cb35;border-radius:.11em}
+#hud #bar:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(10% - 1px),#fff6 10%);pointer-events:none}
+#hud #fill{background:linear-gradient(90deg,#54dcb0 0%,#d2e974 60%,#ffd678 78%,#fd8267 100%);border-radius:.11em}
+#hud #tick{width:.16em;background:#fffce7}
+#hud #keys{bottom:max(.52vw,.75vh);font-size:clamp(10px,min(1vw,1.72vh),16px);background:#081914c9;color:#f1f7ef}
+#hud #lower{border-left:3px solid var(--gpGold);max-width:23vw}
+@media(max-width:910px),(max-height:465px){
+ #hud #keys{display:none!important}
+ #hud #bottom{bottom:2vh}
+ #hud #lower{bottom:calc(4.9em + 2vh);max-width:54vw}
+ #hud #club{padding:.44em .55em}
+ #hud #meter{width:min(50vw,21em)}
+ #hud #infoBox{gap:.08em .68em;padding:.38em .62em}
+ #hud #topR{gap:.28em}
+}
+@media(max-height:465px){#hud{font-size:clamp(10px,2.65vh,12px)}}
+@media(max-width:520px){#hud{font-size:11px}#hud #wind{padding:.36em .52em}#hud #infoBox #gpWho{max-width:6em;text-overflow:ellipsis;overflow:hidden}#hud #lower{max-width:85vw}}
+
 body #title{gap:clamp(8px,1.6vh,20px);padding:clamp(12px,2.4vh,30px) max(14px,4vw);justify-content:space-between;overflow:hidden;background:linear-gradient(180deg,#04100aa8,#04100a38 28%,#04100a66 62%,#04100ad9)}
 body #title h1{font-size:clamp(34px,min(5.4vw,9vh),92px);line-height:1}
 #gpSub{font-size:clamp(13px,1.15vw,20px);font-weight:700;margin-top:-.5em!important}
@@ -98,7 +137,7 @@ const face=look=>{ // retrato chico con los colores elegidos
  return `<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="${look.color1}" d="M4 42q2-12 16-12t16 12z"/><rect x="16.5" y="24" width="7" height="8" fill="${look.piel}"/><ellipse cx="20" cy="18.5" rx="8.6" ry="10" fill="${look.piel}"/>${hair}<g fill="${look.colorGorra}">${hat}</g></svg>`
 }
 let css
-const styles=()=>{if(!css)document.head.append(css=make('style',{textContent:CSS}))}
+export const styles=()=>{if(!css)document.head.append(css=make('style',{textContent:CSS}))}
 
 const TABS={
  cuerpo:['Cuerpo',['torso','contextura','piel','guante']],

@@ -1,17 +1,28 @@
 import * as T from 'three'
+import {brazos} from './brazos.js'
 import {object} from './land.js'
-import {smooth} from './course.mjs'
+import {centre,river,smooth,clamp,strokeDuration,catchAt,exitAt,rng} from './course.mjs'
+import {surfaceLevel} from './waves.mjs'
 
 // A right-hand power stroke is mirrored for the left side. The axis through
 // the fist and the drysuit cuff move together, including on the recovery.
-export function paddle(scene,fabric){
+export function paddle(scene,fabric,U){
  const rig=new T.Group(),pole=new T.Group()
- scene.add(rig);rig.add(pole)
+ rig.name='Remada';pole.name='Pértiga';scene.add(rig);rig.add(pole)
  const rubber=new T.MeshStandardMaterial({color:0x2a3135,roughness:.87,...fabric})
  const carbon=new T.MeshStandardMaterial({color:0x2e373d,roughness:.33,metalness:.35})
  const blade=new T.MeshStandardMaterial({color:0xffad11,roughness:.32,side:T.DoubleSide})
+ // The bow and hands are rendered in a separate depth range from the river.
+ // Mask the immersed edge on that pass at the sampled waterline.
+ const line={value:0}
+ blade.onBeforeCompile=shader=>{
+  shader.uniforms.bladeHeight=line
+  shader.vertexShader='varying float bladeY;\n'+shader.vertexShader.replace('#include <project_vertex>',
+    '#include <project_vertex>\n bladeY=(modelMatrix*vec4(transformed,1.)).y;')
+  shader.fragmentShader='varying float bladeY; uniform float bladeHeight;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+    '#include <color_fragment>\n if(bladeY<bladeHeight)discard; diffuseColor.rgb=mix(vec3(.99,.94,.71),diffuseColor.rgb,smoothstep(0.,.036,bladeY-bladeHeight));')
+ }
  const grip=new T.MeshStandardMaterial({color:0x566064,roughness:.82,...fabric})
- const orange=new T.MeshStandardMaterial({color:0xf05a16,roughness:.72,...fabric})
  const collar=new T.MeshStandardMaterial({color:0xc4ced3,roughness:.22,metalness:.53})
  const sphere=new T.SphereGeometry(1,20,12)
  function bulge(parent,mat,x,y,z,w,h,d){
@@ -23,7 +34,10 @@ export function paddle(scene,fabric){
   const m=object(pole,new T.CylinderGeometry(r,r,len,18),mat)
   m.rotation.z=-Math.PI/2;m.position.x=x
  }
- tube(.025,.0175,1.56,carbon)
+ const volante=.555
+ tube((1.207-volante)*.5,.0175,1.207+volante,carbon)
+ tube(-volante+.034,.024,.058,rubber)
+ tube(-volante+.069,.0189,.01,collar)
  for(const x of [-.18,.17]){
   tube(x,.019,.043,collar)
   tube(x+.036,.018,.009,blade)
@@ -39,80 +53,95 @@ export function paddle(scene,fabric){
  const vertices=shell.attributes.position
  for(let i=0;i<vertices.count;i++)vertices.setZ(i,vertices.getZ(i)+vertices.getY(i)**2*1.42)
  shell.computeVertexNormals()
- object(pole,shell,blade)
- bulge(pole,blade,.844,0,.003,.207,.019,.017)
- bulge(pole,rubber,.001,.011,.044,.073,.042,.041)
- const knuckles=[]
- for(let j=0;j<4;j++){
-  const x=(j-1.5)*.034,curve=[.87,1,1.08,.93][j]
-  bulge(pole,rubber,x,.02,-.003,.0164,.033*curve,.045*curve)
-  for(const y of [.006,.013]){
-   const fold=bulge(pole,grip,x,y,.038,.016,.002,.01)
-   fold.rotation.y=.24
-  }
-  const pad=bulge(pole,grip,x,.047*curve,.034,.015,.016,.028)
-  knuckles.push(pad)
-  pad.rotation.x=-.31+(j-1.5)*.04
-  bulge(pole,rubber,x,.034*curve,-.02,.015,.018,.025)
-  bulge(pole,rubber,x,-.012,-.028,.0156,.03,.018)
-  bulge(pole,grip,x,.047*curve,.013,.013,.009,.012)
- }
- bulge(pole,grip,-.06,-.017,.011,.024,.027,.051).rotation.y=.36
- bulge(pole,rubber,-.04,-.028,-.021,.032,.021,.019).rotation.y=.36
- const wrist=bulge(pole,rubber,.015,-.01,.083,.066,.042,.061)
- wrist.rotation.y=.22
- const sleeve=new T.Group()
- rig.add(sleeve)
- const upper=object(rig,new T.CapsuleGeometry(.083,.215,8,16),orange)
- const shoulder=new T.Vector3(.204,-.237,.046),elbow=new T.Vector3()
- const axis=new T.Vector3(),bend=new T.Vector3(),bone=new T.Vector3()
- const up=new T.Vector3(0,1,0),out=new T.Vector3(0,0,1)
- // Analytic two-link IK. The fist owns the shaft. Project an unreachable
- // stroke back onto the arm's reach, then solve the elbow in the bend plane.
- function solveArm(){
-  const a=.356,b=.307,w=sleeve.position
-  w.set(.036,-.029,.107).applyQuaternion(pole.quaternion).add(pole.position)
-  axis.subVectors(w,shoulder)
-  const distance=axis.length(),d=T.MathUtils.clamp(distance,Math.abs(a-b)+.001,a+b-.001)
-  axis.normalize()
-  w.addScaledVector(axis,d-distance);pole.position.addScaledVector(axis,d-distance)
-  bend.set(1,-.93,.11)
-  bend.addScaledVector(axis,-axis.dot(bend)).normalize()
-  const along=(d*d+a*a-b*b)/(2*d)
-  elbow.copy(shoulder).addScaledVector(axis,along).addScaledVector(bend,Math.sqrt(Math.max(0,a*a-along*along)))
-  upper.position.lerpVectors(elbow,shoulder,.5)
-  upper.quaternion.setFromUnitVectors(up,bone.subVectors(shoulder,elbow).normalize())
-  sleeve.quaternion.setFromUnitVectors(out,bone.subVectors(elbow,w).normalize())
- }
- for(const [z,w,h,mat] of [[0,.062,.059,grip],[.022,.063,.018,rubber],[.033,.065,.006,orange],[.054,.073,.028,rubber],[.185,.086,.254,orange]]){
-  const band=object(sleeve,new T.CylinderGeometry(w,w*.95,h,24),mat)
-  band.position.z=z;band.rotation.x=Math.PI/2
- }
- for(let j=0;j<4;j++){
-  const fold=object(sleeve,new T.TorusGeometry(.075+.0012*j,.0045,7,28),orange)
-  fold.position.z=.079+.018*j
-  fold.rotation.y=.07*Math.sin(j*1.76)
- }
+ const extension=.436,tip=1.19+extension
+ object(pole,shell,blade).position.x=extension
+ bulge(pole,blade,.844+extension,0,.003,.207,.019,.017)
+ const montar=brazos(rig,fabric,grip,carbon,rubber)
+ const plume=bladeSpray(rig)
+ const point=new T.Vector3(),delta=new T.Vector3()
+ const contact=U.paddleWake.value
  rig.traverse(node=>node.layers.set(1))
  return (f,cam,calm,braced)=>{
+  contact.w=0
   rig.visible=!braced&&f.stroke>0&&!f.air
   if(!rig.visible)return
-  const t=1-f.stroke/.63
-  const reach=smooth(0,.25,t),pull=smooth(.28,.93,t)
-  const lift=Math.sin(Math.PI*t),side=f.side
-  rig.position.copy(cam.position);rig.quaternion.copy(cam.quaternion)
+  const t=strokeDuration-f.stroke
+  const reach=smooth(0,.176,t)*(1-smooth(.606,strokeDuration,t))
+  const pull=smooth(catchAt-.024,exitAt+.055,t),side=f.side
+  const lift=.27*(1-smooth(.077,catchAt,t)+smooth(exitAt,.70,t))
+  rig.position.copy(cam.position);rig.rotation.y=cam.rotation.y
   rig.scale.x=side
-  const near=.39+.235*reach-.35*pull
-  const y=-.68+(calm?.294:.39)*lift+.044*Math.sin(2*Math.PI*t)-.46*smooth(.49,.83,t)
-  pole.position.set((.756+.063*pull)*near*Math.min(2,Math.max(.89,cam.aspect))*.69,y,-near)
-  pole.rotation.set(-.41+.79*pull,.4+.39*reach-.31*pull,-.148-.37*pull-.048*lift*f.effort,'YXZ')
-  // The pads tighten as the blade loads, then relax on recovery.
-  const squeeze=lift*reach*(1.-pull)*f.effort
-  for(let i=0;i<4;i++){
-   const pad=knuckles[i]
-   pad.rotation.x=-.23+.045*i-squeeze*.31
-   pad.position.z=.035-squeeze*.006
+  // En vertical, acercar la toma al eje del cuerpo sin aplastar los brazos.
+  const compact=1-smooth(.49,1.56,cam.aspect)
+  const start=.299-.129*compact
+  const effort=f.blade*f.effort
+  const angle=.70-.282*pull+.416*compact
+  const off=1-reach
+  pole.position.set(start+.124*pull,-.416-.047*pull-.037*f.blade+.087*lift,-.763+.104*pull-.074*compact)
+  // Dos iteraciones de punto fijo sobre la misma ola que usa la balsa.
+  // Primero se estima la cota y luego se afina en la punta proyectada.
+  let level=-1.26
+  for(let i=0;i<3;i++){
+   const vy=clamp((level+lift-.192*f.blade-pole.position.y)/tip,-.921,-.3)
+   const radial=Math.sqrt(1-vy*vy)
+   delta.set(Math.cos(angle)*radial,vy,-Math.sin(angle)*radial)
+   point.copy(pole.position).addScaledVector(delta,tip)
+   rig.localToWorld(point)
+   if(i<2)level=clamp(river(-point.z)+surfaceLevel(point.x-centre(-point.z),-point.z,f.t)-cam.position.y,-1.44,-.925)
   }
-  solveArm()
+  line.value=cam.position.y+level
+  // Girar primero la cara de la pala sobre el eje local. La misma recta
+  // debe atravesar ambas manos y el punto de entrada durante toda la remada.
+  pole.rotation.set(-.36+.79*pull+.78*lift,Math.atan2(-delta.z,delta.x),Math.asin(delta.y),'YZX')
+  pole.position.y-=1.29*off;pole.position.z+=.19*off
+  montar(pole,delta,volante,effort,1-2*pull)
+  plume.visible=t>=catchAt&&t<exitAt+.16
+  if(plume.visible){
+   // Intersect the loaded shaft with the water plane after the IK correction.
+   const distance=clamp((level-pole.position.y)/delta.y,.65+extension,tip)
+   point.copy(pole.position).addScaledVector(delta,distance)
+   point.y=level
+   plume.position.copy(point)
+   plume.material.uniforms.age.value=t-catchAt
+   plume.material.uniforms.force.value=f.effort*(calm?.67:1)
+   rig.localToWorld(point)
+   contact.set(point.x,-point.z,side,f.effort*smooth(catchAt,catchAt+.048,t)*(1-smooth(exitAt,exitAt+.16,t)))
+  }
  }
+}
+
+// A fan of ballistic droplets emitted from the moving intersection, rather
+// than from the bow. Evaluate analytically, so a paused replay holds the fan.
+function bladeSpray(root){
+ const geo=new T.BufferGeometry(),random=rng(127),jets=[]
+ for(let i=0;i<184;i++)jets.push(random()*.31,random(),random(),random())
+ geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(3*jets.length/4),3))
+ geo.setAttribute('jet',new T.Float32BufferAttribute(jets,4))
+ const mat=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{age:{value:0},force:{value:0}},
+  vertexShader:`
+   attribute vec4 jet;
+   uniform float age,force;
+   varying float alpha;
+   void main(){
+    float t=age-jet.x;
+    float lift=(.78+1.95*jet.y)*force*(1.-1.47*jet.x);
+    vec3 p=vec3((jet.z-.39)*(t*2.1+.2),t*(lift-4.905*t),t*(jet.w*1.55-.21)+.1*jet.w);
+    vec4 eye=modelViewMatrix*vec4(p,1.);
+    gl_Position=projectionMatrix*eye;
+    gl_PointSize=(2.1+7.*jet.w)/max(.56,-eye.z);
+    alpha=smoothstep(0.,.012,t)*smoothstep(.0,.036,p.y)*(1.-smoothstep(.27,.52,age));
+   }`,
+  fragmentShader:`
+   varying float alpha;
+   void main(){
+    vec2 q=gl_PointCoord-.5;
+    float edge=1.-smoothstep(.19,.49,length(vec2(q.x,q.y*.87)));
+    gl_FragColor=vec4(mix(vec3(.33,.77,.84),vec3(1.7),1.-gl_PointCoord.y),edge*alpha);
+   }`
+ })
+ const points=new T.Points(geo,mat)
+ points.frustumCulled=false;points.renderOrder=12
+ root.add(points)
+ return points
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {clamp,mix} from './mountain.js'
+import {clamp,mix,smooth} from './mountain.js'
 const V=(...a)=>new T.Vector3(...a), pi=Math.PI, up=V(0,1,0)
 const standard=(color,roughness=.76,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const group=p=>{const g=new T.Group();p.add(g);return g}
@@ -61,27 +61,29 @@ export function rider(scene,env,fabric,folds=fabric){
   program.fragmentShader='uniform sampler2D ridge;\n'+program.fragmentShader.replace('#include <opaque_fragment>',`
    vec3 eye=normalize(vViewPosition);
    vec3 ray=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
-   vec3 peaks=texture2D(ridge,vec2(.44+.34*ray.x,.52+.41*ray.y)).rgb;
-   float f=pow(1.-abs(dot(eye,normal)),2.5);
-   outgoingLight=outgoingLight*.42+vec3(.03,.41,.72)*peaks+vec3(.045,.19,.32)*f;
-   outgoingLight+=vec3(.25,.084,.012)*smoothstep(.18,.37,ray.y);
+   vec3 peaks=texture2D(ridge,vec2(.51+.41*ray.x,.52+.41*ray.y)).rgb;
+   float f=pow(clamp(1.-abs(dot(eye,normal)),0.,1.),3.);
+   vec3 reflection=mix(vec3(.63,.74,.88),peaks,smoothstep(-.48,.02,ray.y));
+   outgoingLight=outgoingLight*.53+mix(vec3(.035,.28,.55),vec3(.54,.77,.95),f)*reflection;
    #include <opaque_fragment>`)
  }
  visor.envMap=env;visor.envMapIntensity=1.95
- for(const mat of [jacket,pants,dark,rubber]){
-  mat.map=fabric;mat.bumpMap=fabric;mat.bumpScale=.021
- }
+ // A woven cuff, a matte rubber sole and a moulded shell catch light differently.
+ dark.map=dark.bumpMap=fabric;dark.bumpScale=.011
+ rubber.bumpMap=fabric;rubber.bumpScale=.004;rubber.roughness=.91
+ shell.bumpMap=fabric;shell.bumpScale=.0016;shell.roughness=.39
  const tension={value:new T.Vector4()}
  for(const cloth of [jacket,pants]){
-  cloth.roughness=.81;cloth.bumpMap=folds;cloth.bumpScale=.012
+  cloth.map=fabric;cloth.roughness=cloth===jacket?.7:.86
+  cloth.bumpMap=folds;cloth.bumpScale=cloth===jacket?.014:.009
   cloth.customProgramCacheKey=()=>cloth===jacket?'shell':'bibs'
   cloth.onBeforeCompile=p=>{
    p.uniforms.drape=tension;p.uniforms.crinkle={value:folds}
    p.vertexShader='uniform vec4 drape;\n'+p.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
     float depth=sin(uv.y*3.14159);
-    float flutter=sin(uv.y*22.+uv.x*13.-drape.w)*drape.z;
-    float pleat=sin(uv.y*36.+sin(uv.x*18.+drape.y)*2.+drape.x*3.);
-    transformed+=normal*depth*((.0018+.0023*drape.x)*pleat+.0015*flutter);`)
+    float flutter=sin(uv.y*22.+uv.x*12.56637-drape.w)*drape.z*(1.+.6*cos(uv.x*6.283+drape.y));
+    float pleat=sin(uv.y*36.+sin(uv.x*18.84956+drape.y)*2.+drape.x*3.);
+    transformed+=normal*depth*smoothstep(0.,.11,min(uv.x,1.-uv.x))*((.0018+.0028*drape.x)*pleat+.0026*flutter);`)
    p.fragmentShader='uniform sampler2D crinkle;\n'+p.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     float crease=texture2D(crinkle,vMapUv).r;
     diffuseColor.rgb*=mix(.26,1.76,smoothstep(.06,.91,crease))*${cloth===jacket?'1.97':'1.48'};
@@ -89,7 +91,30 @@ export function rider(scene,env,fabric,folds=fabric){
   }
  }
  const boardMat=standard(0xfbf0d9,.36),stripe=standard(0xe93113,.42)
- let previousFlex
+ const snow={value:0}
+ boardMat.onBeforeCompile=p=>{
+  p.uniforms.dust={value:folds};p.uniforms.packSnow=snow
+  p.vertexShader='varying vec2 boardUV;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n boardUV=uv;')
+  p.fragmentShader='uniform sampler2D dust;uniform float packSnow;varying vec2 boardUV;\n'+p.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   float edge=abs(2.*boardUV.x-1.);
+   float boot=abs(abs(2.*boardUV.y-1.)-.345);
+   float flake=texture2D(dust,vec2(boardUV.x,fract(boardUV.y*3.))).r;
+   float snowMask=packSnow*smoothstep(.42,.76,flake)*max(smoothstep(.52,.92,edge),1.-smoothstep(.08,.215,boot));
+   vec2 tip=vec2(boardUV.x-.5,(abs(boardUV.y-.5)-.402)*5.45);
+   float aa=clamp(fwidth(tip.x)+fwidth(tip.y),.003,.085);
+   float border=smoothstep(.965-aa,.965+aa,edge);
+   float radius=length(tip);
+   float ring=1.-smoothstep(.004,.004+aa,abs(radius-.137));
+   float crest=1.-smoothstep(.007,.007+aa,abs(tip.y+.051-.106*clamp(1.-abs(tip.x)*11.,0.,1.)));
+   float ink=max(.83*border,max(ring,crest*(1.-smoothstep(.116,.12,radius))));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.025,.043,.062),ink*.86);
+   float track=texture2D(dust,vec2(fract(boardUV.x*3.),boardUV.y)).r;
+   diffuseColor.rgb*=.93+.069*flake+.082*(track-.52);
+   diffuseColor.rgb*=1.-.31*(1.-smoothstep(.085,.17,boot));
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.71,.8,.91),snowMask);
+   roughnessFactor=mix(.36+.151*track+.16*edge,.9,snowMask);`)
+ }
+ let previousFlex,previousTip
  const boards=[]
  // One continuous flexing sidecut with ABS sidewall, raised tips and steel edges.
  function layer(mat,width,height){
@@ -111,7 +136,7 @@ export function rider(scene,env,fabric,folds=fabric){
  const mounts=group(deck);mounts.visible=false
  for(let sign of [-1,1]){
   const b=group(mounts)
-  b.position.set(0,.03,sign*.284);b.rotation.y=1.55+sign*.26
+  b.position.set(0,.03,sign*.284);b.rotation.y=1.55-sign*.26
   box(b,dark,0,.012,0,.163,.03,.25)
   box(b,shell,0,.125,-.115,.152,.235,.03,.012).rotation.x=-.15
   box(b,rubber,0,.131,-.089,.091,.117,.043)
@@ -224,6 +249,8 @@ export function rider(scene,env,fabric,folds=fabric){
    }
    limb(upper,pants,.119,.95);limb(lower,pants,.109,1)
    limb(arm,jacket,.096,.98);limb(fore,jacket,.084,1)
+   cord(arm,lining,[[k*.082,.03,-.028],[k*.094,.31,-.008],[k*.08,.7,.025],[k*.077,.96,.022]],.0029)
+   cord(lower,dark,[[k*.098,.06,.018],[k*.103,.36,.005],[k*.094,.7,-.011],[k*.09,.89,-.023]],.0035)
    sew(lower,rubber,[[.834,.093],[.862,.096],[.904,.093]],.05,20)
    cord(upper,dark,[[k*.107,.16,0],[k*.11,.47,.004],[k*.097,.82,.006]],.004)
    box(upper,dark,k*.101,.413,.012,.019,.343,.132,.008)
@@ -244,8 +271,20 @@ export function rider(scene,env,fabric,folds=fabric){
     ball(hand,rubber,x,.13,.008,.016,.052-.006*Math.abs(j-1),.023).rotation.x=-.24
     ball(hand,dark,x,.159-.006*Math.abs(j-1),-.012,.015,.028,.021).rotation.x=-.76
    }
+   // Fleje acolchado sobre metacarpianos, con costura en cada nudillo.
+   for(let j=0;j<4;j++){
+    const x=(j-1.5)*.026
+    cord(hand,lining,[[x,.068,-.041],[x,.103,-.034],[x,.122,-.019],[x,.145,-.016]],.0021)
+    ball(hand,trim,x,.116,-.014,.008,.005,.0031)
+   }
    ball(hand,rubber,-k*.049,.055,.029,.021,.05,.023)
-   box(hand,shell,0,.059,-.032,.087,.051,.013,.004)
+   box(hand,shell,0,.059,-.041,.087,.051,.013,.004)
+   for(let i=0;i<3;i++)box(hand,i===2?red:trim,k*(i-.5)*.014,.058,-.049,.005,.022,.003,.001).rotation.z=-.32
+   cord(fore,dark,[[k*.054,.15,.061],[k*.069,.54,.047],[k*.052,.781,.052]],.0029)
+   for(let i=0;i<3;i++)box(fore,lining,k*(i-.94)*.01,.927,.101,.005,.019,.002,.001)
+   for(let i=0;i<2;i++)cord(boot,lining,[[-.069,.123-i*.024,.021+i*.096],[0,.18-i*.023,.02+i*.096],[.071,.13-i*.023,.019+i*.096]],.005)
+   box(boot,trim,0,.174,.03,.048,.009,.025,.003)
+   box(boot,red,k*.064,.147,.104,.018,.021,.04,.005)
    sew(fore,rubber,[[.91,.096],[.948,.096]],.012,24)
    box(fore,steel,0,.929,.096,.047,.039,.009,.003)
    ball(upper,pants,0,.981,0,.113,.196,.115);ball(arm,jacket,0,.98,0,.084,.208,.084)
@@ -254,31 +293,45 @@ export function rider(scene,env,fabric,folds=fabric){
    arms.push({k,arm,fore,hand});legs.push({k,boot,upper,lower})
  }
  function pose(s,side,shop=false,angle=0){
-  tension.value.set(clamp(.34*s.tuck+.69*s.grip+.52*s.land+.46*Math.abs(s.lean)),s.lean*2,Math.min(1,(s.v||0)/23),s.t*12)
-  const slide=s.slide||0,settle=shop?Math.sin(s.t*.93):0
-  const q=clamp(.32+.32*slide+s.tuck*.51+s.land*.33+s.grip*.47+Math.abs(s.lean)*.375),lean=s.lean
+  // Recover every pose from the recorded sample, even when the replay seeks backwards.
+  const slide=s.slide||0,settle=shop?Math.sin(s.t*.93):0,lean=s.lean
+  const flight=s.airTime||0,speed=clamp((s.v||0)/23),load=flight||s.rail?0:clamp(s.edge||0)
+  const transfer=flight||s.rail?0:clamp(lean-(s.vx||0)/Math.max(1,Math.min(10,s.v*.72||0)),-1,1)
+  const prepare=flight?smooth((.85-s.air)/.8)*smooth(-s.rise/3)*smooth(flight/.24):0
+  const launch=flight?Math.sin(pi*clamp(flight/.28)):0
+  const twist=flight?.27*Math.tanh(s.spin||0)*(1-prepare)*(1-s.grip):0
+  // land decays at 7/s. Knees compress after contact and the tips settle sooner.
+  const hit=s.land,absorb=4*hit*(1-hit)
+  const ring=hit>0?hit*hit*Math.sin(-Math.log(hit)*8):0
+  const q=clamp(.32+.32*slide+s.tuck*.51+s.grip*.47+Math.abs(lean)*.31+.08*load+.115*s.brake+
+    .094*(prepare+hit)+.27*absorb-.095*launch)
+  tension.value.set(clamp(.34*s.tuck+.69*s.grip+.63*absorb+.46*Math.abs(lean)),lean*2+transfer,speed,s.t*12)
+  snow.value=shop?0:smooth((s.d||0)/15)*clamp(.46+.32*load+.2*s.brake+.29*hit)
   const swing=Math.sin(s.t*4.35)*.011+Math.sin(s.t*2.15)*.014
   const bend=shop?0:q
   mounts.visible=shop
   base.rotation.set(.25*s.grip,side*mix(s.brake*.99,-1.43,slide),-lean*.33+.28*s.grip*side)
   base.position.y=Math.abs(lean)*.037+.014
   base.updateMatrix()
-  const flex=.007-.015*s.land+.007*lean
+  const flex=.007-.0045*load-.009*absorb+.0025*ring
+  const tip=.009*ring
   // A tenth of a millimetre is well below the camera's pixel footprint.
-  if(previousFlex===undefined||Math.abs(flex-previousFlex)>.0001){
+  if(previousFlex===undefined||Math.abs(flex-previousFlex)>.0001||Math.abs(tip-previousTip)>.0001){
    for(const [g,pos] of boards){
     const a=g.attributes.position
     for(let i=0;i<a.count;i++){
-     const z=pos[i*3+2];a.setY(i,pos[i*3+1]+flex*(1-Math.min(1,z*z*9)))
+     const z=Math.abs(pos[i*3+2])
+     a.setY(i,pos[i*3+1]+flex*(1-smooth(z/.284))+tip*smooth((z-.35)/.473))
     }
-    a.needsUpdate=true
+    a.needsUpdate=true;g.computeVertexNormals()
    }
-   previousFlex=flex
+   previousFlex=flex;previousTip=tip
   }
-  body.position.set(shop?.041+.014*settle:lean*.295-side*bend*.127,1.004-.447*bend+Math.sin(s.t*2.3)*.006,shop?-.018:.075*bend-.032*s.land)
+  body.position.set(shop?.041+.014*settle:lean*.295-side*bend*.127+.044*transfer,
+   1.004-.447*bend+Math.sin(s.t*2.3)*.006,shop?-.018:.075*bend-.042*Math.abs(transfer)+.067*s.brake-.031*absorb)
   body.rotation.order='YXZ'
-  body.rotation.set(-.046-.82*bend-.24*s.grip,shop?Math.PI+angle+.13+settle*.042:-side*(.63+s.brake*.35+.61*slide)+s.ang*.75+swing,shop?.086+settle*.019:-lean*.61-.28*side*s.grip)
-  head.rotation.set(.58*bend+.032*Math.sin(s.t*1.83),shop?-.24+Math.sin(s.t*.71)*.14:-body.rotation.y*.86-lean*.27,.11*lean)
+  body.rotation.set(-.046-.82*bend-.24*s.grip-.066*absorb,shop?Math.PI+angle+.13+settle*.042:-side*(.63+s.brake*.35+.61*slide)+s.ang*.75+swing-.13*transfer+twist,shop?.086+settle*.019:-lean*.61-.28*side*s.grip-.08*transfer)
+  head.rotation.set(.58*bend+.032*Math.sin(s.t*1.83),shop?-.24+Math.sin(s.t*.71)*.14:-body.rotation.y*.86-lean*.27-.12*transfer+twist,.11*lean)
   const edgePoint=V(side*.13,.036,0).applyMatrix4(base.matrix)
   if(s.grip>0){
    // Fold at the hips so the rear shoulder stays one relaxed arm's reach from the edge.
@@ -288,16 +341,23 @@ export function rider(scene,env,fabric,folds=fabric){
   }
   body.updateMatrix()
   for(const {k,boot,upper,lower} of legs){
-   boot.position.set(shop?k*.176:0,0,shop?k*.082:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55+k*side*.26
+   boot.position.set(shop?k*.176:0,0,shop?k*.082:k*side*.284);boot.rotation.y=shop?k*.16:side*1.55-k*.26
    boot.visible=true
    const hip=V(k*(shop?-.111:.111),-.008,0).applyMatrix4(body.matrix)
    const ankle=V().copy(boot.position).add(V(0,.137,0)).applyMatrix4(base.matrix)
-   const knee=legJoint(hip,ankle,shop?V(.2*k,0,1):V(side,.05,k*side*.52).applyQuaternion(base.quaternion),.438)
+   const pressure=k*side*(.23*transfer+.12*lean)+.15*absorb
+   const knee=legJoint(hip,ankle,shop?V(.2*k,0,1):V(side,.05+pressure*.3,k*side*(.52+pressure)).applyQuaternion(base.quaternion),.438)
    orient(upper,hip,knee);orient(lower,knee,ankle)
   }
   for(const {k,arm,fore,hand} of arms){
    const shoulder=V(k*(shop?-.208:.208),.438,0).applyMatrix4(body.matrix)
    const target=V(k*(shop?.319:.724)+.068*s.ang,shop?.85+.027*k*settle:1.035-q*.63-k*lean*.74+swing+slide*(.138+k*.072)+.23*s.land,k*side*(shop?0:.31)-(shop?-.081-.029*k:.14)+k*swing)
+   if(!shop){
+    const balance=transfer*.21+.08*Math.sin(s.t*3.2+k)*load
+    target.x-=balance*.56+k*.16*Math.abs(twist)
+    target.y+=k*balance+.13*launch+.08*prepare-.055*absorb
+    target.z-=k*(twist*.69+balance)+.116*s.brake
+   }
    if(shop){
     // The display board and the rider turn about the same axis.
     if(k<0)target.set(-.586,1.706,.114)
@@ -318,5 +378,5 @@ export function rider(scene,env,fabric,folds=fabric){
  function dress(o){
   jacket.color.set(o.coat);boardMat.color.set(o.board);stripe.color.set(o.board==='#df371b'?0xfcf7dc:0xce230f)
  }
- return {root,body,deck,dress,pose,arms}
+ return {root,body,head,deck,dress,pose,arms,legs}
 }

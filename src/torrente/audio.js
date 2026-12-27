@@ -100,14 +100,14 @@ export function soundscape(){
  }
  function frame(f){
   if(!ctx||!enabled||!active)return
-  const s=f.s, c=cave(s), q=rough(s), v=clamp(f.speed/25,0,1.6)
+  const s=f.s, c=cave(s), q=rough(s), v=clamp(f.speed/7.5,0,1.6)
   const air=f.air?smooth(0,.21,f.air.t):0, floating=1-air
   const submerged=f.dip||0
   target(immersion.frequency,Math.min(20900,ctx.sampleRate*.48)*Math.exp(-3.85*submerged),.024)
   const impact=f.impact*f.force
   const bow=floating*(1-.76*impact)
   const chop=.76+.14*Math.sin(s*.43)+.10*Math.sin(s*.19+f.t*3)
-  const bank=clamp(f.u/width(s),-1,1), lateral=clamp(f.vel/12,-1,1)
+  const bank=clamp(f.u/width(s),-1,1), lateral=clamp(f.vel/4,-1,1)
   let fall=0
   for(const [at,h] of drops){
    fall+=(.62+h*.018)*smooth(at-60,at,s)*(1-smooth(at+9,at+59,s))
@@ -187,7 +187,8 @@ export function soundscape(){
    play(src,env,start,life+.01)
   }
   if(type==='stroke'){
-   const delay=slow?.18:.092
+   // The simulation already waited for blade entry.
+   const delay=0
    if(paddle){
     const src=ctx.createBufferSource(),vol=gain(.36*energy),tone=filter('lowpass',2700)
     src.buffer=paddle
@@ -220,12 +221,22 @@ export function soundscape(){
    }
   }else if(type==='land'){
    // Hull compression first, then the two shoulders of whitewater.
-   resonance(102,43,.34,.38,0)
-   wash(206,2.14,.79,0,0,.026)
-   wash(680,1.25,.84,-.47,.026,.059)
-   wash(1190,.84,1.04,.63,.058,.091)
-   wash(3820,.41,.78,-.36,.098,.11)
-   wash(2840,.24,.71,.56,.31,.08)
+   const skew=side*.072
+   resonance(126,46,.415,.46,side*.41)
+   resonance(264,112,.147,.21,-side*.56,.028)
+   wash(198,2.48,.88,0,0,.012)
+   wash(868,1.74,.94,-.67,.051+skew*.56,.032)
+   wash(1210,1.28,1.26,.72,.073-skew*.6,.062)
+   wash(3820,.48,.85,-.36,.098,.099)
+   wash(3100,.44,1.02,.56,.276,.093)
+   wash(510,.98,1.38,-.28,.334,.17)
+   // Cámaras de aire al emerger y desagüe asimétrico de los dos tubos.
+   for(let k=0;k<11;k++){
+    const hz=221+273*Math.random()
+    resonance(hz,1.39*hz,.027+.018*Math.random(),.085+.031*Math.random(),Math.sin(k*2.51)*.85,.173+.054*k+.02*Math.random())
+   }
+   wash(4900,.21,.61,-.86,.534,.061)
+   wash(2960,.17,.79,.81,.614,.095)
   }else if(type==='rock'||type==='bank'){
    const rock=type==='rock'
    resonance(rock?162:114,59,.29,.25,side)

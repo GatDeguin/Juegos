@@ -5,7 +5,7 @@ import {makePilot,V,equipment} from './pilot.js'
 import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
 import {terrain,textures} from './terrain.js'
-import {clamp,blend,gap} from './flight.mjs'
+import {clamp,blend,gap,impactPose} from './flight.mjs'
 import {underCanopy} from './parachute.mjs'
 export async function makeView(canvas){
  const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
@@ -64,6 +64,10 @@ export async function makeView(canvas){
   trace.value=requested&&!lite&&!!lens
  }
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
+ // Render over the scene, also in captured video and when scrubbing a replay.
+ const curtain=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
+ const fade=new T.MeshBasicMaterial({color:0x0a2031,transparent:true,depthTest:false,depthWrite:false})
+ curtain.add(new T.Mesh(new T.PlaneGeometry(2,2),fade))
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-66,65,-36)
  function resize(mode){
   lite=mode==='lite'
@@ -76,6 +80,7 @@ export async function makeView(canvas){
   lens?.resize(!lite)
  }
  function render(f,mode,stable=false,fin=0,options={}){
+  const hit=impactPose(f)
   const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
   if(fin){
    f=underCanopy(f,fin,options.sail)
@@ -184,7 +189,11 @@ export async function makeView(canvas){
    cam.rotateY(-gain*((pov?.43:.26)*gaze.yaw+.085*gaze.x))
    cam.rotateX(gain*((pov?.29:.17)*gaze.pitch+.047*gaze.y))
   }
-  rival(f,options.hideRival?null:options.ghost)
+  if(hit?.recoil&&!stable&&!reduced.matches&&mode!=='orbit'){
+   cam.rotateX(-.09*hit.recoil)
+   cam.rotateZ(-.072*hit.recoil*f.hit.side)
+  }
+  rival(f,options.hideRival||f.reset?null:options.ghost)
   // Blue bounce light at the bottom of the crevasse and a warm rim at its exit.
   const ice=blend(f.s,900,1130)*(1-blend(f.s,2010,2160))
   const shade=ice*(.48+.28*Math.cos(f.s*.041)+.24*Math.sin(f.s*.075))
@@ -198,11 +207,19 @@ export async function makeView(canvas){
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()
   const brake=options.sail?.brake||0
-  const grips=pilot(f,mode,q,pov?gaze:null,brake)
-  gear(f,launch,pov,q,brake,grips)
+  const body=hit?.body||f
+  const grips=pilot(body,mode,q,pov?gaze:null,brake)
+  gear(body,launch,pov,q,brake,grips)
   draw(f,cam,dynamic&&!lite,lite||!lens)
   if(lens&&!lite)lens.render(scene,cam,f,dynamic,trace.value)
   else engine.render(scene,cam)
+  if(hit?.veil>0){
+   fade.opacity=hit.veil
+   const clear=engine.autoClear
+   engine.autoClear=false
+   engine.render(curtain,flat)
+   engine.autoClear=clear
+  }
  }
  resize('high')
  return {engine,cam,render,resize,suit,setRayTracing,get rayTracing(){return trace.value},canTrace:!!lens}

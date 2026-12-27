@@ -7,13 +7,16 @@ const assets=JSON.parse($('assets').textContent)
 for(const name of ['mapa','intro','alba','taller'])document.documentElement.style.setProperty('--'+name,'url("'+assets[name]+'")')
 const saved=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('filo.'+key))??fallback}catch{return fallback}}
 const save=(key,v)=>{try{localStorage.setItem('filo.'+key,JSON.stringify(v))}catch{}}
-const o={coat:'#d62e12',board:'#fff2d9',stance:'regular',seated:false,cam:0,stable:matchMedia('(prefers-reduced-motion:reduce)').matches,quality:innerWidth<700?'eco':'alta',assist:true,sens:100,sound:true,...saved('options',{})}
+const o={coat:'#d62e12',board:'#fff2d9',stance:'regular',seated:false,cam:0,stable:matchMedia('(prefers-reduced-motion:reduce)').matches,quality:innerWidth<700?'eco':'alta',assist:true,sens:100,...saved('options',{}),sound:true}
 const audio=sound()
+const lineOptions=['Suave','Clara','Oculta']
+if(!lineOptions.includes(o.lineHelp))o.lineHelp=lineOptions[0]
+const waiting=()=>delay>.15
 let page='intro',view,route=0,c,s,coach,cam=false,mode=o.cam,keys=new Set(),jump=false,bank=0,record=[],turn=0,delay=0,toast=0
 let resumePage='controls',stopped=false,replayMode=2,rate=1,at=0,orbit=0,frame=0,fall='',ended=false,elapsed=0,penalty=0
 let held={},noticeTimer,sequence=0,calibration=false,loadError=false
 const guideCam='Inclinate para doblar. Levantá ambas manos para frenar. Flexioná y enderezate para saltar. En el aire, girá el torso o acercá una mano a la rodilla.'
-const guideManual='← → girar · ↓ frenar · ↑ acelerar · Espacio cargar y soltar el salto · G agarrar · A/D rotar en el aire · V cambiar cámara · Esc pausa. Mando con palanca, A, B, X e Y.'
+const guideManual='← → girar · ↓ frenar · ↑ acelerar · Espacio cargar y soltar el salto · G agarrar · A/D rotar en el aire · V cambiar cámara · H ocultar o mostrar los datos · Esc pausa. Mando con palanca, A, B, X e Y.'
 function notify(msg){
  $('notice').textContent=msg;$('notice').hidden=false;clearTimeout(noticeTimer)
  noticeTimer=setTimeout(()=>$('notice').hidden=true,3600)
@@ -23,11 +26,14 @@ function labels(){
  $('camSelect').textContent='Vista · '+(o.cam?'POV':'Tercera persona')
  $('stance').textContent='Pie adelante · '+(o.stance==='regular'?'Izquierdo':'Derecho')
  $('seated').textContent='Postura · '+(o.seated?'Sentado':'De pie')
+ $('clean').textContent='Datos en pantalla · '+(o.clean?'No':'Sí')
+ $('hud').classList.toggle('clean',!!o.clean)
  $('stable').textContent='Cámara · '+(o.stable?'Estable':'Dinámica')
  $('assist').textContent='Ayuda de giro · '+(o.assist?'Sí':'No')
  $('quality').textContent='Gráficos · '+o.quality
  $('sound').textContent=o.sound?'Sonido ✓':'Silencio'
  $('sens').value=o.sens
+ $('lineHelp').textContent='Guía de Escuela · '+o.lineHelp
  for(const el of document.querySelectorAll('[data-color]'))el.setAttribute('aria-pressed',el.dataset.color===o[el.dataset.prop])
  $('guide').textContent=cam?guideCam:guideManual
  $('instructions').textContent=guideCam+' '+guideManual
@@ -99,7 +105,8 @@ ui('back',menu);ui('ready',()=>change('controls'))
 ui('rotate',()=>turn+=Math.PI/2)
 ui('stance',()=>{o.stance=o.stance==='regular'?'goofy':'regular';labels()})
 ui('camSelect',()=>{o.cam=1-o.cam;labels()})
-for(const k of ['stable','assist','seated','sound'])ui(k,()=>{
+ui('lineHelp',()=>{o.lineHelp=lineOptions[(lineOptions.indexOf(o.lineHelp)+1)%lineOptions.length];labels()})
+for(const k of ['stable','assist','seated','sound','clean'])ui(k,()=>{
  o[k]=!o[k];labels()
  if(k==='sound'){audio.init(o.sound);audio.ping('gate')}
 })
@@ -212,7 +219,8 @@ addEventListener('keydown',e=>{
   return
  }
  if(page==='hud'){
-  if(e.code==='KeyV'&&!e.repeat)$('angle').click()
+  if(e.code==='KeyH'&&!e.repeat)$('clean').click()
+   if(e.code==='KeyV'&&!e.repeat)$('angle').click()
   if(e.code==='KeyR'&&!e.repeat&&record.length>2)rewind()
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
   keys.add(e.code)
@@ -247,33 +255,41 @@ function status(now){
  $('hud').classList.toggle('gantry',distance<13.6)
  $('hud').classList.toggle('start',delay>0)
  $('hud').classList.toggle('tuition',c.school)
- $('timing').textContent=finish?clock(s.t+penalty):zoneNames[c.zone(s.d)]+'   ·   '+clock(s.t+penalty)
+ const section=zoneNames[c.zone(s.d)]
+ $('routeNow').textContent=c.name
+ $('sectionNow').textContent=section!==c.name?'Tramo · '+section:''
+ $('clock').textContent=clock(s.t+penalty)
  $('points').textContent=s.score?s.score+' pts':''
  $('progress').firstElementChild.style.transform='scaleX('+s.d/c.length+')'
  $('cue').hidden=s.t>toast||delay>0||toast===0
- if(s.grip>.62&&s.airTime){$('cue').textContent='Indy';$('cue').dataset.value='';$('cue').hidden=false}
+ if(s.last&&s.airTime){$('cue').textContent='Indy';$('cue').dataset.value='';$('cue').hidden=false}
  let n=c.features[s.next]
  const after=c.features[s.next+1]
  if(n?.kind==='gate'&&after&&after.kind!=='gate'&&after.d-s.d<Math.max(31,s.v*2.25))n=after
  const far=n?n.d-s.d:Infinity
  let tip=''
  if(delay>0){
-  const num=Math.ceil(delay-.15)
+  const num=waiting()?Math.ceil(delay-.15):0
   $('count').textContent=num>0?num:'¡Ya!'
   if(num!==stamp){stamp=num;audio.ping(num>0?'tick':'go')}
-  tip=cam?'Inclinate para girar':matchMedia('(pointer:coarse)').matches?'Mantené las flechas para girar':'← →  Giro     ·     V  Cámara     ·     Esc  Pausa'
+  tip=cam?'Inclinate para girar':matchMedia('(pointer:coarse)').matches?'Mantené las flechas para girar':'← →  Giro     ·     V  Cámara     ·     H  Datos     ·     Esc  Pausa'
  }else{
   $('count').textContent=''
   if(distance<42)tip='Meta  ·  '+Math.ceil(distance)+' m'
-  else if(s.airTime)tip=s.grip>.5?'':cam?'Mano a la rodilla':'Indy  ·  G'
+  else if(s.airTime)tip=s.last?'':s.grip>.18?'Sostené el agarre':cam?'Mano a la rodilla':'Indy  ·  G'
   else if(far<Math.max(31,s.v*2.25)){
     if(n.kind==='log')tip=cam?'Agachate':matchMedia('(pointer:coarse)').matches?'Mantené Salto':'Mantené ↑ para agacharte'
     else if(n.kind==='tree'||n.kind==='rock')tip=n.x>0?'← Pasá por la izquierda':'Pasá por la derecha →'
     else if(n.kind==='rail')tip='Cajón  ·  Alineate en el centro'
     else if(n.kind==='jump')tip=cam?'Flexioná para saltar':'Cargá y soltá el salto'
     else if(c.school||s.d<103&&c.id===0)tip=(n.x<s.x?'←  ':'')+(cam?'Inclinate':'Pasá entre las banderas')+(n.x>s.x?'  →':'')
+    else if(n.kind==='gate'&&o.assist){
+     const gap=n.x-s.x-s.vx*Math.min(.32,far/Math.max(s.v,1))
+     if(Math.abs(gap)>n.w*.76)tip=(gap<0?'←  ':'')+'Puerta  ·  '+Math.ceil(far)+' m'+(gap>0?'  →':'')
+    }
   }
  }
+ $('hud').classList.toggle('tracking',!!cam&&now-coach.last>320)
  if(cam&&now-coach.last>320)tip='Buscando tu postura…'
  if(!delay&&c.school&&s.d<40&&!tip)tip=cam?'Incliná el cuerpo':'← →   Iniciá tu primera curva'
  if(s.rail&&tip.includes('Cajón'))tip=''
@@ -281,7 +297,7 @@ function status(now){
 }
 function update(now,h){
  if(cam&&now-coach.last>1700){pause('Postura perdida');return}
- if(delay>0){delay-=h;bank=0;status(now);return}
+ if(delay>0){delay=Math.max(0,delay-h);bank=0;status(now);return}
  const u=cam?coach.read(now):manualInput()
  if(page!=='hud')return
  u.assist=o.assist;u.turn*=o.sens/100
@@ -359,7 +375,7 @@ function tick(now){
   if(frozen)status(now)
   else if(!ended)update(now,h)
   else if((elapsed+=h)>1.16){results();requestAnimationFrame(tick);return}
-  if(c)view.draw(c,s,o,mode,record,record.length-1)
+  if(c)view.draw(c,s,o,mode,record,record.length-1,0,waiting())
  }else if(page==='replay'){
   if(!stopped){
    at=Math.min(at+30*h*rate,record.length-1)
@@ -369,11 +385,16 @@ function tick(now){
   $('seek').value=at
   const i=Math.floor(at),f={...record[i]},b=record[i+1]
   if(b){
-   for(const k of ['d','x','air','lean','ang','tuck','t','grip','edge','v','vx','brake','land','rise'])f[k]=mix(f[k],b[k],at-i)
+   for(const k of ['d','x','air','lean','ang','tuck','t','grip','edge','v','vx','brake','land','rise','lookSide','align'])f[k]=mix(f[k],b[k],at-i)
    // A completed trick resets the angle. Never rewind a full spin during the last frame.
    if(f.airTime&&b.airTime){
     f.spin=mix(f.spin,b.spin,at-i)
     f.airTime=mix(f.airTime,b.airTime,at-i)
+   }else if(f.airTime&&!b.airTime){
+    f.land=0
+    f.align=0
+    const turns=Math.round((f.spin-b.align)/Math.PI)
+    f.spin=mix(f.spin,b.align+turns*Math.PI,at-i)
    }
   }
   view.draw(c,f,o,replayMode,record,i,orbit)

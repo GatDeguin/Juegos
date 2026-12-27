@@ -6,7 +6,7 @@ import {chromium} from 'playwright'
 
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
 const out=process.env.ESTUDIO_OUT||'qa'
-mkdirSync(out,{recursive:true})
+if(!process.env.MEMORIA)mkdirSync(out,{recursive:true})
 const failures=[]
 const setup=async (file,options={},hash='')=>{
   const p=await browser.newPage({viewport:{width:1280,height:720},...options})
@@ -31,12 +31,15 @@ const theme=async(p,s)=>{
 }
 const active=p=>p.locator('nav .active h2').textContent()
 async function verify(p,file){
+  assert.match(await p.title(),/^FICHINES\b/)
+  assert.equal(await p.getByRole('heading',{level:1,name:'FICHINES',exact:true}).count(),1)
+  assert.equal(await p.getAttribute('meta[name=apple-mobile-web-app-title]','content'),'FICHINES')
   const names=await p.locator('nav a').evaluateAll(links=>links.map(a=>a.getAttribute('href')))
-  assert.equal(names.length,22)
-  assert.equal(new Set(names).size,22)
-  assert.deepEqual(names.slice(-9),file==='Jugar.html'
-    ?['Chuza.html','Ultima-Ronda-Offline.html','Pique-Offline.html','Tercer-Toque.html','Polvareda.html','Apogeo.html','Peralte.html','Torrente-Offline.html','Nacar.html']
-    :['Chuza.html','Ultima-Ronda.html','Pique.html','Tercer-Toque.html','Polvareda.html','Apogeo.html','Peralte.html','Torrente.html','Nacar.html'])
+  assert.equal(names.length,23)
+  assert.equal(new Set(names).size,23)
+  assert.deepEqual(names.slice(-10),file==='Jugar.html'
+    ?['Chuza.html','Ultima-Ronda-Offline.html','Pique-Offline.html','Tercer-Toque.html','Polvareda.html','Apogeo.html','Peralte.html','Torrente-Offline.html','Nacar.html','Riendas.html']
+    :['Chuza.html','Ultima-Ronda.html','Pique.html','Tercer-Toque.html','Polvareda.html','Apogeo.html','Peralte.html','Torrente.html','Nacar.html','Riendas.html'])
   assert.deepEqual(await p.locator('nav a .num').allTextContents(),names.map((_,i)=>String(i+1).padStart(2,'0')))
   for(const name of names)assert.ok(existsSync(new URL(name,pathToFileURL(file))),name)
   const loaded=await p.evaluate(async()=>{
@@ -45,7 +48,7 @@ async function verify(p,file){
     return img.naturalWidth===2*img.naturalHeight
   })
   assert.ok(loaded)
-  for(const tag of ['surf','bike','sword','wings','pins','darts','hoop','net','moto','longboard','raft','dive']){
+  for(const tag of ['surf','bike','sword','wings','pins','darts','hoop','net','moto','longboard','raft','dive','ride']){
     const selector='nav a[data-'+tag+']'
     const card=p.locator(selector)
     await card.focus()
@@ -61,31 +64,32 @@ async function verify(p,file){
       }
       return images
     })
-    const size=tag==='moto'?[1600,900]:['wings','longboard','raft','dive'].includes(tag)?[1280,720]:[912,756]
+    const size=tag==='moto'?[1600,900]:['wings','longboard','raft','dive','ride'].includes(tag)?[1280,720]:[912,756]
     assert.deepEqual(views,[['gamePreview',...size],['gamePreview',...size]],tag)
     assert.ok(await p.locator('#spot[data-'+tag+']').count(),tag)
   }
   await p.keyboard.press('Home')
   await p.keyboard.press('ArrowLeft')
-  assert.equal(await active(p),'Nácar')
+  assert.equal(await active(p),'Riendas')
   await p.keyboard.press('ArrowRight')
   await p.keyboard.press('ArrowDown')
   assert.equal(await active(p),'Esgrima')
   await p.keyboard.press('ArrowDown')
-  assert.equal(await active(p),'La Última Ronda')
+  assert.equal(await active(p),'Pique')
   await p.keyboard.press('ArrowLeft')
-  assert.equal(await active(p),'Chuza')
+  assert.equal(await active(p),'La Última Ronda')
   await p.keyboard.press('ArrowDown')
-  assert.equal(await active(p),'Nácar')
+  assert.equal(await active(p),'Riendas')
   await p.keyboard.press('ArrowUp')
-  assert.equal(await active(p),'Chuza')
+  assert.equal(await active(p),'La Última Ronda')
   await p.keyboard.press('Home')
   await p.keyboard.press('1')
   await p.evaluate(()=>pad(15))
   await p.waitForSelector('nav a:nth-child(2).active')
   await p.evaluate(()=>pad())
-  await p.click('#sound')
   assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
+  await p.click('#sound')
+  assert.equal(await p.getAttribute('#sound','aria-pressed'),'false')
   await p.click('#themeBtn')
   await p.keyboard.press('Escape')
   assert.equal(await p.isVisible('#themes'),false)
@@ -114,7 +118,7 @@ async function verify(p,file){
     await p.mouse.move(0,0)
     await p.keyboard.press('1')
     await p.waitForTimeout(920)
-    if(file.startsWith('docs'))await p.screenshot({path:out+'/menu-'+style+'.jpg',quality:94})
+    if(!process.env.MEMORIA&&file.startsWith('docs'))await p.screenshot({path:out+'/menu-'+style+'.jpg',quality:94})
     if(style==='orbit'){
       await p.click('#next')
       assert.equal(await active(p),'Vector Zero')
@@ -127,27 +131,23 @@ async function verify(p,file){
   await p.reload()
   assert.equal(await p.getAttribute('html','data-style'),'orbit')
   assert.equal(await p.getAttribute('#motion','aria-checked'),'false')
+  assert.equal(await p.getAttribute('#sound','aria-pressed'),'false')
+  await p.click('#sound')
   assert.equal(await p.getAttribute('#sound','aria-pressed'),'true')
   assert.ok(await p.evaluate(()=>document.getAnimations().length===0))
-  for(const [i,id] of ['chuza','ultima-ronda','pique','tercer-toque','polvareda','apogeo','peralte','torrente','nacar'].entries()){
+  for(const [i,id] of ['chuza','ultima-ronda','pique','tercer-toque','polvareda','apogeo','peralte','torrente','nacar','riendas'].entries()){
     await p.mouse.move(0,0)
     for(const digit of String(i+14))await p.keyboard.press(digit)
     assert.equal(await p.getAttribute('nav a.active','id'),id)
     await p.keyboard.press('Enter')
     await p.waitForURL('**/'+names[13+i],{timeout:60000})
-    // Apogeo y Torrente vuelven a la biblioteca con el historial del navegador.
-    if(id==='apogeo'||id==='torrente'){
-      await p.goBack()
-      await p.waitForSelector('nav a#'+id)
-      continue
-    }
-    await p.locator('a.library').click({timeout:90000})
+    await p.locator('a[data-fichines]').click({timeout:90000})
     await p.waitForURL(pathToFileURL(file).href+'#'+id)
     assert.equal(await p.getAttribute('nav a.active','id'),id)
     assert.equal(await p.getAttribute('html','data-style'),'orbit')
   }
   await p.keyboard.press('End')
-  for(const title of ['Nácar','Torrente','Peralte','Apogeo','Polvareda','Tercer Toque','Pique','La Última Ronda','Chuza','Liza']){
+  for(const title of ['Riendas','Nácar','Torrente','Peralte','Apogeo','Polvareda','Tercer Toque','Pique','La Última Ronda','Chuza','Liza']){
     assert.equal(await active(p),title)
     await p.keyboard.press('ArrowLeft')
   }
@@ -157,17 +157,17 @@ async function verify(p,file){
   await p.keyboard.press('Enter')
   await p.waitForURL(file==='Jugar.html'?'**/Rasante-Offline.html':'**/Rasante.html')
   await p.click('a.brand')
-  await p.waitForURL(pathToFileURL(file).href)
+  await p.waitForURL(pathToFileURL(file).href+'#rasante')
   await p.locator('nav a[data-surf]').click()
   await p.waitForURL(file==='Jugar.html'?'**/Brava-Offline.html':'**/Brava.html')
   await p.click('a.library')
-  await p.waitForURL(pathToFileURL(file).href)
+  await p.waitForURL(pathToFileURL(file).href+'#brava')
   await p.keyboard.press('9')
   assert.equal(await active(p),'Desnivel')
   await p.keyboard.press('Enter')
   await p.waitForURL(file==='Jugar.html'?'**/Desnivel-Offline.html':'**/Desnivel.html')
   await p.click('a.brand')
-  await p.waitForURL(pathToFileURL(file).href)
+  await p.waitForURL(pathToFileURL(file).href+'#desnivel')
   await p.keyboard.press('0')
   assert.equal(await active(p),'FILO')
   await p.keyboard.press('Enter')
@@ -183,7 +183,7 @@ async function verify(p,file){
   })
   await direct.tap('#guideBtn')
   assert.equal(await direct.textContent('#gameName'),'Nácar')
-  assert.equal(await direct.textContent('#count'),'22 / 22')
+  assert.equal(await direct.textContent('#count'),'22 / 23')
   await direct.tap('#launchGuide')
   await direct.waitForURL('**/Nacar.html')
   await direct.tap('a.library')
@@ -206,5 +206,5 @@ try{
   await mobile.waitForURL('**/Pulso.html')
   await mobile.close()
   assert.deepEqual(failures,[])
-  console.log('Biblioteca, 22 enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
+  console.log('Biblioteca, 23 enlaces, estilos, movimiento, teclado, mando simulado y pantalla táctil OK')
 }finally{await browser.close()}

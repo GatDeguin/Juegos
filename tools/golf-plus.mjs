@@ -84,7 +84,7 @@ async function __world(){Qr(.05),await eo(),Vx(),`)
   change('yt.add(rv(l)),','yt.add(rv(l)),__mats=(near=>cm(zi,t,Qs.aoTex,near,{near:!0})),')
   change('ef=uv(n,r.sunDir,new le(r.sunColor).multiplyScalar(r.sunIntensity),ss.map(x=>x.mesh))','ef=PLUS.water({normals:n,height:h,hide:ss.map(x=>x.mesh),Mirror:Id,blob:im})')
   change('Pa.init(yt),Bv.init(yt),zv.init(yt)','Bv.init(yt),PLUS.particles(Pa)')
-  change('yt.add(cn.group),mt.golfer=cn','yt.add(cn.group),mt.golfer=cn,PLUS.world({near:__mats(a),height:h,noise:e,detail:t})')
+  change('yt.add(cn.group),mt.golfer=cn','yt.add(cn.group),mt.golfer=cn,PLUS.world({markers:vm,near:__mats(a),height:h,noise:e,detail:t})')
   change('let d=window.innerWidth*Yt.getPixelRatio(),f=','}async function __start(){let d=window.innerWidth*Yt.getPixelRatio(),f=')
   change('ws=new $d(Yt,','ws=new GolfPlus.Post(Yt,')
   change('ef.forEach(m=>m.material.uniforms.time.value+=s*.35)','0')
@@ -110,6 +110,34 @@ async function Kw(){`)
   change('t&&await A.camPromise,','t&&await A.camPromise,await PLUS.play(),')
   change('onclick=()=>e(!1),keyboard.focus()','onclick=()=>e(!1),PLUS.openMenu(s),keyboard.focus()')
 
+  // Misma calibración para el medidor y el golpe. La previsión incluye
+  // pendiente, rodadura y cambios de superficie, sin afectar el golpe real.
+  section('if(t){let o=Math.max(.5,s*Math.max(3.5,nr()*1.3))','else n=Ld(A.club,s,A.aim,e,A.lie)',
+    'if(t)n=GolfPlus.puttLaunch(A,s,e,nr(),Kr);')
+  change('(bn.power*Math.max(3.5,nr()*1.3)).toFixed(1)','"≈ "+GolfPlus.puttEstimate(A,bn.power,nr(),Kr,Nv(true),Dd).toFixed(1)')
+  change('(s*Math.max(3.5,nr()*1.3)).toFixed(1)','"≈ "+A.sim.total.toFixed(1)')
+
+  // El primer cuadro de la tarjeta lateral ya muestra las mismas cifras que el centro.
+  change('<b data-v="${o[1]}">0</b>','<b>${o[1]}</b>')
+  section('let n=[...t.querySelectorAll("b")],i=performance.now(),r=()=>','clearTimeout(this._st)','')
+  // La estela muestra sólo el último tramo del vuelo y decae en el primer bote.
+  change('constructor(){this.max=2400;let e=new qe;this.pos=', 'constructor(){this.max=GolfPlus.MAX_TRACE;let e=new qe;this.pos=')
+  change('new le(5,1.2,.25)','new le(1.25,.89,.45)')
+  change('Math.max(.02,f*.0019)','Math.max(.011,f*.00115)')
+  change('vec3(3.0)*core)*uOpacity*(0.45+0.55*vT)','vec3(.75)*core)*uOpacity*smoothstep(.0,.57,vT)')
+  section('A.tracePts=A.sim.samples.filter','io.set(A.tracePts)','GolfPlus.startTrace(A,t),')
+  change('let v=A.sim.samples.filter(y=>y[0]<=A.playT&&y[8]===1).length;A.traceN=v','')
+  change('update(e,t,n=1){let i=Math.min(t,this.points.length,this.max)','update(e,t,n=1,start=0){let i=Math.min(t,this.points.length-start,this.max)')
+  change('let h=this.points[c],u=this.points[Math.min(i-1,c+1)],d=this.points[Math.max(0,c-1)]','let h=this.points[start+c],u=this.points[start+Math.min(i-1,c+1)],d=this.points[start+Math.max(0,c-1)]')
+  change(',this.geo.attributes.position.needsUpdate=!0,this.geo.attributes.aT.needsUpdate=!0',';for(const key of ["position","aT"]){const a=this.geo.attributes[key];a.clearUpdateRanges();a.addUpdateRange(0,2*i*a.itemSize);a.needsUpdate=true}')
+  section(',A.state==="flight"?io.update(Rn,A.traceN,1):','let c=A.skyInfo.sunDir,h=',';GolfPlus.traceFrame(A,io,Rn);')
+  // Cada pie despega por separado. Compartir la textura sí, la opacidad no.
+  change('this.footShadows=[0,1].map(()=>{let b=new xe(new yn(.17,.4),c)','this.footShadows=[0,1].map(i=>{let b=new xe(new yn(.17,.4),i?c.clone():c)')
+  change('this.tPos.y+=e*.25,this.tFov=Math.max(30,this.tFov-e*4)','this.tFov=Math.max(30,this.tFov-e*4)')
+  section('else if(this.landCam&&this.flightT>this.cutTime){','else this.tLook.lerp(t,1-Math.exp(-e*5))',
+    'else if((this.landCam&&this.flightT>this.cutTime)||(this.putt&&this.flightT>.09))GolfPlus.followBall(this,t,nt);')
+  change('holed(e){this.mode="holed";','holed(e){this.mode="holed";if(this.putt&&this._cutDone){this.tLook.copy(e);this.focusTarget=e.clone();return}')
+
   // Turnos, resultados y efectos.
   change('function Zc(s,e){','function Zc(s,e){PLUS.startHole(s);')
   change('A.stateT>1.6&&(A.onTee=!1,$c(!1))','A.stateT>PLUS.settle()&&PLUS.next()')
@@ -118,7 +146,7 @@ async function Kw(){`)
   change('A.scores=[],it.setTotal(0),A.scoreShown=!1','PLUS.restart(),A.scoreShown=!1')
   change('Zc(A.hole+1,!0)},3500)','Zc(A.hole+1,!0)},PLUS.cardTime())')
   after('t=new R(s.end[0],s.end[1],s.end[2]);','PLUS.result(s.result);')
-  change('A.strokes++,bn.enabled=!1;let t=!!A.club','A.strokes++,bn.enabled=!1;PLUS.hit(s,e);let t=!!A.club')
+  change('A.strokes++,bn.enabled=!1;let t=!!A.club','A.strokes++,bn.enabled=!1;it.el("shot").classList.remove("show");PLUS.hit(s,e);let t=!!A.club')
   after('let y=m[A.evIdx++];','PLUS.event(y);')
   change('lE(s);let n=nt(','lE(s);PLUS.tick(s);let n=nt(')
  after('Pt.scale.setScalar(Math.min(M,40))',',PLUS.ballShape()')

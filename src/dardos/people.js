@@ -1,12 +1,18 @@
 // Elenco: esqueletos completos con pose base + animación procedural (respiración, mirada, parpadeo, reacción, tiro)
 import * as T from 'three';
+import {gnmRetarget} from '../gnm/gestos.js'
 const Q=T.Quaternion,V=T.Vector3,q1=new Q,q2=new Q,v1=new V,v2=new V,v3=new V;
 export class Person{
  constructor(P,W,scene,k){const J=P.J,d=J.char[k];this.k=k;this.d=d;this.g=new T.Group;scene.add(this.g);const n=J.bones.length;this.B=[];this.i=Object.fromEntries(J.bones.map((b,i)=>[b,i]));this.H=d.H.map(h=>new V(...h));this.par=J.par;
   for(let i=0;i<n;i++){const b=new T.Bone;b.name=J.bones[i];const p=J.par[i];b.position.copy(this.H[i]);if(p>=0){b.position.sub(this.H[p]);this.B[p].add(b)}this.B.push(b)}
   this.base=d.q.map(q=>new Q(...q));this.cur=d.q.map(q=>new Q(...q));this.root=new V(...d.root);this.g.add(this.B[0]);
   const inv=this.H.map(h=>new T.Matrix4().makeTranslation(-h.x,-h.y,-h.z));this.sk=new T.Skeleton(this.B,inv);this.mesh={};this.mats=[];
-  for(const nm of d.parts){const m=W.mk(nm,'C'),o=new T.SkinnedMesh(W.G[nm],m);o.bind(this.sk,new T.Matrix4);o.frustumCulled=false;o.castShadow=false;o.name=nm;this.g.add(o);this.mesh[nm.slice(k.length+1)]=o;this.mats.push(m)}
+  const [dx,y,z]=d.H[this.i['eye.L']], scale=Math.abs(dx)/.03083
+  for(const nm of d.parts){
+   if(/_(skin|brow|lash)$/.test(nm)&&W.G[nm].morphTargetsRelative){
+    gnmRetarget(W.G[nm],[0,y,z],[scale,scale],[['smile',.67,.73],['blink',.1,.95]])
+   }
+   const m=W.mk(nm,'C'),o=new T.SkinnedMesh(W.G[nm],m);o.bind(this.sk,new T.Matrix4);o.frustumCulled=false;o.castShadow=false;o.name=nm;this.g.add(o);this.mesh[nm.slice(k.length+1)]=o;this.mats.push(m)}
   this.ph=Math.random()*9;this.bl=1+Math.random()*3;this.joy=0;this.jt=0;this.look=null;this.lk=new V(0,1.6,2.4);this.live=0;this.off={};this.reset()}
  reset(){this.B[0].position.copy(this.root);this.base.forEach((q,i)=>this.B[i].quaternion.copy(q))}
  rot(b,x,y,z){const B=this.B[this.i[b]];q1.setFromEuler(new T.Euler(x,y,z));B.quaternion.multiply(q1)}
@@ -18,13 +24,29 @@ export class Person{
   const p=t+this.ph,br=Math.sin(p*1.35),sw=Math.sin(p*.43)*.6+Math.sin(p*.71+1)*.4;
   if(this.jd>0){this.jd-=dt}else this.jt=0;this.joy+=(this.jt-this.joy)*Math.min(1,dt*5);
   const j=Math.max(0,this.joy),sad=Math.max(0,-this.joy);
+  // Cada cliente sigue su conversación hasta que oye el golpe en el sisal.
+  const waiter=this.k==='nando',chat=(p*(waiter?.91:.68)+this.ph)%6.28
+  const aside=Math.max(0,Math.sin(chat)),beat=this.beat=(this.beat??3)+dt
+  const attending=beat>=0&&beat<1.32
+  const nod=attending?Math.sin(beat*9)*Math.exp(-beat*2.7)*this.accent:0
+  if(attending)look=this.watchAt
+  else if(look&&aside>.24)look=this.nearby
+  this.rot('spine02',.037*aside-.055*nod,.064*sw+.068*aside,.042*sw)
+  this.rot('spine04',-.065*nod,sw*.051,-.014*aside)
+  // El mozo cambia el apoyo y señala con la mano libre; las copas siguen la muñeca.
+  const hand=waiter?'R':'L',gesture=aside**3*(waiter?1:.66)
+  this.rot('upperarm01.'+hand,-.15*gesture,.09*gesture,0)
+  this.rot('lowerarm01.'+hand,-.31*gesture+.086*nod,0,.10*gesture)
+  this.rot('wrist.'+hand,.16*gesture,.12*gesture*Math.sin(p*3.1),0)
   this.rot('spine03',br*.010-j*.05+sad*.06,sw*.018,sw*.008);this.rot('spine01',br*.008,-sw*.01,0);
   for(const s of['L','R']){const f=s==='L'?1:-1;this.rot('clavicle.'+s,0,0,f*(br*.012+j*.05));this.rot('lowerarm01.'+s,Math.sin(p*.9+f)*.012,0,f*Math.sin(p*.6)*.012)}
   if(j>.02){const w=Math.sin(t*11+this.ph)*.10*j;this.rot('upperarm01.R',-.75*j,0,-.25*j);this.rot('lowerarm01.R',-.35*j+w,0,0);this.rot('spine04',w*.15,0,0)}
   // mirada con límites anatómicos
   const h=this.i.head;if(look){this.lk.lerp(look,Math.min(1,dt*3.2));this.B[0].updateWorldMatrix(true,true);const H=this.B[h];H.getWorldPosition(v1);v2.copy(this.lk).sub(v1).normalize();H.getWorldQuaternion(q1);v2.applyQuaternion(q1.invert());
    const yaw=T.MathUtils.clamp(Math.atan2(v2.x,v2.z),-1.05,1.05),pit=T.MathUtils.clamp(-Math.asin(T.MathUtils.clamp(v2.y,-1,1)),-.45,.5);const k=.8;for(const[b,w]of[['neck01',.2],['neck02',.2],['neck03',.2],['head',.4]])this.rot(b,pit*w*k+Math.sin(p*.8)*.006,yaw*w*k+Math.sin(p*.37)*.02*w,0)}
-  this.bl-=dt;let b=0;if(this.bl<.14)b=Math.sin(Math.max(0,this.bl)/.14*Math.PI);if(this.bl<0)this.bl=1.6+Math.random()*4.2;this.face(.04+j*.9,b);
+  this.rot('head',.15*nod+.032*aside,0,.061*sw)
+  for(const side of ['L','R'])this.rot('eye.'+side,.034*nod,.042*Math.sin(p*2.33),0)
+  this.bl-=dt;let b=0;if(this.bl<.14)b=Math.sin(Math.max(0,this.bl)/.14*Math.PI);if(this.bl<0)this.bl=1.6+Math.random()*4.2;this.face(Math.min(1,.04+j*.9+.1*aside+.14*Math.max(0,nod)),b);
  }
  world(b,o=new V){return this.B[this.i[b]].getWorldPosition(o)}
 }
@@ -32,7 +54,20 @@ export class Person{
 function vaso(W,p,s,lleno){const g=new T.Group,q=.98,ro=t=>(.030+.011*t)*q,H=.15*q,L=(pts,m)=>{const o=new T.Mesh(new T.LatheGeometry(pts.map(a=>new T.Vector2(...a)),26),m);g.add(o);return o};const vd=W.mk('vidrio_c','V').clone();vd.onBeforeCompile=()=>{};vd.customProgramCacheKey=()=>'vaso';vd.opacity=.16;vd.blending=T.NormalBlending;vd.color.set(0xcfd8d6);const c=new T.MeshStandardMaterial({color:0xc06a10,emissive:0x2c0f01,roughness:.12,envMapIntensity:1}),e=new T.MeshStandardMaterial({color:0xe9dcc0,emissive:0x0c0a07,roughness:.9});
  if(lleno){L([[0,.01],[ro(0)-.003,.01],[ro(lleno)-.003,H*lleno],[0,H*lleno]],c);L([[ro(lleno)-.003,H*lleno],[ro(lleno+.09)-.003,H*(lleno+.09)],[0,H*(lleno+.1)]],e)}L([[0,0],[ro(0),0],[ro(.7)+.002,H*.7],[ro(1),H],[ro(1)-.002,H]],vd).renderOrder=3;
  p.reset();p.B[0].updateWorldMatrix(true,true);const w=n=>p.world(n+'.'+s),a=w('finger2-2').add(w('finger3-2')).add(w('finger4-2')).multiplyScalar(1/3),t=w('finger1-3'),pl=w('wrist').lerp(w('finger3-1'),.75);const cn=a.lerp(t,.42).lerp(pl,.12);cn.y-=.085;const b=p.B[p.i['wrist.'+s]];b.getWorldQuaternion(q1);g.position.copy(b.worldToLocal(cn));g.quaternion.copy(q1.invert());b.add(g);return g}
-export class Cast{constructor(P,W,scene){this.p={};for(const k in P.J.char)this.p[k]=new Person(P,W,scene,k);this.p.colo.vaso=vaso(W,this.p.colo,'R',.62);this.p.amigo.vaso=vaso(W,this.p.amigo,'R',.8);this.p.nando.vaso=vaso(W,this.p.nando,'L',0)}
+export class Cast{constructor(P,W,scene){this.p={};for(const k in P.J.char)this.p[k]=new Person(P,W,scene,k);this.p.colo.vaso=vaso(W,this.p.colo,'R',.62);this.p.amigo.vaso=vaso(W,this.p.amigo,'R',.8);this.p.nando.vaso=vaso(W,this.p.nando,'L',0)
+  const nearby={tano:'nando',nando:'tano',colo:'amigo',amigo:'colo',beto:'doctora',doctora:'beto'}
+  for(const [k,other] of Object.entries(nearby)){
+   this.p[k].nearby=this.p[other].world('head')
+   this.p[k].watchAt=new V()
+  }
+ }
+ watch(x,y,points){
+  for(const person of Object.values(this.p))if(!person.manual){
+   person.watchAt.set(x,y,0)
+   person.beat=-.055-Math.random()*.26
+   person.accent=(points>=25?1:points?.58:-.72)*(.65+.35*Math.random())
+  }
+ }
  update(t,dt,look){for(const k in this.p){const c=this.p[k];if(c.g.visible&&!c.manual)c.update(t,dt,look)}}
  react(j,d,ex){for(const k in this.p)if(k!==ex)this.p[k].react(j*(.6+Math.random()*.4),d*(.7+Math.random()*.6))}}
 // ------------------------------------------------ oponente en la línea: pose por direcciones y tiro con cadena cinética

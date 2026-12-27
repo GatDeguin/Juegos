@@ -1,5 +1,7 @@
 // dinamica de la moto a paso fijo. Y hacia arriba, d + = derecha de la marcha
 import {clamp,mix,wrap,sstep} from './mate.js'
+import {cruceTajo} from './carrera.js'
+import {protecciones,resolverProtecciones} from './protecciones.js'
 export const HZ=240,DT=1/HZ,G=9.81
 export const M=190,I=44,RF=.345,RR=.336,XF=.76,XR=-.72,HD=.66,REC=.30
 const OFF=[-.27,-.18,-.09,0,.09,.18,.27]
@@ -8,6 +10,8 @@ export const entrada=()=>({gas:0,freno:0,giro:0,comp:0,lean:0,whip:0,flip:0,truc
 export class Moto{
   constructor(ter,op={}){this.t=ter;this.p=ter.p;this.op=Object.assign({asist:.5,pot:1,mu:1,susp:1,rel:0,tol:1},op);this.l={i:-1};this.ev=[];this.n0={x:0,y:1,z:0};this.poner(0,0,0)}
   poner(s,d=0,v=0){const e=this.p.en(s,d);this.x=e.x;this.z=e.z;this.yaw=Math.atan2(e.tz,e.tx);const h=a=>this.t.alt(e.x+e.tx*a,e.z+e.tz*a),a=h(XF),b=h(XR)
+    this.protecciones=protecciones(this.t)
+    this.amortigua=0;this.apoyo=0;this.tContacto=0;this.ultimoContacto=null;this.horquilla=0;this.vHorquilla=0
     this.pit=Math.atan2(a-b,XF-XR);this.y=Math.max((a+b)/2,h(0)-.1)+.9;this.vx=e.tx*v*Math.cos(this.pit);this.vz=e.tz*v*Math.cos(this.pit);this.vy=v*Math.sin(this.pit)
     Object.assign(this,{wy:0,wp:0,roll:0,yo:0,ro:0,wyo:0,wro:0,cf:.1,cr:.1,pre:0,hd:HD,aire:0,suelo:3,tAire:0,flipA:0,flips:0,tr:0,trT:0,trP:0,spin:0,spinF:0,cai:0,pred:null,maxY:0,s0:0,desliza:0,vel:v,rpm:.2,gx:0,cruz:0,salto0:null,g0:0,viento:0,nf:900,nr:900,inmune:.6})
     {const c=Math.cos(this.yaw),q=Math.sin(this.yaw),a=Math.cos(this.pit),b=Math.sin(this.pit);this.hx=c;this.hz=q;this.rx=-q;this.rz=c;this.fx=c*a;this.fy=b;this.fz=q*a;this.ux=-c*b;this.uy=a;this.uz=-q*b}this.l.i=-1;this.p.loc(this.x,this.z,this.l);this.s=this.l.s;this.d=this.l.d;return this}
@@ -19,7 +23,12 @@ export class Moto{
     const n=t.normal(hx0,hz0,this.n0,.3),px=hx0-this.x-n.x*R,py=hy-this.y-n.y*R,pz=hz0-this.z-n.z*R
     // velocidad del punto: v + w x r, w = R*wp
     const wx=this.rx*this.wp,wz=this.rz*this.wp,vx=this.vx-wz*py,vy=this.vy+wz*px-wx*pz,vz=this.vz+wx*py
-    const cv=-(vx*n.x+vy*n.y+vz*n.z),S=this.op.susp;let N=(7600*c+2.1e5*c*c*c)*S+(cv>0?(700+260*this.pre)*cv:1250*cv);if(c>REC)N+=9e4*(c-REC)+(cv>0?1800*cv:0);if(cv<0)N*=.74;N=clamp(N,0,16000)
+    const cv=-(vx*n.x+vy*n.y+vz*n.z),S=this.op.susp;let N=(7600*c+2.1e5*c*c*c)*S+(cv>0?(700+260*this.pre)*cv:1250*cv);if(c>REC)N+=9e4*(c-REC)+(cv>0?1800*cv:0);// Mayor resistencia hidráulica al extenderse después de un impacto.
+    // Una recepción fuerte disipa energía en los cartuchos y las piernas.
+    const golpe=this.amortigua>0?Math.min(1,this.amortigua*4):this.tAire>.32?1:0
+    if(cv<0)N=(N+cv*golpe*1020)*(.74-.38*golpe)
+    else N+=cv*golpe*890
+    N=clamp(N,0,16000)
     const fn=this.fx*n.x+this.fy*n.y+this.fz*n.z;let tx=this.fx-n.x*fn,ty=this.fy-n.y*fn,tz=this.fz-n.z*fn;let q=1/(Math.hypot(tx,ty,tz)+1e-6);tx*=q;ty*=q;tz*=q
     const rn=this.rx*n.x+this.rz*n.z;let sx=this.rx-n.x*rn,sy=-n.y*rn,sz=this.rz-n.z*rn;q=1/(Math.hypot(sx,sy,sz)+1e-6);sx*=q;sy*=q;sz*=q
     const mu=this.op.mu*this.agarre,vl=vx*tx+vy*ty+vz*tz,vs=vx*sx+vy*sy+vz*sz;let L=0
@@ -37,6 +46,7 @@ export class Moto{
     const obj=clamp(inp.comp);this.pre+=clamp(obj-this.pre,-DT/.12,DT/.16);this.hd=HD-.15*this.pre
     const lp=this.p.loc(this.x,this.z,this.l),wv=lp.s-(this.s%this.p.L+this.p.L)%this.p.L;let ds=wv;if(ds>this.p.L/2)ds-=this.p.L;if(ds<-this.p.L/2)ds+=this.p.L;this.s+=ds;this.d=lp.d
     const fuera=Math.abs(this.d)-this.p.w*.62;this.agarre=(this.p.def.mu||1)*(fuera>0?mix(1,.72,clamp(fuera/2)):1)
+    this.amortigua=Math.max(0,this.amortigua-DT)
     this.ejes();const v=Math.hypot(this.vx,this.vy,this.vz),vh=this.vx*this.hx+this.vz*this.hz;this.vel=v
     this.nf=this.rueda(true,inp,F);this.nr=this.rueda(false,inp,F);const cont=(this.nf>0)+(this.nr>0)
     // resistencia
@@ -44,7 +54,16 @@ export class Moto{
     if(this.viento&&!cont){F.x+=-this.hz*this.viento*M;F.z+=this.hx*this.viento*M}
     this.vx+=F.x/M*DT;this.vy+=(F.y/M-G)*DT;this.vz+=F.z/M*DT;this.x+=this.vx*DT;this.y+=this.vy*DT;this.z+=this.vz*DT
     if(cont){this.tierra(inp,F,cont,v,vh)}else this.volar(inp,v)
-    // valla blanda
+    resolverProtecciones(this,DT)
+    // Recorrido adicional por un golpe frontal. La rueda vuelve a extenderse
+    // con amortiguación, sin superar los 30 cm de la horquilla.
+    if(this.vHorquilla||this.horquilla){
+      this.vHorquilla-=(460*o.susp*this.horquilla+24*this.vHorquilla)*DT
+      this.horquilla+=this.vHorquilla*DT
+      if(this.horquilla<0)this.horquilla=this.vHorquilla=0
+      this.cf=Math.min(REC,this.cf+this.horquilla)
+    }
+    // Límite blando de respaldo en los tramos abiertos.
     const lm=this.limite(this.s);const ex=this.d>lm[1]?this.d-lm[1]:this.d<lm[0]?this.d-lm[0]:0;if(ex){const k=clamp(ex,-1.5,1.5)*48,nx=lp.tz,nz=-lp.tx;this.vx+=nx*k*DT;this.vz+=nz*k*DT;const vd=-(this.vx*lp.tz-this.vz*lp.tx);if(vd*ex>0){const f=1-4*DT;this.vx-=-lp.tz*vd*(1-f);this.vz-=lp.tx*vd*(1-f)}if(Math.abs(ex)>.35){const q=ex-Math.sign(ex)*.35;this.x+=lp.tz*q;this.z-=lp.tx*q;const vl=-(this.vx*lp.tz-this.vz*lp.tx);if(vl*ex>0){this.vx+=lp.tz*vl;this.vz-=lp.tx*vl}}if(Math.abs(ex)>.25&&v>4)this.toca=1}
     // piso de seguridad: nunca atraviesa
     const gy=this.t.alt(this.x,this.z);if(this.y<gy+.34){this.y=gy+.34;if(this.vy<0)this.vy*=-.1}
@@ -63,7 +82,9 @@ export class Moto{
     const g2=Math.sign(gi),lim=Math.max(2.5,mu*G*1.02+12*nr*g2/Math.max(ny,.4)),rm=Math.min(Math.abs(vh)/2.3+.05,lim/Math.max(Math.abs(vh),1))
     let r=gi*rm*(1+.16*inp.gas*Math.abs(gi));if(cont===1&&this.nf===0)r*=.6
     this.wy+=(r-this.wy)*Math.min(1,DT*(o.nervio||8.5));this.yaw+=this.wy*DT;if(this.yaw>7||this.yaw<-7)this.yaw=wrap(this.yaw)
-    this.g0=gi;const lt=clamp(Math.atan(this.wy*vh/G)*1.08,-.92,.92);this.roll+=(lt-this.roll)*Math.min(1,DT*9)
+    this.g0=gi;let lt=clamp(Math.atan(this.wy*vh/G)*1.08,-.92,.92)
+    if(lt*this.apoyo>0)lt*=1-.92*Math.abs(this.apoyo)
+    this.roll+=(lt-this.roll)*Math.min(1,DT*9)
     this.yo+=(clamp(-this.cruz*.045,-.4,.4)*0-this.yo)*DT*9;this.ro-=this.ro*DT*9;this.wyo=this.wro=0
     // cabeceo
     let T=F.t-this.wp*(cont===2?95:70);if(cont===1){const sl=this.pend(0);T+=clamp(wrap(sl-this.pit)*340,-190,190)}
@@ -89,12 +110,13 @@ export class Moto{
   pred0(){return this.pred?this.t.alt(this.pred.x,this.pred.z)-9:0}
   soltarTruco(q){if(this.trP>0){this.trP=Math.max(0,this.trP-q);if(this.trP===0){if(this.trT>.12&&this.aire)this.trL.push({id:this.tr,t:this.trT});this.tr=0;this.trT=0}}}
   aterriza(inp,F,cont){const A=this.tAire,ny=F.nn/cont;if(A<.3){return}
+    this.amortigua=.42
     const nx=F.nx/cont,nz=F.nz/cont,vn=-(this.vx*nx+this.vy*ny+this.vz*nz),sl=Math.atan2(-(nx*this.hx+nz*this.hz),ny),e=wrap(this.pit-sl)*57.3,yo=Math.abs(this.yo)*57.3,ro=Math.abs(this.ro)*57.3,tol=this.op.tol;let q
     const L=this.trL||[],giros=Math.round(this.flipA/6.2832),dist=this.salto0?Math.hypot(this.x-this.salto0.x,this.z-this.salto0.z):0
     if(!this.inmune){if(this.trP>.55)q='manubrio';else if(e<-46*tol)q='trompa';else if(e>58*tol)q='cola';else if(yo>52*tol||ro>56*tol)q='cruzado';else if(vn>16.5*tol)q='plano'}
     if(q){this.ev.push({t:'aterriza',cal:-1,dist,A,vn});this.caer(q);return}
     const ae=Math.abs(e),cal=ae<13&&vn<6.2&&yo<15?3:ae<24&&vn<9&&yo<28?2:1;if(cal===1){const f=vn>9?.84:.9;this.vx*=f;this.vz*=f}
-    const tr=L.slice();if(this.tr&&this.trT>.12)tr.push({id:this.tr,t:this.trT});this.ev.push({t:'aterriza',cal,dist,A,vn,e,alto:this.maxY-this.t.alt(this.x,this.z),trucos:tr,giros,whip:this.whM*57.3,fz:clamp(vn/11)})
+    const tr=L.slice();if(this.tr&&this.trT>.12)tr.push({id:this.tr,t:this.trT});this.ev.push({t:'aterriza',cal,dist,A,vn,e,tajo:cruceTajo(this.t,this.salto0,this),alto:this.maxY-this.t.alt(this.x,this.z),trucos:tr,giros,whip:this.whM*57.3,fz:clamp(vn/11)})
     this.yaw+=this.yo*.12;this.wp*=.45}
   caer(q){if(this.cai)return;if(this.t.tajo(this.x,this.z)>1.2)q='tajo';this.cai=1e-6;this.causa=q;this.trP=0;this.tr=0;this.env=0;this.ev.push({t:'caida',q,v:this.vel});this.aire=0}
   caida(){this.cai+=DT;const g=this.t.alt(this.x,this.z)+.35;this.vy-=G*DT;this.x+=this.vx*DT;this.y+=this.vy*DT;this.z+=this.vz*DT;if(this.y<g){this.y=g;const f=Math.exp(-2.6*DT);this.vx*=f;this.vz*=f;if(this.vy<0)this.vy*=-.25}this.vel=Math.hypot(this.vx,this.vz);this.rpm+=(.14-this.rpm)*DT*5

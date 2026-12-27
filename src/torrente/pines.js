@@ -45,7 +45,8 @@ function pine(seed){
  for(let j=0;j<count;j++){
   const level=(j+.23*random())/count
   const h=foot+(.956-foot)*level
-  const radius=pow(1-level,shape)*(.88+.27*random())
+  const gap=seed>5?.86+.19*sin(seed*2.16+level*25.9):1
+  const radius=pow(1-level,shape)*(.88+.27*random())*gap
   const branches=4+Math.floor(random()*3)
   angle+=2.4+random()
   for(let k=0;k<branches;k++){
@@ -69,7 +70,7 @@ function pine(seed){
 }
 
 export function pines(U){
- const shapes=Array.from({length:6},(_,i)=>pine(i))
+ const shapes=Array.from({length:12},(_,i)=>pine(i))
  const material=new T.ShaderMaterial({
   uniforms:U,side:T.DoubleSide,
   vertexShader:sway+`

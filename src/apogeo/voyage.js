@@ -17,29 +17,38 @@ export const lines=[
  "Amerizaje confirmado. Podés salir a la balsa.",
  "La lancha está en camino. ¿Escuchás el mar?",
  "Ya están a tu lado. Cuando quieras, subí a bordo.",
- "Qué bueno tenerte de vuelta en casa, Apogeo."
+ "Qué bueno tenerte de vuelta en casa, Apogeo.",
+ "Entramos en sombra. Vi fragmentos junto a los paneles.",
+ "Control, cuatro sistemas en línea. Regresamos juntos.",
+ "Presión estable. Te espero en la cápsula.",
+ "A bordo. Cerrá la escotilla.",
+ "Control, estamos sujetos.",
+ "Listos para frenar."
 ]
+// Lines 0–15 use the existing radio recording. Crew replies are captioned.
+export const crew=['TRIPULANTE','APOGEO','TRIPULANTE','TRIPULANTE','APOGEO','TRIPULANTE']
 // Each numeric destination hands control back to a playable EVA.
 // A timed segment never spends oxygen or contributes to the EVA score.
 const auto=(area,index,title,seconds,next,radio=[],task='')=>({area,index,title,seconds,next,radio,task})
 const hold=(area,title,task,seconds,next)=>({...auto(area,3,title,seconds,next,[],task),manual:true})
 const sea='rescue',pod='capsule',lock='lock'
+export const strikeTime=4.9
 export const chapters={
- eclipse:auto('portrait',5,'Eclipse solar',9.8,0,[[.3,0],[4.9,1]]),
+ eclipse:auto('portrait',5,'Eclipse solar',9.8,0,[[.3,0],[strikeTime,1]]),
  cooling:auto('transfer',1,'Rumbo a Columbus',6.4,1,[[.3,3]]),
  antenna:auto('transfer',2,'Rumbo a Kibō',6.4,2,[[.3,4]]),
  leak:auto('transfer',3,'Rumbo a P3',6.4,3,[[.3,5]]),
- return:auto(lock,3,'Regreso a la ISS',8,'hatch',[[.5,6]]),
+ return:auto(lock,3,'Regreso a la ISS',8,'hatch',[[.5,6],[4.68,17]]),
  hatch:hold(lock,'Esclusa Quest','Girá el volante de la escotilla',1.65,'enter'),
  enter:auto(lock,3,'Ingreso a la esclusa',6.8,'seal'),
  seal:hold(lock,'Esclusa Quest','Cerrá la escotilla exterior',1.2,'pressure'),
  pressure:auto(lock,3,'Presurización',7.4,'station'),
- station:auto(lock,3,'De vuelta en la ISS',9,'cupola',[[1.6,8]]),
+ station:auto(lock,3,'De vuelta en la ISS',9,'cupola',[[1.6,8],[5.76,18]]),
  cupola:auto('cupola',6,'Cúpula de la ISS',16,'board'),
  board:hold(lock,'Puerto de atraque','Abrí el paso a la cápsula',1.35,'cross'),
- cross:auto(lock,3,'Embarque',4.5,'undock'),
+ cross:auto(lock,3,'Embarque',4.5,'undock',[[.4,19]]),
  undock:hold(pod,'Cápsula Apogeo','Liberá los anclajes',1.3,'depart'),
- depart:auto(pod,3,'Separación de la ISS',9,'burn',[[.8,9]]),
+ depart:auto(pod,3,'Separación de la ISS',9,'burn',[[.14,20],[2.66,9],[6.79,21]]),
  burn:hold(pod,'Salida de órbita','Encendé el motor de frenado',1.45,'entry'),
  entry:auto(pod,3,'Reentrada atmosférica',19,'chute',[[.4,10],[14,11]]),
  chute:hold(pod,'Descenso','Tirá del mando de paracaídas',1.25,'canopy'),

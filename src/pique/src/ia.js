@@ -5,7 +5,7 @@ export const RIVALES={r23:{n:'Dante',num:23,lema:'Marca encima. Si te quedás qu
 const NIV=[{rx:.36,k:.80,pun:.55,pr:1.25},{rx:.27,k:.95,pun:1,pr:.85},{rx:.15,k:1.12,pun:1.5,pr:.42}]
 export class IA{
  constructor(j,pj,clave,nivel=1){this.j=j;this.pj=pj;this.P=RIVALES[clave];this.N=NIV[nivel];this.r=rng(globalThis.PIQUE?.semIA?.()??Date.now()&65535);this.mem={L:0,R:0,am:0,tiros:0};this.cola=[];this.t=0;this.nueva()}
- nueva(){this.cola=[];this.sal=0;this.plan=null;this.tp=0;this.busca=0;this.visto=null;this.cs=0;this.vioArma=0;this.comp=0}
+ nueva(){this.rob=0;this.cola=[];this.sal=0;this.plan=null;this.tp=0;this.busca=0;this.visto=null;this.cs=0;this.vioArma=0;this.comp=0}
  // lo que ve ahora llega a la decisión unas décimas después
  ve(tipo,d={}){this.cola.push({t:this.t+this.N.rx*(.8+.45*this.r()),tipo,...d})}
  percibe(h,otro){this.t+=h;const p=otro.a.pos,v=otro.a.vel;(this.hist||(this.hist=[])).push([this.t,p[0],p[1],v[0],v[1]]);while(this.hist.length>90)this.hist.shift();const lag=this.N.rx*.62;let q=this.hist[0];for(const x of this.hist)if(x[0]<=this.t-lag)q=x;else break;return q}
@@ -23,9 +23,28 @@ export class IA{
   this.cs-=h;if(otro.est=='dribla'&&otro.tiene&&this.cs<0&&cerca<1.5&&j.quiebre<=0){const ex_=1-clamp(len(otro.a.vel)/2.4);if(this.r()<h*P.robo*(.35+1.4*ex_)*N.k){this.cs=1.5;j.robando=.30;j.manoR=this.r()<.5?'L':'R';j.objR=b.slice();this.rob=.13}}
   if(this.rob>0){this.rob-=h;j.objR=b.slice();if(this.rob<=0){const ok=!otro.cr&&dxy(a.pos,b)<1.1&&otro.est=='dribla'&&this.r()<.30+.35*P.robo-.12*clamp(len(otro.a.vel)/2);if(ok){const n=nrm([b[0]-otro.a.pos[0],b[1]-otro.a.pos[1],0]);otro.pierde([n[1]*2.4-n[0]*.4,-n[0]*2.4-n[1]*.4,1.7]);j.ev('robo',{q:j.q})}else{j.quiebre=.42;j.ladoQ=j.manoR=='L'?1:-1;j.ev('fallaRobo',{q:j.q})}}}}
  lat(o){const y=o.a.yaw;return o.a.vel[0]*Math.cos(y)+o.a.vel[1]*Math.sin(y)}
- ataca(h,otro,bola,reloj){this.t+=h;const j=this.j,a=j.a,P=this.P,N=this.N,p=a.pos,D=Math.hypot(p[0],p[1]),u=[-p[0]/D,-p[1]/D],w=[-u[1],u[0]],op=otro.a.pos;j.guardia=0;j.arriba=0;j.vmax=P.vel*N.k*.98;j.ac=12;j.mira=nrm(sub(D<7&&this.plan?.k=='tiro'?[0,0,3.05]:[op[0],op[1],1.4],a.r.eyes()));
+ // Tras recuperar debajo de la red, salí por el lado libre. Si la marca
+ // sigue, la próxima lectura puede volver a ser una penetración.
+ reboteOfensivo(){
+  this.plan=null;this.tp=0
+  const [x,y]=this.j.a.pos
+  if(Math.hypot(x,y)>2.5)return
+  const lado=y-this.pj.a.pos[1]
+  const s=Math.abs(lado)>.35?Math.sign(lado):this.r()<.5?-1:1
+  this.plan={k:'abre',x:-mix(2.6,3.5,this.r()),y:s*mix(.9,1.9,this.r())}
+  this.tp=1.85
+ }
+ ataca(h,otro,bola,reloj){this.t+=h;const j=this.j,a=j.a,P=this.P,N=this.N,p=a.pos,D=Math.max(1e-6,Math.hypot(p[0],p[1])),u=[-p[0]/D,-p[1]/D],w=[-u[1],u[0]],op=otro.a.pos;j.guardia=0;j.arriba=0;j.vmax=P.vel*N.k*.98;j.ac=12;j.mira=nrm(sub(D<7&&this.plan?.k=='tiro'?[0,0,3.05]:[op[0],op[1],1.4],a.r.eyes()));
   const yaw=Math.atan2(u[0],-u[1]);j.gira(yaw,h,8);if(j.est!='dribla'){if(j.est=='tiro'){j.mueve(0,0,h);if(this.amaga&&j.t>.26){j.amaga();this.amaga=0;this.plan=null;this.tp=.1}else if(!this.amaga&&j.t>=this.sue)j.suelta()}else j.mueve(0,0,h);return}
+  if(j.tr<.42){j.mueve(0,0,h);return}
   this.tp-=h;const rel=[op[0]-p[0],op[1]-p[1]],fr=rel[0]*u[0]+rel[1]*u[1],la=rel[0]*w[0]+rel[1]*w[1],dist=Math.hypot(...rel),abierto=dist>1.75||fr<.15||(Math.abs(la)>.95);
+  if(this.plan?.k=='abre'){
+   const dx=this.plan.x-p[0],dy=this.plan.y-p[1]
+   if(reloj>1.8&&this.tp>0&&Math.hypot(dx,dy)>.32){
+    j.mueve(dx,dy,h);return
+   }
+   this.plan=null
+  }
   if(!this.plan||this.tp<=0){const r=this.r();if(D<2.1&&(fr<.35||Math.abs(la)>.55))this.plan={k:'aro'};else if((abierto&&D<7.3&&D>2&&r<.75)||reloj<2.6)this.plan={k:'tiro'};else if(D<7.2&&D>2.6&&r<.14)this.plan={k:'amague'};else{let s=la>0?-1:1;if(this.r()<.3)s=-s;this.plan={k:'ataca',s,f:mix(.4,1,this.r())}}this.tp=mix(.45,1.05,this.r());if(this.plan.k=='ataca'&&((this.plan.s>0)!=(j.m=='L'))&&dist<1.7&&this.r()<.72)j.cruza()}
   const q=this.plan;if(q.k=='tiro'||q.k=='amague'){j.mueve(0,0,h);if(len(a.vel)<1.3){this.amaga=q.k=='amague';this.sue=.56+this.r.g()*.035;j.arma();this.plan=null;this.tp=.6}}
   else if(q.k=='aro'){j.mueve(u[0],u[1],h,1);if(D<2.25)j.arma()}

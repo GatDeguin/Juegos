@@ -1,6 +1,7 @@
 // Distancias en metros. El rumbo y la pendiente son compartidos por la pista
 // y la simulación. La coordenada lateral siempre crece hacia la derecha.
 import {trip,sliding} from './fall.js'
+import {stance,pushEnd,brakeForce} from './stance.js'
 export const LENGTH = 1800, WIDTH = 4.15, BONUS = 1.5
 export const clamp = (x, a=0, b=1) => Math.max(a, Math.min(b, x))
 export const approach = (x, target, rate, dt) => x + (target-x)*(1-Math.exp(-rate*dt))
@@ -45,7 +46,7 @@ export const cones = gates.flatMap(({x,s},i)=>{
   return group
 })
 export function race(){
-  return {s:0,x:0,v:6,vx:0,t:0,steer:0,tuck:0,brake:0,peak:0,gate:0,hits:0,
+  return {s:0,x:0,v:0,vx:0,t:0,steer:0,tuck:0,brake:0,pressure:0,launch:0,peak:0,gate:0,hits:0,
     cone:0,knocked:new Set(),impacts:new Map(),strikes:0,shake:0,edge:false,sector:0,finish:false,
     fall:null,falls:0,safeUntil:0,
     load:0,slide:0,turn:0,roll:0,travel:0,chain:0,longest:0,centers:0,split:[],accumulator:0}
@@ -70,7 +71,10 @@ function canFall(r){
 }
 function ride(r,input,dt,onEvent){
   const {curve,bank}=track(r.s), k=r.v/20
-  r.brake=approach(r.brake,input.brake,12,dt)
+  if(!r.t&&r.v>0)r.launch=pushEnd
+  if(r.launch<pushEnd&&(r.launch>0||!input.brake))r.launch=Math.min(pushEnd,r.launch+dt)
+  r.pressure=approach(r.pressure,input.brake,9,dt)
+  r.brake=brakeForce(r.pressure)
   r.tuck=approach(r.tuck,input.brake?0:input.tuck,6,dt)
   r.steer=approach(r.steer,input.steer,11,dt)
   r.load=approach(r.load,r.steer,9.2,dt)
@@ -80,7 +84,7 @@ function ride(r,input,dt,onEvent){
   r.shake=Math.max(0,r.shake-dt*2.6)
   // La tabla sigue la tangente. La inercia en una curva empuja hacia afuera.
   const drift=-curve*r.v*r.v*.34
-  const target=(.77*r.steer+.23*r.load)*(3.25+2.28*k)*(1-.23*r.slide)+drift
+  const target=(.77*r.steer+.23*r.load)*(3.25+2.28*k)*clamp(r.v/5)*(1-.23*r.slide)+drift
   // En el sistema de la carretera hay que descontar la aceleración del
   // propio arco. El peralte aporta apoyo y el freno consume adherencia.
   const arc=curve*r.v*r.v, gravity=-9.81*bank
@@ -108,12 +112,14 @@ function ride(r,input,dt,onEvent){
     r.x=Math.sign(r.x)*(WIDTH-.2)
     r.vx=-Math.sign(r.x)*.9
   }
-  const acc=1.48+grade(r.s)*14.3+.55*r.tuck-(.0086-.0031*r.tuck)*r.v*r.v
-  r.v=clamp(r.v+(acc-braking-(edge?4.2:0)-r.steer*r.steer*k*.85)*dt,4,26)
+  const kick=r.launch<pushEnd&&!input.brake?7.5*stance(r).push:0
+  const acc=kick+1.48+grade(r.s)*14.3+.55*r.tuck-(.0086-.0031*r.tuck)*r.v*r.v
+  const drag=(edge?4.2*clamp(r.v/8):0)+r.steer*r.steer*k*.85
+  r.v=input.brake&&!r.v?0:clamp(r.v+(acc-braking-drag)*dt,0,26)
   r.peak=Math.max(r.v,r.peak)
 }
 function progress(r,dt,prevX,onEvent){
-  dt=Math.min(dt,(LENGTH-r.s)/r.v)
+  if(r.v>0)dt=Math.min(dt,(LENGTH-r.s)/r.v)
   r.travel+=Math.hypot(r.v,r.vx)*dt*(1-.32*r.slide)
   r.s+=r.v*dt;r.t+=dt
   const sector=Math.min(2,Math.floor(r.s/600))
@@ -130,7 +136,7 @@ function progress(r,dt,prevX,onEvent){
   }
   const obstacle=cones[r.cone]
   if(obstacle && r.s>=obstacle.s-.38){
-    const offset=obstacle.x-(r.x+(prevX-r.x)*clamp((r.s-obstacle.s+.38)/(r.v*dt)))
+    const offset=obstacle.x-(r.x+(prevX-r.x)*clamp((r.s-obstacle.s+.38)/Math.max(1e-9,r.v*dt)))
     if(!r.fall&&Math.abs(offset)<.5){
       const side=Math.sign(offset)||1,power=(1-.63*Math.abs(offset)/.5)*clamp(r.v/17,.37,1)
       r.impacts.set(r.cone,{t:r.t,side,power,speed:r.v})

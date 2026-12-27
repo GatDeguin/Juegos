@@ -3,6 +3,7 @@ import {Group,Vector3} from 'three'
 import {race,advance,gates,cones,step,clamp,track,LENGTH as finish} from '../src/peralte/route.js'
 import {boardPose,width,top,AXLE,FLOOR,LENGTH,RADIUS,TRACK} from '../src/peralte/longboard.js'
 import {trucks} from '../src/peralte/trucks.js'
+import {stance,pushEnd} from '../src/peralte/stance.js'
 
 assert.ok(width(AXLE)<TRACK/2-.028)
 assert.ok(width(.30)>width(AXLE))
@@ -35,6 +36,35 @@ const flat=run(60,0,1)
 assert.equal(boardPose(flat).yaw,0)
 assert.ok(flat.v<18)
 for(const hz of [30,60,120]){
+  const start=race(),idle={steer:0,tuck:0,brake:0}
+  assert.equal(start.v,0)
+  advance(start,{...idle,brake:1,steer:1},.45,()=>{})
+  assert.equal(start.s,0)
+  assert.equal(start.x,0)
+  assert.equal(start.launch,0)
+  let peak=0
+  for(let i=0;i<4*hz;i++){
+    const v=start.v
+    advance(start,idle,1/hz,()=>{})
+    const shoe=stance(start)
+    if(shoe.push>0)assert.ok(shoe.gap<1e-6)
+    peak=Math.max(peak,shoe.push)
+    assert.ok(start.v-v<=12/hz)
+    if(i<.4*hz)assert.ok(start.v<3)
+  }
+  assert.ok(peak>.98&&start.v*3.6>=44)
+  assert.equal(start.launch,pushEnd)
+  assert.ok(stance(start).exposure<1e-6)
+  const speed=start.v
+  for(let i=0;i<5*hz;i++){
+    advance(start,{...idle,brake:1},1/hz,()=>{})
+    const shoe=stance(start)
+    if(start.brake>0)assert.ok(shoe.gap<1e-6&&shoe.across>.2)
+    if(i<.08*hz)assert.ok(start.v>=speed)
+  }
+  assert.equal(start.v,0)
+  advance(start,idle,.8,()=>{})
+  assert.ok(start.v>0&&stance(start).exposure<.01)
   const left=run(hz,-1,1),right=run(hz,1,1)
   const a=boardPose(left),b=boardPose(right)
   assert.equal(a.yaw,-b.yaw)

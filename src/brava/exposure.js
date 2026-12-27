@@ -13,7 +13,7 @@ export function between(a,b,f){
  if(b.origin){
    state.origin=b.origin;state.landing=b.landing;state.lip=b.lip
    state.entryX=b.entryX;state.entryD=b.entryD;state.entrySpeed=b.entrySpeed
-   state.impact=b.impact;state.age=mix(a.age||0,b.age,f)
+   state.wash=b.wash;state.impact=b.impact;state.age=mix(a.age||0,b.age,f)
  }
  // A release updates the vertical speed at the start of a jump.
  if(!a.air&&b.air){state.released=b.released;state.up=b.up}

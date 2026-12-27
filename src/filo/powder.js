@@ -55,6 +55,15 @@ export function powder(scene){
  const max=5120, p=new Float32Array(3*max),scale=new Float32Array(max),opacity=new Float32Array(max)
  const g=new T.BufferGeometry()
  for(let [attr,v,k] of [['position',p,3],['r',scale,1],['a',opacity,1]])g.setAttribute(attr,new T.BufferAttribute(v,k).setUsage(T.DynamicDrawUsage))
+ // DynamicDrawUsage alone still uploads the entire allocation.
+ function updatePrefix(attr,count){
+  attr.clearUpdateRanges()
+  if(count){
+   attr.addUpdateRange(0,count*attr.itemSize)
+   attr.needsUpdate=true
+  }
+ }
+ const iceTint=new T.Color(.52,.83,1),nightTint=new T.Color(.62,.69,.89)
  const uniforms={height:{value:720},tint:{value:new T.Color()}}
  const snow=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,
   vertexShader:`attribute float r,a;uniform float height;varying float alpha,cloud,spark;
@@ -85,15 +94,18 @@ export function powder(scene){
  const trail=new T.Mesh(ribbon,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.71,depthWrite:false}))
  trail.frustumCulled=false;scene.add(trail)
  const random=Array.from({length:max},(_,i)=>[rnd(i),rnd(i+177),rnd(i*11+17),rnd(i*37+7)])
- function update(c,s,history,at,weather,height,low){
+ function update(c,s,history,at,weather,height,low,stance=1){
   let count=0
   const x=c.center(s.d)+s.x,y=c.y(s.d,s.x),z=-s.d,pressure=clamp(s.edge+s.land*.67)
-  const force=clamp((pressure-.12)*1.34)*clamp((s.v-4)/10)
+  // A slow broadside skid still digs up powder, but it tapers off as speed drops.
+  const braking=f=>f.brake*Math.sqrt(clamp((f.v-2.25)/5))
+  const drag=braking(s)
+  const force=clamp((pressure-.12)*1.34)*clamp((s.v-4)/10+.4*drag)
   // Submit once with zero opacity during countdown to warm the shader and texture.
   veil.visible=!low&&!s.rail&&!s.airTime&&(force>.04||s.t===0)
   if(veil.visible){
    veil.position.set(x,y,z);veil.rotation.y=-Math.atan(c.tangent(s.d))-s.ang
-   veil.scale.x=s.lean>0?-1:1
+   veil.scale.x=s.brake>.3?-stance:s.lean>0?-1:1
    veil.material.uniforms.state.value.set(s.t,force,clamp(weather.night+weather.ice),0)
   }
   function emit(x,y,z,r,a){
@@ -111,14 +123,19 @@ export function powder(scene){
    const a=contact[n],edge=.107*f.lean
    a.t=f.t;a.d=f.d;a.x=c.center(f.d)+f.x+edge;a.y=c.y(f.d,f.x+edge)
    a.v=f.v;a.lean=f.lean;a.vx=f.vx;a.load=clamp(f.edge+.83*f.land+.33*f.brake)
-   a.ground=!f.airTime&&!f.rail&&f.v>3
+   a.drag=braking(f)
+   a.ground=!f.airTime&&!f.rail&&f.v>(f.brake>.1?2.26:3)
    if(a.ground){
     const cut=clamp(a.load)
     const crumbled=.021*Math.sin(f.d*9.2)+.013*Math.sin(f.d*16.4)
-    const width=.087+.089*(1-Math.abs(f.lean))+.28*f.brake+crumbled*(.55+cut)
+    const speed=clamp(f.v/22)
+    const width=.078+.077*(1-Math.abs(f.lean))+.048*cut*speed+.28*f.brake+.27*a.drag+crumbled*(.42+cut*.61)
+    // Keep the ridges at the edge of the cut after brake release.
+    ribbon.attributes.color.setW(4*n+1,.59+.19*cut+.17*a.drag)
+    ribbon.attributes.color.setW(4*n+2,.48+.18*cut+.26*a.drag)
     for(let j=0;j<4;j++){
      const u=f.x+edge+(j===0?-1:j===1?-.24:j===2?.29:1)*width+crumbled*(j===1?.6:-.23)
-     v.setXYZ(4*n+j,c.center(f.d)+u,c.y(f.d,u)+(j===2?.038+.017*cut:.024),-f.d)
+     v.setXYZ(4*n+j,c.center(f.d)+u,c.y(f.d,u)+(j===2?.032+.025*cut+.026*a.drag:j===1?.024-.011*cut:.024),-f.d)
     }
     if(n&&contact[n-1].ground)for(let j=0;j<3;j++){
      const b=n*4+j
@@ -137,14 +154,31 @@ export function powder(scene){
    const f=contact[j],next=contact[j+1]
    if(!f.ground||!next.ground||next.t>when)continue
    const u=(f.t-when)/(f.t-next.t)
-   const strength=clamp((.105+f.load*1.25)*Math.min(1,f.v*.068))*(1-.36*ice)
+   const strength=clamp((.105+f.load*1.25)*Math.min(1,f.v*.068)+f.drag*.21)*(1-.36*ice)
    const side=Math.abs(f.lean)>.08?-Math.sign(f.lean):b>.5?1:-1
    const py=f.y+(next.y-f.y)*u+.035+t*(strength*(1.9+8.6*k)-10.9*t)
    const px=f.x+(next.x-f.x)*u+t*(side*(2.5+b*9.2)*strength+.16*f.vx)
    const pz=-f.d+(f.d-next.d)*u+.19+r*.26-t*f.v*(.05+.26*r)
    const cloud=i%4===0
-   const alpha=cloud?.19*strength*(1-.44*ice):.72
+   const alpha=cloud?(.19+.14*f.drag)*strength*(1-.44*ice):.72
    emit(px,py,pz,cloud?-(.124+(.52+.76*r)*age):.002+k*k*.018,alpha*(1-age)*(.32+strength))
+  }
+  // Spray from the entire loaded edge, using the same yaw and stance as the deck.
+  // Its low arc and widening fan are visible at Escuela's speed limit, including Eco.
+  if(drag>.025&&!s.airTime&&!s.rail){
+   const yaw=stance*s.brake*.99-Math.atan(c.tangent(s.d))-s.ang
+   const sn=Math.sin(yaw),cs=Math.cos(yaw)
+   const load=drag*(.36+.64*pressure)*(1-.48*ice)
+   for(let i=0;i<(low?142:336);i++){
+    const [a,b,k,r]=random[i+1674],age=(s.t*2.76+a)%1
+    const along=(2*b-1)*(.69+age*.48*load)
+    const across=-stance*(.13+age*(.51+1.32*r)*load)
+    const dx=sn*along+cs*across,dz=cs*along-sn*across+age*.61
+    const lift=age*(1-age)*(.49+2.13*k)*load
+    const puff=i%5===0
+    emit(x+dx,c.y(s.d-dz,x+dx-c.center(s.d-dz))+.034+lift,z+dz,
+     puff?-(.088+age*.51):.004+.015*k,(1-age)*load*(puff?.41:.98))
+   }
   }
   // A fine, curling sheet of backlit grains along the loaded edge.
   if(pressure>.16&&n>2&&!s.airTime&&!s.rail&&s.v>4){
@@ -154,16 +188,22 @@ export function powder(scene){
     const f=contact[Math.min(n-1,Math.floor(age*6))]
     if(!f.ground)continue
     const span=age*(.92+1.51*b)*push
-    const lift=age*(1-age*.53)*(.33+2.87*b)*push
+    const lift=age*(1-age)*(.33+3.65*b)*push
     const haze=i%9===0
     emit(f.x+dir*(span+.07+r*.18),f.y+.05+lift*(.23+k),-f.d+.17+age*.33,
      haze?-(.09+.51*age):.002+.012*r,(1-age)*push*(haze?.24:1))
    }
   }
+  // Wrap a world-space field outside the frustum instead of carrying flakes with the rider.
+  const wrap=(point,origin,span)=>point-span*Math.floor((point-origin)/span+.5)
   const flakes=Math.floor((110+weather.storm*1130+weather.forest*310)*(low?.55:1))
   for(let i=0;i<flakes;i++){
    const [a,b,k,r]=random[i+32]
-   emit(x+((a+s.t*weather.storm*.5)%1-.5)*20,y+((b+20-s.t*.19%1)%1-.4)*11,z+4-k*25,.005+r*.025,.4+.51*b)
+   const sx=wrap(a*32+s.t*(weather.storm*7+.23)+.21*Math.sin(s.t*1.7+11*k),x,32)
+   const sy=wrap(b*16-s.t*(1.05+1.8*r),y,16)
+   const sz=wrap(k*34,z-11,34)
+   const fade=clamp(Math.min(16-Math.abs(sx-x),8-Math.abs(sy-y),17-Math.abs(sz-z+11))*.52)
+   emit(sx,sy,sz,.003+r*r*.014,fade*(.28+.41*b))
   }
   // Thrown powder and crystals at the leading edge, also visible from helmet height.
   if(!s.airTime&&!s.rail&&s.v>5&&pressure>.075){
@@ -174,7 +214,7 @@ export function powder(scene){
     const t=(s.t*(1.5+1.26*r)+a)%1
     const reach=(.14+t*(.26+1.25*b))*dir
     const fore=.68+.19*k+t*(1.15*r-.59)
-    const rise=(4.96*k+1.27-4.23*t)*t*force*speed
+    const rise=(4.96*k+1.27)*t*(1-t)*force*speed
     const dust=i%6===0
     emit(x+reach*Math.cos(fx)+fore*Math.sin(fx),y+.022+rise,z+reach*Math.sin(fx)-fore*Math.cos(fx),
      dust?-(.037+.22*t):.0015+.009*b*b,(dust?.18:.81)*(1-t)*force)
@@ -186,10 +226,13 @@ export function powder(scene){
    emit(c.center(c.length)+(i%2?1:-1)*(8.56+t*(b-.5)*2.25),c.y(c.length)+t*(9+k*4)-t*t*10.7,-c.length+r-.5,.025+.058*r,-.97)
   }
   uniforms.height.value=height
-  uniforms.tint.value.setRGB(1,.846,.692).lerp(new T.Color(.52,.83,1),weather.ice).lerp(new T.Color(.62,.69,.89),weather.night)
-  for(let a of Object.values(g.attributes))a.needsUpdate=true
+  uniforms.tint.value.setRGB(1,.846,.692).lerp(iceTint,weather.ice).lerp(nightTint,weather.night)
+  for(const key in g.attributes)updatePrefix(g.attributes[key],count)
   g.setDrawRange(0,count)
-  v.needsUpdate=true;ribbon.index.needsUpdate=true;ribbon.setDrawRange(0,ix)
+  updatePrefix(v,n*4)
+  updatePrefix(ribbon.attributes.color,n*4)
+  updatePrefix(ribbon.index,ix)
+  ribbon.setDrawRange(0,ix)
   trail.material.opacity=(.67+pressure*.19)*(1-weather.night*.75)
  }
  return {update,snow,trail}

@@ -34,8 +34,26 @@ export function createClubHead(T,kind,materials,head){
     }
   }else if(putter){
     face.position.set(-.054,.012,.008)
-    mesh(face,box(.105,.026,.028),materials.putter,0,-.004,-.014)
+    // Talón y punta redondeados. Mantener la placa en el plano de
+    // contacto y reservar atrás el peso de la cabeza y la guía central.
+    const block=new T.BoxGeometry(.105,.026,.027,20,6,7)
+    const v=block.attributes.position,corner=new T.Vector3(),point=corner.clone()
+    for(let i=0;i<v.count;i++){
+      point.fromBufferAttribute(v,i)
+      corner.copy(point).clampScalar(-.047,.047)
+      corner.y=T.MathUtils.clamp(point.y,-.009,.009)
+      corner.z=T.MathUtils.clamp(point.z,-.009,.009)
+      point.sub(corner).setLength(.004).add(corner)
+      v.setXYZ(i,point.x,point.y,point.z)
+    }
+    block.computeVertexNormals()
+    mesh(face,block,materials.putter,0,-.004,-.014)
+    mesh(face,box(.076,.016,.0012),materials.faceMetal,0,-.002,-.0006)
     mesh(face,box(.002,.0008,.02),materials.white,0,.009,-.014)
+    for(const side of [-1,1]){
+      const weight=mesh(face,new T.CylinderGeometry(.006,.006,.0015,12),materials.chrome,side*.037,-.004,-.027)
+      weight.rotation.x=Math.PI/2
+    }
   }else{
     face.position.set(-.045,wedge?.004:.009,.004)
     const blade=new T.BoxGeometry(.082,.046,.014,8,4,2)
@@ -48,6 +66,8 @@ export function createClubHead(T,kind,materials,head){
     }
     blade.computeVertexNormals()
     mesh(face,blade,materials.chrome,0,0,0)
+    mesh(face,box(.059,.012,.003),materials.faceMetal,-.003,.009,-.011)
+    mesh(face,box(.043,.003,.001),materials.grooves,-.003,.009,-.013)
     for(let i=0;i<7;i++)mesh(face,box(.058,.0008,.00012),materials.grooves,0,-.003+i*.005,0)
   }
   // El cuello une el talón a la vara, incluso cuando cambia el loft.

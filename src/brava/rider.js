@@ -141,7 +141,18 @@ for(const finish of [boardMat,wax]){
  finish.onBeforeCompile=shader=>{
    shade(shader)
    shader.uniforms.deckContact=deckContact
-   shader.fragmentShader='uniform vec2 deckContact;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.fragmentShader='uniform vec2 deckContact;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     // Fine abrasion follows the resin in board space. Repeated foot
+     // contact dulls the wax, while the thin film survives on the rails.
+     vec2 grainUV=localSurface.xz*vec2(1.72,.69);
+     vec2 resin=texture2D(caustics,grainUV).rg;
+     float pad=smoothstep(.021,.042,localSurface.y)*(1.-smoothstep(.17,.23,abs(localSurface.x)));
+     float waxPatch=pad*(1.-smoothstep(.38,.72,-localSurface.z))*smoothstep(.26,.67,resin.y);
+     float scuff=smoothstep(.66,.93,texture2D(caustics,grainUV*vec2(3.85,1.24)+.07*resin).b);
+     roughnessFactor=clamp(roughnessFactor+.16*waxPatch+.12*scuff-.059*resin.x,.14,.58);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.69,.51),.084*waxPatch+.086*scuff);
+   `).replace('#include <opaque_fragment>',`
      vec2 deck=localSurface.xz*vec2(146.,121.);
      vec2 cell=floor(deck);
      vec2 seed=fract(vec2(43.43,51.22)*fract(dot(cell,vec2(.1425,.7193))));
@@ -168,7 +179,7 @@ for(const finish of [boardMat,wax]){
      float dropLight=smoothstep(.56,.95,seed.x)*smoothstep(.52,.97,seed.y);
      outgoingLight+=vec3(.27,.32,.34)*bead*dropLight;
      float gleam=dot(reflect(-normalize(vViewPosition),n),normalize(vec3(-.34,.14,-1.)));
-     outgoingLight+=hotLight*pow(max(0.,gleam),48.)*(.48+.25*dew);
+     outgoingLight+=hotLight*pow(max(0.,gleam),48.)*(.44+.22*dew)*(1.-.52*waxPatch-.36*scuff);
      outgoingLight+=mix(vec3(.23,.14,.106),vec3(.085,.146,.16),storm)*smoothstep(.55,1.,rim);
      #include <opaque_fragment>
    `)
@@ -306,6 +317,9 @@ export function rider(scene){
    board.updateMatrixWorld()
    const drive=lean-shift,rhythm=Math.sin(s.d*.63+s.t*1.7)
    const catchUp=lean-s.rollLag,pump=s.pressure
+   // Absorb the pitch of the rail in the legs before the upper body
+   // follows. The forefoot and rear foot remain fixed in deck space.
+   const bracePitch=clamp(4.5*(pitch-.057)+.38*(s.trim-pump),-1,1)*(1-smooth(.02,.21,s.air))
    const hip=board.localToWorld(V(-.026,.0,.033+.055*low-.086*spin))
    // Load the rear leg on the way into the turn, then let the pelvis
    // follow the rail while the shoulders are already aiming at the exit.
@@ -323,8 +337,8 @@ export function rider(scene){
    const heelSide=-.132-.038*low-.017*load-.031*spin
    const settled=V(
      heelSide+.105*Math.tanh((centre.x+.073)*2.12)+.029*drive,
-     .747+.211*Math.tanh((centre.y-.682)*3.38)-.035*low-.018*load,
-     .074+.058*Math.tanh((centre.z-.072)*3.55)+.01*low+.034*transfer
+     .747+.211*Math.tanh((centre.y-.682)*3.38)-.035*low-.018*load-.019*Math.abs(bracePitch),
+     .074+.058*Math.tanh((centre.z-.072)*3.55)+.01*low+.034*transfer+.024*bracePitch
    )
    const balance=board.localToWorld(settled).sub(hip)
    const heading=.73+.34*grip+.39*shift-.69*swing-.63*spin+.066*rhythm+.30*catchUp+.058*pump-.14*low
@@ -424,13 +438,13 @@ export function rider(scene){
      // The leading knee tracks the toes. The trailing knee drops inwards
      // to load the back rail. Both directions follow the board's yaw.
      const pole=V(i?1:.92+.13*shift,i?.229+.08*pump:.119,
-       i?-.106-.219*low-.08*transfer:-.66-.14*shift-.13*drive).applyQuaternion(board.quaternion)
+       i?-.106-.219*low-.08*transfer-.092*bracePitch:-.66-.14*shift-.13*drive+.06*bracePitch).applyQuaternion(board.quaternion)
      const knee=hinge(socket,ankle,pole,.433,.43)
      leg.socket.copy(socket);leg.knee.copy(knee);leg.ankle.copy(ankle)
      leg.band(mix(ankle,knee,-.044),mix(ankle,knee,.14))
      const shoulder=shoulders[i]
      // The leading arm counterbalances the rails. The trailing arm sweeps forward to touch water.
-     const sweep=Math.sin(.74*s.d+.8)*.028
+     const sweep=Math.sin(.74*s.d+.8)*.018+.057*bracePitch
      const recover=Math.sin(s.d*.38+.41)*.079*(1-low)*(1-grip)
      const rest=shoulder.clone().add(i?
        V(.316+.079*lean+.064*drive,-.35-.097*lean+.041*rhythm+.216*spin+.173*catchUp-.046*pump,.24-.12*low+.16*shift+.079*transfer):

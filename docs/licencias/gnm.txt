@@ -1,0 +1,21 @@
+Google GNM Head OpenXR v4.0 — Google
+https://huggingface.co/google/gnm-v4/tree/main/v4_0
+https://github.com/google/GNM
+
+Modelo distribuido bajo la licencia Apache 2.0. El texto completo está en Apache-2.0.txt.
+
+Adaptaciones de esta colección
+Se combinaron los desplazamientos OpenXR en cinco gestos. Se proyectó la piel
+exterior a una grilla, se cuantizaron los desplazamientos y se ajustaron a las
+mallas de Pulso, Liza, Pique, Tercer Toque, Golf, Tenis, Tiro Libre y La Última
+Ronda. El archivo de trabajo de Blender conserva la malla base y sus expresiones
+originales con cinco combinaciones adicionales.
+
+Tiro Libre, Pique, Tenis y Tercer Toque también usan geometría nativa de GNM. Se recortó el
+cuello, se conservaron la piel, los ojos, la dentadura y la lengua y se
+cuantizaron diez modos de identidad y cinco combinaciones de expresiones.
+Se añadieron oclusión precalculada, pesos del esqueleto del juego, peinados,
+coordenadas de albedo y dos niveles de detalle para planos abiertos.
+La conversión desde los pesos oficiales está en tools/gnm-anatomia.py.
+El público de Polvareda utiliza seis mallas reducidas con color por vértice,
+derivadas del mismo modelo mediante tools/gnm-publico.mjs.

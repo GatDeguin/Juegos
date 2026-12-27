@@ -57,6 +57,11 @@ circle{fill:white;stroke:#ff552b;stroke-width:2}
 label{display:flex;align-items:center;gap:1em;margin:1.3em 0}
 input{accent-color:var(--red)}
 #hud{text-shadow:0 2px 9px #091526af}
+#hud.clean:not(.start) :is(#progress,#speed,#points,#cue,#timing),
+#hud.clean:not(.start,.tracking) #hint{display:none}
+@media (hover:hover) and (pointer:fine){
+ #hud.clean:not(.start) #actions:not(:hover,:focus-within){opacity:0}
+}
 #speed{position:absolute;bottom:5%;left:3.4%;font-size:clamp(52px,min(7.4vw,11.7vh),182px);line-height:.86}
 #speed:after{content:"";display:block;height:.07em;background:var(--red);width:1.26em;transform:skew(-19deg);margin-top:.072em}
 #speed em{font-size:.36em;margin-left:-.14em}
@@ -118,6 +123,9 @@ input{accent-color:var(--red)}
 #count:not(:empty):after{content:'';position:absolute;inset:-.13em -.27em;border:2px solid transparent;border-right-color:#fff;border-radius:50%;animation:rotate 1s linear infinite}
 @keyframes rotate{to{transform:rotate(1turn)}}
 #timing{left:3.6%;top:4%;font-size:.93em}
+#routeNow{margin-right:.95em}
+#sectionNow{font-size:.85em;margin-top:.24em}
+#hud.arrival :is(#routeNow,#sectionNow){display:none}
 #hud.start #hint{top:auto;bottom:6%;left:50%;transform:translateX(-50%);text-align:center;max-width:78%;font-size:clamp(16px,1.74vw,45px)}
 #hud.start #timing,#hud.start #speed,#hud.arrival :is(#speed,#points,#cue,#progress){display:none}
 #hud.arrival #timing{font:italic 800 clamp(24px,3.6vw,68px)/1.12 Cond;left:50%;transform:translateX(-50%);top:3%;border-bottom:.072em solid var(--red)}

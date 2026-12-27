@@ -9,7 +9,8 @@ const read=file=>fs.readFileSync(base+'src/'+file,'utf8')
 const parts=['a-base','r-render','retrato','r-material','r-trazado','atmosfera','agua','m-mundo','c-cuerpo','vestuario','c2-rival','g-gente','miembros','x-efectos','s-sonido','d-camara','pose','e-jugador','f-juego']
 
 export function buildLiza({esbuild,modules,pack,preview,offlineFile}){
-  const game=parts.map(name=>read(name+'.js')).join('\n')
+  const gnm=esbuild.buildSync({entryPoints:['src/gnm/gestos.js'],bundle:true,format:'iife',globalName:'GNM',minify:true,write:false}).outputFiles[0].text
+  const game=gnm+'\n'+parts.map(name=>read(name+'.js')).join('\n')
   const used=new Set(Array.from(game.matchAll(/THREE\.(\w+)/g),m=>m[1]))
   used.delete('mergeGeometries')
   const three=esbuild.buildSync({

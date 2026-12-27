@@ -30,7 +30,7 @@ vec3 reflectedStreet(vec3 c,vec3 p,vec3 n,float alpha){
   vec3 sky=mix(vec3(.47,.57,.69),vec3(.22,.39,.67),clamp(rayWS.y,0.,1.))
     +vec3(1.7,1.08,.52)*radiance;
   float fresnel=.056+.75*pow(1.-facing,4.);
-  float k=(.035+.965*film)*(.14+fresnel)*(1.-smoothstep(19.,43.,-p.z));
+  float k=(.016+.79*film*film)*(.14+fresnel)*(1.-smoothstep(19.,43.,-p.z));
   vec3 result=sky*.46;
   vec4 world=tracedLight(p,false);
   result=mix(result,world.rgb,world.a);

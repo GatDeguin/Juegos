@@ -205,7 +205,7 @@ export class Ring{
       const lateral=Math.sqrt(Math.max(0,dot(offset,offset)-depth*depth))
       if(depth<-.012||lateral>.205){hand.touch=null;continue}
       if(depth>0){
-        const give=foe.bag?Math.min(depth,.024*touch.power):0
+        const give=foe.bag?Math.min(depth,f.bag.give(touch)):0
         const correction=touch.normal.map(x=>x*(depth-give))
         pose.arms[i]={fist:arm.fist.map((v,j)=>v+correction[j]),elbow:arm.elbow.map((v,j)=>v+.32*correction[j])}
       }

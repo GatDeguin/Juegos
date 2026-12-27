@@ -40,22 +40,29 @@ try{
    }
    torrente.seek(0)
    window.dispatchEvent(new KeyboardEvent('keydown',{code:key}))
-   for(let i=0;i<130&&!torrente.state.spill;i++)tick()
+   for(let i=0;i<55&&!torrente.state.spill;i++)tick(100)
    window.dispatchEvent(new KeyboardEvent('keyup',{code:key}))
+   window.dispatchEvent(new KeyboardEvent('keydown',{code:'Space'}))
    return torrente.state.spillSide
   },{label,key})
   assert.equal(side,key==='ArrowLeft'?1:-1)
   for(const n of label==='suave'?[75,230]:[17,35,51,72,99,112,131,151,170,195,230]){
-   await p.evaluate(n=>{for(let j=0;j<155&&torrente.state.spill>0&&torrente.state.spill<n/100;j++)tick()},n)
+   await p.evaluate(n=>{for(let j=0;j<100&&torrente.state.spill>0&&torrente.state.spill<n/100;j++)tick(50)},n)
    await snap(label+n)
   }
   assert.equal(logs.at(-1).spill,0)
   assert.equal(logs.at(-1).hit,1)
+  await p.evaluate(()=>window.dispatchEvent(new KeyboardEvent('keyup',{code:'Space'})))
   assert.ok(logs.find(a=>a.name===label+(label==='suave'?75:72)).dip>.94)
   if(label==='izq'){
-   await p.evaluate(()=>torrente.seek(2126))
+   const start=await p.evaluate(()=>{
+    torrente.seek(2126)
+    for(let i=0;i<45&&!torrente.state.air;i++)tick(100)
+    if(!torrente.state.air)throw Error('No se produjo el salto')
+    return torrente.state.t-torrente.state.air.t
+   })
    for(const n of [107,130,142,150,158]){
-    await p.evaluate(n=>{while(torrente.state.t<2126/20+n/60)tick()},n)
+    await p.evaluate(t=>{while(torrente.state.t<t)tick()},start+n/60)
     await snap('salto'+n)
    }
   }

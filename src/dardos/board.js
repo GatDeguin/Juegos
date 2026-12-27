@@ -5,6 +5,17 @@ const DG={0:[[...arc(.3,.5,.27,.5,0,360,22)]],1:[[[.12,.78],[.34,1],[.34,0]]],2:
 const tube=(pts,r,closed=false,seg)=>new T.TubeGeometry(new T.CatmullRomCurve3(pts,closed,'catmullrom',.12),seg||pts.length*3,r,6,closed);
 export function makeBoard(W,scene){
  const g=new T.Group;g.position.set(0,BY,0);scene.add(g);const D=(o,x={})=>patch(new T.MeshStandardMaterial(o),{direct:true,...x});
+ // Aro de latón del gabinete y tornillos ranurados, por fuera del marcador.
+ const brass=D({color:0xd9a155,metalness:.82,roughness:.32})
+ const frame=new T.Mesh(new T.TorusGeometry(.227,.003,10,112),brass)
+ frame.position.z=-.008;g.add(frame)
+ const washers=[],slots=[]
+ for(let i=0;i<8;i++){
+   const a=(i+.5)*Math.PI/4,x=.216*Math.sin(a),y=.216*Math.cos(a)
+   washers.push(new T.CylinderGeometry(.0031,.0033,.0015,12).rotateX(Math.PI/2).translate(x,y,.001))
+   slots.push(new T.BoxGeometry(.004,.0007,.0005).rotateZ(a*3.7).translate(x,y,.0018))
+ }
+ g.add(new T.Mesh(mergeGeometries(washers),brass),new T.Mesh(mergeGeometries(slots),D({color:0x25170b})))
  const fg=new T.CircleGeometry(.2255,96),u=fg.attributes.uv,p=fg.attributes.position;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/.46+.5,p.getY(i)/.46+.5);
  const f=new T.Mesh(fg,patch(new T.MeshPhysicalMaterial({specularIntensity:.3,map:W.col('board_d'),normalMap:W.lin('board_n'),roughness:.95,envMapIntensity:.5,normalScale:new T.Vector2(.9,.9)}),{direct:true}));f.receiveShadow=true;g.add(f);
  const s=new T.Mesh(new T.CylinderGeometry(.2255,.2255,.038,96,1,true),D({color:0x0b0a09,roughness:.9}));s.rotation.x=Math.PI/2;s.position.z=-.019;s.castShadow=true;g.add(s);

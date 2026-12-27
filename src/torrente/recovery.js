@@ -139,7 +139,9 @@ export function recovery(scene,cloth){
    head.set(s*(1.445+.035*sin(10*t)),-.198-.13*sin(9*t),-.209)
    head.applyQuaternion(boat.quaternion).add(boat.position)
    cam.position.lerp(head,out)
-   cam.position.y=base.y+(head.y-base.y)*plunge-.83*haul*(1-plunge)+.068*pull
+   // Tension at the wrist lifts the eyes toward the tube before the body
+   // clears it. The pose clock is slowed by the impact in the simulation.
+   cam.position.y=base.y+(head.y-base.y)*plunge-.83*haul*(1-plunge)+(.068+.084*f.haul)*pull
    cam.rotation.x+=-.45*flip+.4*look-.73*pull
    cam.rotation.y+=s*(.74*look-.23*flip)
    cam.rotation.z+=s*(-.57*flip+.159*look-.14*pull)

@@ -1,7 +1,43 @@
 import assert from 'node:assert/strict'
-import {advance,drops,fresh,step} from '../src/torrente/course.mjs'
+import {advance,drops,fresh,step,catchAt,exitAt,strokeDuration,speedOf} from '../src/torrente/course.mjs'
 import {buoyancy,surfaceLevel} from '../src/torrente/waves.mjs'
 import {lastRun} from '../src/torrente/review.js'
+
+const drift=fresh(),rower=fresh()
+assert.equal(speedOf(rower),0)
+for(let i=0;i<4/step;i++){
+ const last=rower.speed
+ advance(drift,{},step)
+ advance(rower,{paddle:true},step)
+ assert.ok(rower.speed-last<=step*2.47)
+ if(rower.t<catchAt)assert.equal(rower.speed,drift.speed)
+}
+assert.ok(speedOf(rower)>speedOf(drift)&&speedOf(rower)*3.6<25)
+console.log('A los 4 s, km/h a la deriva y remando',...[drift,rower].map(f=>(speedOf(f)*3.6).toFixed(1)))
+for(const side of [-1,1]){
+ const p=fresh(),events=[]
+ for(let i=0;i<1/step;i++){
+  advance(p,{side,paddle:i===0},step,e=>events.push(e))
+  const age=strokeDuration-p.stroke
+  assert.equal(p.boost>0,age>catchAt&&age<exitAt)
+ }
+ assert.deepEqual(events,['stroke'])
+ assert.ok(side*p.u<0)
+}
+function recover(turn,paddle){
+ const f=fresh(),events=[]
+ for(let i=0;i<15/step;i++){
+  advance(f,{turn:f.hit?0:turn,paddle:!!f.hit&&paddle},step,e=>events.push(e))
+  if(f.hit&&!f.spill)break
+ }
+ assert.equal(f.spill,0)
+ assert.deepEqual(events,['bank','splash','surface'])
+ return f.t-f.spillAt
+}
+const quick=[-1,1].map(d=>recover(d,true)),help=[-1,1].map(d=>recover(d,false))
+assert.ok(quick[0]>3&&quick[1]>quick[0]&&help[1]>help[0])
+assert.ok(help.every((time,i)=>time>quick[i]+1))
+console.log('Recuperación en segundos con esfuerzo y con ayuda',...[...quick,...help].map(t=>t.toFixed(2)))
 
 function rms(start){
  let power=0
@@ -20,7 +56,7 @@ assert.deepEqual(hull(f),start)
 // including the first water contact, at every display refresh rate.
 function run(hz){
  const f=fresh(2100),history=[]
- for(let i=0;i<hz*5;i++){
+ for(let i=0;i<hz*10;i++){
   for(let j=0;j<120/hz;j++)advance(f,{paddle:true},step)
   if((i+1)%(hz/30)===0)history.push([...hull(f),f.y,f.wet,f.film,f.sprayAt,f.pressure,f.airGap])
  }
@@ -32,7 +68,7 @@ for(const hz of [30,60])assert.deepEqual(run(hz),reference)
 function jump(lip,height,input){
  const f=fresh(lip-24),tape=lastRun()
  let airTime=0,highest=0,landed=0,rebound=0,peak=0,distance=0,jumps=0,lands=0
- for(let i=0;i<1200;i++){
+ for(let i=0;i<1800;i++){
   const speed=f.speed
   advance(f,input,step,event=>{
    if(event==='jump')jumps++
@@ -65,8 +101,9 @@ function jump(lip,height,input){
  assert.ok(highest>height*.76&&highest<height+2)
  assert.ok(rebound>.3&&rebound<=2.52)
  assert.ok(f.film<peak*.5)
- assert.ok(tape.at(landed-.2).air)
- const impact=tape.at(landed+.01)
+ const landingInTape=landed-(f.t-tape.duration)
+ assert.ok(tape.at(landingInTape-.2).air)
+ const impact=tape.at(landingInTape+.01)
  assert.ok(!impact.air&&impact.up<0&&impact.sprayAt===landed)
  assert.deepEqual(hull(tape.at(tape.duration)),hull(f))
  return {airTime,distance,peak}
@@ -86,7 +123,7 @@ console.log('Flotación, gravedad, contacto, rebote, humedad y repetición verif
 for(let i=0;i<8;i++){
  const f=fresh()
  let jumps=0,lands=0
- for(let n=1;n<=45000&&!f.done;n++){
+ for(let n=1;n<=120000&&!f.done;n++){
   const turn=i<2?0:i<5?i-3:Math.sin(.023*n*i)
   advance(f,{brake:i===1||i>4&&n%420<87,turn,paddle:i!==1},step,event=>{
    if(event==='jump')jumps++

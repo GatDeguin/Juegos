@@ -7,11 +7,12 @@ import { suit } from './suit.js'
 import { clamp,grade } from './route.js'
 import { riderLight } from './sunlight.js'
 import { sunDir } from './atmosphere.js'
-import { boardPose,LENGTH } from './longboard.js'
+import { boardPose,LENGTH,FLOOR } from './longboard.js'
+import {stance,coneRecoil} from './stance.js'
 import { deck } from './deck.js'
 import { sole,upper as shoeMaterial } from './sole.js'
 import { trucks,contact } from './trucks.js'
-import { looseBoard,visor } from './spill.js'
+import { looseBoard } from './spill.js'
 
 const v=(x,y,z)=>new T.Vector3(x,y,z)
 const navy=0x293846, rubber=0x18202b, cream=0xffe7b4, red=0xec4721
@@ -92,7 +93,7 @@ function arm(scene,side,leather,hand){
     mesh.position.copy(from)
     mesh.quaternion.setFromUnitVectors(up,to.clone().sub(from).normalize())
   }
-  return (r,wide,visible,fall)=>{
+  return (r,wide,visible,fall,foot)=>{
     hand.visible=upper.visible=forearm.visible=visible
     if(!visible)return
     hand.flex(r)
@@ -102,7 +103,15 @@ function arm(scene,side,leather,hand){
     hand.position.set(side*(wide*(.397-.067*carve-.04*r.brake-.024*balance)+(wide<1?.047:0)),
       .322+.103*carve-.108*r.tuck+.046*r.brake+pulse-.033*balance,-.623-.031*carve)
     hand.rotation.set(-.14-.16*carve-2*pulse,side*(.64-.29*carve),side*(.39+.14*carve-.12*balance))
-    const shoulder=v(side*.22+r.steer*.041,.53-.083*r.tuck,-.054)
+    const recoil=coneRecoil(r)
+    hand.position.x+=.073*recoil
+    hand.position.y+=.115*Math.abs(recoil)-.052*side*recoil
+    hand.rotation.z-=.38*recoil
+    const shoulder=v(side*.22+r.steer*.041+.038*recoil,.53-.083*r.tuck,-.054)
+    hand.position.y+=side*.06*foot.push-.066*foot.exposure
+    hand.position.z+=side*.104*foot.push
+    hand.position.x+=side*.043*r.brake
+    if(fall&&fall.stand)hand.position.y-=.73*fall.mount
     if(fall?.t<.1)hand.position.y-=.235*(fall.t/.1)**1.5
     const wrist=hand.localToWorld(v(0,0,.089))
     const axis=wrist.clone().sub(shoulder)
@@ -116,6 +125,32 @@ function arm(scene,side,leather,hand){
     const along=(a*a-b*b+dist*dist)/(2*dist)
     const elbow=shoulder.clone().addScaledVector(axis,along).addScaledVector(pole,Math.sqrt(Math.max(0,a*a-along*along)))
     bone(forearm,wrist,elbow);bone(upper,elbow,shoulder)
+  }
+}
+// La segunda zapatilla usa la misma horma que la del pie guía. Su referencia
+// es el plano de rodadura del eje, independiente del giro del tablón.
+function rearFoot(frame,boot,ankle,trouser){
+  const leg=new T.Group(),shoe=boot.clone(),cloth=trouser.clone()
+  shoe.applyMatrix4(ankle.matrix.clone().invert())
+  cloth.position.set(0,0,0);cloth.quaternion.identity();cloth.scale.setScalar(1)
+  leg.add(shoe,cloth)
+  leg.scale.copy(ankle.scale)
+  const shade=new T.Mesh(new T.PlaneGeometry(.22,.41).rotateX(-Math.PI/2),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{strength:{value:0}},
+    vertexShader:`varying vec2 p;void main(){p=2.*uv-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec2 p;uniform float strength;
+      void main(){gl_FragColor=vec4(.034,.022,.018,strength*(1.-smoothstep(.32,1.,dot(p,p))));}`
+  }))
+  frame.add(leg,shade)
+  return (p,r)=>{
+    leg.visible=shade.visible=p.exposure>.01
+    if(!leg.visible)return
+    leg.position.set(p.across,FLOOR+.003+p.gap,-p.ahead)
+    leg.rotation.set(p.gap*1.7,-.076-.32*(1-p.exposure),0)
+    cloth.morphTargetInfluences[0]=.18+.68*r.brake+.12*p.push
+    shade.position.set(p.across,FLOOR,-p.ahead)
+    shade.rotation.y=leg.rotation.y
+    shade.material.uniforms.strength=.78*Math.exp(-p.gap*29)
   }
 }
 export function rider(environment,worldSun,world,road){
@@ -145,10 +180,11 @@ export function rider(environment,worldSun,world,road){
   fuse(boot,shoeMaterial())
   deck(board,ankle)
   const steerTrucks=trucks(frame,board)
-  const flying=looseBoard(world,frame),blink=visor(scene)
+  const flying=looseBoard(world,frame)
   const cast=contact(frame)
   board.add(boot)
   const flex=suit(board,ankle)
+  const plant=rearFoot(frame,boot,ankle,flex.mesh)
   scene.add(pivot)
   const localSun=new T.Vector3()
   const glove=gloves(leather)
@@ -157,9 +193,11 @@ export function rider(environment,worldSun,world,road){
   const receive=riderLight(scene,worldSun,scale)
   return {flying,crash,draw(renderer,r,aspect,motion,jolt,point,fall){
     const wide=clamp(aspect,.78,2.2)
+    const step=stance(r)
+    plant(step,r)
     camera.aspect=wide
-    camera.position.set(r.steer*.025,.8-.057*r.tuck+jolt*.32,0)
-    camera.rotation.x=-.24+.02*r.tuck
+    camera.position.set(r.steer*.025,.8-.057*r.tuck+jolt*.32-.108*step.exposure,0)
+    camera.rotation.x=-.24+.02*r.tuck-.184*step.exposure
     camera.updateProjectionMatrix()
     const pose=boardPose(r,motion)
     const {h,bank}=point
@@ -168,9 +206,9 @@ export function rider(environment,worldSun,world,road){
     const sx=sunDir.x*c+sunDir.z*s,sz=sunDir.z*c-sunDir.x*s
     sun.position.set(sx,sunDir.y-bank*sx-grade(r.s)*sz,sz).normalize()
     pivot.position.set(-.025*pose.lean,.086,-scale*LENGTH/2)
-    pivot.visible=!fall?.loose&&!(r.exterior&&fall?.t<.11)
+    pivot.visible=!fall?.loose&&!(r.exterior&&fall)
     if(fall&&fall.t<.11)pivot.position.y-=.31*(fall.t/.11)**2
-    blink(fall)
+    else if(fall)pivot.position.y-=.38*fall.mount
     pivot.rotation.y=-pose.yaw
     board.rotation.z=-pose.lean
     // La tabla pivota alrededor del buje, a 31 mm bajo la lija.
@@ -182,7 +220,7 @@ export function rider(environment,worldSun,world,road){
     sun.intensity=3.1-2.75*shade
     scene.environmentIntensity=.65-.13*shade
     flex(r,motion)
-    for(const solve of hands)solve(r,wide,!fall||fall.t>=1.62||(!r.exterior&&fall.t<.1),fall)
+    for(const solve of hands)solve(r,wide,!fall||(!r.exterior&&(!fall.loose||fall.t<.1)),fall,step)
     renderer.render(scene,camera)
   }}
 }

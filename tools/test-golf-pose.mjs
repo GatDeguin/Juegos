@@ -183,12 +183,13 @@ export async function checkClubs(page){
 
 // Mediciones sobre los huesos y la geometría que usa la partida real.
 export async function checkGolfer(page){
-  const metrics=await page.evaluate(()=>{
+  const {J}=await import('../src/golf/malla.mjs')
+  const metrics=await page.evaluate(J=>{
     const g=GOLF.director.golfer
     const vec=(...args)=>new GOLF.THREE.Vector3(...args)
     const up=vec(0,1,0),wrist=vec(.02,0,.085)
     const original=g.kind,angle=GOLF.G.aim,ball=GOLF.G.ball
-    let error=0,foot=0,rotation=0,drift=0,frames=0
+    let error=0,foot=0,rotation=0,drift=0,frames=0,clearance=1,minArm=10,postures=0
     for(const kind of Object.keys(g.clubs)){
       g.kind=kind
       g.setup(ball,angle)
@@ -200,6 +201,24 @@ export async function checkGolfer(page){
         const x=Math.sin(theta)
         const opts={body:{tilt:.08*x,bend:.035*x,turn:.18*x,sway:.06*x}}
         g.pose(theta,1/60,opts)
+        // Medir los huesos de la malla visible en el espacio del tórax.
+        // La captura puede conservar el grip y aun así atravesar la ropa.
+        if(i%4===0&&kind!=='putter'){
+          GOLF.plus.follow(1/60)
+          const bones=GOLF.plus.avatars[GOLF.plus.match.current].bones
+          const undo=bones[5].matrixWorld.clone().invert()
+          for(let j=0;j<2;j++){
+            const point=(k,b)=>vec().copy(J[k][j]).applyMatrix4(bones[b+4*j].matrixWorld).applyMatrix4(undo)
+            const wrist=point('wri',11),elbow=point('elb',10)
+            clearance=Math.min(clearance,wrist.z-J.sho[0].z)
+            for(let t=0;t<=1;t+=.125){
+              const v=elbow.clone().lerp(wrist,t)
+              const radius=Math.hypot(v.x/.208,(v.z-J.sho[0].z)/.155)
+              minArm=Math.min(minArm,radius)
+            }
+            postures++
+          }
+        }
         const first=g.handL.position.clone()
         g.pose(theta,1/60,opts)
         drift=Math.max(drift,axis.distanceTo(g.T),first.distanceTo(g.handL.position))
@@ -217,9 +236,11 @@ export async function checkGolfer(page){
     }
     g.kind=original
     g.setup(ball,angle)
-    return {error,foot,rotation,drift,frames}
-  })
+    GOLF.plus.follow(1/60)
+    return {error,foot,rotation,drift,frames,clearance,minArm,postures}
+  },J)
   console.log('gf articulaciones',metrics)
+  assert.ok(metrics.postures>=320&&metrics.clearance>.148&&metrics.minArm>1,'El antebrazo atraviesa el torso')
   assert.ok(metrics.error<.001&&metrics.foot<.001&&metrics.drift<1e-6&&metrics.rotation<.16)
 }
 

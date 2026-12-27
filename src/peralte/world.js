@@ -71,12 +71,14 @@ class Batch {
 function tree(b,s,x,h,rng,plants,detailGroup){
   b.rays.tree(s,x,h)
   const leaves=randomSource(99291+s*83+Math.round(x*207))
+  const rotation=leaves()*Math.PI*2,width=.74+leaves()*.49,tilt=(leaves()-.5)*.11
+  const tint=[0x95ad79,0x91be97,0x7f9f83,0xb4bf80][Math.floor(leaves()*4)]
   const tuft=(o,w,h)=>{
     for(let j=0;j<5;j++){
-      const a=j*2.4,dx=Math.cos(a)*w,dz=Math.sin(a)*w
+      const a=rotation+j*2.4+leaves()*.23,dx=Math.cos(a)*w,dz=Math.sin(a)*w
       const u0=(Math.floor(leaves()*3)+.01)/3
       const center=plus(o,dx*.54,-h*.58,dz*.54)
-      plants.push(plus(center,dz,0,-dx),plus(center,-dz,0,dx),h*1.67,0x91be97,[u0,.506,.98/3,.488])
+      plants.push(plus(center,dz,0,-dx),plus(center,-dz,0,dx),h*(1.47+.36*leaves()),tint,[u0,.506,.98/3,.488])
     }
   }
   const p=pt(s,x,-.45), crown=plus(p,-h*.08,h*.73,h*.05)
@@ -84,8 +86,8 @@ function tree(b,s,x,h,rng,plants,detailGroup){
   if(!detailGroup)b.rod(p,crown,.038*h,.012*h,bark,6)
   if(s>600&&s<1200&&rng()<.72){
     for(let j=0;j<5;j++){
-      const q=(1-j*.16)*h*.19
-      const limb=plus(p,0,(.44+j*.13)*h,0)
+      const q=(1-j*.16)*h*.19*width*(.91+leaves()*.18)
+      const limb=plus(p,tilt*h*j*.21,(.44+j*.13+leaves()*.026)*h,.026*h*Math.sin(rotation+j*.72))
       tuft(limb,q*1.16,h*.234)
       tuft(plus(limb,q*.07,h*.053,-q*.09),q*.95,h*.24)
       b.lump(limb,q*.65,h*.19,q*.65,j<3?0x164545:0x37644b,rng)
@@ -93,7 +95,7 @@ function tree(b,s,x,h,rng,plants,detailGroup){
   }else{
     const limbs=detailGroup?[]:null
     for(let i=0;i<9;i++){
-      const a=i*2.39,k=h*(.05+.27*rng())
+      const a=rotation+i*2.39,k=width*h*(.05+.27*rng())
       const arm=plus(crown,k*Math.cos(a),h*(.2-k/h*.62+rng()*.08),k*Math.sin(a))
       const branch=plus(crown,0,-h*(.08+rng()*.18),0)
       if(limbs)limbs.push({start:branch,end:arm})

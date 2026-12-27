@@ -6,6 +6,9 @@ export const blend=(s,a,b)=>ease((s-a)/(b-a))
 export const approach=(a,b,r,dt)=>lerp(a,b,1-Math.exp(-r*dt))
 export const dt=1/120, seed=62873
 export const eye=1680,mirror=1915,lip=2050
+// Only the central stretch of the glacier has a constant floor clearance.
+export const mirrorStart=1875,mirrorEnd=2000
+export const icyBed=s=>s>=850&&s<lip
 export const names=['La Aguja','Ojo de Hielo','Las Lengas']
 export const sector=s=>s<1130?0:s<lip?1:2
 export const routes={
@@ -31,7 +34,7 @@ const stations=[
  [510,-15,17,22],[635,-27,8,7],[715,-18,19,16],[845,-11,30,24],[965,-38,35,50],
  [1130,-28,45,19],[1210,-23,14,24],[1320,-14,12,18],[1420,-8,23,16],[1500,-18,10,21],
  [1555,-23,12,36],[1620,-52,26,78],[1680,-62,26,72],[1755,-35,26,29],
- [1810,-19,15,8],[1875,-19,24,1.58],[2000,-24,26,1.58],[2050,-44,58,2.5],
+ [1810,-19,15,8],[mirrorStart,-19,24,1.58],[mirrorEnd,-24,26,1.58],[lip,-44,58,2.5],
  [2110,-58,95,184],[2180,-26,77,203],[2290,-142,58,210],[2490,-42,65,135],[2680,-23,26,57],
  [2850,-12,57,19],[3020,-38,28,12],[3150,-48,18,17],[3270,-20,49,13],
  [3450,-15,35,10],[3590,-37,35,12],[3670,-42,42,66],[3830,-98,115,170],[4250,-240,260,320]]
@@ -161,17 +164,44 @@ export function start(id='valley'){
  return f
 }
 export function retry(f){
+ if(!f.reset)delete f.hit
  Object.assign(f,launch(f.checkpoint))
  f.reset=0;f.pass++;f.penalty+=2;f.candidates.length=0
  if(f.s<eye)f.arc=''
+}
+// The 75 simulation ticks cover the recoil and the return to the checkpoint.
+// Rendering and replay use the same impact time. Never steer a stopped pilot.
+export const impactTicks=75
+export function impactPose(f){
+ if(!f.hit)return null
+ const age=f.t-f.hit.t
+ const release=impactTicks*dt
+ const veil=blend(age,.25,release-.08)*(1-blend(age,release,release+.34))
+ if(!f.reset)return {veil,recoil:0,body:f}
+ const {side,speed}=f.hit
+ const recoil=blend(age,0,.16)*(.61+.39*Math.exp(-Math.max(0,age-.16)*8))
+ const power=(.44+.56*clamp(speed/62))*recoil
+ const body={...f,tuck:lerp(f.tuck,1,recoil),
+  roll:f.roll+side*.69*power,pitch:f.pitch-.41*power,
+  yaw:f.yaw-side*.47*power,x:f.x-side*.35*power,y:f.y-.72*age*age}
+ if(f.hit.ice){
+  // Recoil is a visual pose only. Keep helmet and suit above the ice
+  // without changing the stopped flight, its clock or the checkpoint.
+  let lift=0
+  for(const [x,y,s,r] of envelope(body))lift=Math.max(lift,floor(s,x)+r*hypot(1,grade(s))-y)
+  body.y+=lift
+ }
+ return {veil,recoil,body}
 }
 export function step(f,{turn=0,dive=0}){
  if(f.done)return
  f.t=++f.ticks*dt
  if(f.reset>0){
-  if(--f.reset===0)retry(f)
+  if(f.reset===1)retry(f)
+  else f.reset--
   return
  }
+ if(f.hit&&f.t-f.hit.t>impactTicks*dt+.78)delete f.hit
  const last=envelope(f),oldS=f.s
  const v=f.speed,pressure=clamp((v/55)**2,.12,1.55)
  f.roll=approach(f.roll,.88*clamp(turn,-1,1),5.1+1.9*pressure,dt)
@@ -185,8 +215,13 @@ export function step(f,{turn=0,dive=0}){
  f.h+=f.fall*dt
  const drag=(.00087+.00042*bank-.00015*f.tuck+.00051*flare)*v*v
  const slope=grade(f.s+.5*v*dt)
- const sink=atan(slope+f.fall/Math.max(10,v))
- f.speed=clamp(v+(-9.81*sin(sink)-drag+1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))*dt,5,79)
+ // The running launch supplies the initial 5 m/s. During the drop only
+ // gravity along the actual descent can accelerate the suit. Blend in the
+ // arcade trim and dive assistance once the wing carries the pilot.
+ const down=-(slope*sqrt(Math.max(0,(v*v-f.vx*f.vx)*(1+slope*slope)-f.fall*f.fall))+f.fall)/(1+slope*slope)
+ const gravity=9.81*clamp(down/v,-1,1)
+ const trim=blend(v,36,54)*(1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))
+ f.speed=clamp(v+(gravity-drag+trim)*dt,5,79)
  const authority=blend(v,5,30)*(1-.21*f.tuck)
  f.vx=approach(f.vx,sin(f.roll)*(12+v*.106)*authority,2.9+.65*pressure,dt)
  // Solve |velocity|² = vx² + ds² + (grade*ds + fall)² in the valley frame.
@@ -199,10 +234,22 @@ export function step(f,{turn=0,dive=0}){
  const pitch=Math.atan2((nextY-f.y)/dt,hypot(forward,f.vx))
  f.pitch=approach(f.pitch,pitch,6,dt)
  f.y=nextY
- f.gap=sweep(last,envelope(f))
+ const next=envelope(f)
+ f.gap=sweep(last,next)
  f.fastest=Math.max(f.fastest,f.speed)
  if(f.gap<=0){
-  f.crashes++;f.reset=75;f.gap=0
+  const side=gap(f.x+.1,f.y,f.s)<gap(f.x-.1,f.y,f.s)?1:-1
+  f.hit={t:f.t,side,speed:f.speed}
+  // A wall or arch can stop us over ice without touching the bed. Retain
+  // an actual point of contact for the spray, including on replay.
+  for(const [x,y,s,r] of next)if(icyBed(s)){
+   const surface=floor(s,x)
+   if(y-surface<=r*hypot(1,grade(s))){
+    f.hit.ice={x,y:surface,s}
+    break
+   }
+  }
+  f.crashes++;f.reset=impactTicks;f.gap=0;f.speed=0;f.vx=0;f.fall=0
   return
  }
  // Keep only passes that survived the next 0.5 s. A crash must not win proximity.
@@ -229,7 +276,7 @@ export function deployment(f,t){
   pitch,yaw:f.yaw*brake,tuck:lerp(f.tuck,1,blend(t,0,.96))}
 }
 export const frame=f=>({s:f.s,x:f.x,y:f.y,speed:f.speed,roll:f.roll,tuck:f.tuck,pitch:f.pitch,yaw:f.yaw,
- t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset})
+ t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset,...f.hit&&{hit:f.hit}})
 // Interpolate slow motion between simulation ticks. Keep cuts at checkpoint resets.
 const continuous=['s','x','y','speed','roll','tuck','pitch','yaw','t','gap']
 export function replaySample(frames,tick){
