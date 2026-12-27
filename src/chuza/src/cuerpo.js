@@ -31,19 +31,37 @@ export class Persona{
   muestra(c,t,out){const C=this.clips[c],f=Math.max(0,Math.min(C.n-1.001,t*24)),i=f|0,u=f-i,nb=this.H.r.length;for(let b=0;b<nb;b++){const o=(i*nb+b)*4,p=o+nb*4;const r=out.r[b];r.set(C.q[o],C.q[o+1],C.q[o+2],C.q[o+3]);this.qa.set(C.q[p],C.q[p+1],C.q[p+2],C.q[p+3]);r.x+=(this.qa.x-r.x)*u;r.y+=(this.qa.y-r.y)*u;r.z+=(this.qa.z-r.z)*u;r.w+=(this.qa.w-r.w)*u;r.normalize()}out.raiz.set(0,1,2).fromArray(C.r,i*3);v3.fromArray(C.r,(i+1)*3);out.raiz.lerp(v3,u)}
   poner(clip,t,mezcla){const H=this.H,C=this.clips[clip],D=C.n/24,reloj=t;if(clip==='espera'||clip==='cruzado')t%=(D-.05);this.muestra(clip,t,H);
     if(mezcla&&mezcla.w>0){const A={r:H.r.map(q=>q.clone()),raiz:H.raiz.clone()};this.muestra(mezcla.clip,mezcla.t,H);for(let i=0;i<H.r.length;i++)H.r[i].slerp(A.r[i],1-mezcla.w);const z=H.raiz.clone();H.raiz.lerp(A.raiz,1-mezcla.w)}
-    if(this.id==='zurda')this.gesto(clip,reloj,mezcla?.preparar)
+    if(this.id==='zurda')this.gesto(clip,reloj,mezcla?.preparar,mezcla?.variante||0,mezcla?.seguir)
     H.resolver();H.aplicar(this.malla)}
-  gesto(clip,t,fase){
+  gesto(clip,t,fase,variante,seguir){
     // El pulso sigue al torso y a la mano que sostiene la bola. La espera
     // termina en la pose exacta del primer fotograma del lanzamiento.
     const H=this.H,u=this.mat.uniforms.uRostro.value
     const espera=clip==='espera',previa=fase!==undefined
     const k=previa?1-T.MathUtils.smoothstep(fase,.52,1):espera?1:0
     const s=previa?fase:((t%4.62)+4.62)%4.62
-    const respiracion=Math.sin(s*(previa?4.85:2.72))
-    const mirada=Math.sin(2.72*s+.2)
+    const respiracion=Math.sin(s*(previa?4.85:2.72)+variante)
+    const mirada=Math.sin(2.72*s+.2+.73*variante)
     const parpadeo=1-T.MathUtils.smoothstep(Math.abs(s-(previa?.26:1.54)),.008,.085)
     u.set((espera?.0028:.0013)*k*mirada,-.001*k,k*parpadeo,espera?.52+.32*mirada:0)
+    if(seguir!==undefined&&clip==='tiro'&&t>2){
+      // The arm settles once the ball is clear. Use the same timestamp and
+      // ball position in the replay, including when the user rewinds.
+      const ease=T.MathUtils.smoothstep(t,2.48,3.72)
+      const side=T.MathUtils.clamp(seguir,-.6,.6)
+      const breath=Math.sin(3.61*(t-2))
+      const turn=(name,x,y,z)=>{
+        const rot=this.qa.setFromEuler(new T.Euler(x*ease,y*ease,z*ease))
+        H.r[H.ix[name]].multiply(rot)
+      }
+      turn('Head',.026*breath,.21*side,.046*side)
+      turn('Spine',.06+.013*breath,-.035*side,.036*side)
+      turn('Spine2',.032,.044*side,.014*breath)
+      turn('LeftShoulder',-.074,.02*side,.068)
+      turn('RightShoulder',.045,.054*side,-.078)
+      turn('LeftForeArm',-.095,.023*breath,.021)
+      u.set(.004*ease*side,-.001*ease,ease*(1-T.MathUtils.smoothstep(Math.abs(t-3.86),.013,.092)),0)
+    }
     if(!k)return
     const girar=(nombre,x,y,z)=>{
       const r=this.qa.setFromEuler(new T.Euler(x*k,y*k,z*k))

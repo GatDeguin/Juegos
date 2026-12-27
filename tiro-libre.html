@@ -4607,14 +4607,20 @@ function extrasUpdate(dt){const live=state==='flight'||state==='result'||state==
 const rec=[];const rep={on:false,t:0,t0:0,t1:0,i:0,rate:.55,kind:''};
 // Guardar únicamente partículas visibles. El reloj de la repetición conserva el pique,
 // las marcas y la reacción de la tribuna aunque cambien la cámara y la velocidad.
+const sprayScratch=new Float32Array(14*PN),emptySpray=new Float32Array(0);
 function recordFx(frame){
  frame.flex=new Float32Array(RIGS.length*6);
  RIGS.forEach((rig,i)=>rig.inertia.forEach(({offset},j)=>offset.toArray(frame.flex,i*6+3*j)));
- const data=[];
+ // Un solo espacio de trabajo. Cada cuadro retiene únicamente su tramo activo.
+ const a=sprayScratch;let k=0;
  for(let i=0;i<PN;i++)if(pA[i]>0){
-  const j=3*i;data.push(i,pPos[j],pPos[j+1],pPos[j+2],pCol[j],pCol[j+1],pCol[j+2],pA[i],pS[i],kindAttr[i],ageAttr[i],sprayVelocity[j],sprayVelocity[j+1],sprayVelocity[j+2])
+  const j=3*i;
+  a[k++]=i;a[k++]=pPos[j];a[k++]=pPos[j+1];a[k++]=pPos[j+2];
+  a[k++]=pCol[j];a[k++]=pCol[j+1];a[k++]=pCol[j+2];
+  a[k++]=pA[i];a[k++]=pS[i];a[k++]=kindAttr[i];a[k++]=ageAttr[i];
+  a[k++]=sprayVelocity[j];a[k++]=sprayVelocity[j+1];a[k++]=sprayVelocity[j+2]
  }
- frame.spray=new Float32Array(data);
+ frame.spray=k?a.slice(0,k):emptySpray;
  frame.soil=ballSoil.value.clone();frame.mark=surface.scuff.value.clone();
  frame.tracks=bladeU.steps.value.map(v=>v.clone());
  frame.cheer=[crowdU.uT.value,crowdU.uE.value,flashU.uE.value,flash.intensity,flash.position.clone(),crossbarShake,real,renderer.toneMappingExposure,lens?.uniforms.uFlash.value??0,wetShine.value];
@@ -4625,9 +4631,10 @@ function replayFx(frame){
  const data=frame.spray;pA.fill(0);if(!data)return;
  for(let k=0;k<data.length;k+=14){
   const i=data[k],j=3*i;
-  pPos.set(data.subarray(k+1,k+4),j);pCol.set(data.subarray(k+4,k+7),j);
+  for(let n=0;n<3;n++){
+   pPos[j+n]=data[k+1+n];pCol[j+n]=data[k+4+n];sprayVelocity[j+n]=data[k+11+n]
+  }
   pA[i]=data[k+7];pS[i]=data[k+8];kindAttr[i]=data[k+9];ageAttr[i]=data[k+10]
-  sprayVelocity.set(data.subarray(k+11,k+14),j)
  }
  ballSoil.value.copy(frame.soil);surface.scuff.value.copy(frame.mark);
  bladeU.steps.value.forEach((p,i)=>p.copy(frame.tracks[i]))
@@ -5488,6 +5495,8 @@ function setView(v){S.view=v;$('#vSel').value=v;document.body.classList.toggle('
 let mouseT=0;addEventListener('pointermove',()=>{document.body.classList.add('mouse');clearTimeout(mouseT);mouseT=setTimeout(()=>document.body.classList.remove('mouse'),2500)});
 // ---------- HUD
 const H={pw:$('#pwBar'),pwv:$('#pwVal'),th:$('#pwTh'),dot:$('#padDot'),cvv:$('#cvVal'),tpv:$('#tpVal'),ht:$('#htBar'),htv:$('#htVal'),hint:$('#hint'),pts:$('#pts')};let lastHint='',pwShow=0;
+// Conservar los nodos del marcador entre cambios visibles de valor.
+function hudText(node,value){if(node.textContent!==value)node.textContent=value}
 function hud(now,rdt){let pw,cv=kbCurve,tp=kbTop;
  if(mode==='cam'){pw=state==='aim'?footSpeed/(thr()*3):(lastKick?lastKick.power:0);H.th.style.left=(100/3)+'%';if(lastKick&&state!=='aim'){cv=lastKick.curve;tp=lastKick.top}else{cv=0;tp=0}}
  else{pw=charging?kbPower:(lastKick?lastKick.power:state==='runup'?av.power:0);if(lastKick&&state!=='aim'){cv=lastKick.curve;tp=lastKick.top}}
@@ -5509,13 +5518,13 @@ function hud(now,rdt){let pw,cv=kbCurve,tp=kbTop;
   $('#bendInfo').textContent=perfect?'¡Soltá ahora!':kbPower>.9?'Exceso de potencia':!bendDrag.started?'Soltá en verde':active==='rasante'?'A ras del piso':tp>.16?'Con caída':tp<-.12?'Flotada':'Sin caída'
  }
  const review=state==='result'&&stateT>.08?'Ver jugada':state==='replay'||state==='celebrate'?'Continuar':'';
- reviewButton.hidden=!review||paused;
+ if(reviewButton.hidden!==(!review||paused))reviewButton.hidden=!review||paused;
  if(review&&reviewButton.textContent!==review)reviewButton.textContent=review;
- pwShow=charging?clamp(pw,0,1):lerp(pwShow,clamp(pw,0,1),1-Math.exp(-rdt*18));H.pw.style.width=pwShow*100+'%';H.pw.classList.toggle('hot',mode==='kb'&&pwShow>.9);H.pwv.textContent=Math.round(pwShow*100)+'%';
+ pwShow=charging?clamp(pw,0,1):lerp(pwShow,clamp(pw,0,1),1-Math.exp(-rdt*18));H.pw.style.width=pwShow*100+'%';H.pw.classList.toggle('hot',mode==='kb'&&pwShow>.9);hudText(H.pwv,Math.round(pwShow*100)+'%');
  const dotScale=40/Math.max(1,Math.hypot(cv,tp));
- H.dot.style.left=(50-cv*dotScale)+'%';H.dot.style.top=(50-tp*dotScale)+'%';H.cvv.textContent=Math.abs(cv)<.1?'recta':cv>0?'a la izquierda':'a la derecha';H.tpv.textContent=tp>.15?'con caída':tp<-.15?'flotada':'sin comba';
- H.ht.style.width=clamp((active==='rasante'?.15:aimY)/2.6,0,1)*100+'%';H.htv.textContent=active==='rasante'||aimY<.7?'rasante':aimY<1.6?'media':'alta';
- shownPts=lerp(shownPts,points,1-Math.exp(-rdt*6));H.pts.textContent=Math.round(shownPts);
+ H.dot.style.left=(50-cv*dotScale)+'%';H.dot.style.top=(50-tp*dotScale)+'%';hudText(H.cvv,Math.abs(cv)<.1?'recta':cv>0?'a la izquierda':'a la derecha');hudText(H.tpv,tp>.15?'con caída':tp<-.15?'flotada':'sin comba');
+ H.ht.style.width=clamp((active==='rasante'?.15:aimY)/2.6,0,1)*100+'%';hudText(H.htv,active==='rasante'||aimY<.7?'rasante':aimY<1.6?'media':'alta');
+ shownPts=lerp(shownPts,points,1-Math.exp(-rdt*6));hudText(H.pts,String(Math.round(shownPts)));
  let hint='';if(state==='aim'){if(mode==='cam')hint=now-lastPose>700?'Volvé frente a la cámara':'Apuntá con la mano · Girá el botín y pateá';else hint='Z pie · B técnica · A/D apoyo · Q/E curva · W/S caída · Soltá en verde'}
  if(state==='aim'&&mode==='cam'&&now-lastPose<700&&S.autoFoot!==false)hint='Apuntá con la mano · Abrí el pie para interior o cerralo para exterior';
  if(state==='aim'&&shot.drill==='serie'&&lastPath.visible)hint='Celeste · previsión    /    Ámbar · anterior '+(series?.previous?Math.round(series.previous.power*100)+'%':'');

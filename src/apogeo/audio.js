@@ -1,3 +1,4 @@
+import {audioBuffer} from './load.js'
 // Suit audio stays close to the listener. Impacts reach the helmet through
 // solid contact. Only the landing scene has an exterior air / water bed.
 const limit=(n,scale=1)=>Math.min(scale,Math.max(0,n))
@@ -14,7 +15,8 @@ export class LifeSupport{
  }
  start(){
   if(!window.AudioContext)return
-  if(this.ctx){this.ctx.resume();return}
+  if(this.ctx){this.ctx.resume();this.loadTracks();return}
+  this.tracks=new Map()
   const a=this.ctx=new AudioContext({latencyHint:'interactive'})
   const out=this.master=a.createGain()
   out.connect(a.destination);out.gain.value=this.enabled?.89:0
@@ -51,9 +53,8 @@ export class LifeSupport{
   this.engine=this.ctx.createStereoPanner()
   this.engine.connect(fx)
   this.prop=noise(87,4.5,this.engine)
-  const voice=window.orbitPack.assets['control.wav']
-  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(voice):Uint8Array.from(atob(voice),c=>c.charCodeAt(0))
-  a.decodeAudioData(bytes.buffer).then(b=>this.speech=b).catch(()=>console.warn('Locución no disponible'))
+  for(const name of ['control','tripulacion'])
+   this.tracks.set(name,b=>{this[name]=b})
   this.vent=noise(303,.72)
   this.jet=noise(159,.54)
   this.contact=noise(2280,1.3,pan)
@@ -67,8 +68,26 @@ export class LifeSupport{
   this.motor.connect(this.power).connect(pan);this.motor.start()
   this.air=this.loop('traje',fx,82)
   this.score=this.loop('orbita',music)
+  this.loadTracks()
   this.nextSpark=this.nextLow=this.nextTick=0
   this.x=this.y=0
+ }
+ loadTracks(){
+  if(this.loading||!this.tracks.size)return
+  // Retain only unsuccessful tracks for the next explicit start/unmute.
+  this.loading=Promise.all([...this.tracks].map(async([name,install])=>{
+   try{
+    install(await audioBuffer(this.ctx,name))
+    this.tracks.delete(name)
+   }catch{console.warn('Audio no disponible',name)}
+  })).finally(()=>{this.loading=null})
+ }
+ async readyForRadio(){
+  if(!this.loading||!this.enabled||!this.fx||this.control&&this.tripulacion)return
+  // Leave the controls and captions usable if the connection stalls.
+  let timer
+  try{await Promise.race([this.loading,new Promise(done=>{timer=setTimeout(done,2600)})])}
+  finally{clearTimeout(timer)}
  }
  loop(name,bus,highpass){
   const a=this.ctx,src=a.createBufferSource(),g=a.createGain()
@@ -79,9 +98,7 @@ export class LifeSupport{
    src.connect(hp).connect(g)
   }else src.connect(g)
   g.connect(bus)
-  const bytes=window.orbitPack.assets[name+'.wav']
-  const data=Uint8Array.fromBase64?Uint8Array.fromBase64(bytes):Uint8Array.from(atob(bytes),c=>c.charCodeAt(0))
-  a.decodeAudioData(data.buffer).then(b=>{src.buffer=b;src.start()}).catch(()=>console.warn('Audio no disponible',name))
+  this.tracks.set(name,b=>{src.buffer=b;src.start()})
   return {amp:g.gain,speed:src.playbackRate}
  }
  toggle(){
@@ -141,15 +158,16 @@ export class LifeSupport{
  transmit(id,offset=0){
   if(this.speaking===id)return
   this.voice?.stop();this.voice=null;this.speaking=null
-  if(id==null||!this.speech||offset>=4)return
+  const track=id>=16?this.tripulacion:this.control
+  if(id==null||!track||offset>=4)return
   const a=this.ctx,source=a.createBufferSource(),hp=a.createBiquadFilter(),lp=a.createBiquadFilter()
-  hp.type='highpass';hp.frequency.value=235
-  lp.type='lowpass';lp.frequency.value=4050
-  source.buffer=this.speech
+  hp.type='highpass';hp.frequency.value=id<16?235:id<25?148:90
+  lp.type='lowpass';lp.frequency.value=id<16?4050:id<25?5200:7150
+  source.buffer=track
   source.connect(hp).connect(lp).connect(this.fxBus)
-  source.start(0,id*4+offset,4-offset)
+  source.start(0,(id>=16?id-16:id)*4+offset,4-offset)
   this.voice=source;this.speaking=id
-  this.pulse(3050,900,.137,.153,0,this.fxBus,true)
+  if(id<25&&offset<.15)this.pulse(3050,900,.137,.153,0,this.fxBus,true)
  }
  voyage(q,t){
   const k=q?.segment,f=q?.progress||0
@@ -182,10 +200,10 @@ export class LifeSupport{
   level(this.hiss.amp,inside*.27*hiss+.14*hot+(q?.grab?.067:0),t,.08)
   if(q?.grab&&t>(this.clack||0)){this.latch(.24);this.clack=t+.205}
  }
- update(playing,q,x=0,coast=false,y=0){
+ update(playing,q,x=0,coast=false,y=0,keepRadio=false){
   if(!this.ctx)return
   const t=this.ctx.currentTime,dt=limit(t-(this.last??t),.13)
-  if(!playing)this.transmit(null)
+  if(!playing&&!keepRadio)this.transmit(null)
   const eva=playing&&!!q&&!coast,work=eva&&q.phase==='work',touch=work&&q.grab
   const arc=touch&&q.index===3&&!q.step&&q.working
   const flight=eva&&q.phase==='flight',thrust=flight?Math.abs(q.pack.thrust):0

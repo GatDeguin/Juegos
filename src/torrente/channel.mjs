@@ -25,6 +25,32 @@ export function lake(s){
 export function rough(s){
  return (.75+.16*sin(s*.055)+.09*cos(s*.19))*(1-.965*lake(s))
 }
+// Progresión de corriente en m/s. Acelera dentro de cada garganta y cede
+// en la poza de salida. El casco conserva la inercia al entrar o salir.
+// Inicio, entrada al rápido, fin del tramo fuerte, remanso, aporte máximo.
+const runs=[
+ [22,82,146,206,6.6],       // Cóndor
+ [218,276,321,398,8.4],     // Puma
+ [412,458,478,526,4.2],
+ [529,564,606,654,3.9],     // paso de luz de Gruta Azul
+ [667,742,786,834,8.6],
+ [797,852,876,916,9.2],     // Garganta del Viento
+ [1146,1203,1243,1298,6.4],
+ [1296,1330,1357,1400,4.4],
+ [1416,1505,1541,1596,8.1],
+ [1620,1692,1739,1798,6.9],
+ [1798,1841,1872,1915,5.7],
+ [1914,1968,2022,2082,10.2], // Diablo
+ [2028,2090,2131,2165,11.4]  // Gran Cascada
+]
+export function rapid(s){
+ let flow=0
+ for(const [start,entry,exit,end,boost] of runs){
+  if(s<start)break
+  if(s<end)flow+=boost*smooth(start,entry,s)*(1-smooth(exit,end,s))
+ }
+ return flow
+}
 export const centre=s=>12*sin(s*.024)+8*sin(s*.043+.55)+19*sin(s*.009-2)
 export const tangent=s=>(centre(s+1)-centre(s-1))*.5
 export const width=s=>10.3+1.5*cos(s*.044)+1.3*sin(s*.08)+lake(s)*(s<1400?42:76)

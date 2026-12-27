@@ -14,7 +14,7 @@ const entries={
 }
 const [dest,ids,variant]=process.argv.slice(2)
 if(!dest)throw Error('Falta destino')
-fs.mkdirSync(dest,{recursive:true})
+if(!process.env.MEMORIA)fs.mkdirSync(dest,{recursive:true})
 const browser=await chromium.launch({channel:'chrome'})
 const root=path.resolve(process.env.ARCADE_ROOT||'.')
 const webOrigin='https://arcade.test'
@@ -73,7 +73,7 @@ for(const id of ids&&ids!=='all'?ids.split(',').filter(Boolean):Object.keys(entr
  p.on('pageerror',e=>errors.push(String(e).slice(0,360)))
  p.on('console',m=>{if(m.type()==='error'&&/SHADER|GL_INVALID|linkProgram|VALIDATE_STATUS|WebGLProgram/.test(m.text()))errors.push(m.text().slice(0,600))})
  const click=s=>p.locator(s).first().click(),wait=t=>p.waitForTimeout(t),key=k=>p.keyboard.press(k)
- const shot=(tag='')=>p.screenshot({path:path.join(dest,id+tag+'.jpg'),quality:94,timeout:15000})
+ const shot=(tag='')=>process.env.MEMORIA?Promise.resolve():p.screenshot({path:path.join(dest,id+tag+'.jpg'),quality:94,timeout:15000})
  try{
   if(process.env.AUDIO)await p.addInitScript(medirSonido)
   if(id==='tt')await p.addInitScript(()=>{localStorage.setItem('tercer-toque-1',JSON.stringify({calidad:'Alto',tuto:true}))})
@@ -146,7 +146,7 @@ for(const id of ids&&ids!=='all'?ids.split(',').filter(Boolean):Object.keys(entr
    metrics.gnm=await p.evaluate(()=>window.__faces)
    if(!metrics.gnm.some(ch=>ch.length&&ch.every(x=>x>0)))errors.push('No se encontraron gestos activos')
   }
-  fs.writeFileSync(path.join(dest,id+'.json'),JSON.stringify({id,file,width,height,metrics,errors},null,2))
+  if(!process.env.MEMORIA)fs.writeFileSync(path.join(dest,id+'.json'),JSON.stringify({id,file,width,height,metrics,errors},null,2))
   console.log(id,metrics.fps,metrics.p95,metrics.size,errors.length?'ERROR':'OK',metrics.gnm?.length??'',metrics.audio?.data.map(d=>d.pico)??'')
  }catch(e){errors.push(e.message.slice(0,340));await shot('-error').catch(()=>{})}
  finally{if(errors.length){console.error(id,errors.slice(0,3));process.exitCode=1}await p.close()}

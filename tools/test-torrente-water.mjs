@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {advance,drops,fresh,step,catchAt,exitAt,strokeDuration,speedOf} from '../src/torrente/course.mjs'
+import {advance,drops,fresh,step,gates,length,clamp,mix,catchAt,exitAt,strokeDuration,speedOf} from '../src/torrente/course.mjs'
 import {buoyancy,surfaceLevel} from '../src/torrente/waves.mjs'
 import {lastRun} from '../src/torrente/review.js'
 
@@ -38,6 +38,52 @@ const quick=[-1,1].map(d=>recover(d,true)),help=[-1,1].map(d=>recover(d,false))
 assert.ok(quick[0]>3&&quick[1]>quick[0]&&help[1]>help[0])
 assert.ok(help.every((time,i)=>time>quick[i]+1))
 console.log('Recuperación en segundos con esfuerzo y con ayuda',...[...quick,...help].map(t=>t.toFixed(2)))
+
+// Velocidad de avance sin incluir deriva lateral ni caída vertical.
+// El piloto apunta a la línea entre boyas y solo corrige a la tasa indicada.
+function descend(hz,paddle,brake=false){
+ const f=fresh(),jumps=[],lakes=[0,0],samples=[0,0]
+ let fast=0,top=0,first=0,landings=0
+ while(!f.done&&f.t<800){
+  const last=gates[f.next-1]||{s:0,u:0},next=gates[f.next]||{s:length,u:0}
+  const target=mix(last.u,next.u,clamp((f.s-last.s+.17*f.speed)/(next.s-last.s)))
+  const turn=clamp(.6*(target-f.u)-.04*f.vel,-1,1)
+  for(let n=0;n<120/hz&&!f.done;n++){
+   const before=f.s
+   advance(f,{turn,paddle,brake},step,k=>{
+    if(k==='jump')jumps.push(Math.round(f.speed*3.6))
+    if(k==='land')landings++
+   })
+   if(f.air||f.landing>.01||f.done)continue
+   const speed=(f.s-before)*3.6/step
+   assert.ok(Math.abs(speed-f.speed*3.6)<1e-6)
+   if(f.s<188)first=Math.max(first,speed)
+   if(speed>=40)fast+=step
+   top=Math.max(top,speed)
+   const i=f.s>974&&f.s<1070?0:f.s>2240&&f.s<2360?1:-1
+   if(i!==-1){lakes[i]+=speed;samples[i]++}
+  }
+ }
+ assert.ok(f.done)
+ assert.equal(jumps.length,4)
+ assert.equal(landings,4)
+ assert.equal(f.passed,gates.length)
+ assert.equal(f.hit,0)
+ assert.ok(Math.abs(f.waterTop*3.6-top)<.5)
+ assert.ok(f.top>f.waterTop)
+ return {seconds:Math.round(f.t),first:Math.round(first),fast:Math.round(fast),top:Math.round(top),jumps,
+  lakes:lakes.map((v,i)=>Math.round(v/samples[i]))}
+}
+const coast=descend(30,false),racing=descend(60,true),braking=descend(30,false,true)
+assert.ok(coast.first>=38&&coast.fast>40&&coast.jumps.every(v=>v>=45))
+assert.ok(racing.first>coast.first&&racing.fast>coast.fast&&racing.top>=60&&racing.top<75)
+assert.ok([...racing.lakes,...coast.lakes].every(v=>v>8&&v<=22))
+assert.ok(braking.top<40&&braking.seconds>coast.seconds&&coast.seconds>racing.seconds)
+for(const hz of [15,30,120]){
+ const run=descend(hz,true)
+ assert.ok(Math.abs(run.seconds-racing.seconds)<=2&&Math.abs(run.top-racing.top)<=1)
+}
+console.log('27 puertas · velocidad de avance en km/h · segundos a más de 40', {coast,racing,braking})
 
 function rms(start){
  let power=0

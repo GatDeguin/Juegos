@@ -4,7 +4,7 @@ import {resolve,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-mkdirSync('qa/pulso-gym',{recursive:true})
+if(!process.env.MEMORIA)mkdirSync('qa/pulso-gym',{recursive:true})
 const server=createServer((req,res)=>{
   const name=resolve('docs','.'+new URL(req.url,'http://localhost').pathname)
   if(!name.startsWith(resolve('docs')+sep)||!existsSync(name)){res.writeHead(404);res.end();return}
@@ -38,12 +38,42 @@ try{
     })
     console.log(n,snapshot)
     assert.ok(snapshot.inGym&&snapshot.visible&&!snapshot.arena&&!snapshot.foe&&!snapshot.crowd)
-    return p.screenshot({path:'qa/pulso-gym/'+n+'-'+offline+'.jpg',quality:93})}
+    if(!process.env.MEMORIA)return p.screenshot({path:'qa/pulso-gym/'+n+'-'+offline+'.jpg',quality:93})}
   const click=async n=>p.locator('[data-act="'+n+'"]').first().click()
   const press=async key=>{await p.keyboard.down(key);await p.waitForTimeout(90);await p.keyboard.up(key)}
   const lights=()=>p.evaluate(()=>pulso.view.scene.children.filter(c=>c.isDirectionalLight).map(c=>[c.position.toArray(),c.color.toArray(),c.intensity]))
   const arenaLights=await lights()
+  await click('training')
+  // Open the floor trainer first. Opening the hanging bag first used to
+  // conceal a rod extending from the beam all the way through the trainer.
+  await click('bagDummy')
+  await p.waitForFunction(()=>pulso.fight?.bag?.dummy&&pulso.fight.bag.frame>12)
+  await shot('muñeco')
+  const training=()=>p.evaluate(()=>{
+    const scene=pulso.view.scene,room=scene.getObjectByName('Club Pulso · Sala de entrenamiento')
+    const at=name=>scene.getObjectByName(name)?.visible
+    let rods=0
+    for(const g of room.children)if(g.isInstancedMesh&&g.geometry.type==='CylinderGeometry'){
+      const m=g.instanceMatrix.array
+      for(let i=0;i<g.count*16;i+=16){
+        if(Math.abs(m[i+12])<.01&&Math.abs(m[i+14])<.4&&Math.abs(m[i+5])>1)rods++
+      }
+    }
+    return [at('Muñeco · Pulso'),at('Base · Pulso'),rods]
+  })
+  assert.deepEqual(await training(),[true,true,0])
+  await press('j')
+  await p.waitForFunction(()=>pulso.fight.bag.high===1)
+  await p.waitForTimeout(650)
+  await press('m')
+  await p.waitForFunction(()=>pulso.fight.bag.low===1)
+  assert.equal(await p.evaluate(()=>pulso.fight.bag.score),21)
+  await click('pause')
+  await p.locator('[data-act="home"]:visible').first().click()
+  await p.waitForFunction(()=>!pulso.view.inGym)
+  assert.deepEqual(await training(),[false,false,0])
   await click('training');await click('bagMenu');await shot('menu')
+  assert.deepEqual(await training(),[false,false,0])
   assert.notDeepEqual(await lights(),arenaLights)
   await click('bag')
   await p.waitForTimeout(635)
@@ -86,7 +116,7 @@ try{
   await p.waitForFunction(()=>pulso.fight?.state==='fight',null,{timeout:14000})
   await p.waitForTimeout(240)
   assert.equal(await p.evaluate(()=>pulso.view.arena.root.visible&&!pulso.view.inGym&&!pulso.view.scene.getObjectByName('Club Pulso · Sala de entrenamiento').visible&&pulso.view.foe.root.visible),true)
-  await p.screenshot({path:'qa/pulso-gym/sparring-'+offline+'.jpg'})
+  if(!process.env.MEMORIA)await p.screenshot({path:'qa/pulso-gym/sparring-'+offline+'.jpg'})
   await p.close()
  }
  assert.deepEqual(errors,[])

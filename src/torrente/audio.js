@@ -101,6 +101,7 @@ export function soundscape(){
  function frame(f){
   if(!ctx||!enabled||!active)return
   const s=f.s, c=cave(s), q=rough(s), v=clamp(f.speed/7.5,0,1.6)
+  const fast=smooth(9,19,f.speed)
   const air=f.air?smooth(0,.21,f.air.t):0, floating=1-air
   const submerged=f.dip||0
   target(immersion.frequency,Math.min(20900,ctx.sampleRate*.48)*Math.exp(-3.85*submerged),.024)
@@ -130,7 +131,7 @@ export function soundscape(){
   if(flow){
    target(flow.hz,clamp(2800+4800*q+840*v-2980*c,1600,9000))
    target(flow.level,(.24+.83*q+.09*v)*bow*chop,.046)
-   target(flow.rate,.76+.23*v+.047*q+.018*Math.sin(.19*s),.14)
+   target(flow.rate,.76+.23*v+.047*q+.075*fast+.018*Math.sin(.19*s),.14)
    target(flow.pan,.27*bank-.23*lateral)
    target(brake.level,bow*(.09+.57*f.braking+.21*Math.abs(lateral)+.29*bank*bank))
    target(brake.pan,clamp(.66*bank-.58*lateral,-.85,.85))
@@ -147,7 +148,7 @@ export function soundscape(){
   target(hull.level,bow*(.06+q*v*.32*chop+.26*f.braking))
   target(hull.pan,-.42*lateral)
   target(wind.level,(.014+.057*v*v+.113*air)*(1-.75*c))
-  target(wind.hz,330+178*v+670*air+.7*radial)
+  target(wind.hz,330+178*v+310*fast+670*air+.7*radial)
   target(wind.pan,.26*f.turn)
   target(send.gain,c*.78,.10)
  }

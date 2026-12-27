@@ -2,7 +2,15 @@
 import {clamp,mix,rng} from './mate.js'
 export class Sonido{
   constructor(){this.on=false;this.vol=.9;this.mus=.5}
-  iniciar(){if(this.c){this.c.resume();return}const C=this.c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});this.on=true;const G=(v,d)=>{const g=C.createGain();g.gain.value=v;g.connect(d);return g};this.lim=C.createDynamicsCompressor();this.lim.threshold.value=-9;this.lim.ratio.value=9;this.lim.attack.value=.003;this.lim.release.value=.16;this.sal=G(.7,C.destination);this.lim.connect(this.sal);this.m=G(this.vol,this.lim);this.fx=G(1,this.m);this.mu=G(this.mus*.55,this.m);this.G=G
+  iniciar(){if(this.c){this.c.resume();return}const C=this.c=new(window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});this.on=true;const G=(v,d)=>{const g=C.createGain();g.gain.value=v;g.connect(d);return g};this.lim=C.createDynamicsCompressor();this.lim.threshold.value=-9;this.lim.ratio.value=9;this.lim.attack.value=.003;this.lim.release.value=.16;// El ataque del compresor deja pasar transitorios de los siete motores.
+    // Conservar la dinámica antes de la rodilla, también al grabar un clip.
+    const techo=C.createWaveShaper()
+    techo.curve=Float32Array.from({length:4097},(_,i)=>{
+      const x=i/2048-1,a=Math.abs(x)
+      return a<=.72?x:Math.sign(x)*(.72+.226*Math.tanh((a-.72)/.226))
+    })
+    techo.connect(C.destination)
+    this.sal=G(.7,techo);this.lim.connect(this.sal);this.m=G(this.vol,this.lim);this.fx=G(1,this.m);this.mu=G(this.mus*.55,this.m);this.G=G
     // eco del canadon
     this.ec=C.createDelay(1);this.ec.delayTime.value=.31;const r=G(.26,this.ec),f=C.createBiquadFilter();f.type='lowpass';f.frequency.value=1300;this.ecE=G(.16,f);f.connect(this.ec);this.ec.connect(r);this.ec.connect(this.fx);this.eco=this.ecE
     const sr=C.sampleRate,R=rng(9);const rui=this.rui=C.createBuffer(1,sr*3,sr),d=rui.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;const mar=this.mar=C.createBuffer(1,sr*4,sr),e=mar.getChannelData(0);let b=0;for(let i=0;i<e.length;i++){b=(b+.02*(R()*2-1))/1.02;e[i]=b*3.5}

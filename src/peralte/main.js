@@ -45,12 +45,12 @@ $('volume').oninput=()=>{
 $('volume').onchange=()=>{
   if(audio.enabled&&audio.volume){audio.start();audio.cue('pass')}
 }
-const setup=['format','quality','tracing','response','stability','pilot1','pilot2']
+const setup=['format','quality','tracing','response','stability','guidance','pilot1','pilot2']
 const defaults=Object.fromEntries(setup.map(id=>[id,$(id).value]))
 let preferences={...defaults}
 try{
   const saved=JSON.parse(localStorage.getItem('peralte:settings'))
-  for(const k of ['quality','tracing','response','stability']){
+  for(const k of ['quality','tracing','response','stability','guidance']){
     if([...$(k).options].some(a=>a.value===saved?.[k]))preferences[k]=saved[k]
   }
 }catch{}
@@ -72,8 +72,8 @@ $('configure').onclick=()=>{
 }
 $('apply').onclick=()=>{
   for(const k of setup)preferences[k]=$(k).value.trim()||defaults[k]
-  const {quality,tracing,response,stability}=preferences
-  try{localStorage.setItem('peralte:settings',JSON.stringify({quality,tracing,response,stability}))}catch{}
+  const {quality,tracing,response,stability,guidance}=preferences
+  try{localStorage.setItem('peralte:settings',JSON.stringify({quality,tracing,response,stability,guidance}))}catch{}
   write('currentMode',duel()?'Duelo · 2 turnos':practice()?'Práctica · 600 m':'')
   show('currentMode',duel()||practice());home()
 }
@@ -95,6 +95,7 @@ function change(next){
   show('home',state==='home')
   show('shade',panels.includes(state))
   for(const panel of panels)show(panel,panel===state)
+  $('hud').classList.toggle('minimal',preferences.guidance==='road')
   show('hud',playing);show('start',state==='countdown');show('stop',playing)
   show('tools',playing||state==='home')
   show('tracking',mode==='camera')

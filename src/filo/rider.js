@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {clamp,mix,smooth} from './mountain.js'
+import {clamp,mix,smooth,slideAmount,grabAmount} from './mountain.js'
 const V=(...a)=>new T.Vector3(...a), pi=Math.PI, up=V(0,1,0)
 const standard=(color,roughness=.76,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const group=p=>{const g=new T.Group();p.add(g);return g}
@@ -52,6 +52,40 @@ function orient(obj,a,b){
  obj.position.copy(a);obj.scale.y=axis.length()
  obj.quaternion.setFromUnitVectors(up,axis.normalize())
 }
+// Match a turned deck to the slope under its actual edges. The fall line
+// alone gives the wrong pitch when the player brakes across a bank.
+const support=new T.Matrix4(),sample=V()
+export function place(a,c,s,side){
+ const {d,x}=s,z=-d,px=c.center(d)+x
+ const yaw=-Math.atan(c.tangent(d))-s.ang+s.spin+(s.align||0)
+ const air=Math.max(0,s.air),free=smooth(air/.47)
+ let pitch=clamp(-s.rise*.071,-.65,.39),roll=-s.lean*.22
+ if(free<1){
+  const along=(c.y(d-.4,px-c.center(d-.4))-c.y(d+.4,px-c.center(d+.4)))/.8
+  const across=(c.y(d,x+.4)-c.y(d,x-.4))/.8
+  const C=Math.cos(yaw),S=Math.sin(yaw)
+  const ground=Math.atan(-S*across-C*along)
+  pitch=mix(ground,pitch,free)
+  roll=mix(Math.atan((C*across-S*along)*Math.cos(ground)),roll,free)
+ }
+ const y=c.y(d,x)
+ a.root.position.set(px,y+air,z)
+ a.root.rotation.set(pitch,yaw,roll,'YXZ')
+ a.pose({...s,grip:grabAmount(s),slide:slideAmount(c,s),finish:c.length-2},side)
+ if(free<1){
+  const edge=a.deck.children[0].geometry.attributes.position
+  a.root.updateMatrix()
+  support.multiplyMatrices(a.root.matrix,a.deck.parent.matrix)
+  let gap=Infinity
+  for(let i=8;i<=72;i+=4)for(let k=0;k<2;k++){
+   sample.fromBufferAttribute(edge,2*i+k).applyMatrix4(support)
+   gap=Math.min(gap,sample.y-c.y(-sample.z,sample.x-c.center(-sample.z)))
+  }
+  const cut=s.rail?0:.002+.003*s.edge
+  a.root.position.y-=clamp(gap+cut-air,-.11,.11)*(1-free)
+ }
+}
+
 export function rider(scene,env,fabric,folds=fabric){
  const root=group(scene),base=group(root),deck=group(base),body=group(root),head=group(body)
  const jacket=standard(0xc5200a,.64),pants=standard(0x283045),dark=standard(0x242932,.6),rubber=standard(0x090c12),cream=standard(0xfff1d9),steel=standard(0x899498,.32,.7),shell=standard(0x212733,.32,.26)

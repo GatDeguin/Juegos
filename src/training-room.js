@@ -257,7 +257,9 @@ export function createTrainingRoom(w,model,tracer){
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true
   tracer.receive(floor.material)
   box(0,4.48,0,12,.12,10,0x202a34)
-  const anchor=ringWorld(model.anchor)
+  // The first drill can be a floor-mounted trainer. Its pivot must never
+  // determine the ceiling fixture in this shared room.
+  const anchor=ringWorld(model.hanger??model.anchor)
   for(const z of [-4.65,-1.65,anchor[2],3.58]){
     const y=z===anchor[2]?3.68:4.07
     for(const h of [-.127,.127])box(0,y+h,z,12,.033,.23,steel)

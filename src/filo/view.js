@@ -1,10 +1,10 @@
 import * as T from 'three'
 import {chestRig} from './chest.js'
-import {rider} from './rider.js'
+import {rider,place} from './rider.js'
 import {makeLandscape} from './trail.js'
 import {surfaces} from './shading.js'
 import {powder} from './powder.js'
-import {clamp,mix,slideAmount} from './mountain.js'
+import {clamp,mix,grabAmount,slideAmount} from './mountain.js'
 export function createView(canvas,assets){
  const r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:true})
  r.shadowMap.type=T.PCFSoftShadowMap
@@ -94,9 +94,7 @@ export function createView(canvas,assets){
   const eyes=mode===1,top=mode===2
   m.ice.visible=!top
   a.root.visible=true;m.sky.visible=fx.snow.visible=fx.trail.visible=true
-  a.root.position.set(pos,y+air,z)
-  a.root.rotation.set(air?clamp(-s.rise*.071,-.65,.39):slope,-turn-s.ang+s.spin+(s.align||0),air?-s.lean*.22:Math.atan(c.y(d,x+.5)-c.y(d,x-.5)),'YXZ')
-  a.pose({...s,slide:slideAmount(c,s),finish:c.length-2},side)
+  place(a,c,s,side)
   trail.update(c,s,low,waiting,o.lineHelp)
   if(programShadows!==r.shadowMap.enabled){
    programShadows=r.shadowMap.enabled
@@ -136,7 +134,7 @@ export function createView(canvas,assets){
    const pitch=-.443+.42*slope+.19*tilt-.109*lift-.12*hold-.065*crouch
    const yaw=-heading+across*.046+(o.stable?0:.062*lag+.157*Math.sin(s.spin)*lift)
    camera.rotation.set(pitch,yaw,roll,'YXZ')
-   chest.fit(camera,s,side,lag,o.stable,across)
+   chest.fit(camera,{...s,grip:grabAmount(s)},side,lag,o.stable,across)
   }else if(top){
    // Film straight down. The part of the run just completed goes into the upper frame.
    const across=clamp(Math.min(1,camera.aspect)*1.39-.9*Math.sin(turn),-.66,2.2)

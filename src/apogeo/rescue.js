@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {group,v,add,surface,box,ring,rod,disk,metal,lit,orange,dark,steel,black,ivory,silver,batch} from './hardware.js'
 import {smooth,clamp,mix} from './game.js'
+import {finishSurface} from './finishes.js'
+import {gnmHead} from '../gnm/cabeza.js'
 import {Waterline} from './ocean.js'
 import {cockpit} from './homeward.js'
 const pi=Math.PI
@@ -94,6 +96,12 @@ function boardingHands(person,suit){
    add(fingers,new T.SphereGeometry(.013,10,8),cloth,...end)
    rod(fingers,pad,end,[.054*sign,y-.002,(k+.011)*sign],.013,12,.011)
   }
+  for(let i=0;i<4;i++){
+   const y=.039-i*.025,z=(.049-.004*Math.abs(i-1))*sign
+   add(fingers,new T.SphereGeometry(.011,10,8),pad,.054*sign,y-.002,z)
+   rod(fingers,pad,[.054*sign,y-.002,z],[.071*sign,y-.003,z-.016*sign],.011,10,.009)
+   add(fingers,new T.SphereGeometry(.009,10,8),pad,.071*sign,y-.003,z-.016*sign)
+  }
   batch(fingers)
   knuckles.push(fingers)
  }
@@ -102,7 +110,11 @@ function boardingHands(person,suit){
  crew.name='Guante de rescate'
  function sleeve(a,b,mat,details,parent=person){
   const g=group(parent)
-  rod(g,mat,[0,0,0],[0,.34,0],a,18,b)
+  // A solid cap exactly under the cuff flashes through at grazing angles.
+  const stop=details.at(-1)[0]+.004
+  rod(g,mat,[0,0,0],[0,stop,0],a,22,mix(a,b,stop/.34))
+  const tip=add(g,new T.SphereGeometry(b,20,12),details.at(-1)[2],0,.337,0)
+  tip.scale.set(.97,.61,.97)
   for(const [y,w,m] of details){
    const r=mix(a,b,y/.34)+.004
    rod(g,m,[0,y,0],[0,y+w,0],r,18,r-.002)
@@ -114,19 +126,19 @@ function boardingHands(person,suit){
    g.quaternion.setFromUnitVectors(up,axis.normalize())
   }
  }
- const upper=sleeve(.112,.085,suit,[[.08,.024,ivory],[.245,.012,fold],[.284,.009,fold]])
+ const upper=sleeve(.112,.085,suit,[[.08,.024,ivory],[.245,.012,fold],[.284,.056,suit]])
  const lower=sleeve(.089,.053,suit,[[.042,.01,fold],[.148,.041,ivory],[.266,.074,leather]])
  const arm=group(person)
- const astronaut=sleeve(.077,.044,lining,[[.192,.022,red],[.242,.021,ivory],[.271,.019,steel],[.295,.012,black],[.31,.013,steel]],arm)
+ const astronaut=sleeve(.077,.044,lining,[[.192,.022,red],[.242,.021,ivory],[.271,.019,steel],[.295,.012,black],[.31,.03,lining]],arm)
  // The elbow bulges beyond the two tapered sleeves as it bends.
  const joint=add(person,new T.SphereGeometry(.091,16,12),suit)
  const target=v(),wrist=v(),origin=v(),worldEye=v(),palm=v(),rest=v()
  const local=p=>person.worldToLocal(p.applyQuaternion(cameraQuat).add(worldEye))
  const cameraQuat=new T.Quaternion()
  return (camera,t,u,approach)=>{
-  const reach=range(u,.55,.8)*(1-range(u,.933,1))
-  const hold=range(u,.746,.824)*(1-range(u,.931,.986))
-  const close=range(u,.814,.844)*(1-range(u,.907,.936))
+  const reach=range(u,.42,.745)*(1-range(u,.95,1))
+  const hold=range(u,.566,.751)*(1-range(u,.945,.995))
+  const close=range(u,.718,.773)*(1-range(u,.91,.945))
   worldEye.copy(camera.position);cameraQuat.copy(camera.quaternion)
   const lift=range(u,.8,.941)
   local(target.set(.158-.042*lift,-.159+.028*lift,-.586+.082*lift))
@@ -135,7 +147,7 @@ function boardingHands(person,suit){
   grip.lookAt(worldEye)
   grip.rotateY(.23+.55*reach)
   // Reach limit measured at the wrist, not at a fingertip.
-  wrist.set(-.026,0,-.045).applyQuaternion(grip.quaternion)
+  wrist.set(-.026,0,-.083).applyQuaternion(grip.quaternion)
   axis.copy(grip.position).add(wrist).sub(shoulder)
   if(axis.length()>.675)grip.position.addScaledVector(axis,.675/axis.length()-1)
   wrist.add(grip.position)
@@ -151,13 +163,17 @@ function boardingHands(person,suit){
   palm.set(.026,0,0).applyQuaternion(grip.quaternion).add(grip.position)
   eva.position.copy(local(rest.set(.22,-.49,-.24))).lerp(palm,hold)
   eva.quaternion.copy(grip.quaternion)
-  origin.set(.008,0,.052).applyQuaternion(eva.quaternion).add(eva.position)
+  origin.set(.008,0,.078).applyQuaternion(eva.quaternion).add(eva.position)
   astronaut(local(rest.set(.407,-.419,.023)),origin)
  }
 }
 function skiff(scene){
  const root=group(scene),boat=group(root)
- const suit=metal(0xf4a317,.07,.58)
+ const suit=metal(0xf4a317,.07,.58),hardShell=metal(0xf7ad19,.13,.31)
+ for(const material of [fabric,suit,silk]){
+  finishSurface(material,'fabric')
+  material.normalScale.setScalar(.19)
+ }
  const tint=metal(0x142b3d,.49,.14)
  const beacon=lit(0x36c6ff)
  const prow=group(boat,0,.51,1.88)
@@ -186,9 +202,20 @@ function skiff(scene){
  rod(boat,beacon,[0,2.97,-.68],[0,3.146,-.68],.09)
  for(const s of [-1,1])rod(boat,dark,[s*.67,2.122,-1.22],[s*.79,3.61,-1.5],.012)
  // Keep the crew member out of the static hull batch.
- const person=group(root,-.39,.683,1.12),hands=boardingHands(person,suit)
+ const stance=group(root,-.39,.683,1.12),person=group(stance),hands=boardingHands(person,suit)
+ const shell=metal(0x263744,.03,.73),sole=metal(0x141922,.015,.83)
  for(const s of [-1,1]){
-  rod(person,dark,[s*.167,0,s*.161],[s*.115,.835,0],.104,16,.127)
+  const shin=group(stance,s*.143,0,s*.13)
+  rod(shin,shell,[0,.119,0],[-s*.033,.443,.045],.078,20,.101)
+  rod(shin,shell,[-s*.033,.458,.04],[-s*.034,.873,-s*.13],.107,20,.119)
+  add(shin,new T.SphereGeometry(.105,20,16),shell,-s*.033,.446,.044)
+  box(shin,dark,-s*.032,.44,.124,.143,.174,.056,.026)
+  box(shin,shell,s*.068,.649,.003-s*.077,.062,.166,.145,.018)
+  box(shin,dark,s*.095,.702,.003-s*.077,.023,.06,.151,.011)
+  for(let j=0;j<4;j++)rod(shin,j===2?ivory:sole,[-s*.013,.218+j*.026,.017],[-s*.014,.231+j*.026,.019],.095,20,.096)
+  box(shin,sole,0,.094,.028,.176,.146,.302,.054)
+  box(shin,black,0,.033,.028,.183,.045,.329,.018)
+  batch(shin)
   add(person,new T.SphereGeometry(.113),suit,s*.2,1.288,0)
   if(s>0)continue
   const arm=person,elbow=[s*.346,1.04,.176],hand=[s*.454,.949,.441]
@@ -208,7 +235,12 @@ function skiff(scene){
   const pad=group(person,.119*s,1.16,.05)
   pad.rotation.z=-s*.134
   box(pad,fabric,0,0,0,.208,.535,.377,.092)
+  box(pad,black,0,.132,.188,.118,.136,.011,.006)
   box(pad,ivory,0,.132,.19,.103,.117,.014,.006)
+  for(let j=0;j<3;j++)box(pad,silver,0,.102+j*.03,.198,.096,.005,.002)
+  for(let j=0;j<12;j++)box(pad,dark,-s*.075,.15-.021*j,.18,.004,.012,.008)
+  rod(pad,black,[s*.071,.018,.195],[s*.071,-.048,.196],.008,12)
+  disk(pad,steel,s*.071,-.05,.202,.012,.009,12)
   box(pad,black,0,-.096,.18,.184,.043,.026)
   box(pad,dark,0,-.128,.193,.079,.084,.032)
   for(let i=0;i<3;i++)box(pad,steel,0,-.111-.015*i,.211,.06,.008,.012)
@@ -219,29 +251,19 @@ function skiff(scene){
  }
  for(const y of [.883,.922])box(person,black,0,y,0,.443,.036,.374,.018)
  box(person,steel,0,.905,.192,.091,.056,.022)
- rod(person,dark,[0,1.32,0],[0,1.56,0],.112)
+ rod(person,dark,[0,1.32,0],[0,1.56,0],.085)
  const helmet=group(person,0,1.566,.044)
  helmet.rotation.set(.1,.23,-.063)
- add(helmet,new T.SphereGeometry(.15,24,18),dark).scale.set(.89,1.15,1.046)
- const skin=metal(0xc17e55,.015,.72),lip=metal(0x824439,.01,.78)
- const face=group(helmet,0,-.043,.11)
- const features=new T.SphereGeometry(1,52,40)
- const points=features.attributes.position
- for(let i=0;i<points.count;i++){
-  const x=points.getX(i),y=points.getY(i),z=points.getZ(i)
-  const nose=.026*Math.exp(-31*x*x-11*(y+.027)**2)
-  const cheek=.008*Math.exp(-16*(Math.abs(x)-.46)**2-19*y*y)
-  const chin=.009*Math.exp(-5*x*x-24*(y+.72)**2)
-  points.setXYZ(i,x*(.098-.011*range(-y,.28,.86)),.119*y,.078*z+(nose+cheek+chin)*Math.max(0,z))
- }
- features.computeVertexNormals()
- add(face,features,skin)
+ helmet.scale.set(.84,.88,.87)
+ // The lower face must remain free of the helmet liner as the jaw moves.
+ add(helmet,new T.SphereGeometry(.149,32,24),dark,0,.008,-.03).scale.set(.84,1.06,.85)
  for(const s of [-1,1]){
-  rod(face,lip,[0,-.049,.077],[s*.028,-.043,.071],.004,10,.0025)
-  rod(face,dark,[s*.097,-.013,.018],[s*.059,-.094,.041],.008,10)
+  rod(helmet,black,[s*.114,-.022,.069],[s*.077,-.12,.126],.009)
+  rod(helmet,black,[s*.077,-.12,.126],[0,-.143,.131],.009)
+  box(helmet,steel,s*.098,-.076,.101,.013,.018,.026,.003)
+  for(let j=0;j<3;j++)box(helmet,ivory,s*.105,.076+j*.012,.131-j*.008,.022,.006,.012,.002)
  }
- batch(face)
- add(helmet,new T.SphereGeometry(.165,24,18,0,pi*2,0,1.74),suit,0,.019,0).scale.set(.98,.968,1.16)
+ add(helmet,new T.SphereGeometry(.165,24,18,0,pi*2,0,1.74),hardShell,0,.019,0).scale.set(.98,.968,1.16)
  const glass=metal(0x385a64,.22,.22)
  box(helmet,dark,0,.025,.155,.245,.073,.092,.032)
  box(helmet,ivory,0,.101,.166,.084,.031,.014,.006)
@@ -253,13 +275,18 @@ function skiff(scene){
  for(const s of [-1,1])rod(helmet,black,[s*.125,-.018,0],[s*.17,-.018,0],.066)
  for(const s of [-1,1]){
   box(helmet,orange,s*.158,.014,.035,.019,.092,.083,.008)
-  rod(person,ivory,[s*.209,.308,.052],[s*.155,.375,.062],.111,16,.117)
-  box(person,black,s*.166,.075,s*.161+.052,.236,.148,.411,.058)
+  disk(helmet,steel,s*.147,.013,.087,.009,.012,6)
  }
  rod(helmet,dark,[.153,-.022,.026],[.116,-.086,.16],.006)
  rod(helmet,dark,[.116,-.086,.16],[.057,-.087,.19],.006)
  add(helmet,new T.SphereGeometry(.016,12,8),black,.054,-.087,.19).scale.x=1.47
  batch(helmet)
+ const skin=metal(0xc18a65,.012,.67,{vertexColors:true})
+ const enamel=metal(0xffffff,.01,.45,{vertexColors:true})
+ const head=gnmHead(T,{id:6,origin:[0,.011,.139],scale:[1.26,1.26,1.26],hair:false})
+ const face=add(helmet,head,[skin,dark,enamel,enamel])
+ face.name='Rescate · GNM'
+ const expression=face.morphTargetInfluences
  const buoy=group(boat,0,1.014,3.221)
  ring(buoy,fabric,0,0,0,.329,.094)
  for(let i=0;i<4;i++){
@@ -286,7 +313,14 @@ function skiff(scene){
  const support=new Waterline(.96,2.29,23,6.95)
  return {root,hands,update(t,u,dt,boarding=0){
   const assist=range(boarding,0,.71)*(1-range(boarding,.82,1))
-  person.rotation.set(.048+.078*u+.105*assist,.06+.11*Math.sin(.86*t),.026*Math.sin(1.82*t))
+  person.rotation.set(.048+.078*u+.21*assist,.06+.11*Math.sin(.86*t),.026*Math.sin(1.82*t))
+  // Rotate at the belt, not the soles. Keep boots in deck coordinates.
+  person.position.set(0,-.823,0).applyQuaternion(person.quaternion)
+  person.position.y+=.823-.042*assist
+  expression[1]=.16+.09*Math.sin(2.6*t)
+  expression[2]=.31*u
+  expression[3]=.58*range(boarding,.84,1)
+  expression[4]=.59*assist
   helmet.rotation.y=.06+.12*Math.sin(t*1.25)+.59*range(boarding,.61,1)
   helmet.rotation.x=.15+.12*u-.27*boarding+.125*range(boarding,.71,.85)*(1-range(boarding,.87,.96))
   const x=-4.45-26*(1-u),z=-2.31-128*(1-u),yaw=.19*(1-u)

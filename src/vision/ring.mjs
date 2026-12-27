@@ -61,7 +61,7 @@ export function sweep(from,to,a,b,c,d,radius){
   return null
 }
 function zones(p){
-  if(p.bag)return [[p.bottom,p.top,.196,'bag']]
+  if(p.bag)return p.pads||[[p.bottom,p.top,.196,'bag']]
   const {head,chest,hip,arms}=p,base=mix(hip,chest,.28)
   const list=[
     [plus(head,0,-.049,0),plus(head,0,.038,0),.112,'head'],

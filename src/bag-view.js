@@ -1,3 +1,4 @@
+import {trainingDummy} from './muneco.js'
 import {leatherPanel,bendLeather} from './vision/leather-panel.mjs'
 import * as T from 'three'
 import {hide,leatherNormal,leatherAO} from './hide.js'
@@ -152,15 +153,27 @@ export function createBag(scene,rays){
   })
   const shadow=add(scene,new T.PlaneGeometry(1.52,1.52),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.67}),0,.018,0)
   shadow.rotation.x=-Math.PI/2
-  let dented=false
+  let dented=false,dummy=null
   const hook=new T.Vector3(),linkAxis=new T.Vector3()
   return function update(model,reduced){
     group.visible=shadow.visible=!!model
+    if(!model?.dummy&&dummy)dummy(null)
     if(!model)return
+    bag.visible=!model.dummy
     group.position.set(...ringWorld(model.point(0)))
     const dir=new T.Vector3(...ringWorld(model.point(.60))).sub(group.position)
     group.quaternion.setFromUnitVectors(up,dir.normalize())
     shadow.position.x=group.position.x;shadow.position.z=group.position.z
+    if(model.dummy){
+      dummy??=trainingDummy(group,scene,leather.normalMap)
+      dummy(model)
+      shadow.position.set(0,.018,ringWorld(model.anchor)[2])
+      if(rays.enabled){
+        group.updateWorldMatrix(true,false)
+        rays.local(group,bottom,top,.224,3)
+      }
+      return
+    }
     bag.rotation.y=model.twist
     if(rays.enabled){
       group.updateWorldMatrix(true,false)

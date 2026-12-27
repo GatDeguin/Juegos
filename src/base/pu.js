@@ -58,10 +58,10 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
       0, this.training = ["practice", "tutorial"].includes(this.opts.mode), this.left = this.opts.seconds * 60, this.foe = qt[e.rival], !this.foe) throw new Error("Invalid rival");
       this.enemy = hh(this.foe.hp);
       if(e.duel===1)this.duel=new JuegosTV.Duel(this)
-      if(e.mode==="bag"||e.mode==="bagDrill"){
+      if(e.mode==="bag"||e.mode==="bagDrill"||e.mode==="bagDummy"){
         this.training=true
         this.state="fight"
-        this.bag=new JuegosTV.HeavyBag(e.mode==="bagDrill",e.bagMass)
+        this.bag=new JuegosTV.HeavyBag(e.mode==="bagDrill",e.bagMass,e.mode==="bagDummy")
         this.left=this.bag.drill?this.bag.limit:0
       }
     }
@@ -13220,7 +13220,7 @@ vMapUv.y += wave.y * (sin(10.0 * position.x + wave.x) + .39 * sin(25.0 * positio
       c.updateProjectionMatrix(), story.stage.breathing=!!t?.breathing,story.stage.player=t?.player, story.stage.state=t, story.stage.subframe=n, story.render(this,!!t&&ke==="fight");
     }
   };
-  var kc = ["Puerto Sur", "Distrito Neón", "Gran Coliseo"], qo = { bagMenu:["Bolsa pesada","Heavy bag"],bag:["Bolsa libre","Free training"],bagDrill:["Precisión · 60 s","Precision · 60 s"], campaign: ["Campaña", "Career"], arcade: ["Arcade", "Arcade"], training: ["Entrenamiento", "Training"], trial: ["Contrarreloj", "Time attack"], tutorial: ["Tutorial", "Tutorial"], practice: ["Sparring", "Sparring"], options: ["Ajustes", "Settings"], board: ["Clasificación", "Rankings"], exit: ["Salir", "Exit"], credits: ["Crédit\
+  var kc = ["Puerto Sur", "Distrito Neón", "Gran Coliseo"], qo = { bagDummy:["Muñeco de práctica","Training dummy"],bagMenu:["Bolsa pesada","Heavy bag"],bag:["Bolsa libre","Free training"],bagDrill:["Precisión · 60 s","Precision · 60 s"], campaign: ["Campaña", "Career"], arcade: ["Arcade", "Arcade"], training: ["Entrenamiento", "Training"], trial: ["Contrarreloj", "Time attack"], tutorial: ["Tutorial", "Tutorial"], practice: ["Sparring", "Sparring"], options: ["Ajustes", "Settings"], board: ["Clasificación", "Rankings"], exit: ["Salir", "Exit"], credits: ["Crédit\
 os", "Credits"], cam: ["Webcam", "Webcam"], mute: ["Sonido", "Sound"], full: ["Pantalla completa", "Full screen"], lang: ["Idioma", "Language"], rules: ["Combate", "Fight"], access: ["Accesibilidad", "Accessibility"], audio: ["Audio y video", "Audio and video"], keys: ["Controles", "Controls"], back: ["Volver", "Back"], next: ["Continuar", "Continue"], fight: ["Pelear", "Fight"], begin: ["Empezar",
   "Start"], resume: ["Reanudar", "Resume"], menu: ["Menú principal", "Main menu"], restart: ["Reiniciar", "Restart"], pause: ["Pausa", "Pause"], replay: ["Repetición", "Replay"], rematch: ["Revancha", "Rematch"], win: ["Victoria", "Victory"], lose: ["Derrota", "Defeat"], draw: ["Empate", "Draw"], score: ["Puntos", "Points"], round: ["Asalto", "Round"], rounds: ["Asaltos", "Rounds"], length: ["Du\
 ración", "Length"], diff: ["Dificultad", "Difficulty"], speed: ["Velocidad", "Speed"], easy: ["Inicial", "Rookie"], normal: ["Clásica", "Classic"], expert: ["Experta", "Expert"], rise: ["Levantarse", "Get up"], hold: ["Mantener", "Hold"], tap: ["Pulsar", "Tap"], big: ["Texto grande", "Large text"], contrast: ["Alto contraste", "High contrast"], motion: ["Reducir movimiento", "Reduce motion"], flashes: [
@@ -13677,7 +13677,7 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
     }
     paintBag(f,cam){
       const b=f.bag,p=this.p,en=p.lang,g=b.goal,low=g>1
-      const highName=en?"High":"Arriba",lowName=en?"Low":"Abajo"
+      const highName=b.dummy?(en?"Head":"Cabeza"):en?"High":"Arriba",lowName=b.dummy?"Torso":en?"Low":"Abajo"
       Jo("bagHits",f.stats.landed+"")
       Jo("bagCombo","×"+b.chain)
       Jo("bagPower",b.peak?String(Math.round(b.impact.power*100/1.55)):"—")
@@ -13687,8 +13687,8 @@ confirm", center: "CENTER UP", still: "STILL", ok: "CONFIRM", clear: "CLEAR THE 
       const cue=tt("bagCue")
       cue.dataset.zone=b.drill?(low?"low":"high"):"free"
       const side=g%2?(en?"Right":"Derecha"):(en?"Left":"Izquierda")
-      const prompt=b.guide?.label??(b.drill?(low?lowName:highName)+" · "+side:(en?"Free training":"Bolsa libre"))
-      const detail=b.guide?.title??(b.drill?(cam||p.touch?(en?"Target":"Blanco"):(en?"Key ":"Tecla ")+Fs(p.keys[g])):(en?"Heavy bag":"Bolsa pesada")+" · "+b.mass+" kg")
+      const prompt=b.dummy?(en?"Head · Torso":"Cabeza · Torso"):b.guide?.label??(b.drill?(low?lowName:highName)+" · "+side:(en?"Free training":"Bolsa libre"))
+      const detail=b.dummy?$("bagDummy"):b.guide?.title??(b.drill?(cam||p.touch?(en?"Target":"Blanco"):(en?"Key ":"Tecla ")+Fs(p.keys[g])):(en?"Heavy bag":"Bolsa pesada")+" · "+b.mass+" kg")
       if(cue.lastChild.textContent!==prompt||cue.firstChild.textContent!==detail){
         cue.firstChild.textContent=detail;cue.lastChild.textContent=prompt
         if(!p.reduced)cue.animate([{transform:"translateX(-10px)",opacity:.5},{transform:"none",opacity:1}],{duration:150})
@@ -14385,16 +14385,17 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
     const pct=Math.round(100*b.correct/Math.max(1,f.stats.thrown))
     if(!b.summary){
       const rows=bagHistory()
-      const prev=rows.find(row=>row[0]===Number(b.drill)&&row[1]===b.mass)
+      const activity=b.dummy?2:Number(b.drill)
+      const prev=rows.find(row=>row[0]===activity&&row[1]===b.mass)
       const desc=tx("Anterior","Previous")
       b.summary=grid+'<p>'+b.mass+' kg · '+rpm+rate+(prev?' · '+desc+' '+prev[2]+rate+' / '+prev[3]+'%':'')+'</p>'
-      if(f.stats.thrown)try{localStorage.setItem(logKey,JSON.stringify([[Number(b.drill),b.mass,rpm,pct,seconds,b.score],...rows].slice(0,12)))}catch{}
+      if(f.stats.thrown)try{localStorage.setItem(logKey,JSON.stringify([[activity,b.mass,rpm,pct,seconds,b.score],...rows].slice(0,12)))}catch{}
     }
     return b.summary
   }
   function gymLog(){
     const rows=bagHistory(),tx=cornerText
-    const list=rows.map(([d,kg,r,p,s,pts])=>'<div class=line>'+$(d?"bagDrill":"bag")+' · '+kg+' kg · '+s+' s</div><p>'+r+tx(" contactos/min"," hits/min")+' · '+p+'% · '+pts+' pts</p>').join("")
+    const list=rows.map(([d,kg,r,p,s,pts])=>'<div class=line>'+$(d===2?"bagDummy":d?"bagDrill":"bag")+' · '+kg+' kg · '+s+' s</div><p>'+r+tx(" contactos/min"," hits/min")+' · '+p+'% · '+pts+' pts</p>').join("")
     Ln(tx("Mis asaltos","My rounds"),"bagMenu",list||'<p>'+tx("Terminá una sesión para registrar tu ritmo y precisión en este equipo.","Finish a session to log pace and accuracy on this device.")+'</p>')
   }
   function punches(){
@@ -14455,7 +14456,7 @@ s") + St("speed", "speed", Ai(Y.speed)) + St("assist", "rise", $(Y.assist ? "hol
     else if (i === "select") w_();
     else if(i==="punches")punches()
     else if(i==="gymLog")gymLog()
-    else if (i === "training") Ln($("training"), "home", Le("punches",cornerText("Guía de golpes","Punch guide"),"book")+Le("perita",cornerText("Pera de velocidad","Speed bag"),"train")+Le("soga",cornerText("Soga","Jump rope"),"clock")+Le("bagMenu",$("bagMenu"),"train","primary") + "<p>"+(Y.lang?"Train freely or follow the lit targets for 60 seconds.":"Practicá a tu ritmo o seguí los blancos durante 60 segundos.")+"</p>" + Le("tutorial", $("tutorial"), "book") + "<p>" + $("tutDesc") + "</p>" + Le("practice", $("practice"), "train") + "<p>" + $("sparDesc") + "</p>" + Le("keys", $("keys"), "arcade"));
+    else if (i === "training") Ln($("training"), "home", Le("punches",cornerText("Guía de golpes","Punch guide"),"book")+Le("bagDummy",$("bagDummy"),"train")+Le("perita",cornerText("Pera de velocidad","Speed bag"),"train")+Le("soga",cornerText("Soga","Jump rope"),"clock")+Le("bagMenu",$("bagMenu"),"train","primary") + "<p>"+(Y.lang?"Train freely or follow the lit targets for 60 seconds.":"Practicá a tu ritmo o seguí los blancos durante 60 segundos.")+"</p>" + Le("tutorial", $("tutorial"), "book") + "<p>" + $("tutDesc") + "</p>" + Le("practice", $("practice"), "train") + "<p>" + $("sparDesc") + "</p>" + Le("keys", $("keys"), "arcade"));
     else if(i==="bagMenu"){
       Ln($("bagMenu"),"training",Le("bag",$("bag"),"play","primary")+
         "<p>"+(Y.lang?"No time limit. Pause to finish and see your stats.":"Sin límite de tiempo. Pausá para terminar y ver tu resumen.")+"</p>"+
@@ -14496,7 +14497,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
     if(i==="bag")s.bagMass=bagMass
     s.corner=i==="campaign"
     s.rhythm=s.corner
-    if(i!=="bag"&&i!=="bagDrill")s.duel=1
+    if(i!=="bag"&&i!=="bagDrill"&&i!=="bagDummy")s.duel=1
     s.arm3d=1
     s.impulse=1
     s.esquina=1
@@ -14623,6 +14624,7 @@ lso</p><h3>WebGL 2</h3><p>Three.js r180 · MIT<br>Barlow Condensed · Jeremy Tri
           Y.harbor=!Y.harbor;Wn(Y);at("bagMenu",false,"harbor");break;
         case "bag":
         case "bagDrill":
+        case "bagDummy":
           ji(i)
           break;
         case "tutorial":

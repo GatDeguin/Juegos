@@ -22,7 +22,8 @@ export class BagMechanics{
     this.mass=[25,40,60].includes(kg)?kg:40
     this.inertia=this.mass*(3*radius**2+4*half**2)/12
     this.polar=.5*this.mass*radius**2
-    this.anchor=[0,2.64,.825]
+    this.hanger=[0,2.64,.825]
+    this.anchor=this.hanger
     this.center=[0,1.42,.825];this.axis=[0,1,0]
     this.v=[0,0,0];this.omega=[0,0,0];this.spin=0;this.twist=0
     this.dents=[]
@@ -31,7 +32,26 @@ export class BagMechanics{
   get velocity(){return [this.v[0],this.v[2]]}
   get direction(){return scale(this.axis,-1)}
   point(height){return add(this.center,this.axis,height)}
+  // The foam trainer pivots on a weighted base. A narrow head, torso and
+  // transverse shoulder pad replace the suspended bag's collision volume.
+  trainer(){
+    this.dummy=true
+    this.anchor=[0,.69,.764]
+    this.center=this.pointFromBase()
+    this.inertia=this.mass*.54
+  }
+  pointFromBase(){return add(this.anchor,this.axis,.73)}
   shape(){
+    if(this.dummy){
+      const y=this.axis,x=unit(cross(y,[0,0,1])),z=cross(x,y)
+      const right=add(scale(x,Math.cos(this.twist)),z,Math.sin(this.twist))
+      const shoulder=this.point(.014)
+      return {bag:true,bottom:this.point(-.426),top:this.point(.426),center:this.center,pads:[
+        [this.point(.207),this.point(.276),.13,'head'],
+        [this.point(-.303),this.point(-.033),.161,'body'],
+        [add(shoulder,right,-.153),add(shoulder,right,.153),.109,'body']
+      ]}
+    }
     return {bag:true,bottom:this.point(-.426),top:this.point(.426),center:this.center}
   }
   // A sustained glove is a compliant support. Its pressure can slow a
@@ -44,9 +64,17 @@ export class BagMechanics{
     const {mass,inertia}=this
     const offset=add(arm.fist,this.center,-1)
     const h=Math.max(-.426,Math.min(.426,dot(offset,this.axis)))
-    const armAxis=scale(this.axis,h)
-    const radial=add(offset,armAxis,-1),distance=norm(radial)
-    const overlap=radius+glove-distance
+    let armAxis=scale(this.axis,h),distance=Infinity,r=radius
+    if(this.dummy)for(const [a,b,size] of this.shape().pads){
+      const axis=add(b,a,-1),delta=add(arm.fist,a,-1)
+      const u=Math.min(1,Math.max(0,dot(delta,axis)/dot(axis,axis)))
+      const nearest=add(add(a,this.center,-1),axis,u)
+      const d=norm(add(offset,nearest,-1))
+      if(d-size<distance-r){distance=d;r=size;armAxis=nearest}
+    }
+    const radial=add(offset,armAxis,-1)
+    distance=norm(radial)
+    const overlap=r+glove-distance
     if(overlap<=0)return arm
     let n=distance>.0001?unit(radial):[0,0,-1]
     let depth=overlap
@@ -54,7 +82,7 @@ export class BagMechanics{
     // the centre line on the very next frame after a swept contact.
     if(touch&&age<=8&&dot(n,touch.normal)<.52){
       n=touch.normal
-      depth=radius+glove-dot(n,radial)
+      depth=r+glove-dot(n,radial)
     }
     const give=age<=5&&touch?this.give(touch):.008
     const correction=Math.max(0,depth-give)
@@ -69,7 +97,8 @@ export class BagMechanics{
   strike(h,d,height,angle,correct){
     const {mass,inertia,polar}=this
     const normal=unit(h.normal),speed=h.speed??h.power*3.5
-    const surface=add(this.v,cross(add(this.omega,this.axis,-this.spin),d))
+    const velocity=this.dummy?cross(this.omega,scale(this.axis,.73)):this.v
+    const surface=add(velocity,cross(add(this.omega,this.axis,-this.spin),d))
     const relative=add(scale(h.direction,speed),surface,-1)
     const closing=Math.max(0,-dot(relative,normal))
     const fistMass=3.25+4.4*(h.transfer||0)
@@ -101,6 +130,21 @@ export class BagMechanics{
         this.v=add(this.v,hit.dv,weight)
         this.omega=add(this.omega,hit.dw,weight)
         this.spin+=hit.ds*weight
+      }
+      if(this.dummy){
+        // Convert the linear impulse into torque around the anchored stem.
+        // Restore at 240 Hz so a slow video frame cannot change the rebound.
+        const lever=scale(this.axis,.73)
+        this.omega=add(this.omega,cross(lever,this.v),mass/inertia)
+        const restoring=cross(this.axis,[0,1,0])
+        this.omega=scale(add(this.omega,restoring,93*dt),Math.exp(-6.8*dt))
+        this.omega=add(this.omega,this.axis,-dot(this.axis,this.omega))
+        this.axis=unit(add(this.axis,cross(this.omega,this.axis),dt))
+        this.center=this.pointFromBase()
+        this.v=[0,0,0]
+        this.spin-=(45*this.twist+7.2*this.spin)*dt
+        this.twist+=this.spin*dt
+        continue
       }
       this.spin-=(5.1*this.twist+2.65*this.spin)*dt
       this.twist+=this.spin*dt

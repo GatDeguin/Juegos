@@ -66,11 +66,27 @@ export function powder(scene){
  const iceTint=new T.Color(.52,.83,1),nightTint=new T.Color(.62,.69,.89)
  const uniforms={height:{value:720},tint:{value:new T.Color()}}
  const snow=new T.Points(g,new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms,
-  vertexShader:`attribute float r,a;uniform float height;varying float alpha,cloud,spark;
-   void main(){vec4 pos=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*pos;gl_PointSize=clamp(height*abs(r)/(-pos.z),1.,76.);alpha=abs(a);spark=step(a,0.);cloud=step(r,0.);}`,
-  fragmentShader:`uniform vec3 tint;varying float alpha,cloud,spark;
+  vertexShader:`attribute float r,a;uniform float height;varying float alpha,cloud,spark,seed;
+   void main(){vec4 pos=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*pos;seed=fract(float(gl_VertexID)*.61803399);
+    float size=height*abs(r)/max(.01,-pos.z);
+    spark=step(a,0.);cloud=step(r,0.);
+    float grain=(1.-cloud)*(1.-spark);
+    gl_PointSize=clamp(size*(1.+.43*grain),1.,76.);
+    alpha=abs(a)*mix(1.,smoothstep(.11,.97,size),grain);
+   }`,
+  fragmentShader:`uniform vec3 tint;varying float alpha,cloud,spark,seed;
   void main(){vec2 q=gl_PointCoord-.5;
-    float f=dot(q,q)*4.;
+    // Anisotropic flecks and broken grains, with a few glints. Stable
+    // per-particle orientation avoids flickering through a helmet turn.
+    float grain=(1.-cloud)*(1.-spark);
+    float aspect=fract(71.371*seed);
+    float angle=seed*6.283185;
+    float c=cos(angle),s=sin(angle);
+    vec2 local=mat2(c,-s,s,c)*q;
+    vec2 shape=local*vec2(1.+.81*aspect,1.);
+    float contour=.068*smoothstep(-.25,.11,local.y)*smoothstep(-.2,.09,local.x);
+    shape.y+=contour;
+    float f=mix(dot(q,q),dot(shape,shape),grain)*4.;
     float soft=max(0.,1.-f);
     float mask=mix(smoothstep(.0,.73,soft),soft*soft*soft,cloud);
     if(cloud>.5){
@@ -78,8 +94,11 @@ export function powder(scene){
      vec3 h=fract(ij.xyx*vec3(.131,.113,.147));h+=dot(h,h.yzx+19.73);
      mask*=.56+.74*fract((h.x+h.y)*h.z);
     }
-    vec3 color=mix(mix(tint*1.39,tint,cloud),vec3(2.6,1.42,.67),spark);
-    gl_FragColor=vec4(color,alpha*mask);
+    float glint=smoothstep(.93,.99,fract(seed*19.377));
+    float light=1.+grain*(.16-.38*local.y-.29*aspect+glint*.79);
+    vec3 color=mix(tint*light,vec3(2.6,1.42,.67),spark);
+    float opacity=mix(1.,.76+.27*glint,grain);
+    gl_FragColor=vec4(color,alpha*mask*opacity);
   #include <colorspace_fragment>
   }`}))
  snow.frustumCulled=false;scene.add(snow)
@@ -215,9 +234,9 @@ export function powder(scene){
     const reach=(.14+t*(.26+1.25*b))*dir
     const fore=.68+.19*k+t*(1.15*r-.59)
     const rise=(4.96*k+1.27)*t*(1-t)*force*speed
-    const dust=i%6===0
+    const dust=i%4===0
     emit(x+reach*Math.cos(fx)+fore*Math.sin(fx),y+.022+rise,z+reach*Math.sin(fx)-fore*Math.cos(fx),
-     dust?-(.037+.22*t):.0015+.009*b*b,(dust?.18:.81)*(1-t)*force)
+     dust?-(.045+.24*t):.0015+.007*b*b,(dust?.19:.66)*(1-t)*force*(1-.45*ice))
    }
   }
   if(c.length-s.d<33)for(let i=0;i<395;i++){

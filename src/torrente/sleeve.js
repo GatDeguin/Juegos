@@ -131,6 +131,7 @@ export function drysuitSleeve(root,material,side){
  root.add(mesh)
  const fore=new T.Vector3(),upper=new T.Vector3(),out=new T.Vector3(),across=new T.Vector3()
  const basis=new T.Matrix4(),pos=g.attributes.position
+ const back=new T.Vector3(),seam=new T.Vector3()
  return (w,e,s)=>{
   fore.subVectors(e,w).normalize()
   upper.subVectors(s,e).normalize()
@@ -138,6 +139,10 @@ export function drysuitSleeve(root,material,side){
   out.crossVectors(across,fore)
   mesh.position.copy(w)
   mesh.quaternion.setFromRotationMatrix(basis.makeBasis(out,across,fore))
+  // Continuar la tela detrás del hombro en el espacio del torso. Evita
+  // mostrar la boca de la manga al mirar hacia abajo sobre la cascada.
+  back.set(.031*side,-.065,Math.max(.19,.18-s.z))
+  seam.set(back.dot(out),back.dot(across),back.dot(fore))
   const angle=Math.acos(clamp(fore.dot(upper),-1,1))
   const slope=Math.tan(.5*angle)
   const span=Math.min(.204,.125*slope)
@@ -148,13 +153,13 @@ export function drysuitSleeve(root,material,side){
    const l=wrist+i/rings*(end-wrist),delta=l-elbow
    const turn=angle*clamp(.5+delta/Math.max(.0001,2*span))
    const c=cos(turn),b=sin(turn)
-   const tail=Math.max(0,delta-span)
+   const tail=Math.max(0,delta-span),wrap=smooth(end-.105,end,l)
    const z=delta < -span?l:elbow-span+radius*b+tail*c
    const x=radius*(c-1)-tail*b
    for(let j=0;j<=around;j++){
     const n=i*(around+1)+j,k=n*4
     const dx=cut[k]+cut[k+2]*angle*.96,dy=cut[k+1]+cut[k+3]*angle*.96
-    pos.setXYZ(n,x+dx*c,dy,z+dx*b)
+    pos.setXYZ(n,x+dx*c+wrap*seam.x,dy+wrap*seam.y,z+dx*b+wrap*seam.z)
    }
   }
   pos.needsUpdate=true

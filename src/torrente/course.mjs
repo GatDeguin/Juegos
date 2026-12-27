@@ -1,4 +1,4 @@
-import {length,river,drops,clamp,mix,smooth,rng,zone,lake,rough,width,lane,approach} from './channel.mjs'
+import {length,river,drops,clamp,mix,smooth,rng,zone,lake,rough,rapid,width,lane,approach} from './channel.mjs'
 import {buoyancy,launch,flight,burst,wetness} from './waves.mjs'
 export * from './channel.mjs'
 const {sin}=Math
@@ -25,7 +25,7 @@ export function fresh(s=0){
  const f={s,t:0,u:0,vel:0,speed:0,turn:0,air:null,y:river(s),contact:null,impact:0,crash:0,boost:0,power:0,side:-1,
   spillForce:0,haul:0,assist:0,haulWait:0,strokeTurn:0,blade:0,lean:0,
   spillAt:-10,spill:0,spillSide:0,dip:0,mist:0,wet:.16,film:0,sprayAt:-5,sprayX:0,sprayS:s,sprayForce:0,spraySide:0,pressure:0,leftWash:0,rightWash:0,landing:0,airSpeed:0,airGap:0,
-  effort:1,braking:0,impactSide:0,force:0,streak:0,strokes:0,first:gates.filter(g=>g.s<s).length,next:gates.filter(g=>g.s<s).length,rock:rocks.filter(r=>r.s<s).length,hit:0,passed:0,stroke:0,chain:0,top:0,done:false,zone:zone(s)}
+  effort:1,braking:0,impactSide:0,force:0,streak:0,strokes:0,first:gates.filter(g=>g.s<s).length,next:gates.filter(g=>g.s<s).length,rock:rocks.filter(r=>r.s<s).length,hit:0,passed:0,stroke:0,chain:0,top:0,waterTop:0,done:false,zone:zone(s)}
  buoyancy(f,0,true)
  return f
 }
@@ -92,11 +92,15 @@ export function advance(f,{turn=0,paddle=false,side=0,strength=1,brake=false},dt
  let lipFlow=0
  for(const [lip] of drops)if(old<lip)lipFlow=Math.max(lipFlow,smooth(lip-23,lip-4,old))
  const current=3.9+rough(old)*2.05+.52*sin(old*.034)-flat*.97+Math.min(3,f.chain)*.13
- const flow=current+lipFlow*1.58-f.braking*(1.95-1.27*lipFlow-.6*flat)
+ // Al frenar, presentar el canto absorbe parte de la corriente rápida.
+ // La salida sigue desde reposo y la aceleración se integra a 120 Hz.
+ const surge=rapid(old)
+ const flow=current+lipFlow*1.58+surge-f.braking*(1.95-1.27*lipFlow-.6*flat+.64*surge)
  if(f.air)f.speed*=Math.exp(-.047*dt)
  else{
-  const drag=(flow-f.speed)*(.54+f.braking*.77)
-  f.speed+=clamp(drag+f.boost*2.55,-3.5,1.65+f.boost*.81)*dt
+  const drag=(flow-f.speed)*(.54+f.braking*.77+.032*surge)
+  const drive=1.65+.17*surge+f.boost*.81
+  f.speed+=clamp(drag+f.boost*(2.55+.12*surge),-3.5-1.85*f.braking,drive)*dt
   if(f.spill)f.speed=approach(f.speed,Math.min(f.speed,1.45),3.1*(1-smooth(1.12,2,f.spill)),dt)
  }
  f.s=Math.min(length,old+dt*f.speed)
@@ -105,7 +109,7 @@ export function advance(f,{turn=0,paddle=false,side=0,strength=1,brake=false},dt
  const release=f.spill?smooth(.46,1.06,f.spill)*(1-smooth(1.48,2.18,f.spill)):0
  const inward=-Math.sign(f.u)*smooth(.1,.46,Math.abs(f.u)/width(f.s))*release*4.3
  const drift=inward+rough(old)*.41*(sin(old*.062)+.66*sin(old*.171))
- const steer=f.turn*(2.54+.21*f.speed)+f.strokeTurn*f.boost*1.14
+ const steer=f.turn*(2.54+.21*Math.min(13,f.speed))+f.strokeTurn*f.boost*1.14
  f.vel=approach(f.vel,steer+drift,f.air?.34:5.9,dt)
  f.u+=dt*f.vel
  const edge=Math.min(23,width(f.s)-1.55)
@@ -134,6 +138,7 @@ export function advance(f,{turn=0,paddle=false,side=0,strength=1,brake=false},dt
   buoyancy(f,dt)
  }
  f.top=Math.max(f.top,speedOf(f))
+ if(!f.air)f.waterTop=Math.max(f.waterTop,f.speed)
  const r=rocks[f.rock]
  if(r&&f.s>=r.s-r.r-1.6){
   const clearance=r.r+.89

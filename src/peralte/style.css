@@ -69,6 +69,8 @@ dl{display:grid;grid-template-columns:1fr auto;row-gap:.4em;margin:1.2em 0 1.6em
 dd{font-weight:750;text-align:right}
 #hud{pointer-events:none;background:linear-gradient(#071b227a,transparent 20%),radial-gradient(ellipse at center,transparent 54%,#03131d40)}
 #hud>.telemetry,#hud>.course,#message,#start,#tracking{position:absolute;text-shadow:0 .1em .25em #061820b3}
+#hud.minimal .telemetry,#hud.minimal .course{display:none}
+#hud.minimal #message:not(:empty){top:max(9%,58px);font-size:clamp(14px,1.3vw,22px);background:#07222cb8}
 .telemetry{top:max(2.4vh,env(safe-area-inset-top));left:3vw;font:italic 900 clamp(17px,1.68vw,34px)/1 Race,sans-serif;text-transform:uppercase}
 .telemetry b{font-size:3.2em;line-height:1;letter-spacing:-.04em;padding-right:.12em;font-weight:900;color:#fff6d9}
 .telemetry span{color:var(--gold)}

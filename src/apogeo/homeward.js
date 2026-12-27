@@ -42,6 +42,20 @@ function hatch(g,z,sign,skin){
    add(face,band,skin,0,0,depth)
   }
   ring(handle,orange,0,0,0,.323,.035)
+  ring(face,rubber,0,0,.102,.541,.008)
+  ring(face,silver,0,0,.108,.516,.006)
+  for(let i=0;i<6;i++){
+   const part=group(face);part.rotation.z=(i+.5)*pi/3
+   for(const d of [-1,1]){
+    const y=.453,x=.054*d
+    disk(part,steel,x,y,.108,.016,.012,12)
+    disk(part,silver,x,y,.117,.009,.008,6)
+    disk(part,dark,x,y,.122,.004,.004,6)
+   }
+   box(part,steel,0,.274,.119,.032,.107,.023,.008)
+   box(part,gold,0,.307,.132,.022,.027,.006)
+   add(handle,new T.TorusGeometry(.323,.0359,12,12,.27),rubber).rotation.z=i*pi/3-.135
+  }
   for(let j=0;j<6;j++){
    const spoke=group(handle);spoke.rotation.z=j*pi/3
    box(spoke,steel,0,.163,0,.042,.32,.036)
@@ -119,6 +133,33 @@ function airlock(scene){
     }
     c.restore()
    }
+   // Quilt follows the pressure blanket. Keep scale in the surface,
+   // including the stitches, fabric bias and wrinkles near the clamps.
+   let seed=1476
+   const rand=()=>((seed=1664525*seed+1013904223>>>0)/4294967296)
+   for(let i=0;i<(frame?32:12);i++){
+    c.save();c.rotate(i*2*pi/(frame?32:12))
+    const y=frame?1.064:.702
+    const occlusion=c.createRadialGradient(0,y,0,0,y,frame?.129:.087)
+    occlusion.addColorStop(0,'#20190dd9');occlusion.addColorStop(1,'#48352200')
+    c.fillStyle=occlusion;c.fillRect(-.14,y-.14,.28,.28)
+    for(let j=0;j<9;j++){
+     const d=rand()-.5
+     c.beginPath();c.moveTo(.031*d,y)
+     c.quadraticCurveTo(d*.117,y+.061,d*.21,y+.069+rand()*.166)
+     c.lineWidth=.003+.007*rand();c.strokeStyle=j%2?'#20190e17':'#fff2';c.stroke()
+    }
+    c.restore()
+   }
+   c.resetTransform()
+   const src=c.getImageData(0,0,1024,1024),data=src.data
+   for(let j=0;j<1024;j++)for(let i=0;i<1024;i++){
+    const k=4*(i+j*1024)
+    const corrugation=frame?5*Math.sin(i*.062+1.46*Math.sin(.062*j))*Math.cos(.107*j):0
+    const n=(rand()-.5)*19+corrugation+((i+j)%4===0?2:-1)
+    data[k]+=n;data[k+1]+=n;data[k+2]+=n
+   }
+   c.putImageData(src,0,0)
   })
   return metal(0xffffff,.19,.69,{map,normalMap:ivory.normalMap,normalScale:new T.Vector2(.067,.067),roughnessMap:ivory.roughnessMap,side:frame?T.DoubleSide:T.FrontSide})
  }
@@ -129,6 +170,25 @@ function airlock(scene){
  bore(hull,1.48,-15.55,4.3,rubber)
  for(let j=0;j<6;j++)ring(hull,steel,0,0,-13.6-.67*j,1.442,.057)
  for(const z of [0,-4.2,-13.4]){
+  // Fixed fittings on the pressure side, clear of the swept door.
+  const id=z===0?'EV 01':z===-4.2?'IV 02':'AP 03'
+  for(const side of [-1,1]){
+   const plate=group(hull,side*1.071,.352,z+.046)
+   plate.rotation.z=-side*.29
+   box(plate,steel,0,0,0,.177,.125,.032,.01)
+   label(plate,0,.023,.019,.147,.043,side<0?id:'O₂','#fff4cc')
+   for(const x of [-.042,0,.042]){
+    disk(plate,black,x,-.026,.017,.017,.018,12)
+    disk(plate,x===0?go:silver,x,-.026,.029,.011,.008,12)
+   }
+   const line=new T.CatmullRomCurve3([[1.061,.41],[1.127,.49],[1.04,.582],[.827,.671],[.763,.817],[.518,.946]].map(([x,y])=>v(x*side,y,z+.052)))
+   add(hull,new T.TubeGeometry(line,28,.014,8),side<0?steel:gold)
+   for(const t of [.18,.43,.68,.91]){
+    const p=line.getPoint(t)
+    disk(hull,dark,p.x,p.y,z+.042,.025,.064,10)
+    disk(hull,silver,p.x,p.y,z+.076,.014,.011,6)
+   }
+  }
   flange(hull,.858,1.69,z,cladding);ring(hull,dark,0,0,z,.87,.052)
   for(const sign of [-1,1]){
    const x=sign*1.23
@@ -507,10 +567,20 @@ export function cockpit(scene,afloat=false){
    const y=-.43+j*.298
    box(bank,steel,0,y,.085,.341,.254,.014)
    for(let i=-1;i<=1;i++){
-    box(bank,i===0&&j===1?warning:go,.09*i,y+.076,.098,.046,.015,.024)
+    const marks=sign<0?(j?['BUS','BAT','AC']:['IMU','GPS','RCS']):(j?['O2','CO2','CAB']:['VHF','UHF','ANT'])
+    box(bank,dark,.09*i,y+.076,.098,.064,.034,.014)
+    box(bank,go,.09*i,y+.076,.108,.046,.012,.012)
+    label(bank,.09*i,y+.037,.102,.074,.022,marks[i+1])
+    for(const dx of [-1,1])disk(bank,silver,.09*i+dx*.034,y-.089,.095,.006,.012,6)
+    ring(bank,silver,.09*i,y-.033,.112,.037,.003)
     disk(bank,black,.09*i,y-.033,.116,.036,.05,18)
     rod(bank,silver,[.09*i,y-.033,.127],[.09*i,y-.01,.179],.011)
    }
+  }
+  for(const side of [-1,1]){
+   for(let i=0;i<6;i++)rod(frame,black,[sign*.71,side*(.083+i*.018),.086],[sign*.71,side*(.091+i*.018),.086],.021)
+   const harness=new T.CatmullRomCurve3([[1.089,.456,.131],[1.197,.433,.086],[1.26,.219,.036],[1.405,.166,.042],[1.614,.209,.075]].map(([x,y,z])=>v(x*sign,y*side,z)))
+   for(let k=0;k<3;k++)add(frame,new T.TubeGeometry(harness,20,.012,8),[steel,gold,dark][k],0,k*.024,0)
   }
   rod(frame,gold,[sign*.71,-.33,.086],[sign*.71,.318,.086],.019)
   for(const y of [-.33,.318])disk(frame,steel,sign*.71,y,.055,.036,.116)
@@ -522,6 +592,9 @@ export function cockpit(scene,afloat=false){
   const x=(i-1)*.299,y=-.618
   label(door,x,y-.071,.184,.22,.041,name)
   disk(door,dark,x,y+.023,.19,.069,.025)
+  ring(door,silver,x,y+.023,.208,.061,.004)
+  for(const dx of [-.113,.113])for(const dy of [-.079,.079])
+   disk(door,silver,x+dx,y+dy,.185,.008,.016,6)
   const button=disk(hinge,warning,x+.62,y+.023,.222,.048,.049)
   controls.push(button)
   for(const s of [-1,1])box(door,orange,x+s*.084,y+.022,.22,.015,.122,.076)
@@ -559,7 +632,8 @@ export function cockpit(scene,afloat=false){
   }
   for(const [i,b] of controls.entries()){
    b.position.z=.222-(active===i?.032*q.u:0)
-   b.material=active===i?warning:i<active?go:dark
+   const completed=afloat?(exit?2:active===1?1:0):k==='depart'?1:entry?2:Math.max(0,active)
+   b.material=active===i?warning:i<completed?go:dark
   }
   root.updateMatrixWorld(true)
   cam.position.set(wobble*Math.sin(43*t),-.1+wobble*Math.sin(57*t),1.65-(exit?range(f,.195,.62)*3.14:0))

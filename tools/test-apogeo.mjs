@@ -7,7 +7,7 @@ import {gesture} from '../src/apogeo/webcam.js'
 import {EVA,steps} from '../src/apogeo/game.js'
 
 const out='.work/apogeo/qa/'
-mkdirSync(out,{recursive:true})
+if(!process.env.MEMORIA)mkdirSync(out,{recursive:true})
 const fake=Array.from({length:21},()=>({x:.5,y:.5}))
 fake[9].y=.36;fake[8].x=.59
 assert.equal(gesture(fake,1,false).closed,false)
@@ -20,7 +20,7 @@ assert.equal(eva.tick(100,false,false,[0,0]),'fail')
 const b=await chromium.launch({channel:process.env.CHANNEL||'chrome',args:['--enable-unsafe-swiftshader','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']})
 let page
 const errors=[]
-const shot=async name=>page.screenshot({path:out+name+'.jpg',quality:94})
+const shot=async name=>{if(!process.env.MEMORIA)await page.screenshot({path:out+name+'.jpg',quality:94})}
 try{
  page=await b.newPage({viewport:{width:1366,height:768},offline:true})
  page.on('pageerror',e=>{errors.push(e.message);console.log(e)})

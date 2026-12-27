@@ -417,7 +417,7 @@ function gate(group,g,cloth,flags){
     for(let i=0;i<4;i++)b.strip(s-.22-i*.34,s-.04-i*.34,a-d*.12,.135,.018,accent)
   }
   for(let i=-6;i<=6;i++)b.strip(s-.075,s+.03,x+i*w/7,w/10,.021,accent)
-  b.mesh(group)
+  return b.mesh(group)
 }
 function cone(mat){
   const b=new Batch()
@@ -514,11 +514,13 @@ export function world(canvas){
   stacksMaterial.fog=false
   rocks.mesh(scene,stacksMaterial,false).layers.enable(1)
   const chunks=[],flags=[],shrubs=[],cloth=fabric()
+  // Switch only the marker finish. Width, position, flags and scoring stay identical.
+  const posts=[],reflective=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.68,color:0xa4b6ae})
   for(let s=-100;s<LENGTH+100;s+=100){
     const g=new T.Group()
     chunks.push(g);scene.add(g)
     chunk(g,s,mats,foliage,rng,time,rays,shrubs)
-    for(const item of gates)if(item.s>=s&&item.s<s+100)gate(g,item,cloth,flags)
+    for(const item of gates)if(item.s>=s&&item.s<s+100){const mesh=gate(g,item,cloth,flags);posts.push([mesh,mesh.material])}
   }
   const updateShrubs=roadsideShrubs(scene,shrubs,time)
   rays.build()
@@ -533,7 +535,11 @@ export function world(canvas){
   const body=rider(scene.environment,sun,scene,mats.pavement)
   let scale=1,slow=0,good=0,shadowAt=-1,profile='auto',stable=calm
   let tracing='auto'
-  function configure({quality,stability,tracing:rt='auto'}){
+  function configure({quality,stability,tracing:rt='auto',guidance}){
+    for(const [post,bright] of posts){
+      post.material=guidance==='road'?reflective:bright
+      post.receiveShadow=guidance==='road'
+    }
     tracing=rt
     if(profile!==quality){
       profile=quality;scale=quality==='eco'?.67:1;good=slow=0

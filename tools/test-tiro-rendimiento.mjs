@@ -13,7 +13,7 @@ assert.ok([0,.4,1].includes(rain),'RAIN debe ser 0, 0.4 o 1')
 const cameras=['tv','tercera','primera','cinematica','arquero','dron','senal']
 const order=views.split(',')
 assert.ok(order.length<=9&&order.every(v=>cameras.includes(v)))
-fs.mkdirSync(out,{recursive:true})
+if(!process.env.MEMORIA)fs.mkdirSync(out,{recursive:true})
 const b=await chromium.launch({channel:'chrome'})
 const page=await b.newPage({offline:true,viewport:{width,height},deviceScaleFactor:1})
 const errors=[]
@@ -28,7 +28,9 @@ function summarize(frames){
  const ms=frames.at(-1)-frames[0]
  dt.sort((a,b)=>a-b)
  const pct=p=>+dt[Math.floor(p*(dt.length-1))]?.toFixed(1)
- return {samples:dt.length,ms:Math.round(ms),fps:+(1000*dt.length/ms).toFixed(2),p50:pct(.50),p95:pct(.95),p99:pct(.99),max:pct(1),over25:dt.filter(t=>t>25).length}
+ const slow=dt.slice(-Math.ceil(dt.length*.01))
+ const low1=+(1000*slow.length/slow.reduce((a,b)=>a+b,0)).toFixed(2)
+ return {samples:dt.length,ms:Math.round(ms),low1,fps:+(1000*dt.length/ms).toFixed(2),p50:pct(.50),p95:pct(.95),p99:pct(.99),max:pct(1),over25:dt.filter(t=>t>25).length}
 }
 try{
  await page.addInitScript(({rain,light})=>{
@@ -99,8 +101,21 @@ try{
  const end=await inspect()
  const trace=await page.evaluate(()=>{window.__tlMeasure.active=false;return window.__tlMeasure})
  const all=summarize(trace.frames.slice(trace.events[0].i,trace.events.at(-1).i))
- const record={browser:b.version(),width,height,bootMs,setup,end,results,all,errors,...trace}
- fs.writeFileSync(path.join(out,'tiro-'+width+'-'+order.join('-')+'.json'),JSON.stringify(record,null,2))
+ // Asociar intervalos largos al último hito observado. La etiqueta fin
+ // incluye repetición y preparación del tiro siguiente.
+ const delays=[]
+ let cursor=0
+ for(let i=trace.events[0].i+1;i<trace.events.at(-1).i;i++){
+  const ms=trace.frames[i]-trace.frames[i-1]
+  if(ms<=25)continue
+  while(trace.events[cursor+1]?.i<=i-1)cursor++
+  const {tag,view,i:start}=trace.events[cursor]
+  delays.push([1+Math.floor(cursor/4),view,tag,Math.round(trace.frames[i-1]-trace.frames[start]),+ms.toFixed(1)])
+ }
+ assert.equal(delays.length,all.over25)
+ if(delays.length)console.log('Intervalos >25 ms · tiro, vista, fase, inicio (ms), duración (ms)',delays.slice(0,30))
+ const record={browser:b.version(),width,height,bootMs,setup,end,results,all,delays,errors,...trace}
+ if(!process.env.MEMORIA)fs.writeFileSync(path.join(out,'tiro-'+width+'-'+order.join('-')+'.json'),JSON.stringify(record,null,2))
  console.log('Serie',all)
  assert.deepEqual(end,setup)
  assert.deepEqual(errors,[])

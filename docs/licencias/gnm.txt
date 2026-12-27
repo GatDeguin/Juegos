@@ -11,7 +11,7 @@ mallas de Pulso, Liza, Pique, Tercer Toque, Golf, Tenis, Tiro Libre y La Última
 Ronda. El archivo de trabajo de Blender conserva la malla base y sus expresiones
 originales con cinco combinaciones adicionales.
 
-Tiro Libre, Pique, Tenis y Tercer Toque también usan geometría nativa de GNM. Se recortó el
+Tiro Libre, Pique, Tenis, Tercer Toque y el rescatista de APOGEO también usan geometría nativa de GNM. Se recortó el
 cuello, se conservaron la piel, los ojos, la dentadura y la lengua y se
 cuantizaron diez modos de identidad y cinco combinaciones de expresiones.
 Se añadieron oclusión precalculada, pesos del esqueleto del juego, peinados,

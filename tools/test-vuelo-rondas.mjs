@@ -11,6 +11,21 @@ try{
  await p.addInitScript(()=>{navigator.mediaDevices.getUserMedia=async()=>{throw Error('sin cámara')}})
  await p.goto(pathToFileURL(process.argv[2]||'Vuelo-Salvaje-Webcam.html').href+'#qa')
  await p.waitForFunction(()=>window.qa&&window.storyTest)
+ const settings=async()=>{
+  await p.locator('[data-a=settings]').first().click()
+  await p.click('[data-a="tab:video"]')
+ }
+ await settings()
+ for(const [id,n] of [['capScale','1.4'],['capTime','2']]){
+  await p.locator('[data-range="'+id+'"]').fill(n)
+ }
+ await p.reload()
+ await p.waitForFunction(()=>window.qa&&window.storyTest)
+ await settings()
+ assert.equal(await p.inputValue('[data-range=capScale]'),'1.4')
+ assert.equal(await p.inputValue('[data-range=capTime]'),'2')
+ await p.reload()
+ await p.waitForFunction(()=>window.qa&&window.storyTest)
  await p.evaluate(()=>{qa.save.unlocked=10;storyTest.start(0)})
  await p.waitForSelector('#flightNav')
  const line=()=>p.innerText('#speech')
@@ -26,6 +41,15 @@ try{
   storyTest.start(7)
  })
  await p.waitForFunction(()=>qa.u.game.stage==='live')
+ const caption=p.locator('#cap')
+ await caption.waitFor({state:'visible'})
+ const label=await caption.innerText()
+ assert.ok(label.trim())
+ assert.ok(Math.abs(await caption.evaluate(c=>parseFloat(c.style.fontSize))-1.148)<.002)
+ // At double duration the original caption must outlast the default 720 ms.
+ await p.waitForTimeout(820)
+ assert.equal(await caption.innerText(),label)
+ assert.ok(await caption.evaluate(c=>c.getBoundingClientRect().left>=0&&c.getBoundingClientRect().right<=innerWidth))
  const info=await p.evaluate(()=>{
   const g=qa.u.game
   const hit=qa.world.current.map((b,i)=>qa.hit(qa.world.coords(b))===i)

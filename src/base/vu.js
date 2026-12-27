@@ -194,7 +194,7 @@
       this.x = a.x, this.y = a.y, this.newPoint++, o && (this.press = n);
     }
   }, ae = new Rc();
-  var qi = ["mouse", "touch", "pen", "pad", "keys"], Bh = { lang: "es", size: 1, speed: 1, music: 0.45, fx: 0.7, amb: 0.48, quality: 1, aim: 0, txt: 1, quiet: false, still: false, high: false, auto: false, captions: true, vibe: true, fire: "Space", pause: "Escape", retry: "KeyR", left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown", padFire: 0 }, kh = "vs3d.1", Nt = (i, e = 0, t = 1e8) => typeof i ==
+  var qi = ["mouse", "touch", "pen", "pad", "keys"], Bh = { lang: "es", size: 1, speed: 1, music: 0.45, fx: 0.7, amb: 0.48, quality: 1, aim: 0, txt: 1, quiet: false, still: false, high: false, auto: false, captions: true, capScale: 1, capTime: 1, vibe: true, fire: "Space", pause: "Escape", retry: "KeyR", left: "ArrowLeft", right: "ArrowRight", up: "ArrowUp", down: "ArrowDown", padFire: 0 }, kh = "vs3d.1", Nt = (i, e = 0, t = 1e8) => typeof i ==
   "number" && Number.isFinite(i) && i >= e && i <= t, ia = false;
   function Vf() {
     let i = { ...Bh, still: matchMedia("(prefers-reduced-motion: reduce)").matches }, e = {};
@@ -211,7 +211,7 @@
       typeof a == typeof i[r] && (typeof a == "number" && !Nt(a, 0, 9) || typeof a == "string" && !/^[a-zA-Z0-9]{1,22}$/.test(a) || Object.assign(i, { [r]: a }));
     }
     ["es", "en"].includes(i.lang) || (i.lang = "es");
-    let s = { speed: [0.6, 1.4], size: [0.75, 1.3], quality: [0, 2], aim: [0, 2], txt: [1, 1.25], music: [0, 1], fx: [0, 1], amb: [0, 1], padFire: [0, 3] };
+    let s = { speed: [0.6, 1.4], size: [0.75, 1.3], quality: [0, 2], aim: [0, 2], txt: [1, 1.25], capScale:[1,1.6], capTime:[1,3], music: [0, 1], fx: [0, 1], amb: [0, 1], padFire: [0, 3] };
     for (let r of Object.keys(s)) (!Nt(i[r], ...s[r]) || ["quality", "aim", "padFire"].includes(r) && !Number.isInteger(i[r])) && (i[r] = Bh[r]);
     for (let r of qi) {
       let a = n.cal?.[r];
@@ -246,7 +246,7 @@ nds."], aSolo: ["Marcá 4 de 5 aves, de a una.", "Tag 4 of 5 birds, one at a tim
   "Credits"], exit: ["Salir", "Exit"], rest: ["Podés cerrar la pestaña.", "You can now close the tab."], nohistory: ["Tus resultados van a aparecer acá.", "Your results will appear here."], now: ["Actual", "Current"], free: ["Elegí el paisaje para los modos rápidos. Arcade sigue su propio recorrido.", "Choose a view for quick modes. Arcade has its own route."], tutorial: ["Tocá o hacé clic so\
 bre cada estrella en movimiento. Con teclado usá las flechas y Espacio. Con mando, stick y A.", "Tap or click each moving star. Use arrows and Space on a keyboard, or stick and A on a controller."], tut2: ["Practicá con estrellas. En Arcade marcás aves y en Platos, discos. Los círculos anuncian las salidas.", "Practice with stars. Tag birds in Arcade and discs in Discs. Rings show where targets will appear."],
   tutorialLive: ["Marcá 2 estrellas. En Arcade, buscá aves.", "Tag 2 stars. Look for birds in Arcade."], trackLive: ["Mantené la mira sobre la estrella", "Keep the reticle on the star"], fire: ["Marcar", "Tag"], aim: ["Mira", "Reticle"], place: ["Lugar", "Location"], controls: ["Controles", "Controls"], video: ["Imagen", "Display"], access: ["Juego", "Gameplay"], size: ["Tamaño de blancos", "Target size"], speed: ["Velocidad", "Speed"],
-  still: ["Movimiento reducido", "Reduced motion"], high: ["Alto contraste", "High contrast"], auto: ["Captura automática al apuntar", "Auto-tag on hover"], captions: ["Avisos de sonido", "Sound captions"], vibe: ["Vibración", "Vibration"], quality: ["Calidad 3D", "3D quality"], low: ["Baja", "Low"], medium: ["Media", "Medium"], hi: ["Alta", "High"], text: ["Texto grande", "Large text"], music: [
+  still: ["Movimiento reducido", "Reduced motion"], high: ["Alto contraste", "High contrast"], auto: ["Captura automática al apuntar", "Auto-tag on hover"], captions: ["Avisos de sonido", "Sound captions"], capScale:["Tamaño de avisos","Caption size"],capTime:["Duración de avisos","Caption duration"], vibe: ["Vibración", "Vibration"], quality: ["Calidad 3D", "3D quality"], low: ["Baja", "Low"], medium: ["Media", "Medium"], hi: ["Alta", "High"], text: ["Texto grande", "Large text"], music: [
   "Música", "Music"], fx: ["Efectos", "Effects"], amb: ["Ambiente", "Ambience"], ring: ["Anillo", "Ring"], cross: ["Cruz", "Cross"], dot: ["Punto", "Dot"], left: ["Izquierda", "Left"], right: ["Derecha", "Right"], up: ["Arriba", "Up"], down: ["Abajo", "Down"], remap: ["Presioná una tecla…", "Press a key…"], calibrate: ["Calibrar", "Calibrate"], mouse: ["Ratón", "Mouse"], touch: ["Táctil", "\
 Touch"], pen: ["Lápiz", "Pen"], pad: ["Mando", "Controller"], keys: ["Teclado", "Keyboard"], gain: ["Sensibilidad", "Sensitivity"], dead: ["Zona muerta", "Dead zone"], reset: ["Restablecer", "Reset"], calhelp: ["Marcá el centro de cada anillo con el dispositivo elegido.", "Tag the center of each ring with the selected device."], caldone: ["Corrección guardada", "Correction saved"], badcal: ["Us\
 á el control elegido y marcá el centro.", "Use the selected control and aim at the center."], check: ["Probar", "Test"], input: ["Dispositivo", "Device"], noPad: ["Mando desconectado", "Controller disconnected"], noSave: ["Guardado solo en esta sesión", "Session-only save"], noGL: ["Se necesita WebGL 2. Activá la aceleración gráfica en el navegador.", "WebGL 2 is required. Enable browser gra\
@@ -17588,8 +17588,7 @@ es" ? "es-AR" : "en-US"), ct = (i, e, t = "", n = "", s = "") => '<button data-a
     let { tab: i, device: e, assign: t } = H, n = (l, h = l) => '<button data-a="toggle:' + l + '" class="option"><span>' + ye(h) + '</span><b class="switch ' + (fe[l] === true || l === "txt" && fe.txt > 1 ? "yes" : "") + '"></b></button>', s = (l, h, u, d, f, g = true) => '<label class="option"><span>' + ye(l) + '</span><input aria-label="' + ye(l) + '" type="range" min="' + u + '" max="' + d + '\
 " step="' + f + '" data-range="' + l + '" value="' + h + '"><b>' + Math.round(h * (g ? 100 : 1)) + (g ? "%" : "") + "</b></label>", r = (l, h, u) => '<button data-a="' + l + '" class="option"><span>' + ye(h) + "</span><b>" + u + " " + Ct("next") + "</b></button>", a = Je.cal[e], o = "<nav>" + ["access", "video", "sound", "controls"].map((l) => ct("tab:" + l, l, "", l === i ? "sel" : "")).join("") +
     "</nav>", c = "";
-    return i === "access" && (c = s("size", fe.size, 0.75, 1.3, 0.05) + s("speed", fe.speed, 0.6, 1.4, 0.05) + n("auto") + n("vibe") + r("aim", "aim", ye(["ring", "cross", "dot"][fe.aim])) + r("lang", "language", fe.lang === "es" ? "Español" : "English")), i === "video" && (c = r("quality", "quality", ye(["low", "medium", "hi"][fe.quality])) + n("txt", "text") + n("still") + n("high") + n("captio\
-ns")), i === "sound" && (c = n("quiet", "mute") + s("music", fe.music, 0, 1, 0.05) + s("fx", fe.fx, 0, 1, 0.05) + s("amb", fe.amb, 0, 1, 0.05)), i === "controls" && (c = r("device", "input", ye(e)) + s("gain", a.gain, 0.35, 2.5, 0.05) + (e === "pad" ? s("dead", a.dead, 0, 0.55, 0.01) + r("padFire", "press", ["A", "B", "X", "Y"][fe.padFire]) : "") + $t(ct("cal", "calibrate", "target") + ct("reset",
+    return i === "access" && (c = s("size", fe.size, 0.75, 1.3, 0.05) + s("speed", fe.speed, 0.6, 1.4, 0.05) + n("auto") + n("vibe") + r("aim", "aim", ye(["ring", "cross", "dot"][fe.aim])) + r("lang", "language", fe.lang === "es" ? "Español" : "English")), i === "video" && (c = r("quality", "quality", ye(["low", "medium", "hi"][fe.quality])) + n("txt", "text") + n("still") + n("high") + n("captions")+s("capScale",fe.capScale,1,1.6,.1)+s("capTime",fe.capTime,1,3,.25)), i === "sound" && (c = n("quiet", "mute") + s("music", fe.music, 0, 1, 0.05) + s("fx", fe.fx, 0, 1, 0.05) + s("amb", fe.amb, 0, 1, 0.05)), i === "controls" && (c = r("device", "input", ye(e)) + s("gain", a.gain, 0.35, 2.5, 0.05) + (e === "pad" ? s("dead", a.dead, 0, 0.55, 0.01) + r("padFire", "press", ["A", "B", "X", "Y"][fe.padFire]) : "") + $t(ct("cal", "calibrate", "target") + ct("reset",
     "reset", "retry")) + "<p>" + ye("deviceInfo") + "</p>" + ["fire", "pause", "retry", "left", "right", "up", "down"].map((l) => r("bind:" + l, l, l === t ? ye("remap") : fe[l])).join("")), Zt("settings", o + '<div class="opts">' + c + "</div>" + $t(ct("studio",story.settingsName(),"book","flat")+ct("credits", "credits", "info", "flat") + ct("exit", "exit", "", "flat")));
   }
   function Os() {
@@ -17967,7 +17966,12 @@ n") + ct("help", "help", "help", "tutorial") + '</div></div><button class="place
   };
   var If = 0;
   function xc(i) {
-    fe.captions && sn("cap") && (sn("cap").textContent = ye(i), If = performance.now() + 720);
+    const cap=sn("cap")
+    if(!cap)return
+    if(!fe.captions){cap.textContent="";return}
+    cap.style.fontSize=(.82*fe.capScale)+"em"
+    cap.textContent=ye(i)
+    If=performance.now()+720*fe.capTime;
   }
   function Cn(i, e) {
     let t = sn(i);

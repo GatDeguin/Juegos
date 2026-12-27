@@ -4,7 +4,7 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {drive} from './brava-cases.mjs'
 const dir=process.argv[2]||'qa/brava/turnos'
-mkdirSync(dir,{recursive:true})
+if(!process.env.MEMORIA)mkdirSync(dir,{recursive:true})
 const browser=await chromium.launch({channel:'chrome'})
 try{
  const p=await browser.newPage({offline:true,viewport:{width:1280,height:720}})
@@ -12,10 +12,30 @@ try{
  const issues=[]
  p.on('pageerror',e=>issues.push(e.message))
  p.on('console',m=>{if(m.type()==='error')issues.push(m.text().slice(0,300))})
- await p.goto(pathToFileURL(process.argv[3]||'docs/Brava.html').href+'#qa')
+ const url=pathToFileURL(process.argv[3]||'docs/Brava.html').href
+ // El modo de ensayo da por cargado el mar. Verificar primero el arranque
+ // normal en frío, con las mismas pantallas por las que pasa el jugador.
+ await p.goto(url,{timeout:30000})
+ await p.click('#keyboard')
+ await p.evaluate(()=>{
+   window.bravaStages=[]
+   const observe=()=>{
+     const label=document.querySelector('#stage')
+     const progress=document.querySelector('main progress')
+     if(label?.offsetHeight&&progress?.offsetHeight&&bravaStages.at(-1)!==progress.value)bravaStages.push(progress.value)
+     if(document.body.dataset.page==='loading')requestAnimationFrame(observe)
+   }
+   document.querySelector('#start').click()
+   requestAnimationFrame(observe)
+ })
+ await p.waitForSelector('body[data-page=ride] #pause',{timeout:60000})
+ assert.deepEqual(await p.evaluate(()=>window.bravaStages),[1,2,3])
+ await p.click('#pause')
+ await p.waitForSelector('body[data-page=pause] #resume')
+ await p.goto(url+'?turnos#qa',{timeout:30000})
  const snap=async name=>{
    await p.evaluate(()=>document.fonts.ready)
-   await p.screenshot({path:dir+'/'+name+'.jpg',quality:94})
+   if(!process.env.MEMORIA)await p.screenshot({path:dir+'/'+name+'.jpg',quality:94})
    assert.ok(await p.evaluate(()=>document.querySelector('main').scrollWidth<=innerWidth+1),'Desborde en '+name)
  }
  const click=id=>p.click('#'+id)
@@ -56,7 +76,7 @@ try{
      brava.draw(brava.history[t],v)
      return document.querySelector('canvas').toDataURL('image/jpeg',.97).split(',')[1]
    },[tick,pov])
-   writeFileSync(dir+'/mar-'+tick+'.jpg',Buffer.from(src,'base64'))
+   if(!process.env.MEMORIA)writeFileSync(dir+'/mar-'+tick+'.jpg',Buffer.from(src,'base64'))
  }
  await click('best');await click('exit');await click('next')
  await snap('ranking')

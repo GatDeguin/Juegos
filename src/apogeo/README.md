@@ -1,10 +1,10 @@
 # Apogeo · Misión ISS
 
-[Jugá en el navegador](https://gatdeguin.github.io/Juegos/Apogeo.html) o descargá el [HTML autónomo](../../docs/Apogeo.html) y abrilo en Chrome o Edge con aceleración gráfica y WebGL 2. El archivo contiene el juego, la estación, los sonidos, el seguimiento de manos y los mapas. Funciona sin conexión. Al servirlo desde un sitio, usá HTTPS o localhost para poder solicitar la cámara.
+Abrí `Apogeo.html` de la raíz en Chrome o Edge con aceleración gráfica y WebGL 2 para jugar sin conexión. La [edición web](../../docs/Apogeo.html) necesita la carpeta `docs/apogeo` junto al HTML. Carga el seguimiento de manos solo si elegís la cámara. Al servirlo desde un sitio, usá HTTPS o localhost para poder solicitar la cámara.
 
 ## Del eclipse al rescate
 
-En **Plan de vuelo** elegí **Historia completa**. Durante el eclipse un impacto deja cuatro sistemas fuera de servicio. Las comunicaciones de Control, con voz en español y subtítulos, te guían durante el viaje. Durante el vuelo podés apretar **H** para reducir el visor. Quedan la mira, las indicaciones de maniobra, los subtítulos y los avisos de poco oxígeno. Volvé a apretar **H** para recuperar los controles.
+En **Plan de vuelo** elegí **Historia completa**. Durante el eclipse un impacto deja cuatro sistemas fuera de servicio. Control, tu compañero y tu personaje se comunican en español con subtítulos. Con **L** podés volver a escuchar la última indicación de Control cuando el canal esté libre. Durante el vuelo podés apretar **H** para reducir el visor. Quedan la mira, las indicaciones de maniobra, los subtítulos y los avisos de poco oxígeno. Volvé a apretar **H** para recuperar los controles.
 
 Después de reparar P3, girá el volante de la esclusa. Al cruzar, buscá el pulsador de cierre a la izquierda. Esperá a que se iguale la presión. Después de atravesar la estación, llegás a la **Cúpula**. Tenés 16 segundos antes de seguir hacia la cápsula. Con **Quedarme** o **V** podés mirar el planeta sin límite. Mové la mano en pinza, arrastrá o usá las flechas para mirar por los siete ventanales. **H** oculta el visor.
 

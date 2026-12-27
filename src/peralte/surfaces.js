@@ -135,14 +135,27 @@ export function surfaces(){
         // Las juntas siguen la ruta. La profundidad del betún y el agregado
         // dependen de la distancia de la cámara y del ancho en pantalla.
         float erosion=texture2D(map,vMapUv*vec2(2.8,.47)).r;
-        float repair=abs(fract((s+.43*sin(3.2*x)+.12*erosion+.015*fine)*.089)-.5)*11.24;
+        // Space repairs irregularly in road coordinates. Never seed with screen
+        // pixels or the moving camera. Both lanes share the same seam.
+        float cell=floor(s/17.);
+        float age=fract(52.982*fract(cell*.06711+.317));
+        float span=fract(31.752*fract(cell*.08654+.142));
+        float dist=s-17.*cell-(3.+10.*age);
+        float meander=.16*sin(2.42*x+cell)+.083*sin(8.03*x+age*25.)+.12*erosion+.017*fine;
+        float repair=abs(dist+meander+.41*(span-.5)*x);
+        float shoulder=smoothstep(.14,.74,span+.24*sin(.49*s+1.13*x));
+        float joint=1.-smoothstep(.016,.16,repair);
+        float repaved=(1.-smoothstep(1.14,1.26,abs(dist+.17*erosion+.04*fine)))
+          *(1.-smoothstep(.81,.94,abs(x-5.*(span-.5)+.17*erosion)))*step(.67,age);
         float roadAA=clamp(fwidth(s),.001,.45);
         float tar=(1.-smoothstep(.006,.019+roadAA,repair))*(1.-smoothstep(.028,.21,roadAA));
         float gravel=smoothstep(.48,.85,erosion)*smoothstep(2.43,4.08,abs(x));
-        diffuseColor.rgb*=1.-.36*tar-.065*wear+.32*gravel;
+        tar*=shoulder;
+        diffuseColor.rgb*=1.-.38*tar-.065*wear+.32*gravel-.19*repaved-.085*joint*shoulder;
+        diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,1.02,.96),gravel);
       `).replace('#include <roughnessmap_fragment>',`
         #include <roughnessmap_fragment>
-        roughnessFactor=clamp(roughnessFactor+.067+.12*gravel-.048*track-.092*tar,.71,.97);
+        roughnessFactor=clamp(roughnessFactor+.076+.12*gravel-.059*track*wear-.13*tar-.073*repaved+.048*(dirt-.45),.68,.985);
       `)
     }
     return mat

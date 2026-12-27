@@ -1,12 +1,13 @@
 import {createScene} from './scene.js'
 import {EVA,sites,steps,clamp,mix,airPercent,airScale} from './game.js'
 import {flightMenu} from './hand-menu.js'
-import {Segment,chapters,lines,crew,afterEVA,checkpoints} from './voyage.js'
+import {Segment,chapters,lines,crew,evaCalls,atSite,afterEVA,checkpoints} from './voyage.js'
 import {LifeSupport} from './audio.js'
 import {Webcam} from './webcam.js'
 
 import {plan,configure,description,result,safe,mixer,listen} from './plan.js'
 import {capture} from './capture.js'
+import {load} from './load.js'
 const $=id=>document.getElementById(id)
 const dom=id=>document.querySelector(id)
 const setText=(id,t)=>{if($(id).textContent!==t)$(id).textContent=t}
@@ -96,8 +97,17 @@ function repeatControl(){
  repeatTime=4.12
 }
 function transmission(q,dt){
- const list=q.radio||(plan.mode==='campaign'&&q.index===0?[[.32,2],[4.53,16]]:[])
- if(!q.segment)q.age=(q.age||0)+dt
+ if(!q.segment){
+  q.age=(q.age||0)+dt
+  if(plan.mode==='campaign'){
+   q.radio??=evaCalls[q.index].slice()
+   // Do not claim visual contact until the astronaut is at the worksite.
+   if(q.phase==='work'&&!q.called&&atSite[q.index]!=null){
+    q.called=true;q.radio.push([q.age,atSite[q.index]])
+   }
+  }
+ }
+ const list=q.radio||[]
  let id=null,offset=0
  for(const [start,line] of list)if(q.age>=start&&q.age<start+4.12){id=line;offset=q.age-start}
  const repeating=repeatTime>0&&id===null&&lastControl!==null&&!(q.flight?.heat>.24)
@@ -115,7 +125,7 @@ function transmission(q,dt){
   $('stage').classList.add('alarm')
  }
  const speaker=id>=16?crew[id-16]:'CONTROL'
- sound.transmit(id>=16?null:id,offset)
+ sound.transmit(id,offset)
  if(id!==null&&dom('#radio b').textContent!==speaker)dom('#radio b').textContent=speaker
  hide('radio',id===null)
  if(id!==null&&dom('#radio span').textContent!==lines[id])dom('#radio span').textContent=lines[id]
@@ -195,7 +205,7 @@ function dialog(kind,label,heading,html,buttons,back){
  for(const [i,[text,fn]] of buttons.entries()){
   const button=document.createElement('button')
   button.className=['primary','secondary','plain'][i]||'plain'
-  if(kind==='pause'&&i===0)button.dataset.resume=''
+  if((kind==='pause'||kind==='fail')&&i===0||kind==='pause'&&text==='Repetir Control')button.dataset.resume=''
   button.textContent=text;button.onclick=fn
   $('options').append(button)
  }
@@ -211,7 +221,7 @@ function guide(){
  '<p>En <b>Historia completa</b> seguí a Control desde el eclipse hasta el rescate. Después de las cuatro reparaciones, cruzá la esclusa y observá la Tierra en la Cúpula. Usá <b>V</b> para quedarte y otra vez para ir a la cápsula. Con <b>N</b> podés ver la Tierra de noche o de día. El avance se guarda en este navegador por tripulante y dificultad.</p>'+
  '<p>En la balsa arrastrá para mirar. Al llegar la lancha, usá <b>V</b> para seguir mirando o apuntá al salvavidas para subir.</p>'+
  '<p>Seguí el aro naranja para llegar a cada puesto. Mantené el gesto hasta acoplarte y soltá. El aro se pone verde al apuntar bien.</p>'+
- '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Con la mano abierta, apuntá por un segundo a la pausa, Continuar, la vista o los botones de la cúpula. Separá la mano del botón antes de volver a elegir. Si perdés la señal, el oxígeno queda en pausa.</p>'+
+ '<p><b>Webcam</b> · Mostrá una mano abierta, juntá índice y pulgar para calibrar y separalos. Mové la mano para apuntar y repetí la pinza para trabajar. Con la mano abierta, apuntá por un segundo a la pausa, Continuar, Repetir Control, Reintentar, el sonido, la vista o los botones de la cúpula. Separá la mano del botón antes de volver a elegir. Si perdés la señal, el oxígeno queda en pausa.</p>'+
  '<p><b>Sin cámara</b> · Usá el mouse o el dedo. Mantené el clic o arrastrá la pieza. También podés usar las flechas y Espacio.</p>'+
  '<p>En la aproximación, soltá para seguir por inercia y volvé a impulsar para acelerar. El traje frena al llegar. En el descenso usá <b>V</b> o el ojo para entrar a la cabina. Arrastrá o hacé pinza a los lados para inclinar la cápsula.</p>'+
  '<p><b>L</b> repite el último mensaje de Control cuando el canal está libre. <b>H</b> reduce el visor durante la historia. <b>V</b> permite mirar alrededor. <b>Esc</b> abre la pausa. Cada puesto tiene una reserva nueva. Por cada segundo de juego se consume oxígeno de '+airScale+' segundos de actividad exterior.</p>'+
@@ -249,6 +259,22 @@ async function prepare(target,useCam,keep=false){
  try{
   if(!sc||preparing){
    loading()
+   if(!sceneRequest&&window.orbitPack.files){
+    try{
+     await Promise.all(['mapas','estacion'].map(async key=>{
+      await load(key)
+      if(ticket===cancelPending&&$('phase'))setText('phase',key==='mapas'?'Tierra lista · Cargando la estructura de la ISS…':'ISS lista · Cargando los mapas de la Tierra…')
+     }))
+    }catch{
+     if(ticket!==cancelPending)return
+     stopCam()
+     dialog('error','APOGEO   /   CARGA','Faltan recursos de la órbita','<p>Comprobá la conexión y volvé a intentar. Sin conexión, usá la edición portátil de Apogeo.</p>',
+      [['Reintentar',()=>useCam?startCamera(target):prepare(target,false,keep)],['Portada',home]],home)
+     return
+    }
+    if(ticket!==cancelPending)return
+    if($('phase'))setText('phase','Preparando los instrumentos y la vista orbital…')
+   }
    sc=await (sceneRequest??=createScene($('world'),failGL))
    if(preparing)await preparing
    if(ticket!==cancelPending)return
@@ -260,6 +286,12 @@ async function prepare(target,useCam,keep=false){
    if(overlay!=='loading')loading()
    setText('phase',sc.rays.active?'Preparando la iluminación y el trazado de rayos…':'Preparando la iluminación de la estación…')
    await warm(q)
+   if(ticket!==cancelPending)return
+  }
+  if(target==='play'&&!keep&&plan.mode==='campaign'&&sound.loading&&sound.enabled&&sound.fx){
+   if(overlay!=='loading')loading()
+   setText('phase','Sintonizando la radio de la tripulación…')
+   await sound.readyForRadio()
    if(ticket!==cancelPending)return
   }
  }catch(err){if(ticket===cancelPending){console.error(err);failGL()};return}
@@ -338,6 +370,7 @@ function pause(){
  const buttons=[['Continuar',dismiss],story?['Reiniciar tramo',()=>beginSegment(story)]:['Reiniciar puesto',()=>newMission(game.index)]]
  if(camUse)buttons.push(['Sin cámara',()=>{stopCam();dismiss()}],['Recalibrar',()=>startCamera()])
  else buttons.push(['Activar webcam',()=>startCamera()])
+ if(lastControl!==null&&$('radio').hidden&&!(game.flight?.heat>.24))buttons.push(['Repetir Control',()=>{dismiss();repeatControl()}])
  buttons.push(['Salir',home])
  dialog('pause',story?game.label:'EVA 0'+(game.index+1)+'   /   '+game.site.zone,'En pausa',
  story?'<p>'+game.title+' · '+(game.task||'Continuá el viaje cuando quieras.')+'</p>'+mixer():
@@ -643,8 +676,8 @@ function hud(spot,lost){
 function loop(now){
  requestAnimationFrame(loop)
  const dt=clamp((now-previous)/1000,0,.08);previous=now
- const nav=camUse&&sc&&!preparing&&!document.hidden&&!quiet&&(!overlay||overlay==='pause')
- if(navigateByHand(dt,webcam,nav,overlay==='pause'||pausedLook||mode==='tour'||game?.segment&&!game.manual))return
+ const nav=camUse&&sc&&!preparing&&!document.hidden&&!quiet&&(!overlay||overlay==='pause'||overlay==='fail')
+ if(navigateByHand(dt,webcam,nav,!!overlay||pausedLook||mode==='tour'||game?.segment&&!game.manual))return
  if(!sc||preparing||overlay||mode==='home'||document.hidden)return
  if(sc.needs(mode==='tour'?null:game)){warmView();return}
  readInput(dt)
@@ -673,6 +706,7 @@ function loop(now){
  if(overlay)return
  hud(spot,lost)
  sc.render()
- sound.update(!lost&&!pausedLook,game,cursor.x,false,cursor.y)
+ // A missing palm pauses the tools and oxygen, but dialogue keeps its clock.
+ sound.update(!lost&&!pausedLook,game,cursor.x,false,cursor.y,true)
 }
 requestAnimationFrame(loop)

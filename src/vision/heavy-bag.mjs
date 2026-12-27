@@ -6,8 +6,9 @@ const sequence=[0,1,2,3,0,3,1,2,1,0,3,2,0,2,1,3]
 export const padHeight=[.235,-.204]
 
 export class HeavyBag extends BagMechanics{
-  constructor(drill=false,kg=40){
-    super(drill?40:kg)
+  constructor(drill=false,kg=40,dummy=false){
+    super(drill||dummy?40:kg)
+    if(dummy)this.trainer()
     this.contactCounts=[0,0,0,0]
     this.drill=drill
     this.elapsed=0;this.limit=drill?60*60:Infinity
@@ -28,7 +29,7 @@ export class HeavyBag extends BagMechanics{
     const center=this.point(0),d=h.point.map((v,i)=>v-center[i])
     const axis=this.direction
     const height=-d.reduce((sum,v,i)=>sum+v*axis[i],0)
-    const high=height>0,side=h.side,level=high?0:1
+    const high=this.dummy?h.zone==='head':height>0,side=h.side,level=high?0:1
     const code=level*2+(side>0?1:0)
     this.contactCounts[code]++
     const wanted=this.goal

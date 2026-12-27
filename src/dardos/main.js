@@ -74,7 +74,7 @@ function putDart(m,p,d,r=0){m.position.copy(p);m.up.set(0,1,0);m.lookAt(_t.copy(
 const human=p=>p.kind!=='cpu';
 function newDart(sk){const id=typeof sk==='string'?sk:'casa',m=dartMesh(SKINS.find(s=>s.id===id)||SKINS[0]);m.traverse(o=>o.layers.enable(1));scene.add(m);return m}
 function clearDarts(){G.lastHit=-10;G.detail=null;if(G.fl){scene.remove(G.fl.m);G.fl=null}for(const k of G.stuck)scene.remove(k.m);for(const k of G.loose)scene.remove(k.m);G.stuck=[];G.loose=[];if(G.cur){scene.remove(G.cur);G.cur=null}}
-function startMatch(cfg){G.cfg=cfg;G.q=[];clearDarts();G.ts=1;G.cine=null;G.look=0;G.legs=cfg.legs||[0,0];const PL=cfg.players;const K={x01:RU.X01,cricket:RU.Cricket,clock:RU.Clock,streak:RU.Streak,free:RU.Practice}[cfg.mode];G.g=new K(PL,cfg.opt||{});G.finP=null;$('#grito').className='';G.st='corte';G.hs=null;show('hud');A.ui(1);drawChalk();for(const k in cast.p){const c=cast.p[k];if(c.manual&&thr[k])thr[k].exit()}G.sumN=0;fadeCut(()=>beginTurn());if(G.wc?.state==='on')G.input='cam';if(cfg.rival)say(RIV[cfg.rival].cita.replace(/[«»]/g,''),3.4)}
+function startMatch(cfg){G.early=false;G.cfg=cfg;G.q=[];clearDarts();G.ts=1;G.cine=null;G.look=0;G.legs=cfg.legs||[0,0];const PL=cfg.players;const K={x01:RU.X01,cricket:RU.Cricket,clock:RU.Clock,streak:RU.Streak,free:RU.Practice}[cfg.mode];G.g=new K(PL,cfg.opt||{});G.finP=null;$('#grito').className='';G.st='corte';G.hs=null;show('hud');A.ui(1);drawChalk();for(const k in cast.p){const c=cast.p[k];if(c.manual&&thr[k])thr[k].exit()}G.sumN=0;fadeCut(()=>beginTurn());if(G.wc?.state==='on')G.input='cam';if(cfg.rival)say(RIV[cfg.rival].cita.replace(/[«»]/g,''),3.4)}
 function beginTurn(){const g=G.g,p=g.me;G.turnSt=G.gt;clearDarts();hud();drawChalk();
  if(human(p)){G.st='tiro';G.zoom=0;G.hold=-1;ready(.0);if(g.P.filter(human).length>1){shout(p.name,'Tres dardos');}
   if(G.wc?.state==='on')G.wc.G.reset([G.aim.x,G.aim.y]);tutorial()}
@@ -124,7 +124,7 @@ function score(e,f){const g=G.g,h=e.h,cpu=f.cpu,p=g.P[g.cur];hud();const D=G.cin
  if(e.win){after(G.cine?1.0:.5,()=>win(p,h))}
  else if(e.end){const w=e.over?1.6:(e.sum>=100?2.5:1.65)+(G.cine?.8:0);after(w,()=>e.over?over():endTurn())}
  else if(!cpu)after(G.cine?1.25:.32,()=>ready(.05))}
-function endTurn(){if(!human(G.g.me)){G.th.exit();G.look=0;fadeCut(()=>{A.pull();A.pull(.1);next()});return}retrieve(next)}
+function endTurn(){G.early=false;if(!human(G.g.me)){G.th.exit();G.look=0;fadeCut(()=>{A.pull();A.pull(.1);next()});return}retrieve(next)}
 function next(){G.g.next();beginTurn()}
 function retrieve(cb){
  const all=[...G.stuck].sort((a,b)=>b.tip.y-a.tip.y)
@@ -181,7 +181,7 @@ function doHand(dt){const s=G.hs,H=hand;const lf=set.mano==='izq'?-1:1;H.setLeft
  }
  s.t+=dt/ (G.cine?G.ts:1)*(G.cine?1:1);const z=G.zoom||0,t=s.t;let sx=.47,sy=-.55,dp=mix(.50,.62,z),gr=1,op=0,up=new V(.30*lf,1,.42),tilt=.10,drop=0;
  const wx=G.input==='cam'&&G.wc?clamp(G.wc.G.st==='open'?.12:0,0,1):0;
- if(s.m==='fetch'){const u=sm(0,.34,t);drop=1-u;if(t>=0&&G.cur){if(!G.cur.visible){G.cur.visible=true;A.grip()}}if(t>.36){s.m='aim';s.t=0}}
+ if(s.m==='fetch'){const u=sm(0,.34,t);drop=1-u;if(t>=0&&G.cur){if(!G.cur.visible){G.cur.visible=true;A.grip()}}if(t>.36){s.m='aim';s.t=0;if(G.early){G.early=false;say(G.input==='cam'?'Listo · Volvé a hacer la pinza':'Mano lista · Ya podés lanzar',1.15)}}}
  if(s.m==='aim'||s.m==='fetch'){const pl=G.hold>=0?Math.max(sm(0,.35,G.hold)*.35,G.pull||0):(G.wcHold?.25+clamp((G.wc.G.e||0)*-.15,0,.4):0);dp-=.10*pl;sy+=.05*pl;sx-=.03*pl;sx+=(G.sway.x+G.raw.vx*.02)*1.4;sy+=G.sway.y*1.4;tilt+=.05*pl;op=wx}
  if(s.m==='throw'){const RL=.085;if(t<RL){const u=t/RL,q=u*u;dp=mix(dp-.10,.76,q);sx=mix(.44,.20,q);sy=mix(-.50,-.20,q);tilt=mix(.15,.04,q);up.set(.28*lf,1,mix(.55,-.25,q))}else{const u=sm(RL,.30,t),d=sm(.34,.62,t);dp=.76+.05*u;sx=.20-.02*u;sy=-.20-.10*u;drop=d;op=1;tilt=.04-.55*u;up.set(.2*lf,1-.55*u,-.25-.9*u);if(!s.rel){s.rel=1}}
  }
@@ -201,7 +201,8 @@ function doRival(dt){const th=G.th,g=G.g,r=RIV[g.me.id];G.look=Math.max(0,(G.loo
  if(G.rt>=KEND&&!G.fl){const go=g.turn.length&&g.turn.length<3&&g.win<0&&!G.bustEnd;if(go&&G.rl&&G.look<=0){G.rt=0;G.rl=false}}}
 // ---------------------------------------------------------------- entrada
 function setInput(k){if(G.input!==k){G.input=k;if(k!=='cam')G.wcHold=0}}
-function press(){if(G.st==='tiro'&&G.hs?.m==='aim'&&G.hold<0){G.hold=0;G.lock={x:G.raw.x,y:G.raw.y,ax:G.aim0.x,ay:G.aim0.y};G.pull=0;G.tr=[]}else if(G.st==='retirar')G.pace=1.6}
+function earlyThrow(){if(G.st==='tiro'&&['fetch','throw'].includes(G.hs?.m)&&!G.early){G.early=true;say('Esperá a tener el dardo en la mano',1.4)}}
+function press(){if(G.st==='tiro'&&G.hs?.m==='aim'&&G.hold<0&&G.cur&&!G.fl){G.hold=0;G.lock={x:G.raw.x,y:G.raw.y,ax:G.aim0.x,ay:G.aim0.y};G.pull=0;G.tr=[]}else if(G.st==='retirar')G.pace=1.6;else earlyThrow()}
 function release(){if(G.hold<0)return;const tr=G.tr||[],n=performance.now();let fl=null;if(G.pull>.12&&tr.length>2){const r=tr.filter(q=>n-q.t<130);if(r.length>1){const a=r[0],b=r.at(-1),dt=Math.max(8,b.t-a.t)/1000,vy=-(b.y-a.y)/dt,vx=(b.x-a.x)/dt;if(vy>.55)fl={pow:clamp((vy/2.1)**.32,.76,1.28),slope:vx/Math.max(.4,vy)}}}
  if(fl)fire({flick:1,...fl});else if(G.pull>.12){G.hold=-1;say('Para el tiro técnico, tirá con un golpe hacia arriba',2.4)}else if(G.hold<.10)G.hold=-1;else fire({})}
 function inputs(){const c=$('#c');c.addEventListener('pointermove',e=>{const H=innerHeight,x=e.clientX/H-innerWidth/H/2,y=.5-e.clientY/H;if(e.pointerType==='touch'){if(!G.td)return;G.raw.x=clamp(G.td.ax+(x-G.td.x)*1.15,-.42,.42);G.raw.y=clamp(G.td.ay+(y-G.td.y)*1.15,-.42,.42);return}if(Math.abs(e.movementX)+Math.abs(e.movementY)>2&&G.input!=='cam')setInput('mouse');if(G.input==='cam')return;const ox=G.raw.x,oy=G.raw.y;G.raw.x=clamp(x,-.75,.75);G.raw.y=clamp(y,-.5,.5);if(G.hold>=0){G.tr.push({t:performance.now(),x,y:-y});if(G.tr.length>30)G.tr.shift();const d=G.lock.y-G.raw.y;G.pull=clamp(Math.max(G.pull*(d>.01?1:.985),(d-.035)/.14),0,1);}});
@@ -226,7 +227,7 @@ function camEv(e){if(e.k==='cuadro'){camPanel(e);return}
  if(panel==='cam'){const p=$$('#pasos div');if(e.k==='agarra'){G.cs=Math.max(G.cs,2);A.grip()}if(e.k==='tiro'){G.cs=3;A.thunk(14);$('#cams').textContent='Listo. Así de fácil: agarrar, apuntar, soltar.';$('#camgo').textContent='A jugar'}return}
  if(G.st!=='tiro'||G.input!=='cam')return;
  if(e.k==='agarra'){G.wcHold=1;A.grip();if(SV.tut<1){SV.tut=1;tutorial()}}if(e.k==='suelta'||e.k==='perdida'){G.wcHold=0;if(e.k==='suelta'&&SV.tut<3)say('Para tirar, llevá la mano hacia adelante mientras abrís los dedos',2.6)}
- if(e.k==='tiro'){if(G.hs?.m==='aim'){fire({cam:1,pow:e.pow,dx:e.dx,dy:e.dy,x:G.aim0.x*0+clamp(e.x,-.42,.42),y:clamp(e.y,-.42,.42)})}}}
+ if(e.k==='tiro'){if(G.hs?.m!=='aim')earlyThrow();else{fire({cam:1,pow:e.pow,dx:e.dx,dy:e.dy,x:G.aim0.x*0+clamp(e.x,-.42,.42),y:clamp(e.y,-.42,.42)})}}}
 function camPanel(e){const w=G.wc;if(panel==='cam'){if(e.seen)G.cs=Math.max(G.cs,1);$$('#pasos div').forEach((d,i)=>d.className=i<G.cs?'ok':i===G.cs?'a':'');if(w.lum<.16)$('#came').textContent='Hay poca luz sobre la mano. Prendé una lámpara delante tuyo.';else if(!w.err)$('#came').textContent=''}
  else{const v=$('#vist');let s='';if(!w.seen)s='No veo tu mano. Llevala al centro de la imagen.';else if(w.lum<.16)s='Poca luz: puede costar seguir la mano.';else if(G.input==='cam'&&G.st==='tiro'&&w.G.st==='open')s='Juntá pulgar e índice.';G.wm=s===G.ws?(G.wm||0)+1:0;G.ws=s;if(G.wm===12||!s){v.textContent=s;v.classList.toggle('v',!!s)}}}
 function camOpen(){if(playing())pauseSt();openP('cam');G.cs=0;$('#came').textContent='';const on=G.wc?.state==='on';$('#camgo').textContent=on?'A jugar':'Encender la cámara';if(on)G.wc.cv=$('#camv')}

@@ -182,15 +182,15 @@ function rewind(){
  fall='';toast=0;change('hud');countdown();delay=1.5
 }
 ui('rewind',rewind)
-function event(msg,type){
- if(type==='fall'){fall=msg;audio.ping(type);return}
+function event(msg,type,impact){
+ if(type==='fall'){fall=msg;audio.ping(type,impact);return}
  if(msg){
   const [action,points]=msg.split(/\s+(?=\+)/)
   $('cue').textContent=action
   $('cue').dataset.value=points||''
   toast=s.t+1.04
  }
- audio.ping(type)
+ audio.ping(type,impact)
 }
 function manualInput(){
  const k=key=>keys.has(key)

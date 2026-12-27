@@ -33,6 +33,28 @@ for(let i=0;i<4;i++){
 }
 console.log('Cuatro controles, un impacto por extensión, oscilación, torsión y amortiguación OK')
 
+for(let i=0;i<4;i++){
+  const s=game('bagDummy'),b=s.f.bag
+  assert.equal(b.shape().pads.length,3)
+  assert.deepEqual(b.hanger,new HeavyBag().anchor)
+  assert.ok(b.hanger[1]>b.shape().top[1])
+  const base=b.anchor.slice()
+  let travel=0
+  for(let k=0;k<36;k++){
+    hold(s,1,1<<i)
+    const hinge=b.point(-.73)
+    assert.ok(Math.hypot(...base.map((v,j)=>v-hinge[j]))<1e-6)
+    travel=Math.max(travel,b.offset[1])
+  }
+  assert.ok(travel>.01&&travel<.19)
+  assert.equal(s.f.stats.landed,1)
+  assert.equal(b.last.high,i<2)
+  assert.equal(b.last.side,i%2?1:-1)
+  hold(s,260)
+  assert.ok(Math.hypot(...b.offset)<.0001&&Math.abs(b.twist)<.0001)
+}
+console.log('Muñeco, apoyo fijo, cuatro controles, altura, recuperación y contacto único OK')
+
 // Same arm and height as the requested mark, first between two stamps,
  // then on the centre line. Only the second contact should earn points.
 const testBag=new HeavyBag(true)
@@ -67,8 +89,8 @@ drill.commit(record)
 assert.deepEqual(record,{wins:20,draws:1,losses:2,bagBest:b.score,replay:'antecedente'})
 console.log('Libre, precisión, mano y altura incorrectas, 16 aciertos, 60 s y récord aislado OK')
 
-function camera(rate,x,reach){
- const s=game(),f=s.f
+function camera(rate,x,reach,mode='bag'){
+ const s=game(mode),f=s.f
  let frame
  for(let i=0;i<55;i++){
    if(i%(60/rate)===0){
@@ -83,6 +105,10 @@ function camera(rate,x,reach){
 }
 for(const rate of [15,20,30,60]){
  assert.equal(camera(rate,0,.52).stats.landed,1)
+ const target=camera(rate,0,.52,'bagDummy')
+ assert.equal(target.stats.landed,1)
+ assert.ok(target.bag.last.high)
+ assert.equal(camera(rate,-.5,.54,'bagDummy').stats.landed,0)
  assert.equal(camera(rate,.02,.18).stats.landed,0)
  assert.equal(camera(rate,-.5,.54).stats.landed,0)
 }

@@ -116,6 +116,7 @@ export function routeLine(c,history){
  return points
 }
 // Predict the boardslide only on a line that reaches the box. Store the exit for replay.
+export function grabAmount(s){return s.grip*smooth((s.air-.025)/.30)}
 export function slideAmount(c,s){
  const next=c.features[s.next]
  if(s.rail)return smooth((16.8-(s.rail-s.d))/7.5)*smooth((s.rail-s.d+3.8)/7.5)*smooth((s.t-(s.mount??-1))/.19)
@@ -207,21 +208,22 @@ export function simulate(c,s,u,h,emit){
  }
  if(s.airTime){
   // Integrate in world space. Terrain only decides where flight ends.
-  const ground=c.y(s.d,s.x)
+  const ground=c.y(s.d,s.x),clearance=s.air
   s.air=(grounded?0:previousHeight-ground)+h*(s.rise-4.905*h)
   s.airTime+=h;s.rise-=9.81*h
   s.spin+=h*clamp(u.spin,-1,1)*Math.PI*2.35
   s.grip=approach(s.grip,u.grab?1:0,13,h)
   // La mano debe llegar al canto en vuelo. Un toque de un cuadro
   // no cuenta como agarre, y la ficha se cobra recién al aterrizar.
-  s.grabTime=s.grip>.87?s.grabTime+h:0
+  s.grabTime=grabAmount(s)>.87?s.grabTime+h:0
   if(s.grabTime>=.042)s.last=1
   if(s.air<=0){
+   const speed=Math.max(0,(clearance-s.air)/h)
    const spins=Math.round(Math.abs(s.spin)/Math.PI)
-   if(Math.abs(Math.sin(s.spin))>.90&&s.airTime>.72){emit('Alineá la tabla','fall');return}
+   if(Math.abs(Math.sin(s.spin))>.90&&s.airTime>.72){emit('Alineá la tabla','fall',speed);return}
    const points=(s.last?450:80)+spins*180
    s.score+=points
-   emit((s.last?'Indy':'Aterrizaje')+(spins?' '+spins*180+'°':'')+'  +'+points,'land')
+   emit((s.last?'Indy':'Aterrizaje')+(spins?' '+spins*180+'°':'')+'  +'+points,'land',speed)
    if(spins%2)s.switched=!s.switched
    s.align=s.spin-Math.sign(s.spin)*spins*Math.PI
    s.land=1;s.rise=0;s.spin=s.last=s.airTime=s.air=s.grabTime=0

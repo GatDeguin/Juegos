@@ -120,7 +120,10 @@ export async function world(canvas,onLost){
   const elevation=f.y+f.heave*(.33+.67*move)
   cam.position.set(centre(s)+f.u,elevation+1.25-jolt,-s)
   cam.rotation.set(tilt+shake*.52-(.20*f.lean+.068*f.blade)*(calm?.52:1),yaw,roll+shake*.44,'YXZ')
-  const rush=move*(lipLift*2.6+airflow*6.7+vertigo*3.7+f.landing*7.4+f.pressure*1.8)
+  // Abrir la vista en el chorro y dejarla descansar en el lago. El modo
+  // de movimiento reducido conserva la velocidad sin el cambio extra de lente.
+  const pace=calm?0:3.8*smooth(7,18,f.speed)
+  const rush=pace+move*(lipLift*2.6+airflow*6.7+vertigo*3.7+f.landing*7.4+f.pressure*1.8)
   cam.fov=clamp(72+f.speed*.265+rush+f.power*1.6+Math.max(0,1.36-cam.aspect)*15,67,96)
   boat.position.copy(cam.position)
   const trim=move*(f.pitch*.69-.085*f.landing+.044*vertigo)
@@ -132,7 +135,7 @@ export async function world(canvas,onLost){
   // Lean over the bow during the reach, keeping the point of entry in view.
   const seated=1-smooth(.01,.35,f.spill)+smooth(1.77,2.24,f.spill)
   const reach=f.air?0:(.55+.45*f.lean)*seated*(1-lipLift)*(1-smooth(.04,.34,f.landing))
-  cam.position.add(seat.set(0,.10,-(1.08+.09*f.lean)).applyEuler(boat.rotation).multiplyScalar(reach))
+  cam.position.add(seat.set(0,.055,-(.37+.096*f.lean)).applyEuler(boat.rotation).multiplyScalar(reach))
   U.wash.value.set(f.u,f.s,f.leftWash,f.rightWash)
   U.launchRing.value.set(f.sprayX,f.sprayS,f.t-f.sprayAt,f.sprayForce)
   U.saturation.value=f.wet;U.rush.value=f.film

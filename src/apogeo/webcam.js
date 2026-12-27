@@ -1,3 +1,4 @@
+import {load} from './load.js'
 import {clamp,mix} from './game.js'
 const dist=(a,b,aspect)=>Math.hypot((a.x-b.x)*aspect,a.y-b.y)
 export function gesture(p,aspect,closed){
@@ -47,7 +48,9 @@ export class Webcam{
    video.srcObject=stream;await video.play()
    if(!alive())return
    onStatus('Cargando el seguimiento local…')
-   const {worker,...pack}=window.orbitPack.vision
+   const {vision}=await load('manos')
+   if(!alive())return
+   const {worker,...pack}=vision
    const url=URL.createObjectURL(new Blob([worker],{type:'text/javascript'}))
    const detector=this.worker=new Worker(url)
    URL.revokeObjectURL(url)

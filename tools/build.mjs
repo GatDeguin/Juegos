@@ -28,7 +28,8 @@ import {portadas} from './fichines.mjs'
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
 const portable=!process.argv.includes('--web')
-const pulsoOnly=process.argv.includes('--pulso')
+const selection=[['--pulso','pu','pulso'],['--vuelo','vu','vuelo-salvaje'],['--vector','ve','vectorzero']].filter(([flag])=>process.argv.includes(flag))
+const partial=selection.length>0
 const read=f=>fs.readFileSync(f,'utf8')
 const games={pu:'Pulso.html',ve:'VectorZero-Webcam.html',vu:'Vuelo-Salvaje-Webcam.html'}
 const times=JSON.parse(read('src/voces/duraciones.json'))
@@ -57,7 +58,7 @@ const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
 if(portable){
-  if(!pulsoOnly)fs.writeFileSync('Jugar.html',localMenu())
+  if(!partial)fs.writeFileSync('Jugar.html',localMenu())
   for(const f of ['vision/wasm/vision_wasm_internal.js','vision/wasm/vision_wasm_internal.wasm','models/hand.task','models/face.task','models/pose.task']){
     pack[f]=gzipSync(fs.readFileSync('docs/'+f),{level:7}).toString('base64')
   }
@@ -76,7 +77,7 @@ if(portable){
     .replace('image,time,role','image,time,role,pack').replace('setup(role).catch','setup(role,pack).catch')
   offline='<script id="offline-worker" type="text/plain">'+worker.replaceAll('</script','<\\/script')+'</script><script id="offline-models" type="application/json">'+JSON.stringify(pack)+'</script>'
 }
-if(!pulsoOnly){
+if(!partial){
 buildTennis({modules,esbuild,pack})
 buildFreeKick({modules,esbuild,pack})
 buildGolf(portable,esbuild)
@@ -98,7 +99,7 @@ buildApogeo({pack:portable})
 if(portable)copiarPortatil('Chuza.html')
 }
 for(const [k,name] of Object.entries(games)){
-  if(pulsoOnly&&k!=='pu')continue
+  if(partial&&!selection.some(([,id])=>id===k))continue
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
   const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
@@ -111,4 +112,4 @@ for(const [k,name] of Object.entries(games)){
   if(portable)fs.writeFileSync(name,html.replace('<!--MODULE-->',()=>offline+code))
   console.log(name,scripts[k].length,'escenas',Math.round(fs.statSync('docs/'+name).size/1024),'KiB web')
 }
-portadas({portable,ids:pulsoOnly?['pulso']:[]})
+portadas({portable,ids:selection.map(([, ,id])=>id)})

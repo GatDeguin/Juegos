@@ -16,7 +16,7 @@ const settings={rays:read('rays',true),color:read('color',0),vibrate:read('vibra
 let mode='home',f=fresh(),view,loading,webcam=false,holding=false,disconnected=false
 let pointer=0,drag=null,shotUntil=0,endNotice=0,elapsed=0,last=0,count=3,back='home'
 // Preserve records from the former speed scale without comparing different races.
-const recordKey='current-v2-'
+const recordKey='current-v3-'
 let best=read(recordKey+'best',0),wasRecord=false
 artwork(touch)
 const fmt=t=>[Math.floor(t/60),Math.floor(t%60)].map(s=>String(s).padStart(2,'0')).join(':')+','+Math.floor(t*10)%10
@@ -227,7 +227,9 @@ function goBack(){
 function finish(){
  cam.stop();holding=false
  const result=score(f),pen=2*(target-f.passed)
- const stats=row('Tiempo en el río',fmt(f.t))+row('Puertas cruzadas',f.passed+' / '+target)+row('Penalización','+'+pen+' s')+row('Mejor racha',f.streak)+row('Choques',f.hit)+row('Velocidad máxima',Math.round(f.top*3.6)+' km/h')
+ const maximum=row('Máxima en el río',Math.round(f.waterTop*3.6)+' km/h')+
+  (f.top>f.waterTop+.5&&drops.some(([lip])=>lip>=startAt&&lip<f.s)?row('Con caída libre',Math.round(f.top*3.6)+' km/h'):'')
+ const stats=row('Tiempo en el río',fmt(f.t))+row('Puertas cruzadas',f.passed+' / '+target)+row('Penalización','+'+pen+' s')+row('Mejor racha',f.streak)+row('Choques',f.hit)+maximum
  const time='<div class="result">'+fmt(result)+'</div>'
  let html
  if(kind===2){
@@ -240,7 +242,7 @@ function finish(){
   const key=recordKey+'practice-'+practice,record=read(key,0)
   if(!record||result<record)write(key,result)
   html=head(f.passed===target?'Tramo limpio':'Tramo completo',sections[practice][1])+time+
-    row('Puertas',f.passed+' / '+target)+row('Choques',f.hit)+row('Mejor tiempo',fmt(read(key,result)))+
+    row('Puertas',f.passed+' / '+target)+row('Choques',f.hit)+maximum+row('Mejor tiempo',fmt(read(key,result)))+
     primary('restart','Repetir tramo')+button('choose','Elegir tramo')
  }else{
   wasRecord=!best||result<best
@@ -290,12 +292,12 @@ function drawUI(){
  if(mode==='ride'&&f.t>endNotice)$('notice').textContent=''
  if(kind===1&&mode==='ride'&&!f.spill&&settings.hud&&f.t>endNotice){
   const gate=gates[f.next]
-  if(gate&&gate.s<endAt&&gate.s-f.s<54){
+  if(gate&&gate.s<endAt&&gate.s-f.s<Math.max(54,f.speed*4.6)){
    const diff=gate.u-f.u-.2*f.vel
    notice(Math.abs(diff)<gate.w*.66?'Mantené la línea':diff<0?'←  Girá a la izquierda':'Girá a la derecha  →',.13)
   }
  }
- const next=drops.find(([s])=>s>=f.s&&s-f.s<38)
+ const next=drops.find(([s])=>s>=f.s&&s-f.s<Math.max(38,f.speed*3.8))
  if(mode==='ride'&&f.spill>=1.065&&settings.hud){
   const control=webcam?'Remá':touch?'Mantené el centro':pad()?'Mantené A':'Mantené Espacio'
   const progress=Math.floor(clamp((f.spill-1.065)/.725)*20)*5

@@ -44,7 +44,7 @@ for(const hz of [60,100,144])for(const clean of [true,false]){
 console.log('Simulación de 24 puertas con y sin choques a 60, 100 y 144 Hz OK')
 if(process.argv.includes('--sim'))process.exit(0)
 
-fs.mkdirSync(out,{recursive:true})
+if(!process.env.MEMORIA)fs.mkdirSync(out,{recursive:true})
 const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',args:['--enable-unsafe-swiftshader']})
 const errors=[]
 async function open(options={}){
@@ -79,7 +79,7 @@ async function open(options={}){
   await page.evaluate(()=>document.fonts.ready)
   return page
 }
-const shot=(page,name)=>page.screenshot({path:out+name+'.jpg',quality:93})
+const shot=(page,name)=>process.env.MEMORIA?Promise.resolve():page.screenshot({path:out+name+'.jpg',quality:93})
 try{
   const p=await open(process.env.PROFILE?{viewport:{width:1280,height:720}}:{})
   const state=s=>p.waitForSelector('body[data-state="'+s+'"]')
@@ -166,8 +166,17 @@ try{
 
   const q=await open({viewport:{width:1280,height:720}})
   await shot(q,'portada')
+  await q.click('#configure')
+  await q.selectOption('#guidance','road')
+  await q.click('#apply')
+  await q.reload()
+  await q.click('#configure')
+  assert.equal(await q.inputValue('#guidance'),'road')
+  await q.click('#apply')
   await q.click('#manual')
   await q.waitForSelector('body[data-state=run]')
+  assert.equal(await q.isVisible('.course'),false)
+  assert.equal(await q.isVisible('#stop'),true)
   await q.keyboard.down('ArrowUp')
   // Acelerar el reloj de animación del navegador, sin atajos en el juego.
   await q.evaluate(()=>{

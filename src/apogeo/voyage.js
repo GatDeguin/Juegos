@@ -18,15 +18,29 @@ export const lines=[
  "La lancha está en camino. ¿Escuchás el mar?",
  "Ya están a tu lado. Cuando quieras, subí a bordo.",
  "Qué bueno tenerte de vuelta en casa, Apogeo.",
- "Entramos en sombra. Vi fragmentos junto a los paneles.",
- "Control, cuatro sistemas en línea. Regresamos juntos.",
+ "Nos pegaron micrometeoritos en pleno eclipse.",
+ "Del circuito interno me ocupo yo.",
+ "Te veo junto a la antena. Ojo con el cable.",
  "Presión estable. Te espero en la cápsula.",
- "A bordo. Cerrá la escotilla.",
+ "Ya estoy adentro. Pasá, yo cierro.",
+ "Listos para frenar.",
+ "Aguantá. Esa vibración es del escudo.",
+ "Tres paracaídas abiertos. Bajamos juntos.",
+ "Ahí están. Mirá la proa de la lancha.",
+ "Control, salgo a revisar los paneles.",
+ "Voy a regular el caudal.",
+ "Veo la fisura. Preparo el soldador.",
+ "Cuatro sistemas en línea. Regresamos juntos.",
+ "Escotilla cerrada. Subiendo la presión.",
  "Control, estamos sujetos.",
- "Listos para frenar."
+ "Te escucho, Control. Voy con los paracaídas.",
+ "Sí, se escucha el mar. Estamos en la balsa.",
+ "Tengo la lancha a la vista."
 ]
-// Lines 0–15 use the existing radio recording. Crew replies are captioned.
-export const crew=['TRIPULANTE','APOGEO','TRIPULANTE','TRIPULANTE','APOGEO','TRIPULANTE']
+// Two banks of four-second takes. The original Control track stays intact.
+export const crew=[...Array(9).fill('TRIPULANTE'),...Array(9).fill('APOGEO')]
+export const evaCalls=[[[.12,16],[3.95,2],[8.1,25]],[[.21,17],[4.36,26]],[],[]]
+export const atSite=[null,null,18,27]
 // Each numeric destination hands control back to a playable EVA.
 // A timed segment never spends oxygen or contributes to the EVA score.
 const auto=(area,index,title,seconds,next,radio=[],task='')=>({area,index,title,seconds,next,radio,task})
@@ -38,25 +52,25 @@ export const chapters={
  cooling:auto('transfer',1,'Rumbo a Columbus',6.4,1,[[.3,3]]),
  antenna:auto('transfer',2,'Rumbo a Kibō',6.4,2,[[.3,4]]),
  leak:auto('transfer',3,'Rumbo a P3',6.4,3,[[.3,5]]),
- return:auto(lock,3,'Regreso a la ISS',8,'hatch',[[.5,6],[4.68,17]]),
+ return:auto(lock,3,'Regreso a la ISS',8,'hatch',[[.24,6],[4.4,28]]),
  hatch:hold(lock,'Esclusa Quest','Girá el volante de la escotilla',1.65,'enter'),
  enter:auto(lock,3,'Ingreso a la esclusa',6.8,'seal'),
  seal:hold(lock,'Esclusa Quest','Cerrá la escotilla exterior',1.2,'pressure'),
- pressure:auto(lock,3,'Presurización',7.4,'station'),
- station:auto(lock,3,'De vuelta en la ISS',9,'cupola',[[1.6,8],[5.76,18]]),
+ pressure:auto(lock,3,'Presurización',7.4,'station',[[1.8,29]]),
+ station:auto(lock,3,'De vuelta en la ISS',9,'cupola',[[1.2,8],[5.36,19]]),
  cupola:auto('cupola',6,'Cúpula de la ISS',16,'board'),
  board:hold(lock,'Puerto de atraque','Abrí el paso a la cápsula',1.35,'cross'),
- cross:auto(lock,3,'Embarque',4.5,'undock',[[.4,19]]),
+ cross:auto(lock,3,'Embarque',4.5,'undock',[[.4,20]]),
  undock:hold(pod,'Cápsula Apogeo','Liberá los anclajes',1.3,'depart'),
- depart:auto(pod,3,'Separación de la ISS',9,'burn',[[.14,20],[2.66,9],[6.79,21]]),
+ depart:auto(pod,3,'Separación de la ISS',9,'burn',[[.08,30],[2.57,9],[6.73,21]]),
  burn:hold(pod,'Salida de órbita','Encendé el motor de frenado',1.45,'entry'),
- entry:auto(pod,3,'Reentrada atmosférica',19,'chute',[[.4,10],[14,11]]),
+ entry:auto(pod,3,'Reentrada atmosférica',19,'chute',[[.12,10],[4.28,22],[14,11]]),
  chute:hold(pod,'Descenso','Tirá del mando de paracaídas',1.25,'canopy'),
- canopy:auto(sea,3,'Paracaídas desplegados',10.8,'splash'),
+ canopy:auto(sea,3,'Paracaídas desplegados',10.8,'splash',[[.1,31],[4.55,23]]),
  splash:auto(sea,3,'Amerizaje',4.6,'escape'),
  escape:hold(sea,'Cápsula a flote','Destrabá la salida',1.45,'out'),
  out:auto(sea,3,'Salida a la balsa',7.6,'wait'),
- wait:auto(sea,3,'En la balsa',28,'retrieve',[[2,13]]),
+ wait:auto(sea,3,'En la balsa',28,'retrieve',[[2,13],[6.2,32],[15.2,24],[19.36,33]]),
  retrieve:hold(sea,'Rescate','Agarrá el salvavidas para subir',1.3,'aboard'),
  aboard:auto(sea,3,'A bordo',6,null,[[.8,15]])
 }

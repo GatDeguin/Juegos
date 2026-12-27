@@ -29,6 +29,16 @@ try{
       return {end:UR.st==='fin',win:UR.g.win,darts:UR.g.P.map(p=>p.darts)}
     }
   })
+  // Deliberate early press during the pickup. No buffered or free dart.
+  await page.evaluate(()=>{
+    UR.startMatch({mode:'free',players:[person('A')]})
+    for(let i=0;i<90&&UR.hs?.m!=='fetch';i++)UR.tick(1/60)
+  })
+  await page.keyboard.press('Space')
+  assert.match(await page.textContent('#tip'),/Esperá/)
+  await page.evaluate(()=>step(1.4))
+  assert.match(await page.textContent('#tip'),/Mano lista/)
+  assert.equal(await page.evaluate(()=>UR.g.P[0].darts),0)
   for(const id of ['beto','colo','tano','doctora']){
     const r=await page.evaluate(id=>{const r=UR.RIV[id];return play({mode:r.mode,opt:r.opt,rival:id,best:id==='doctora'?2:0,players:[person('Vos'),{name:r.n,kind:'cpu',id,skin:'casa'}]},77)},id)
     assert.ok(r.end&&r.win>=0,id+' '+JSON.stringify(r));console.log('La noche ·',id,r.darts.join(' y '),'dardos')
