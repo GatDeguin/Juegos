@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {sunlight} from './skylight.mjs'
 import {path,clamp} from './flight.mjs'
@@ -86,8 +87,10 @@ export const lightField=`
 // keeps a paused frame, a replay and a recording consistent. Alpha stores the
 // ray endpoint so the full resolution pass can reject foreground leakage.
 export function sunMist(uniforms,vertexShader){
+ uniforms.moonlight=moonlight
  return new T.ShaderMaterial({uniforms,vertexShader,depthTest:false,depthWrite:false,
   fragmentShader:lightField+`
+   uniform bool moonlight;
    uniform mat4 eyeToWorld;
    uniform highp sampler3D vapour;
    uniform float airTime,baseHeight;
@@ -123,7 +126,9 @@ export function sunMist(uniforms,vertexShader){
     float amount=(1.-exp(-farPoint*.012))*(1.-smoothstep(3420.,3710.,-eye.z));
     vec3 radiance=vec3(1.,.575,.265)*light*(.013*phase);
     vec3 fog=(1.-trans)*vec3(.135,.268,.395);
-    gl_FragColor=vec4(radiance*amount+fog,min(z,136.));
+    vec3 air=radiance*amount+fog;
+    if(moonlight)air=vec3(.12,.24,.49)*dot(air,vec3(.31,.58,.11));
+    gl_FragColor=vec4(air,min(z,136.));
    }`
  })
 }

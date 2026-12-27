@@ -7,6 +7,8 @@ import {insulation,lifePack,missionPatch,helmetTrim} from './lifePack.js'
 // They participate in the reflection scene, even outside the raster frustum.
 const shell=metal(0xe8ecea,.21,.35)
 const twill=insulation()
+const folded=insulation()
+folded.vertexColors=true
 const gasket=metal(0x131313,.17,.63)
 const stripe=metal(0xbf281b,.11,.51)
 const lamp=lit(0xd4edff)
@@ -125,14 +127,21 @@ function bellows(parent,a,b,radius,endRadius,seed){
  const axis=b.clone().sub(a)
  const g=group(parent,...a.toArray()),length=axis.length()
  g.quaternion.setFromUnitVectors(v(0,1,0),axis.normalize())
- const steps=64,slices=32,verts=[],uv=[],idx=[]
+ const steps=80,slices=32,verts=[],uv=[],idx=[],shade=[]
  for(let i=0;i<=steps;i++){
   const t=i/steps,y=length*t
   for(let j=0;j<=slices;j++){
    const u=j*Math.PI*2/slices,crease=seed+t*65+2.1*Math.sin(u+t*11)+1.14*Math.sin(3*u-t*6)+.63*Math.sin(u*5+seed+14*t)
    const stiffness=.85+.23*Math.cos(u*2+seed)+.19*Math.sin(t*12+seed)
    const r=(radius*(1-t)+endRadius*t)*(.975+stiffness*(.053*Math.cos(crease)+.014*Math.sin(2.8*crease))+.042*Math.sin(2*u+4*t)+.02*Math.sin(7*u+6*t))
-   verts.push(r*Math.cos(u),y,r*Math.sin(u));uv.push(2*j/slices,3*t)
+   // Oclusión dentro de los pliegues y junto al aro de cada junta.
+   const valley=.5-.5*Math.cos(crease)
+   const seam=Math.abs(Math.sin(u+.15*Math.sin(t*6.+seed)))
+   const edge=Math.min(t,1-t)
+   const ao=.99-.29*valley*valley-.28*Math.exp(-edge*21)-.16*Math.exp(-seam*23)
+   shade.push(ao,ao+.012*valley,ao+.038*valley)
+   const radiusAtSeam=r+.0021*Math.exp(-seam*18)
+   verts.push(radiusAtSeam*Math.cos(u),y,radiusAtSeam*Math.sin(u));uv.push(2*j/slices,3*t)
    if(i&&j){
     const p=verts.length/3-1
     idx.push(p-slices-2,p-1,p,p,p-slices-1,p-slices-2)
@@ -142,7 +151,16 @@ function bellows(parent,a,b,radius,endRadius,seed){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals()
- add(g,geo,twill)
+ geo.setAttribute('color',new T.Float32BufferAttribute(shade,3))
+ // Unir normales en la costura del cilindro para que no haya un corte de luz.
+ const n=geo.attributes.normal
+ const start=v(),end=v()
+ for(let i=0;i<=steps;i++){
+  const a=i*(slices+1),b=a+slices
+  start.fromBufferAttribute(n,a).add(end.fromBufferAttribute(n,b)).normalize()
+  n.setXYZ(a,start.x,start.y,start.z);n.setXYZ(b,start.x,start.y,start.z)
+ }
+ add(g,geo,folded)
  return g
 }
 export function exterior(){
@@ -158,7 +176,14 @@ export function exterior(){
    insignia.rotation.y=-.35
    missionPatch(insignia,0,0,-.005,.047)
   }
-  rod(upper,stripe,[0,.111,0],[0,.154,0],.111,36,.11)
+  rod(upper,stripe,[0,.111,0],[0,.154,0],.111,48,.11)
+  // Dobladillo y presillas del brazalete de identificación.
+  for(const y of [.115,.150])rod(upper,dark,[0,y,0],[0,y+.0017,0],.1114,48)
+  for(let j=0;j<12;j++){
+   const u=j*Math.PI/6
+   const tack=box(upper,gasket,.1113*Math.sin(u),.117,.1113*Math.cos(u),.009,.004,.0016)
+   tack.rotation.y=u
+  }
   for(const y of [.106,.154])rod(upper,gasket,[0,y,0],[0,y+.006,0],.111,36)
   ellipsoid(outer,twill,...elbow.toArray(),.085,.086,.083)
   const hip=v(.11*s,-.705,.046),knee=v(.185*s,s>0?-1.122:-1.06,s>0?-.097:-.218)

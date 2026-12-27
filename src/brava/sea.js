@@ -330,9 +330,9 @@ void main(){
  // The fingertips split the water. The trailing wave remains on the
  // surface when the hand lifts, following its recorded contact points.
  float age=wp.z-trace.z;
- float elevation=wp.y-brush.y+noise.x*(.039+.057*max(.0,age));
+ float elevation=wp.y-brush.y+noise.x*(.013+.074*max(.0,age));
  float finger=brush.z*smoothstep(-.04,.041,age)*(1.-smoothstep(.16,.48,abs(wp.x-brush.x)));
- float spread=.032+.078*max(0.,age);
+ float spread=.019+.115*max(0.,age);
  float off=abs(elevation);
  float fork=1.-smoothstep(.0,.66*spread,abs(off-.94*spread));
  N=normalize(N+vec3(0.,.22*sign(elevation),-.042)*finger*fork);
@@ -584,9 +584,13 @@ void main(){
  froth+=churn*(.16+.26*noise.g+.54*pattern)+.18*churn*ridge;
  water+=vec3(.046,.19,.18)*churn*(1.-aerated);
  float line=1.-smoothstep(.0,spread,off);
- froth+=finger*(line+.47*fork)*(.49+1.13*lace+.42*bubble);
+ // Displaced water banks up on either side of the narrow furrow.
+ // Only the edges entrain air. Let the trough close behind the hand.
+ float cut=finger*(1.-smoothstep(.075,.52,age));
+ water*=1.-cut*line*.35;
+ froth+=finger*(.24*line+fork*(.64+.58*cut))*(.63+1.09*lace+.67*bubble);
  float sprayTip=length((wp-trace.xyz)*vec3(1.,1.,.68));
- froth+=trace.w*(1.-smoothstep(.018,.098,sprayTip))*(.73+.72*lace);
+ froth+=trace.w*(1.-smoothstep(.016,.065,sprayTip))*(.96+.88*lace);
  // Lower-cost tangent-plane approximation in Eco.
  if(!traceWater&&abs(wp.z)<5.&&abs(delta)<3.&&rise<.67){
    vec4 p=reflectionMatrix*vec4(wp,1.);

@@ -1,7 +1,7 @@
 // «La Última Ronda» — orquestación: estados, cámara, tiro, rival, webcam e interfaz
 import * as T from 'three';
 import{loadPack}from'./assets.js';import{makeRenderer,buildScene,lights,captureEnv,Post,ContactView,U}from'./render.js';import{Cast,Thrower,REL,KEND}from'./people.js';import{Hand,ease}from'./hand.js';import GR from'./grip.json';
-import{dartMesh,SKINS,solveAim,stepDart,newState,tipOf,DT,TIP}from'./dart.js';import{makeBoard,Glow,Reticle,atmos}from'./board.js';import*as RU from'./rules.js';import{Audio}from'./audio.js';import{Webcam}from'./webcam.js';import{RIV,ORDEN,palabra}from'./data.js';
+import{dartMesh,SKINS,solveAim,stepDart,newState,tipOf,DT,TIP}from'./dart.js';import{makeBoard,Glow,Reticle,atmos}from'./board.js';import*as RU from'./rules.js';import{Audio}from'./audio.js';import{Webcam}from'./webcam.js';import{handMenu}from'./hand-menu.js';import{RIV,ORDEN,palabra}from'./data.js';
 const{BY}=RU,V=T.Vector3,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),mix=(a,b,t)=>a+(b-a)*t;
 const sm=(a,b,t)=>{t=clamp((t-a)/(b-a),0,1);return t*t*(3-2*t)};
 let seed=(Date.now()%2147483000)+1;const rnd=()=>{seed=(seed*48271)%2147483647;return seed/2147483647};const gauss=()=>Math.sqrt(-2*Math.log(1-rnd()*.999999))*Math.cos(6.28318*rnd());
@@ -77,7 +77,7 @@ function clearDarts(){G.lastHit=-10;G.detail=null;if(G.fl){scene.remove(G.fl.m);
 function startMatch(cfg){G.early=false;G.cfg=cfg;G.q=[];clearDarts();G.ts=1;G.cine=null;G.look=0;G.legs=cfg.legs||[0,0];const PL=cfg.players;const K={x01:RU.X01,cricket:RU.Cricket,clock:RU.Clock,streak:RU.Streak,free:RU.Practice}[cfg.mode];G.g=new K(PL,cfg.opt||{});G.finP=null;$('#grito').className='';G.st='corte';G.hs=null;show('hud');A.ui(1);drawChalk();for(const k in cast.p){const c=cast.p[k];if(c.manual&&thr[k])thr[k].exit()}G.sumN=0;fadeCut(()=>beginTurn());if(G.wc?.state==='on')G.input='cam';if(cfg.rival)say(RIV[cfg.rival].cita.replace(/[«»]/g,''),3.4)}
 function beginTurn(){const g=G.g,p=g.me;G.turnSt=G.gt;clearDarts();hud();drawChalk();
  if(human(p)){G.st='tiro';G.zoom=0;G.hold=-1;ready(.0);if(g.P.filter(human).length>1){shout(p.name,'Tres dardos');}
-  if(G.wc?.state==='on')G.wc.G.reset([G.aim.x,G.aim.y]);tutorial()}
+  G.wcHold=0;if(G.wc?.state==='on')G.wc.G.reset([G.aim.x,G.aim.y]);tutorial()}
  else{G.st='rival';G.look=0;const k=p.id;const th=thr[k]||(thr[k]=new Thrower(cast.p[k],GR));th.enter();G.th=th;G.rt=-.55;G.rd=0;G.rl=false;plan()}}
 function ready(d=.35){G.cur=newDart(G.g.me.skin);G.cur.visible=false;G.hs={m:'fetch',t:-d};if(!G.wcKeep){}plan();hud()}
 function plan(){const g=G.g;if(!g)return;const c=g.plan?.(),h=set.ayuda&&human(g.me);let t='';if(g.t==='x01'){t=c?`Para cerrar: <b>${c.map(RU.name).join('</b> <b>')}</b>`:''}else if(g.t==='clock')t=`Buscá el <b>${g.me.at>20?'Bull':g.me.at}</b>`;else if(g.t==='streak')t=`Pegale al <b>${RU.name(g.tg)}</b>`;else if(g.t==='cricket'&&h)t=`Conviene el <b>${RU.name(g.target())}</b>`;$('#plan').innerHTML=t;
@@ -100,7 +100,7 @@ function launch(p,x,y,pow,m,cpu){const a=solveAim(p,x,BY+y,14.2,new V(gauss()*.9
  A.whoosh(Math.min(.34,f.T/(G.ts*f.rate)),p.x)
  return f}
 function land(f){const m=f.m,g=G.g,h=f.h;const vx=clamp(f.x*1.3,-1,1);G.fl=null;const sisal=f.mat==='sisal';
- if(f.stick){const x=f.x+(f.dx||0),y=f.y+(f.dy||0),dep=sisal?.0095:f.mat==='cuero'?.012:.050;const d=f.d.clone();d.y+=.035+(sisal?0:.03);d.normalize();const k={m,tip:new V(x,y,-dep),d,r:f.roll,t0:G.gt,amp:.075+.10*rnd(),ph:rnd()*6,mat:f.mat,h};G.stuck.push(k);A.thunk(f.v.length(),vx,f.mat);if(f.wire)A.tink(vx,.25);chips(x,y,sisal?0xcdb48a:0x5a3a22,5)}
+ if(f.stick){const x=f.x+(f.dx||0),y=f.y+(f.dy||0),dep=sisal?.0095:f.mat==='cuero'?.012:.050;const d=f.d.clone();d.y+=.035+(sisal?0:.03);d.normalize();const k={m,tip:new V(x,y,-dep),d,r:f.roll,t0:G.gt,amp:.075+.10*rnd(),ph:rnd()*6,mat:f.mat,h};G.stuck.push(k);if(sisal)board.punctureAt(x,y);A.thunk(f.v.length(),vx,f.mat);if(f.wire)A.tink(vx,.25);chips(x,y,sisal?0xcdb48a:0x5a3a22,5)}
  else{A.thunk(f.v.length(),vx,'ladrillo');if(f.mat==='alambre')A.tink(vx,1);const v=new V(f.v.x*.25+gauss()*.35,.25+gauss()*.25,1.05+rnd()*.9);const s=f.S.at(-1);G.loose.push({m,p:s.p.clone(),v,d:s.d.clone(),w:new V(gauss()*9,gauss()*7,gauss()*4),t:0,n:0});if(f.mat==='ladrillo')chips(f.x,f.y,0x8a5a48,9)}
  if(f.roce)A.clatter(vx,.5);G.shake=1;if(!f.cpu&&navigator.vibrate)try{navigator.vibrate([18,30,8])}catch(e){}
  if(G.cine){G.ts=.32;G.cine={ph:'hit',t0:G.gt,at:{x:f.x,y:f.y}};after(.30,()=>G.ts=1);after(f.h.pts?1.15:.7,()=>{G.cine=null;G.ts=1;A.setTension(G.press*.6)})}
@@ -141,7 +141,7 @@ function over(){const p=G.g.me;G.rec=p.top>SV.bestStreak;SV.bestStreak=Math.max(
 function finish(){const g=G.g,c=G.cfg;if(!human(g.me)&&G.th)G.th.exit();G.st='fin';G.finP=c.rival||null;glow.set(null);const w=g.P[g.win],hw=w&&human(w);let h='';
  if(g.t==='streak'){const p=g.me;h=`<h2>${p.sc} puntos</h2><p class="rel">${G.rec?'Nuevo récord de la casa: ':'Mejor seguidilla: '}${p.top} al hilo. ${G.rec?'Nando lo anotó en el marco del espejo.':'El récord está en '+SV.bestStreak+'.'}</p>`}
  else{h=`<h2>${c.rival?(hw?'Paga '+RIV[c.rival].n:'Pagás vos'):'Gana '+esc(w?.name||'')}</h2>`;if(c.rival)h+=`<p class="rel">${hw?RIV[c.rival].gana:RIV[c.rival].pierde}</p>`;if(g.t==='x01'||g.t==='cricket')h+=`<table><tr><th></th>${g.P.map(p=>`<th>${esc(p.name)}</th>`).join('')}</tr>`+[['Promedio por turno',p=>(p.pts/Math.max(1,p.darts)*3).toFixed(1)],['Mejor turno',p=>g.t==='cricket'?p.best+' marcas':p.best],['Triples',p=>p.tres],...(g.dbl?[['Dobles',p=>p.dblTry?`${p.rem===0?1:0} de ${p.dblTry}`:'—']]:[]),['Dardos',p=>p.darts]].map(([n,f])=>`<tr><td>${n}</td>${g.P.map(p=>`<td>${f(p)}</td>`).join('')}</tr>`).join('')+'</table>'}
- const nx=c.rival&&hw?ORDEN.find(k=>!SV.wins.includes(k)):null;h+=`<div class="fila"><button class="bt" id="fg1">${nx?'Que pase '+RIV[nx].n:c.rival&&!hw?'Revancha':'Otra más'}</button>${nx?'<button class="bt s" id="fg2">Revancha</button>':''}<button class="lk" data-a="salir">Volver al bar</button></div>`;$('#finp').innerHTML=h;show('fin');$('#fin').classList.toggle('r',!!c.rival);$('#fg1').onclick=()=>{if(nx){G.sel=nx;rivals()}else again()};const f2=$('#fg2');if(f2)f2.onclick=again;$('#fg1').focus({preventScroll:true})}
+ const nx=c.rival&&hw?ORDEN.find(k=>!SV.wins.includes(k)):null;h+=`<div class="fila"><button class="bt" id="fg1">${nx?'Que pase '+RIV[nx].n:c.rival&&!hw?'Revancha':'Otra más'}</button>${nx?'<button class="bt s" id="fg2">Revancha</button>':''}<button class="lk" data-a="salir">Volver al bar</button></div>`;$('#finp').innerHTML=h;show('fin');$('#fin').classList.toggle('r',!!c.rival);$('#fg1').onclick=()=>{if(nx){G.sel=nx;rivals()}else again()};const f2=$('#fg2');if(f2)f2.onclick=again;$('#fg1').focus({preventScroll:true});if(G.input==='cam')$('#fin [data-a=salir]').scrollIntoView({block:'nearest'})}
 const again=()=>startMatch({...G.cfg,legs:null});
 function fadeCut(f){G.cut={t:0,f}}
 // ---------------------------------------------------------------- partículas de impacto
@@ -222,23 +222,30 @@ function aiming(dt){const D=DIF[set.dif],pr=G.press;if(G.input==='cam'&&G.wc){co
  const vis=G.st==='tiro'&&G.hs&&G.hs.m!=='throw'&&!G.fl&&!G.cine&&!(cam_&&!G.wc?.seen);G.ra=mix(G.ra||0,vis?(h>=0||G.wcHold?1:.62):0,Math.min(1,dt*10));ret.set(G.aim.x,G.aim.y,G.ring,G.ra,h>=0?pr:0,set.mira==='aro'?0:set.mira==='punto'?1:2);
  if(pr>.5&&G.st==='tiro'&&!G.fl){G.hb=(G.hb||0)-dt;if(G.hb<=0){A.heart(.32*pr);G.hb=.86-.16*pr}}}
 // ---------------------------------------------------------------- webcam
-function camEv(e){if(e.k==='cuadro'){camPanel(e);return}
- if(e.k==='desconectada'){G.input='mouse';$('#vis').classList.remove('v');$('#vist').classList.remove('v');say('Se desconectó la cámara. Podés seguir con el mouse o volver a encenderla.',5);return}
- if(panel==='cam'){const p=$$('#pasos div');if(e.k==='agarra'){G.cs=Math.max(G.cs,2);A.grip()}if(e.k==='tiro'){G.cs=3;A.thunk(14);$('#cams').textContent='Listo. Así de fácil: agarrar, apuntar, soltar.';$('#camgo').textContent='A jugar'}return}
+const handNav=handMenu($('#handNav'))
+function camEv(e){if(e.k==='cuadro'){
+ camPanel(e)
+ const layer=panel||($('#pausa').classList.contains('on')?'pausa':LAY.find(k=>$('#'+k).classList.contains('on')))
+ if(G.wc?.state==='on'&&(panel==='cam'||G.input==='cam'))handNav.update(G.wc,layer)
+ else handNav.reset()
+ return
+}
+ if(e.k==='desconectada'){handNav.reset();G.wcHold=0;G.input='mouse';$('#vis').classList.remove('v');$('#vist').classList.remove('v');say('Se desconectó la cámara. Podés seguir con el mouse o volver a encenderla.',5);return}
+ if(panel==='cam'){const p=$$('#pasos div');if(e.k==='agarra'){G.cs=Math.max(G.cs,2);A.grip()}if(e.k==='tiro'){G.cs=3;A.thunk(14);$('#cams').textContent='Listo. Señalá A jugar con la mano abierta hasta llenar el aro.';$('#camgo').textContent='A jugar'}return}
  if(G.st!=='tiro'||G.input!=='cam')return;
  if(e.k==='agarra'){G.wcHold=1;A.grip();if(SV.tut<1){SV.tut=1;tutorial()}}if(e.k==='suelta'||e.k==='perdida'){G.wcHold=0;if(e.k==='suelta'&&SV.tut<3)say('Para tirar, llevá la mano hacia adelante mientras abrís los dedos',2.6)}
  if(e.k==='tiro'){if(G.hs?.m!=='aim')earlyThrow();else{fire({cam:1,pow:e.pow,dx:e.dx,dy:e.dy,x:G.aim0.x*0+clamp(e.x,-.42,.42),y:clamp(e.y,-.42,.42)})}}}
 function camPanel(e){const w=G.wc;if(panel==='cam'){if(e.seen)G.cs=Math.max(G.cs,1);$$('#pasos div').forEach((d,i)=>d.className=i<G.cs?'ok':i===G.cs?'a':'');if(w.lum<.16)$('#came').textContent='Hay poca luz sobre la mano. Prendé una lámpara delante tuyo.';else if(!w.err)$('#came').textContent=''}
  else{const v=$('#vist');let s='';if(!w.seen)s='No veo tu mano. Llevala al centro de la imagen.';else if(w.lum<.16)s='Poca luz: puede costar seguir la mano.';else if(G.input==='cam'&&G.st==='tiro'&&w.G.st==='open')s='Juntá pulgar e índice.';G.wm=s===G.ws?(G.wm||0)+1:0;G.ws=s;if(G.wm===12||!s){v.textContent=s;v.classList.toggle('v',!!s)}}}
-function camOpen(){if(playing())pauseSt();openP('cam');G.cs=0;$('#came').textContent='';const on=G.wc?.state==='on';$('#camgo').textContent=on?'A jugar':'Encender la cámara';if(on)G.wc.cv=$('#camv')}
-async function camGo(){if(G.wc?.state==='on'){G.input='cam';G.wc.G.gain=set.gan;const v=$('#vis');v.classList.add('v');G.wc.cv=v;closeP();if(G.st==='menu'&&!G.g)say('Cámara lista. Elegí con quién jugar.',3);return}const w=G.wc=G.wc||new Webcam(camEv);$('#camgo').disabled=true;try{await w.start($('#camv'),s=>$('#cams').textContent=s);$('#cams').textContent='Ponete a la distancia que te quede cómoda, con la mano dentro del cuadro.';$('#camgo').textContent='A jugar';w.err=null}catch(e){$('#came').textContent=e.message;$('#cams').textContent='También podés jugar con mouse, teclado, mando o pantalla táctil.'}$('#camgo').disabled=false}
-function camOff(){G.wc?.stop();$('#vis').classList.remove('v');$('#vist').classList.remove('v');if(G.input==='cam')G.input='mouse'}
+function camOpen(){if(playing())pauseSt();openP('cam');$('#camgo').focus();$('#camgo').scrollIntoView({block:'nearest'});G.cs=0;$('#came').textContent='';const on=G.wc?.state==='on';$('#camgo').textContent=on?'A jugar':'Encender la cámara';if(on)G.wc.cv=$('#camv')}
+async function camGo(){if(G.wc?.state==='on'){G.input='cam';G.wc.G.gain=set.gan;const v=$('#vis');v.classList.add('v');G.wc.cv=v;closeP();if(G.st==='menu'&&!G.g)say('Señalá una opción hasta llenar el aro. Para pausar, apuntá abajo a la derecha.',5);return}const w=G.wc=G.wc||new Webcam(camEv);$('#camgo').disabled=true;try{await w.start($('#camv'),s=>$('#cams').textContent=s);$('#cams').textContent='Con la mano abierta, apuntá con el índice y esperá a que se llene el aro. Para desplazar el panel, llevá el índice al borde de la pantalla.';$('#camgo').scrollIntoView({block:'nearest'});$('#camgo').textContent='A jugar';w.err=null}catch(e){$('#came').textContent=e.message;$('#cams').textContent='También podés jugar con mouse, teclado, mando o pantalla táctil.'}$('#camgo').disabled=false}
+function camOff(){handNav.reset();G.wcHold=0;G.wc?.stop();$('#vis').classList.remove('v');$('#vist').classList.remove('v');if(G.input==='cam')G.input='mouse'}
 // ---------------------------------------------------------------- interfaz
 let panel=null;const LAY=['hud','menu','rival','amigos','ajustes','ayuda','cam','pausa','fin'];
 function show(k){for(const l of LAY)$('#'+l).classList.toggle('on',l===k||(l==='hud'&&(k==='hud'||k==='pausa')));panel=null;document.body.style.cursor=k==='hud'?'none':''}
 function openP(k){panel=k;for(const l of['ajustes','ayuda','cam'])$('#'+l).classList.toggle('on',l===k);if(k==='ajustes')settings();document.body.style.cursor='';$('#'+k+' .bt')?.focus({preventScroll:true})}
 function closeP(){for(const l of['ajustes','ayuda','cam'])$('#'+l).classList.remove('on');panel=null;if(G.st==='pausa'&&!$('#pausa').classList.contains('on'))resume();else if(playing())document.body.style.cursor='none'}
-function pauseSt(){if(!playing())return;G.prev=G.st;G.st='pausa';G.hold=-1}
+function pauseSt(){if(!playing())return;G.wcHold=0;G.prev=G.st;G.st='pausa';G.hold=-1}
 function pause(){pauseSt();$('#pausa').classList.add('on');document.body.style.cursor='';A.ui()}
 function resume(){$('#pausa').classList.remove('on');G.st=G.prev||'tiro';document.body.style.cursor='none'}
 function menu(){G.g=null;G.q=[];G.cine=null;G.ts=1;G.press=0;A.setTension(0);clearDarts();if(G.th){G.th.exit()}G.hs=null;glow.set(null);G.st='menu';G.shotT=G.t;G.cutTo=1;decoDarts();show('menu');const nx=ORDEN.find(k=>!SV.wins.includes(k));$('#ops').innerHTML=[['noche','La noche',nx?`Sigue ${RIV[nx].n}`:'Les ganaste a todos. Piden revancha'],['racha','Racha','Blancos encendidos y tres tizas'+(SV.bestStreak?`. Récord: ${SV.bestStreak}`:'')],['amigos','Entre amigos','De una a cuatro personas, por turnos'],['practica','Práctica','Sin apuro y sin rival']].map(([a,b,c])=>`<button class="op" data-a="${a}">${b}<small>${c}</small></button>`).join('');drawChalk()}

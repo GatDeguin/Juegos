@@ -73,7 +73,18 @@ export class Sede{
    float ao=1.;for(int i=0;i<12;i++){vec4 b=uB[i];if(b.w>0.){float d=length(w.xy-b.xy);ao*=1.-b.w*exp(-d*d/(b.z*b.z));}}
    vec3 v=normalize(cameraPosition-w);float d=length(cameraPosition-w);float gr=n2(w.xy*vec2(${k=='terraza'?'420.,420.':'60.,900.'}));al*=mix(1.,.74+.52*gr,(1.-smoothstep(.8,4.,d))*.8);
    float scuff=n2(w.xy*vec2(2.3,14.)+gr*.035);
-   float ro=clamp(a.a+.105*(scuff-.5)+.075*(gr-.5),.07,1.);float nv=max(v.z,.02);float F=.04+.96*pow(1.-nv,5.)*(1.-ro*.6);F=min(F,${k=='terraza'?'.70':'.38'})*${k=='terraza'?'1.':'.51'};vec3 rf;float lod=ro*7.;if(uRef>.5){vec2 s=gl_FragCoord.xy/res;s.y+= (n2(w.xy*7.)-.5)*.004;float lm=clamp(log2(1.+ro*ro*140./max(d*.35,1.)*3.),0.,6.);rf=textureLod(tRef,s,lm).rgb*.5+textureLod(tRef,s+vec2(.0,.004)*ro*6.,lm+.8).rgb*.5;}else{vec3 r=reflect(-v,vec3(0,0,1));rf=textureLod(tE,vec2(.5-atan(r.y,r.x)/6.2831853,.5+asin(r.z)/3.14159265),0.).rgb;rf=min(rf,vec3(3.));}
+   // Frenadas y arcos de giro, más densos en la pintura y bajo el aro.
+   vec2 loc=mat2(.8,.6,-.6,.8)*w.xy/.42;
+   vec2 cell=floor(loc);
+   float seed=n2(cell*4.04);
+   vec2 shoe=fract(loc)-.5;
+   float sweep=length(shoe+vec2(.04,.15))-.22;
+   float drag=(1.-smoothstep(.014,.059+fwidth(sweep),abs(sweep)))
+     *smoothstep(.02,.18,shoe.y)*(1.-smoothstep(.26,.41,abs(shoe.x)))
+     *smoothstep(.55,.79,seed)*(1.-smoothstep(.021,.118,fwidth(sweep)));
+   float rubber=drag*(.36+.64*scuff)*(1.-smoothstep(2.1,7.,length(w.xy)));
+   al*=1.-.46*rubber;
+   float ro=clamp(a.a+.165*rubber+.105*(scuff-.5)+.075*(gr-.5),.07,1.);float nv=max(v.z,.02);float F=.04+.96*pow(1.-nv,5.)*(1.-ro*.6);F=min(F,${k=='terraza'?'.70':'.38'})*${k=='terraza'?'1.':'.51'};vec3 rf;float lod=ro*7.;if(uRef>.5){vec2 s=gl_FragCoord.xy/res;s.y+= (n2(w.xy*7.)-.5)*.004;float lm=clamp(log2(1.+ro*ro*140./max(d*.35,1.)*3.),0.,6.);rf=textureLod(tRef,s,lm).rgb*.5+textureLod(tRef,s+vec2(.0,.004)*ro*6.,lm+.8).rgb*.5;}else{vec3 r=reflect(-v,vec3(0,0,1));rf=textureLod(tE,vec2(.5-atan(r.y,r.x)/6.2831853,.5+asin(r.z)/3.14159265),0.).rgb;rf=min(rf,vec3(3.));}
    rf=mix(vec3(0),min(rf,vec3(3.2)),vec3(greaterThanEqual(rf,vec3(0))));vec3 c=al*E*ao*(1.-F)+rf*F*mix(1.,.55,smoothstep(.15,.7,ro))*mix(ao,1.,.5);c+=vec3(1.,.05,.03)*uRo*al*.6*exp(-dot(w.xy,w.xy)*.05);gl_FragColor=vec4(c,1.);}`});const g=new THREE.PlaneGeometry(W[1]-W[0],WY[1]-WY[0],1,1);g.translate((W[0]+W[1])/2,0,0);const o=this.pisoM=new THREE.Mesh(g,this.piso);this.esc.add(o);this.sinReflejo.push(o)}
  _sombras(){const g=new THREE.PlaneGeometry(26,20),m=new THREE.ShadowMaterial({color:this.k=='terraza'?'#0d0712':'#050302',opacity:{club:.34,terraza:.42,estadio:.42}[this.k],depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});const s=new THREE.Mesh(g,m);s.position.set(-9.5,0,.004);s.receiveShadow=true;this.esc.add(s);this.sinReflejo.push(s)}
  _publico(M){const pts=vista(this.k,'pts'),n=M.np,r=rng(5),dens=this.k=='club'?1:this.R.P.pub,N=A['publico.json'].m.n;const pal=['#6e1423','#efe6d2','#8d2434','#23262e','#7b8794','#3d4a5c','#c9bfa9','#5b1019','#efe6d2','#6e1423','#0e4a50','#2d3b36'].map(c=>new THREE.Color(c)),L=Array.from({length:N},()=>[[],[]]);for(let i=0;i<n;i++){const x=pts[i*3]/100,y=pts[i*3+1]/100,z=pts[i*3+2]/100;if(this.k=='estadio'&&r()>dens)continue;const g=r()*N|0,yaw=this.k=='club'?Math.atan2(.35*(-2-x),-8)+Math.PI*0:Math.atan2(-3-x,y),c=pal[r()*pal.length|0],e=r.u(.7,1.15);L[g][0].push(x,y,z,yaw+r.g()*.14);L[g][1].push(c.r*e,c.g*e,c.b*e,r())}

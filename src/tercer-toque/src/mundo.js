@@ -80,19 +80,39 @@ export class Red {
   golpe(x, z, a) { this.gol[this.i++ % 4] = { x, z, a, t: 0 } }
   paso(dt) { this.u.uT.value += dt; this.gol.forEach((g, i) => { g.t += dt; const b = g.a * Math.exp(-g.t * 3.2) * Math.cos(g.t * 13) * Math.min(1, g.t * 22); this.u.uGol.value[i].set(g.x, g.z, b, .16 + g.t * .5) }) }
 }
-const POSES_CALMA = [0, 1, 2, 3, 10, 7], POSES_FIESTA = [4, 5, 6, 8, 9, 4];
+// Los binarios p_*.bin.gz miran hacia +Y. El orden de exportación
+// difiere de la lista de poses de Blender. Conservar el apoyo al festejar.
+const SENTADOS = [0, 1, 3, 4, 5], APLAUSO = [3, 4, 5]
+const DE_PIE = [2, 9, 11], FESTEJO = [6, 7, 8, 10, 11]
 /** malla liviana por agrupamiento de vértices, para gente lejana y reflejos */
 function liviana(p, mt, ix, celda) {
   const n = p.length / 3, mapa = new Map(), a = new Uint32Array(n), P = [], M = [], c = []; for (let i = 0; i < n; i++) { const k = Math.round(p[i * 3] / celda) + ',' + Math.round(p[i * 3 + 1] / celda) + ',' + Math.round(p[i * 3 + 2] / celda) + ',' + mt[i]; let j = mapa.get(k); if (j === undefined) { j = c.length; mapa.set(k, j); P.push(0, 0, 0); M.push(mt[i]); c.push(0) } a[i] = j; for (let q = 0; q < 3; q++) P[j * 3 + q] += p[i * 3 + q]; c[j]++ }
   for (let j = 0; j < c.length; j++) for (let q = 0; q < 3; q++) P[j * 3 + q] /= c[j]; const I = [], ya = new Set(); for (let t = 0; t < ix.length; t += 3) { const x = a[ix[t]], y = a[ix[t + 1]], z = a[ix[t + 2]]; if (x === y || y === z || x === z) continue; const m = Math.min(x, y, z), k = m === x ? x + '_' + y + '_' + z : m === y ? y + '_' + z + '_' + x : z + '_' + x + '_' + y; if (ya.has(k)) continue; ya.add(k); I.push(x, y, z) }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(M), 1)); g.setIndex(I); g.computeVertexNormals(); return g
 }
+// Punta nasal (mm) e inclinación local en cada pose del público.
+const ROSTROS=[[-1,308,1103,0],[0,342,1063,0],[-5,239,1575,-.07],[6,300,1088,.03],
+ [2,292,1120,0],[1,300,1057,0],[-3,243,1583,-.05],[-37,179,1548,-.34],
+ [26,270,1578,.22],[13,260,1580,.12],[-18,210,1563,-.13],[0,289,1614,0]]
 export class Publico {
   constructor(lib, puntos, cols, r) { // puntos [x,y,z,giro,sentado]
-    this.g = new THREE.Group(); this.u = { uT: { value: 0 }, uEx: { value: 0 }, uOnda: { value: 0 } }; const grupos = new Map(); puntos.forEach((p, i) => { const s = p[4]; const a = s ? [0, 1, 2, 3][r() * 4 | 0] : [10, 7][r() * 2 | 0], b = POSES_FIESTA[r() * 6 | 0], ph = r(), c = cols[r() * cols.length | 0], k = .75 + r() * .4, esc = .94 + r() * .13, um = .25 + r() * .75; for (const [q, t] of [[a, 0], [b, 1]]) { if (!grupos.has(q + '_' + t)) grupos.set(q + '_' + t, []); grupos.get(q + '_' + t).push({ p, ph, c: c.map(x => x * k), esc, um, z: t && s ? .42 : 0 }) } });
-    const mat = new THREE.MeshStandardMaterial({ roughness: .85 }); mat.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMt; attribute vec4 iA; attribute vec3 iC; uniform float uT,uEx,uOnda; varying vec3 vCc; uniform vec3 uTo;').replace('#include <begin_vertex>', `vec3 transformed=position; float on=iA.y<.5?step(uEx,iA.z):1.-step(uEx,iA.z); float e=uEx; float tt=uT*(2.2+iA.x*1.6)+iA.x*40.; float loud=fract(iA.x*13.74);
+    this.g = new THREE.Group(); this.u = { uT: { value: 0 }, uEx: { value: 0 }, uOnda: { value: 0 } }; const grupos = new Map()
+    const elegir = lista => lista[Math.floor(r() * lista.length)]
+    puntos.forEach(p => {
+      const sentado = p[4], a = elegir(sentado ? SENTADOS : DE_PIE), b = elegir(sentado ? APLAUSO : FESTEJO)
+      const ph = r(), c = elegir(cols), k = .75 + r() * .4, esc = .94 + r() * .13, um = .25 + r() * .75
+      for (const [q, t] of [[a, 0], [b, 1]]) {
+        const grupo = q + '_' + t
+        if (!grupos.has(grupo)) grupos.set(grupo, [])
+        grupos.get(grupo).push({p, ph, c:c.map(x=>x*k), esc, um})
+      }
+    })
+    const mat = new THREE.MeshStandardMaterial({ roughness: .85 }); mat.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aMt; attribute vec4 iA; attribute vec3 iC; uniform float uT,uEx,uOnda; uniform vec4 uNariz; uniform float uSuela; varying vec3 vCc,vCara;').replace('#include <begin_vertex>', `vec3 transformed=position;
+      vec3 cara=position-uNariz.xyz;
+      vCara=vec3(cara.x-cara.y*uNariz.w,cara.y+cara.x*uNariz.w,cara.z);
+      float on=iA.y<.5?step(uEx,iA.z):1.-step(uEx,iA.z); float e=uEx; float tt=uT*(2.2+iA.x*1.6)+iA.x*40.; float loud=fract(iA.x*13.74);
       float wave=sin(tt*1.53+position.z*1.48);
-      float sal=iA.y>.5&&loud>.49?pow(max(0.,sin(tt*1.6)),1.8)*(.06+loud*.058):0.;
+      float sal=iA.w<.5&&iA.y>.5&&loud>.49?pow(max(0.,sin(tt*1.6)),1.8)*(.06+loud*.058):0.;
       float upper=smoothstep(.85,1.74,position.z);
       float hands=smoothstep(.19,.41,abs(position.x))*.6+smoothstep(1.73,2.04,position.z)*.4;
       float t=iA.x*3.14+uT*(4.+loud*8.);
@@ -103,15 +123,56 @@ export class Publico {
         transformed.x+=hands*.085*sin(t)*sign(position.x);
         transformed.y+=hands*.066*cos(t*.93);
         transformed.z+=hands*(.056*sin(t*1.04)-.087*(1.-loud));
-      } transformed*=on; vCc=aMt<.5?uTo:aMt<1.5?iC:aMt<2.5?vec3(.035,.045,.075):aMt<3.5?vec3(.5):mix(vec3(.012,.008,.006),vec3(.16,.08,.03),fract(iA.x*7.3));
+      } transformed*=on;
+      vec3 skin=mix(vec3(.18,.079,.042),vec3(.65,.39,.27),fract(8.815*iA.x));
+      vCc=aMt<.5?skin:aMt<1.5?iC:aMt<2.5?vec3(.035,.045,.075):aMt<3.5?vec3(.5):mix(vec3(.012,.008,.006),vec3(.16,.08,.03),fract(iA.x*7.3));
       if(aMt<.5)vCc*=mix(.74,1.13,fract(iA.x*12.77));
+      float ankle=position.z-uSuela;
+      if(ankle<.105){
+        vec3 shoe=mix(vec3(.019,.023,.031),iC*.46,fract(iA.x*9.33));
+        vCc=mix(vec3(.48,.44,.39),shoe,smoothstep(.009,.033,ankle));
+      }
+      // Sombra de la tribuna sobre las piernas y de la cabeza sobre el cuello.
+      float cutoff=mix(.77,.41,iA.w);
+      vCc*=.52+.48*smoothstep(.06,cutoff,ankle);
+      float neckShade=1.-smoothstep(.062,.156,length(vCara.xy));
+      vCc*=1.-.36*neckShade*(1.-smoothstep(.016,.087,abs(vCara.z+.134)));
       if(aMt>.5&&aMt<1.5){
         float stripe=step(.62,loud)*(1.-smoothstep(.013,.017,abs(fract(position.z*2.45)-.45)));
         vCc=mix(vCc,vCc.gbr*.3+vec3(.39,.4,.44),.68*stripe);
         vCc*=.95+.07*sin(73.*position.z+19.*abs(position.x));
-      }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCc;').replace('#include <map_fragment>', 'diffuseColor.rgb=vCc;'); s.uniforms.uTo = mat.userData.to }; const PIEL = { clara: [.62, .36, .25], media: [.50, .27, .17], oliva: [.40, .215, .125], morena: [.25, .125, .07], oscura: [.105, .05, .03] };
+      }`); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCc,vCara;').replace('#include <map_fragment>', `
+        diffuseColor.rgb=vCc;
+        float pixel=max(fwidth(vCara.x),fwidth(vCara.z));
+        if(abs(vCara.z)<.11&&abs(vCara.x)<.092&&abs(vCara.y+.022)<.053&&pixel<.047){
+          vec2 p=vec2(abs(vCara.x),vCara.z);
+          vec2 orbit=(p-vec2(.032,.031))/vec2(.024,.017);
+          float shadow=exp(-dot(orbit,orbit));
+          float brow=abs(p.y-.047+.19*abs(p.x-.033));
+          float eye=abs(p.y-.028);
+          float width=.004+.35*pixel;
+          float lids=(1.-smoothstep(.012,.023,abs(p.x-.032)))*
+            (.52*exp(-eye/width)+.54*exp(-brow/width));
+          float mouth=(1.-smoothstep(.014,.026,p.x))*exp(-abs(p.y+.030-.19*p.x)/width);
+          float fade=(1.-smoothstep(.012,.047,pixel))*(1.-smoothstep(.038,.053,abs(vCara.y+.022)));
+          diffuseColor.rgb*=1.-fade*min(vec3(.85),vec3(.41*shadow+lids)+vec3(.32,.55,.51)*mouth);
+        }`); };
     this.L = []; for (const [k0, L0] of grupos) for (const lejos of [0, 1, 2]) { const k = k0, L = L0.filter(q => { const h = Math.hypot(q.p[0], q.p[1]); return (h > 24 ? 2 : h > 17 ? 1 : 0) === lejos }); if (!L.length) continue;
-      const d = lib[+k.split('_')[0]], n = d.b.p.length / 3, p = new Float32Array(n * 3), t = +k.split('_')[1]; for (let i = 0; i < n * 3; i++) p[i] = d.meta.lo[i % 3] + d.b.p[i] / 65535 * (d.meta.hi[i % 3] - d.meta.lo[i % 3]); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.b.n, 3, true)); g.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(d.b.m), 1)); g.setIndex(new THREE.BufferAttribute(d.b.i, 1)); const lv = li => { const x = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'normal', 'aMt']) x.setAttribute(q, li.getAttribute(q)); x.setIndex(li.getIndex()); return x }, gl = lv(d.liv ??= liviana(p, d.b.m, d.b.i, .085)), gx = lv(d.lej ??= liviana(p, d.b.m, d.b.i, .125)); const A = new Float32Array(L.length * 4), C = new Float32Array(L.length * 3); L.forEach((q, i) => { A.set([q.ph, t, q.um, 0], i * 4); C.set(q.c, i * 3) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); for (const x of [gl, gx]) { x.setAttribute('iA', g.getAttribute('iA')); x.setAttribute('iC', g.getAttribute('iC')) } const m = mat.clone(); m.onBeforeCompile = s => { const to = { value: new V3(...PIEL[d.meta.tone]) }; mat.userData.to = to; mat.onBeforeCompile(s) }; m.customProgramCacheKey = () => 'publico'; const im = new THREE.InstancedMesh(g, m, L.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new V3(0, 0, 1); L.forEach((q, i) => { Q.setFromAxisAngle(Z, (q.p[3] + (q.ph - .5) * 20) * Math.PI / 180); M.compose(new V3(q.p[0], q.p[1], q.p[2] + q.z * 0), Q, new V3(q.esc * (q.ph > .5 ? 1 : -1), q.esc, q.esc)); im.setMatrixAt(i, M) }); im.receiveShadow = true; im.frustumCulled = false; m.side = THREE.DoubleSide; im.geometry = [g, gl, gx][lejos]; this.L.push({ im, t, g: im.geometry, gl: gx }); this.g.add(im)
+      const d = lib[+k.split('_')[0]], n = d.b.p.length / 3, p = new Float32Array(n * 3), t = +k.split('_')[1]; for (let i = 0; i < n * 3; i++) p[i] = d.meta.lo[i % 3] + d.b.p[i] / 65535 * (d.meta.hi[i % 3] - d.meta.lo[i % 3]); const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(d.b.n, 3, true)); g.setAttribute('aMt', new THREE.BufferAttribute(new Float32Array(d.b.m), 1)); g.setIndex(new THREE.BufferAttribute(d.b.i, 1)); const lv = li => { const x = new THREE.InstancedBufferGeometry(); for (const q of ['position', 'normal', 'aMt']) x.setAttribute(q, li.getAttribute(q)); x.setIndex(li.getIndex()); return x }, gl = lv(d.liv ??= liviana(p, d.b.m, d.b.i, .085)), gx = lv(d.lej ??= liviana(p, d.b.m, d.b.i, .125)); const A = new Float32Array(L.length * 4), C = new Float32Array(L.length * 3); L.forEach((q, i) => { A.set([q.ph, t, q.um, +q.p[4]], i * 4); C.set(q.c, i * 3) }); g.setAttribute('iA', new THREE.InstancedBufferAttribute(A, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); for (const x of [gl, gx]) { x.setAttribute('iA', g.getAttribute('iA')); x.setAttribute('iC', g.getAttribute('iC')) } const m = mat.clone(); m.onBeforeCompile = shader => {
+        mat.onBeforeCompile(shader)
+        const [x,y,z,giro]=ROSTROS[+k.split('_')[0]]
+        shader.uniforms.uSuela={value:d.meta.lo[2]}
+        shader.uniforms.uNariz={value:new THREE.Vector4(x*.001,y*.001,z*.001,giro)}
+      }; m.customProgramCacheKey = () => 'publico'; const im = new THREE.InstancedMesh(g, m, L.length); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new V3(0, 0, 1);
+      L.forEach(({p,ph,esc},i)=>{
+        const [x,y,z,angulo]=p
+        const rad=(angulo+(ph-.5)*15)*Math.PI/180
+        Q.setFromAxisAngle(Z,rad)
+        // Piso o reposapiés, medido hasta el vértice inferior del modelo.
+        M.compose(new V3(x,y,z-d.meta.lo[2]*esc),Q,new V3(esc,esc,esc))
+        im.setMatrixAt(i,M)
+      })
+      im.receiveShadow = true; im.frustumCulled = false; m.side = THREE.DoubleSide; im.geometry = [g, gl, gx][lejos]; this.L.push({ im, t, g: im.geometry, gl: gx }); this.g.add(im)
     }
   }
   paso(dt, ex) { this.u.uT.value += dt; this.u.uEx.value += (ex - this.u.uEx.value) * Math.min(1, dt * 5); const e = this.u.uEx.value; for (const q of this.L) q.im.visible = q.t ? e > .004 : e < .996 }

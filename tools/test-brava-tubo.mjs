@@ -48,11 +48,19 @@ try{
    const {near,touch,streak}=brava.state
    return {near,touch,streak,guide:!$('gap').hidden,hint:$('hint').textContent,move:$('move').textContent}
   }
-  return [advance(0,515),advance(1,117)]
+  const far=advance(0,515),close=advance(1,117)
+  // Alternate ticks with and without a render. Both paths must remember
+  // the fingertips, not the nominal target at z = -0.505.
+  const last=brava.state.rails[0].brush
+  const samples=brava.state.rails.map(r=>r.brush.z)
+  brava.advance({low:1,reach:1,turn:1})
+  samples.push(brava.state.rails[0].brush.z)
+  return [far,close,samples,last===brava.state.rails[1].brush]
  })
- const [far,close]=result
+ const [far,close,samples,retained]=result
+ assert.ok(retained&&samples.every(z=>Number.isFinite(z)&&z>-.504&&z<-.425),'La espuma no nace en las yemas')
  assert.ok(!far.touch&&far.near>.5&&far.guide&&far.hint.includes('cm'))
  assert.ok(close.touch&&close.near<=0&&!close.guide&&close.streak>=60&&close.move.includes('Roce'))
- console.log(result)
+ console.log({far,close,brushRange:[Math.min(...samples),Math.max(...samples)]})
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

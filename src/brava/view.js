@@ -50,6 +50,7 @@ export function view(canvas){
  scene.add(key.target)
  const finish=lens(renderer,lighting),flight=gulls(surfaceScene)
  const sun=new T.Vector3(-2.4,1.43,-7.4),subSun=new T.Vector3(-2,5,-2)
+ let lastState,lastTick,lastTrace
  let scale=1,reflections=true,expose
  function resize(){
    const w=canvas.clientWidth,h=canvas.clientHeight
@@ -59,6 +60,14 @@ export function view(canvas){
  resize()
  return {
   resize,
+  // The hand solve is shared by both views. Reuse the rendered sample when
+  // available, but also measure intermediate physics steps on slower devices.
+  brush(s){
+   if(lastState===s&&lastTick===s.tick)return lastTrace
+   const trace=contact(s)
+   surfer(s,true,0,trace)
+   return trace
+  },
   projectGap(s){
    const {x,y,z,wall}=contact(s)
    const project=px=>new T.Vector3(px,y,z).project(camera)
@@ -81,6 +90,7 @@ export function view(canvas){
    lighting.storm.value=+!!s.wind
    const trace=contact(s)
    const face=surfer(s,pov,clamp((1-camera.aspect)/.54),trace,pose)
+   lastState=s;lastTick=s.tick;lastTrace=trace
    const {fall}=pose
    const wide=camera.aspect<1
    const portrait=clamp((1-camera.aspect)/.54)

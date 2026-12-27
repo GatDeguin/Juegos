@@ -127,7 +127,7 @@ function plant(which){
 }
 // Hojas lanceoladas con nervio, caída y curva. Cada mata se arma alrededor de un punto de apoyo.
 export function lance(){
-  const geo=new T.PlaneGeometry(1,1,2,7),p=geo.attributes.position
+  const geo=new T.PlaneGeometry(1,1,4,10),p=geo.attributes.position
   const colors=[]
   for(let i=0;i<p.count;i++){
     const t=p.getY(i)+.5,x=p.getX(i),vein=1.-2.*abs(x)
@@ -175,11 +175,31 @@ export function forest(root,t,U){
       gl_Position=projectionMatrix*mvPosition;`)
     s.fragmentShader='varying float sun;uniform float flash;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=sun*(1.+flash);')
   }
-  const bark=new T.MeshLambertMaterial({map:t.bark})
+  const bark=new T.MeshStandardMaterial({map:t.bark,bumpMap:t.bark,bumpScale:.014,roughness:.81})
+  bark.onBeforeCompile=s=>{
+    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      float base=1.-smoothstep(.24,1.04,vMapUv.y+.28*texture2D(map,vMapUv*2.13).r);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.48,.67,.42),base);
+    `)
+  }
   const stones=new T.MeshLambertMaterial({map:t.stone})
   const trunk=wood(),bough=new T.CylinderGeometry(.28,1,1,6,1,true),rock=new T.DodecahedronGeometry(1,0)
   const atlas=Array.from({length:4},(_,i)=>plant(i))
   const blade=lance(),bladeMat=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true,roughness:.42})
+  bladeMat.onBeforeCompile=s=>{
+    s.vertexShader='varying vec2 leafUV;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n leafUV=uv;')
+    s.fragmentShader='varying vec2 leafUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float u=abs(leafUV.x-.5),v=leafUV.y;
+      float ribs=(v-.29*u+.056*u*u)*116.;
+      float edge=smoothstep(.36,.5,u);
+      float vein=1.-smoothstep(.003,.024+fwidth(u),u);
+      float lines=sin(ribs)*(1.-smoothstep(.7,3.1,fwidth(ribs)));
+      diffuseColor.rgb*=vec3(.83,.94,.81)*(.74+.24*v+.114*lines+.51*vein);
+      diffuseColor.rgb+=vec3(.017,.009,.002)*edge*(.6+.4*sin(67.*v));
+    `)
+  }
   for(let from=-64;from<FIN+64;from+=32){
     const group=new T.Group();root.add(group);chunks.push({from,group})
     const trunks=new Batch(trunk,bark),limbs=new Batch(bough,bark),rocks=new Batch(rock,stones)

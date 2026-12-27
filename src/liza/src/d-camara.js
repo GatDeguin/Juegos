@@ -58,10 +58,10 @@ const Cam = {
   stop() {
     this.epoch++;clearTimeout(this.retry);this.rec=false;this.busy=false
     this.seen=false;this.tv=this.pt=0;this.vt=-1;this.lost=9;this.vac=true
-    this.raw.face=false;this.dots=null;this.blob=null;this.half=0;this.two=this.isHalf=false
+    this.raw.face=false;this.libre=null;this.dots=null;this.blob=null;this.half=0;this.two=this.isHalf=false
     this.vel.set(0,0,0)
     const s = this.video.srcObject; if (s) s.getTracks().forEach(t => t.stop()); this.video.srcObject = null; this.ready = false; this.mode = null; },
-  reset() { this.F = { u: new OneEuro(1.8, 5), v: new OneEuro(1.8, 5), s: new OneEuro(1.2, .02), x: new OneEuro(1.6, 2.5), y: new OneEuro(1.6, 2.5), z: new OneEuro(1.4, 1.6), fu: new OneEuro(1.2, 3), fv: new OneEuro(1.2, 3), fs: new OneEuro(1, 3) }; this.last = null; this.vel.set(0, 0, 0); },
+  reset() { this.libre=null;this.F = { u: new OneEuro(1.8, 5), v: new OneEuro(1.8, 5), s: new OneEuro(1.2, .02), x: new OneEuro(1.6, 2.5), y: new OneEuro(1.6, 2.5), z: new OneEuro(1.4, 1.6), fu: new OneEuro(1.2, 3), fv: new OneEuro(1.2, 3), fs: new OneEuro(1, 3) }; this.last = null; this.vel.set(0, 0, 0); },
   /* se llama en cada cuadro del juego; procesa sólo imágenes nuevas */
   poll(now) {
     if(!this.ready)return
@@ -83,7 +83,7 @@ const Cam = {
       this.retry=setTimeout(again,550);return
     }
     this.lost = this.tv ? (now - this.tv) / 1000 : 9; if (this.lost > Math.max(.5, 3 / (this.fps || 30)) && !this.vac) { this.vac = true; this.reset(); } this.seen = this.lost < Math.min(.9, Math.max(.24, 2.2 / (this.fps || 30)));
-    if(!this.seen){this.two=this.isHalf=false;this.half=0}
+    if(!this.seen){this.libre=null;this.two=this.isHalf=false;this.half=0}
     if(this.video.readyState<2)return
     const vt = this.video.currentTime; if (vt === this.vt) return; 
     if (this.mode === 'color') { this.vt = vt; const dt = clamp((now - (this.pt || now - 33)) / 1000, .008, .2); this.pt = now; this.n++; this.fps = lerp(this.fps || 30, 1 / dt, .1); this.lat = 8; if (this.doColor(dt)) { this.tv = now; this.vac = false; } return; }
@@ -102,10 +102,22 @@ const Cam = {
     if (r.f !== null) { if (r.f) { const b = r.f, fd = dt * 2; this.raw.fu = this.F.fu.f((1 - (b.originX + b.width / 2) / bw) * asp, fd); this.raw.fv = this.F.fv.f((b.originY + b.height / 2) / bh, fd); this.raw.fs = this.F.fs.f(b.width / bh, fd); this.raw.face = true; this.faceN = this.n; } else if (this.n - (this.faceN || 0) > 30) this.raw.face = false; }
     const hs = r.l.map((l, i) => { const w = r.w[i], u = (1 - (l[0].x + l[5].x + l[17].x) / 3) * asp, v = (l[0].y + l[5].y + l[17].y) / 3; let a = 0, b = 0; for (const [p, q] of [[0, 5], [0, 17], [5, 17], [0, 9], [1, 5]]) { a += Math.hypot((l[p].x - l[q].x) * asp, l[p].y - l[q].y); b += Math.hypot(w[p].x - w[q].x, w[p].y - w[q].y); }
       return { l, u, v, s: a / Math.max(b, .02), d: V(-(w[5].x - w[17].x), -(w[5].y - w[17].y), -(w[5].z - w[17].z)).normalize() }; });
-    this.dots = hs; if (!hs.length) return false;
+    this.dots = hs; this.libre=null; if (!hs.length) return false;
     let m = hs[0], o = hs[1];
     if (o) { let sw; if (this.cal && this.last && this.lost < .4) sw = Math.hypot(o.u - this.last.u, o.v - this.last.v) < Math.hypot(m.u - this.last.u, m.v - this.last.v); else sw = this.lefty ? o.u < m.u : o.u > m.u; if (sw) [m, o] = [o, m]; }
-    this.last = m; const d = m.d.clone(); const near = o && this.cal && Math.hypot(o.u - m.u, o.v - m.v) < .8 * m.s && Math.abs(o.v - m.v) < .42 * m.s; this.half = clamp(this.half + (near ? dt : -dt * 2), 0, .4); this.two = false;
+    this.last = m; const d = m.d.clone()
+    // Separar la palma abierta del agarre. Las distancias son relativas
+    // a la palma en 3D, también cuando el usuario gira la muñeca.
+    let abierta=false
+    if(o && this.cal && o.s>.15 && m.s>.15){
+      const w=r.w[o===hs[0]?0:1]
+      const radio=i=>Math.hypot(w[i].x-w[0].x,w[i].y-w[0].y,w[i].z-w[0].z)
+      let largos=0
+      for(const i of [8,12,16,20])if(radio(i)>radio(i-2)+.22*radio(9))largos++
+      abierta=largos>=3
+      if(abierta)this.libre=o
+    }
+    const near = o && !abierta && this.cal && m.s>.15 && Math.hypot(o.u - m.u, o.v - m.v) < .8 * m.s && Math.abs(o.v - m.v) < .42 * m.s; this.half = clamp(this.half + (near ? dt : -dt * 2), 0, .4); this.two = false;
     if (near && this.half > .15) { const du = o.u - m.u, dv = m.v - o.v, sep = Math.hypot(du, dv) / m.s; if (sep > .16) { d.set(du / m.s, dv / m.s, .34 + clamp((m.s > 0 ? o.s / m.s - 1 : 0), -.2, .6) * .9).normalize(); this.isHalf = true; } else { this.isHalf = false; this.two = true; } } else if (this.half < .05) this.isHalf = false;
     this.push(m.u, m.v, m.s, d, dt); return true;
   },
@@ -144,6 +156,7 @@ const Cam = {
 
 /* ---------- Entrada común: posición de la mano y dirección de la hoja en ejes locales ---------- */
 const input = {
+  libre: V(-.24,-.66,.30), palma: V(.25,.9,.35).normalize(), guardia:0,
   mode: 'mouse', sens: 1, h: V(.16, -.28, .46), d: V(0, .8, .6), half: false, two: false, mx: .1, my: -.1, sx: .1, sy: -.1, lmb: false, rmb: false, keys: {}, mvx: 0, mvz: 0, lean: 0, duck: 0, adv: 0, swing: 0, th: 0, tt: 0, prev: V(), ok: true,
   update(dt) {
     const K = this.keys, k = c => K[c] ? 1 : 0; this.mvx = k('KeyD') + k('ArrowRight') - k('KeyA') - k('ArrowLeft'); this.mvz = (this.paso?1:0) + k('KeyW') + k('ArrowUp') - k('KeyS') - k('ArrowDown'); let lean = k('KeyE') - k('KeyQ'), duck = k('KeyC') + k('ShiftLeft'); this.adv = 0; const h = _f, d = _g; let half = false; this.mando(k);
@@ -159,9 +172,22 @@ const input = {
       if (!Cam.seen && Cam.lost > .35) { half=false;lean=0;duck=0;this.adv=0;h.set(.14, -.28, .44); d.set(-.05, .75, .6).normalize(); }
       if (c.face && R.face) { const m = .16 / c.fs, dx = (R.fu - c.fu) * m * 1.6, dy = (R.fv - c.fv) * m * 1.5, q = R.fs / c.fs; lean += clamp(dx / .3, -1.2, 1.2) * (Cam.lefty ? -1 : 1); duck += clamp(dy / .3, 0, 1); this.adv = q > 1.12 ? Math.min(1, (q - 1.12) * 5) : q < .88 ? Math.max(-1, (q - .88) * 6) : 0; if (Math.abs(lean) > .75) this.mvx += Math.sign(lean) * (Math.abs(lean) - .75) * 1.6; }
     }
+    // La segunda mano sólo guía la guardia libre. Al cerrarse, el arma
+    // vuelve a dirigir ambas muñecas. Retirar la mano relaja el brazo.
+    const o=this.mode==='cam'&&Cam.mode==='mano'&&Cam.seen&&!half&&!Cam.two&&Cam.libre
+    this.guardia=damp(this.guardia,o?1:0,o?17:9,dt)
+    if(o){
+      const c=Cam.cal, k=Cam.lefty?-1:1
+      const local=_a.set(clamp(.12+k*(o.u-c.u)*1.18/c.s,-.58,.045),
+        clamp(-.29+(c.v-o.v)*1.18/c.s,-.64,.08),
+        clamp(.38+.72*(1-c.s/o.s),.20,.63))
+      this.libre.lerp(local,1-Math.exp(-19*dt))
+      const l=o.l,dx=k*(l[0].x-l[9].x)*((Cam.video.videoWidth||640)/(Cam.video.videoHeight||480))
+      this.palma.lerp(_a.set(dx,l[0].y-l[9].y,.035).normalize(),1-Math.exp(-15*dt)).normalize()
+    }
     // asistencia de tajo: cuanto más rápida la mano, más se tiende la hoja hacia el rival
     const sp = Math.hypot(h.x - this.prev.x, h.y - this.prev.y) / Math.max(dt, .004); this.prev.copy(h); this.swing = damp(this.swing, sp, sp > this.swing ? 22 : 6, dt); const a = clamp((this.swing - .9) / 2.6, 0, 1) * (half ? .3 : 1); if (a > 0) { d.lerp(_a.set(d.x * .7, d.y * .55, 1), a * .6).normalize(); h.z = Math.min(.8, h.z + a * .2); }
-    this.h.lerp(h, 1 - Math.exp(-40 * dt)); this.d.lerp(d, 1 - Math.exp(-40 * dt)).normalize(); this.half = half; this.two = Cam.two; this.lean = damp(this.lean, clamp(lean, -1.2, 1.2), 11, dt); this.duck = damp(this.duck, clamp(duck + (this.gD || 0), 0, 1), 11, dt);
+    this.h.lerp(h, 1 - Math.exp(-40 * dt)); this.d.lerp(d, 1 - Math.exp(-40 * dt)).normalize(); this.half = half; this.two = this.mode==='cam'&&Cam.seen&&Cam.two; this.lean = damp(this.lean, clamp(lean, -1.2, 1.2), 11, dt); this.duck = damp(this.duck, clamp(duck + (this.gD || 0), 0, 1), 11, dt);
   },
   /* mando estándar: palanca derecha = mano, RT estocada, LT media espada, izquierda moverse */
   mando() { this.gL = this.gR = false; this.gD = 0; const g = navigator.getGamepads && [...navigator.getGamepads()].find(p => p && p.mapping === 'standard'); if (!g){this.pad=null;return} const z = v => Math.abs(v) < .14 ? 0 : v, x = z(g.axes[2]), y = z(g.axes[3]); this.pad = g; if (x || y || this.pu) { this.mx = clamp(x * 1.05, -1, 1); this.my = clamp(-y * 1.05, -1, 1); this.pu = !!(x || y); } this.mvx += z(g.axes[0]); this.mvz -= z(g.axes[1]); const b = i => g.buttons[i] && g.buttons[i].value > .35; this.gR = b(7); this.gL = b(6); this.gD = b(1) || b(10) ? 1 : 0; for (const [i, f] of [[9, 'pausa'], [0, 'ok'], [3, 'foto']]) { const q = b(i); if (q && !(this.pb || (this.pb = {}))[i]) Game.boton(f); (this.pb || (this.pb = {}))[i] = q; } }

@@ -146,7 +146,7 @@ export function tick(g,input,dt,emit=()=>{}){
   // Agotar el galope exige unos segundos de recuperación, incluso manteniendo el gesto.
   if(g.exhausted&&g.effort>.43)g.exhausted=false
   const gallop=input.fast&&!input.slow&&!g.exhausted&&!nearBridge&&d>11
-  const speed=input.slow?2.18:gallop?(g.dir>0?9.75:8.35):g.dir>0?5.2:4.82
+  const speed=input.slow?2.18:gallop?(g.dir>0?12.8:10.6):g.dir>0?5.2:4.82
   let target=speed,stop=Infinity
   g.blocked=false
   const sand=g.dry&&footing(g)==='arena'

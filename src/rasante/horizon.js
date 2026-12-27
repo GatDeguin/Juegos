@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {glacialLake,lakeDepth} from './lake.js'
 import {floatingIce} from './floes.js'
@@ -31,7 +32,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
  }
  shell.setAttribute('parallax',new T.BufferAttribute(distance,1))
  const dome=new T.Mesh(shell,new T.ShaderMaterial({
-  uniforms:{sky:{value:sky},lake,time,coarse,storm,vapour,forks:lightning()},side:T.BackSide,depthWrite:false,
+  uniforms:{moonlight,sky:{value:sky},lake,time,coarse,storm,vapour,forks:lightning()},side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 ray;
    attribute float parallax;
    void main(){
@@ -43,6 +44,12 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
    uniform sampler2D sky;
    varying vec3 ray;
    uniform float lake;
+   uniform bool moonlight;
+   float starHash(vec2 p){
+    vec3 h=fract(p.xyx*.1031);
+    h+=dot(h,h.yxz+33.33);
+    return fract((h.x+h.y)*h.z);
+   }
    void main(){
     vec3 d=normalize(ray);
     float yaw=atan(d.x,-d.z);
@@ -81,6 +88,28 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
     float aureole=.42*exp(-angle*9.)+1.19*exp(-angle*42.);
     float disc=1.-smoothstep(.008,.014,angle);
     col+=vec3(1.,.65,.238)*(aureole+3.7*disc)*gap;
+    if(moonlight){
+      // Disco en el cielo de la montaña. La cresta y la niebla quedan
+      // delante. Las estrellas conservan su dirección al girar en vuelo.
+      vec3 axis=normalize(vec3(-.132,.045,-1.));
+      vec3 east=normalize(cross(axis,vec3(0.,1.,0.)));
+      vec2 xy=vec2(dot(d,east),dot(d,cross(east,axis)))/.037;
+      float radius=length(xy);
+      float discMask=(1.-smoothstep(.96,1.03,radius))*step(.9,dot(d,axis));
+      vec2 detail=.057*xy+vec2(.57,.18);
+      float basin=texture2D(sky,detail).g;
+      float grain=texture2D(sky,vec2(.43,.31)+.18*xy).r;
+      vec3 moon=vec3(.89,.94,1.)*(.42+1.08*basin+.49*grain+.31*sqrt(max(0.,1.-radius*radius)));
+      vec2 p=vec2(yaw,e)*124.;
+      float star=smoothstep(.959,1.,starHash(floor(p)))*(1.-smoothstep(.02,.25,length(fract(p)-.5)));
+      float glow=length(d-axis);
+      float alt=smoothstep(.012,.28,e);
+      float hill=dot(mix(north,peaks,seam),vec3(.22,.65,.13));
+      vec3 twilight=mix(vec3(.019,.042,.089),vec3(.003,.009,.028),alt);
+      vec3 relief=vec3(.11,.174,.28)*hill;
+      col=mix(relief,twilight,.43+.47*alt)+vec3(.63,.8,1.)*(.43*star*alt+.22*exp(-glow*14.));
+      col=mix(col,moon,discMask);
+    }
     gl_FragColor=vec4(col,1.);
     #include <colorspace_fragment>
    }`
@@ -99,7 +128,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
  // Low cloud banks have their own depth so their silhouettes move against
  // the distant ridges. Sample the sunlit patches below the summit texture.
  const cloud=new T.ShaderMaterial({
-  uniforms:{sky:{value:sky},time},transparent:true,depthWrite:false,
+  uniforms:{moonlight,sky:{value:sky},time},transparent:true,depthWrite:false,
   vertexShader:`varying vec2 tc;varying float side;varying float distanceZ;
    void main(){
     vec4 mv=modelViewMatrix*vec4(position,1.);
@@ -107,7 +136,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
     tc=uv;side=modelMatrix[3].x;
     gl_Position=projectionMatrix*mv;
    }`,
-  fragmentShader:`uniform sampler2D sky;uniform float time;varying vec2 tc;varying float side;varying float distanceZ;
+  fragmentShader:`uniform bool moonlight;uniform sampler2D sky;uniform float time;varying vec2 tc;varying float side;varying float distanceZ;
    void main(){
     vec2 p=tc-.5;
     float u=tc.x+.018*sin(.41*time+side);
@@ -115,6 +144,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
     vec3 plume=texture2D(sky,sampleAt).rgb;
     float bloom=smoothstep(.096,.34,plume.r);
     float alpha=(1.-smoothstep(.19,.5,length(p)))*smoothstep(15.,92.,distanceZ);
+    if(moonlight)plume=vec3(.095,.169,.28)*dot(plume,vec3(.43,.38,.19));
     gl_FragColor=vec4(plume,alpha*bloom*.93);
     #include <colorspace_fragment>
    }`
@@ -128,7 +158,8 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
   fog:false,transparent:true,forceSinglePass:true})
  land.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec3 shorePoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nshorePoint=position;')
-  shader.fragmentShader='varying vec3 shorePoint;\n'+shader.fragmentShader
+  shader.uniforms.moonlight=moonlight
+  shader.fragmentShader='uniform bool moonlight; varying vec3 shorePoint;\n'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec3 strata=texture2D(map,vMapUv).rgb;
    vec3 scree=texture2D(map,vMapUv*3.73).rgb;
@@ -144,6 +175,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
    float dist=length(vViewPosition);
    vec3 alpenglow=mix(vec3(.215,.254,.354),vec3(1.,.435,.158),pow(max(0.,-normalize(shorePoint-cameraPosition).x),2.));
    outgoingLight=mix(outgoingLight,alpenglow,.59*smoothstep(127.,655.,dist));
+   if(moonlight)outgoingLight*=vec3(.095,.176,.32);
    diffuseColor.a=1.-smoothstep(370.,755.,dist);
    #include <opaque_fragment>
   `)
@@ -184,9 +216,12 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
  bank(1);bank(-1);bank(-1,4210);bank(1,4500)
  const branches=new T.MeshBasicMaterial({map:leaf,alphaTest:.45,transparent:true,side:T.DoubleSide,forceSinglePass:true})
  branches.onBeforeCompile=shader=>{
+  shader.uniforms.moonlight=moonlight
+  shader.fragmentShader='uniform bool moonlight;\n'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
    float dist=vFogDepth;
    gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.453,.507,.59),.89*smoothstep(80.,720.,dist));
+   if(moonlight)gl_FragColor.rgb*=vec3(.14,.26,.45);
    gl_FragColor.a*=1.-smoothstep(310.,590.,dist);`)
  }
  const foliage=new T.InstancedMesh(new T.PlaneGeometry(),branches,trees.length)

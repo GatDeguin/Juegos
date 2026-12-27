@@ -5557,11 +5557,11 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  // Una segunda trama oblicua permite leer los hilos de la careta de cerca.
  const weave=document.createElement('canvas');weave.width=weave.height=512
  const pen=weave.getContext('2d')
- pen.fillStyle='#0e1823';pen.fillRect(0,0,512,512)
+ pen.fillStyle='#060b10';pen.fillRect(0,0,512,512)
  for(let k=-32;k<=64;k++){
   const x=k*16
   for(const side of [-1,1]){
-   pen.lineWidth=3.7;pen.strokeStyle=side>0?'#b1c5dc':'#8197b2'
+   pen.lineWidth=3.1;pen.strokeStyle=side>0?'#92abc1':'#697e8e'
    pen.beginPath();pen.moveTo(x,0);pen.lineTo(x+512*side,512);pen.stroke()
   }
  }
@@ -5572,7 +5572,21 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  // grid and a second weave merged into a flat highlight at guard distance.
  grille.material=metal(0xc4d0dc,.48,.52)
  grille.material.map=grille.material.bumpMap=net
- grille.material.bumpScale=.0012
+ grille.material.bumpScale=.00072
+ // La trama metálica refleja la sala sobre el paño interior oscuro.
+ // Sin interpolar otra rejilla: los huecos no devuelven brillo de acero.
+ grille.material.onBeforeCompile=sh=>{
+  sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   vec3 wire=texture2D(map,vMapUv).rgb;
+   float steel=smoothstep(.013,.17,wire.g);
+   roughnessFactor=mix(.93,.43,steel);
+   diffuseColor.rgb*=.56+.61*steel;
+  `).replace('#include <metalnessmap_fragment>',`
+   float metalnessFactor=.68*steel;
+  `)
+ }
+ grille.material.customProgramCacheKey=()=>'acero-trenzado'
  for(let s of [-1,1]){
   const cheek=attach(mask,new T.CylinderGeometry(.0175,.0175,.003,24),trim,s*.111,.005,-.043)
   cheek.rotation.z=PI/2

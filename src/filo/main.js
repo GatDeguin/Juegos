@@ -1,4 +1,4 @@
-import {course,routeLine,bestTurn,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
+import {course,boards,routeLine,bestTurn,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
 import {createView} from './view.js'
 import {Coach,tracker,skeleton} from './pose.js'
 import {sound} from './audio.js'
@@ -8,6 +8,7 @@ for(const name of ['mapa','intro','alba','taller'])document.documentElement.styl
 const saved=(key,fallback)=>{try{return JSON.parse(localStorage.getItem('filo.'+key))??fallback}catch{return fallback}}
 const save=(key,v)=>{try{localStorage.setItem('filo.'+key,JSON.stringify(v))}catch{}}
 const o={coat:'#d62e12',board:'#fff2d9',stance:'regular',seated:false,cam:0,stable:matchMedia('(prefers-reduced-motion:reduce)').matches,quality:innerWidth<700?'eco':'alta',assist:true,sens:100,...saved('options',{}),sound:true}
+if(!Number.isInteger(o.shape)||!boards[o.shape])o.shape=0
 const audio=sound()
 const lineOptions=['Suave','Clara','Oculta']
 if(!lineOptions.includes(o.lineHelp))o.lineHelp=lineOptions[0]
@@ -24,6 +25,8 @@ function notify(msg){
 function labels(){
  save('options',o)
  $('camSelect').textContent='Vista · '+(o.cam?'POV':'Tercera persona')
+ $('shape').hidden=route===5
+ $('shape').textContent='Perfil · '+boards[o.shape].label
  $('stance').textContent='Pie adelante · '+(o.stance==='regular'?'Izquierdo':'Derecho')
  $('seated').textContent='Postura · '+(o.seated?'Sentado':'De pie')
  $('clean').textContent='Datos en pantalla · '+(o.clean?'No':'Sí')
@@ -84,7 +87,7 @@ function menu(){
 }
 function shop(){
  changing=false
- change('shop');turn=0
+ change('shop');turn=0;labels()
  initView().catch(()=>notify('No se pudo iniciar WebGL 2. Activá la aceleración gráfica y recargá.'))
 }
 routes.forEach(([name],i)=>{
@@ -103,6 +106,7 @@ ui('begin',()=>{audio.init(o.sound);audio.ping('start');menu()})
 ui('mapHome',()=>change('intro'));ui('next',shop);ui('kit',shop)
 ui('back',menu);ui('ready',()=>change('controls'))
 ui('rotate',()=>turn+=Math.PI/2)
+ui('shape',()=>{o.shape=(o.shape+1)%boards.length;labels()})
 ui('stance',()=>{o.stance=o.stance==='regular'?'goofy':'regular';labels()})
 ui('camSelect',()=>{o.cam=1-o.cam;labels()})
 ui('lineHelp',()=>{o.lineHelp=lineOptions[(lineOptions.indexOf(o.lineHelp)+1)%lineOptions.length];labels()})
@@ -281,6 +285,7 @@ function status(now){
     if(n.kind==='log')tip=cam?'Agachate':matchMedia('(pointer:coarse)').matches?'Mantené Salto':'Mantené ↑ para agacharte'
     else if(n.kind==='tree'||n.kind==='rock')tip=n.x>0?'← Pasá por la izquierda':'Pasá por la derecha →'
     else if(n.kind==='rail')tip='Cajón  ·  Alineate en el centro'
+    else if(n.kind==='jump'&&n.d===c.finale)tip=cam?'Salto final · Flexioná y girá el torso':'Salto final · Espacio, A/D y G'
     else if(n.kind==='jump')tip=cam?'Flexioná para saltar':'Cargá y soltá el salto'
     else if(c.school||s.d<103&&c.id===0)tip=(n.x<s.x?'←  ':'')+(cam?'Inclinate':'Pasá entre las banderas')+(n.x>s.x?'  →':'')
     else if(n.kind==='gate'&&o.assist){
@@ -300,7 +305,7 @@ function update(now,h){
  if(delay>0){delay=Math.max(0,delay-h);bank=0;status(now);return}
  const u=cam?coach.read(now):manualInput()
  if(page!=='hud')return
- u.assist=o.assist;u.turn*=o.sens/100
+ u.board=o.shape;u.assist=o.assist;u.turn*=o.sens/100
  bank+=h
  if(u.jump&&bank<dt){if(cam)coach.v.jump=true;else jump=true}
  while(bank>=dt&&!ended){
@@ -411,7 +416,7 @@ if(location.hash==='#qa')window.filoTest={
  advance(seconds,inputs={}){
   delay=0
   for(let i=0;i<seconds*120&&!fall&&!ended;i++){
-   simulate(c,s,{turn:0,tuck:0,brake:0,skid:0,spin:0,assist:true,...inputs},dt,event)
+   simulate(c,s,{turn:0,tuck:0,brake:0,skid:0,spin:0,assist:true,board:o.shape,...inputs},dt,event)
    if(++frame%4===0)record.push({...s})
    if(s.d>=c.length){record.push({...s});ended=true}
   }

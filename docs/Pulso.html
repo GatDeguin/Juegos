@@ -5360,8 +5360,19 @@ vec3 skinRelief(vec3 n,vec3 pos,float height){
     -.14*oblique-.111*fascia-.162*groove-.153*temple-.092*lid-.117*furrow-.075*wrinkle;
   float relief=.00140*ridge-.0028*sternum-.0024*fold-.0018*hollow-.00084*medial+.0018*collar
     -.0018*oblique-.00162*fascia-.0023*groove-.00039*lid-.00037*wrinkle-.00063*furrow;
+  // Escápula, infraespinoso y eje dorsal en el lado posterior de la piel.
+  // El espacio de reposo acompaña la torsión del esqueleto en guardia.
+  float back=1.-smoothstep(-.58,-.03,h.z);
+  float spine=back*band(h.x-.024*sin(2.4*y),.136)*band(y-4.53,1.58);
+  float scapula=back*band(x-.63-.18*(y-4.6),.125)*band(y-5.06,.71);
+  float crest=back*band(y-5.01-.37*x,.086)*band(x-1.04,.58);
+  float lat=back*band(y-3.59-.67*x,.16)*band(x-.96,.56);
+  float neck=back*band(x-.24-.39*(6.45-y),.08)*band(y-6.04,.47);
+  occlusion*=1.-.24*spine-.16*scapula-.14*crest-.116*lat-.103*neck;
+  relief+=-.0052*spine-.0022*scapula+.0032*crest-.0028*lat-.0021*neck;
+  vascular+=.19*back*shoulder+.13*scapula;
   float pigment=.234*beard+.068*arm+.045*chest;
-  float film=clamp(.266+.35*brow+.22*cheek+.24*shoulder+.235*pec-.18*beard,0.,1.);
+  float film=clamp(.266+.35*brow+.22*cheek+.24*shoulder+.235*pec+.31*back*band(y-5.2,1.16)-.18*beard,0.,1.);
   if(shear.w>0. && face>0.){
     vec2 gap=vec2(vBody.x,vBody.y-8.03*.159)-pressure.xy;
     float contact=exp(-dot(gap,gap)*230.)*pressure.z*face;

@@ -151,7 +151,7 @@ export function animarPublico(sh,seat){
    attribute vec3 aSkin,aShirt,aPants,aHair;
    uniform float uTime,uCheer,uWave,uTrack,uApplause;
    uniform vec3 uShL,uShR;
-   varying vec3 vCrowd;`)
+   varying vec3 vCrowd,vFace;`)
   .replace('#include <beginnormal_vertex>',`
    #include <beginnormal_vertex>
    float wv=uWave*smoothstep(.55,1.,cos(aAng-uTime*1.7));
@@ -186,6 +186,9 @@ export function animarPublico(sh,seat){
    transformed.z+=torso*(.014+.068*cos(aPhase*5.)-.096*react);
    transformed.y+=torso*(.042*sin(aPhase*31.)+activeFan*spring*${seat?'.068':'.12'}+wv*${seat?'.085':'.041'});
    if(wa>.05){transformed.z+=wa*.079*sin(aPhase*8.);transformed.y+=wa*.114*cos(aPhase*6.);}
+   // Coordenadas de la cara de las seis poses antes de girar el cuello.
+   vec3 nose=uShL.x<.19?vec3(-.004,1.504,.218):${seat?'vec3(0.,1.636,.237)':'vec3(0.,1.67,.178)'};
+   vFace=position-nose;
    vCrowd=aPid<.5?aSkin:aPid<1.5?aShirt:aPid<2.5?aPants:aPid<3.5?aHair:vec3(mix(.04,.7,step(.55,fract(aPhase*2.7))));
    if(aPid>.5&&aPid<1.5){
     float panel=step(.74,aAct)*step(.61,fract(position.y*8.+aPhase));
@@ -193,7 +196,19 @@ export function animarPublico(sh,seat){
     vCrowd=mix(vCrowd,vec3(.76,.73,.66),.38*panel);
     vCrowd*=.79+.21*smoothstep(.05,.16,abs(position.x)+abs(position.y-neck));
    }
-   vCrowd*=mix(.51,1.,smoothstep(uShL.y-.84,uShL.y,position.y))*(.9+.1*sin(aPhase*3.));`)
- sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCrowd;')
-  .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=vCrowd;')
+   vCrowd*=mix(.38,.95,smoothstep(uShL.y-.84,uShL.y,position.y))*(.86+.14*sin(aPhase*3.));
+   float chin=(1.-smoothstep(.055,.16,length(vFace.xz)))*(1.-smoothstep(.027,.126,abs(vFace.y+.14)));
+   vCrowd*=1.-.38*chin;`)
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCrowd,vFace;')
+  .replace('#include <color_fragment>',`#include <color_fragment>
+    diffuseColor.rgb*=vCrowd;
+    float px=max(fwidth(vFace.x),fwidth(vFace.y));
+    if(px<.053&&abs(vFace.z+.023)<.046&&abs(vFace.y)<.103&&abs(vFace.x)<.096){
+     float x=abs(vFace.x);
+     vec2 p=(vec2(x,vFace.y)-vec2(.031,.032))/vec2(.025,.016);
+     float socket=exp(-dot(p,p));
+     float brow=(1.-smoothstep(.012,.026,abs(x-.034)))*exp(-abs(vFace.y-.046)/(.005+.22*px));
+     float mouth=(1.-smoothstep(.013,.03,x))*exp(-abs(vFace.y+.032-.15*x)/(.005+.2*px));
+     diffuseColor.rgb*=1.-(1.-smoothstep(.019,.053,px))*(.48*socket+.42*brow+vec3(.24,.46,.39)*mouth);
+    }`)
 }

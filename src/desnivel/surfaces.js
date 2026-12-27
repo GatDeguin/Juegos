@@ -118,10 +118,16 @@ const variants={
     float frayed=resolve*(1.-smoothstep(.0,.105,end))*(.27+.68*pores.y);
     float damp=smoothstep(.34,.71,.32*pores.x+.23*grain+.27*n.r+.18*board);
     float joint=smoothstep(.38,.5,row)*(1.-smoothstep(.18,.66,footprint.y));
+    // Rajaduras desde las testas y óxido arrastrado por el agua del clavo.
+    float grainLine=abs(fract(deck.y)-.5+.27*(board-.5)+.14*(pores.r-.5)+.044*(grain-.5));
+    float split=resolve*(1.-smoothstep(.003,.018+footprint.y,grainLine))
+      *(1.-smoothstep(.023,.32*board+.07,end));
+    float rust=(1.-smoothstep(.012,.08+.038*pores.y,spike))*resolve*(1.-iron)*damp;
+    diffuseColor.rgb*=1.-.63*split-rust*vec3(.22,.51,.69);
     float wet=(.046+.38*damp+.05*wear)*(1.-.81*joint)*(1.-.67*frayed);
     diffuseColor.rgb*=1.-.42*wet-.2*frayed-.11*joint*pores.y;
     roughnessFactor=clamp(.78+.11*n.r-.17*wear-.37*iron*resolve
-      -.27*wet-.096*grain+.11*frayed+.075*joint,.33,.95);
+      -.27*wet-.096*grain+.11*frayed+.075*joint+.23*split+.08*rust,.33,.95);
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   berm:plankFinish,

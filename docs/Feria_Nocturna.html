@@ -5385,6 +5385,8 @@ async function tG(B){let A=I=>{O.status=I,B&&B(I)};try{A("Pidiendo c\xE1mara\u20
  panel.setAttribute('aria-live','polite')
  document.getElementById('hud').append(panel)
  const guia=document.getElementById('hhelp'),marcas=[]
+ let tactil=matchMedia('(pointer: coarse)').matches
+ window.addEventListener('pointerdown',e=>{tactil=e.pointerType==='touch'})
  const tirar='Mantené el botón, apuntá y soltá mientras movés el mouse hacia arriba.'
  const ayuda={
    aros:tirar,canasta:tirar,dianas:tirar+' Cada figura suma. Estrella 50 · Pato 20 · Diana 10.',
@@ -5394,9 +5396,24 @@ async function tG(B){let A=I=>{O.status=I,B&&B(I)};try{A("Pidiendo c\xE1mara\u20
    latigo:'Mové el mouse de un lado a otro y cambiá de dirección de golpe para hacer chasquear la punta.',
    topo:'Apuntá al topo y hacé clic para golpear. El dorado vale 30.'
  }
+ const ancho={dianas:1.02,latigo:1.26,patitos:1.15,topo:.88,aros:.44,martillo:.65}
+ function encuadre(puesto,fase){
+  const cobertura=ancho[puesto?.id]
+  return cobertura?1+(Math.min(1,q.camera.aspect/cobertura)-1)*fase:1
+ }
+ const deslizar='Apoyá el dedo, apuntá y soltá mientras deslizás hacia arriba.'
+ const tacto={
+   ...ayuda,aros:deslizar,canasta:deslizar,
+   dianas:deslizar+' Estrella 50 · Pato 20 · Diana 10.',
+   latas:deslizar+' Tres pelotas por ronda.',
+   martillo:'Deslizá el dedo hacia arriba y bajalo de golpe.',
+   patitos:'Tocá el pato para disparar. Los de goma valen 25.',
+   latigo:'Deslizá el dedo de lado a lado. Cambiá de dirección de golpe para hacer chasquear la punta.',
+   topo:'Tocá al topo para golpear. El dorado vale 30.'
+ }
  let anterior
  function instruccion(puesto){
-  const texto=control.source==='hand'?puesto.help:ayuda[puesto.id]
+  const texto=control.source==='hand'?puesto.help:(tactil?tacto:ayuda)[puesto.id]
   if(texto!==anterior){guia.textContent=texto;anterior=texto}
  }
  function reset(){
@@ -5413,26 +5430,47 @@ async function tG(B){let A=I=>{O.status=I,B&&B(I)};try{A("Pidiendo c\xE1mara\u20
  }
  function update(puesto){
   if(puesto)instruccion(puesto)
+  if(!marcas.length)return
   const zonas=[]
+  const mira={x:control.x*innerWidth,y:control.y*innerHeight,w:42,h:42}
+  if(puesto?.showCursor!==false)zonas.push(mira)
+  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
   for(let i=marcas.length-1;i>=0;i--){
    const {v,ini,el}=marcas[i],t=q.t-ini
    if(t>1.52){el.remove();marcas.splice(i,1);continue}
    const punto=v.clone().project(q.camera)
-   const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-   const x=clamp((1+punto.x)*.5*innerWidth,75,innerWidth-75)
-   let y=clamp((1-punto.y)*.5*innerHeight-t*26,innerHeight*.23,innerHeight*.82)
-   for(let j=0;j<zonas.length;j++)if(zonas.some(z=>Math.abs(z.x-x)<91&&Math.abs(z.y-y)<32))y-=35
-   zonas.push({x,y})
-   el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-75%)'
+   const marca=marcas[i]
+   if(marca.vw!==innerWidth||marca.vh!==innerHeight){
+    marca.vw=innerWidth;marca.vh=innerHeight
+    marca.w=el.offsetWidth;marca.h=el.offsetHeight
+    marca.top=Math.max(...Array.from(document.querySelectorAll('#hud .top>*'),e=>e.getBoundingClientRect().bottom))
+    marca.lado=0
+   }
+   // Reservar la mira y el tablero. Mantener el lado elegido mientras la
+   // cifra sube para que no vuelva a saltar cuando se mueve el puntero.
+   const {w,h}=marca
+   const x=clamp((1+punto.x)*.5*innerWidth,w*.5+6,innerWidth-w*.5-6)
+   const limite=Math.min(marca.top+7+h*.5,innerHeight*.52)
+   const origen=clamp((1-punto.y)*.5*innerHeight-t*26-h*.25,limite,innerHeight*.86)
+   let y=origen
+   for(const lado of [marca.lado,0,-1,1,-2,2,-3,3,-4,4]){
+    const centro=origen+lado*(h+12)
+    if(centro<limite||centro>innerHeight-h*.5-6)continue
+    if(zonas.some(z=>Math.abs(z.x-x)<(z.w+w)*.5+4&&Math.abs(z.y-centro)<(z.h+h)*.5+4))continue
+    y=centro;marca.lado=lado;break
+   }
+   zonas.push({x,y,w,h})
+   el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-50%)'
    el.style.opacity=clamp((1.5-t)*2.6,0,1)
   }
  }
- return {ticket,update,reset,instruccion}
+ return {ticket,update,reset,instruccion,encuadre}
 })(G,q,O),
    Kl("Preparando las luces y los reflejos…"),eI("preparacion").value=5,await g0(),await g0(),
    await A.compileAsync(I,g),KB.forEach(s=>s.group.visible=!1),i.visible=!1,q.shot)return Bd();Kl("Abriendo la feria…");eI("preparacion").value=6;await g0();await g0();mi(JB.get("game")?KB.findIndex(s=>s.id===JB.get("game")):-1);XD(0);t0(performance.now(),.016);await g0();await g0();
    eI("loading").classList.add("off");window.__live=!0;
-   let e=performance.now();A.setAnimationLoop(s=>{let a=Math.min(.05,(s-e)/1e3);e=s,t0(s,a)})}var g0=()=>new Promise(B=>requestAnimationFrame(()=>B())),Kl=B=>{let A=eI("lstat");A&&(A.textContent=B)},RI=null,WE=!0,Yi=null,Li=1,vC=null,Me=new G.Vector3,pl=new G.Vector3;function C0(B,A){Yi={pos:q.camera.position.clone(),look:Me.clone(),fov:q.camera.fov},vC={pos:new G.Vector3(...B.pos),look:new G.Vector3(...B.look),fov:B.fov||50,focus:B.focus||3},Li=A?1:0,A&&(q.camera.position.copy(vC.pos),Me.copy(vC.look),q.camera.fov=vC.fov)}function B0(B){let A=B&&B.mode==="plaza";q.booth.visible=!A,q.plaza.visible=A,KB.forEach(g=>g.group.visible=g===B),q.scene.fog.density=A?.018:.012,q.scene.environmentIntensity=B?.envI??(A?.8:.55),B&&!A&&(Bl(q.booth,B.sign||B.title.toUpperCase(),B.signSub||"",B.color),q.booth.userData.awm.color.set(B.tint||16777215)),q.booth.userData.counter.visible=!(B&&B.noCounter);let I=B?.keyTarget||[0,.9,-2.4];q.booth.userData.key.target.position.set(...I),B?.keyPos?q.booth.userData.key.position.set(...B.keyPos):q.booth.userData.key.position.set(0,2.9,-.9),q.booth.userData.key.intensity=B?.keyI??42}function mi(B){clearTimeout(q.cierre);q.entradas.reset();if(RI&&RI.end&&RI.end(),B<0){RI=null,WE=!0,q.camOffset=null,B0(pi),pi.group.visible=!0,C0({pos:[2.6,1.75,6.4],look:[-.6,2,-2.5],fov:50,focus:6.2},!0),i0(!0);return}RI=KB[B],WE=!1,q.camOffset=null,i0(!1),B0(RI),C0(RI.cam,!1),q.score=0,q.blockInput=!1,RI.start(),VE(!0),eI("htitle").textContent=RI.title,q.entradas.instruccion(RI),E0(),zF()}q.setScore=(B,A)=>{q.score=B,A!==void 0&&(q.left=A),E0()};q.flash=(B,A="")=>{let I=eI("flash");I.textContent=B,I.className="on "+A,clearTimeout(I._t),I._t=setTimeout(()=>I.className="",1300)};q.finish=B=>{q.blockInput=!0;let A=XF(RI.id,q.score);eI("rtitle").textContent=B||(q.score>0?"\xA1Bien jugado!":"\xA1Casi!"),eI("rscore").textContent=q.score,eI("rbest").textContent=A,eI("result").classList.add("on"),q.score>0&&gI.win()};function XF(B,A){let I=0;try{I=+localStorage.getItem("feria_"+B)||0,A>I&&(localStorage.setItem("feria_"+B,A),I=A)}catch{I=Math.max(I,A)}return I}function E0(){eI("hscore").textContent=q.score??0,eI("hleft").textContent=q.left??"",eI("hleftl").textContent=RI?.leftLabel||""}function VE(B){eI("hud").classList.toggle("on",B)}function zF(){let B=eI("hhelp");B.classList.remove("pulse"),B.offsetWidth,B.classList.add("pulse")}function Fl(B){Li<1&&(Li=Math.min(1,Li+B/1.1));let A=Li<1?1-Math.pow(1-Li,3):1;if(vC){let g=Yi?Yi.pos.clone().lerp(vC.pos,A):vC.pos,C=Yi?Yi.look.clone().lerp(vC.look,A):vC.look;q.camera.position.copy(g),Me.copy(C),q.camera.fov=Yi?HI(Yi.fov,vC.fov,A):vC.fov}let I=new G.Vector3(Math.sin(q.t*.7)*.006+(O.x-.5)*.03,Math.sin(q.t*1.1)*.004-(O.y-.5)*.015,0);q.camera.position.add(I),pl.copy(Me).add(q.camOffset||new G.Vector3),q.camera.lookAt(pl),q.camera.updateProjectionMatrix(),q.camera.updateMatrixWorld(!0)}var dl=[[1.5,1,1],[1.25,1,1],[1,1,1],[.9,0,1],[.75,0,0],[.6,0,0]],Hi=0,Nl=0,jD=0,Jl=2;function XD(B){Hi=Math.max(0,Math.min(dl.length-1,B));let[A,I,g]=dl[Hi],C=Math.min(devicePixelRatio||1,A);q.renderer.setPixelRatio(C),q.post.composer.setPixelRatio(C),q.renderer.setSize(innerWidth,innerHeight,!1),q.post.composer.setSize(innerWidth,innerHeight),q.post.fin.uniforms.uRes.value.set(innerWidth*C,innerHeight*C),q.post.gtao&&(q.post.gtao.enabled=!!I),q.post.bokeh.enabled=!!g}function $F(B){if(!((Jl-=B)>0)&&(Nl+=B,jD++,jD>=90)){let A=Nl/jD;Nl=0,jD=0,A>1/45&&Hi<dl.length-1?(XD(Hi+1),Jl=1.5):A<1/75&&Hi>0&&(XD(Hi-1),Jl=4)}}function t0(B,A){q.t+=A,q.detalle.tick(),q.dt=A,q.shot||$F(A),oG(B,A),Fl(A),WE&&Cd(A),!WE&&RI&&RI.update(A),q.camera.lookAt(pl.copy(Me).add(q.camOffset||new G.Vector3));let I=RI?.bulbMode||"twinkle";q.booth.userData.bulbs.forEach((Q,i)=>Q.userData.update(q.t+i,i===2?"chase":I)),q.backdrop.userData.wheel&&(q.backdrop.userData.wheel.rotation.z=q.t*.05);let g=RI?.focus?RI.focus():vC?.focus||3,C=q.post.bokeh.uniforms;C.focus.value=HI(C.focus.value,g,.1),q.post.fin.uniforms.uTime.value=q.t,Id(A),q.talleres(),q.entradas.update(RI),q.post.composer.render(A)}var Q0=null,ke=0;function Ad(){let B=O.x*innerWidth,A=O.y*innerHeight,I=document.querySelectorAll("[data-dwell]");for(let g of I){if(getComputedStyle(g).visibility==="hidden")continue;if(!g.offsetParent&&g.getClientRects().length===0)continue;let C=g.getBoundingClientRect();if(B>=C.left&&B<=C.right&&A>=C.top&&A<=C.bottom)return g}return null}function Id(B){let A=eI("cursor");A.style.transform=`translate(${O.x*innerWidth}px,${O.y*innerHeight}px)`,A.classList.toggle("grab",O.grab),A.classList.toggle("lost",O.source==="hand"&&!O.present),A.classList.toggle("hidden",!WE&&!eI("result").classList.contains("on")&&RI?.showCursor===!1&&O.y>.12);let I=WE||eI("result").classList.contains("on")||O.y<.12?Ad():null;document.querySelectorAll("[data-dwell].hover").forEach(g=>g!==I&&g.classList.remove("hover")),I!==Q0&&(Q0=I,ke=0,I&&(I.classList.add("hover"),gI.click())),I&&O.source==="hand"&&(ke+=B,ke>1.1&&(ke=-1,I.click())),eI("ring").style.strokeDashoffset=113-113*qI(ke/1.1,0,1)}const listas=new Set;
+   let e=performance.now();A.setAnimationLoop(s=>{let a=Math.min(.05,(s-e)/1e3);e=s,t0(s,a)})}var g0=()=>new Promise(B=>requestAnimationFrame(()=>B())),Kl=B=>{let A=eI("lstat");A&&(A.textContent=B)},RI=null,WE=!0,Yi=null,Li=1,vC=null,Me=new G.Vector3,pl=new G.Vector3;function C0(B,A){Yi={pos:q.camera.position.clone(),look:Me.clone(),fov:q.camera.fov},vC={pos:new G.Vector3(...B.pos),look:new G.Vector3(...B.look),fov:B.fov||50,focus:B.focus||3},Li=A?1:0,A&&(q.camera.position.copy(vC.pos),Me.copy(vC.look),q.camera.fov=vC.fov)}function B0(B){let A=B&&B.mode==="plaza";q.booth.visible=!A,q.plaza.visible=A,KB.forEach(g=>g.group.visible=g===B),q.scene.fog.density=A?.018:.012,q.scene.environmentIntensity=B?.envI??(A?.8:.55),B&&!A&&(Bl(q.booth,B.sign||B.title.toUpperCase(),B.signSub||"",B.color),q.booth.userData.awm.color.set(B.tint||16777215)),q.booth.userData.counter.visible=!(B&&B.noCounter);let I=B?.keyTarget||[0,.9,-2.4];q.booth.userData.key.target.position.set(...I),B?.keyPos?q.booth.userData.key.position.set(...B.keyPos):q.booth.userData.key.position.set(0,2.9,-.9),q.booth.userData.key.intensity=B?.keyI??42}function mi(B){clearTimeout(q.cierre);q.entradas.reset();if(RI&&RI.end&&RI.end(),B<0){RI=null,WE=!0,q.camOffset=null,B0(pi),pi.group.visible=!0,C0({pos:[2.6,1.75,6.4],look:[-.6,2,-2.5],fov:50,focus:6.2},!0),i0(!0);return}RI=KB[B],WE=!1,q.camOffset=null,i0(!1),B0(RI),C0(RI.cam,!1),q.score=0,q.blockInput=!1,RI.start(),VE(!0),eI("htitle").textContent=RI.title,q.entradas.instruccion(RI),E0(),zF()}q.setScore=(B,A)=>{q.score=B,A!==void 0&&(q.left=A),E0()};q.flash=(B,A="")=>{let I=eI("flash");I.textContent=B,I.className="on "+A,clearTimeout(I._t),I._t=setTimeout(()=>I.className="",1300)};q.finish=B=>{q.blockInput=!0;let A=XF(RI.id,q.score);eI("rtitle").textContent=B||(q.score>0?"\xA1Bien jugado!":"\xA1Casi!"),eI("rscore").textContent=q.score,eI("rbest").textContent=A,eI("result").classList.add("on"),q.score>0&&gI.win()};function XF(B,A){let I=0;try{I=+localStorage.getItem("feria_"+B)||0,A>I&&(localStorage.setItem("feria_"+B,A),I=A)}catch{I=Math.max(I,A)}return I}function E0(){eI("hscore").textContent=q.score??0,eI("hleft").textContent=q.left??"",eI("hleftl").textContent=RI?.leftLabel||""}function VE(B){eI("hud").classList.toggle("on",B)}function zF(){let B=eI("hhelp");B.classList.remove("pulse"),B.offsetWidth,B.classList.add("pulse")}function Fl(B){Li<1&&(Li=Math.min(1,Li+B/1.1));let A=Li<1?1-Math.pow(1-Li,3):1;if(vC){let g=Yi?Yi.pos.clone().lerp(vC.pos,A):vC.pos,C=Yi?Yi.look.clone().lerp(vC.look,A):vC.look;q.camera.position.copy(g),Me.copy(C),q.camera.fov=Yi?HI(Yi.fov,vC.fov,A):vC.fov}let I=new G.Vector3(Math.sin(q.t*.7)*.006+(O.x-.5)*.03,Math.sin(q.t*1.1)*.004-(O.y-.5)*.015,0);q.camera.position.add(I),pl.copy(Me).add(q.camOffset||new G.Vector3),q.camera.lookAt(pl),
+   q.camera.zoom=q.entradas.encuadre(RI,A),q.camera.updateProjectionMatrix(),q.camera.updateMatrixWorld(!0)}var dl=[[1.5,1,1],[1.25,1,1],[1,1,1],[.9,0,1],[.75,0,0],[.6,0,0]],Hi=0,Nl=0,jD=0,Jl=2;function XD(B){Hi=Math.max(0,Math.min(dl.length-1,B));let[A,I,g]=dl[Hi],C=Math.min(devicePixelRatio||1,A);q.renderer.setPixelRatio(C),q.post.composer.setPixelRatio(C),q.renderer.setSize(innerWidth,innerHeight,!1),q.post.composer.setSize(innerWidth,innerHeight),q.post.fin.uniforms.uRes.value.set(innerWidth*C,innerHeight*C),q.post.gtao&&(q.post.gtao.enabled=!!I),q.post.bokeh.enabled=!!g}function $F(B){if(!((Jl-=B)>0)&&(Nl+=B,jD++,jD>=90)){let A=Nl/jD;Nl=0,jD=0,A>1/45&&Hi<dl.length-1?(XD(Hi+1),Jl=1.5):A<1/75&&Hi>0&&(XD(Hi-1),Jl=4)}}function t0(B,A){q.t+=A,q.detalle.tick(),q.dt=A,q.shot||$F(A),oG(B,A),Fl(A),WE&&Cd(A),!WE&&RI&&RI.update(A),q.camera.lookAt(pl.copy(Me).add(q.camOffset||new G.Vector3));let I=RI?.bulbMode||"twinkle";q.booth.userData.bulbs.forEach((Q,i)=>Q.userData.update(q.t+i,i===2?"chase":I)),q.backdrop.userData.wheel&&(q.backdrop.userData.wheel.rotation.z=q.t*.05);let g=RI?.focus?RI.focus():vC?.focus||3,C=q.post.bokeh.uniforms;C.focus.value=HI(C.focus.value,g,.1),q.post.fin.uniforms.uTime.value=q.t,Id(A),q.talleres(),q.entradas.update(RI),q.post.composer.render(A)}var Q0=null,ke=0;function Ad(){let B=O.x*innerWidth,A=O.y*innerHeight,I=document.querySelectorAll("[data-dwell]");for(let g of I){if(getComputedStyle(g).visibility==="hidden")continue;if(!g.offsetParent&&g.getClientRects().length===0)continue;let C=g.getBoundingClientRect();if(B>=C.left&&B<=C.right&&A>=C.top&&A<=C.bottom)return g}return null}function Id(B){let A=eI("cursor");A.style.transform=`translate(${O.x*innerWidth}px,${O.y*innerHeight}px)`,A.classList.toggle("grab",O.grab),A.classList.toggle("lost",O.source==="hand"&&!O.present),A.classList.toggle("hidden",!WE&&!eI("result").classList.contains("on")&&RI?.showCursor===!1&&O.y>.12);let I=WE||eI("result").classList.contains("on")||O.y<.12?Ad():null;document.querySelectorAll("[data-dwell].hover").forEach(g=>g!==I&&g.classList.remove("hover")),I!==Q0&&(Q0=I,ke=0,I&&(I.classList.add("hover"),gI.click())),I&&O.source==="hand"&&(ke+=B,ke>1.1&&(ke=-1,I.click())),eI("ring").style.strokeDashoffset=113-113*qI(ke/1.1,0,1)}const listas=new Set;
    async function abrirCaseta(id){
     if(!WE||q.cambiando)return;
     if(listas.has(id))return mi(id);

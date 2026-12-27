@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {blend,lerp} from './flight.mjs'
 import {lightField} from './sunlight.js'
@@ -28,9 +29,9 @@ export function massif(stone,facets,sunField){
  mat.defines={GRANITE:1}
  if(location.search.includes('qa=1'))mat.userData.crag=params
  mat.onBeforeCompile=shader=>{
-  Object.assign(shader.uniforms,{sunField,cliffStone:{value:stone},cliffSlopes:{value:facets},cragStyle:{value:params}})
+  Object.assign(shader.uniforms,{moonlight,sunField,cliffStone:{value:stone},cliffSlopes:{value:facets},cragStyle:{value:params}})
   shader.vertexShader='varying vec3 atRock;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n atRock=position;')
-  shader.fragmentShader=lightField+'varying vec3 atRock;uniform sampler2D cliffStone,cliffSlopes;uniform vec4 cragStyle;\n'+shader.fragmentShader
+  shader.fragmentShader=lightField+'uniform bool moonlight;varying vec3 atRock;uniform sampler2D cliffStone,cliffSlopes;uniform vec4 cragStyle;\n'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    // Three metric projections. No plane carries the high-frequency
    // texture on a face viewed along that plane's own tangent.
@@ -113,17 +114,33 @@ export function massif(stone,facets,sunField){
    vec2 faultUV=vec2(.013*atRock.z+.006*atRock.x+.0017*atRock.y,.009*atRock.y-.002*atRock.z);
    vec3 block=texture2D(cliffStone,faultUV+.014*cliff.bg).rgb;
    float strata=smoothstep(.29,.74,block.b+.16*(block.r-.44));
+   // Vetas de cuarzo quebradas. Cada hendidura tiene un labio que
+   // recibe luz rasante y un fondo ocluido, anclados al macizo.
+   float seam=cliff.b+.47*(block.b-.49)+.19*(fine.r-.49)-.43;
+   float width=max(.005,fwidth(seam));
+   float readable=grainFade*(1.-smoothstep(.055,.25,width));
+   float cleft=(1.-smoothstep(.005,.023+width,abs(seam)))*readable;
+   float lip=(1.-smoothstep(.008,.029+width,abs(seam-.047)))*readable;
+   float deposit=smoothstep(.52,.86,stains.g+.23*(block.g-.5));
+   rockColor*=1.-.57*cleft-.21*deposit*(1.-fracture);
+   rockColor+=vec3(.063,.074,.091)*lip*(.29+.71*key)*sheltered;
    vec3 diffuse=rockColor*mix(vec3(.52,.62,.73),vec3(.84,.89,.94),strata);
    float sky=smoothstep(-.55,.76,wn.y+.3*(block.r-.42));
    diffuse*=.41+.36*sky+.18*visibility;
    diffuse+=vec3(.012,.024,.046)*(.38+sky)*sheltered;
    vec3 sunColor=vec3(1.,.565,.254)*direct;
    float mineralBody=mix(.55,1.47,strata)*(.15+.93*albedo)*sheltered;
-   vec3 golden=1.83*sunColor*mineralBody;
+   vec3 golden=1.83*sunColor*mineralBody*(1.-.66*cleft+.48*lip);
    float mirror=max(0.,dot(reflect(-e,worn),sunlight));
    golden+=vec3(1.,.76,.49)*visibility*wet*pow(mirror,29.)*(.41+1.32*edge);
    vec3 topSnow=powder*mix(vec3(.38,.57,.85),vec3(1.4,1.08,.89),direct);
    outgoingLight=mix(diffuse+golden,topSnow,snow);
+   if(moonlight){
+     vec3 moon=vec3(.48,.68,1.);
+     vec3 rimLit=moon*direct*(.19+.53*mineralBody);
+     vec3 nightRock=diffuse*vec3(.32,.44,.69)+rimLit*(1.-.53*cleft+.39*lip);
+     outgoingLight=mix(nightRock,moon*(.092+.43*direct)*(.66+.49*fine.r),snow);
+   }
    #include <opaque_fragment>
   `).replace('#include <fog_fragment>',`
    vec3 closeColor=gl_FragColor.rgb;
@@ -133,6 +150,7 @@ export function massif(stone,facets,sunField){
    float backlit=max(0.,dot(-e,sunlight));
    vec3 air=mix(vec3(.125,.21,.335),vec3(.91,.56,.33),pow(backlit,3.));
    float veil=smoothstep(6.,224.,vFogDepth)*(.85-.48*detail);
+   if(moonlight)air=vec3(.013,.03,.067);
    gl_FragColor.rgb=mix(closeColor,air,veil);
    gl_FragColor.a=mix(1.-smoothstep(75.,245.,vFogDepth),1.-smoothstep(212.,413.,vFogDepth),.61*detail);
   `)

@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {bakeSun,lightField} from './sunlight.js'
 import {skylight} from './skylight.mjs'
@@ -350,7 +351,8 @@ function forestLayer(scene,map,flow){
    vec3 tip=(instanceMatrix*vec4(transformed,1.)).xyz;
    canopyLight=vec2(insolation(tip),sin(.336*root.z+.52*root.x));
   `)
-  shader.fragmentShader='varying vec2 canopyLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+  shader.uniforms.moonlight=moonlight
+  shader.fragmentShader='uniform bool moonlight; varying vec2 canopyLight;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
    float top=smoothstep(.18,.94,vMapUv.y+.31*(.5-vMapUv.x));
    float lit=(.19+.81*canopyLight.x)*(.11+.89*top);
    vec3 leaf=outgoingLight;
@@ -359,6 +361,7 @@ function forestLayer(scene,map,flow){
    leaf.b+=leaf.r*.035;
    vec3 cold=vec3(.006,.013,.024)+leaf*vec3(.31,.38,.47)*(.39+.78*top);
    outgoingLight=cold+leaf*vec3(1.47,1.3,.84)*lit;
+   if(moonlight)outgoingLight*=vec3(.29,.48,.78);
    #include <opaque_fragment>
   `).replace('#include <fog_fragment>',`
    #include <fog_fragment>

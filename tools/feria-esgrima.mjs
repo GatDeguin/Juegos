@@ -169,6 +169,10 @@ function feria(source,modules,pack){
    let E=innerWidth,t=innerHeight;`)
   duck('q.post.composer.render(A)}var Q0','q.talleres(),q.entradas.update(RI),q.post.composer.render(A)}var Q0')
   duck('function mi(B){','function mi(B){q.entradas.reset();')
+  // Corrección horizontal común al render y a los rayos de interacción.
+  // Usar zoom mantiene la lente base al cambiar de caseta o rotar el teléfono.
+  duck('q.camera.lookAt(pl),q.camera.updateProjectionMatrix()',`q.camera.lookAt(pl),
+   q.camera.zoom=q.entradas.encuadre(RI,A),q.camera.updateProjectionMatrix()`)
   duck('eI("hhelp").textContent=RI.help','q.entradas.instruccion(RI)')
   duck('q.flash("+"+B.K.pts,"gold")','q.entradas.ticket("+"+B.K.pts,B.pivot.position,B.h+.06)')
   duck('if(Q.y<-1){A.done=!0;continue}','if(Q.y<-1){A.done=!0;q.entradas.ticket("Fuera",Q,.04,!1);continue}')
@@ -384,10 +388,14 @@ async function u3(n){`)
   return html
 }
 
-export function buildArcade({modules,pack}){
+export function buildFeria({modules,pack}){
   const fair=fs.readFileSync('Feria_Nocturna.html','utf8')
   write('docs/Feria_Nocturna.html',feria(fair,modules,null))
   if(pack)write('Feria-Nocturna-Offline.html',feria(fair,modules,pack))
+}
+
+export function buildArcade({modules,pack}){
+  buildFeria({modules,pack})
   buildEsgrima(!!pack)
 }
 

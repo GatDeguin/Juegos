@@ -150,10 +150,19 @@ class Player {
   draw(dt) {
     const b = this.blade; b.orient(dt, V().copy(this.fwd).addScaledVector(this.right, .8)); b.draw(); const d = b.dir(this._d || (this._d = V())), C = this.cu, r = C.rest, p = this.pa, l1 = r[4].distanceTo(r[5]), l2 = r[5].distanceTo(r[6]); const show = this.alive && this.body.z.brazoI>0 && (input.half || b.w.two || input.two); this.sw = damp(this.sw || 0, show ? 1 : 0, 12, dt);
     const apoyo=b.apoyoIzquierdo()
-    this.gripS = damp(this.gripS ?? apoyo, input.half ? b.L * .5 : apoyo, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + .21*this.body.movilidad.brazoI + Math.sin(this.t * 1.7) * .008; if (this.st_ !== undefined) lib.y -= 0; const HL = p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
-    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275+.055*(s>0?this.body.movilidad.brazoD:this.body.movilidad.brazoI); const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, .55 * s), E); }
+    this.gripS = damp(this.gripS ?? apoyo, input.half ? b.L * .5 : apoyo, 12, dt); const lib = _g.set(0, 0, 0).copy(this.eye).addScaledVector(this.right, -.24).addScaledVector(this.fwd, .30); lib.y -= .66 + .21*this.body.movilidad.brazoI + Math.sin(this.t * 1.7) * .008; const guardia=input.guardia*(1-this.body.movilidad.brazoI)
+    if(guardia>.001){
+      const mano=this.world(input.libre,_a)
+      const hombro=_b.copy(this.eye).addScaledVector(this.right,-.205).addScaledVector(this.fwd,-.11)
+      hombro.y-=.275
+      mano.sub(hombro).clampLength(.18,l1+l2-.025).add(hombro)
+      lib.lerp(mano,guardia)
+    }
+    p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
+    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275+.055*(s>0?this.body.movilidad.brazoD:this.body.movilidad.brazoI); const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, s*(.55+.24*clamp(H.y-S.y+.12,0,.55))).addScaledVector(this.fwd,-.18*clamp(l/mx,0,1)), E); }
     p[2].copy(this.eye); p[2].y -= .14; p[3].copy(this.eye)
-    const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
+    const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); if(guardia>.001)v.dL.lerp(this.world(input.palma,_a,true),guardia*(1-this.sw)).normalize()
+    v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
     this.apoyos.pies.forEach((foot,i)=>Mundo.apoyo(2+i,foot.p,foot.yaw+(i?-.5:.12),this.apoyos.ankle))
     this.som.position.set(this.x, 0, this.zz); this.som.rotation.y = this.yaw; this.som.visible = this.alive; C.up.uSudor.value = damp(C.up.uSudor.value, 1 - this.breath / 100, .5, dt);
   }

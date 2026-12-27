@@ -354,12 +354,26 @@ ${rostroGLSL}
  float golpe=smoothstep(.66,.82,abolladura);
  normal=bmp(normal,-.00074*golpe+.00082*abolladura);
  float scratch=n3(vR*vec3(530.,48.,480.));
+ float scar=n3(oblicuo*vec3(37.,406.,365.));
+ float nick=smoothstep(.71,.88,scar)*(1.-smoothstep(.001,.004,length(fwidth(vR))));
+ roughnessFactor=clamp(roughnessFactor+.12*golpe+.24*nick,.12,.97);
+ diffuseColor.rgb*=1.-.41*nick-.13*golpe;
+ normal=bmp(normal,-.00016*nick);
  float band=1.-smoothstep(.0006,.0027,length(fwidth(vR)));
  normal=bmp(normal,fb(vR*16.)*.0022+n3(oblicuo*76.)*.00021+(brushed*.000058+scratch*.000047)*band);
 #endif
 #ifdef T_CUERO
  float desgaste=fb(vR*85.);
- normal=bmp(normal,desgaste*.0011+n3(vR*530.)*.00011);
+ // Craquelado entre los pliegues del cuero. El interior de la
+ // grieta permanece mate y el borde de la piel pulida recibe el sol.
+ float arruga=n3(vR*vec3(64.,173.,58.)+desgaste*.57);
+ float hendidura=abs(arruga-.52);
+ float ancho=fwidth(hendidura);
+ float craquelado=(1.-smoothstep(.007,.035+ancho,hendidura))
+   *(1.-smoothstep(.07,.29,ancho))*smoothstep(.29,.69,desgaste);
+ diffuseColor.rgb*=1.-.49*craquelado;
+ roughnessFactor=clamp(roughnessFactor+.23*craquelado-.085*desgaste,.18,1.);
+ normal=bmp(normal,desgaste*.0011+n3(vR*530.)*.00011-.00027*craquelado);
 #endif
 #ifdef T_PIEL
  normal=bmp(normal,relieve+n3(vR*760.)*.00009+n3(vR*330.)*.000125+fb(vR*70.)*.00032);

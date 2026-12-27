@@ -50,6 +50,14 @@ try{
   const hits=await page.evaluate(()=>[30,60,120,144].map(fps=>{
     UR.startMatch({mode:'free',players:[person('A')]});step(1.5);UR.seed(42)
     const f=UR.launch(new UR.T.Vector3(.1,1.62,1.7),.02,.1,1.03,UR.newDart('casa'),true);while(UR.fl)UR.tick(1/fps)
+    if(f.mat!=='sisal'||!f.stick)throw Error('La toma de control no alcanzó la fibra')
+    const marks=UR.scene.getObjectByName('sisal')
+    let gap=Infinity
+    for(let i=0;i<marks.count;i++){
+      const e=marks.instanceMatrix.array,k=i*16
+      gap=Math.min(gap,Math.hypot(e[k+12]-f.x-(f.dx||0),e[k+13]+marks.parent.position.y-f.y-(f.dy||0)))
+    }
+    if(gap>.00001||!marks.count||marks.count>72)throw Error('Punción fuera del impacto '+gap)
     return f.x.toFixed(6)+' '+f.y.toFixed(6)
   }))
   assert.equal(new Set(hits).size,1);console.log('Mismo impacto a 30, 60, 120 y 144 FPS')
@@ -73,8 +81,11 @@ try{
     g.A.grip=()=>{if(g.st==='retirar')grips.push(g.pt)}
     g.A.pull=()=>pulls.push(g.pt)
     let frames=0
+    // Tres sectores simples separados para comprobar el detalle en sisal.
+    // Un rebote contra el alambre o el dardo anterior no deja una punta fija.
     for(let i=0;i<3;i++){
-      g.fire({})
+      const t=(i-1)*Math.PI*.3
+      g.fire({x:.082*Math.sin(t),y:.082*Math.cos(t)})
       for(let n=0;n<90&&g.g.me.darts===i;n++){
         g.tick(1/60)
         if(g.fl){
@@ -108,5 +119,54 @@ try{
   await page.click('#pausa [data-a=salir]');await page.waitForFunction(()=>UR.st==='menu')
   await page.waitForTimeout(700);await page.keyboard.press('ArrowDown');assert.match(await page.evaluate(()=>document.activeElement.textContent),/La noche/)
   console.log('Mouse, teclado, pausa y menú OK')
+  // Los puntos del índice entran por el mismo evento que el rastreador.
+  // No se abren dispositivos ni se aprueban permisos en esta prueba.
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.setViewportSize({width:1080,height:720})
+  await page.evaluate(()=>{
+    clearInterval(iv)
+    const g=UR,w=g.wc=new g.Webcam(g.camEv)
+    w.state='on';w.G.T=1;w.G.st='open'
+    g.act('cam')
+    window.pointAt=(selector,n=43,seen=true,st='open')=>{
+      const b=document.querySelector(selector),r=b.getBoundingClientRect()
+      if(!r.width||r.bottom>innerHeight+1||r.top<0)throw Error('Fuera de vista '+selector)
+      w.lm={8:[.84-.68*(r.left+r.width/2)/innerWidth,.16+.68*(r.top+r.height/2)/innerHeight]}
+      w.seen=seen;w.G.st=st
+      for(let i=0;i<n;i++){
+        w.G.T+=1/30
+        g.camEv({k:'cuadro',seen})
+      }
+    }
+    pointAt('#camgo',22)
+    pointAt('#camgo',5,false)
+    pointAt('#camgo',22)
+    pointAt('#camgo',50,true,'held')
+    if(g.input==='cam')throw Error('Activación involuntaria')
+    pointAt('#camgo')
+    pointAt('#menu [data-a=noche]')
+    pointAt('#rgo')
+    step(3)
+    if(g.st!=='tiro'||g.input!=='cam')throw Error('No arrancó el desafío '+g.st)
+    pointAt('#bpau')
+    if(g.st!=='pausa')throw Error('Sin pausa')
+    pointAt('#pausa [data-a=seguir]')
+    let time=0
+    while(g.st!=='fin'&&time<1000){
+      step(.1);time+=.1
+      if(g.st==='tiro'&&g.hs?.m==='aim'&&g.cur&&!g.fl&&g.g.win<0){
+        const [x,y]=g.RU.at(...g.g.target())
+        g.camEv({k:'agarra'})
+        g.camEv({k:'tiro',x,y,dx:0,dy:0,pow:1})
+      }
+    }
+    if(g.st!=='fin')throw Error('No terminó')
+    pointAt('#fin [data-a=salir]',75)
+    step(2)
+    if(g.st!=='menu')throw Error('Sin salida '+g.st)
+    g.camEv({k:'desconectada'})
+    if(!document.querySelector('#handNav').hidden)throw Error('Marcador residual')
+  })
+  console.log('Webcam simulada · calibración, elección, pausa, desafío y vuelta al bar OK')
   assert.deepEqual(errors,[])
 }finally{await browser.close()}

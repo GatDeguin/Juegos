@@ -20,6 +20,15 @@ function evaluar(f,cam){
       const cerca=altura>a[2]+2||altura<a[2]?.16:1
       cost+=cerca*(1-margin)**2*(along<d?9:3.5)
     }
+    // En el salto, la línea al pecho puede pasar por encima del armador
+    // mientras su cabeza tapa ambos pies. Proyectar también la bajada de
+    // las piernas a la profundidad del compañero, en la misma escala.
+    if(j[2]>.06&&along<d&&a[1]<0){
+      const pie=cam[2]+(j[2]+.12-cam[2])*along/d
+      const cabeza=a[2]+1.87
+      const lado=max(0,1-cross/.82)
+      cost+=12*lado*lado*min(1,max(0,(cabeza+.20-pie)/.42))
+    }
     const px=p[0]-cam[0],py=p[1]-cam[1],l=Math.max(.01,hypot(px,py))
     const t=(ax*px+ay*py)/(l*l),h=cam[2]+t*(p[2]-cam[2])
     if(t>0&&t<1&&abs(h-a[2]-1)<1.14&&abs(ax*py-ay*px)<.51*l)cost+=3
@@ -28,19 +37,21 @@ function evaluar(f,cam){
 }
 export function proyectar(g,fin,guardar){
   const last=g.length-1
-  let toque=last
+  let toque=-1
   for(let i=last;i>=0;i--){
     if(g[i].toque?.yo&&['remate','bloqueo','saque','suave'].includes(g[i].toque.kind)){toque=i;break}
   }
-  if(toque===last)for(let i=last-1;i>=0;i--){if(g[i].toque){toque=i;break}}
-  if(toque===last)toque=Math.floor(last*.65)
+  if(toque<0)for(let i=last;i>=0;i--){if(g[i].toque){toque=i;break}}
+  if(toque<0)toque=Math.floor(last*.65)
   const a=g[toque].c[0]
   const inicio=max(g[0].t,g[last].t-4.6,g[toque].t-1.64)
   const i=max(0,g.findIndex(f=>f.t>=inicio))
   let opt=Infinity,desde
-  for(const x of [-6.17,6.17])for(const later of [-1.54,-3.93,1.58])for(const h of [2.57,3.54]){
+  for(const x of [-6.17,6.17])for(const later of [-1.54,-3.93,1.58,-5.95,-7.7])for(const h of [2.05,2.57,3.54]){
     const pos=[x,max(-10,min(-1.36,a[1]+later)),h]
     let cost=.18*abs(h-2.45)+.11*max(0,abs(x-a[0])-6.8)
+    // Siempre medir el fotograma del toque, también si cierra el clip.
+    cost+=8*evaluar(g[toque],pos)
     for(let k=i;k<g.length;k+=5){
       const near=1+5*max(0,1-abs(g[k].t-g[toque].t)*3)
       cost+=near*evaluar(g[k],pos)

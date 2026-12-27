@@ -361,7 +361,7 @@ function input(){
  return {turn:down('ArrowRight')-down('ArrowLeft'),low:down('Space'),reach:down('KeyM')}
 }
 function advance(control){
- step(frame,control);frames.push({...frame})
+ step(frame,control,game.brush);frames.push({...frame})
  if(frame.failed)plunge()
  else if(frame.done){draw();result()}
 }

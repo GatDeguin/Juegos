@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import grid from './chalten.json'
 import {blend} from './flight.mjs'
@@ -34,7 +35,7 @@ export function foothills(basin,level,rock){
  }
  geo.setDrawRange(0,count)
  const mat=new T.ShaderMaterial({
-  uniforms:{stone:{value:rock},level:{value:level}},transparent:true,
+  uniforms:{moonlight,stone:{value:rock},level:{value:level}},transparent:true,
   vertexShader:`
    varying vec3 point,N;
    void main(){
@@ -42,6 +43,7 @@ export function foothills(basin,level,rock){
     gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
    }`,
   fragmentShader:`
+   uniform bool moonlight;
    uniform sampler2D stone;
    uniform float level;
    varying vec3 point,N;
@@ -67,6 +69,7 @@ export function foothills(basin,level,rock){
     color+=vec3(.226,.05,.007)*smoothstep(.03,.54,grit)*(1.-smoothstep(9.,35.,y));
     color=mix(color,air,haze);
     float extent=1.-smoothstep(560.,832.,abs(point.x-244.));
+    if(moonlight)color*=vec3(.092,.17,.28);
     gl_FragColor=vec4(color,extent*(1.-smoothstep(1820.,2150.,d)));
     #include <colorspace_fragment>
    }`

@@ -170,7 +170,21 @@ export class Mundo{
     if(tj){const Q=[],J=[];let c0=0;for(const D of[-11.4,-17]){let pr=false;for(let s=tj.s-34;s<=tj.s+tj.largo+22;s+=2){const e=en(s,mix(-W-2.9,D,sstep(tj.s-40,tj.s-14,s)*(1-sstep(tj.s+tj.largo+6,tj.s+tj.largo+24,s))));Q.push(e.x,e.y+.62,e.z,e.x,e.y+.7,e.z);if(pr)J.push(c0-2,c0-1,c0,c0-1,c0+1,c0);pr=true;c0+=2}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(Q,3));g.setIndex(J);g.computeVertexNormals();const m=brumar(new T.MeshStandardMaterial({color:0xff5a36,side:T.DoubleSide,roughness:.6}),{clave:'cinta'});const q=new T.Mesh(g,m);q.frustumCulled=false;this.g.add(q)}}
   // cal coral sobre el labio: marca donde estirarse
   labios(en){const p=this.t.p,P=[],I=[],N=[];for(const a of p.saltos){const n=24,k=P.length/3;for(let i=0;i<=n;i++){const d=(i/n-.5)*(p.w-.4);for(const q of[0,1]){const e=en(a.lip-.36+q*.17+.03*Math.sin(i*2.3),d);P.push(e.x,e.y+.022,e.z);const m=this.t.normal(e.x,e.z,{},1);N.push(m.x??0,m.y,m.z??0)}if(i<n){const o=k+i*2;I.push(o,o+1,o+2,o+1,o+3,o+2)}}}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setIndex(I);const m=new T.Mesh(g,brumar(new T.MeshStandardMaterial({color:0xe85a38,transparent:true,opacity:.82,depthWrite:false,roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),{clave:'cal'}));m.receiveShadow=true;m.frustumCulled=false;this.g.add(m)}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setIndex(I);const m=new T.Mesh(g,brumar(new T.MeshStandardMaterial({color:0xe85a38,transparent:true,opacity:.82,depthWrite:false,roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),{clave:'cal',previo:s=>{
+      // Cal mezclada con el suelo en el labio del salto. Los granos dejan
+      // asomar la pista y la marca se conserva a distancia.
+      s.vertexShader='varying vec2 polvoUV;\n'+s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n polvoUV=position.xz;')
+      s.fragmentShader='varying vec2 polvoUV;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 p=polvoUV*64.;
+        vec3 q=fract(floor(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);
+        float arena=fract((q.x+q.y)*q.z);
+        float cerca=1.-smoothstep(.6,2.4,length(fwidth(p)));
+        float roce=.5+.25*sin(polvoUV.x*17.+polvoUV.y*9.)+.25*cos(polvoUV.y*14.);
+        diffuseColor.a*=mix(.78,.15+.81*smoothstep(.06,.66,arena+.21*roce),cerca)*(.52+.48*roce);
+        diffuseColor.rgb*=.85+.34*roce+.33*cerca*(arena-.5);
+      `)
+    }}));m.receiveShadow=true;m.frustumCulled=false;this.g.add(m)}
   arco(en,s){const p=this.t.p,e=en(s,0),W=p.w/2+4.2,H=6.6,q=[[-W,-.6],[-W,H*.72],[-W+1.3,H],[W-1.3,H],[W,H*.72],[W,-.6]].map(([a,b])=>new T.Vector3(e.x-e.tz*a,e.y+b,e.z+e.tx*a)),cu=new T.CatmullRomCurve3(q,false,'catmullrom',.08),g=new T.TubeGeometry(cu,60,.64,18);const k=g.attributes.position.count;g.setAttribute('aC',new T.BufferAttribute(new Uint8Array(k*4).map((_,i)=>[0,165,168,255][i%4]),4,true));g.setAttribute('aM',new T.BufferAttribute(new Uint8Array(k*4).map((_,i)=>[255,110,0,0][i%4]),4,true));const m=new T.Mesh(g,this.mat({k:'fijo'}));m.castShadow=m.receiveShadow=true;this.g.add(m)
     for(const f of[-1,1]){const w=W-1.7,g=new T.PlaneGeometry(w*2,1.05),k=4;const uv=g.attributes.uv;for(let i=0;i<4;i++)uv.setY(i,f<0?(1-uv.getY(i))*.5:.5+(1-uv.getY(i))*.5);g.setAttribute('aC',new T.BufferAttribute(new Uint8Array(16).fill(255),4,true));g.setAttribute('aM',new T.BufferAttribute(new Uint8Array(16).map((_,i)=>[255,130,0,0][i%4]),4,true));const m=new T.Mesh(g,this.mat({k:'arc',map:this.r.arcos}));m.position.set(e.x+e.tx*.67*f,e.y+H,e.z+e.tz*.67*f);m.lookAt(m.position.x+e.tx*f,m.position.y,m.position.z+e.tz*f);this.g.add(m)}this.metaS=s}
   torres(en,W){const p=this.t.p,L=[];this.focos=[];const n=9;for(let i=0;i<n;i++){const s=(i+.35)*p.L/n,q=i%2?1:-1,e=en(s,q*(W+7)),a=en(s+4,0);L.push({x:e.x,z:e.z,y:e.y-.3,ry:-Math.atan2(a.z-e.z,a.x-e.x),s:1.15});this.focos.push({p:new T.Vector3(e.x,e.y+12,e.z),a:new T.Vector3(a.x,a.y,a.z),c:q>0?0xffdcae:0xd2e6ff})}

@@ -7,6 +7,7 @@ import {maps,Batch,forest,river,lance} from './monte.js'
 import {desert,road,dune} from './desierto.js'
 import {adobe,sign} from './posta.js'
 import {FIN,RIO,center,grade,yaw,slope,delta,lamps,obstacles,smooth,clamp,mix,water,seed,stride} from './trayecto.js'
+import {reins} from './riendas.js'
 import {contacts} from './apoyos.js'
 const {sin,cos,PI,abs}=Math,V=(...a)=>new T.Vector3(...a)
 const lampColor=0xffad54
@@ -247,6 +248,7 @@ export async function scene3d(canvas,lost,restored){
   const warm=new T.PointLight(lampColor,4,5);scene.add(warm)
   const updateActor=actor(scene,person,glow)
   const neck=steed.getObjectByName('Cuello'),ears=['OrejaL','OrejaR'].map(n=>steed.getObjectByName(n))
+  const grip=reins(neck)
   const legs=['DelanteraL','DelanteraR','TraseraL','TraseraR'].map(n=>steed.getObjectByName(n))
   let budget=1,frames=0,frameCost=0
   function resize(){
@@ -274,7 +276,8 @@ export async function scene3d(canvas,lost,restored){
     U.fogRate.value=scene.fog.density
     scene.fog.color.copy(mist)
     sky.color.setHex(arid?0xffebd3:0xd6efff);key.color.setHex(arid?0xffd2a3:0xcde4ff)
-    key.position.set(arid?5:-5,arid?4:9,-3)
+    if(arid)key.position.set(.38,.25-sunset*.28,-1)
+    else key.position.set(-5,9,-3)
     sky.intensity=arid?1.34-.67*sunset:1.23+flash*.83;key.intensity=arid?2.5-1.48*sunset:1.7+flash*2.6
     stream.position.y=water(g)
     cull(s)
@@ -319,6 +322,7 @@ export async function scene3d(canvas,lost,restored){
     const give=g.stage==='entrega'||(g.dry&&g.stage==='ganada')?smooth(g.phase/1.15):0
     cam.rotation.set(-.12+.84*incline+.055*crouch-.18*side-.45*give+reduced*(.003*still+.13*follow+.015*load),
       look+1.09*side+.65*give-.018*g.x*dir-.028*turn,reduced*(-.006*motion*sin(theta-.63)-.017*turn+.046*bend),'YXZ')
+    grip(g,turn,bob)
     marks.update(g)
     if(arid)sand(s,time,sunset,cam)
     updateActor(g,time,cam)

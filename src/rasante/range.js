@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {path,blend,clamp,rng,valley} from './flight.mjs'
 
@@ -46,7 +47,7 @@ function rangeHeight(x,s){
 
 function rangeMaterial(stone){
  return new T.ShaderMaterial({
-  uniforms:{cliff:{value:stone}},side:T.DoubleSide,transparent:true,forceSinglePass:true,
+  uniforms:{moonlight,cliff:{value:stone}},side:T.DoubleSide,transparent:true,forceSinglePass:true,
   vertexShader:`
    varying vec3 world,N;
    varying float bowl;
@@ -56,6 +57,7 @@ function rangeMaterial(stone){
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
    }`,
   fragmentShader:`
+   uniform bool moonlight;
    uniform sampler2D cliff;
    varying vec3 world,N;
    varying float bowl;
@@ -88,6 +90,7 @@ function rangeMaterial(stone){
     float mist=1.-exp(-dist*(.00061+valley*.00142));
     vec3 color=mix(base,air,mist*.83);
     color+=vec3(.31,.126,.035)*glow*(.36+mist);
+    if(moonlight)color=mix(color*vec3(.077,.14,.27),vec3(.018,.039,.083),smoothstep(374.,1240.,dist));
     gl_FragColor=vec4(color,1.-smoothstep(638.,1680.,dist));
     #include <colorspace_fragment>
    }`

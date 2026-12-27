@@ -23,8 +23,8 @@ export function fingerTrail(s,hand,z){
   let x=hand.x,y=hand.y,on=+s.touch,age=0,along=hand.z
   for(const source of s.rails){
     const dt=s.t-source.t
-    const next=s.d-source.d+hand.z-.68*dt
     const point=source.brush
+    const next=s.d-source.d+(point?.z??hand.z)-.68*dt
     if(next>=z){
       const f=Math.max(0,(z-along)/Math.max(.0001,next-along))
       const a=mix(age,dt,f)

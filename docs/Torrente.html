@@ -4721,7 +4721,15 @@ vec3 mist(vec3 col,vec3 P,float underground){
    float scuff=texture2D(grain,bias*vec2(1.52,24.)).r;
    float rub=smoothstep(.48,.78,dirt.r)*smoothstep(.65,.88,scuff);
    base*=.966+.058*dirt.r+.044*(fine.a-.5)+.052*weave;
-   base+=vec3(.058,.041,.024)*rub;
+   // Roce oblicuo de los remos. El tejido claro sólo aflora en los
+   // cortes secos, no sobre el refuerzo ni en la soldadura.
+   vec2 drag=mat2(.91,.414,-.414,.91)*tube;
+   float scratch=texture2D(grain,drag*vec2(1.4,37.)+.19*dirt.rb).r;
+   float close=1.-smoothstep(.002,.012,length(fwidth(tube)));
+   float nick=smoothstep(.59,.81,scratch)*smoothstep(.39,.75,dirt.r)*close;
+   float chafe=(.81*rub+.67*nick)*(1.-.79*band)*smoothstep(.002,.009,seam);
+   base+=vec3(.163,.12,.076)*chafe*(1.-.51*saturation);
+   base*=1.-.17*nick-.071*smoothstep(.41,.74,dirt.r);
    base*=1.-.18*exp(-seam*415.)-.25*exp(-abs(edge)*258.);
    base+=.042*exp(-abs(edge+.009)*540.);
    vec3 sun=sunlight;
@@ -4745,6 +4753,20 @@ vec3 mist(vec3 col,vec3 P,float underground){
    float strip=pow(max(0.,dot(ref,normalize(vec3(.18,.84,-.49)))),18.);
    col+=vec3(.63,.88,.98)*film*(.12*top+strip*.62+.19*fres+.24*wet*top);
    col+=lit*vec3(1.,.94,.84)*film*pow(light,190.)*1.4;
+   // Gotas en el tubo: lado a la sombra y reflejo del cielo en el
+   // mismo menisco. El caucho sigue mojado al salir de una rompiente.
+   vec2 site=tube*56.;
+   vec2 cell=floor(site);
+   vec3 hash=fract(cell.xyx*.1031);hash+=dot(hash,hash.yzx+33.33);
+   vec2 noise2=fract((hash.xx+hash.yz)*hash.zy);
+   vec2 bead=(fract(site)-.5-.59*(noise2-.5))*vec2(1.,.81);
+   float radius=.041+.138*noise2.y;
+   float aa=min(.19,length(fwidth(site))*.46);
+   float liquid=(1.-smoothstep(radius-aa,radius+aa+.001,length(bead)))*
+    smoothstep(.33,.91,noise2.x+film*.78)*close*min(1.,saturation+.19);
+   col*=1.-liquid*.39;
+   col+=vec3(.55,.71,.81)*liquid*exp(-54.*length(bead+radius*vec2(.36,.29)))*(.38+lit);
+   col+=vec3(.11,.085,.052)*nick*strip;
    float rope=1.67+.19*sin(3.14159*clamp(u/1.08,0.,1.));
    col*=1.-.52*exp(-abs(v-rope)*14.);
    col*=1.-.43*exp(-length(vec2(min(u,abs(u-1.08)),(v-1.76)*.34))*14.);

@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {lightField} from './sunlight.js'
 
@@ -9,13 +10,14 @@ export function stone(map,ice,flow,bed=false,cracks=null){
   transparent:true,forceSinglePass:true,flatShading:false})
  mat.defines=ice?{GLACIER:1,ICEBED:bed?1:0}:bed?{RIVERBED:1}:{}
  mat.onBeforeCompile=shader=>{
+  shader.uniforms.moonlight=moonlight
   shader.uniforms.airflow=flow
   shader.uniforms.schist=flow.stone
   if(bed)shader.uniforms.streamTime=flow.clock
   if(bed)shader.uniforms.sunField=flow.sun
   if(ice)Object.assign(shader.uniforms,flow.ice,{directScreen:flow.directScreen,faults:{value:cracks}})
   shader.vertexShader='varying vec3 mineralPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n mineralPoint=position;')
-  shader.fragmentShader=(bed?lightField:'')+'uniform vec3 airflow; uniform float streamTime; uniform sampler2D faults,schist,laminae,summits,seracMap; uniform vec4 opticalIce,fieldLight; uniform bool directScreen; varying vec3 mineralPoint;\n'+shader.fragmentShader
+  shader.fragmentShader=(bed?lightField:'')+'uniform bool moonlight; uniform vec3 airflow; uniform float streamTime; uniform sampler2D faults,schist,laminae,summits,seracMap; uniform vec4 opticalIce,fieldLight; uniform bool directScreen; varying vec3 mineralPoint;\n'+shader.fragmentShader
   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
    vec2 coord=vMapUv;
    // Oblique planes in world space, independent of the canyon segment UVs.
@@ -433,6 +435,7 @@ export function stone(map,ice,flow,bed=false,cracks=null){
    #if defined(GLACIER) && !ICEBED
     reach=1.-smoothstep(112.,284.,vFogDepth);
    #endif
+   if(moonlight)gl_FragColor.rgb*=vec3(.148,.235,.408);
    gl_FragColor.a=mix(reach,1.-smoothstep(212.,413.,vFogDepth),max(gorge,.61*detailWindow));
   `)
  }

@@ -81,7 +81,9 @@ try{
     assert.ok(state.first===270&&state.clockError<1e-7)
     await p.click('#quit')
     await p.click('#menu a.lnk')
-    await p.waitForURL(pathToFileURL(menu).href)
+    // La biblioteca devuelve el foco a la ficha del juego de origen.
+    await p.waitForURL(pathToFileURL(menu).href+'#liza')
+    await p.locator('nav a[href="'+game+'"]').waitFor()
     usage.push({menu,game,...state})
     await p.close()
   }

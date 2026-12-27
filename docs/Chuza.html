@@ -4229,6 +4229,18 @@ void main(){vec3 P=vP,V=normalize(uOjo-P);float dist=length(uOjo-P);float carril
   float pooled=ac*(.6+.4*rz);
   al*=1.+(rz-.5)*.27-wear*.22+pooled*.065;
   r=clamp(r+wear*.12*(1.-pooled)-pooled*.014,.025,.38);
+  // El acabado cambia entre listones. Juntas transversales escalonadas y
+  // rayas finas bajo el aceite, con distinta huella en cada pista.
+  float tab=(x/LW+.5)*39.+.5;
+  float seed=h11(floor(tab-.5)+79.*carril);
+  float run=P.y+2.7*seed;
+  float split=abs(fract(run/(2.18+.86*seed))-.5);
+  float joint=(1.-smoothstep(.0006,.0016+fwidth(split),split))*(1.-smoothstep(.005,.022,fwidth(split)));
+  float plank=(1.-smoothstep(.013,.041+fwidth(tab),abs(fract(tab)-.5)))*(1.-smoothstep(.2,1.,fwidth(tab)));
+  float nick=n2(vec2(x*118.+19.*carril+.52*P.y,P.y*1.87));
+  float cut=wear*smoothstep(.34,.71,nick);
+  al*=1.+.075*(seed-.5)-.25*joint-.17*plank+.12*cut;
+  r=clamp(r+(.076*plank+.082*cut+.11*joint)*(1.-.64*ac),.035,.44);
   // marcas embutidas
   float b=LW/39.;for(int i=-3;i<=3;i++){float fi=float(i),X=fi*5.*b,Y=4.86-abs(fi)*.18;float t=(Y-P.y)/.15;if(t>0.&&t<1.&&abs(x-X)<.016*t){float on=(uFlecha==fi&&carril==0.)?1.:0.;al=mix(vec3(.045,.018,.008),vec3(1.,.42,.05),on);if(on>.5){gl_FragColor=sale(vec3(4.,1.25,.10),P);return;}}}
   float bi=min(floor((LW*.5-abs(x))/b)+1.,20.);if((bi==3.||bi==5.||bi==8.||bi==11.||bi==14.)){vec2 q=vec2(LW*.5-abs(x)-(bi-.5)*b,P.y-2.1);if(dot(q,q)<.00009)al=vec3(.05,.018,.008);}
@@ -4252,14 +4264,24 @@ void main(){vec3 P=vP,V=normalize(uOjo-P);float dist=length(uOjo-P);float carril
  if(pista&&carril==0.&&uVerAceite>0.&&P.y<18.){vec3 a=mix(vec3(.9,.30,.05),vec3(.02,.42,.60),smoothstep(.05,.6,ac));col=mix(col,a*.55,uVerAceite*(.12+.34*ac)*smoothstep(18.,13.,P.y));}
  if(uGuia>0.&&carril==0.&&P.y>.15&&P.y<4.6){float X=uGX+tan(uGA)*P.y;float s=abs(x-X);float d=smoothstep(.009,.004,s)*step(.5,fract(P.y*2.2));col+=vec3(2.2,.72,.06)*d*uGuia;}
  gl_FragColor=sale(col,P);}`,Q),ZS=Q=>cg(`${Dg}varying vec2 vUv;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vUv=uv;gl_Position=projectionMatrix*viewMatrix*w;}`,`${Dg}varying vec2 vUv;uniform sampler2D uTex,uLuz;uniform float uR,uEm,uDim;void main(){vec3 a=texture2D(uTex,vUv).rgb;a=a*a*(a*.305+.695);vec3 q=texture2D(uLuz,vUv).rgb;vec3 V=normalize(uOjo-vP),n=vec3(0,-1,0);float F=fres(max(dot(n,V),0.),.04,.35);vec3 c=a*(q*q*q*uR+uEm)*uDim+envS(vP,reflect(-V,n),.38)*F*.7;gl_FragColor=sale(c,vP);}`,Q,{m:{side:LI}}),jS=()=>cg(`${Dg}varying float vI;attribute float ib;void main(){vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);vP=w.xyz;vN=normalize(normal);vI=ib;gl_Position=projectionMatrix*viewMatrix*w;}`,`${Dg}varying float vI;uniform float uDim;void main(){if(uRef>.5&&vP.z<.0)discard;float k=max(dot(normalize(vN),normalize(uOjo-vP)),0.);gl_FragColor=sale(vec3(1.,.74,.46)*vI*uDim*mix(.62,1.05,k),vP);}`,{uDim:{value:1}}),ve=(Q,A)=>cg(`${Dg}varying float vS;void main(){mat4 M=modelMatrix${A?"*instanceMatrix":""};vec4 w=M*vec4(position,1.);vP=w.xyz;vL=position;vN=normalize(mat3(M)*normal);vS=fract(M[3][0]*7.31+M[3][1]*3.17);gl_Position=projectionMatrix*viewMatrix*w;}`,`${Dg}varying float vS;uniform float uSem,uK;void main(){if((uRef>.5&&vP.z<-.002)||(uCorte>0.&&vP.z>uCorte))discard;vec3 V=normalize(uOjo-vP),n=normalize(vN);float z=vL.z/uK;float an=atan(vL.y,vL.x);float sd=${A?"floor(vS*97.)":"uSem"};
- vec3 c=vec3(.80,.775,.70);float st=step(.2585,z)*step(z,.2665)+step(.2715,z)*step(z,.2795);
- float ra=n3(vec3(an*2.2,z*150.,sd*3.)),pz=smoothstep(.07,.10,z)*smoothstep(.175,.14,z);float sc=pz*smoothstep(.60,.78,ra)*n3(vec3(an*7.,z*30.,sd));c=mix(c,vec3(.25,.23,.22),sc*.65);c=mix(c,vec3(.62,.55,.43),.25*n3(vL*vec3(40.,40.,22.)+sd));c=mix(c,vec3(.62,.022,.016),st);c=mix(c,vec3(.09,.08,.07),step(z,.011));
+ vec3 c=vec3(.80,.775,.70);float fw=max(.00025,fwidth(z));
+ float st=1.-smoothstep(.003,.004+.62*fw,abs(abs(z-.269)-.0065));
+ st*=min(1.,.012/fw);
+ float ra=n3(vec3(an*2.2,z*150.,sd*3.)),pz=smoothstep(.07,.10,z)*(1.-smoothstep(.14,.175,z));float sc=pz*smoothstep(.60,.78,ra)*n3(vec3(an*7.,z*30.,sd));c=mix(c,vec3(.25,.23,.22),sc*.65);c=mix(c,vec3(.62,.55,.43),.25*n3(vL*vec3(40.,40.,22.)+sd));c=mix(c,vec3(.62,.022,.016),st);c=mix(c,vec3(.09,.08,.07),step(z,.011));
  float r=.16+.3*sc;vec3 A=mix(amb(n),amb(normalize(n+V*.6)),.35);float ao=smoothstep(-.02,.16,vP.z)*.45+.55;
  vec3 L=uLuzP+vec3(floor(vP.x/1.8+.5)*1.8,0.,0.)-vP;float ld=length(L);L/=ld;float nl=max(dot(n,L),0.);
  float nv=max(dot(n,V),.02),F=fres(nv,.05,r);vec3 R=reflect(-V,n);vec3 e=envS(vP,R,r);e+=uLuzC*ggx(n,V,L,.24)*nl*1.4;
  // rebote de la madera
- vec3 mad=vec3(.34,.21,.10)*uAC[4]*1.4;e=mix(e,mad,smoothstep(.0,-.25,R.z));
- gl_FragColor=sale(c*A*ao*(1.-F)+e*F*(.4+.6*ao),vP);}`,{uSem:{value:0},uK:{value:Q?.63:1}}),vS=Q=>cg(`${Dg}varying float vH;attribute vec4 pi;attribute vec4 nb;uniform float uEsc;void main(){vec4 w=modelMatrix*vec4(pi.xyz*uEsc,1.);vP=w.xyz;vL=pi.xyz;vN=normalize(mat3(modelMatrix)*nb.xyz);vH=pi.w;gl_Position=projectionMatrix*viewMatrix*w;}`,`${Dg}varying float vH;uniform sampler2D uTex;uniform vec3 uGiro;uniform float uMate,uMano,uDim,uLisa;
+ vec3 mad=vec3(.34,.21,.10)*uAC[4]*1.4;e=mix(e,mad,1.-smoothstep(-.25,.0,R.z));
+ // El cuello recibe menos luz lateral que la panza. Conservar las
+ // dos bandas bajo los tubos blancos y separar los palos de las filas de atr\xE1s.
+ float shoulder=1.-.17*exp(-abs(z-.236)*34.);
+ float rowLight=1.-.23*smoothstep(18.24,19.08,vP.y);
+ float contact=.49+.51*smoothstep(-.006,.059,vP.z);
+ vec3 light=c*A*(.44+.48*nl)*shoulder*rowLight*(1.-F)+e*F*(.29+.47*ao);
+ float peak=max(light.r,max(light.g,light.b));
+ light/=1.+.34*max(0.,peak-1.4);
+ gl_FragColor=sale(light*ao*contact,vP);}`,{uSem:{value:0},uK:{value:Q?.63:1}}),vS=Q=>cg(`${Dg}varying float vH;attribute vec4 pi;attribute vec4 nb;uniform float uEsc;void main(){vec4 w=modelMatrix*vec4(pi.xyz*uEsc,1.);vP=w.xyz;vL=pi.xyz;vN=normalize(mat3(modelMatrix)*nb.xyz);vH=pi.w;gl_Position=projectionMatrix*viewMatrix*w;}`,`${Dg}varying float vH;uniform sampler2D uTex;uniform vec3 uGiro;uniform float uMate,uMano,uDim,uLisa;
 vec3 tx(vec3 d){vec2 u=vec2(fract(atan(d.y,d.x)/(2.*PI)+1.),asin(clamp(d.z,-1.,1.))/PI+.5);vec3 a=textureLod(uTex,u,.6).rgb;return a*a*(a*.305+.695);}
 void main(){if(uRef>.5&&vP.z<.0)discard;vec3 V=normalize(uOjo-vP),n=normalize(vN),d=normalize(vL);float g=length(uGiro);vec3 c=vec3(0);
  if(g>.02){vec3 k=uGiro/g;float j=h21(gl_FragCoord.xy);for(int i=0;i<9;i++){float a=g*((float(i)+j)/9.-.5);c+=tx(d*cos(a)+cross(k,d)*sin(a)+k*dot(k,d)*(1.-cos(a)));}c/=9.;}else c=tx(d);

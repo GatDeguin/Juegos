@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import {pilots,eventPair,personalStorage} from './turns.mjs'
 import {challenges,ribbons,goals} from './precision.mjs'
 import {newCanopy,steer,finalTick,sailSample,underCanopy} from './parachute.mjs'
@@ -89,7 +90,7 @@ function home(){
  page('home',`${brand()}${opts()}<div class="cover"><div class="tag">${flag} PATAGONIA <i></i> ARGENTINA</div><h1>RASANTE</h1><div class="under">VUELO EN WINGSUIT</div>
  <div class="choices"><div class="routes">${Object.keys(routes).map(k=>`<button aria-pressed="${k===id}" data-do="${k}">${routes[k].name}<small>${k==='valley'?'4 km · Desde la cima':'Práctica · 15 s'}</small></button>`).join('')}</div>
  ${btn('camera','Volar con webcam','primary','cam')}${btn('keys','Jugar con teclado','secondary','key')}
- <div class="footButtons">${btn('mode',mode==='pov'?'Cámara · POV':'Cámara · 3.ª persona','plain')}${btn('help','Cómo volar','plain')}</div><button class="localPlay" data-do="pilots"><i style="background:${pilots[selected].color}"></i> Traje y duelo local <span>›</span></button></div></div>
+ <div class="footButtons">${btn('mode',mode==='pov'?'POV':'3.ª persona','plain')}${btn('moon',moonlight.value?'Luna llena':'Atardecer','plain')}${btn('help','Cómo volar','plain')}</div><button class="localPlay" data-do="pilots"><i style="background:${pilots[selected].color}"></i> Traje y duelo local <span>›</span></button></div></div>
  ${Number.isFinite(best.time)?`<div class="pb"><span>MEJOR TIEMPO</span><b>${clock(best.time)}</b>${Number.isFinite(best.gap)?`<span>PASO MÁS CERCA</span><b>${meters(best.gap)}</b>`:''}${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado','duel'):''}</div>`:''}
  <div class="stages">LA AGUJA <i></i> OJO DE HIELO <i></i> LAS LENGAS</div>`)
 }
@@ -188,7 +189,7 @@ function pause(){
  const rtAvailable=view.canTrace&&quality!=='lite'&&!adaptive
  const rtLabel=!view.canTrace?'No disponible':!rtAvailable?'Requiere Auto o Alta':view.rayTracing?'Sí':'No'
  page('paused',`<div class="sheet"><div class="tag">${flag} ${routes[id].name}</div><h2>En pausa</h2>
- <div class="settings">${btn('mode',mode==='pov'?'POV':'3.ª persona')}${btn('stable',stable?'Horizonte fijo':'Horizonte libre')}
+ <div class="settings">${btn('mode',mode==='pov'?'POV':'3.ª persona')}${btn('stable',stable?'Horizonte fijo':'Horizonte libre')}${btn('moon',moonlight.value?'Luna llena':'Atardecer')}
  ${opponent?btn('ghost',duel?'Fantasma activo':'Fantasma apagado'):''}${btn('quality','Calidad · '+({auto:'Auto',high:'Alta',lite:'Baja'})[quality])}${btn('sound',muted?'Sonido apagado':'Sonido activo')}
  <button data-do="rays" aria-pressed="${view.rayTracing}" ${rtAvailable?'':'disabled'}>Ray tracing · ${rtLabel}</button>
  ${web?btn('recalibrate','Recalibrar')+btn('look',tracking?'Mirada activa':'Mirada fija')+btn('preview',preview?'Ocultar webcam':'Ver webcam')+btn('switch','Usar teclado')+btn('assist',assist?'Usar brazos':'Solo hombros')+btn('personal','Grabar 12 s con mi imagen'):''}
@@ -344,6 +345,12 @@ function syncHUD(){
 }
 let touch,usingCamera=false
 function act(k){
+ if(k==='moon'){
+  moonlight.value=!moonlight.value
+  if(state==='paused'){pause();$('[data-do=moon]').focus()}
+  else home()
+  return
+ }
  if(k==='pilots'){wardrobe();return}
  if(/^color[012]$/.test(k)){selected=Number(k.at(-1));wardrobe();return}
  if(k==='pair'){match=eventPair(selected);exchange();return}

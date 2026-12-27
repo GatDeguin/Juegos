@@ -175,6 +175,7 @@ export function createView(canvas,assets){
   ambient.color.set(0xddeaff).lerp(iceLight,w.ice)
   fog.density=(low?.014:.008)+w.storm*.027+.015*w.forest+.012*w.ice
   fog.color.copy(light).lerp(dark,w.night).lerp(iceFog,w.ice*.62)
+  u.glacierSpan.value.set(c.limits[3],c.iceEnd)
   u.clock.value=t;u.climate.value.set(w.night,w.storm,w.ice,w.forest)
   u.focus.value.set(pos,d,c.school?1:w.park,1-clamp(air))
   u.grade.value=c.drop/c.length

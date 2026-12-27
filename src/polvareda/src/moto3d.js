@@ -30,6 +30,17 @@ export function materialMoto(tx,pal){const m=new T.MeshStandardMaterial({map:tx,
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.807,.757),zona*max(vaina,puntada*.72)*.89);
       diffuseColor.rgb*=1.+zona*(.14*pliegue-.17*canal-.175*pliegue*pliegue);
       
+      // El polvo se junta en los pliegues y en el lado protegido del
+      // manillar. Los golpes descubren aluminio en los bordes pulidos.
+      vec2 huella=mat2(.83,.558,-.558,.83)*loom;
+      float grit=texture2D(tDe,huella*vec2(4.2,7.9)).r;
+      float trail=texture2D(tDe,huella*vec2(1.17,27.3)+t2*.057).r;
+      float dust=clamp(.22+.61*uSu+.21*(1.-vMm.r),.0,.82)*cercaTela;
+      float speck=dust*smoothstep(.47,.72,grit+.11*t1);
+      float lip=smoothstep(.35,.82,vMm.b)*smoothstep(.56,.8,trail)*cercaTela;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.164,.087),speck*(.64-.28*pliegue));
+      diffuseColor.rgb+=lip*vec3(.145,.127,.098);
+      diffuseColor.rgb*=1.-.27*zona*(1.-smoothstep(.02,.09,abs(largo-.17)));
       vec2 fiber=sin(loom*vec2(1750.,1420.));
       float seam=sin(477.*(vPl.x+.36*vPl.z)+2.*sin(278.*vPl.y));
       diffuseColor.rgb*=1.+weaveLod*mix(.065*seam,.18*fiber.x*fiber.y+.078*seam,textile);
@@ -38,7 +49,7 @@ export function materialMoto(tx,pal){const m=new T.MeshStandardMaterial({map:tx,
       vec3 rxTela=dFdx(-vViewPosition),ryTela=dFdy(-vViewPosition);
       vec3 tgX=cross(ryTela,normal),tgY=cross(normal,rxTela);
       float aTela=dot(rxTela,tgX);
-      float altura=zona*(.0026*pliegue+.0008*canal-.0005*puntada)+.00011*weaveLod*textile*seam;
+      float altura=.00061*speck-.00017*lip+zona*(.0026*pliegue+.0008*canal-.0005*puntada)+.00011*weaveLod*textile*seam;
       dTela=dFdx(altura)*tgX+dFdy(altura)*tgY;
       normal=normalize(normal-clamp(dTela*sign(aTela)/(abs(aTela)+1.e-8),vec3(-.33),vec3(.33)));
       `).replace('#include <opaque_fragment>',`
@@ -48,7 +59,7 @@ export function materialMoto(tx,pal){const m=new T.MeshStandardMaterial({map:tx,
       outgoingLight+=diffuseColor.rgb*skyT*(.032+(1.-uBr)*.107);
       #include <opaque_fragment>
       `).replace('#include <dithering_fragment>','gl_FragColor.a=0.;')
-      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(vMm.g,.94,gTi)+weaveLod*(.068*seam+.026*fiber.x)-.073*vMm.b,.175,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vMm.b*(1.-gTi);').replace('#include <aomap_fragment>','gAo*=vMm.r;reflectedLight.indirectDiffuse*=gAo;reflectedLight.indirectSpecular*=gAo;reflectedLight.directDiffuse*=mix(.72,1.,vMm.r);')}})}
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(mix(vMm.g,.94,gTi)+weaveLod*(.068*seam+.026*fiber.x)-.073*vMm.b+.22*speck-.095*lip,.175,1.);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vMm.b*(1.-gTi);').replace('#include <aomap_fragment>','gAo*=vMm.r;reflectedLight.indirectDiffuse*=gAo;reflectedLight.indirectSpecular*=gAo;reflectedLight.directDiffuse*=mix(.72,1.,vMm.r);')}})}
 const UA=.30,FA=.275,TH=.43,SH=.42,s15=[1,-1]
 const lado=k=>k==='L'?-1:1 // z hacia la derecha
 // posturas en el marco de la moto (x adelante, y arriba, z derecha)

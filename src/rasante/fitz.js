@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {blend} from './flight.mjs'
 import {noise} from './range.js'
@@ -47,7 +48,7 @@ export function massifSky(scene,map){
   }
  }
  const m=new T.Mesh(mesh,new T.ShaderMaterial({
-  uniforms:{panorama:{value:map}},depthWrite:false,transparent:true,forceSinglePass:true,side:T.DoubleSide,
+  uniforms:{moonlight,panorama:{value:map}},depthWrite:false,transparent:true,forceSinglePass:true,side:T.DoubleSide,
   vertexShader:`
    varying vec2 tc;
    varying float elevation;
@@ -59,6 +60,7 @@ export function massifSky(scene,map){
     gl_Position=projectionMatrix*vec4(view*1910.,1.);
    }`,
   fragmentShader:`
+   uniform bool moonlight;
    uniform sampler2D panorama;
    varying vec2 tc;
    varying float elevation;
@@ -71,6 +73,11 @@ export function massifSky(scene,map){
     float air=1.-smoothstep(-.071,.163,elevation);
     granite=mix(granite,mix(vec3(.14,.215,.32),vec3(.42,.33,.32),glow),.53*air);
     float coverage=smoothstep(.015,.225,tc.y)*smoothstep(0.,.15,tc.x)*(1.-smoothstep(.81,.997,tc.x));
+    if(moonlight){
+     float peak=dot(s,vec3(.41,.43,.16));
+     granite=mix(vec3(.015,.029,.058),vec3(.21,.32,.53),peak);
+     granite=mix(granite,vec3(.018,.042,.078),air*.42);
+    }
     gl_FragColor=vec4(granite,coverage);
     #include <colorspace_fragment>
    }`

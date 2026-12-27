@@ -6,7 +6,7 @@ export function scaleOf(lm,wl,asp){let mx=0,my=0,wx=0,wy=0;for(let i=0;i<21;i++)
 export const pinchOf=wl=>Math.min(D(wl[4],wl[8]),D(wl[4],wl[12])+.004)/(D(wl[0],wl[9])||.09);
 export class Gesture{
  constructor(o={}){Object.assign(this,{gain:1.35,ref:1.9,closeT:.58,openT:.75,lo:.45,hi:.92,assist:true},o);this.fx=new OneEuro(1.0,14);this.fy=new OneEuro(1.0,14);this.fp=new OneEuro(5,2);this.h=[];this.st='none';this.aim=[0,0];this.cool=0;this.lost=0;this.ev=[]}
- reset(a=[0,0]){this.aim=[...a];this.anchor=null}
+ reset(a=[0,0]){this.aim=[...a];this.anchor=null;this.st='none';this.ah=[];this.h=[];this.lost=0}
  emit(e){this.ev.push(e)}
  /** devuelve eventos: agarra, suelta, impulso, amague, tiro{pow,dx,dy,src} */
  push(t,lm,wl,asp=1.333){this.ev=[];const T=t/1000;const dt=this.T?Math.min(.2,Math.max(.004,T-this.T)):.033;this.T=T;

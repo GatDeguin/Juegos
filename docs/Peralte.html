@@ -4060,8 +4060,18 @@ void main() {
         float roadAA=clamp(fwidth(s),.001,.45);
         float tar=(1.-smoothstep(.006,.019+roadAA,repair))*(1.-smoothstep(.028,.21,roadAA));
         float gravel=smoothstep(.48,.85,erosion)*smoothstep(2.43,4.08,abs(x));
+        // Desgranado en el borde del parche. Sólo se ven las fracturas
+        // con ancho suficiente a la escala del fragmento.
+        vec2 aggregate=texture2D(map,vMapUv*vec2(1.43,.85)+.063*erosion).rg;
+        float fault=aggregate.x+.31*aggregate.y+.13*erosion-.82;
+        float aaFault=fwidth(fault);
+        float broken=(1.-smoothstep(.002,.013+aaFault,abs(fault)))*
+            (1.-smoothstep(.052,.21,aaFault))*smoothstep(.32,.83,wear+.28*gravel+.38*joint);
         tar*=shoulder;
+        float chip=broken*(.74+.26*fine);
+        diffuseColor.rgb*=1.-.52*chip-.17*gravel*(1.-dirt);
         diffuseColor.rgb*=1.-.38*tar-.065*wear+.32*gravel-.19*repaved-.085*joint*shoulder;
+        diffuseColor.rgb+=vec3(.047,.037,.025)*gravel*(1.-skid);
         diffuseColor.rgb*=mix(vec3(1.),vec3(1.08,1.02,.96),gravel);
       `).replace("#include <roughnessmap_fragment>",`
         #include <roughnessmap_fragment>

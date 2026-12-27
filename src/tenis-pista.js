@@ -42,6 +42,15 @@ export function dressSurface(T,court,heights){
           float drag=texture2D(uHeight,sole*vec2(.024,.113)).r-.5;
           float paint=texture2D(uHeight,axis*vec2(.62,.83)).r-.5;
           float polish=traffic*(.8+.45*drag);
+          // Medias lunas de goma, orientadas con la frenada de fondo.
+          vec2 local=axis*vec2(2.14,2.65);
+          vec2 pad=fract(local)-.5;
+          float trackId=texture2D(uHeight,(floor(local)+.5)*.127).r;
+          float arc=abs(length(pad+vec2(.03,.09))-.31);
+          float rubber=(1.-smoothstep(.012,.087+fwidth(arc),arc))*smoothstep(.02,.19,pad.y)
+            *smoothstep(.46,.72,trackId)*worn*(1.-smoothstep(.018,.17,fwidth(arc)));
+          diffuseColor.rgb*=1.-rubber*(.32+.26*drag);
+          roughnessFactor+=.16*rubber;
           roughnessFactor+=.11*paint*weight-.135*polish;
           diffuseColor.rgb*=1.+.17*brushed+.13*patchiness+.19*paint*weight;
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.23,1.145,1.086),polish);

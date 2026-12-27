@@ -62,6 +62,32 @@ try{
      assert.ok(data.tickets.every(t=>t[1].includes('translate3d')))
      assert.notEqual(data.tickets[0][1],data.tickets[1][1])
      console.log('Dianas',data)
+     // El tablero y la mira ocupan espacio real. Los puntos tienen que
+     // poder leerse incluso con dos contactos sobre el centro de la mira.
+     for(const [width,height] of [[390,844],[844,390],[960,540]]){
+       await p.setViewportSize({width,height})
+       await p.mouse.move(width*.5,height*.5)
+       await p.waitForTimeout(1350)
+       const {centros,ok}=await p.evaluate(()=>{
+         const {q,G,blancos}=prueba
+         const centros=blancos.map(t=>t.pivot.position.clone().project(q.camera).x)
+         const centro=new G.Vector3(0,0,.5).unproject(q.camera)
+         q.entradas.reset()
+         for(const txt of ['+20','+50'])q.entradas.ticket(txt,centro)
+         q.entradas.update()
+         const rects=['#cursor','#hmenu','#hud .plate','#hud .score','#tickets span'].flatMap(s=>Array.from(document.querySelectorAll(s),e=>e.getBoundingClientRect()))
+         const ok=rects.slice(-2).every((r,i)=>r.top>=0&&r.bottom<=innerHeight&&r.left>=0&&r.right<=innerWidth&&
+           rects.slice(0,rects.length-2+i).every(z=>r.right<=z.left||r.left>=z.right||r.bottom<=z.top||r.top>=z.bottom))
+         return {centros,ok}
+       })
+       assert.equal(centros.length,15)
+       assert.ok(centros.every(x=>Math.abs(x)<.92),'Fuera de encuadre '+width)
+       assert.ok(ok,'Premio tapado a '+width)
+     }
+     await p.evaluate(()=>document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'touch'})))
+     await p.waitForFunction(()=>document.querySelector('#hhelp').textContent.includes('dedo'))
+     await p.evaluate(()=>document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true,pointerType:'mouse'})))
+     await p.waitForFunction(()=>document.querySelector('#hhelp').textContent.includes('mouse'))
    }
    await p.keyboard.press('Escape')
    await p.waitForSelector('#menu.on')

@@ -48,6 +48,8 @@ i{color:var(--red);margin-left:.14em}
 #itinerary path{fill:none;stroke-width:2.15;stroke:var(--red);filter:drop-shadow(0 0 4px #fa3800);stroke-dasharray:1800;animation:streak 1.6s ease}
 circle{fill:white;stroke:#ff552b;stroke-width:2}
 #shop h3{margin:1em 0 .38em}
+#shop #shape{display:block;border-top:1px solid #bbddf52b;padding:.41em 0}
+#shop .inner{max-height:100dvh;overflow-y:auto}
 .choices{margin:.65em 0 1.32em}
 .choices button{width:clamp(32px,3vw,66px);aspect-ratio:1;border-radius:50%;border:2px solid #dfe6f8aa}
 .choices button[aria-pressed=true]{outline:3px solid white;outline-offset:3px}

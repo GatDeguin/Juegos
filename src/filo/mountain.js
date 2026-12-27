@@ -13,6 +13,12 @@ export const routes=[
  ['Escuela',380,50,'Primeras curvas',[0,380,380,380,380,380,380]]
 ]
 export const zoneNames=['La cornisa','Las lengas','Parque','Glaciar azul','Viento cruzado','Aurora austral']
+export const boards=[
+ {label:'Clásica',drag:1,limit:26.6,turn:1,pop:1},
+ {label:'Velocidad',drag:.73,limit:31.6,turn:.96,pop:1},
+ {label:'Giro corto',drag:1,limit:26.6,turn:1.24,pop:1},
+ {label:'Acrobacia',drag:1,limit:26.6,turn:1.04,pop:1.19}
+]
 export const dt=1/120
 // After a stalled browser frame, the last input must not steer through an entire obstacle.
 export const frameStep=ms=>clamp(ms*.001,0,6*dt)
@@ -25,11 +31,14 @@ export function course(id){
  const base=d=>-grade*d+1.5*Math.sin(d*.057)+.32*Math.sin(d*.113)
  const wh=[9,7.5,10,7.6,8,10]
  const half=d=>school?11:wh[zone(d)]
+ const finale=school?-1:length-(id===3?128:94)
+ // En Glaciar dejamos cielo abierto hasta después de la recepción.
+ const iceEnd=id===3?finale-44:limits[4]
  const features=[],gates=[],jumps=[],boxes=[]
  function add(kind,d,x=0,w=1){features.push({kind,d,x,w})}
  for(let d=54;d<length-45;d+=school?42:63){
    const z=zone(d)
-   if(z===2)continue
+   if(z===2||!school&&d>finale-21)continue
    const x=Math.sin(gates.length*2.24+.8)*(school?2.8:3.65)
    const g={kind:'gate',d,x,w:school?3.45:2.65}
    gates.push(g);features.push(g)
@@ -39,10 +48,12 @@ export function course(id){
    if(n%3===1)add('log',d,0,7.8)
    else add('tree',d,(n%2?-1:1)*(2.9+rnd(d)*1.3),.67)
   }
-  for(let d=limits[2]+56,n=0;d<limits[3]-65;d+=101,n++){
+  for(let d=limits[2]+56,n=0;d<Math.min(limits[3]-65,finale-99);d+=101,n++){
    if(n%3===0){add('rail',d,0,1.25);boxes.push(d)}
    else {add('jump',d,0,4.8);jumps.push(d)}
   }
+  add('jump',finale,0,4.8)
+  jumps.push(finale)
   for(let d=limits[4]+60;d<limits[5]-50;d+=72)add('rock',d,rnd(d)<.5?-4:4,1.45)
  }
  features.sort((a,b)=>a.d-b.d)
@@ -51,7 +62,7 @@ export function course(id){
   let h=0
   for(const top of jumps){
    const u=d-top
-   if(u>=-13&&u<15){h=2.5*(u<=0?((u+13)/13)**2:1-smooth(u/15));break}
+   if(u>=-13&&u<15){h=(top===finale?3.3:2.5)*(u<=0?((u+13)/13)**2:1-smooth(u/15));break}
   }
   return h*smooth((5.8-Math.abs(x))/1.4)
  }
@@ -82,7 +93,7 @@ export function course(id){
    if(zone(d)!==3)return 0
    const t=d-limits[3]
    const p=t%152
-   return smooth(Math.min((p-19)/12,(133-p)/12,(limits[4]-d-10)/10))
+   return smooth(Math.min((p-19)/12,(133-p)/12,(iceEnd-d-10)/10))
  }
  function climate(d){
    const z=zone(d)
@@ -90,7 +101,7 @@ export function course(id){
    const night=limits[5]===length?0:limits[5]===0?1:smooth((d-limits[5]+85)/166)
    return {z,night,ice:tunnel(d),forest:z===1?fade(1):0,storm:z===4?fade(4):0,park:z===2?fade(2):0}
  }
- return {id,name,length,drop,subtitle,school,limits,zone,half,y,bed,base,center,tangent,features,gates,climate,tunnel}
+ return {id,name,length,drop,subtitle,school,limits,zone,half,y,bed,base,center,tangent,features,gates,climate,tunnel,iceEnd,finale}
 }
 // Project the simulated centreline and the rider's lateral displacement onto the illustrated map.
 // Resample by metres, so braking, frame rate and time spent at rest cannot stretch a turn.
@@ -130,7 +141,8 @@ export function initial(){
   last:0,switched:false,align:0,lookSide:1,grabTime:0,score:0,streak:0,won:0,combo:0,top:0,next:0,rail:0,land:0,bump:0,boost:0,ang:0}
 }
 export function simulate(c,s,u,h,emit){
- const z=c.zone(s.d),ice=z===3,wind=z===4?Math.sin(s.d*.112)*2.9:0
+ const board=boards[c.school?0:u.board]||boards[0]
+ const z=c.zone(s.d),ice=z===3&&s.d<c.iceEnd,wind=z===4?Math.sin(s.d*.112)*2.9:0
  s.t+=h
  const previousHeight=s.airTime?c.y(s.d,s.x)+s.air:0
  s.lean=approach(s.lean,clamp(u.turn,-1,1),8,h)
@@ -147,17 +159,17 @@ export function simulate(c,s,u,h,emit){
   s.grip=approach(s.grip,0,19,h)
  }
  const grip=ice?.68:1, side=Math.abs(s.x),limit=c.half(s.d)
- const target=s.lean*Math.min(10,s.v*.72)
+ const target=s.lean*Math.min(10*board.turn,s.v*.72)
  const edge=clamp((side-limit+2.8)/2.8)
  if(grounded){
   const correction=-(.39*s.x+edge*12*Math.sign(s.x))*(u.assist?1:.44)
-  const accel=(target-s.vx)*3.6*grip+wind+correction
-  s.vx+=clamp(accel,-18,18)*h
+  const accel=(target-s.vx)*3.6*board.turn*grip+wind+correction
+  s.vx+=clamp(accel,-18*board.turn,18*board.turn)*h
   s.edge=approach(s.edge,clamp(Math.abs(s.lean)*.72+Math.abs(accel)/34+u.skid*.3+s.brake),9,h)
-  const drag=(.0057-s.tuck*.0022)*s.v*s.v
+  const drag=(.0057-s.tuck*.0022)*s.v*s.v*board.drag
   s.v+=h*(9.81*slope/Math.sqrt(1+slope*slope)+1.33+(s.boost?2.8:0)-drag-.23*grip-s.edge*.83-s.brake*10-u.skid*1.25-edge*3.4)
  }else s.v+=h*.4
- s.v=clamp(s.v,2.25,c.school?10:26.6)
+ s.v=clamp(s.v,2.25,c.school?10:board.limit)
  s.top=Math.max(s.top,s.v)
  s.x+=s.vx*h
  s.d=Math.min(c.length,s.d+h*s.v*Math.sqrt(1-clamp(s.vx**2/s.v**2,0,.65)))
@@ -168,7 +180,7 @@ export function simulate(c,s,u,h,emit){
  if(u.jump&&grounded&&!s.rail&&s.land<.26){
   const lip=c.features[s.next]
   if(lip?.kind==='jump'&&Math.abs(s.x-lip.x)<lip.w&&lip.d-s.d<s.v*.18)s.pop=1+.7*s.tuck
-  else takeoff(3.65+s.tuck*1.85)
+  else takeoff((3.65+s.tuck*1.85)*board.pop)
  }
  const ride=f=>{
   s.rail=f.d+13;s.lastRail=s.rail;s.vx=0
@@ -186,7 +198,7 @@ export function simulate(c,s,u,h,emit){
     }else{s.streak=0;emit('Puerta perdida','miss')}
   }else if(f.kind==='jump'){
     const grade=(c.base(s.d-1)-c.base(s.d+1))*.5
-    if(dist<f.w&&!s.airTime)takeoff(5.8+Math.max(s.pop||0,s.tuck*1.35)+s.v*.046,grade)
+    if(dist<f.w&&!s.airTime)takeoff(((f.d===c.finale?8:5.8)+Math.max(s.pop||0,s.tuck*1.35)+s.v*.046)*board.pop,grade)
     s.pop=0
   }else if(f.kind==='rail'&&dist<f.w&&!s.airTime){
     ride(f)

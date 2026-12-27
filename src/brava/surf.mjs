@@ -78,14 +78,14 @@ function award(s,label,points){
   s.score+=points*s.chain;s.chain=Math.min(5,s.chain+1)
   s.label=label;s.until=s.t+1.35
 }
-export function step(s,input={}){
+export function step(s,input={},brush=contact){
   if(s.done||s.failed)return
   // Share immutable samples across replay frames. Six metres of foam outlive the turn.
   if(s.tick%4===0)s.wake=[[s.d,s.x,s.lean,Math.max(0,1-s.air*5),s.splash],...s.wake.slice(0,15)]
   // Exact launch positions of airborne droplets, including during a replay seek.
   const {t:time,x,dx,d,heading,air,up,released,bank,compress,load,lean,low,splash}=s
   s.rails=[{t:time,x,dx,d,heading,air,up,released,bank,compress,load,lean,low,splash,
-    brush:s.touch?contact(s):null},...s.rails.slice(0,21)]
+    brush:s.touch?brush(s):null},...s.rails.slice(0,21)]
   s.distances=[s.d,...s.distances.slice(0,27)]
   s.t=++s.tick*dt
   const t=s.t,c=tube(t)

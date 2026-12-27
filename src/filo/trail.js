@@ -163,15 +163,28 @@ export function makeLandscape(scene,m,tex){
   }),m.snow,false)
   if(end>=c.limits[3]&&start<=c.limits[4]&&c.limits[4]>c.limits[3]){
    // Each gallery opens into daylight. Irregular elliptical cross-sections run along the actual course.
-   for(let a=c.limits[3]+19;a<c.limits[4]-18;a+=152){
-    const lo=Math.max(a,start),hi=Math.min(a+114,end,c.limits[4]-10)
+   for(let a=c.limits[3]+19;a<c.iceEnd-18;a+=152){
+    const lo=Math.max(a,start),hi=Math.min(a+114,end,c.iceEnd-10)
     if(hi<=lo)continue
-    add(yield* grid(46,Math.max(1,Math.ceil(hi-lo)),(i,j)=>{
-     const d=lo+(hi-lo)*j,t=PI*(i*1.24-.12)
+    const arch=(i,d,front=0)=>{
+     const t=PI*(i*1.24-.12)
      const bump=.6*Math.sin(6*t+d*.48)+.29*Math.sin(13*t-d*.32)+.142*Math.cos(d*1.4+t*16)
      const r=9.6+bump+Math.sin(.17*d)*.54+(1-c.tunnel(d))*2
-     return [c.center(d)+Math.cos(t)*r,c.base(d)+Math.sin(t)*r*.74-1,-d,i*2.8+.09*Math.sin(.32*d+i*10),d/12]
+     const lip=1.3*Math.sin(t*7+.2*d)+.87*Math.cos(t*13+.34*d)+.44*Math.sin(28*t+d)
+     const extra=front*(7.4+lip+1.7*Math.sin(t*3))
+     const depth=front*(1.9+lip*.81)+2.4*Math.sin(front*PI)
+     const u=i*2.8+.09*Math.sin(.32*d+i*10)
+     return [c.center(d)+Math.cos(t)*(r+extra*1.71),c.base(d)+Math.sin(t)*(r*.74+extra)-1,-d+depth,
+      front>0?u+front*.27:u,front>0?-front:d/12]
+    }
+    // Corte frontal del glaciar. La primera sección se comparte con la
+    // galería y los estratos exteriores sobresalen sobre el acceso.
+    if(lo===a)add(yield* grid(46,12,(i,j)=>{
+      const p=arch(i,a,j)
+      p[4]=-j
+      return p
     }),m.ice,false)
+    add(yield* grid(46,Math.max(1,Math.ceil(hi-lo)),(i,j)=>arch(i,lo+(hi-lo)*j)),m.ice,false)
    }
   }
   function flag(d,x,low=false){

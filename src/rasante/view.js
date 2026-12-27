@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {flightLens} from './lens.js'
 import {weather} from './weather.js'
@@ -203,6 +204,17 @@ export async function makeView(canvas){
   sun.intensity=3.36-1.26*shade+.47*dawn
   rim.intensity=1.20+.58*ice
   rim.color.setRGB(.69-.14*ice,.79+.04*ice,1.)
+  // La luna conserva el lado iluminado del relieve. La luz del cielo
+  // llega al traje desde arriba y el glaciar devuelve una fracción azul.
+  const night=moonlight.value
+  scene.fog.color.setHex(night?0x1e3457:0x82a6c1)
+  sky.intensity=night?.48:1.58
+  sun.color.setHex(night?0xbedbff:0xffddaf)
+  if(night){
+   sun.intensity*=.46;rim.intensity*=.42
+   sky.color.setRGB(.37,.59,1)
+   sky.groundColor.multiplyScalar(.47)
+  }
   sun.target.position.set(f.x,f.y+Math.sin(f.pitch)*14,-f.s-14)
   sun.position.copy(sun.target.position).add(keyOffset)
   cam.updateMatrixWorld()

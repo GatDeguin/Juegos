@@ -24,7 +24,36 @@ export function makeBoard(W,scene){
  ring(.2215,.0013,.0022);const ns=[];
  for(let i=0;i<20;i++){const n=String(ORD[i]),a=i*18*Math.PI/180,fl=Math.cos(a)<-.2,h=.0235;let x0=-(n.length*.60+(n.length-1)*.16)/2;for(const c of n){for(const st of DG[c]){const pts=st.map(([x,y])=>{let px=(x0+x*.92)*h*1.02,py=(y-.5)*h;if(fl){px=-px;py=-py}py+=.1965;const X=px*Math.cos(a)+py*Math.sin(a),Y=-px*Math.sin(a)+py*Math.cos(a);return new T.Vector3(X,Y,.0024)});ns.push(tube(pts,.00115))}x0+=.76}}
  const wm=D({color:0xb9b6ae,metalness:1,roughness:.27,envMapIntensity:1.3}),nm=D({color:0xc9c4b6,metalness:.75,roughness:.34,envMapIntensity:1.4});const w=new T.Mesh(mergeGeometries(ws.map(q=>q.toNonIndexed())),wm),n=new T.Mesh(mergeGeometries(ns.map(q=>q.toNonIndexed())),nm);w.castShadow=n.castShadow=true;w.receiveShadow=true;g.add(w,n);
- return{g,f,w,n}}
+ // La punción queda en la fibra aunque se retire el dardo. Las últimas
+ // perforaciones de esta sesión comparten una sola malla y el foco del bar.
+ const puncture=new T.CircleGeometry(.00225,12)
+ const mat=D({color:0x312114,roughness:1,transparent:true,depthWrite:false})
+ const compile=mat.onBeforeCompile
+ mat.customProgramCacheKey=()=>'sisal-puncture'
+ mat.onBeforeCompile=function(sh,...args){
+   compile.call(this,sh,...args)
+   sh.vertexShader='varying vec2 sisal;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n sisal=uv*2.-1.;')
+   sh.fragmentShader='varying vec2 sisal;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float d=length(sisal);
+    float fray=sin(17.*sisal.x+4.*sisal.y);
+    float edge=smoothstep(.27,.64,d+.096*fray);
+    diffuseColor.rgb=mix(vec3(.006,.003,.002),vec3(.37,.20,.091),edge);
+    diffuseColor.a=(1.-smoothstep(.43,.96,d+.11*fray))*(1.-.43*edge);
+   `)
+ }
+ const marks=new T.InstancedMesh(puncture,mat,72)
+ marks.name='sisal';marks.count=0;marks.frustumCulled=false;marks.receiveShadow=true;g.add(marks)
+ const m=new T.Matrix4()
+ let next=0
+ function punctureAt(x,y){
+   if(Math.hypot(x,y-BY)>.172)return
+   m.makeRotationZ(next*2.4).scale(new T.Vector3(.76,1.09,1)).setPosition(x,y-BY,.00015)
+   marks.setMatrixAt(next,m)
+   marks.count=Math.min(72,marks.count+1);next=(next+1)%72
+   marks.instanceMatrix.needsUpdate=true
+ }
+ return{g,f,w,n,punctureAt}}
 /** resalte luminoso de un blanco */
 export class Glow{constructor(scene){this.m=new T.MeshBasicMaterial({color:0xffffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false,opacity:0,polygonOffset:true,polygonOffsetFactor:-2});this.o=new T.Mesh(new T.BufferGeometry,this.m);this.o.position.set(0,BY,.0016);this.o.renderOrder=1;scene.add(this.o);this.a=0;this.k=''}
  set(t,wide=false,c=0xffb040){const k=t?t.join()+wide:'';if(k!==this.k){this.k=k;if(t){const[n,m]=t,A=[];const seg=(r0,r1,i,w=18)=>{const g=new T.RingGeometry(r0+.0006,r1-.0006,22,1,Math.PI/2-(i*18+w/2-.35)*Math.PI/180,(w-.7)*Math.PI/180);A.push(g.toNonIndexed())};if(n===25){if(m===2)A.push(new T.CircleGeometry(RR.bull,32).toNonIndexed());else A.push(new T.CircleGeometry(RR.obull,40).toNonIndexed())}else{const i=ORD.indexOf(n);for(const d of wide?[-1,0,1]:[0]){if(m===1){seg(RR.obull,RR.t0,i+d);seg(RR.t0,RR.t1,i+d);seg(RR.t1,RR.d0,i+d);seg(RR.d0,RR.d1,i+d)}else if(m===3)seg(RR.t0,RR.t1,i+d);else seg(RR.d0,RR.d1,i+d)}}this.o.geometry.dispose();this.o.geometry=mergeGeometries(A)}}this.on=!!t;this.m.color.set(c)}

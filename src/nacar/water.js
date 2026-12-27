@@ -5,6 +5,9 @@ import {surface} from './surface.js'
 
 const vertex=`
 varying vec3 P,N,C;
+#ifdef BAIT
+  varying vec3 flankPoint;
+#endif
 uniform float time,travel;
 uniform sampler2D detail;
 #ifdef REEF
@@ -33,6 +36,7 @@ void main(){
   vec3 normalLocal=normal;
   C=color;
   #ifdef BAIT
+    flankPoint=position;
     float seed=float(gl_InstanceID)*2.4;
     float beat=time*(10.6+1.7*sin(seed))+seed+p.x*22.;
     float bend=max(0.,.048-p.x);
@@ -190,6 +194,9 @@ vec3 absorb(vec3 light,vec3 p){
 
 const pigment=`
 varying vec3 C,N,P;
+#ifdef BAIT
+  varying vec3 flankPoint;
+#endif
 #ifdef REEF
   varying float type;
 #endif
@@ -341,10 +348,27 @@ void main(){
     sss=.19;
   #endif
   #ifdef BAIT
-    rough=.215;
-    metal=.31;
-    sss=.27;
-    emission=c*.16;
+  {
+    // Hilera lateral de escamas en reposo, antes del batido de cola.
+    vec2 p=flankPoint.xy;
+    float side=abs(flankPoint.z);
+    float edge=smoothstep(.005,.019,side)*(1.-smoothstep(.039,.059,p.x));
+    float lateral=abs(p.y-.056*p.x+.002);
+    float line=1.-smoothstep(.0007,.003+fwidth(lateral),lateral);
+    float gill=abs(p.x-.046+7.*p.y*p.y);
+    float plate=1.-smoothstep(.0006,.0026+fwidth(gill),gill);
+    float row=p.y*171.;
+    vec2 cell=vec2(p.x*116.+.5*floor(row),row);
+    float flake=length(fract(cell)-.5);
+    float fade=1.-smoothstep(.001,.006,length(fwidth(p)));
+    float scale=(smoothstep(.23,.49,flake)-.5)*fade;
+    c*=1.+edge*(.28*scale-.37*line-.48*plate);
+    c+=vec3(.062,.135,.16)*edge*pow(1.-min(1.,abs(dot(n,v))),2.);
+    rough=.242+.09*scale;
+    metal=.265;
+    sss=.19;
+    emission=c*.037;
+  }
   #endif
   float direct=1.;
   vec3 bounce=vec3(0.);

@@ -25,15 +25,20 @@ export function glide(f,mesh,dt){
 // both silver and amber schools. Radii are in metres, never tied to the camera.
 export function baitfish(scene,make){
   const g=new Sculpt(),rand=random(9375)
-  g.oval(0,0,0,.105,.032,.019,[1,1,1],10,6,(x,y,z)=>{
+  g.oval(0,0,0,.105,.032,.019,[1,1,1],16,9,(x,y,z)=>{
     const taper=.89+.46*x-.24*x*x
-    const tone=.93-.31*y
+    const tone=.82-.44*y-.12*x+.11*z*z
     return [.113*x,.043*y*taper,.024*z*taper,[tone,tone,1.05*tone]]
   })
   for(const s of [-1,1]){
     g.face([[-.071,0,0],[-.16,s*.046,0],[-.135,0,0]],[.78,.8,.73])
-    g.oval(.068,.004,.014*s,.006,.006,.005,[.057,.053,.042],5,3)
+    // Opérculo, iris y aletas pectorales por fuera del flanco.
+    g.oval(.069,.006,.017*s,.0084,.008,.004,[.95,.83,.55],8,5)
+    g.oval(.069,.006,.020*s,.0059,.0059,.003,[.022,.018,.011],8,5)
+    g.oval(.071,.008,.023*s,.0017,.0016,.0012,[1,1,1],5,3)
+    g.face([[.027,-.005,s*.024],[-.015,-.022,s*.036],[.017,-.015,s*.023]],[.62,.58,.48])
   }
+  g.face([[-.067,.015,0],[-.046,.051,0],[.023,.039,0]],[.43,.45,.41])
   const mesh=new T.InstancedMesh(g.build(),make('BAIT'),282)
   mesh.frustumCulled=false
   const member=new T.Object3D(),color=new T.Color(),schools=[]

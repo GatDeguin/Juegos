@@ -30,7 +30,7 @@ for(const mission of ['rescate','botiquin']){
       if(g.stage!==last){stages.push(g.stage);last=g.stage}
     }
     assert.equal(g.stage,'ganada');assert.equal(g.s,g.dry?DESIERTO:0)
-    assert.ok(maximum<=10/hz)
+    assert.ok(maximum*hz>=12.7&&maximum*hz<=12.800001,`Galope ${mission} a ${hz} Hz, pico ${maximum*hz} m/s`)
     assert.deepEqual(stages,g.dry?['viaje','casa','entrega','ganada']:['viaje','casa','sube','giro','viaje','baja','ganada'])
     assert.equal(events.filter(k=>k==='llega').length,g.dry?1:2)
     results.simulacion.push({mission,hz,stages,time:g.clock,skips:g.skips,maximum})

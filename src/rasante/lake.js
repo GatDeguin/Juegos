@@ -1,3 +1,4 @@
+import {moonlight} from './luna.js'
 import * as T from 'three'
 import {Reflector} from 'three/examples/jsm/objects/Reflector.js'
 import {waves} from './swell.mjs'
@@ -112,6 +113,7 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
     uniform bool traceEnabled;
     ${iceRays}
     uniform mat4 textureMatrix;
+    uniform bool moonlight;
     uniform float time;
     uniform bool planar;
     varying vec3 world,swellField;
@@ -203,7 +205,7 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
      deep*=.72+.38*incidence+.27*gust.b+.19*wind+.1*chop.b;
      // Beer-Lambert attenuation along the refracted path. In the shallows
      // the intersecting capillary trains focus light onto the lake bed.
-     vec3 sun=normalize(vec3(-.77,.064,-.67));
+     vec3 sun=normalize(moonlight?vec3(-.132,.045,-1.):vec3(-.77,.064,-.67));
      float sunVisibility=1.;
      float travel=max(.0,column)/sqrt(.435+.565*incidence*incidence);
      vec2 lens=p*.84-normal.xz*clamp(column,0.,6.);
@@ -272,13 +274,17 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
      float inlet=smoothstep(4220.,4810.,-world.z)*(1.-smoothstep(5160.,5355.,-world.z));
      inlet*=1.-smoothstep(255.,680.,abs(world.x-125.));
      float shore=inlet*(1.-smoothstep(1590.,2020.,dist));
+     if(moonlight){
+      color*=vec3(.089,.165,.32);
+      color+=vec3(.36,.65,1.)*shine*sunVisibility*(.21+sparkle*.64);
+     }
      gl_FragColor=vec4(color,max(1.-smoothstep(590.,951.,dist),shore));
      #include <colorspace_fragment>
     }`
   }
  })
  const planar={value:false}
- Object.assign(surface.material.uniforms,{ripples:{value:rippleMap()},ice:{value:ice},sky:{value:sky},time,planar,
+ Object.assign(surface.material.uniforms,{moonlight,ripples:{value:rippleMap()},ice:{value:ice},sky:{value:sky},time,planar,
   traceEnabled:trace,iceBVH:{value:floes.tree.texture},iceEnd:{value:floes.tree.first},
   spectrum:{value:spectrum},amplitudes:{value:amplitudes},bed:{value:bed}})
  surface.name='RS-Lago'

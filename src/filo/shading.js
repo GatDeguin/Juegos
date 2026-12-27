@@ -3,7 +3,7 @@ import * as T from 'three'
 export function surfaces(scene,tex){
  const atlas=tex.material
  atlas.colorSpace=T.NoColorSpace;atlas.anisotropy=4
- const data={atlas:{value:atlas},dawn:{value:tex.alba},stars:{value:tex.noche},climate:{value:new T.Vector4()},focus:{value:new T.Vector4()},clock:{value:0}}
+ const data={glacierSpan:{value:new T.Vector2()},atlas:{value:atlas},dawn:{value:tex.alba},stars:{value:tex.noche},climate:{value:new T.Vector4()},focus:{value:new T.Vector4()},clock:{value:0}}
  const sky=valley(scene,data)
  const snow=new T.MeshLambertMaterial({side:T.DoubleSide})
  snow.onBeforeCompile=p=>{
@@ -11,6 +11,7 @@ export function surfaces(scene,tex){
   p.vertexShader='varying vec3 wPos; varying vec2 slope;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n wPos=position;slope=uv;')
   p.fragmentShader=`uniform sampler2D atlas;
   uniform vec4 climate,focus;
+  uniform vec2 glacierSpan;
   uniform float clock;
   varying vec3 wPos;
   varying vec2 slope;
@@ -68,6 +69,14 @@ export function surfaces(scene,tex){
     float grains=1.-smoothstep(.65,2.5,length(fwidth(s))*145.);
     fleck=mix(.5,fleck,grains);
     col*=vec3(.118,.135,.184)+.84*frost.rgb+.24*large+near*(fleck-.5)*.15+ripples;
+    // Costra partida por el paso de tablas. Un borde toma luz y el otro
+    // deja expuesta la nieve azul compactada en el fondo de la marca.
+    float split=chalk+.41*large-.33*detail.r-.53;
+    float splitPx=fwidth(split);
+    float vault=near*(1.-smoothstep(.08,.32,splitPx))*(.25+.75*crust);
+    float fissure=(1.-smoothstep(.006,.025+splitPx,abs(split)))*vault;
+    float brightLip=(1.-smoothstep(.007,.023+splitPx,abs(split-.056)))*vault;
+    col*=1.-vec3(.28,.21,.14)*fissure+.17*brightLip*sun;
     col*=1.-block*.68;
     float spec=pow(max(0.,dot(normalize(cameraPosition-wPos),reflect(normalize(vec3(-.74,-.32,.72)),normalize(cross(dFdx(wPos),dFdy(wPos)))))),6.);
     col+=vec3(1.,.78,.51)*spec*(.045+.182*frost.g)*(.51+.79*crust);
@@ -83,13 +92,24 @@ export function surfaces(scene,tex){
     float trapped=texture2D(atlas,m((s+refrOffset)*.076+warp*.038)+.5).g;
     blue+=vec3(.085,.37,.52)*smoothstep(.58,.88,trapped)*(1.-fresnel);
     blue*=.78+.32*trapped;
+    float broken=abs(vein+.17*large-.62);
+    float widthIce=fwidth(broken);
+    blue+=vec3(.13,.31,.34)*(1.-smoothstep(.004,.019+widthIce,broken))
+      *(1.-smoothstep(.04,.23,widthIce))*(.3+.7*glow);
     // Las ondulaciones reciben luz lateral y quedan más azules en sombra.
     vec2 dune=vec2(s.x+.26*s.y,s.y-.19*s.x);
     float ridge=sin(dune.x*41.+warp.x*3.4+sin(dune.y*4.1)+.22*large);
     float definition=near*(1.-smoothstep(.02,.12,length(fwidth(dune))));
     col*=1.+.068*ridge*definition*(1.-groom)*(1.-crust);
     col+=vec3(.04,.074,.111)*definition*pow(1.-abs(skyRay.y),2.)*(.54+.5*frost.b);
-    col=mix(col,blue,climate.z);
+    // La nieve pasa a hielo donde pisa la tabla, también a distancia.
+    // El suelo del tramo anterior no cambia al cruzar el umbral.
+    float metres=-s.y-glacierSpan.x;
+    float lane=mod(metres,152.);
+    float under=min(min(lane-19.,133.-lane),glacierSpan.y+s.y-10.);
+    float inside=step(0.,metres)*smoothstep(-2.,6.,under+1.8*(frost.b-.5));
+    float shelter=step(0.,metres)*smoothstep(-1.,3.,under);
+    col=mix(col,blue,inside)*mix(vec3(1.),vec3(.54,.67,.78),shelter);
     float light=exp(-.095*lateral*lateral-.018*(along-5.)*(along-5.))+.11*exp(-.032*lateral*lateral-.006*(along-13.)*(along-13.));
     float lamp=exp(-.26*pow(abs(abs(slope.x)-7.25),2.)-.21*pow(abs(mod(-s.y+8.,16.)-8.),2.));
     col=mix(col,(vec3(.012,.023,.054)+light*vec3(.4,.53,.76)+vec3(1.,.49,.165)*lamp)*(.17+frost.rgb*.97),climate.x);
@@ -111,13 +131,25 @@ export function surfaces(scene,tex){
     vec3 surf=texture2D(atlas,at).rgb;
     ${ice?`vec2 seam=.507+.486*abs(fract(vAt*vec2(1.32,1.79)+.045*surf.rg)*2.-1.);
     vec3 cracks=texture2D(atlas,seam).rgb;
+    bool portal=vAt.y<0.;
+    if(portal){
+      float t=-vAt.y;
+      vec2 strata=.507+.486*abs(fract(vAt*vec2(.75,.48)+.09*surf.gb)*2.-1.);
+      vec3 frost=texture2D(atlas,strata).rgb;
+      float lip=smoothstep(.013,.36,t+.17*(cracks.g-.5));
+      float facing=abs(normalize(vFacet).y);
+      float cover=smoothstep(.49,.95,.46*facing+.55*t+.35*frost.r);
+      surf=mix(vec3(.09,.25,.34),vec3(.26,.62,.76),lip)*(.65+.57*frost.g+.31*cracks.r);
+      surf=mix(surf,vec3(.79,.86,.91)*(.74+.37*frost.g),cover);
+      totalEmissiveRadiance+=surf*(.16+.32*lip);
+    }
     surf=mix(surf,surf*cracks*1.9,.37);
     float skylight=pow(max(0.,sin(vAt.y*1.593+.65*sin(vAt.x*5.))),22.)*smoothstep(.18,.83,-normalize(vFacet).y);
-    totalEmissiveRadiance+=vec3(.62,.83,1.)*skylight*pow(cracks.g,1.9);`:''}
+    if(!portal)totalEmissiveRadiance+=vec3(.62,.83,1.)*skylight*pow(cracks.g,1.9);`:''}
 
     diffuseColor.rgb*=surf*surf;
     ${ix==='0.'?'vec3 nF=normalize(vFacet);float face=nF.y;vec3 rockP=(vec4(-vViewPosition,1.)*viewMatrix).xyz+cameraPosition;vec2 bed=vec2(rockP.x+.69*rockP.z,rockP.y-.28*rockP.z+.13*rockP.x);vec3 veins=texture2D(atlas,.008+.484*abs(fract(bed*vec2(.126,.217)+surf.rg*.081)*2.-1.)).rgb;diffuseColor.rgb*=.49+1.04*veins;float cover=smoothstep(.48,.85,face+(surf.g-.54)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.68)*(.52+surf.r*.85),cover);':''}
-    ${ice?'float facet=pow(1.-abs(dot(normalize(vViewPosition),normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))))),3.);totalEmissiveRadiance+=surf*surf*(.21+.07*sin(vAt.x*6.+vAt.y*8.+clock))+.17*facet*surf;':''}`)
+    ${ice?'float facet=pow(1.-abs(dot(normalize(vViewPosition),normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))))),3.);if(!portal){float mouth=1.-smoothstep(.0,.94,abs(mod(vAt.y*12.-19.,152.))*.094);totalEmissiveRadiance+=surf*surf*(.17+.045*sin(vAt.x*6.+vAt.y*8.+clock))+.14*facet*surf;diffuseColor.rgb*=.53-.32*mouth;}':''}`)
   }
   return mat
  }
