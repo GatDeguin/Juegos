@@ -89,7 +89,7 @@ export function nearIslet(source,level,rock,basin,trees,first){
    diffuseColor.rgb*=.52+1.73*slab+.46*grit;
    float range=1./gl_FragCoord.w;
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.245,.34),.49*smoothstep(140.,630.,range));
-   diffuseColor.a=1.-smoothstep(370.,755.,range);
+   diffuseColor.a=1.-smoothstep(525.,1130.,range);
   `)
  }
  const chip=new T.IcosahedronGeometry(1,0),normals=chip.attributes.normal

@@ -7,13 +7,20 @@ try{
  const p=await browser.newPage({viewport:{width:896,height:504},offline:true})
  const errors=[]
  p.on('pageerror',e=>{console.log('error',e.stack?.slice(0,550));errors.push(e.message)})
- p.on('console',m=>{if(m.type()==='error')console.log('console',m.text().slice(-425))})
+ p.on('console',m=>{
+  if(/multiple instances of three/i.test(m.text()))errors.push(m.text())
+  if(m.type()==='error')console.log('console',m.text().slice(-425))
+ })
  p.setDefaultTimeout(100000)
  await p.addInitScript(()=>{
   navigator.mediaDevices.getUserMedia=()=>{throw Error('No se usa webcam')}
  })
  await p.goto(pathToFileURL(resolve(process.argv[2]||'Pulso.html')).href+'#qa')
  await p.waitForFunction(()=>window.storyTest)
+ assert.ok(await p.evaluate(()=>{
+  const {scene,camera,renderer}=pulso.view
+  return scene instanceof JuegosTV.Scene&&camera instanceof JuegosTV.PerspectiveCamera&&renderer instanceof JuegosTV.WebGLRenderer
+ }), 'El ring y las escenas deben compartir Three.js')
  await p.evaluate(()=>storyTest.practice(4))
  await p.waitForFunction(()=>storyTest.fight?.state==='fight')
  const actions=await p.evaluate(()=>{
@@ -144,6 +151,40 @@ try{
   await click(mod,'right',bits+(bits&1?1:4))
  }
  await click('','middle',256)
+ // These initiate a new bout so the response to each input can be judged
+ // from idle, without a camera, pending punches or an active cooldown.
+ const feints=await p.evaluate(()=>{
+  pulso.profile.touch=true
+  const press=way=>{
+   pulso.start('arcade',4,-1,46)
+   for(let i=0;i<90;i++)pulso.advance()
+   const {inputs,fight}=pulso
+   if(way==='R3'){
+    const pad={index:0,axes:[0,0],buttons:Array.from({length:16},(_,i)=>({pressed:i===11}))}
+    const read=navigator.getGamepads
+    try{
+     navigator.getGamepads=()=>[pad];inputs.poll(true);pulso.advance()
+     pad.buttons[11].pressed=false;inputs.poll(true)
+    }finally{navigator.getGamepads=read;inputs.active=null}
+   }else if(way==='touch'){
+    const b=document.querySelector('[data-bit="16384"]')
+    b.setPointerCapture=()=>{}
+    const send=k=>b.dispatchEvent(new PointerEvent(k,{pointerId:6,bubbles:true,pointerType:'touch'}))
+    send('pointerdown');pulso.advance();send('pointerup')
+   }else{
+    const key=pulso.profile.keys[0]
+    if(way==='remapped')pulso.profile.keys[0]='KeyF'
+    for(const type of ['keydown','keyup']){
+     window.dispatchEvent(new KeyboardEvent(type,{code:'KeyF',cancelable:true}))
+     if(type==='keydown')pulso.advance()
+    }
+    pulso.profile.keys[0]=key
+   }
+   return [fight.player.action,fight.stats.thrown]
+  }
+  return ['key','R3','touch','remapped'].map(press)
+ })
+ assert.deepEqual(feints,[['feint',0],['feint',0],['feint',0],['wind',1]])
  assert.deepEqual(errors,[])
  console.log('Perspectivas, ambas guardias, 32 entradas numéricas, numpad, teclas clásicas y 17 clics OK')
 }finally{await browser.close()}

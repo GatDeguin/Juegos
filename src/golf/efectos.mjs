@@ -25,11 +25,13 @@ export class Effects{
    float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
    void main(){float r=length(vQ),a;vec3 V=normalize(cameraPosition-vW),c;float fs=pow(max(dot(-V,uSunD),0.),5.);
     if(vK<.5){a=1.-smoothstep(.55,1.,r);vec3 N=vec3(vQ,sqrt(max(0.,1.-r*r)));float f=.06+.6*pow(1.-N.z,3.);
-     c=uSky*(.35+f)+uSunC*(pow(max(dot(N,normalize(vec3(.4,.7,.6))),0.),40.)*.9+fs*.22);a*=vC.a;gl_FragColor=vec4(c*a,a*.55);return;}
-    if(vK<1.5){float n=n2(vQ*2.2+vS*40.)*.6+n2(vQ*5.+vS*17.)*.4;a=smoothstep(1.,.15,r+.5*(n-.5))*vC.a*(.4+n);c=vC.rgb*(uSunC*.2*(.6+fs*2.)+uSky*.9);}
+     vec3 H=mat3(viewMatrix)*normalize(uSunD+V);
+     c=uSky*(.35+f)+uSunC*(pow(max(dot(N,H),0.),40.)*.9+fs*.22);a*=vC.a;gl_FragColor=vec4(c*a,a*.55);return;}
+    if(vK<1.5){float n=n2(vQ*2.2+vS*40.)*.6+n2(vQ*5.+vS*17.)*.4;a=(1.-smoothstep(.15,1.,r+.5*(n-.5)))*vC.a*(.4+n);c=vC.rgb*(uSunC*.2*(.6+fs*2.)+uSky*.9);}
     else if(vK<2.5){a=step(r,1.)*vC.a;c=vC.rgb*(uSunC*.26+uSky*.8);}
     else{a=step(abs(vQ.x),1.-pow(abs(vQ.y),vK<3.5?3.:1.6))*vC.a;c=vC.rgb*(uSunC*(.2+fs*.35)+uSky*.8);}
     if(a<.01)discard;gl_FragColor=vec4(c*a,a);}`})
+  this.mat.forceSinglePass=true
   this.mesh=new T.Mesh(g,this.mat);this.mesh.frustumCulled=false;this.mesh.renderOrder=6;this.mesh.name='particulas';scene.add(this.mesh)
   const rock=new T.IcosahedronGeometry(.5,1),p=rock.attributes.position
   for(let i=0;i<p.count;i++){const k=.75+.35*Math.abs(sin(p.getX(i)*13+p.getY(i)*7+p.getZ(i)*11));p.setXYZ(i,p.getX(i)*k,p.getY(i)*k*.6,p.getZ(i)*k)}
@@ -44,7 +46,18 @@ export class Effects{
   const o={p:new T.Vector3(x,y,z),v,q:new T.Quaternion().random(),w:new T.Vector3(random()-.5,random()-.5,random()-.5).multiplyScalar(24),s:size,t:7,c:new T.Color(...c)}
   if(this.chunks.length>=90)this.chunks.shift();this.chunks.push(o)
  }
- // Misma firma que las partículas originales.
+ // Rocío al rozar el césped de salida. En suelo seco se desprende polvo.
+ brush(p,power,aim){
+  const dry=st.course.id==='desierto',dawn=st.course.id==='bosque'
+  const count=(dawn?44:22)*power*(st.quality==='low'?.45:1)
+  for(let i=0;i<count;i++){
+   const a=aim+(random()-.5)*1.6,s=(1+random()*4)*power
+   const fleck=i%4===0
+   this.add(p.x+sin(a)*.05,p.y-.018,p.z+cos(a)*.05,sin(a)*s,.28+random()*1.62*power,cos(a)*s,
+    fleck?.025:dry?.082:.009+random()*.006,fleck?BRIZNA:dry?PUFF:GOTA,.24+random()*.41,
+    fleck?st.course.pal.fair:st.course.pal.dirt,fleck?.92:dry?.17:.65)
+  }
+ }
  burst(p,kind,n,ang=0){
   const pal=st.course.pal,wet=st.course.id==='desierto'
   if(kind==='water'){

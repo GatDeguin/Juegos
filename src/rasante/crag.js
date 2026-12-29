@@ -146,13 +146,13 @@ export function massif(stone,facets,sunField){
    vec3 closeColor=gl_FragColor.rgb;
    #include <fog_fragment>
    float below=smoothstep(6.,88.,cameraPosition.y-atRock.y);
-   float detail=below*(1.-smoothstep(231.,380.,vFogDepth));
+   float detail=below*(1.-smoothstep(310.,515.,vFogDepth));
    float backlit=max(0.,dot(-e,sunlight));
    vec3 air=mix(vec3(.125,.21,.335),vec3(.91,.56,.33),pow(backlit,3.));
    float veil=smoothstep(6.,224.,vFogDepth)*(.85-.48*detail);
    if(moonlight)air=vec3(.013,.03,.067);
    gl_FragColor.rgb=mix(closeColor,air,veil);
-   gl_FragColor.a=mix(1.-smoothstep(75.,245.,vFogDepth),1.-smoothstep(212.,413.,vFogDepth),.61*detail);
+   gl_FragColor.a=mix(1.-smoothstep(105.,350.,vFogDepth),1.-smoothstep(282.,563.,vFogDepth),.61*detail);
   `)
  }
  return mat

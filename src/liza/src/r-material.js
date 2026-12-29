@@ -47,6 +47,7 @@ function pbr(o) {
   const tipo = o.tipo || '', U = { ...(o.g || {}) }; if (o.t) { U.tC = { value: Pack.tex(o.t + '_c') }; U.tN = { value: Pack.tex(o.t + '_n', false) }; U.esc = { value: new THREE.Vector2(...(Array.isArray(o.esc) ? o.esc : [o.esc || 1, o.esc || 1])) }; U.nk = { value: o.nor === undefined ? 1 : o.nor }; U.gan = { value: o.gan || { lino: 2.15, lana: 2.0, cuero: 1.9, chapa: 2.4, oxido: 2.4, tabla: 1.5, corteza: 1.5, piedra: 1.25, paja: 1.3 }[o.t] || 1 }; }
   U.uOx = { value: o.oxido === undefined ? .28 : o.oxido }; U.uT = Mundo.uT; U.uMoja = Mundo.uMoja; if (o.un) Object.assign(U, o.un);
   const D = []; if(o.forja)D.push('FORJA'); if (o.t) D.push('MAPA'); if (o.g) D.push('CUERPO'); if (tipo) D.push('T_' + tipo.toUpperCase()); if (o.tri) D.push('TRI'); if (o.alfa) D.push('ALFA'); if (o.pliegue) D.push('PLIEGUE'); if (o.uvm) D.push('UVM');
+  if(o.key==='ban'||o.key==='raya'||o.key==='dosel')D.push('LONA')
   m.defines = { ...m.defines }; for (const d of D) m.defines[d] = 1; m.customProgramCacheKey = () => 'liza' + D.join() + (o.key || '');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); s.uniforms.tNoise = {value: grano3D};
@@ -344,8 +345,12 @@ ${rostroGLSL}
   float diagonal=sin(vR.y*97.+abs(vR.x)*31.+vR.z*17.+apoyo*14.);
   float tension=n3(vR*vec3(17.,56.,19.));
   float pliegue=pow(.5+.5*diagonal,2.)*.0021*compresion;
-  float tejido=pow(n3(vR*vec3(13.,7.,13.)),1.6)*.0066+.0025*tension;
-  normal=bmp(normal,tejido+pliegue);
+  float tejido=pow(n3(vR*vec3(13.,7.,13.)),1.6)*.0055+.00174*tension;
+  float texel=length(fwidth(vR));
+  float hiloVisible=1.-smoothstep(.00038,.00165,texel);
+  float urdimbre=sin(vR.y*2681.)*sin((vR.x+vR.z)*2290.);
+  normal=bmp(normal,tejido+pliegue+urdimbre*.000091*hiloVisible);
+  roughnessFactor=clamp(roughnessFactor+.054*apoyo-.071*uMoja,.29,1.);
  }
 #endif
 #ifdef T_ACERO
@@ -360,14 +365,19 @@ ${rostroGLSL}
  diffuseColor.rgb*=1.-.41*nick-.13*golpe;
  normal=bmp(normal,-.00016*nick);
  float band=1.-smoothstep(.0006,.0027,length(fwidth(vR)));
- normal=bmp(normal,fb(vR*16.)*.0022+n3(oblicuo*76.)*.00021+(brushed*.000058+scratch*.000047)*band);
+ normal=bmp(normal,fb(vR*16.)*.0016+n3(oblicuo*76.)*.00018+(brushed*.000058+scratch*.000047)*band);
+ // Varianza de la normal dentro del píxel. Atenuar los destellos que
+ // saltan de un remache al siguiente al rotar la muñeca.
+ vec3 dxAcero=dFdx(normal),dyAcero=dFdy(normal);
+ float varAcero=dot(dxAcero,dxAcero)+dot(dyAcero,dyAcero);
+ roughnessFactor=sqrt(min(1.,roughnessFactor*roughnessFactor+min(.062,.29*varAcero)));
 #endif
 #ifdef T_CUERO
  float desgaste=fb(vR*85.);
  // Craquelado entre los pliegues del cuero. El interior de la
  // grieta permanece mate y el borde de la piel pulida recibe el sol.
- float arruga=n3(vR*vec3(64.,173.,58.)+desgaste*.57);
- float hendidura=abs(arruga-.52);
+ float poroCuero=n3(vR*vec3(64.,173.,58.)+desgaste*.57);
+ float hendidura=abs(poroCuero-.52);
  float ancho=fwidth(hendidura);
  float craquelado=(1.-smoothstep(.007,.035+ancho,hendidura))
    *(1.-smoothstep(.07,.29,ancho))*smoothstep(.29,.69,desgaste);
@@ -376,24 +386,61 @@ ${rostroGLSL}
  normal=bmp(normal,desgaste*.0011+n3(vR*530.)*.00011-.00027*craquelado);
 #endif
 #ifdef T_PIEL
- normal=bmp(normal,relieve+n3(vR*760.)*.00009+n3(vR*330.)*.000125+fb(vR*70.)*.00032);
+ // Limitar por el tamaño visible de los poros. La humedad conserva
+ // zonas mates en el contorno de los ojos y bajo la barbilla.
+ normalDermis=nonPerturbedNormal;
+ float detallePiel=1.-smoothstep(.00056,.0026,length(fwidth(vR)));
+ float poros=n3(vR*760.)*.000082+n3(vR*330.)*.000119;
+ float pelicula=smoothstep(.42,.81,fb(vR*vec3(52.,17.,52.))+.04);
+ float humedad=smoothstep(.32,.87,uMoja+.28*uSudor)*pelicula;
+ roughnessFactor=mix(roughnessFactor,.284,.79*humedad);
+ normal=bmp(normal,relieve+poros*detallePiel+fb(vR*70.)*.00029);
 #endif
 #ifdef CUERPO
  normal=bmp(normal,gCorte+gSan*.00045);
 #endif`)
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=cav;reflectedLight.indirectSpecular*=cav;reflectedLight.directSpecular*=mix(1.,cav,.7);
 #ifdef T_PIEL
- {vec3 vv=normalize(vViewPosition);float fr=pow(1.-clamp(dot(normal,vv),0.,1.),3.);reflectedLight.indirectDiffuse+=diffuseColor.rgb*fr*vec3(.22,.08,.05);}
+ // Difusión aproximada por curvatura, con radios mayores en rojo. Usar
+ // la normal de la malla evita que cada poro se comporte como una oreja.
+ #if NUM_DIR_LIGHTS > 0
+ {
+   vec3 L=directionalLights[0].direction;
+   float curva=length(fwidth(nonPerturbedNormal))/max(.0001,length(fwidth(vWp)));
+   float terminador=1.-smoothstep(.04,.64,abs(dot(nonPerturbedNormal,L)));
+   float delgado=smoothstep(9.,54.,curva)*terminador;
+   float bordePiel=pow(1.-max(0.,dot(nonPerturbedNormal,normalize(vViewPosition))),3.);
+   vec3 difusion=vec3(.091,.034,.019)*delgado*directionalLights[0].color;
+   difusion+=vec3(.103,.044,.020)*bordePiel*max(.0,dot(L,nonPerturbedNormal)+.27)*directionalLights[0].color;
+   reflectedLight.indirectDiffuse+=diffuseColor.rgb*difusion*cav*(1.-gSan);
+ }
+ #endif
 #endif
-#if defined(T_TELA)||defined(T_ACOLCHADO)
+#if defined(T_TELA)||defined(T_ACOLCHADO)||defined(LONA)
  {vec3 vv=normalize(vViewPosition);float fr=pow(1.-clamp(dot(normal,vv),0.,1.),2.5);reflectedLight.indirectDiffuse*=1.+fr*.44;
   float luzCielo=clamp((normal*mat3(viewMatrix)).y*.55+.54,.0,1.);
-  reflectedLight.indirectSpecular+=diffuseColor.rgb*fr*luzCielo*vec3(.40,.43,.5);}
+  reflectedLight.indirectSpecular+=diffuseColor.rgb*fr*luzCielo*vec3(.40,.43,.5);
+  #if NUM_DIR_LIGHTS > 0
+   vec3 L=directionalLights[0].direction;
+   float contra=max(0.,-dot(L,vv));
+   float fibra=fr*(.18+.82*contra)*smoothstep(-.34,.31,dot(normal,L));
+   vec3 luz=directionalLights[0].color;
+   reflectedLight.indirectSpecular+=sqrt(diffuseColor.rgb)*luz*fibra*.156*cav;
+   #ifdef LONA
+    float paso=max(0.,-dot(normal,L))*(.11+.24*contra);
+    reflectedLight.indirectDiffuse+=diffuseColor.rgb*luz*paso*(1.-.51*uMoja);
+   #endif
+  #endif
+ }
 #endif`);
-    if (tipo === 'piel') s.fragmentShader = s.fragmentShader.replace('varying vec2 vU;uniform', 'varying vec2 vU;uniform float uSudor,uSucio,uRubor;uniform vec4 uRasgos,uRetrato;uniform vec3 uOjo,uPelo;uniform').replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `// Luz difusa envuelta por canal y transmisión aproximada en zonas finas.
+    if (tipo === 'piel') s.fragmentShader = s.fragmentShader.replace('varying vec2 vU;uniform', 'varying vec2 vU;vec3 normalDermis;uniform float uSudor,uSucio,uRubor;uniform vec4 uRasgos,uRetrato;uniform vec3 uOjo,uPelo;uniform').replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );', `// Luz difusa envuelta por canal y transmisión aproximada en zonas finas.
           float nl=dot(geometryNormal,directLight.direction);
-          vec3 wr=saturate((vec3(nl)+vec3(.42,.16,.10))/(1.+vec3(.42,.16,.10)));
-          vec3 piel=mix(irradiance,wr*wr*directLight.color*vec3(1.,.96,.95),.72);
+          // El lóbulo rojo de la difusión es más ancho. Usar más de
+          // la normal geométrica en ese canal conserva el brillo de la piel.
+          float envolvente=dot(normalDermis,directLight.direction);
+          vec3 baseDifusa=mix(vec3(nl),vec3(envolvente),vec3(.68,.32,.16));
+          vec3 wr=saturate((baseDifusa+vec3(.44,.19,.12))/(1.+vec3(.44,.19,.12)));
+          vec3 piel=mix(irradiance,wr*(.31+.69*wr)*directLight.color*vec3(1.,.96,.95),.62);
           vec3 mm=(vR-vec3(0.,uOjo.yz))*1000.;
           vec3 oreja=(vec3(abs(mm.x),mm.yz)-vec3(78.,-14.,-67.))/vec3(18.,38.,37.);
           float fino=exp(-dot(oreja,oreja)*.92);
@@ -411,6 +458,7 @@ ${rostroGLSL}
       if(tipo==='acero')s.fragmentShader=s.fragmentShader.replace('reflectedLight.indirectDiffuse*=cav;',aceroRT+'\nreflectedLight.indirectDiffuse*=cav;')
     }
     if (o.frag) s.fragmentShader = o.frag(s.fragmentShader); if (o.vert) s.vertexShader = o.vert(s.vertexShader);
+    if(['ban','dosel','v','tri','gente'].includes(o.key))reflejarFaroles(s)
   };
   return m;
 }

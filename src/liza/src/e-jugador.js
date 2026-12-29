@@ -159,7 +159,11 @@ class Player {
       lib.lerp(mano,guardia)
     }
     p[6].copy(b.h).addScaledVector(d, this.gripS).lerp(lib, 1 - this.sw); p[9].copy(b.h);
-    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275+.055*(s>0?this.body.movilidad.brazoD:this.body.movilidad.brazoI); const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l); elbow(S, _f.copy(H), l1, l2, _w.set(0, -1, 0).addScaledVector(this.right, s*(.55+.24*clamp(H.y-S.y+.12,0,.55))).addScaledVector(this.fwd,-.18*clamp(l/mx,0,1)), E); }
+    for (const s of [1, -1]) { const S = p[s > 0 ? 7 : 4], E = p[s > 0 ? 8 : 5], H = p[s > 0 ? 9 : 6]; S.copy(this.eye).addScaledVector(this.right, .205 * s).addScaledVector(this.fwd, -.11); S.y -= .275+.055*(s>0?this.body.movilidad.brazoD:this.body.movilidad.brazoI); const v = _h.subVectors(H, S), l = v.length(), mx = l1 + l2 - .03; if (l > mx) S.addScaledVector(v, (l - mx) / l);
+      _w.set(0, -1, 0).addScaledVector(this.right, s*(.55+.24*clamp(H.y-S.y+.12,0,.55))).addScaledVector(this.fwd,-.18*clamp(l/mx,0,1))
+      guiarCodo(this,s,_w,dt)
+      elbow(S,_f.copy(H),l1,l2,_w,E)
+    }
     p[2].copy(this.eye); p[2].y -= .14; p[3].copy(this.eye)
     const v = C.vivo; v.fwd.copy(this.fwd); v.head.copy(this.fwd); v.dR.copy(d); v.dL.copy(d).lerp(_w.copy(this.fwd).multiplyScalar(.35).addScaledVector(UP, .9).addScaledVector(this.right, .25).normalize(), 1 - this.sw).normalize(); if(guardia>.001)v.dL.lerp(this.world(input.palma,_a,true),guardia*(1-this.sw)).normalize()
     v.foL.copy(this.fwd); v.foR.copy(this.fwd); C.pose(p); C.mover(); C.g.visible = this.alive;
@@ -177,6 +181,7 @@ const Combat = {
     if (pl.alive && en.armed) {
       this.theirs(pl, en)
       limitarHoja(en.blade, pl.pa[0], pl.pa[1], .176, dt)
+      en.seguirPuño()
     }
     if (pl.alive) limitarHoja(pl.blade, en.p[0], en.p[1], .17, dt)
   },

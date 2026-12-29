@@ -51,7 +51,14 @@ export function frameCameras(d){
   frame.call(this,ball,ang,putt)
   const t=V(Math.sin(ang),0,Math.cos(ang)),r=V().crossVectors(t,UP),m=this.camMode,wide=this.cam.aspect>1.15
   if(!wide||st.api.tracker?.ok)return
-  if(m==='third'){this.tPos.addScaledVector(r,putt?.34:.5);this.tLook.addScaledVector(r,putt?.25:.4)}
+  if(m==='third'){
+   // Desde el hombro derecho la bandera queda por fuera de la visera.
+   // El eje de la cámara sigue pasando junto a la pelota.
+   this.tPos.addScaledVector(r,.88)
+   this.tLook.addScaledVector(r,putt?-.34:-3.45)
+   this.tPos.y+=putt?.18:.15
+   this.tLook.y-=putt?.17:1.12
+  }
   else if(m==='tv'){this.tPos.addScaledVector(t,.35).addScaledVector(r,.75);this.tLook.addScaledVector(t,.8);this.tLook.y-=.13}
   else if(m==='cine'){const c=V().subVectors(this.tLook,this.tPos).cross(UP).normalize(),s=c.dot(t);const o=V().subVectors(this.tPos,this.tLook).setY(0).normalize();this.tPos.addScaledVector(o,.7);this.tLook.addScaledVector(c,.5*Math.sign(s||1)*Math.min(1,Math.abs(s)*2+.3));this.tLook.y-=.14}
  }

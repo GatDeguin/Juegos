@@ -13,11 +13,15 @@ import {polishClubs,adapt} from './materiales.mjs'
 import {Effects} from './efectos.mjs'
 import {World,Body,Ragdoll,blend} from './fisica.mjs'
 import {dressCourse} from './salida.mjs'
+import {finishFlag} from './bandera.mjs'
+import {galleries} from './publico.mjs'
+import {environment} from './entorno.mjs'
 import {buildProps} from './utileria.mjs'
 import {frameCameras,cameraTick} from './camaras.mjs'
 import {openMenu,scoreCard,turnSign,pauseButton,styles} from './menu.mjs'
 
 export {courseUniforms,ground,Post}
+export {horizon} from './suelo.mjs'
 export {puttLaunch,puttEstimate} from './putt.mjs'
 export {MAX_TRACE,startTrace,traceFrame} from './estela.mjs'
 export {followBall} from './camaras.mjs'
@@ -42,7 +46,7 @@ export function install(api){
  let storage;try{storage=localStorage}catch{}
  const saved=loadSaved(api.test?undefined:storage),params=new URLSearchParams(location.search),courseOf=id=>COURSES.find(c=>c.id===id)||COURSES[0]
  st.preferences=saved
- let match,avatars=[],fx,world,props,garden,crowd,marks=[],mood={},last=V(),started=false,choice,before='',posed=false
+ let match,avatars=[],fx,world,props,garden,crowd,gallery,probe,marks=[],mood={},last=V(),started=false,choice,before='',posed=false
  const A=()=>api.A,g=()=>api.golfer
 
  const setPlayers=list=>{
@@ -96,9 +100,17 @@ export function install(api){
    crowd=new T.Group();crowd.name='espera';s.add(crowd)
    marks=avatars.map(()=>{const m=api.ball.clone();m.visible=false;s.add(m);return m})
    garden=dressCourse(api,o.markers)
+   finishFlag(api.flag,st.light)
    world=new World();props=buildProps({scene:s,world,Body});frameCameras(api.director)
+   gallery=galleries(api)
+   probe=environment(api,[d.group,crowd,api.ball,api.tee,fx.mesh,fx.cm,...o.helpers,
+    ...st.waters,...st.hideInMirror,...api.grass.map(l=>l.mesh)])
   },
+  refreshEnvironment(){probe?.refresh()},
   dispose(scene){
+   probe?.dispose()
+   gallery?.dispose()
+   for(const texture of api.flag.flagTex)texture.dispose()
    for(const a of avatars)a.group.removeFromParent()
    const seen=new Set(),drop=x=>{if(x&&!seen.has(x)&&x.dispose){seen.add(x);x.dispose()}}
    const mat=m=>{for(const v of Object.values(m))if(v?.isTexture)drop(v);for(const u of Object.values(m.uniforms||{}))if(u?.value?.isTexture){drop(u.value.renderTarget);drop(u.value)}drop(m)}
@@ -144,7 +156,13 @@ export function install(api){
    if(!squash)return
    const b=api.ball,s=b.scale.x,f=squash.k*Math.exp(-squash.t*11)*Math.cos(squash.t*62);b.quaternion.setFromUnitVectors(V(0,1,0),squash.n);b.scale.set(s*(1+f*.55),s*(1-f),s*(1+f*.55))
   },
-  hit(power){mood={};const c=A();squash={t:0,k:.1+.34*power,n:V(Math.sin(c.aim),0,Math.cos(c.aim))};if(c.club.putter)return;if(st.course.id==='desierto'&&c.lie!=='tee')fx.burst(c.ball,'grass',20*power,c.aim)},
+  hit(power){
+   mood={};const c=A()
+   squash={t:0,k:.1+.34*power,n:V(Math.sin(c.aim),0,Math.cos(c.aim))}
+   if(c.club.putter)return
+   if(c.lie==='tee')fx.brush(c.ball,power,c.aim)
+   else if(st.course.id==='desierto')fx.burst(c.ball,'grass',20*power,c.aim)
+  },
   event(e){
    if(e.type==='leaves'){const b=api.ball.position;fx.leaves(e.x===undefined?b:V(e.x,e.y??b.y,e.z))}
    if(e.type==='splash')splash(e.x,e.z,e.y,18)
@@ -191,6 +209,7 @@ export function install(api){
    const b=api.ball.position;if(a.state==='flight'){const h=world.ball(last,b,Math.max(dt,1e-3));if(h){api.audio.trunk();fx.burst(b,'grass',12,0)}}
    squashTick(b,last,dt);last.copy(b)
    world.update(dt);props.update(dt,cam);garden(cam);st.waves?.update(dt)
+   gallery.update(dt)
    for(const m of st.waters||[])m.material.uniforms.time.value+=dt
    cameraTick(api,mood,dt,match);const dir=V();cam.getWorldDirection(dir);dir.y=0;dir.normalize();movePatch(cam.position,dir,b)
   },

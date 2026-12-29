@@ -66,13 +66,32 @@ export function course(id){
   }
   return h*smooth((5.8-Math.abs(x))/1.4)
  }
+ function shoulder(x,z){
+  const gap=x-(school?11:wh[z])
+  return ((z===0&&!school)||z===5)?-Math.pow(Math.max(0,gap+2),1.32)*.28:
+    Math.min(6,Math.pow(Math.max(0,gap+1),1.4)*.19)
+ }
  function bed(d,x=0){
-  const side=Math.abs(x),z=zone(d),edge=half(d)
-  const crest=(z===0&&!school)||z===5
-  const hill=crest?-Math.pow(Math.max(0,side-edge+2),1.32)*.28:
-    Math.min(6,Math.pow(Math.max(0,side-edge+1),1.4)*.19)
+  const side=Math.abs(x),z=zone(d)
+  // Join adjacent cross-sections, including the out-of-bounds skirt.
+  // A step from a negative cornice to a raised forest bank made a sheer wall.
+  let hill=shoulder(side,z)
+  if(!id&&side>6.5){
+   const mixAt=i=>mix(shoulder(side,i-1),shoulder(side,i),smooth((d-limits[i]+48)/96))
+   if(z>0&&d<limits[z]+48)hill=mixAt(z)
+   else if(z<5&&d>limits[z+1]-48)hill=mixAt(z+1)
+  }
   const uneven=.13*Math.sin(x*.62+d*.12)+.075*Math.sin(x*1.16-d*.27)
-  return base(d)+hill+(.4+smooth(side/6))*uneven+.042*x*Math.sin(d*.065)+lift(d,x)
+  const h=base(d)+hill+(.4+smooth(side/6))*uneven+.042*x*Math.sin(d*.065)+lift(d,x)
+  // Grade the snow under both terraces to the same datum as the barrier.
+  // Blend back into the bank beyond the rear bench, retaining the skyline.
+  if(d>length-34&&d<length+28&&side>half(d)-.36&&side<21){
+   const edge=Math.max(10,half(d))
+   const t=smooth((d-length+34)/14)*smooth((length+28-d)/13)*
+     smooth((side-half(d)+.36)/(edge-half(d)+.36))*smooth((21-side)/6)
+   if(t>0)return mix(h,bed(d,Math.sign(x)*(half(d)-.36))-.1,t)
+  }
+  return h
  }
  // The metal deck is level across its width. Snow ramps lead onto
  // and off it. They use the same heights for the mesh and the rider.

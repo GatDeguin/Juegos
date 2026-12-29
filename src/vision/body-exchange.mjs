@@ -10,6 +10,7 @@ export class BodyExchange{
     this.lastLow=-Infinity
     this.brace=null
     this.release=null
+    this.reactions=[]
     this.queued=0
   }
   // A fighter can only learn a change of level once it has been seen.
@@ -68,6 +69,15 @@ export class BodyExchange{
   }
   absorb(d,f,hit){
     if(hit.blocked)return
+    if(d.contactMode&&!hit.high){
+      // Same chest-local frame as the skin indentation. The rival faces
+      // Vega, so the right lower ribs are on the left of the image.
+      const [x,y,z]=hit.offset,a=hit.bodyYaw||0
+      const lateral=x*Math.cos(a)-z*Math.sin(a)
+      hit.region=lateral<-.035&&y<-.083&&y>-.233?'liver':Math.abs(lateral)>.035?'ribs':'center'
+      if(hit.contact!=='glance')this.reactions.push({hit,lateral})
+    }
+    if(hit.contact==='glance')return
     if(hit.high){
       hit.follow=this.open(f)
       if(this.brace){
@@ -96,6 +106,7 @@ export class BodyExchange{
     if(d.adaptive)f.queue=[]
   }
   tick(d,f){
+    while(this.reactions.length&&f.frame-this.reactions[0].hit.frame>=24)this.reactions.shift()
     this.expectHigh*=.9987
     if(this.release&&f.frame-this.release.start>=9)this.release=null
     const b=this.brace
@@ -116,6 +127,25 @@ export class BodyExchange{
     d.escapeUntil=b.until+6
     d.evade=b.way*mobile*(.022+.098*b.anticipation)
     d.guardUntil=b.until+9
+  }
+  // Only the displayed joint angles change here. A second punch can
+  // interrupt the guard without popping the previous rib turn to zero.
+  recoil(p,frame){
+    if(!this.reactions.length)return p
+    let fold=0,turn=0,roll=0
+    for(const {hit,lateral} of this.reactions){
+      const age=frame-hit.frame,low=hit.region==='liver'
+      const k=hit.weight,side=clamp(lateral/.085,-1,1)
+      const twist=k*ease(age/3.6)*(1-ease((age-4)/10))
+      const tuck=k*ease((age-1.4)/(low?6:4))*(1-ease((age-8)/(low?16:9)))
+      turn+=(.122*side+.052*hit.reaction[0])*twist
+      fold+=(low?.126:hit.region==='ribs'?.036:.069)*tuck
+      roll-=side*(low?.13:.054)*tuck
+    }
+    const face=p.face.slice()
+    face[0]+=.64*clamp(fold,0,.17)
+    face[2]+=clamp(roll,-.16,.16)
+    return {...p,face,fold:p.fold+clamp(fold,0,.17),yaw:p.yaw+clamp(turn,-.17,.17)}
   }
   // The near elbow clamps to the struck side, the other glove stays
   // closer to the cheek. Begin recovering before the window closes.

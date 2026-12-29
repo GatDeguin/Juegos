@@ -1,9 +1,19 @@
 /* ---------- Rival: cuerpo físico activo, decisiones y emociones ---------- */
 const GENIO = [ // agresividad, guardia, fintas, combos, nervio
   { ag: 1.0, gu: .2, fi: 0, co: .05, ne: .8 }, { ag: 1.2, gu: .4, fi: 0, co: .35, ne: .5 }, { ag: .8, gu: .9, fi: .2, co: .15, ne: .7 }, { ag: .9, gu: .6, fi: .1, co: .3, ne: .2 }, { ag: 1.15, gu: .8, fi: .35, co: .4, ne: .5 }, { ag: 1.05, gu: .7, fi: .3, co: .45, ne: .15 }, { ag: 1.1, gu: 1, fi: .5, co: .55, ne: 0 } ];
+// El puño sube por delante de la cara. Con dos manos, girar el torso
+// en vez de buscar el extremo del recorrido con un solo brazo.
+const ALZAR_FRENTE=[[.245,1.836,.36],[.19,.8,-.48]]
+const ARME_DOBLE={
+  alto:[[.026,1.81,.529],[.17,.86,-.34]],
+  derecha:[[.255,1.458,.389],[.84,.48,-.3]],
+  reves:[[-.212,1.42,.35],[-.79,.45,-.24]],
+  pierna:[[.289,1.275,.32],[.8,.36,-.23]],
+  estoque:[[.148,1.21,.317],[-.068,.16,1]]
+}
 class Enemy {
   constructor(spec, muda) {
-    this.spec = spec; this.H = spec.scale; this.body = new Body(spec.gear); this.skill = spec.skill; this.ge = GENIO[RIVALS.indexOf(spec)] || GENIO[2]; this.air = 100; this.mem = { alto: .5, izq: .5, der: .5, bajo: .5 };
+    this.spec = spec; this.H = spec.scale; this.body = new Body(spec.gear); this.skill = spec.skill; this.ge = spec.temper || GENIO[RIVALS.findIndex(r=>r.name===spec.name)] || GENIO[2]; this.air = 100; this.mem = { alto: .5, izq: .5, der: .5, bajo: .5 };
     this.cu = new Cuerpo(spec.cuerpo, spec.scale, { sucio: spec.sucio || .3 }); const J = this.cu.J; this.J = J; this.H = this.cu.d.alto * spec.scale / 1.75;
     this.p = []; this.v = []; this.tg = []; this.tp = []; this.weak = new Float32Array(17); this.tone = 1; this.toneT = 1; for (let i = 0; i < 17; i++) { this.p.push(V()); this.v.push(V()); this.tg.push(V()); this.tp.push(V()); }
     this.x = 0; this.zz = -3.0; this.vx = 0; this.vz = 0; this.yaw = 0; this.tw = 0; this.crouch = 0; this.leanF = 0; this.side = 1; this.t = rand(9); this.hand = WEAPONS[spec.weapon].two ? V(.035,1.19,.445) : V(.2, 1.1, .36); this.bdir = V(WEAPONS[spec.weapon].two ? .19 : -.1, .75, .6).normalize(); this.hand0 = V(); this.dir0 = V(); this.off = V(-.2, 1.15, .28); this.feet = { L: { p: V(), a: V(), b: V(), t: 1, y: 0 }, R: { p: V(), a: V(), b: V(), t: 1, y: 0 } };
@@ -30,6 +40,10 @@ class Enemy {
     let da = want - this.yaw; da = Math.atan2(Math.sin(da), Math.cos(da)); if (this.st !== 'suelo') this.yaw += clamp(da, -3.2 * dt, 3.2 * dt)*(1-.46*m.aturdido-.24*m.tronco);
     const ex = this.p[0].x - this.x, ez = this.p[0].z - this.zz; if (this.st !== 'suelo') { this.x += ex * Math.min(1, 3 * dt); this.zz += ez * Math.min(1, 3 * dt); }
     const speed = (1.15 + sk * .7) * (.35 + .65 * legs) * (1 - tired * .25)*(1-.22*m.tronco); const goal = L + .72 + miedo * .35 - (G.ag - 1) * .15; let go = 0, st = 0;
+    // El rival recoge la barbilla y cierra la guardia cuando el arma
+    // entra a distancia, sin adelantar la decisión de parar ni de atacar.
+    const riesgo=smooth((goal+.94-dist)/1.11)
+    this.cerca=damp(this.cerca||0,riesgo,6,dt)
     const thr = this.threat(pl); if (this.st !== 'guardia' && pl.alive) this.next -= dt * sk;
     const libre = this.st === 'guardia' || (this.st === 'recobra' && this.stT >= (this.apertura||0)) || (this.st === 'arma' && this.stT < this.wT * .5);
     // con el patrón aprendido se anticipa: reacciona al arranque del tajo y no a su llegada
@@ -40,11 +54,12 @@ class Enemy {
         if (this.react !== undefined && (this.react -= dt) <= 0) { this.react = undefined; this.set('para'); }
     } else this.react = undefined;
     switch (this.st) {
-      case 'saluda': { const k = this.stT, e = 1 - Math.exp(-7 * dt), up = k > .35 && k < 1.35; this.hand.lerp(_a.set(up ? .07 : .22, up ? 1.40 : 1.05, up ? .24 : .34), e); this.bdir.lerp(_a.set(up ? 0 : .25, up ? 1 : -.35, up ? .03 : .7).normalize(), e).normalize(); if (k > 1.9) this.set('guardia'); break; }
+      case 'saluda': { const k = this.stT, e = 1 - Math.exp(-7 * dt), up = k > .35 && k < 1.35; this.hand.lerp(_a.set(up ? .07 : .22, up ? 1.40 : 1.05, up ? .387 : .39), e); this.bdir.lerp(_a.set(up ? 0 : .25, up ? 1 : -.35, up ? .03 : .7).normalize(), e).normalize(); if (k > 1.9) this.set('guardia'); break; }
       case 'guardia': {
         go = clamp((dist - goal) * 2.2, -1, 1); st = this.side * (.25 + sk * .3); if (Math.random() < dt * .35) this.side *= -1; this.guard(dt); this.next -= dt * (pl.alive ? G.ag : 0)*(1-.38*m.aturdido-.24*esfuerzo);
         if (this.next <= 0 && dist < goal + .5 && B.shock < 42 + sk * 30) this.attack(pl); break; }
-      case 'arma': { const k = this.wT; go = clamp((dist - (L + .42)) * 3, -1, 1.25) * (this.stT > k * .35 ? 1 : .2); const e = smooth(this.stT / (k * .75)); this.mix(this.hand0, this.A.wind[0], this.dir0, this.A.wind[1], e); this.twT = this.A.tw[0];
+      case 'arma': { const k = this.wT; go = clamp((dist - (L + .42)) * 3, -1, 1.25) * (this.stT > k * .35 ? 1 : .2); const e = smooth(this.stT / (k * .75)); const preparar=this.dosManos()?ARME_DOBLE[this.aName]:this.aName==='alto'?ALZAR_FRENTE:this.A.wind
+        this.mix(this.hand0, preparar[0], this.dir0, preparar[1], e); this.twT = this.A.tw[0];
         if (this.finta && this.stT > k * .72) { this.finta = false; const o = this.aName; let n; do n = pick(['alto', 'derecha', 'reves']); while (n === o); this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aName = n; this.A = ATK[n]; this.wT = k * .62; this.stT = 0; break; }
         if (this.stT > k) { this.set('golpe'); this.startStrike(pl); this.boca = 1; this.air -= 13+7*m.tronco+5*esfuerzo; Snd.grunt(this.spec.voz || 1, this.p[3]); } break; }
       case 'golpe': { go = clamp((dist - (L + .3)) * 4, 0, 1.2); this.strike(pl); if (this.stT > this.sT * 1.25) { this.set('recobra'); this.next = lerp(2.3, .75, sk) * rand(.6, 1.4); this.combo = Math.random() < G.co * (1 - tired)*(1-.84*esfuerzo) && B.shock < 30; } break; }
@@ -52,10 +67,15 @@ class Enemy {
       case 'para': { if (thr) this.parryAs = thr; this.parry(pl, dt); if (this.stT > .42 && !thr) { this.set('guardia'); this.next = Math.min(this.next, lerp(1.2, .08, sk)); } break; }
       case 'tocado': { go = -.8; this.guard(dt, 3); if (this.stT > .45+.29*m.aturdido+.16*m.tronco) this.set('guardia'); break; }
       case 'rendido': { this.crouch = damp(this.crouch, .44, 4, dt); this.leanF = damp(this.leanF, .22, 4, dt); this.hand.lerp(_a.set(.27, 1.42, .2), dt * 5); break; }
-      case 'festeja': { this.hand.lerp(_a.set(.28, 1.86 + Math.sin(this.t * 6) * .05, .05), dt * 6); this.bdir.lerp(_a.set(.05, 1, -.1), dt * 6).normalize(); break; }
+      case 'festeja': { const doble=this.dosManos()
+        this.hand.lerp(_a.set(doble?.018:.277,1.762+Math.sin(this.t*6)*.026,doble?.577:.36),dt*6); this.bdir.lerp(_a.set(.05, 1, -.1), dt * 6).normalize(); break; }
     }
     if (!['suelo', 'alza', 'rendido'].includes(this.st)) { this.crouch = damp(this.crouch, .070 + (1 - legs) * .13 + (this.st === 'arma' ? .05 : 0) + (B.frac('piernaD') + B.frac('piernaI') <= .15 ? .3 : 0), 6, dt); this.leanF = damp(this.leanF, .18*m.vientre+.09*m.pecho+(this.st === 'golpe' ? .27 : this.st === 'arma' ? -.03 : .115 + B.shock * .002 + tired * .10 - miedo * .06), 9, dt); }
-    if (!['arma', 'golpe'].includes(this.st)) this.twT = -.25; this.tw = damp(this.tw, (this.twT || 0)*(1-.55*m.tronco), this.st === 'golpe' ? 22 : 9, dt);
+    if (!['arma', 'golpe'].includes(this.st)) {
+      const frente=this.st==='guardia'||this.st==='recobra'
+      this.twT=frente ? -.35-.15*this.cerca+.094*(this.transferencia||0)*(1-.55*esfuerzo) : -.25
+    }
+    this.tw = damp(this.tw, (this.twT || 0)*(1-.55*m.tronco), this.st === 'golpe' ? 22 : 9, dt);
     if (['suelo', 'rendido', 'saluda', 'festeja'].includes(this.st)) go = st = 0; if (dist < .8) go = Math.min(go, -.7);
     st*=1-.48*(st>0?m.piernaI:m.piernaD)
     go*=1-.26*(go>0?m.piernaD:m.piernaI)
@@ -65,10 +85,20 @@ class Enemy {
   }
   set(s) { if (this.st !== s) { this.st = s; this.stT = 0; this.apertura=0; } }
   mix(h0, h1, d0, d1, e) { this.hand.set(lerp(h0.x, h1[0], e), lerp(h0.y, h1[1], e), lerp(h0.z, h1[2], e)); _a.set(...d1).normalize(); this.bdir.copy(d0).lerp(_a, e).normalize(); }
-  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const e = 1 - Math.exp(-k * dt*(1-.64*this.body.esfuerzo(two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  guard(dt, k = 6) { const f = (this.tired || 0), q = Math.sin(this.t * (1.3 + f * 2)) * (.02 + f * .02), two = this.blade.w.two; const h = two ? [.026, 1.175 + q - f * .10, .445] : [.275, 1.17 + q - f * .13, .34], d = this.skill > .5 ? [two ? .17 : -.025, .65 - f * .3, .77] : [.12, .83 - f * .35, .52]; const relevo=this.transferencia||0, cerca=this.cerca||0
+    if(this.spec.stance&&!two){
+      const [lateral,alto,giro]=this.spec.stance
+      h[0]+=lateral;h[1]+=alto;d[0]+=giro;d[1]+=alto;d[2]-=.8*alto
+    }
+    h[0]+=relevo*.021-(two?.012:.052)*cerca
+    h[1]+=relevo*.027+cerca*(two?.055:.094)
+    h[2]+=(two?.013:.036)*cerca-relevo*.018
+    d[0]-=relevo*.067+cerca*.128
+    d[2]+=.084*cerca
+    const e = 1 - Math.exp(-k * dt*(1-.64*this.body.esfuerzo(two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
   threat(pl) { const b = pl.blade, sp = b.vt.length(); if (sp < 3.4) { this.rolled = false; return null; } if (sp < 4.6) return null; const d = _a.copy(this.p[1]).sub(b.t), l = d.length(); if (l > 1.35 || d.dot(b.vt) < 0) return null; const s = Math.sin(this.yaw), c = Math.cos(this.yaw), rx = b.t.x - this.x, rz = b.t.z - this.zz, x = -c * rx + s * rz, y = b.t.y; return { x, y, k: (y > 1.62 * this.H && Math.abs(x) < .4) || (y > 1.38 * this.H && Math.abs(x) < .85 && b.vt.y < -.32 * sp) ? 'alto' : y < 1 ? 'bajo' : x > 0 ? 'der' : 'izq' }; }
-  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = [.3, 1.66, .34]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt*(1-.63*this.body.esfuerzo(this.blade.w.two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
-  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); const carga=this.body.esfuerzo(this.blade.w.two); this.wT*=1+.48*carga+.22*this.body.movilidad.aturdido; this.sT*=1+.43*carga; this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
+  parry(pl, dt) { const t = this.parryAs || { x: 0, y: 1.6, k: 'alto' }; let h, d; if (t.k === 'alto') { h = this.dosManos()?[.055,1.63,.54]:[.3, 1.66, .38]; d = [-1, .28, .22]; } else if (t.k === 'bajo') { h = [.12, 1.12, .36]; d = [t.x > 0 ? .35 : -.45, -.75, .5]; } else { const a = clamp((t.y / this.H - 1.2) / .4, 0, 1) * .24; if (t.k === 'der') { h = [.36, 1.16 + a, .34]; d = [.12, 1, .22]; } else { h = [-.12, 1.14 + a, .36]; d = [-.25, 1, .25]; } } const e = 1 - Math.exp(-lerp(12, 24, this.skill) * dt*(1-.63*this.body.esfuerzo(this.blade.w.two))); this.hand.lerp(_a.set(...h), e); this.bdir.lerp(_a.set(...d).normalize(), e).normalize(); }
+  attack(pl, n) { const o = ['alto', 'derecha', 'reves'], B = pl.body; if (this.skill > .1) o.push('pierna'); if (this.blade.w.pierce > .6) o.push('estoque', 'estoque'); if (this.skill > .4 && B) { if (B.gear.head === 'yelmo') o.push('pierna', 'estoque'); if (pl.blade.h.y < 1.15) o.push('alto', 'alto'); if (pl.blade.h.y > 1.45) o.push('pierna', 'reves'); } if(this.spec.fav)o.push(...this.spec.fav); this.aName = n || this.force || pick(o); this.A = ATK[this.aName]; this.finta = !n && !this.force && Math.random() < this.ge.fi * (1 - (this.tired || 0)); this.wT = lerp(.95, .46, this.skill) * rand(.9, 1.15) * (1 + (this.tired || 0) * .35); this.sT = lerp(.30, .20, this.skill) * (1 + (this.tired || 0) * .2); const carga=this.body.esfuerzo(this.blade.w.two); this.wT*=1+.48*carga+.22*this.body.movilidad.aturdido; this.sT*=1+.43*carga; this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.react = undefined; this.st = ''; this.set('arma'); }
   startStrike(pl) { this.hand0.copy(this.hand); this.dir0.copy(this.bdir); this.aim = pl.aim(this.A.aim, V()); this.aim.x += rand(-1, 1) * lerp(.14, .03, this.skill); this.aim.y += rand(-1, 1) * lerp(.1, .03, this.skill); this.struck = false; }
   strike(pl) {
     const A = this.A, e = this.stT / this.sT, h = this.loc(_f, A.hit[0], A.hit[1] * this.H, A.hit[2]), w = _g.copy(this.aim).sub(h), s = Math.sin(this.yaw), c = Math.cos(this.yaw), hd = [-c * w.x + s * w.z, w.y, s * w.x + c * w.z];
@@ -81,25 +111,45 @@ class Enemy {
   footGoal(k, out) { const s = k === 'L' ? -1 : 1; return this.loc(out, s * .175, this.J.fL.y, s < 0 ? .20 : -.19); }
   pose(dt) {
     const m=this.body.movilidad,carga=this.body.esfuerzo(this.blade.w.two)
-    const T = this.tg, r = this.cu.rest, cr = this.crouch, H = this.H, f = this.tired || 0, br = Math.sin(this.t * (1.9 + f * 3.4)) * (.004 + f * .008), sp = Math.hypot(this.vx, this.vz), bob = Math.sin(this.t * 7) * Math.min(.012, sp * .012), py = r[0].y - .022;
+    const T = this.tg, r = this.cu.rest, cr = this.crouch, H = this.H, f = this.tired || 0, br = Math.sin(this.t * (1.9 + f * 3.4)) * (.004 + f * .008), sp = Math.hypot(this.vx, this.vz), py = r[0].y - .022;
+    // Cambiar de apoyo manda sobre la cadera. La cabeza conserva la mirada.
+    const cargaPie=this.tone>.5&&this.st!=='rendido'&&this.st!=='alza'
+    const iz=Math.sin(this.feet.L.t*Math.PI),de=Math.sin(this.feet.R.t*Math.PI)
+    const transferencia=this.transferencia=damp(this.transferencia||0,cargaPie?iz-de:0,21,dt)
+    const bob=cargaPie?(.019*Math.max(iz,de)-.014)*clamp(sp,0,1.2):0
     const up = (i, tw = this.tw, dy = 0) => { const q = r[i]; let x = -q.x, y = q.y - .022 + dy, z = q.z; z += this.leanF * (y - py) * 1.05; const s = Math.sin(tw), c = Math.cos(tw); this.loc(T[i], x * c + z * s * .55 + m.carga*(i===0||i>=10?.052:.092), y - cr + bob, -x * s + z * lerp(1, c, .5)); };
     up(0, this.tw * .4); up(1, this.tw, br); up(2, this.tw, br); up(3, this.tw * .3, br * .6 - (this.miedo || 0) * .012-.057*m.aturdido); up(4, this.tw, br * 1.5-.075*m.brazoI); up(7, this.tw, br * 1.5-.075*m.brazoD); up(10, this.tw * .4,-m.piernaI*.052); up(13, this.tw * .4,-m.piernaD*.052);
+    // Un paso carga un costado de la pelvis y adelanta el hombro
+    // contrario. La mano armada y el extremo siguen siendo cuerpos físicos.
+    const cerrar=this.cerrar=damp(this.cerrar||0,cargaPie&&['guardia','para','arma','recobra'].includes(this.st)?1:0,11,dt)
+    const tension=cerrar*(.42+.58*(this.cerca||0))
+    const roll=.022*transferencia+.018*tension
+    T[4].y-=roll;T[7].y+=roll
+    const frente=this.ldir(_g,0,0,1)
+    T[3].addScaledVector(frente,.057*tension)
+    T[2].addScaledVector(frente,.031*tension)
+    T[3].y-=.023*tension
+    T[1].addScaledVector(frente,.02*tension)
     for (const k of ['L','R']){
       const f=this.feet[k],o=this.feet[k==='L'?'R':'L'],g=this.footGoal(k,_h)
       const dolor=k==='L'?m.piernaI:m.piernaD,apoyo=k==='L'?m.piernaD:m.piernaI
       if(!f.init){f.p.copy(g);f.init=true;f.y=this.yaw}
       if(f.t>=1){
         const d=Math.hypot(g.x-f.p.x,g.z-f.p.z),ya=this.yaw-f.y
-        if((d>.17-.049*dolor||Math.abs(Math.atan2(Math.sin(ya),Math.cos(ya)))>.7)&&o.t>=.75){
+        // Anticipar la zancada para que el pie retrasado no llegue al
+        // límite de extensión antes de que el otro pueda recibir el peso.
+        if((d>clamp(.166-sp*.069-.032*dolor,.066,.166)||Math.abs(Math.atan2(Math.sin(ya),Math.cos(ya)))>.64)&&o.t>=.91){
           f.a.copy(f.p);f.t=0;f.y0=f.y
         }
       }
       if(f.t<1){
-        const duracion=clamp(.27-sp*.04,.17,.27)*(1+.36*dolor-.21*apoyo)
+        const duracion=clamp(.26-sp*.063,.136,.26)*(1+.36*dolor-.21*apoyo)
         f.t=Math.min(1,f.t+dt/duracion)
-        f.b.copy(g).add(_a.set(this.vx,0,this.vz).multiplyScalar(.13-.096*dolor))
+        const adelanto=clamp(.136-sp*.04,.054,.12)*(1-.68*dolor)
+        f.b.copy(g).add(_a.set(this.vx,0,this.vz).multiplyScalar(adelanto+duracion*(1-f.t)))
         f.p.copy(f.a).lerp(f.b,smooth(f.t))
-        f.p.y=this.J.fL.y+Math.sin(f.t*Math.PI)*(.05+sp*.045)*(1-.8*dolor)
+        const alza=Math.sin(f.t*Math.PI)
+        f.p.y=this.J.fL.y+alza*alza*(.046+sp*.036)*(1-.8*dolor)
         const ya=this.yaw-f.y0
         f.y=f.y0+Math.atan2(Math.sin(ya),Math.cos(ya))*smooth(f.t)
         if(f.t>=1&&this.tone>.4){
@@ -110,18 +160,96 @@ class Enemy {
       }
     }
     T[12].copy(this.feet.L.p); T[15].copy(this.feet.R.p); const F = this.ldir(this._F || (this._F = V()), 0, 0, 1), rt = this.ldir(this._R || (this._R = V()), 1, 0, 0), pole = this._P || (this._P = V());
+    if(cargaPie){
+      // Flexión mínima compatible con ambos apoyos. Bajar el centro de
+      // masa antes de tirar de la bota y no alargar la tibia para llegar.
+      let bajar=0
+      const alcance=this.l.g1+this.l.g2-.019
+      for(let j=10;j<=13;j+=3){
+        const c=T[j],pie=T[j+2]
+        c.addScaledVector(rt,.028*transferencia)
+        c.y+=.012*transferencia*(j===10?-1:1)
+        const h2=(c.x-pie.x)**2+(c.z-pie.z)**2
+        bajar=Math.max(bajar,c.y-pie.y-Math.sqrt(Math.max(0,alcance*alcance-h2)))
+      }
+      this.flexion=damp(this.flexion||0,Math.min(.125,bajar),bajar>(this.flexion||0)?66:14,dt)
+      for(let j=0;j<14;j++)if(j<=4||j===7||j===10||j===13){
+        T[j].y-=this.flexion
+        if(j<10)T[j].addScaledVector(rt,transferencia*(j===0?.029:j===3?.008:.018))
+      }
+    }else this.flexion=0
     if (this.st === 'rendido') { this.loc(T[12], -.16, this.J.fL.y + .02, -.26); this.loc(T[15], .16, this.J.fL.y + .02, -.28); }
     elbow(T[10], T[12], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, -.25), T[11]); elbow(T[13], T[15], this.l.g1, this.l.g2, pole.copy(F).addScaledVector(rt, .3), T[14]);
     const fatiga=this.st==='rendido'||!this.armed?0:carga
-    this.loc(T[9], this.hand.x*(1-.23*fatiga), (this.hand.y-fatiga*(.18+Math.max(0,this.hand.y-1.1)*.45))*H - cr * .8, this.hand.z*(1-.28*fatiga) + this.leanF * .3); elbow(T[7], T[9], this.l.a1, this.l.a2, pole.set(0, -.8, 0).addScaledVector(rt, .6), T[8]);
-    const bd = this.ldir(_f, this.bdir.x, this.bdir.y-.42*fatiga, this.bdir.z+.13*fatiga).normalize(); T[16].copy(T[9]).addScaledVector(bd, this.blade.L);
-    if (this.dosManos()) T[6].copy(T[9]).addScaledVector(bd, this.blade.apoyoIzquierdo()); else { const o = this.off, tgt = this.st === 'rendido' ? [-.27, 1.42, .2] : this.body.z.brazoI <= 0 ? [-.24, .84, .05] : this.st === 'golpe' ? [-.32, 1.05, -.05] : this.dolor > .5 ? [-.05, 1.12, .2] : [-.27, 1.24 + br * 2, .31]; const libre=_a.set(...tgt); if(this.st!=='rendido')libre.lerp(_b.set(-.245,.81,.075),m.brazoI); o.lerp(libre, Math.min(1, dt * 7)); this.loc(T[6], o.x, o.y * H - cr * .8, o.z); }
+    this.loc(T[9], this.hand.x*(1-.23*fatiga), (this.hand.y-fatiga*(.18+Math.max(0,this.hand.y-1.1)*.45))*H - cr * .8, this.hand.z*(1-.28*fatiga) + this.leanF * .3)
+    const bd = this.ldir(_f, this.bdir.x, this.bdir.y-.42*fatiga, this.bdir.z+.13*fatiga).normalize()
+    const doble=this.dosManos()
+    if(doble){
+      const elevar=smooth((T[9].y-T[3].y+.33)/.46)
+      // Deslizar ambas escápulas al levantar el mandoble. Deja pasar
+      // los brazales por delante de la visera aun con el torso en torsión.
+      T[4].addScaledVector(F,.082*elevar);T[4].y+=.052*elevar
+      T[7].addScaledVector(F,.054*elevar);T[7].y+=.060*elevar
+      this.encajarEmpuñadura(T,bd)
+    }
+    const alto=smooth((T[9].y-T[3].y+.23)/.26)
+    pole.set(0,-.8+.53*alto,0).addScaledVector(rt,.6+.38*alto).addScaledVector(F,.67*alto)
+    elbow(T[7],T[9],this.l.a1,this.l.a2,pole,T[8])
+    T[16].copy(T[9]).addScaledVector(bd,this.blade.L)
+    if(!doble){
+      const o=this.off, libre=_a
+      if(this.st==='rendido')libre.set(-.27,1.42,.20)
+      else if(this.body.z.brazoI<=0)libre.set(-.24,.84,.05)
+      else if(this.st==='golpe')libre.set(-.31,1.12,-.052)
+      else if(this.dolor>.5)libre.set(-.05,1.12,.24)
+      else {
+        // El brazo libre protege el pecho y se recoge antes del cruce.
+        const armar=this.st==='arma'?smooth(this.stT/this.wT):0
+        const lado=clamp(this.tw,-.8,.8)
+        libre.set(-.20+.091*tension+.038*transferencia-.052*armar,
+          1.225+br*2+.155*tension-.04*transferencia-.042*armar,
+          .26+.082*tension+.048*lado-.074*armar)
+      }
+      if(this.st!=='rendido')libre.lerp(_b.set(-.245,.81,.075),m.brazoI)
+      o.lerp(libre,1-Math.exp(-dt*(this.st==='golpe'?13:8)))
+      this.loc(T[6],o.x,o.y*H-cr*.8,o.z)
+    }
     // Separar el codo del peto y dejar al antebrazo alcanzar el pomo por delante.
-    pole.set(0,-.8,0).addScaledVector(rt,-.6)
-    if(this.dosManos())pole.set(0,-.30,0).addScaledVector(rt,-1).addScaledVector(F,.63)
+    pole.set(0,-.91,0).addScaledVector(rt,-.40-.25*carga).addScaledVector(F,-.14*tension)
+    if(doble)pole.set(0,-.30-.51*alto,0).addScaledVector(rt,-1).addScaledVector(F,.63+.96*alto)
     elbow(T[4], T[6], this.l.a1, this.l.a2, pole, T[5]);
   }
   dosManos() { return this.blade.w.two && this.armed && this.body.z.brazoI > 0 && this.st !== 'rendido'; }
+  // Proyectar la empuñadura rígida sobre los dos volúmenes de alcance.
+  // Corregir una muñeca sola rompería el contacto de la otra con el mango.
+  encajarEmpuñadura(p,d) {
+    const L=this.blade.apoyoIzquierdo(),r=this.l.a1+this.l.a2-.019
+    const h=p[9],origen=_g.copy(p[4]).addScaledVector(d,-L)
+    // La guarda no se puede replegar contra la clavícula, incluso
+    // cuando el oponente desvía la punta hacia adentro. Sostener el
+    // mínimo de flexión por el frente mantiene el codo bajo el puño.
+    const frente=this._F
+    for(let j=0;j<2;j++){
+      const q=_a.subVectors(h,j?origen:p[7]),z=q.dot(frente)
+      const corto=.228*this.H,libre=corto*corto-q.lengthSq()+z*z
+      if(libre>0&&z<Math.sqrt(libre))h.addScaledVector(frente,Math.sqrt(libre)-z)
+    }
+    for(let i=0;i<4;i++){
+      const a=h.distanceTo(p[7])
+      if(a>r)h.lerp(p[7],1-r/a)
+      const b=h.distanceTo(origen)
+      if(b>r)h.lerp(origen,1-r/b)
+      if(a<=r&&b<=r)break
+    }
+    p[6].copy(h).addScaledVector(d,L)
+  }
+  // El contacto de las hojas puede desplazar el puño al final del subpaso.
+  seguirPuño(){
+    if(this.tone<=.5||!this.dosManos())return
+    const p=this.p,h=_g.copy(p[9]).addScaledVector(this.blade.dir(_f),this.blade.apoyoIzquierdo())
+    if(h.distanceToSquared(p[6])<1e-10)return
+    elbow(p[4],p[6].copy(h),this.l.a1,this.l.a2,_h.subVectors(p[5],p[4]),p[5])
+  }
   /* ---- física ---- */
   step(dt, a) {
     const p = this.p, v = this.v, n = this.armed ? 17 : 16, base = this.tone, strike = this.st === 'golpe' || this.st === 'para';
@@ -136,6 +264,31 @@ class Enemy {
     for (let it = 0; it < 4; it++) {
       for (let j = 0; j < LINKS.length; j++) this.link(LINKS[j][0], LINKS[j][1], this.rest[j], 0); if (this.armed) this.link(9, 16, this.blade.L, 0); if (base < .8) for (const m of MINS) this.link(m[0], m[1], m[2], 1);
       for (let i = 0; i < n; i++) { const r = i === 3 ? .1 : i <= 1 ? .13 : i === 16 ? .01 : .058; if (p[i].y < r) { p[i].y = r; const f = it ? 0 : .35; p[i].x -= (p[i].x - prevP[i].x) * f; p[i].z -= (p[i].z - prevP[i].z) * f; if (i < 2 && v[i].y < -2.0 && !it) this.cae(i, -v[i].y); } }
+      if(base>.5 && this.st!=='rendido' && this.st!=='alza'){
+        for(let j=12;j<=15;j+=3){
+          const f=j===12?this.feet.L:this.feet.R
+          const apoyo=1-smooth((Math.sin(f.t*Math.PI)-.12)/.73)
+          if(apoyo<=0)continue
+          const fuerza=apoyo*smooth((base-.5)/.4)*(1-this.weak[j])
+          _h.lerpVectors(this.tp[j],this.tg[j],a)
+          p[j].lerp(_h,fuerza*.71)
+        }
+      }
+    }
+    if(base>.5&&this.dosManos()){
+      const d=_f.subVectors(p[16],p[9]).normalize()
+      this.encajarEmpuñadura(p,d)
+      // Conservar la flexión e inercia del codo al resolver las longitudes.
+      for(let j=4;j<=7;j+=3){
+        const pole=_h.subVectors(p[j+1],p[j])
+        const corto=1-smooth((p[j].distanceTo(p[j+2])-.22)/.22)
+        if(corto>.001){
+          pole.y-=.046*corto
+          pole.addScaledVector(this._R,(j===4?-.038:.038)*corto)
+        }
+        elbow(p[j],p[j+2],this.l.a1,this.l.a2,pole,p[j+1])
+      }
+      p[16].copy(p[9]).addScaledVector(d,this.blade.L)
     }
     const inv = 1 / dt; for (let i = 0; i < n; i++) { v[i].subVectors(p[i], prevP[i]).multiplyScalar(inv); const l = v[i].length(); if (l > 34) v[i].multiplyScalar(34 / l); }
     if (this.loose) { const b = this.loose; b.vh.y -= 9.8 * dt; b.vt.y -= 9.8 * dt; b.integrate(dt); for (const [q, u] of [[b.h, b.vh], [b.t, b.vt]]) if (q.y < .02) { if (u.y < -1.5) Snd.clang(-u.y * .8, false, q); q.y = .02; u.y *= -.2; u.x *= .9; u.z *= .9; } }
@@ -147,24 +300,92 @@ class Enemy {
   /* ---- vestuario ---- */
   build() {
     const S = this.spec, g = S.gear, C = this.cu, w = C.d.partes.map(q => q.n), G = C.un, tono = S.tint; C.piel({ sinManos: w.includes('guantes') }); C.ojos(C.d.ojo); vestirBoca(C); if (w.includes('barba') && g.head !== 'yelmo') C.pelo('barba', C.d.pelo); if (!w.includes('cofia') && !w.includes('almofar')) C.pelo('pelo', C.d.pelo);
-    const col = new THREE.Color(tono), dk = col.clone().multiplyScalar(.8), falda = { vert: v => v.replace('varying vec3 vR;', 'varying vec3 vR;attribute vec3 rp;').replace('vR=position;vRn=normal;', 'vR=rp;vRn=normal;') };
+    const col = new THREE.Color(tono), dk = col.clone().multiplyScalar(.8), falda = {
+      vert:v=>v.replace('varying vec3 vR;', 'varying vec3 vR;attribute vec3 rp;attribute vec2 plisado;varying vec2 vPliegue;')
+        .replace('vR=position;vRn=normal;', 'vR=rp;vRn=normal;vPliegue=plisado;'),
+      frag:f=>f.replace('varying vec3 vR;', 'varying vec3 vR;varying vec2 vPliegue;')
+        .replace('#include <color_fragment>',`#include <color_fragment>
+        {
+          float borde=vPliegue.y, ancho=clamp(fwidth(borde),.0006,.025);
+          float costura=1.-smoothstep(.001,.0025+ancho,abs(borde-.015));
+          float doblado=1.-smoothstep(.012,.016+ancho,borde);
+          float pespunte=smoothstep(.42,.68,sin(535.*vU.x))*(1.-smoothstep(.002,.006,ancho));
+          float pliegue=smoothstep(-.135,.62,vPliegue.x);
+          // La humedad sube de forma irregular desde el bajo. La fibra
+          // oscurece primero los surcos donde se acumula el agua.
+          float alturaMojada=.042+.11*uMoja+.036*fb(vR*22.)+.028*(1.-pliegue);
+          float mecha=(1.-smoothstep(alturaMojada-.05,alturaMojada+.025,borde))*uMoja;
+          diffuseColor.rgb*=1.-.34*mecha;
+          gRug=mix(gRug,.53,.65*mecha);
+          float sucio=(1.-smoothstep(.012,.100,borde))*(.19+.55*fb(vR*18.));
+          diffuseColor.rgb*=mix(.68,1.16,pliegue)-.14*doblado-.42*costura+.35*pespunte*costura;
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.49,.38,.28),sucio);
+          #if defined(T_TELA) || defined(T_ACOLCHADO)
+            // Cenefa tejida alrededor del ruedo, en metros de tela sin deformar.
+            float alto=(borde-.038)/.013;
+            float aa=min(1.,ancho/.013);
+            float rombo=abs(abs(fract(vU.x*29.)-.5)*2.+abs(alto)-.9);
+            float orla=1.-smoothstep(.06,.16+aa,abs(abs(alto)-1.18));
+            float dibujo=1.-smoothstep(.06,.16+aa,rombo);
+            float centro=1.-smoothstep(.09,.18+aa,length(vec2((fract(vU.x*29.)-.5)*2.,alto)));
+            float hebra=max(centro,max(orla,dibujo))*(.78+.19*pespunte)*(1.-aa);
+            gRug=mix(gRug,.415,hebra);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.222,.078),hebra*(1.-.63*sucio));
+          #endif
+        }`)
+    };
     const mat = { camisa: { doble: true, t: 'lino', esc: 6, tono: 0xd8c8a4, tipo: 'tela', pliegue: 1 }, gambeson: { doble:true, t: 'lino', esc: 7, tono: tono, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, almofar: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 }, cofia: { doble:true, t: 'lino', esc: 5, tono: 0xae9b80, tipo: 'tela', pliegue:1, pliegue: 1 }, sobreveste: { t: 'lana', esc: 9, tono: tono, tipo: 'tela', pliegue: 1 }, calzas: { t: 'lana', esc: 9, tono: S.hose, tipo: 'tela', pliegue: 1 }, botas: { t: 'cuero', esc: 5, tono: 0x9a7a5e, tipo: 'cuero' }, guantes: { t: 'cuero', esc: 6, tono: 0xa98a68, tipo: 'cuero', pliegue: 1 }, coraza: { tipo: 'acero', metal: 1, tono: 0xc6cacd, env: 1.25 } };
     if (g.body === 'coraza') mat.gambeson.tono = tono; else if (g.body === 'malla') mat.gambeson.tono = 0x7d6f58;
+    if(S.temper){
+      mat.camisa.tono=tono
+      mat.cofia.tono=0x8e806b
+      mat.guantes.tono=0x805232
+      mat.botas.tono=0x664b3b
+    }
     if (S.name === 'La Condestable') { mat.coraza.tono = 0x8b9098; mat.almofar.tono = 0x8b9098; }
     const cruz = f => f.replace('#ifdef T_TELA', `{float fr=step(0.,vRn.z);float y=vR.y/${(C.d.alto / 1.75).toFixed(3)};float e=(n3(vR*90.)-.5)*.0012;float c=max(step(abs(vR.x+e),.021)*step(abs(y-1.23+e),.125),step(abs(y-1.265+e),.021)*step(abs(vR.x+e),.088));c=max(c,step(abs(abs(vR.x)-.088+e),.012)*step(abs(y-1.265),.034));diffuseColor.rgb=mix(diffuseColor.rgb,cT.rgb*gan*vec3(.80,.66,.40),c*fr);}\n#ifdef T_TELA`);
-    for (const n of w) if (mat[n] && n !== 'coraza') C.add(n, pbr({ ...mat[n], g: G, key: n === 'sobreveste' ? 'cruz' : '', frag: n === 'sobreveste' ? cruz : undefined }));
+    // La divisa se cose al patrón en reposo, antes de deformar el jubón.
+    // Un shader por tejido comparte programa entre los distintos adversarios.
+    const banda=f=>f.replace('uniform float uT,uMoja;', 'uniform float uT,uMoja;uniform vec3 uDivisa;')
+      .replace('#ifdef T_TELA',`
+        float relieveOrla=0.;
+        {
+          vec3 punto=vR/uDivisa.z;
+          float frente=smoothstep(.04,.095,punto.z)*(1.-smoothstep(.125,.19,abs(punto.x)));
+          float desvio=(n3(vR*75.)-.5)*.003;
+          float corte=punto.y-1.273+desvio+uDivisa.x*mix(punto.x,abs(punto.x),uDivisa.y);
+          float a=abs(corte),aa=clamp(fwidth(corte),.0005,.02);
+          float campo=(1.-smoothstep(.024,.025+aa,a))*frente;
+          float pespunte=(1.-smoothstep(.001,.0021+aa,abs(a-.032)))*frente;
+          float hilo=.72+.22*sin(720.*punto.x+41.*corte)*(1.-smoothstep(.002,.006,aa));
+          vec3 oro=cT.rgb*gan*vec3(.84,.59,.229);
+          diffuseColor.rgb=mix(diffuseColor.rgb,oro,campo*hilo+pespunte*.69);
+          gRug=mix(gRug,.49+.14*hilo,campo);
+          relieveOrla=(campo+pespunte*hilo)*.0016;
+        }
+        #ifdef T_TELA`)
+      .replace('#ifdef PLIEGUE','normal=bmp(normal,relieveOrla);\n#ifdef PLIEGUE')
+    for(const n of w)if(mat[n]&&n!=='coraza'){
+      const frente=g.body==='malla'?'sobreveste':g.body
+      const emblema=S.temper&&n===frente
+      const divisa=emblema?{
+        key:'divisa',frag:banda,un:{uDivisa:{value:new THREE.Vector3(
+          S.stance[2]>0?.68:-.83, S.stance[1]>.06?1:0, C.d.alto/1.75)}}
+      }:n==='sobreveste'?{key:'cruz',frag:cruz}:{}
+      C.add(n,pbr({...mat[n],g:G,...divisa}))
+    }
     if(C.parts.camisa)dobladillo(C)
     if(['camisa','gambeson'].includes(g.body))coserFrente(C,g.body)
     if(g.body==='gambeson')dobladillo(C,'gambeson')
     if(g.arms!=='guanteletes')C.punos(g.body==='camisa')
     // faldas simuladas
     const fl = (m, r, L, vu, y) => { const f = new Falda(pbr({ ...m, g: G, doble: true, key: 'falda', ...falda }), r * S.scale, L * S.scale, vu * S.scale); f.y0 = y * S.scale; C.g.add(f.mesh); return f; }; const e = C.J.iL.x * 1.0 / .114, ra = .178 * Math.max(.95, e); this.fs = [];
-    if (g.body === 'camisa') this.fs.push(fl(mat.camisa, ra, .30, .075, .04)); if (g.body === 'gambeson') this.fs.push(fl(mat.gambeson, ra * 1.06, .40, .10, .03)); if (g.body === 'malla') this.fs.push(fl(mat.malla, ra * 1.08, .40, .08, .03), fl(mat.sobreveste, ra * 1.16, .50, .12, .05)); if (g.body === 'coraza') this.fs.push(fl(mat.gambeson, ra * 1.12, .40, .08, -.066)); this.fa = this.fs[0];
+    if (g.body === 'camisa') this.fs.push(fl(mat.camisa, ra, .30, .075, .04)); if (g.body === 'gambeson') this.fs.push(fl(mat.gambeson, ra * 1.06, .40, .10, .03)); if (g.body === 'malla') this.fs.push(fl(mat.malla, ra * 1.08, .40, .08, .03), fl(mat.sobreveste, ra * 1.16, .50, .12, .05)); if (g.body === 'coraza') this.fs.push(fl(mat.gambeson, ra * 1.12, .505, .086, .039)); this.fa = this.fs[0];
     const R = (b, ...o) => { const q = new THREE.Group(); q.add(...o); q.traverse(m => { m.frustumCulled = false; }); return C.rigido(HI[b], q); }, st = M.steel, k = S.scale * Math.max(.96, e);
     // cinto
     const cn = ['sobreveste', 'malla', 'gambeson', 'camisa'].find(n => C.parts[n] && !(n === 'gambeson' && g.body === 'malla')), cg = C.parts[cn].geometry.attributes.position, cy0 = C.J.pel.y / S.scale + .055; let bx = 0, zf = 0, zb = 0; for (let i = 0; i < cg.count; i++) { const x = cg.getX(i), y = cg.getY(i), z = cg.getZ(i); if (Math.abs(y - cy0) > .022 || Math.abs(x) > .24) continue; bx = Math.max(bx, Math.abs(x)); zf = Math.max(zf, z); zb = Math.min(zb, z); }
     const cx = (bx + .003) * S.scale, cz = ((zf - zb) / 2 + .003) * S.scale, c0 = ((zf + zb) / 2) * S.scale - C.J.pel.z, sc = new THREE.Group(), hb = .034, cinta = [[1, -hb / 2], [1.022, -hb / 2 + .003], [1.022, hb / 2 - .003], [1, hb / 2]]; const belt = lathe(cinta, M.leather, 64); belt.scale.set(cx, S.scale, cz); belt.position.set(0, .055 * S.scale, c0); const bz = c0 + cz * 1.02; sc.add(belt); if (g.body !== 'coraza') { sc.add(box(.040, .044, .007, M.brass, .03, .055 * S.scale, bz + .002), box(.024, .026, .009, M.leather, .03, .055 * S.scale, bz + .003)); const tail = box(.026, .13, .004, M.leather, -.045, -.018, bz + .010); tail.rotation.set(-.10, 0, .07); sc.add(tail); const bag = ball(.046, M.leather, cx * .93, -.028, c0 + cz * .42, .75, 1.1, .7); sc.add(bag); } R('pelvis', sc);
-    if (g.body === 'coraza') { const pm = pbr({ tipo: 'acero', metal: 1, tono: S.name === 'La Condestable' ? 0x858d98 : 0xaeb2b7, env: 1.25, doble: true, oxido: .22, key: 'ac', g: null }); const [a, b] = this.peto(pm, S.scale, C); R('chest', a); R('pelvis', b); }
+    if (g.body === 'coraza') { const pm = pbr({ tipo: 'acero', metal: 1, tono: S.name === 'La Condestable' ? 0x858d98 : S.name==='La Vigía'?0xb59c7d:0xaeb2b7, env: 1.25, doble: true, oxido: .22, key: 'ac', g: null }); const [a, b] = this.peto(pm, S.scale, C); R('chest', a); R('pelvis', b); }
     if(g.head==='cofia'){
       if(C.parts.cofia)dobladillo(C,'cofia')
       const q=new THREE.Group(), m=pbr({t:'lino',esc:8,tono:0x927f66,tipo:'tela'})
@@ -272,10 +493,58 @@ class Enemy {
       const p=Array.from({length:n},(_,i)=>gola(i*Math.PI*2/n,u))
       a.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p,true),n,r,7,true),m))
     }
-    a.scale.setScalar(S); a.position.y = .028 * S; for (let i = 0; i < 4; i++) { const r = lerp(Math.max(.174, prof[7][1] * 1.01), Math.max(.178, C.J.iL.x * 1.56) * 1.22, i / 3), q = lathe([[r - .002, .0], [r + .006, -.028], [r + .009, -.062], [r + .007, -.066]], m, 48); q.scale.z = Math.max(.84, prof[7][2] / prof[7][1]); q.position.set(0, .137 - i * .055, .004); b.add(q); } b.scale.setScalar(S); return [a, b];
+    a.scale.setScalar(S);a.position.y=.028*S
+    // Láminas articuladas. Deslizan y basculan al levantar el muslo.
+    this.lamas=[]
+    for(let i=0;i<4;i++){
+      const r=lerp(Math.max(.174,prof[7][1]*1.01),Math.max(.19,C.J.iL.x*1.56)*1.32,i/3)
+      const q=lathe([[r-.007,0],[r+.007,-.032],[r+.012,-.056],[r+.015,-.058],[r+.014,-.062],[r+.009,-.064]],m,64)
+      q.scale.z=Math.max(.874,prof[7][2]/prof[7][1])
+      const piezas=[q.geometry]
+      for(let j=0;j<10;j++){
+        const a=(j+.5)*Math.PI/5
+        piezas.push(new THREE.SphereGeometry(.0047,8,6).translate(Math.sin(a)*(r+.010),-.045,Math.cos(a)*(r+.010)))
+      }
+      q.geometry=THREE.mergeGeometries(piezas)
+      for(const g of piezas)g.dispose()
+      q.position.set(0,.137-i*.049,.004);b.add(q);this.lamas.push(q)
+    }
+    b.scale.setScalar(S)
+    return [a,b]
   }
   manopla(s, R) {
     const C=this.cu,J=C.J,L=J['e'+s].distanceTo(J['w'+s]),st=M.steel2
+    const prenda=C.parts.gambeson
+    if(prenda){
+      // Un jubón ceñido debajo del acero. Ajustar el patrón original
+      // en las coordenadas del codo, antes de animar el brazo.
+      const {position:p,skinIndex:indices,skinWeight:pesos}=prenda.geometry.attributes
+      const i=HI['fa'+s],u=HI['ua'+s],t=HI['tw'+s],f=C.R[i],b=C.R[u]
+      const fi=f.clone().invert(),bi=b.clone().invert(),q=V()
+      const larga=C.J['s'+s].distanceTo(C.J['e'+s])
+      for(let j=0;j<p.count;j++){
+        let af=0
+        for(let a=0;a<4;a++){
+          const n=indices.getComponent(j,a)
+          if(n===u||n===i||n===t)af+=pesos.getComponent(j,a)
+        }
+        if(af<.23)continue
+        q.fromBufferAttribute(p,j).multiplyScalar(C.S).applyMatrix4(fi)
+        const ante=q.y>0
+        if(!ante)q.fromBufferAttribute(p,j).multiplyScalar(C.S).applyMatrix4(bi)
+        const h=ante?q.y/L:q.y/larga-1
+        const hombro=C.parts.almofar&&this.spec.gear.body==='coraza'
+        const limite=ante?lerp(.054,.038,smooth((h-.14)/.83)):lerp(.082,.055,smooth((h+.48)/.42))
+        const peso=ante?1:Math.max(smooth((h+.51)/.37),hombro?.91*smooth((-h-.52)/.33):0)
+        const radio=Math.hypot(q.x,q.z)
+        if(radio<=limite||peso<=0)continue
+        const a=lerp(1,(limite+.08*(radio-limite))/radio,smooth((af-.23)/.65)*peso)
+        q.x*=a;q.z*=a
+        q.applyMatrix4(ante?f:b).multiplyScalar(1/C.S)
+        p.setXYZ(j,q.x,q.y,q.z)
+      }
+      p.needsUpdate=true
+    }
     const shell=new THREE.Group(), sg=s==='L'?1:-1
     const band=(r,y,h,m)=>lathe([[r-.006,y-h],[r,y-h],[r+.001,y-h*.72],[r+.001,y+h*.72],[r,y+h],[r-.006,y+h]],m,36)
     // El brazal y el puño se solapan sobre el antebrazo incluso al girar la mano.
@@ -360,9 +629,17 @@ class Enemy {
     return g;
   }
   draw(dt) {
-    const p = this.p, C = this.cu, v = C.vivo; _x.subVectors(p[4], p[7]).normalize(); _y.subVectors(p[2], p[0]).normalize(); v.fwd.crossVectors(_x, _y).normalize(); v.head.copy(v.fwd); const T = this.mira || camera.position; if (this.tone > .5) { _z.subVectors(T, p[3]).normalize(); if (_z.dot(v.fwd) > -.1) v.head.lerp(_z, .75).normalize(); if (this.miedo > .3) v.head.y -= .05; } else v.head.y -= .1;
+    const p = this.p, C = this.cu, v = C.vivo; _x.subVectors(p[4], p[7]).normalize(); _y.subVectors(p[2], p[0]).normalize(); v.fwd.crossVectors(_x, _y).normalize(); v.head.copy(v.fwd); const T = this.mira || camera.position; if (this.tone > .5) { _z.subVectors(T, p[3]).normalize(); if (_z.dot(v.fwd) > -.1) v.head.lerp(_z, .75).normalize(); if (this.miedo > .3) v.head.y -= .05; if(!this.isAvatar){v.head.y-=.088*(1-this.dolor*.25);v.head.normalize()} } else v.head.y -= .1;
     this.blade.dir(_d); const el = V(); v.dR.copy(this.armed ? _d : el.subVectors(p[9], p[8]).cross(v.fwd).multiplyScalar(1).normalize().addScaledVector(UP, .8)); if (this.dosManos()) v.dL.copy(_d); else v.dL.subVectors(p[6], p[5]).normalize().cross(_x).multiplyScalar(-1).addScaledVector(UP, .35).normalize(); if (this.dosManos()) { }
-    v.plano = this.tone > .4 && this.st !== 'rendido' ? 1 : 0; const yf = (k, o) => { const f = this.feet[k], y = f.y + (k === 'L' ? .12 : -.5); o.set(Math.sin(y), 0, Math.cos(y)); v['pi' + k] = f.t < 1 ? Math.sin(f.t * Math.PI) * .45 : 0; }; yf('L', v.foL); yf('R', v.foR);
+    v.plano = this.tone > .4 && this.st !== 'rendido' ? 1 : 0
+    const yf = (k, o) => {
+      const f=this.feet[k], y=f.y+(k==='L'?.12:-.5)
+      o.set(Math.sin(y),0,Math.cos(y))
+      const luz=Math.max(0,p[k==='L'?12:15].y-this.J.fL.y)
+      const giro=Math.sin(f.t*Math.PI)*(.32-.50*smooth((f.t-.30)/.56))
+      v['pi'+k]=clamp(giro,-luz/.11,luz/.21)
+    }
+    yf('L', v.foL); yf('R', v.foR)
     const offset = this.isAvatar ? 2 : 0
     for (const [i, k] of [[0,'L'],[1,'R']]) {
       const yaw = this.feet[k].y + (i ? -.5 : .12)
@@ -389,7 +666,19 @@ class Enemy {
       const tension=.104+.092*(this.tired||0)+.090*(this.st==='arma')+.022*Math.sin(this.t*2.7)
       m.ojos=dead?.68:Math.max(bl,tension,this.dolor*.55)
       m.furia = damp(m.furia, dead ? 0 : ['arma', 'golpe'].includes(this.st) ? 1 : this.st === 'para' ? .6 : .32 * (1 - (this.miedo || 0)), 9, dt); m.dolor = damp(m.dolor, dead ? .2 : clamp(this.dolor + (this.miedo || 0) * .5, 0, 1), 10, dt); m.boca = damp(m.boca, clamp(this.boca * .5 + (this.tired || 0) * (.22 + .16 * Math.sin(this.t * 5.4)) + (dead ? .45 : 0), 0, 1), 14, dt); } C.cara(); C.up.uSudor.value = damp(C.up.uSudor.value, .1 + (this.tired || 0) * .9, .6, dt); C.up.uRubor.value = damp(C.up.uRubor.value, .25 + (this.tired || 0) * .8, .8, dt);
-    this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });
+    this.fs.forEach((f, i) => f.update(dt, C.B[0], p, this.spec.scale, i ? this.fs[0] : null)); if(this.lamas){
+      const inv=this._invCinto||(this._invCinto=new THREE.Matrix4())
+      inv.copy(C.B[0]).invert()
+      const iz=smooth((_a.copy(p[11]).applyMatrix4(inv).z-.057)/.32)
+      const de=smooth((_a.copy(p[14]).applyMatrix4(inv).z-.057)/.32)
+      for(let i=1;i<4;i++){
+        const l=this.lamas[i],u=i/3,h=u*Math.max(iz,de)
+        l.rotation.x=-.214*h;l.rotation.z=.099*u*(iz-de)
+        l.position.z=.006+.027*h
+        l.position.y=.137-i*.049+.009*h
+      }
+    }
+    if (this.plumas) this.plumas.forEach(f => { f.rotation.set(Math.sin(Mundo.t * 2.3) * .03, 0, Math.sin(Mundo.t * 3.1) * .05); });
     if (!this.isAvatar && Game.st !== 'repe') this.blade.orient(dt, v.fwd); this.blade.draw(); if (this.loose) this.loose.draw(); if (Mundo.am.vaho && !dead && Math.sin(this.t * (1.9 + (this.tired || 0) * 3.4)) > .93) FX.vaho(p[3], v.head);
   }
   scar(i, pt, dir, kind, pw, normal) {

@@ -48,6 +48,7 @@ export function water(U){
   uniform vec4 wash,launchRing;
   varying float washFoam;
   varying vec2 hydraulics;
+  varying vec2 waveTilt;
   varying vec4 crest;
   varying vec2 st;
   varying vec4 reflected;
@@ -65,6 +66,9 @@ export function water(U){
    float turbulence=info.x+.31*info.y;
    float jacobian;
    vec3 shift=swell(st,t,.16+1.04*info.x,jacobian);
+   float phase=st.y*1.27+sin(st.x*1.3+st.y*.35)*1.18+sin(st.y*2.37+st.x*.83)*.38+t*1.33;
+   vec2 standing=cos(phase)*(vec2(0.,1.27)+vec2(1.3,.35)*1.18*cos(st.x*1.3+st.y*.35)+vec2(.83,2.37)*.38*cos(st.y*2.37+st.x*.83));
+   waveTilt=gradientWave+.186*turbulence*(1.+.64*h)*standing;
    float leeCalm=swash.z*smoothstep(.32,1.55,swash.y)*exp(-swash.x*swash.x*1.76);
    float bowLip=swash.z*exp(-pow(abs(length(swash.xy)-1.12)*3.5,2.))*(1.-smoothstep(-.31,.69,swash.y));
    float height=((h+.32*h*h)*turbulence+shift.y)*(1.-.41*leeCalm)+bowLip*.175;
@@ -91,6 +95,7 @@ export function water(U){
   }`,
   fragmentShader:atmosphere+`
   varying vec2 hydraulics;
+  varying vec2 waveTilt;
   varying vec4 crest,reflected;
   varying vec3 aroundRock;
   varying vec3 P;
@@ -110,6 +115,10 @@ export function water(U){
    vec3 V=normalize(cameraPosition-P);
    vec3 n=normalize(cross(dFdx(P),dFdy(P)));
    if(n.y<0.)n=-n;
+   // Analytic slope interpolated across triangles except on a steep
+   // fall or around a displaced contact with a rock, paddle or hull.
+   float planar=smoothstep(.72,.965,n.y)*(1.-clamp(aroundRock.z+washFoam,0.,1.));
+   n=normalize(mix(n,normalize(vec3(-waveTilt.x,1.,waveTilt.y)),planar*.85));
    float dist=distance(P,cameraPosition);
    vec2 slope=(chop.gb-.5)*.61+(rip.gb-.5)*.52+(micro.gb-.5)*.29;
    n=normalize(n+vec3(slope.x,0.,slope.y)*(.37+r*.88));
@@ -151,12 +160,14 @@ export function water(U){
    vec3 atmosphere=texture2D(sky,vec2(.52+.35*R.x,.22+.63*max(0.,R.y))).rgb;
    float valid=reflections*smoothstep(0.,.1,min(min(ref.x,1.-ref.x),min(ref.y,1.-ref.y)));
    vec3 skyLight=mix(atmosphere,env,valid);
+   float facet=clamp(length(fwidth(n))*.73,0.,.36);
+   skyLight=mix(skyLight,mix(atmosphere,body,.38),facet);
    if(tracing&&R.y>-.18){
     vec3 reflectedColor=localReflection.r>=0.?localReflection:traceScene(P+.022*n,R,skyLight);
     skyLight=mix(skyLight,reflectedColor,.89*(1.-smoothstep(43.,65.,dist)));
    }
    vec3 col=mix(body,skyLight,(.19+.62*fres)*(.75+.25*n.y));
-   col+=lit*vec3(1.,.95,.83)*(pow(sparkle,94.)*.73+pow(sparkle,460.)*2.6);
+   col+=lit*vec3(1.,.95,.83)*(pow(sparkle,94.)*.73+pow(sparkle,460.)*2.6*(1.-2.*facet));
    col+=vec3(.36,.5,.52)*smoothstep(.78,1.,fres)*(.23+.74*r);
    // Wind scours the sheet below the falls. Rotate patches of current over
    // the deep pools to avoid downstream streaks continuing across still water.

@@ -169,50 +169,93 @@ function signs(scene){
   tx.needsUpdate=true
  }
 }
-function hinchada(scene,flagU,crowd){
- const geo=new T.PlaneGeometry(2.38,1.42,47,19)
+function hinchada(scene,flagU,crowd,rain){
+ const geo=new T.PlaneGeometry(2.38,1.42,38,14)
  geo.translate(1.19,.71,0)
- const mat=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.83})
- const uniforms={tone:{value:new T.Color()},edge:{value:new T.Color()},flow:flagU.air,phase:flagU.uT,response:crowd.uE}
+ const mat=new T.MeshStandardMaterial({side:T.DoubleSide,roughness:.78})
+ const uniforms={tone:{value:new T.Color()},edge:{value:new T.Color()},ink:{value:new T.Color()},flow:flagU.air,phase:flagU.uT,response:crowd.uE,water:rain}
+ // Rotación del asta desde la mano, común a las dos mallas. La punta
+ // libre tarda en seguir el cambio de dirección y el agua da peso al paño.
+ const pole=`
+   float id=float(gl_InstanceID);
+   float group=instanceMatrix[3].x*.31+instanceMatrix[3].z*.19;
+   float swing=sin(phase*(1.41+.25*cos(31.*id))+group+1.43*id);
+   float cheer=smoothstep(.08,.94,response+.14*sin(group));
+   float angle=.21*sin(97.*id)+(.13+.32*cheer)*swing;
+   mat2 turn=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+   vec3 transformed=position;
+   transformed.xy=turn*(position.xy+vec2(0.,1.76))-vec2(0.,1.76);
+   transformed.y+=cheer*(.46+.29*cos(phase*4.+group));
+ `
+ const vertex='uniform vec2 flow;uniform float phase,response,water;\n'
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='uniform vec2 flow;uniform float phase,response;varying vec2 flagUv;varying float foldLight;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+  sh.vertexShader=vertex+'varying vec2 flagUv;varying float foldLight,motif;\n'+sh.vertexShader.replace('#include <begin_vertex>',pole+`
    flagUv=uv;
-   float id=instanceMatrix[3].x+.79*instanceMatrix[3].z;
-   float fold=sin(position.x*6.2-phase*4.+id+position.y*.68);
-   float swing=sin(phase*(1.26+.045*length(flow))+.39*id);
-   vec3 transformed=position;
-   transformed.z+=uv.x*(.09*flow.x+.17*fold+.49*swing+.1*sin(position.x*9.+phase*3.-id));
-   transformed.y+=uv.x*(.099*fold-.23+.13*swing)+(.2+response*.48)*swing;
-   float pleat=sin(position.x*14.9-phase*5.2+position.y*2.17+2.*fold+id);
-   transformed.x+=uv.x*position.y*swing*(.17+.27*response)-.19*uv.x*fold*fold;
-   transformed.z+=uv.x*(.078*pleat+.081*fold*position.y);
-   transformed.y-=uv.x*(.082*pleat+.21*fold*fold*(1.-uv.y));
-   foldLight=.8+.19*fold+.087*pleat;
+   motif=mod(id*3.+floor(id/6.),5.);
+   float windSpeed=min(1.,length(flow)*.19);
+   float t=phase*(3.3+2.*windSpeed+.23*cos(id))-.83*id;
+   float ripple=sin(3.4*position.x+.69*position.y-t+.7*swing);
+   float fold=sin(position.x*7.8-t*1.34+1.46*ripple+position.y*.88);
+   float pleat=sin(position.x*15.1-t*1.92+position.y*2.17+1.9*fold+id);
+   float pull=sin(angle-uv.x*(.74+.53*cheer));
+   transformed.z+=uv.x*(.078*dot(flow,instanceMatrix[2].xz)+.116*fold+.33*ripple+.42*pull+.044*pleat);
+   float sag=.49+.23*water-.31*windSpeed-.19*cheer;
+   vec2 drape=vec2(-.15*fold*fold-.116*ripple*ripple-.18*pull*pull,
+     .071*fold+.098*ripple-.045*pleat-uv.x*sag+.12*pull*(1.-uv.y));
+   transformed.xy+=turn*drape*uv.x;
+   foldLight=.87+.15*fold+.081*pleat-.09*water;
   `)
-  sh.fragmentShader='uniform vec3 tone,edge;varying vec2 flagUv;varying float foldLight;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
-   float band=abs(flagUv.y-.5);
-   diffuseColor.rgb*=mix(tone,edge,1.-smoothstep(.139,.157,band));
-   diffuseColor.rgb*=foldLight*(1.-.34*(1.-smoothstep(.01,.026,min(flagUv.x,flagUv.y))));
-  `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>\n normal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));`)
+  sh.fragmentShader='uniform vec3 tone,edge,ink;uniform float water;varying vec2 flagUv;varying float foldLight,motif;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+   vec2 cloth=flagUv-.5;
+   float band=abs(cloth.y),aa=min(.092,.5*fwidth(cloth.y)+.004);
+   vec3 dye=mix(tone,edge,1.-smoothstep(.16-aa,.16+aa,band));
+   if(motif>3.5){
+    float diag=abs(cloth.y-.86*cloth.x);
+    dye=mix(ink,tone,smoothstep(.2-aa,.2+aa,diag));
+    dye=mix(dye,edge,1.-smoothstep(.138-aa,.138+aa,diag));
+   }else if(motif>2.5){
+    float stripe=cos(flagUv.x*21.991);
+    dye=mix(mix(tone,ink,.72),edge,smoothstep(-aa*14.,aa*14.,stripe));
+   }else if(motif>1.5){
+    dye=mix(ink,tone,smoothstep(.16-aa,.16+aa,band));
+    float diamond=1.68*abs(cloth.x)+band;
+    dye=mix(dye,edge,1.-smoothstep(.29-aa,.29+aa,diamond));
+   }
+   float hem=min(.5-abs(cloth.x),.5-band);
+   diffuseColor.rgb*=dye*foldLight*(.65+.35*smoothstep(.002,.019,hem));
+  `).replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+   normal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+   roughnessFactor-=.18*water;`)
+   .replace('#include <opaque_fragment>',`
+    float backlit=max(0.,-dot(normal,directionalLights[0].direction));
+    outgoingLight+=diffuseColor.rgb*(.12+.58*backlit)*(1.-.39*water);
+    #include <opaque_fragment>`)
  }
  const flags=new T.InstancedMesh(geo,mat,46)
- const stick=new T.InstancedMesh(new T.CylinderGeometry(.015,.02,3.65,5),new T.MeshStandardMaterial({color:0xc1bca5}),46)
+ const rod=new T.MeshStandardMaterial({color:0xb6b5ad,metalness:.5,roughness:.46})
+ rod.onBeforeCompile=sh=>{
+  Object.assign(sh.uniforms,uniforms)
+  sh.vertexShader=vertex+sh.vertexShader.replace('#include <begin_vertex>',pole)
+ }
+ const stick=new T.InstancedMesh(new T.CylinderGeometry(.016,.021,3.65,5).translate(0,-.39,0),rod,46)
+ stick.userData.noAO=flags.userData.noAO=true
  for(let i=0;i<46;i++){
   const lateral=i>=24,s=i%2?1:-1,depth=2+roll(i*8)*19,y=BASEHEIGHT+depth*.525
   const x=lateral?s*(41+depth):-39+Math.floor(i/2)*6.7+roll(i)*3,z=lateral?Math.floor((i-24)/2)*8.5+1:s===1?-8-depth:113+depth
   const turn=(lateral?-s*Math.PI/2:s===1?0:Math.PI)+.5*roll(i)-.22
-  flags.setMatrixAt(i,new T.Matrix4().makeRotationY(turn).scale(vec(.61+.55*roll(i+29),.62+.5*roll(i+29),1)).setPosition(x,y,z))
-  stick.setMatrixAt(i,new T.Matrix4().makeTranslation(x,y-.39,z))
+  const width=.67+.77*roll(i+29),height=.76+.53*roll(i+83)
+  const placement=new T.Matrix4().makeRotationY(turn).scale(vec(width,height,1)).setPosition(x,y,z)
+  flags.setMatrixAt(i,placement);stick.setMatrixAt(i,placement)
  }
  scene.add(flags,stick)
- return team=>{uniforms.tone.value.set(team.base);uniforms.edge.value.set(team.stripe||team.ink)}
+ return team=>{uniforms.tone.value.set(team.base);uniforms.edge.value.set(team.stripe||team.ink);uniforms.ink.value.set(team.ink)}
 }
 const BASEHEIGHT=3.15
 export function venues(scene,surface,flags,crowd,roof,truss){
  const harbour=new T.Group(),mountain=new T.Group()
  dock(harbour);ridge(mountain);scene.add(harbour,mountain)
- const volume=shafts(scene,surface),score=signs(scene),support=hinchada(scene,flags,crowd)
+ const volume=shafts(scene,surface),score=signs(scene),support=hinchada(scene,flags,crowd,surface.rain)
  return {
   style(id){
    harbour.visible=id==='puerto';mountain.visible=id==='sierra'
@@ -221,7 +264,8 @@ export function venues(scene,surface,flags,crowd,roof,truss){
   },
   update(id,profile,pts,goals,index,count,quality){
    score(id,profile,pts,goals,index,count);support(teams[profile.team])
-   volume.visible=quality!=='baja'&&surface.sun.value<.9
+   // Alta integra los haces en profundidad a partir del búfer de normales.
+   volume.visible=quality==='media'&&surface.sun.value<.9
   }
  }
 }

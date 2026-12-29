@@ -36,7 +36,10 @@ export function surfaces(scene,tex){
     sun*=1.-tree*band*.77;
     float groom=focus.z;
     vec3 cold=vec3(.061,.123,.246),hot=vec3(1.01,.715,.493);
-    float facet=dot(normalize(cross(dFdx(wPos),dFdy(wPos))),normalize(vec3(.81,.44,-.55)));
+    vec3 dxSnow=dFdx(wPos),dySnow=dFdy(wPos);
+    vec3 faceSnow=normalize(cross(dxSnow,dySnow));
+    vec3 sunRay=normalize(vec3(.81,.44,-.55));
+    float facet=dot(faceSnow,sunRay);
     float exposure=smoothstep(.05,.78,facet+.28*(large-.52)+.41*(frost.g-.58));
     float lee=texture2D(atlas,vec2(0.,.5)+m(s*vec2(.033,.074)+.14*large)).r;
     float bank=smoothstep(.46,.89,lee+large*.41-.19);
@@ -78,16 +81,37 @@ export function surfaces(scene,tex){
     float brightLip=(1.-smoothstep(.007,.023+splitPx,abs(split-.056)))*vault;
     col*=1.-vec3(.28,.21,.14)*fissure+.17*brightLip*sun;
     col*=1.-block*.68;
-    float spec=pow(max(0.,dot(normalize(cameraPosition-wPos),reflect(normalize(vec3(-.74,-.32,.72)),normalize(cross(dFdx(wPos),dFdy(wPos)))))),6.);
-    col+=vec3(1.,.78,.51)*spec*(.045+.182*frost.g)*(.51+.79*crust);
+    // Millimetres of compacted corduroy, wind scour and displaced crystals.
+    // Derive the gradient in metres, from unfiltered height samples. Doing
+    // this on the antialiased lines would differentiate fwidth a second time.
+    float packed=clamp(groom*.7+crust*.72+tamped*traffic*.21,0.,1.);
+    float baseHeight=.017*frost.g+.031*large+.021*lee;
+    float fineHeight=.0018*chalk+.0012*sin(groomPhase)*table
+                    +.0039*wind*(1.-groom)*(1.-crust)-.009*max(0.,1.-nick*16.)*traffic;
+    vec3 rxSnow=cross(dySnow,faceSnow),rySnow=cross(faceSnow,dxSnow);
+    float areaSnow=max(1.e-8,dot(dxSnow,rxSnow));
+    float micro=near*(1.-smoothstep(.008,.031,max(length(dxSnow),length(dySnow))));
+    vec2 grade=vec2(dFdx(baseHeight),dFdy(baseHeight))+micro*vec2(dFdx(fineHeight),dFdy(fineHeight));
+    vec3 grad=(rxSnow*grade.x+rySnow*grade.y)/areaSnow;
+    grad*=inversesqrt(1.+6.5*dot(grad,grad));
+    vec3 relief=normalize(faceSnow-grad*mix(.52,1.,near));
+    vec3 skyRay=normalize(cameraPosition-wPos);
+    float ndl=dot(relief,sunRay);
+    float rough=mix(.78,.32,packed)*(.94+.12*frost.g);
+    float spec=pow(max(0.,dot(skyRay,reflect(-sunRay,relief))),2./(rough*rough));
+    float glancing=pow(1.-clamp(dot(skyRay,relief),0.,1.),3.);
+    float scatter=(1.-packed)*max(0.,facet-ndl)*sun;
+    col*=1.+(.36+.88*sun)*(ndl-facet);
+    col+=vec3(.16,.31,.46)*scatter;
+    col+=vec3(1.,.81,.65)*spec*sun*(.058+.24*packed)*(.73+.68*glancing);
+    col+=vec3(.044,.069,.102)*glancing*packed*(.28+.72*near);
     col=mix(col,vec3(.43,.49,.6)*(.62+.48*frost.r),climate.y*.89);
     float vein=texture2D(atlas,m(s*.076+warp*.038)+.5).g;
     float glow=texture2D(atlas,m(s*.191+clock*.002)+.5).g;
-    float fresnel=pow(1.-min(1.,abs(dot(normalize(cameraPosition-wPos),normalize(cross(dFdx(wPos),dFdy(wPos)))))),3.);
+    float fresnel=glancing;
     vec3 blue=vec3(.021,.104,.211)*(.38+.82*frost.r)+vec3(.027,.355,.59)*pow(glow,3.)+vec3(.11,.69,.75)*pow(vein,5.);
     blue+=vec3(.14,.39,.52)*fresnel*(.43+glow)+vec3(1.,.8,.57)*spec*.17;
     // Grietas con perspectiva: una segunda lectura queda bajo la superficie.
-    vec3 skyRay=normalize(cameraPosition-wPos);
     vec2 refrOffset=.041*skyRay.xz/max(.42,abs(skyRay.y));
     float trapped=texture2D(atlas,m((s+refrOffset)*.076+warp*.038)+.5).g;
     blue+=vec3(.085,.37,.52)*smoothstep(.58,.88,trapped)*(1.-fresnel);
@@ -148,8 +172,28 @@ export function surfaces(scene,tex){
     if(!portal)totalEmissiveRadiance+=vec3(.62,.83,1.)*skylight*pow(cracks.g,1.9);`:''}
 
     diffuseColor.rgb*=surf*surf;
-    ${ix==='0.'?'vec3 nF=normalize(vFacet);float face=nF.y;vec3 rockP=(vec4(-vViewPosition,1.)*viewMatrix).xyz+cameraPosition;vec2 bed=vec2(rockP.x+.69*rockP.z,rockP.y-.28*rockP.z+.13*rockP.x);vec3 veins=texture2D(atlas,.008+.484*abs(fract(bed*vec2(.126,.217)+surf.rg*.081)*2.-1.)).rgb;diffuseColor.rgb*=.49+1.04*veins;float cover=smoothstep(.48,.85,face+(surf.g-.54)*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.48,.55,.68)*(.52+surf.r*.85),cover);':''}
+    ${ix==='0.'?`
+      vec3 nF=normalize(vFacet);
+      vec3 rockP=(vec4(-vViewPosition,1.)*viewMatrix).xyz+cameraPosition;
+      vec2 bed=vec2(rockP.x+.69*rockP.z,rockP.y-.28*rockP.z+.13*rockP.x);
+      vec3 veins=texture2D(atlas,.008+.484*abs(fract(bed*vec2(.126,.217)+surf.rg*.081)*2.-1.)).rgb;
+      // Break up stretched polar UVs. Vertical strata on the outcrop,
+      // wind-blown snow on shallow ledges, and a dark seam under the lip.
+      vec2 seam=vec2(rockP.z-.57*rockP.x,rockP.y+.12*rockP.z+.24*rockP.x);
+      vec3 flake=texture2D(atlas,.008+.484*abs(fract(seam*vec2(.257,.46)+.067*veins.gb)*2.-1.)).rgb;
+      vec3 cap=texture2D(atlas,vec2(.008,.508)+.484*abs(fract(rockP.xz*.123)-.5)*2.).rgb;
+      float ledge=nF.y+.54*(surf.g-.54)+.48*(veins.g-.51)+.43*(flake.g-.46);
+      float cover=smoothstep(.49,.73,ledge);
+      float joint=1.-smoothstep(.016,.11,abs(ledge-.46));
+      vec3 shale=mix(diffuseColor.rgb,veins*veins,.38)*(.39+.73*veins+.67*flake);
+      shale*=vec3(.84,.91,.99)*(1.-.39*joint);
+      diffuseColor.rgb=mix(shale,vec3(.48,.55,.68)*(.52+cap.r*.71+.16*flake.r),cover);
+    `:''}
     ${ice?'float facet=pow(1.-abs(dot(normalize(vViewPosition),normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))))),3.);if(!portal){float mouth=1.-smoothstep(.0,.94,abs(mod(vAt.y*12.-19.,152.))*.094);totalEmissiveRadiance+=surf*surf*(.17+.045*sin(vAt.x*6.+vAt.y*8.+clock))+.14*facet*surf;diffuseColor.rgb*=.53-.32*mouth;}':''}`)
+   if(ix==='0.')p.fragmentShader=p.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     roughnessFactor=mix(clamp(.56+.36*flake.r+.21*joint,.38,.96),.89,cover);
+   `)
   }
   return mat
  }

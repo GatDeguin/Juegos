@@ -108,6 +108,7 @@ export function raytracing(renderer,scene,cam,sky,iss,bays,lights,compact){
   if(!bvh)build()
   load=[1,.63,.45,.29][loadStep]
   const site=free?null:bays[idx]
+  u.station.value=iss.visible?bvh.ranges[0]:zero
   u.structure.value=free?zero:bvh.ranges[1+idx]
   u.hasSuit.value=!free||!!portrait
   if(portrait){

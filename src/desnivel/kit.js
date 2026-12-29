@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // Perfiles sucesivos de una prenda, con UV continuas alrededor del cuerpo.
 // La parte central del mapa corresponde a la espalda del corredor.
-function panels(profile,steps,folds,limb=false){
+function panels(profile,steps,folds,limb=false,gatherCuff=false){
   const xyz=[],uv=[],indices=[]
   const n=44,top=profile.at(-1)[0],start=profile[0][0]
   for(let j=0;j<=steps;j++){
@@ -15,7 +15,14 @@ function panels(profile,steps,folds,limb=false){
       const q=u/n,h=(q-.5)*2*Math.PI
       const ripples=folds*(.36*Math.sin(39*t+3*Math.sin(2*h+t*4))+
         .45*Math.sin(65*t+1.5*Math.cos(4*h)+6*h)+.19*Math.cos(96*t-3*Math.cos(h*5)))
-      const r=1+ripples*(.26+Math.max(0,1-t*2)+.47*Math.sin(h)**2)
+      let r=1+ripples*(.26+Math.max(0,1-t*2)+.47*Math.sin(h)**2)
+      // Gather the loose forearm fabric where it meets the knitted cuff.
+      // Avoid touching either end ring, which seats inside the neighbouring part.
+      if(gatherCuff){
+        const gather=Math.exp(-51*(t-.78)**2)*Math.min(1,(1-t)*14)
+        const fold=Math.sin(43*t+3*Math.sin(h-.23)+.88*Math.cos(3*h+4*t))
+        r+=gather*(.036+.049*fold-.013*Math.cos(17*t+4*h))
+      }
       xyz.push(Math.sin(h)*w*r,limb?y-.5:y,Math.cos(h)*d*r)
       uv.push(q,t)
       const p=j*(n+1)+u
@@ -73,7 +80,7 @@ export function outfit(paint){
   const sleeve=(r,end,cuff=false)=>panels(cuff?
     [[0,r*.96,r],[.11,r,r],[.79,end,end],[1,end*.89,end*.94]]:
     [[0,r*.94,r*.99],[.12,r*1.06,r],[.28,r*1.1,r*.97],[.53,r*.96,r*.91],
-      [.72,end*1.13,end*1.04],[.87,end,end*.97],[1,end*.98,end*.94]],48,cuff?.014:.048,true)
+      [.72,end*1.13,end*1.04],[.87,end,end*.97],[1,end*.98,end*.94]],48,cuff?.014:.048,true,!cuff)
   const shorts=panels([[0,.109,.116],[.15,.124,.126],[.55,.11,.109],[.78,.102,.092],[.8,.089,.083],[1,.085,.085]],42,.043,true)
   const calf=panels([[0,.082,.085],[.16,.076,.075],[.32,.081,.082],[.49,.076,.078],
     [.6,.065,.071],[.69,.06,.061],[.91,.047,.055],[1,.05,.055]],36,.03,true)
@@ -120,9 +127,36 @@ export function outfit(paint){
       c.fillStyle=i%5?'#39140343':'#fff3cc52'
       c.fillRect((i*193.83+31*Math.sin(i))%w,y,1+i%2,1+i%4)
     }
-    for(let j=0;j<h;j+=4){c.fillStyle='#30150925';c.fillRect(0,j,w,1)}
+    // Interlaced stitches with continuous tonal variation. The weave must
+    // disappear into mipmaps well before the end of the handlebar.
+    for(let j=0;j<h;j+=4){
+      c.fillStyle='#30150932';c.fillRect(0,j,w,1)
+      for(let i=(j/2)%4;i<w;i+=4){
+        c.fillStyle='#fff2cb20';c.fillRect(i,j+1,2,1)
+        c.fillStyle='#250d0235';c.fillRect(i+1,j+2,1,2)
+      }
+    }
   })
-  const fabric=new T.MeshStandardMaterial({map:jerseySleeve,roughness:.85,envMapIntensity:.47,bumpMap:jerseySleeve,bumpScale:.0007})
+  jerseySleeve.anisotropy=4
+  const fabric=new T.MeshStandardMaterial({map:jerseySleeve,roughness:.85,envMapIntensity:.47,bumpMap:jerseySleeve,bumpScale:.0011})
+  fabric.customProgramCacheKey=()=>'dh-jersey'
+  fabric.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      float aCloth=vMapUv.x*6.2831853;
+      float along=vMapUv.y;
+      float crimp=sin(43.*along-3.*sin(aCloth-.23)-.88*cos(3.*aCloth+4.*along));
+      float cuffGather=exp(-51.*(along-.78)*(along-.78));
+      float gather=crimp*(.24+.76*cuffGather);
+      float seamDist=min(abs(vMapUv.x-.027),abs(vMapUv.x-.494));
+      float edge=1.-smoothstep(.004,.028,seamDist);
+      float ply=sin(aCloth*4.+21.*along+1.8*crimp);
+      float mark=(1.-smoothstep(.0,.094,along))+(1.-smoothstep(.0,.145,1.-along));
+      float dye=diffuseColor.r-.57*diffuseColor.g;
+      diffuseColor.rgb*=vec3(.81,.78,.83)*(.93+.18*gather+.048*ply-.22*mark-.14*edge);
+      roughnessFactor=clamp(.87-.14*dye+.084*ply+.08*edge-.13*mark,.52,.94);
+    `)
+  }
   // La cadera y el cuello anclan la malla. Desplazar también los vértices
   // de la sombra y reconstruir las normales, sin memoria de cuadros previos.
   const pos=jersey.attributes.position,rest=pos.array.slice(),folds=[]

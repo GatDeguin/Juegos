@@ -12,14 +12,15 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
   const upward=new V(0,1,0)
   const neutral=lefty=>new Q().setFromUnitVectors(downBlade,new V(-.225*side(lefty),-.025,-1).normalize())
   const control=()=>({hand:rest(false),dir:downBlade.clone(),up:upward.clone(),rot:new Q(),
+    elbow:new V(),pole:0,freeHand:new V(),freeElbow:new V(),freeWeight:0,lean:0,
     handFound:false,move:0,lunge:false,extend:0,tracked:false,confidence:0})
 
   function follow(c,pos,rot,dt,rate=1){
     const distance=c.hand.distanceTo(pos)
-    const blend=gain(dt,(distance<.025?.042:.023)/rate)
+    const blend=gain(dt,(c.camera?(distance<.019?.029:.015):(distance<.025?.042:.023))/rate)
     c.hand.lerp(pos,Math.min(blend,dt*5/Math.max(.0001,distance)))
     const arc=c.rot.angleTo(rot)
-    c.rot.slerp(rot,Math.min(gain(dt,(arc<.07?.043:.022)/rate),dt*11/Math.max(.0001,arc))).normalize()
+    c.rot.slerp(rot,Math.min(gain(dt,(c.camera?(arc<.052?.028:.011):(arc<.07?.043:.022))/rate),dt*13/Math.max(.0001,arc))).normalize()
     c.dir.copy(downBlade).applyQuaternion(c.rot)
     c.up.copy(upward).applyQuaternion(c.rot)
     c.extend=clamp((-c.hand.z-.42)/.24,0,1)
@@ -134,6 +135,7 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
       if(point.x<0||point.x>1||point.y<0||point.y>1)return null
       const forearm=fromCamera(w[wrist]).sub(fromCamera(w[elbow]))
       const off=fromCamera(w[wrist]).sub(fromCamera(w[shoulder]))
+      const pole=fromCamera(w[elbow]).sub(fromCamera(w[shoulder]))
       if(forearm.length()<.075||forearm.length()>.56||off.length()>.98)return null
       // La mano recortada da orientación. Mantener el mismo origen de
       // traslación (muñeca de Pose) evita saltos al perder el recorte.
@@ -143,7 +145,30 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         const z=estimateDepth(lm,w,torso,this.VW,this.VH,this.fpx).z
         if(Number.isFinite(z)&&z>.5&&z<6)depth=z
       }
-      return {off,forearm:forearm.normalize(),palm:palm(hand),depth,time:raw.t*.001}
+      const other=this.lefty?12:11
+      let free=null,center=null
+      if([other,other+2,other+4].every(seen)){
+        const shoulder=fromCamera(w[other])
+        const point=fromCamera(w[other+4]).sub(shoulder)
+        const bend=fromCamera(w[other+2]).sub(shoulder)
+        const len=bend.distanceTo(point)
+        if(bend.length()>.09&&bend.length()<.52&&len>.09&&len<.5&&point.length()<.85)
+          free={point,bend}
+      }
+      // The smaller hand crop resolves fine wrist offsets in the image.
+      // Fuse only XY with Pose, with a bounded correction; the depth of
+      // HandLandmarker is relative to the hand and cannot be added to Pose.
+      const fine=hand?.lm?.[0],width=this.VW,height=this.VH,fpx=this.fpx
+      if(finite(fine)&&depth&&width&&height&&fpx){
+        const scale=Math.max(.4,depth+w[wrist].z)/fpx
+        const dx=(point.x-fine.x)*width*scale,dy=(point.y-fine.y)*height*scale
+        const error=Math.hypot(dx,dy)
+        const weight=.64*clamp((.125-error)/.055)
+        off.x+=weight*dx;off.y+=weight*dy
+      }
+      if(seen(other)&&width&&fpx)
+        center=(.5-.5*(lm[11].x+lm[12].x))*width/fpx
+      return {off,forearm:forearm.normalize(),pole,free,center,palm:palm(hand),depth,time:raw.t*.001}
     }
     calibrate(sample=this.measure()){
       if(!sample)return false
@@ -154,6 +179,9 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
       this.c.tracked=this.c.handFound=this.c.lunge=false
       this.c.move=0
       this.c.holdReach=0
+      this.c.pole=this.c.freeWeight=this.c.lean=0
+      this.lean=0
+      this.free=this.pole=null
       this.lastSample=null
       this.c.hand.copy(rest(this.lefty))
       this.c.rot.copy(neutral(this.lefty))
@@ -182,9 +210,12 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         base.count++
         base.off.lerp(m.off,.18)
         base.forearm.lerp(m.forearm,.18).normalize()
-        if(!m.palm)base.palm=null
-        else if(!base.palm||base.palm.angleTo(m.palm)>.66)base.palm=m.palm
-        else base.palm.slerp(m.palm,.21)
+        if(m.palm){
+          if(!base.palm||base.palm.angleTo(m.palm)>.66)base.palm=m.palm
+          else base.palm.slerp(m.palm,.21)
+          base.seenPalm=m.time
+        }else if(m.time-(base.seenPalm??base.time)>.32)base.palm=null
+        if(m.center!=null)base.center=base.center==null?m.center:base.center*.82+m.center*.18
         if(m.depth!=null)base.depth=base.depth==null?m.depth:base.depth*.82+m.depth*.18
       }
       return Math.min(m.time-base.time,base.count*.15)
@@ -204,6 +235,10 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         this.lastOff=null
       }
       const delta=m.off.clone().sub(b.off)
+      this.pole=m.pole?.length()>.095&&m.pole.length()<.53?m.pole:null
+      this.free=m.free
+      this.lean=m.center!=null&&b.center!=null?
+        clamp((m.center-b.center)*(b.depth||2.2)*.81,-.23,.23):0
       // El desplazamiento de la muñeca se mide respecto del hombro.
       // La z absoluta de una sola cámara varía mucho con la postura.
       const advance=-delta.z
@@ -229,12 +264,6 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
       // Sensibilidad mayor en la zona de extensión. Conservar la retracción.
       if(advance>0)delta.z=-advance*(1.19+.16*clamp(speed,0,1.45))
       delta.x*=1.10;delta.y*=1.07
-      const goal=rest(this.lefty).add(delta)
-      goal.x=clamp(goal.x,-.46,.46)
-      goal.y=clamp(goal.y,-.47,.43)
-      goal.z=clamp(goal.z,-.72,-.15)
-      const distance=goal.distanceTo(this.target)
-      this.target.lerp(goal,gain(dt,distance<.016?.058:.012))
       // Aplicar el giro medido una sola vez. Si falla la mano, conservar
       // brevemente su giro relativo sin impedir el movimiento del antebrazo.
       const arm=new Q().setFromUnitVectors(b.forearm,m.forearm)
@@ -247,18 +276,18 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         // aunque a 60 Hz la muñeca filtrada siga lejos del objetivo.
         const confirmed=this.pending&&m.time-this.pending.time<.16&&this.pending.q.angleTo(relative)<.32
         if(confirmed||change<Math.min(1.55,.46+dt*13)){
-          this.wrist.slerp(relative,Math.min(gain(dt,change<.09?.056:.017),dt*13/Math.max(.001,change)))
+          this.wrist.slerp(relative,Math.min(gain(dt,change<.064?.038:.009),dt*18/Math.max(.001,change)))
           this.lastPalm=m.time
         }
         this.pending={q:relative,time:m.time}
       }else this.pending=null
-      if(m.time-this.lastPalm>.105)this.wrist.slerp(new Q(),gain(dt,.103))
+      if(m.time-this.lastPalm>.16)this.wrist.slerp(new Q(),gain(dt,.145))
       c.handFound=m.time===this.lastPalm
       const targetRot=arm.multiply(this.wrist).multiply(neutral(this.lefty))
       // Al enderezar el codo, la inclinación relativa del antebrazo
       // deja de representar la dirección real de la hoja. Con los nudillos
       // ocultos, recuperar el eje hombro–puño de la extensión.
-      if(!c.handFound&&advance>.045&&m.off.z<-.28){
+      if(!c.handFound&&m.time-this.lastPalm>.13&&advance>.045&&m.off.z<-.28){
         const direction=new V(delta.x*.91-.16*side(this.lefty),delta.y*.93-.062,-1).normalize()
         const axis=downBlade.clone().applyQuaternion(targetRot)
         const weight=.78*clamp((advance-.045)/.125)*clamp((-m.forearm.z-.46)/.38)
@@ -266,7 +295,7 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         targetRot.premultiply(new Q().slerp(swing,weight))
       }
       const angle=this.rotation.angleTo(targetRot)
-      this.rotation.slerp(targetRot,gain(dt,angle<.073?.057:.012)).normalize()
+      this.rotation.slerp(targetRot,gain(dt,angle<.056?.033:.007)).normalize()
       // Limitar el arco hacia atrás sin anular la pronación de la muñeca.
       const dir=downBlade.clone().applyQuaternion(this.rotation)
       if(dir.z>-.38){
@@ -275,6 +304,15 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
         limit.setLength(Math.sqrt(1-.38*.38)).z=-.38
         this.rotation.premultiply(new Q().setFromUnitVectors(dir,limit))
       }
+      // The measured pivot sits behind the guard. A wrist turn changes
+      // the guard centre slightly, while axial roll leaves it in place.
+      const goal=rest(this.lefty).add(delta)
+      goal.addScaledVector(downBlade.clone().applyQuaternion(this.rotation),.037)
+        .addScaledVector(downBlade.clone().applyQuaternion(neutral(this.lefty)),-.037)
+      goal.x=clamp(goal.x,-.46,.46)
+      goal.y=clamp(goal.y,-.47,.43)
+      goal.z=clamp(goal.z,-.72,-.15)
+      this.target.lerp(goal,gain(dt,goal.distanceTo(this.target)<.016?.041:.008))
       this.move=0
       if(m.depth==null||this.depth==null||reacquired){
         this.depth=m.depth
@@ -308,6 +346,15 @@ export function foilControls(V,Q,Matrix,settings,estimateDepth){
       }
       c.tracked=!!this.calib&&this.lastSample!==null&&this.age<.24&&(this.received==null||performance.now()-this.received<280)
       c.confidence=c.tracked?(c.handFound?1:.6):0
+      const elbow=c.tracked&&this.pole,free=c.tracked&&this.free
+      if(elbow)c.elbow.lerp(elbow,c.pole<.02?1:gain(dt,.034))
+      if(free){
+        c.freeHand.lerp(free.point,c.freeWeight<.02?1:gain(dt,.032))
+        c.freeElbow.lerp(free.bend,c.freeWeight<.02?1:gain(dt,.043))
+      }
+      c.pole+=((elbow?1:0)-c.pole)*gain(dt,.065)
+      c.freeWeight+=((free?1:0)-c.freeWeight)*gain(dt,.093)
+      c.lean+=((c.tracked?this.lean:0)-c.lean)*gain(dt,.082)
       c.move=c.tracked?this.move:0
       c.holdReach=c.tracked&&this.target.z<-.568&&!c.lunge?c.holdReach+dt:0
       if(!c.tracked){

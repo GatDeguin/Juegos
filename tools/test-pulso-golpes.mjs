@@ -93,10 +93,22 @@ for(const cancel of [false,true]){
   if(!cancel)assert.ok(f.duel.last.follow&&f.duel.last.technique===4096)
 }
 
-// SPACE uses a star in a fight. Never manufacture stars in bag work.
-for(const mode of ['arcade','practice','bag']){
-  const f=new Yr(mode==='bag'?{mode,rival:0}:{...opts,mode})
-  if(!f.bag)f.resume()
+// Free practice drills the special with the rear hand. No fighter stars
+// change hands, and holding SPACE cannot repeat it or bypass a target.
+for(const southpaw of [true,false])for(const mode of ['bag','bagDrill','bagDummy']){
+  const f=new Yr({mode,rival:0,southpaw})
+  f.step(0);hold(f,50,256)
+  const free=mode==='bag'
+  assert.equal(f.stats.thrown,Number(free))
+  assert.equal(f.stats.specials,Number(free))
+  assert.equal(f.stats.landed,Number(free))
+  assert.equal(f.stars,0)
+  if(free)assert.deepEqual([f.bag.last.side,f.bag.last.star,f.bag.last.technique],[southpaw?-1:1,true,1024])
+}
+// In a fight it still consumes a star and cannot fire without one.
+for(const mode of ['arcade','practice']){
+  const f=new Yr({...opts,mode})
+  f.resume()
   f.step(0)
   f.step(256)
   hold(f,24)
@@ -104,14 +116,14 @@ for(const mode of ['arcade','practice','bag']){
   f.stars=1
   f.step(256)
   hold(f,11)
-  assert.equal(f.stats.specials,f.bag?0:1)
-  assert.equal(f.stars,f.bag?1:0)
+  assert.equal(f.stats.specials,1)
+  assert.equal(f.stars,0)
 }
 
 // Memory-only profile. Read the actual save schema and verify full tape
 // playback after changing the keyboard stance, including legacy inputs.
 for(const controls of [[1,2,4,8,16,32,64,128,256,513,1026,2049],masks]){
-  const s=new zs(opts)
+  const s=new zs(controls===masks?{...opts,southpaw:true}:opts)
   for(let i=0;i<3000&&!s.done;i++)s.tick(i%32===0?controls[(i/32)%controls.length]:0)
   assert.equal(s.done,true)
   const record=hd()
@@ -122,6 +134,14 @@ for(const controls of [[1,2,4,8,16,32,64,128,256,513,1026,2049],masks]){
   assert.equal(back.cleared,8)
   assert.deepEqual(back.replay,s.tape)
   assert.ok(dd(back.replay))
+  const replay=new Yr(back.replay.opts)
+  replay.resume()
+  const original=classic(replay,replay.duel.pose,0)
+  const lead=controls===masks?1:0
+  assert.ok(original.arms[lead].fist[2]>original.arms[1-lead].fist[2])
+  assert.equal(original.stance,lead?-1:1)
+  hold(replay,18)
+  assert.notDeepEqual(classic(replay,replay.duel.pose,0).arms,original.arms)
   assert.ok(controls.every(key=>back.replay.keys.some(([,mask])=>mask===key)))
   const bad=structuredClone(back)
   bad.replay.keys[0][1]=16384

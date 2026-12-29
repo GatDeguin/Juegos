@@ -6,7 +6,7 @@ import human from './modelos/30_persona.glb'
 import {maps,Batch,forest,river,lance} from './monte.js'
 import {desert,road,dune} from './desierto.js'
 import {adobe,sign} from './posta.js'
-import {FIN,RIO,center,grade,yaw,slope,delta,lamps,obstacles,smooth,clamp,mix,water,seed,stride} from './trayecto.js'
+import {FIN,RIO,center,grade,ground,yaw,slope,delta,lamps,obstacles,smooth,clamp,mix,water,seed,stride} from './trayecto.js'
 import {reins} from './riendas.js'
 import {contacts} from './apoyos.js'
 const {sin,cos,PI,abs}=Math,V=(...a)=>new T.Vector3(...a)
@@ -19,9 +19,30 @@ function glowMap(){
   return new T.CanvasTexture(c)
 }
 function landmarks(scene,t,glow){
-  const wood=new T.MeshLambertMaterial({map:t.planks}),bark=new T.MeshLambertMaterial({map:t.bark})
+  const wood=new T.MeshLambertMaterial({map:t.planks}),bark=new T.MeshStandardMaterial({map:t.bark,bumpMap:t.bark,bumpScale:.008,roughness:.53})
   const board=new Batch(new T.BoxGeometry(),wood),logs=new Batch(new T.CylinderGeometry(.94,1,1,14),bark)
-  const stone=new Batch(new T.DodecahedronGeometry(1,1),new T.MeshLambertMaterial({map:t.stone}))
+  const basalt=new T.MeshStandardMaterial({map:t.stone,bumpMap:t.stone,bumpScale:.006,roughness:.49})
+  basalt.onBeforeCompile=s=>{
+    s.vertexShader='varying vec3 blockP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n blockP=position;')
+    s.fragmentShader='varying vec3 blockP;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 coarse=texture2D(map,2.34*vMapUv+.15*blockP.xz).rgb;
+      float shelf=blockP.y+coarse.g*.39;
+      float stain=1.-smoothstep(.02,.65,shelf);
+      diffuseColor.rgb=mix(diffuseColor.rgb,coarse,.37)*vec3(.84,1.05,1.09);
+      diffuseColor.rgb*=.61+.6*smoothstep(-.19,.74,shelf);
+      diffuseColor.rgb+=vec3(.014,.021,.024);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.044,.083,.021)*(.42+coarse.g*3.1),smoothstep(.71,1.28,shelf)*.67);
+    `).replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor+=.25*(1.-stain)-.13*stain;')
+  }
+  const boulder=new T.DodecahedronGeometry(1,4),q=boulder.attributes.position
+  for(let j=0;j<q.count;j++){
+    const x=q.getX(j),y=q.getY(j),z=q.getZ(j)
+    const d=1+.092*sin(4*x+2*z)*cos(6*y)+.032*sin(9*z+5*y)*cos(10*x)
+    q.setXYZ(j,x*d+.16*y,Math.min(y*d,.78+.13*x+.034*sin(z*6))+x*.14,z*d-.07*x)
+  }
+  boulder.computeVertexNormals()
+  const stone=new Batch(boulder,basalt)
   const shoots=new Batch(lance(),new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
   const forks=new Batch(new T.CylinderGeometry(.43,1,1,8),bark)
   const ribbon=new Batch(new T.CylinderGeometry(1,1,1,16,1,true),new T.MeshStandardMaterial({color:0xf49d38,roughness:.68,emissive:0x572103}))
@@ -68,10 +89,10 @@ function landmarks(scene,t,glow){
       }
       for(let j=0;j<7;j++){
         const u=-3.22+j+.33*rnd(),base=stem(u),sign=limb()<.5?1:-1
-        const knot=base.clone().add(V(.24+limb()*.35,.32+limb()*.48,sign*(.05+limb()*.43)))
+        const knot=base.clone().add(V((limb()-.39)*.89,.14+limb()*.64,sign*(.05+limb()*.52)))
         forks.between(base,knot,.076,0x887567)
         for(let k=0;k<3;k++){
-          const end=knot.clone().add(V(limb()*.78-.18,.01+limb()*.52,(k-1)*.39))
+          const end=knot.clone().add(V(limb()*1.02-.38,-.12+limb()*.64,(k-1)*.39))
           forks.between(knot,end,.031,0xa29374)
           for(let h=0;h<7;h++){
             const pos=knot.clone().lerp(end,.2+.13*h),l=.12+.23*limb()
@@ -84,27 +105,87 @@ function landmarks(scene,t,glow){
       for(let j=0;j<5;j++)logs.between(V(x+side*(.5+j*.83),y+.36,-s),V(x+side*(1.1+j*.83),y+.88+rnd()*.61,-s+rnd()),.085)
       for(let j=0;j<3;j++)board.add(x+side*(.32+.3*j),y+.34,-s,.125,.85,.86,0,0,0,0xffa947)
     }else{
-      for(let j=0;j<7;j++)stone.add(x+side*(.74+.49*j),y+.16,-s+rnd()-.52,.83,.72+rnd()*.54,.92,.3,rnd(),.1,0x897c69)
+      for(let j=0;j<7;j++){
+        const off=side*(.74+.49*j),z=s+.52-rnd(),height=.62+rnd()*.63
+        stone.add(x+off,ground(z,x+off-center(z))+.12,-z,.84,height,.86+.14*cos(j*3),.12*sin(j),rnd()*5,.16*cos(j*4),0x879299)
+      }
     }
   }
   for(const b of [stone,logs,board,markers,forks,shoots,ribbon])b.finish(scene)
 }
+// Mechones independientes sobre la cresta del zaino. El anclaje en
+// coordenadas de Cuello conserva las riendas y el apoyo al agachar.
+function forelock(neck,U){
+  const rnd=seed(302),p=[],col=[],idx=[],a=[],ride={value:0},wet={value:1}
+  for(let i=0;i<86;i++){
+    const z=-.617+rnd()*.58, h=.553-.38*(z+.61)-.48*(z+.61)**2
+    const side=rnd()<.26?-1:1, spread=.058+.072*rnd(), curl=.014+.065*rnd(), length=.029+.081*rnd()
+    for(let k=0;k<8;k++){
+      const x=(rnd()-.5)*.019, offset=(rnd()-.5)*.029,l=length*(.7+rnd()*.58)
+      const w=.00055+.00142*rnd(),shine=.004+.027*rnd()**2,run=spread*(.85+.24*rnd())
+      for(let j=0;j<=8;j++){
+        const t=j/8,u=1-t,base=p.length/3
+        for(const s of [-1,1]){
+          p.push(x+side*(run*t+.014*sin(PI*t))+s*w*(1-t*.94),h+curl*sin(t*3.51)-t*t*(.086+run*.6)+.003*sin(i+t*5+k*.18),z+offset+l*t+s*w*t)
+          col.push(shine,shine*.69,shine*.54)
+          a.push(t*t,i*.83)
+        }
+        if(j)idx.push(base-2,base,base-1,base,base+1,base-1)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  geo.setAttribute('color',new T.Float32BufferAttribute(col,3))
+  geo.setAttribute('lock',new T.Float32BufferAttribute(a,2));geo.setIndex(idx);geo.computeVertexNormals()
+  const hair=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.49})
+  hair.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,{clock:U.time,ride})
+    s.vertexShader='uniform float clock,ride;attribute vec2 lock;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    float flutter=sin(clock*8.3+lock.y+position.z*7.)+.4*sin(clock*16.-position.z*11.);
+    transformed.x+=lock.x*(.008+ride*.012)*flutter;
+    transformed.z+=lock.x*ride*.047;
+    transformed.y+=lock.x*.013*ride*flutter;`)
+  }
+  neck.add(new T.Mesh(geo,hair))
+  const coats=new Set()
+  neck.traverse(o=>{if(o.material?.name==='Zaino')coats.add(o.material)})
+  for(const mat of coats)mat.onBeforeCompile=s=>{
+    s.uniforms.wet=wet
+    s.vertexShader='varying vec3 coatP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncoatP=position;')
+    s.fragmentShader='varying vec3 coatP;uniform float wet;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    vec3 hairUV=coatP*vec3(410.,63.,375.);
+    vec3 fiberCell=floor(hairUV+sin(coatP.yzx*32.)*2.);
+    float grain=fract(52.98*fract(dot(fiberCell,vec3(.0671,.00583,.063))));
+    float fur=1.-smoothstep(.9,2.7,length(fwidth(hairUV)));
+    diffuseColor.rgb*=1.+fur*(grain-.5)*.35-.08*wet;
+    roughnessFactor=mix(.77,.41,wet)+fur*(grain-.5)*.14;`)
+    .replace('#include <opaque_fragment>',`
+    outgoingLight+=vec3(.16,.044,.013)*pow(1.-abs(dot(normal,normalize(vViewPosition))),3.)*smoothstep(.04,.17,coatP.y);
+    #include <opaque_fragment>`)
+  }
+  return (motion,dry)=>{ride.value=motion;wet.value=dry?0:1;hair.roughness=dry?.59:.39}
+}
 function rain(scene,U){
   const rnd=seed(190),p=[]
-  for(let i=0;i<4600;i++){
+  for(let i=0;i<9100;i++){
     const x=rnd()*27,y=rnd()*16,z=rnd()*27
     p.push(x,y,z,x,y,z)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(p,3))
   const mat=new T.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,vertexShader:`
-    uniform float time;varying float alpha;
+    uniform float time,flash,squall;varying float alpha;
     void main(){
       float k=mod(float(gl_VertexID),2.);
-      vec3 off=vec3(1.4*time+.6*sin(time*.89),-time*14.,-time*1.1);
+      float mass=fract(position.x*11.72+position.y*1.37);
+      float wind=2.2+1.9*sin(time*.74)+.65*sin(time*2.8);
+      vec3 off=vec3(2.2*time-2.56*cos(time*.74)-.23*cos(time*2.8),-time*(9.+mass*8.),-time*1.1);
       vec3 w=mod(position+off-cameraPosition,vec3(27.,16.,27.))-vec3(13.5,8.,13.5);
-      w+=vec3(-.044,.32,.02)*k;
-      alpha=(.22-.15*k)*smoothstep(.65,2.4,length(w))*(1.-smoothstep(7.,13.,length(w)));
+      w+=vec3(-.021*wind,.18+mass*.24,.023)*k;
+      alpha=(.28-.247*k)*(.42+mass*.9)*(.83+squall*.58+flash*.8)*smoothstep(.83,2.7,length(w))*(1.-smoothstep(8.,13.,length(w)));
       gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+w,1.);
     }`,fragmentShader:'varying float alpha; void main(){ gl_FragColor=vec4(.78,.87,.98,alpha); }'})
   const lines=new T.LineSegments(g,mat)
@@ -204,7 +285,7 @@ export async function scene3d(canvas,lost,restored){
   const [t,steed,cabin,person]=await Promise.all([maps(),load(horse),load(house),load(human)])
   const glow=glowMap()
   const marks=contacts(scene)
-  const mist=new T.Color(0x99b6bd),U={time:{value:0},flash:{value:0},mist:{value:mist},fogRate:{value:.03}}
+  const mist=new T.Color(0x99b6bd),U={squall:{value:0},time:{value:0},flash:{value:0},mist:{value:mist},fogRate:{value:.03}}
   scene.background=mist;scene.fog=new T.FogExp2(mist,.034)
   const key=new T.DirectionalLight(0xcde4ff,1.83),sky=new T.HemisphereLight(0xd6efff,0xa17966,1.14)
   key.position.set(-5,9,-3);scene.add(key,sky,steed)
@@ -248,7 +329,7 @@ export async function scene3d(canvas,lost,restored){
   const warm=new T.PointLight(lampColor,4,5);scene.add(warm)
   const updateActor=actor(scene,person,glow)
   const neck=steed.getObjectByName('Cuello'),ears=['OrejaL','OrejaR'].map(n=>steed.getObjectByName(n))
-  const grip=reins(neck)
+  const grip=reins(neck),groom=forelock(neck,U)
   const legs=['DelanteraL','DelanteraR','TraseraL','TraseraR'].map(n=>steed.getObjectByName(n))
   let budget=1,frames=0,frameCost=0
   function resize(){
@@ -268,11 +349,13 @@ export async function scene3d(canvas,lost,restored){
     grove.visible=!arid;canyon.visible=arid
     if(cam.far!==(arid?330:126)){cam.far=arid?330:126;cam.updateProjectionMatrix()}
     person.traverse(m=>{if(m.userData.palette)m.geometry.setAttribute('color',m.userData.palette[+arid])})
+    groom(moving,arid)
+    U.squall.value=.5+.5*sin(time*.74+sin(time*.37))
     U.time.value=time;U.flash.value=flash
-    mist.setHex(0x99b6bd).multiplyScalar(.84+.52*flash+.11*sin(time*.19))
+    mist.setHex(0x99b6bd).multiplyScalar(.71+.47*flash+.085*sin(time*.19)+.1*U.squall.value)
     const sunset=smooth(g.clock/g.limit)
     if(arid)mist.setHex(0xffc28a).lerp(new T.Color(0xca7260),sunset)
-    scene.fog.density=arid?.012:.028+.004*sin(s*.063)+.003*sunset
+    scene.fog.density=arid?.012:.029+.005*sin(s*.063)+.004*sunset+.009*U.squall.value**2
     U.fogRate.value=scene.fog.density
     scene.fog.color.copy(mist)
     sky.color.setHex(arid?0xffebd3:0xd6efff);key.color.setHex(arid?0xffd2a3:0xcde4ff)
@@ -304,9 +387,10 @@ export async function scene3d(canvas,lost,restored){
     neck.rotation.x=.016*still+motion*nod+.021*load-.026*g.impact-.055*g.duck-.019*incline
     neck.rotation.y=.016*sin(theta-.63)*motion+.011*sin(time*1.51)-.083*turn+.18*bend
     for(let i=0;i<2;i++){
-      const swivel=Math.max(0,cos(time*2.21+4*i))**18
+      const swivel=Math.max(0,cos(time*(1.78+i*.27)+4*i+.72*sin(time*.83)))**12
+      ears[i].rotation.y=(i?1:-1)*(.13+.62*swivel+.11*sin(theta+i)+.42*flash)+turn*.38
       ears[i].rotation.x=.08*still+.17*swivel+.04*cos(theta)
-      ears[i].rotation.z=(i?1:-1)*(.24*swivel+.042*sin(time*3.6))
+      ears[i].rotation.z=(i?1:-1)*(.13*swivel+.037*sin(time*3.6+i*1.23)+.045*motion)
     }
     for(let i=0;i<4;i++){
       const phase=theta-2*PI*g.steps[i]

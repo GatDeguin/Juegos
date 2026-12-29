@@ -6,10 +6,15 @@ html[data-film] #ui,html[data-film] #hud,html[data-film] #shade,html[data-film] 
 #cinema{position:fixed;inset:0;z-index:20000;pointer-events:auto;background:linear-gradient(#02050e99,transparent 30%,transparent 58%,#02050eac);box-shadow:inset 0 0 14vmin #01031360}
 html[data-film] #aim,html[data-film] #handRing{visibility:hidden!important}
 #cinema .shade{position:absolute;inset:0;border-block:5.3vh solid #02060a;pointer-events:none}
+#cinema.presenting #frameName,#cinema.presenting #speech{display:none}
+#champion{position:absolute;display:grid;left:5vw;bottom:12vh;padding:.41em 1.62em .52em .78em;border-left:.095em solid #ffbf4b;font:800 clamp(28px,6.4vmin,94px)/1 var(--font);text-transform:uppercase;color:white;text-shadow:0 .03em .16em #02040a99;transform-origin:left bottom;background:linear-gradient(94deg,#070f1ef5 16%,#07101dbb 75%,transparent)}
+#champion strong{font:italic 900 1em/.94 var(--font);letter-spacing:-.026em}
+#champion span{margin-top:.38em;font-size:.39em;letter-spacing:.099em;color:#ffce6c;line-height:1.2}
 #frameName{position:absolute;left:5.5vw;top:10vh;font:800 clamp(25px,5.8vmin,80px)/1 var(--font);color:white;text-shadow:0 2px 14px #000,0 2px 3px #000;max-width:70vw}
 #frameName small,#speech strong{display:block;color:var(--accent);font:800 .42em/1.4 var(--font);letter-spacing:.145em;text-transform:uppercase}
 #speech{position:absolute;bottom:8.7vh;left:50%;transform:translateX(-50%);padding:.43em 1em .55em;background:rgba(3,9,16,var(--box));font-size:calc(clamp(16px,3.48vmin,53px) * var(--sub));font-weight:700;line-height:1.21;text-align:center;width:max-content;max-width:min(87vw,42em);text-shadow:0 1px 3px #000;text-wrap:balance;border-radius:.23em;color:white}
 #speech strong{font-size:.61em;line-height:1.5}
+#journey[data-game=pu] #frameName span{display:block;font-size:.42em;line-height:1.18;letter-spacing:.01em;font-weight:600;margin-top:.46em;max-width:35ch;text-wrap:balance}
 #journey button,#journey select{font:inherit;line-height:1.16;min-height:2em;min-width:2em;height:auto;box-shadow:none;transform:none;cursor:pointer;border:1px solid #ffffff42;color:white;background:#ffffff0a;padding:.4em .7em;display:inline-flex;align-items:center;justify-content:center;text-transform:none;letter-spacing:0;border-radius:.3em;text-align:center}
 #journey button:is(:hover,:focus-visible),#journey :focus-visible{outline:2px solid var(--accent);outline-offset:1px;color:var(--accent)}
 #journey #holdFilm{position:absolute;top:9vh;right:4vw;background:#020916b3}

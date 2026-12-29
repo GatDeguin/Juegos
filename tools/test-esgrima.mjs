@@ -58,7 +58,7 @@ export function checkMotion(){
       const source=new window.__PoseInput()
       Object.assign(source,{VW:1280,VH:720,fpx:1000,lefty})
       let time=0
-      function frame({x=0,y=0,z=0,rot=new T.Quaternion(),forearm=new T.Quaternion(),body=2.6,noHand=false}={}){
+      function frame({x=0,y=0,z=0,rot=new T.Quaternion(),forearm=new T.Quaternion(),body=2.6,noHand=false,free=0}={}){
         const w=Array.from({length:33},()=>vec())
         const sign=lefty?-1:1,arm=lefty?11:12
         w[11]=vec(-.19,.30,0)
@@ -67,6 +67,9 @@ export function checkMotion(){
         w[24]=vec(.14,-.19,0)
         w[arm+4]=w[arm].clone().add(vec(.03*sign+x,-.04+y,-.36+z))
         w[arm+2]=w[arm+4].clone().sub(vec(0,0,-.25).applyQuaternion(forearm))
+        const other=lefty?12:11
+        w[other+2]=w[other].clone().add(vec(-.17*sign,-.15,.10))
+        w[other+4]=w[other].clone().add(vec(-.25*sign,free,.21))
         const lm=w.map(p=>({x:.5-p.x*1000/(body+p.z)/1280,y:.5-p.y*1000/(body+p.z)/720,z:p.z,visibility:1}))
         const hand=Array.from({length:21},()=>vec())
         for(let i=0;i<4;i++)hand[5+4*i]=vec((1.5-i)*sign*.02,.01,-.078).applyQuaternion(rot)
@@ -101,12 +104,22 @@ export function checkMotion(){
       const roll=move({rot:axis(dir.x,dir.y,dir.z,1.14)})
       minTurn=Math.min(minTurn,blade.up.angleTo(up))
       assert(roll.distanceTo(base)<.025&&blade.up.angleTo(up)>1.04,'Rotación axial')
+      if(fps===30){
+        move({free:-.28,forearm:axis(0,1,0,.6)})
+        const elbow=player.j.elR.clone(),wrist=player.j.wrL.clone()
+        move({free:.095,forearm:axis(0,1,0,-.6)})
+        assert(player.j.elR.distanceTo(elbow)>.14,'Codo armado estático')
+        assert(player.j.wrL.y-wrist.y>.29,'Mano libre estática')
+      }
       const fallback=move({forearm:axis(0,1,0,.41),noHand:true},.85)
       assert(fallback.x-base.x<-.28&&!source.c.handFound,'Solo antebrazo')
       source.latest=frame()
       source.latest.w[lefty?15:16].z=NaN
       step(source,40)
       assert(!source.c.tracked&&!source.c.lunge&&!source.c.move,'Pérdida de señal')
+      const g=window.__G,clock=g.clock,now=g.t,phase=g.ai.t
+      for(let i=0;i<90;i++)window.__pasoGuardia()
+      assert(g.lost&&g.clock===clock&&g.ai.t===phase&&Math.abs(g.t-now)<1e-6&&!g.hits.length,'La CPU avanzó sin seguimiento')
       const recovered=move({})
       assert(source.c.tracked&&recovered.distanceTo(base)<.04,'Recuperación')
       step(source,42)

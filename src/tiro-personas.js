@@ -1,4 +1,5 @@
 import {gnmHead} from './gnm/cabeza.js'
+import {shirtPanels} from './tiro-tela.js'
 
 // Adaptación de la malla anatómica a las articulaciones del tiro libre.
 // Los pesos de cada prenda se interpolan en la pose de referencia, nunca en pantalla.
@@ -214,7 +215,9 @@ export function athlete(B,opt){
      const flush=exp(-(((t-.075)/.151)**2))*smooth(back,-.2,.95)
      tone[0]*=1+.081*flush;tone[1]*=1-.068*flush;tone[2]*=1-.086*flush
     }
-    if(under||(opt.long&&x>.108)||(y>1.274&&x>.087&&x<.219)){
+    // La malla del brazo tiene triángulos más largos que el ribete.
+    // Acabar el color de la manga dentro del dobladillo, sin dientes azules.
+    if((under&&axial<hem-.046)||(opt.long&&x>.108)||(y>1.274&&x>.087&&x<.219)){
      mat=1;tone=[.89,.91,.9]
     }
    }else if(jersey){
@@ -562,9 +565,9 @@ export function athlete(B,opt){
   const rows=[[length-.009,.054,.24],[length,.067,.52],[length-.003,.071,1],[length-.012,.072,.58],[length-.018,.073,.89],[length-.021,.073,.48],[.156,.073,.96],[.117,.074,1],[.084,.077,.91],[.045,.079,1],[.016,.079,1],[-.008,.074,1],[-.031,.059,1],[-.044,.035,1],[-.049,.001,1]]
   for(const [j,[u,w,sat]] of rows.entries())for(let i=0;i<n;i++){
    const a=i*2*PI/n,wrinkle=.003*sin(7*a+32*u+variant)+.0018*cos(14*a-13*u)
-   const radius=(w+wrinkle)*(.49+.36*g)*(.84+.16*smooth(u,.01,.137)),amount=.16+.84*smooth(u,-.035,.155)
+   const radius=(w+wrinkle)*(.49+.36*g)*(.91+.09*smooth(u,.01,.137)),amount=.16+.84*smooth(u,-.035,.155)
    const p=base.clone().addScaledVector(along,u+.0024*cos(4*a)).addScaledVector(across,sin(a)*radius).addScaledVector(back,cos(a)*radius*1.075)
-   p.x-=s*.027*(1-smooth(u,.014,.14));p.y-=.015*(1-smooth(u,.018,.122))+.006*smooth(u,.12,.193)
+   p.x-=s*.031*(1-smooth(u,.014,.14));p.y-=.023*(1-smooth(u,.018,.122))+.004*smooth(u,.12,.193)
    const c=sat*(.89+19*wrinkle+.129*sin(a)*s)
    const stripe=j===3||j===5
    const color=stripe?[c*1.21,c*1.22,c*1.23]:[c,c,c]
@@ -648,7 +651,7 @@ export function athlete(B,opt){
  }
  mesh.morphAttributes.position=[new T.Float32BufferAttribute(fold,3),new T.Float32BufferAttribute(breath,3)]
  if(opt.glove)mesh.morphAttributes.position.push(new T.Float32BufferAttribute(settle,3))
- mesh.morphAttributes.position.push(new T.Float32BufferAttribute(diagonal,3))
+ mesh.morphAttributes.position.push(new T.Float32BufferAttribute(diagonal,3),...shirtPanels(mesh,variant))
  const cranial=gnmHead(T,{
   id:variant,origin:[0,1.657,-.082],scale:[.965,.92,.924],forward:-1,
   materials:[3,6,8,9],neckLength:42,neckWidth:1.03+.13*(g-1)

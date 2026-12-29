@@ -1,11 +1,12 @@
 // Escenografía modular. Se comparte una sola tanda de geometría por material y sede.
+import {arquitectura} from './tenis-cubiertas.js'
 export const venues={
- central:{name:'Central',wall:0x103d48,accent:0xe0f83c,fill:0x98aacb,tint:[1,1,1]},
- bahia:{name:'Costa Azul',wall:0x075366,accent:0x62ffe1,fill:0x6bd8df,tint:[1.02,1.017,.997]},
- andes:{name:'Los Andes',wall:0x233c38,accent:0xffc77c,fill:0xc1daff,tint:[1.032,1.012,.982]},
- ciudad:{name:'Distrito Sur',wall:0x291d46,accent:0xf898ce,fill:0xbb9ce9,tint:[.994,.988,1.041]}
+ central:{name:'Central',wall:0x103d48,trim:0x154433,seat:0x154031,fans:[0xedece2,0x507965,0xbdb092],accent:0xe0f83c,fill:0x98aacb,tint:[1,1,1]},
+ bahia:{name:'Costa Azul',wall:0x075366,trim:0x12767c,seat:0x178a95,fans:[0x64c4db,0xedece2,0xe98157],accent:0x62ffe1,fill:0x6bd8df,tint:[1.02,1.017,.997]},
+ andes:{name:'Los Andes',wall:0x233c38,trim:0x754b33,seat:0x6e3529,fans:[0x864832,0x38423c,0xbb8a60],accent:0xffc77c,fill:0xc1daff,tint:[1.032,1.012,.982]},
+ ciudad:{name:'Distrito Sur',wall:0x291d46,trim:0x512452,seat:0x5c3367,fans:[0x342957,0xb65277,0x6686b6],accent:0xf898ce,fill:0xbb9ce9,tint:[.994,.988,1.041]}
 }
-export function createVenues({T,scene,layer,merge,rod,sign}){
+export function createVenues({T,scene,layer,merge,rod,sign,grainN,knitN,lampMat}){
   const V=(...a)=>new T.Vector3(...a),roots=new Map()
   const time={value:0},night={value:0},wind={value:0}
   const store=new Map(),sails=[]
@@ -95,7 +96,40 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
       c.multiplyScalar(rnd(.82,1.1)).toArray(col,i*3)
     }
     g.setAttribute('color',new T.Float32BufferAttribute(col,3))
-    attach(g,material(0xffffff,{vertexColors:true,side:T.DoubleSide}))
+    const rock=material(0xffffff,{vertexColors:true,side:T.DoubleSide})
+    rock.onBeforeCompile=sh=>{
+      sh.vertexShader='varying vec3 vRock;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nvRock=position;')
+      sh.fragmentShader=`
+        varying vec3 vRock;
+        float peakHash(vec2 p){
+          vec3 u=fract(p.xyx*vec3(.1031,.1073,.1097));
+          u+=dot(u,u.yzx+33.33);
+          return fract((u.x+u.y)*u.z);
+        }
+        float peakNoise(vec2 p){
+          vec2 r=floor(p),a=fract(p);
+          a=a*a*(3.-2.*a);
+          return mix(mix(peakHash(r),peakHash(r+vec2(1.,0.)),a.x),
+            mix(peakHash(r+vec2(0.,1.)),peakHash(r+vec2(1.)),a.x),a.y);
+        }
+      `+sh.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 ridge=vRock.xy+vRock.z*.37;
+        vec2 q=vec2(ridge.x*.23+.046*ridge.y,ridge.y*.065);
+        q.x+=1.5*peakNoise(ridge*.095)+.27*peakNoise(ridge*.34);
+        float strata=peakNoise(q),scree=peakNoise(q*3.1),grit=peakNoise(ridge*.67);
+        float ravine=smoothstep(.28,.72,.61*strata+.24*scree+.15*grit);
+        diffuseColor.rgb*=.69+.39*ravine;
+        float altitude=smoothstep(22.,61.,vRock.y);
+        vec3 face=normalize(cross(dFdx(vRock),dFdy(vRock)));
+        float snowLine=altitude+.38*face.y+.43*(ravine-.5)+.23*(grit-.5);
+        float field=smoothstep(.68,1.08,snowLine)*(1.-.77*smoothstep(.6,.93,abs(face.x)));
+        vec3 ice=mix(vec3(.52,.61,.78),vec3(.92,.95,.99),.48+.52*face.x);
+        diffuseColor.rgb=mix(diffuseColor.rgb,ice,field*.87);
+      `)
+    }
+    attach(g,rock)
   }
   // Cada abeto usa dos planos cruzados con un recorte de ramas y agujas.
   // El mapa se genera una vez por variante sin cargar texturas externas.
@@ -133,7 +167,7 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
   }
   let pines
   function alpine(s){
-    ridge(s*135,420,82,true,true);ridge(s*81,246,46,true,false)
+    ridge(s*135,420,108,true,true);ridge(s*81,246,53,true,false)
     box(0,.06,s*71,165,.14,104,material(0x35452f))
     pines??=[0,1,2].map(firTone)
     for(let i=0;i<218;i++){
@@ -168,7 +202,8 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
     let end=V(x,0,z)
     for(let i=1;i<=12;i++){
       const t=i/12,next=V(x+dx*Math.sin(t*2),h*t,z+t*.65)
-      part(rod(end,next,.21-.092*t,.225-.092*t,9),i%3?timber:bark)
+      part(rod(end,next,.21-.092*t,.225-.092*t,9),timber)
+      part(rod(next.clone().lerp(end,.08),next,.224-.092*t,.218-.092*t,9),bark)
       end=next
     }
     const green=[0x315325,0x4a6a23,0x244426,0x6a802e]
@@ -185,8 +220,60 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
         }
       }
       const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vs,3));g.setIndex(is);g.computeVertexNormals()
-      part(g,material(green[i%4],{side:T.DoubleSide}))
+      const leaf=material(green[i%4],{side:T.DoubleSide})
+      leaf.onBeforeCompile=sh=>{
+        Object.assign(sh.uniforms,{oceanClock:time,breeze:wind})
+        sh.vertexShader='uniform float oceanClock,breeze;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          float gust=sin(position.x*1.16+position.y*.62+oceanClock*2.);
+          transformed.x+=breeze*(.123*gust+.036*sin(3.*gust+position.z*3.+oceanClock*4.));
+          transformed.y+=breeze*.095*cos(gust+position.z+oceanClock*1.7);
+        `)
+        sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',`
+          float trans=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+          outgoingLight+=diffuseColor.rgb*vec3(.61,.76,.25)*trans;
+          #include <opaque_fragment>
+        `)
+      }
+      part(g,leaf)
     }
+  }
+  // Paños de vela con baluma curva, sables y una franja de color por casco.
+  function rigging(boat,index){
+    const sail=new T.PlaneGeometry(1,1,9,13)
+    const pieces=[]
+    for(const d of [-1,1]){
+      const g=sail.clone(),p=g.attributes.position,uv=g.attributes.uv
+      for(let k=0;k<p.count;k++){
+        const u=uv.getX(k),v=uv.getY(k)
+        const chord=(1.-v)*(d===1?2.8:2.14)+.33*Math.sin(v*Math.PI)
+        const belly=Math.sin(Math.PI*u)*chord*.21
+        p.setXYZ(k,d*(.095+chord*u),1.19+v*(d===1?5.82:4.49)+u*chord*.069,belly+chord*u*.13)
+        uv.setX(k,d*u)
+      }
+      g.computeVertexNormals()
+      pieces.push(g)
+    }
+    const cloth=material(index%3?0xf4f1da:0xf3783d,{roughness:.87,side:T.DoubleSide})
+    cloth.onBeforeCompile=sh=>{
+      Object.assign(sh.uniforms,{oceanClock:time,breeze:wind})
+      sh.vertexShader='uniform float breeze,oceanClock;varying vec2 panel;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        panel=uv;
+        transformed.z+=breeze*.12*abs(uv.x)*sin(3.7*oceanClock+position.y*3.);
+      `)
+      sh.fragmentShader='varying vec2 panel;\n'+sh.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float f=1.-smoothstep(.046,.06,abs(panel.y-.66));
+        float seam=1.-smoothstep(.0,.059,abs(fract(panel.y*6.+.5)-.5));
+        diffuseColor.rgb*=1.-.23*seam;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.023,.148,.25),max(f,step(.951,abs(panel.x))));
+      `)
+    }
+    attach(merge(pieces),cloth,boat)
+    attach(merge([new T.BoxGeometry(4.8,.16,1.25).translate(0,.39,0),
+      new T.BoxGeometry(1.85,.39,.98).translate(-.1,.58,0),
+      rod(V(0,1.16,0),V(2.9,1.27,.38),.039,.035,5)]),cream,boat)
   }
   // Oleaje de gravedad de varias longitudes de onda con refracción en el bajo.
   function bay(s){
@@ -202,14 +289,13 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
     }
     for(let i=0;i<6;i++){
       const boat=new T.Group();root.add(boat)
-      boat.position.set((i-2.5)*13+rnd(-2,2),.24,s*rnd(61,101))
+      boat.position.set((i-2.5)*13+rnd(-2,2),.24,s*rnd(58,108))
       boat.rotation.y=rnd(-.8,.8)
-      const hull=attach(new T.SphereGeometry(1,14,7),material(i%2?0x15416a:0xd7d5c7),boat)
+      boat.scale.setScalar(.74+.31*(.5+.5*Math.sin(4.1*i+s)))
+      const hull=attach(new T.SphereGeometry(1,14,7),material(i%2?0x15416a:0x34343a),boat)
       hull.scale.set(3.1,.47,.74)
       const mast=attach(new T.CylinderGeometry(.041,.06,7,6),steel,boat);mast.position.y=3.6
-      const m=new T.BufferGeometry()
-      m.setAttribute('position',new T.Float32BufferAttribute([.08,.92,0,.08,7,0,2.63,1.1,.41,-.08,1,0,-.12,5.63,0,-2.34,1.34,.32],3))
-      m.computeVertexNormals();attach(m,material(i%3?0xfff2de:0xe68744,{side:T.DoubleSide}),boat)
+      rigging(boat,i)
       sails.push(boat)
     }
     const sea=new T.MeshPhysicalMaterial({color:0x087686,metalness:.13,roughness:.21,clearcoat:.72,clearcoatRoughness:.17,envMapIntensity:.5})
@@ -228,10 +314,14 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
           vec2 coord=water*vec2(1.4,2.13);
           float t=oceanClock;
           vec2 a=coord+.7*sin(coord.yx*1.18-t)+.23*sin(coord*3.+t*.55);
-          float rays=pow(max(0.,1.-abs(sin(a.x+t*.37)+cos(a.y-t*.48))*.67),10.);
-          float nearBeach=1.-smoothstep(25.,51.,abs(water.y));
-          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.038,.48,.47)+vec3(.22,.4,.33)*rays*(1.-afterDark),nearBeach);
           vec3 n=normalize(vec3(.076*sin(a.x*2.+t),1.,.126*cos(a.y*2.5+t)+.077*cos(a.x*3.6-t)));
+          vec3 refracted=refract(normalize(vec3(water.x,.23,water.y)-cameraPosition),n,1./1.333);
+          float depth=.38+smoothstep(22.,73.,abs(water.y))*6.;
+          vec2 bottom=water+refracted.xz*depth/max(.1,-refracted.y);
+          float rays=pow(max(0.,1.-abs(sin(bottom.x*3.+a.x+t*.37)+cos(bottom.y*2.+a.y-t*.48))*.67),10.);
+          vec3 seabed=vec3(.052,.52,.48)+vec3(.24,.39,.33)*rays;
+          diffuseColor.rgb=mix(diffuseColor.rgb,seabed,exp(-.46*depth)*(1.-afterDark));
+          diffuseColor.rgb*=1.-.62*afterDark;
           normal=normalize(mat3(viewMatrix)*n);
         `)
     }
@@ -241,7 +331,7 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
     // Puente atirantado y fachadas con ventanas agrupadas por piso.
     const buildings=[0x47526a,0x293548,0x4c4662,0x656475,0x778194].map(c=>material(c))
     for(let i=-16;i<=16;i++){
-      const x=i*6.5+rnd(-.6,.6),z=s*rnd(77,128),h=rnd(8,24)+(i%4===1?19:0)
+      const x=i*6.5+rnd(-.6,.6),z=s*rnd(77,128),h=rnd(8,24)+(Math.abs(i)%4===1?24:0)
       const m=buildings[Math.floor(random()*5)]
       box(x,h*.5,z,6.12,h,7,m);box(x,h+.5,z,3.8,1,3,steel)
       if(i%4===1){box(x,h+3,z,.15,6,.15,steel);box(x,h+6,z,.33,.35,.33,neon)}
@@ -272,6 +362,7 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
       fence(venues[k])
       for(const s of [-1,1])({andes:alpine,bahia:bay,ciudad:district})[k](s)
     }
+    arquitectura(k,{T,box,part,pole,material,steel,cream,glow,neon,grainN,knitN,lampMat})
     const title=board(venues[k].name.toUpperCase()+'    •    TENIS','#0d2132','#ffffff')
     for(const d of [-1,1]){
       for(const z of [-11.7,11.7]){
@@ -280,7 +371,8 @@ export function createVenues({T,scene,layer,merge,rod,sign}){
       }
     }
     for(const [m,list] of batch){
-      attach(merge(list),m)
+      const shell=attach(merge(list),m)
+      shell.receiveShadow=true
       for(const g of list)g.dispose()
     }
     batch.clear()

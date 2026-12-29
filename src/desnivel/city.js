@@ -496,10 +496,6 @@ function segment(g,s,ironwork,streetRail){
   }else if(s>=1050&&s<1158){timberBerm(g,s);lane(-1,a,-1,b,'road')}
   else lane(-a,a,-b,b,mat)
   if(kick&&n===kick)g.quad('wood',[R-b,Y,-n],[R+b,Y,-n],[R+b,Y+.95,-n],[R-b,Y+.95,-n])
-  if(!open&&[...ramps,lip].some(d=>s===d-2||s===d-4)){
-    const yy=y+lift(s)+(s>=736&&s<lip?(s-736)*.225:0)+.04,x=L+(s>=736&&s<lip?1.5:0)
-    for(const side of [-1,1])g.quad('plain',[x,yy,-s],[x+side*1.2,yy-.19,-s+.75],[x+side*1.2,yy-.06,-s+.4],[x,yy+.1,-s-.35],lime)
-  }
   for(const sign of [-1,1]){
     if(open&&sign>0)continue
     const x=L+a*sign,X=R+b*sign,A=y+bank(s,sign*a),B=Y+bank(n,sign*b)

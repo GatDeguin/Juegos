@@ -186,15 +186,58 @@ function proj(v, n) { const o = _pj[_pi = 1 - _pi]; o.copy(v).addScaledVector(n,
 /* ---------- Falda: tela simulada que choca con las piernas ---------- */
 class Falda {
   constructor(mat, r0, largo, vuelo, N = 30, M_ = 7) {
-    this.N = N; this.M = M_; this.L = largo; this.r0 = r0; this.vuelo = vuelo; const n = N * (M_ + 1); this.p = new Float32Array(n * 3); this.o = new Float32Array(n * 3); this.rs = largo / M_; const g = this.g = new THREE.BufferGeometry(), vv = (N + 1) * (M_ + 1); this.gp = new Float32Array(vv * 3); g.setAttribute('position', new THREE.BufferAttribute(this.gp, 3).setUsage(THREE.DynamicDrawUsage)); this.gn = new Float32Array(vv * 3); g.setAttribute('normal', new THREE.BufferAttribute(this.gn, 3).setUsage(THREE.DynamicDrawUsage)); const uv = new Float32Array(vv * 2), rp = new Float32Array(vv * 3), id = []; for (let j = 0; j <= M_; j++) for (let i = 0; i <= N; i++) { const k = j * (N + 1) + i, a = i / N * 6.2832; uv[k * 2] = a * r0; uv[k * 2 + 1] = -j * this.rs; rp.set([Math.sin(a) * (r0 + vuelo * j / M_), .95 - j * this.rs, Math.cos(a) * (r0 + vuelo * j / M_)], k * 3); if (i < N && j < M_) id.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('rp', new THREE.BufferAttribute(rp, 3)); g.setIndex(id); this.mesh = new THREE.Mesh(g, mat); this.mesh.castShadow = this.mesh.receiveShadow = true; this.mesh.frustumCulled = false; this.ini = false;
+    this.N=N; this.M=M_; this.L=largo; this.r0=r0; this.vuelo=vuelo
+    const n=N*(M_+1)
+    this.p=new Float32Array(n*3);this.o=new Float32Array(n*3);this.rs=largo/M_
+    // Detalle entre los nodos físicos. No multiplica las colisiones de tela.
+    const g=this.g=new THREE.BufferGeometry(),W=N*2+1,vv=W*(M_+1)
+    this.gp=new Float32Array(vv*3);this.gn=new Float32Array(vv*3)
+    g.setAttribute('position',new THREE.BufferAttribute(this.gp,3).setUsage(THREE.DynamicDrawUsage))
+    g.setAttribute('normal',new THREE.BufferAttribute(this.gn,3).setUsage(THREE.DynamicDrawUsage))
+    const uv=new Float32Array(vv*2),rp=new Float32Array(vv*3),id=[]
+    const pl=this.pliegues=new Float32Array(vv*2)
+    for(let j=0;j<=M_;j++)for(let i=0;i<W;i++){
+      const k=j*W+i,u=j/M_,a=i/(W-1)*2*Math.PI
+      uv[k*2]=(a-Math.PI)*r0
+      uv[k*2+1]=-j*this.rs
+      rp.set([Math.sin(a)*(r0+vuelo*u),.95-j*this.rs,Math.cos(a)*(r0+vuelo*u)],k*3)
+      const linea=a*10+.76*Math.sin(a*3+.5)+.42*Math.sin(5*a-1.3*u)+.58*u*Math.sin(2*a)
+      const arista=.5+.5*Math.cos(linea)
+      pl[2*k]=arista*arista*(.68+.32*Math.sin(3*a+u))+.22*Math.sin(6*a-1+1.6*u)
+      pl[2*k+1]=largo*(1-u)
+      if(i<W-1&&j<M_)id.push(k,k+W,k+1,k+1,k+W,k+W+1)
+    }
+    this.corte=pl.slice()
+    this.relieve=new Float32Array(vv)
+    g.setAttribute('plisado',new THREE.BufferAttribute(pl,2).setUsage(THREE.DynamicDrawUsage))
+    g.setAttribute('uv',new THREE.BufferAttribute(uv,2))
+    g.setAttribute('rp',new THREE.BufferAttribute(rp,3))
+    g.setIndex(id)
+    this.mesh=new THREE.Mesh(g,mat)
+    this.mesh.castShadow=this.mesh.receiveShadow=true;this.mesh.frustumCulled=false;this.ini=false;
   }
   update(dt, C, P, S, inn) { // C: matriz de pelvis
     const { N, M: Q, p, o, rs } = this, dn = Math.min(dt, .033), g = 9.8 * dn * dn, top = this._t || (this._t = V()); const wind = Math.sin(Mundo.t * 1.3) * .5 + .5; const w = (Mundo.am.lluvia ? 2.6 : 1.3) * wind * dn * dn;
     for (let i = 0; i < N; i++) { const a = i / N * 6.2832; top.set(Math.sin(a) * this.r0, this.y0 || .02, Math.cos(a) * this.r0 * .86 + .004).applyMatrix4(C); const k = i * 3; o[k] = p[k]; p[k] = top.x; p[k + 1] = top.y; p[k + 2] = top.z; }
     if (!this.ini) { for (let j = 1; j <= Q; j++) for (let i = 0; i < N; i++) { const a = i / N * 6.2832, r = this.r0 + this.vuelo * j / Q; top.set(Math.sin(a) * r, (this.y0 || .02) - j * rs, Math.cos(a) * r * .85).applyMatrix4(C); const k = (j * N + i) * 3; for (let e = 0; e < 3; e++) p[k + e] = o[k + e] = top.getComponent(e); } this.ini = true; }
     // Verlet con intervalos variables. No acumular velocidad al salir de la pausa o del impacto.
-    const dm=Math.pow(.958,dn*60)*clamp(dn/(this.ultimoDt||dn||1),0,1.4)
-    if(dn>0)this.ultimoDt=dn; for (let k = N * 3; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; let vx = (x - o[k]) * dm, vy = (y - o[k + 1]) * dm, vz = (z - o[k + 2]) * dm; const l = Math.hypot(vx, vy, vz); if (l > .006+dn*3.8) { const c = (.006+dn*3.8) / l; vx *= c; vy *= c; vz *= c; } o[k] = x; o[k + 1] = y; o[k + 2] = z; p[k] = x + vx + w * Math.sin(y * 9 + Mundo.t * 4); p[k + 1] = y + vy - g; p[k + 2] = z + vz + w * .5; }
+    const mojada=Mundo.am.moja, peso=this.mesh.material.metalness
+    const dm=Math.pow(.961-.023*mojada-.014*peso,dn*60)*clamp(dn/(this.ultimoDt||dn||1),0,1.4)
+    // Presión normal sobre el paño deformado en el paso anterior. Las
+    // costuras superiores no flamean. La malla y la tela mojada ceden menos.
+    const fuerza=(1.-.68*peso)*(1.-.38*mojada)*dn*dn
+    const brisa=2.4+1.7*wind+2.1*(Mundo.am.lluvia||0)
+    if(dn>0)this.ultimoDt=dn
+    for (let k = N * 3; k < p.length; k += 3) { const x = p[k], y = p[k + 1], z = p[k + 2]; let vx = (x - o[k]) * dm, vy = (y - o[k + 1]) * dm, vz = (z - o[k + 2]) * dm; const l = Math.hypot(vx, vy, vz); if (l > .006+dn*3.8) { const c = (.006+dn*3.8) / l; vx *= c; vy *= c; vz *= c; } o[k] = x; o[k + 1] = y; o[k + 2] = z;
+      const i=k/3,j=Math.floor(i/N),a=3*(j*(N*2+1)+2*(i%N))
+      const nx=this.gn[a],nz=this.gn[a+2]
+      const rafaga=brisa+1.12*Math.sin(4*Mundo.t+2.1*z+3.7*y)
+      const exposicion=nx*rafaga-nz*.81
+      const empuje=fuerza*exposicion*Math.abs(exposicion)*.32*(j/Q)
+      p[k]=x+vx+empuje*nx+w*.28
+      p[k+1]=y+vy-g+empuje*this.gn[a+1]*.36
+      p[k+2]=z+vz+empuje*nz-w*.14
+    }
     const nd = this.nd || (this.nd = new Float32Array(N * 3)); for (let i = 0; i < N; i++) { const a = i / N * 6.2832, e = C.elements, s = Math.sin(a), c = Math.cos(a), X = e[0] * s + e[8] * c, Z = e[2] * s + e[10] * c, l = Math.hypot(X, Z) || 1; nd[i * 3] = X / l; nd[i * 3 + 2] = Z / l; }
     const caps = [[P[10], P[11], .128 * S], [P[13], P[14], .128 * S], [P[11], P[12], .075 * S], [P[14], P[15], .075 * S]];
     for (let it = 0; it < 4; it++) {
@@ -230,9 +273,67 @@ class Falda {
         }
       }
     }
-    if (inn) for (let j = 0; j <= Q; j++) { const f = Math.min(inn.M - .001, j * rs / inn.rs), j0 = f | 0, u = f - j0; for (let i = 0; i < N; i++) { const k = (j * N + i) * 3, a = (j0 * N + i) * 3, b = a + N * 3, ip = inn.p, d = (p[k] - lerp(ip[a], ip[b], u)) * nd[i * 3] + (p[k + 2] - lerp(ip[a + 2], ip[b + 2], u)) * nd[i * 3 + 2]; if (d < .026) { p[k] += nd[i * 3] * (.026 - d); p[k + 2] += nd[i * 3 + 2] * (.026 - d); } } }
+    // Cuando la pierna recoge un paño, el mismo índice de fila puede
+    // quedar varios centímetros por encima de la capa que lo envuelve.
+    // Muestrear además el anillo a la altura deformada de la sobreveste.
+    if(inn){
+      const ip=inn.p, stride=3*N
+      for(let j=0;j<=Q;j++)for(let i=0;i<N;i++){
+        const k=j*stride+i*3,dx=nd[i*3],dz=nd[i*3+2]
+        const row=Math.min(inn.M-.001,j*rs/inn.rs)
+        let a=(row|0)*stride+i*3, u=row%1
+        let limite=dx*lerp(ip[a],ip[a+stride],u)+dz*lerp(ip[a+2],ip[a+stride+2],u)
+        if(vertical>.65){
+          let lo=i*3
+          for(let r=0;r<inn.M;r++,lo+=stride){
+            const hi=lo+stride,dy=ip[lo+1]-ip[hi+1]
+            if(dy<.001||p[k+1]>ip[lo+1]||p[k+1]<ip[hi+1])continue
+            const f=(ip[lo+1]-p[k+1])/dy
+            limite=Math.max(limite,dx*lerp(ip[lo],ip[hi],f)+dz*lerp(ip[lo+2],ip[hi+2],f))
+            break
+          }
+        }
+        const empuje=Math.max(0,limite+.026-p[k]*dx-p[k+2]*dz)
+        p[k]+=dx*empuje;p[k+2]+=dz*empuje
+        o[k]+=dx*empuje*.85;o[k+2]+=dz*empuje*.85
+      }
+    }
     for (let k = N * 3; k < p.length; k += 3) if (p[k + 1] < .02) p[k + 1] = .02;
-    const G = this.gp; for (let j = 0; j <= Q; j++) for (let i = 0; i <= N; i++) { const a = (j * N + i % N) * 3, b = (j * (N + 1) + i) * 3; G[b] = p[a]; G[b + 1] = p[a + 1]; G[b + 2] = p[a + 2]; } const A = this.g.attributes; A.position.needsUpdate = true; const nn = this.gn, W = N + 1; for (let j = 0; j <= Q; j++) for (let i = 0; i <= N; i++) { const k = (j * W + i) * 3, l = (j * W + (i + N - 1) % N) * 3, r = (j * W + (i + 1) % N) * 3, u = (Math.max(0, j - 1) * W + i) * 3, d = (Math.min(Q, j + 1) * W + i) * 3; const ax = G[r] - G[l], ay = G[r + 1] - G[l + 1], az = G[r + 2] - G[l + 2], bx = G[u] - G[d], by = G[u + 1] - G[d + 1], bz = G[u + 2] - G[d + 2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const m = Math.hypot(x, y, z) || 1; nn[k] = x / m; nn[k + 1] = y / m; nn[k + 2] = z / m; } A.normal.needsUpdate = true;
+    const G=this.gp,W=N*2+1,fold=this.corte
+    const amort=1-Math.exp(-dn*(25-9*mojada))
+    // Los pliegues cambian al acortarse una diagonal. La línea de la
+    // costura queda en coordenadas de reposo para que no patine al girar.
+    for(let j=0;j<=Q;j++)for(let i=0;i<W;i++){
+      const u=(i>>1)%N,v=(u+1)%N,a=(j*N+u)*3,b=(j*N+v)*3,k=j*W+i
+      const h=(i&1)*.5,s=j/Q
+      // Las zonas tensas se alisan sobre los muslos al avanzar.
+      const arco=(this.r0+this.vuelo*s)*2*Math.sin(Math.PI/N)
+      const ancho=Math.hypot(p[b]-p[a],p[b+1]-p[a+1],p[b+2]-p[a+2])
+      const holgura=clamp((arco-ancho)/arco*4+.33,.065,1)
+      const arriba=j?N*3:0
+      const sesgo=(p[a+1]-p[b+1])-(p[a+1-arriba]-p[b+1-arriba])
+      const tension=clamp(sesgo/arco,-.45,.45)
+      const pliegue=fold[2*k]+tension*(.56-.27*s)+.19*fold[2*k]*Math.sin(j*1.46+i*2*Math.PI*3/(W-1))
+      const holgado=(.13+.87*holgura)*pliegue
+      const previo=this.relieve[k]
+      this.relieve[k]=lerp(previo,holgado,amort)
+      const cresta=this.relieve[k],relieve=smooth(s*4)*.033*cresta*(1.-.34*mojada-.40*peso)
+      this.pliegues[k*2]=cresta
+      G[3*k]=lerp(p[a],p[b],h)+relieve*lerp(nd[u*3],nd[v*3],h)
+      G[3*k+1]=lerp(p[a+1],p[b+1],h)+cresta*.009*s*s
+      G[3*k+2]=lerp(p[a+2],p[b+2],h)+relieve*lerp(nd[u*3+2],nd[v*3+2],h)
+    }
+    const A=this.g.attributes; A.position.needsUpdate=true
+    const nn=this.gn
+    for(let j=0;j<=Q;j++)for(let i=0;i<W;i++){
+      const k=(j*W+i)*3,l=(j*W+(i+W-2)%(W-1))*3,r=(j*W+(i+1)%(W-1))*3
+      const u=(Math.max(0,j-1)*W+i)*3,d=(Math.min(Q,j+1)*W+i)*3
+      const ax=G[r]-G[l],ay=G[r+1]-G[l+1],az=G[r+2]-G[l+2]
+      const bx=G[u]-G[d],by=G[u+1]-G[d+1],bz=G[u+2]-G[d+2]
+      const x=ay*bz-az*by,y=az*bx-ax*bz,z=ax*by-ay*bx,m=Math.hypot(x,y,z)||1
+      nn[k]=x/m;nn[k+1]=y/m;nn[k+2]=z/m
+    }
+    A.normal.needsUpdate=true;A.plisado.needsUpdate=true
   }
   li(a, b, L, wa, soft, rigidez=1) { const p = this.p, dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], l = Math.sqrt(dx*dx+dy*dy+dz*dz) || 1e-6; if (soft && l < L) { if (l > L * .72) return; L *= .72; } const k = rigidez*(l - L) / l; p[a] += dx * k * wa; p[a + 1] += dy * k * wa; p[a + 2] += dz * k * wa; p[b] -= dx * k * (1 - wa); p[b + 1] -= dy * k * (1 - wa); p[b + 2] -= dz * k * (1 - wa); }
 }

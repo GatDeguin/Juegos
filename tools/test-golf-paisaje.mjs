@@ -23,6 +23,16 @@ const html=integrateGolf(original,tracker,bundlePlus(esbuild)).replace('PLUS.wor
 function compare(){
  const {THREE:T,renderer:r,plus,scene,post}=GOLF
  const api=plus.st.api,imps=api.trees.variantsInfo.imps
+ // Las cuatro uniones tienen que compartir cada muestra de altura, incluso
+ // en el lado de 20 m de un triángulo del horizonte.
+ const border=new Set(),pos=scene.getObjectByName('terrainOuter').geometry.attributes.position
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getZ(i)
+  if(Math.max(Math.abs(x),Math.abs(z))!==320)continue
+  if(Math.abs(pos.getY(i)-api.height(x,z))>.0001)throw Error('Borde discontinuo '+x+', '+z)
+  border.add(x+','+z)
+ }
+ if(border.size!==2560)throw Error('Faltan muestras del perímetro '+border.size)
  const distant=scene.getObjectByName('farForest').children
  const unchanged=initialForest.solids===JSON.stringify(api.trees.colliders.slice(0,api.trees.count))
  const width=460,height=112,samples=post.rtScene.samples

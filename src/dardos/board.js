@@ -18,12 +18,59 @@ export function makeBoard(W,scene){
  g.add(new T.Mesh(mergeGeometries(washers),brass),new T.Mesh(mergeGeometries(slots),D({color:0x25170b})))
  const fg=new T.CircleGeometry(.2255,96),u=fg.attributes.uv,p=fg.attributes.position;for(let i=0;i<p.count;i++)u.setXY(i,p.getX(i)/.46+.5,p.getY(i)/.46+.5);
  const f=new T.Mesh(fg,patch(new T.MeshPhysicalMaterial({specularIntensity:.3,map:W.col('board_d'),normalMap:W.lin('board_n'),roughness:.95,envMapIntensity:.5,normalScale:new T.Vector2(.9,.9)}),{direct:true}));f.receiveShadow=true;g.add(f);
+ // The scoring radii drive the contact shadows as well. All the pattern
+ // coordinates are board-local, including in the magnifier and replays.
+ const fibre=f.material,baseFinish=fibre.onBeforeCompile,key=fibre.customProgramCacheKey()
+ fibre.customProgramCacheKey=()=>key+'|pressed-sisal'
+ fibre.onBeforeCompile=function(shader,...args){
+   baseFinish.call(this,shader,...args)
+   shader.vertexShader='varying vec2 faceXY;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfaceXY=position.xy;')
+   shader.fragmentShader='varying vec2 faceXY;\n'+shader.fragmentShader
+    .replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 xy=faceXY+vec2(.00012,.00036);
+      float radius=length(xy),phi=atan(xy.x,xy.y+.000001);
+      float footprint=max(.000025,length(fwidth(xy))*.42);
+      float wires=min(abs(radius-.2215),min(abs(radius-${RR.bull}),abs(radius-${RR.obull})));
+      wires=min(wires,min(abs(radius-${RR.t0}),abs(radius-${RR.t1})));
+      wires=min(wires,min(abs(radius-${RR.d0}),abs(radius-${RR.d1})));
+      float rib=abs(fract(phi*(10./PI))-.5)*radius*PI*.1;
+      if(radius>${RR.obull}&&radius<.1734)wires=min(wires,rib);
+      float rim=1.-smoothstep(.00029,.00166+footprint,wires);
+      float pressed=1.-smoothstep(.0015,.0046+footprint,wires);
+      vec2 tuft=xy*vec2(1545.,1940.);
+      vec2 seed=floor(tuft);
+      float fiber=fract(52.982*fract(dot(seed,vec2(.06711,.005838))));
+      float closeUp=1.-smoothstep(.00031,.00115,footprint);
+      float pit=exp(-10.*length(fract(tuft)-.5));
+      diffuseColor.rgb*=1.-.46*rim-.12*pressed;
+      diffuseColor.rgb*=1.+closeUp*((fiber-.51)*.42-.61*pit);
+      diffuseColor.rgb+=vec3(.021,.016,.009)*closeUp*smoothstep(.82,.99,fiber);
+    `)
+    .replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.92-.16*pressed+.16*(fiber-.5)*closeUp,.64,1.);
+    `)
+ }
+
  const s=new T.Mesh(new T.CylinderGeometry(.2255,.2255,.038,96,1,true),D({color:0x0b0a09,roughness:.9}));s.rotation.x=Math.PI/2;s.position.z=-.019;s.castShadow=true;g.add(s);
  const ws=[];const ring=(r,t,z=.0006)=>{const q=new T.TorusGeometry(r,t,6,120);q.translate(0,0,z);ws.push(q)};for(const r of[RR.bull,RR.obull,RR.t0,RR.t1,RR.d0,RR.d1])ring(r,.00055);
  for(let i=0;i<20;i++){const a=(i*18+9)*Math.PI/180,q=new T.CylinderGeometry(.0005,.0005,.1575,5);q.translate(0,.0159+.07875,0);q.rotateZ(-a);q.translate(0,0,.0009);ws.push(q)}
- ring(.2215,.0013,.0022);const ns=[];
- for(let i=0;i<20;i++){const n=String(ORD[i]),a=i*18*Math.PI/180,fl=Math.cos(a)<-.2,h=.0235;let x0=-(n.length*.60+(n.length-1)*.16)/2;for(const c of n){for(const st of DG[c]){const pts=st.map(([x,y])=>{let px=(x0+x*.92)*h*1.02,py=(y-.5)*h;if(fl){px=-px;py=-py}py+=.1965;const X=px*Math.cos(a)+py*Math.sin(a),Y=-px*Math.sin(a)+py*Math.cos(a);return new T.Vector3(X,Y,.0024)});ns.push(tube(pts,.00115))}x0+=.76}}
- const wm=D({color:0xb9b6ae,metalness:1,roughness:.27,envMapIntensity:1.3}),nm=D({color:0xc9c4b6,metalness:.75,roughness:.34,envMapIntensity:1.4});const w=new T.Mesh(mergeGeometries(ws.map(q=>q.toNonIndexed())),wm),n=new T.Mesh(mergeGeometries(ns.map(q=>q.toNonIndexed())),nm);w.castShadow=n.castShadow=true;w.receiveShadow=true;g.add(w,n);
+ ring(.2215,.0013,.0022);const ns=[],ties=[];
+ for(let i=0;i<20;i++){const n=String(ORD[i]),a=i*18*Math.PI/180,fl=Math.cos(a)<-.2,h=.0235;let x0=-(n.length*.60+(n.length-1)*.16)/2;for(const c of n){let support=null;for(const st of DG[c]){const pts=st.map(([x,y])=>{let px=(x0+x*.92)*h*1.02,py=(y-.5)*h;if(fl){px=-px;py=-py}py+=.1965;const X=px*Math.cos(a)+py*Math.sin(a),Y=-px*Math.sin(a)+py*Math.cos(a);return new T.Vector3(X,Y,.0024)});ns.push(tube(pts,.00139))
+    for(const sample of pts)if(!support||sample.lengthSq()>support.lengthSq())support=sample
+   }
+   const radial=support.clone().setZ(0).normalize()
+   const end=radial.clone().multiplyScalar(.2215).setZ(.0022)
+   ties.push(tube([support,end],.00068,false,3))
+   ties.push(new T.TorusGeometry(.00172,.00057,5,10).rotateY(Math.PI/2).rotateZ(-Math.atan2(radial.x,radial.y)).translate(end.x,end.y,end.z))
+   x0+=.76
+  }
+ }
+ const wm=D({color:0xb9b6ae,metalness:1,roughness:.27,envMapIntensity:1.3}),nm=D({color:0xe1ddcb,metalness:.46,roughness:.37,envMapIntensity:1.4});const w=new T.Mesh(mergeGeometries(ws.map(q=>q.toNonIndexed())),wm),n=new T.Mesh(mergeGeometries(ns.map(q=>q.toNonIndexed())),nm);w.castShadow=n.castShadow=true;w.receiveShadow=true;g.add(w,n);
+ // Each number is crimped to the perimeter, with a short mounting tab.
+ const fasteners=new T.Mesh(mergeGeometries(ties.map(q=>q.toNonIndexed())),wm)
+ fasteners.castShadow=true;g.add(fasteners)
  // La punción queda en la fibra aunque se retire el dardo. Las últimas
  // perforaciones de esta sesión comparten una sola malla y el foco del bar.
  const puncture=new T.CircleGeometry(.00225,12)

@@ -1,5 +1,11 @@
 # Sonidos de Tiro Libre
 
+## Música
+
+«Cabecera» (`cabecera.mp3`) es una instrumental original generada con Sound para Tiro Libre. La edición estéreo a 48 kHz usa ecualización y un fundido de dos compases a 100 BPM para cerrar el bucle de 43,2 segundos. La mezcla y los cambios de intensidad durante el partido se hacen en el juego.
+
+## Grabaciones de cancha
+
 Las grabaciones de Freesound se publicaron con [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). El juego incluye los archivos localmente y funciona sin conexión.
 
 | Archivo | Grabación y autor | Edición |

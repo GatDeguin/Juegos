@@ -29,6 +29,14 @@ export function dressSurface(T,court,heights){
           diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.39,.91,.66),abraded);
         }else if(uFinish>.5){
           diffuseColor.rgb*=1.+.28*brushed+.26*patchiness+.14*abraded;
+          // Granulado fino y huellas del cepillo a contraluz. Atenuar por
+          // derivadas para que los granos subpíxel no titilen al correr.
+          vec2 uvGrit=ground*vec2(1.72,1.41);
+          float clay=texture2D(uHeight,uvGrit).r;
+          float rake=texture2D(uHeight,axis*vec2(.084,1.88)).r-.5;
+          float detail=weight*(1.-smoothstep(.003,.02,length(fwidth(uvGrit))));
+          diffuseColor.rgb*=1.+detail*(.49*(clay-.5)+.22*rake);
+          roughnessFactor+=detail*(.28*(clay-.5)-.1*rake);
         }else{
           // En cemento se pule el granulado de pintura en apoyos laterales.
           // Las frenadas siguen las dos diagonales de fondo sin repetir una
@@ -103,34 +111,45 @@ export function dressSurface(T,court,heights){
 // Fragmentos de césped o arcilla. Las instancias ruedan, pierden momento en
 // cada choque y se asientan. El mismo conjunto se reutiliza durante el partido.
 export function debris(T,scene,state,reduced){
-  const count=104,pool=Array.from({length:count},()=>({life:0}))
+  const count=160,pool=Array.from({length:count},()=>({life:0}))
   const obj=new T.Object3D(),mat=new T.MeshStandardMaterial({roughness:.94})
   const bits=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),mat,count)
   bits.instanceMatrix.setUsage(T.DynamicDrawUsage);bits.frustumCulled=false;bits.count=0
-  scene.add(bits)
-  let index=0
-  const c=new T.Color(),rnd=(a,b)=>a+(b-a)*Math.random()
+  bits.name='Partículas de superficie';bits.receiveShadow=true
+  const shade=new T.InstancedMesh(new T.CircleGeometry(1,8).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({transparent:true,opacity:.24,color:0x240d08,depthWrite:false}),count)
+  shade.frustumCulled=false;shade.count=0;shade.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(bits,shade)
+  let index=0,seed=7
+  const c=new T.Color(),rnd=(a,b)=>a+(b-a)*((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   return {
-    clear(){bits.count=0;for(const p of pool)p.life=0},
-    emit(x,z,vx,vz,force){
+    clear(){bits.count=shade.count=index=0;for(const p of pool)p.life=0},
+    emit(x,z,vx,vz,force,shear=0,at=null){
       const grass=state.surface==='pasto'
       if(reduced||state.surface==='duro'||state.gfx==='bajo'||force<1)return
-      for(let i=0;i<Math.min(17,4+force);i++){
+      seed=(x*65536|0)^(z*71923|0)^(force*32768|0)
+      const burst=Math.min(1,shear/7),speed=Math.hypot(vx,vz)||1
+      const dx=vx/speed,dz=vz/speed
+      const amount=Math.min(grass?25:41,5+force*(1+burst*2.8))
+      for(let i=0;i<amount;i++){
         const p=pool[index++%count]
-        Object.assign(p,{x:x+rnd(-.037,.037),y:.016,z:z+rnd(-.037,.037),
-          vx:vx*.066+rnd(-.63,.63),vy:rnd(.25,1.12)+force*.051,vz:vz*.066+rnd(-.63,.63),
+        const along=rnd(-.026,.045),across=rnd(-.026,.026)
+        const jet=rnd(-.25,.8)+burst*rnd(.2,3.4),fan=rnd(-1,1)*(.56+burst*.83)
+        Object.assign(p,{x:x+along*dx+across*dz,y:.009,z:z+along*dz-across*dx,at,
+          vx:dx*jet+dz*fan,vy:rnd(.24,1.3)+force*rnd(.014,.084),vz:dz*jet-dx*fan,
           rot:rnd(-3,3),omega:rnd(-47,47),life:rnd(.62,1.46),grass,
-          size:rnd(.003,.008),shade:rnd(.61,1.4)})
+          size:grass?rnd(.003,.008):rnd(.0012,.0047),shade:rnd(.52,2.1)})
       }
     },
-    tick(dt,wind){
-      let n=0
+    tick(dt,wind,time){
+      let n=0,ns=0
       for(const p of pool){
         if(p.life<=0)continue
-        p.life-=dt
-        const steps=Math.ceil(dt*120)
+        const elapsed=p.at==null?dt:Math.max(0,time-p.at)
+        p.at=null;p.life-=elapsed
+        const steps=Math.ceil(elapsed*240-1e-8)
         for(let i=0;i<steps;i++){
-          const h=dt/steps,drag=p.grass?.89:.16
+          const h=elapsed/steps,drag=p.grass?.89:.16
           p.vx+=(wind.x*.32-p.vx)*drag*h;p.vz+=(wind.z*.32-p.vz)*drag*h
           p.vy-=9.81*h;p.x+=p.vx*h;p.y+=p.vy*h;p.z+=p.vz*h;p.rot+=p.omega*h
           if(p.y<p.size*.49){
@@ -141,8 +160,16 @@ export function debris(T,scene,state,reduced){
         obj.position.set(p.x,p.y,p.z);obj.rotation.set(p.rot,p.rot*.7,p.z)
         obj.scale.set(r*(p.grass?2.37:1.06),r*.47,r*.74);obj.updateMatrix()
         bits.setMatrixAt(n,obj.matrix)
-        bits.setColorAt(n++,c.set(p.grass?0x74a343:0x983f24).multiplyScalar(p.shade))
+        bits.setColorAt(n++,c.set(p.grass?0x74a343:0xb75b32).multiplyScalar(p.shade))
+        if(p.y<.088){
+          const k=r*(1-p.y/.088)
+          obj.position.set(p.x,.002,p.z);obj.rotation.set(0,p.rot,0)
+          obj.scale.set(k*(p.grass?2.3:1.45),1,k);obj.updateMatrix()
+          shade.setMatrixAt(ns++,obj.matrix)
+        }
       }
+      shade.count=ns;shade.visible=ns>0
+      if(ns)shade.instanceMatrix.needsUpdate=true
       bits.count=n;bits.visible=n>0
       if(n){bits.instanceMatrix.needsUpdate=true;bits.instanceColor.needsUpdate=true}
     }

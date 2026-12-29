@@ -108,8 +108,14 @@ body.gpEnd #banner,body.gpEnd #hud>:not(#score):not(#gpBars),body.gpEnd #gpBars{
 #gpBars{pointer-events:auto;width:2.6em;height:2.6em;font:700 1em system-ui;color:#fff;cursor:pointer;padding:0}
 #score .gpTop td{color:var(--acc);font-weight:900}
 #score .gpName{text-align:left;max-width:11em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body #score{max-width:96vw;overflow:auto;box-sizing:border-box}
+body #score :is(td,th){padding:.55em clamp(.26em,1vw,.88em);white-space:nowrap}
+@media(max-width:700px){body #score table{font-size:clamp(11px,2.5vw,15px)}body #score :is(td,th){padding:.5em .2em}body #score .gpName{max-width:16vw}}
 #score .gpRow{display:flex;justify-content:center;flex-wrap:wrap;gap:.8em;margin-top:1.1em}
 #score .gpSmall{text-align:center;margin:0}
+#score .gpMap{display:flex;align-items:center;gap:1em;margin:0 auto;max-width:24em;text-align:left}
+#score .gpMap canvas{width:clamp(72px,13vw,124px);height:auto;flex-shrink:0;border:1px solid #efe8be7a;border-radius:.24em}
+#score .gpMap p{white-space:normal;margin:.3em 0;line-height:1.35}
 @media(max-width:820px){
  body #title{padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
  body #title>#gpSetup{grid-template-columns:1fr;font-size:14px;gap:10px;flex:1 1 auto;align-content:start}
@@ -182,7 +188,7 @@ export function openMenu({plus,root}){
  const pick=(id,focus)=>{
   setup.course=id;const i=plus.courses.findIndex(x=>x.id===id),c=plus.courses[i]
   cards.forEach((b,k)=>{b.setAttribute('aria-checked',k===i);b.tabIndex=k===i?0:-1});if(focus)cards[i].focus()
-  sub.textContent=c.name+' · 3 hoyos · Par '+c.holes.reduce((n,h)=>n+h.par,0);store()
+  sub.textContent=c.name+' · '+c.holes.length+' hoyos · Par '+c.holes.reduce((n,h)=>n+h.par,0);store()
  }
  const grid=make('div',{id:'gpCourses',role:'radiogroup','aria-label':'Cancha'},cards);arrows(grid,()=>cards,i=>pick(plus.courses[i].id,true))
 
@@ -283,7 +289,12 @@ export function pauseButton(api,plus){
  styles();const quiet=e=>e.stopPropagation();api.hud.el('score').addEventListener('keydown',quiet) // Enter elige el botón, no golpea
  top.append(make('button',{id:'gpBars',className:'panel',type:'button','aria-label':'Menú de la partida',textContent:'☰',on:{keydown:quiet,click:e=>{
   e.currentTarget.blur();const box=api.hud.el('score');if(box.style.display==='block')return
-  box.replaceChildren(make('h2',{textContent:'Partida',style:'text-align:center'}),fogControl(plus),make('p',{className:'gpSmall',textContent:'Si volvés al menú, perdés los golpes de esta ronda.'}),
+  const i=api.A.hole,h=api.holes[i],map=api.scene.getObjectByName('Plano del hoyo '+(i+1))?.material.map.image
+  const mini=make('canvas',{width:344,height:412,'aria-hidden':'true'})
+  if(map)mini.getContext('2d').drawImage(map,390,34,344,412,0,0,344,412)
+  box.replaceChildren(make('h2',{textContent:h.name,style:'text-align:center'}),
+   make('div',{className:'gpMap'},map?mini:null,make('div',{},make('strong',{textContent:plus.st.course.name+' · Par '+h.par+' · '+Math.round(h.length)+' m por calle'}),make('p',{textContent:h.tip}))),
+   fogControl(plus),make('p',{className:'gpSmall',textContent:'Si volvés al menú, perdés los golpes de esta ronda.'}),
    make('div',{className:'gpRow'},make('button',{className:'btn',textContent:'Seguir jugando',on:{click:()=>{box.style.display='none'}}}),make('button',{className:'btn sec',textContent:'Volver al menú',on:{click:()=>location.reload()}})))
   box.style.display='block';box.querySelector('.btn').focus()
  }}}))

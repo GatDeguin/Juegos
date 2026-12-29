@@ -20,7 +20,18 @@ export function traje(T,opponent,player){
  }
  const woven=opponent.M.white.clone()
  woven.vertexColors=true;woven.roughness=.79;woven.sheen=.44
- woven.color.set(0xece9df)
+ woven.color.set(0xdeddd7)
+ woven.onBeforeCompile=s=>{
+  s.vertexShader='varying vec2 tramaUV;\n'+s.vertexShader.replace('#include <uv_vertex>',
+    '#include <uv_vertex>\ntramaUV=uv;')
+  s.fragmentShader='varying vec2 tramaUV;\n'+s.fragmentShader
+    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+       vec2 thread=tramaUV*vec2(86.,124.);
+       float grain=cos(6.283*thread.x)*sin(6.283*thread.y)
+           *(1.-smoothstep(.24,.6,length(fwidth(thread))));
+       roughnessFactor=clamp(roughnessFactor+grain*.13,.49,.96);
+       diffuseColor.rgb*=1.+grain*.094;`)
+ }
  const socks=opponent.M.sock.clone()
  socks.vertexColors=true;socks.color.set(0xe9edf0)
  const silver=opponent.M.lame.clone()
@@ -51,14 +62,17 @@ export function traje(T,opponent,player){
   }
   const g=new T.BufferGeometry()
   for(const [name,values,k] of [['position',pos,3],['color',color,3],['uv',uv,2]])g.setAttribute(name,new T.Float32BufferAttribute(values,k))
-  g.setIndex(index);g.computeVertexNormals()
+  g.setIndex(index);smoothSeam(g)
+  obj.geometry=g;obj.material=material
+ }
+ function smoothSeam(g){
+  g.computeVertexNormals()
   const normal=g.attributes.normal,bisect=v()
-  for(let k=0;k<rows.length;k++){
+  for(let k=0;k<normal.count/(n+1);k++){
    const a=k*(n+1)
    bisect.fromBufferAttribute(normal,a).add(v().fromBufferAttribute(normal,a+n)).normalize()
    for(const i of [a,a+n])normal.setXYZ(i,bisect.x,bisect.y,bisect.z)
   }
-  obj.geometry=g;obj.material=material
  }
  function badgeAtlas(){
   const c=document.createElement('canvas')
@@ -191,7 +205,13 @@ export function traje(T,opponent,player){
     const pinch=amplitude*sin(35*t+2*sin(a0*2))*sin(t*PI)*(atEnd?t:1-t)
     target.setXYZ(i,base.getX(i)+pinch*sin(a0),base.getY(i)+.47*pinch,base.getZ(i)+pinch*cos(a0))
    }
+   // Las normales del pliegue se interpolan al mismo tiempo que sus fibras.
+   const deformed=new T.BufferGeometry()
+   deformed.setAttribute('position',target)
+   deformed.setIndex(geo.index)
+   smoothSeam(deformed)
    geo.morphAttributes.position=[target]
+   geo.morphAttributes.normal=[deformed.attributes.normal]
    mesh.updateMorphTargets()
    bends.push({mesh,a,b,c})
   }

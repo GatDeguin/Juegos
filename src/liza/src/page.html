@@ -45,7 +45,7 @@ dl{margin:0;display:grid;grid-template-columns:7.6rem 1fr;gap:.45rem 1rem;font-s
 #replica{position:absolute;left:50%;bottom:11%;transform:translateX(-50%);width:7em;text-align:center;color:#ffe8a6;font-weight:600;font-size:1.12rem;letter-spacing:.08em;background:linear-gradient(90deg,transparent,#241609b0,transparent)}
 #replica i{display:block;height:3px;margin-top:2px;background:#ffda88;box-shadow:0 1px 5px #130b02}
 #say{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);font-size:1.5rem;font-weight:600;text-align:center;opacity:0;transition:opacity .2s;width:90%;color:#fbf0d6}#say.big{font-family:"Grenze Gotisch";font-size:3.4rem;line-height:1}
-#intro{position:absolute;left:0;right:0;top:13%;text-align:center}#intro .black{font-size:clamp(2.6rem,8vw,5.8rem)}#intro p{margin:.8rem auto 0;font-size:1.5rem}
+#intro{position:absolute;left:0;right:0;top:13%;text-align:center}#intro .black{font-size:clamp(1.95rem,5.4vw,4.65rem);line-height:1.03;text-wrap:balance}#ronda{display:block;color:#fff6d7;font:600 .96rem/1.8 system-ui;letter-spacing:.1em;text-transform:uppercase}#intro p{margin:.8rem auto 0;font-size:1.5rem}
 #obj{position:absolute;left:50%;top:1.2rem;transform:translateX(-50%);width:min(30rem,88%);text-align:center;font-size:1.25rem;line-height:1.25}#obj p{margin:0 auto .5rem}#obj .bar{border-radius:3px;height:5px}
 #cam{position:absolute;right:1.2rem;bottom:1.2rem;width:clamp(7rem,13vw,12rem)}#cam canvas{width:100%;display:block;border-radius:3px}#camwarn{background:var(--rubia);padding:.25rem .6rem;font-size:1rem;line-height:1.2;border-radius:3px;margin-bottom:.4rem;text-shadow:none}
 #pain{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:0;background:radial-gradient(ellipse at center,transparent 42%,rgba(96,6,5,.80) 108%);background-size:140% 140%}
@@ -100,7 +100,7 @@ body.playing.sinMarcador #cam canvas { opacity:0 }
   <div id="he"><div class="fig" id="figHe"></div><div><div class="black" id="rname"></div><p id="rtitle"></p></div></div>
   <div id="marca"><div class="black" id="pts"></div><div id="feed"></div></div>
   <div id="me"><div class="fig" id="figMe"></div><div id="breath">Aliento<div><i></i></div></div></div>
-  <div id="intro" hidden><div class="black" id="iname"></div><p id="isay"></p></div>
+  <div id="intro" hidden><span id="ronda"></span><div class="black" id="iname"></div><p id="isay"></p></div>
   <div id="obj" hidden><strong id="cuenta"></strong><p></p><small id="motivo" role="status"></small><div class="bar"><i></i></div></div>
   <div id="replica" hidden>Atacá<i></i></div>
   <div id="say" role="status"></div>
@@ -111,7 +111,7 @@ body.playing.sinMarcador #cam canvas { opacity:0 }
 
 <section class="panel" id="menu" hidden>
   <h1>Liza</h1>
-  <p>Siete rivales, un corral de barro y la espada que tengas en la mano. El que gana saquea al que pierde.</p>
+  <p>Trece rivales, un corral de barro y la espada que tengas en la mano. El que gana saquea al que pierde.</p>
   <div class="rows">
     <button class="row" data-modo="torneo" data-first><strong>Torneo</strong><span>Del porquero a la Condestable. Ganás, saqueás, seguís.</span></button>
     <button class="row" data-modo="maestro"><strong>Maestro</strong><span>Cinco lecciones para atacar, parar y responder.</span></button>

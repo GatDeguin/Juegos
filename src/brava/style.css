@@ -155,5 +155,7 @@ main[data-page=ride] .view{position:absolute;bottom:3.7vh;right:2.4vw}
 :is([data-page=ranking],[data-page=handoff]) h2{overflow-wrap:anywhere}
 #places{padding-inline-start:1.5em}
 #places li:first-child{color:var(--mint)}
+#bothHands{font-size:.87em;color:var(--mint);line-height:1.2;margin:.58em auto;text-align:center}
+#bothHands meter{display:block;width:100%;height:7px;margin-top:4px;accent-color:var(--mint)}
 @media(max-width:600px){.lineup>div,.settings{gap:4px;font-size:14px}.custom{font-size:14px}}
 @media(orientation:landscape) and (max-height:620px){.hero{padding-top:3vh}.stack{margin-top:2vh;gap:.08em}.custom{font-size:13px;min-height:30px}h1{font-size:24vh}}

@@ -4,7 +4,9 @@ import {resolve,sep} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {chromium} from 'playwright'
 import assert from 'node:assert/strict'
-mkdirSync('qa/pulso-ring',{recursive:true})
+const keep=process.env.MEMORIA!=='1'
+if(keep)mkdirSync('qa/pulso-ring',{recursive:true})
+const capture=(p,file)=>p.screenshot({type:'jpeg',...(keep?{path:'qa/pulso-ring/'+file+'.jpg'}:{})})
 const server=createServer((req,res)=>{
   const name=resolve('docs','.'+new URL(req.url,'http://localhost').pathname)
   if(!name.startsWith(resolve('docs')+sep)||!existsSync(name)){res.writeHead(404);res.end();return}
@@ -59,7 +61,7 @@ try{
   await p.waitForTimeout(320)
   // Pose calibration above uses real MediaPipe on simulated video. From here
   // we inject a deterministic trajectory at the normalized pose boundary.
-  await p.screenshot({path:'qa/pulso-ring/pose-'+offline+'.jpg'})
+  await capture(p,'pose-'+offline)
   console.log('golpe espacial',await p.evaluate(()=>{
     const {cam,story,fight:f}=storyTest,box=story.cam.box
     if(!f.ring)throw Error('No hay ring activo')
@@ -80,7 +82,7 @@ try{
     return f.enemy.hp
   }))
   await p.waitForFunction(()=>storyTest.fight.stats.landed===1,null,{timeout:7000})
-  await p.screenshot({path:'qa/pulso-ring/contacto-'+offline+'.jpg'})
+  await capture(p,'contacto-'+offline)
   console.log('contacto',await p.evaluate(()=>{
     const {story,fight:f}=storyTest
     const box=story.cam.box
@@ -90,10 +92,10 @@ try{
     return [f.stats,f.ring.notice]
   }))
   await p.waitForTimeout(340)
-  await p.screenshot({path:'qa/pulso-ring/pulso-'+offline+'.jpg'})
+  await capture(p,'pulso-'+offline)
   await p.evaluate(()=>{storyTest.story.options.pov=0})
   await p.waitForTimeout(310)
-  await p.screenshot({path:'qa/pulso-ring/lateral-'+offline+'.jpg'})
+  await capture(p,'lateral-'+offline)
   console.log('combate',await p.evaluate(()=>{
     const {story,fight:f}=storyTest,box=story.cam.box
     const pose=[33,3,0,1680,0,0,1470,-52,0,1000,-90,-222,1260,57,-62,1650,185,222,1260,50,265,1370,162,0]
@@ -102,7 +104,7 @@ try{
     return [f.player.hp,f.previous]
   }))
   await p.waitForFunction(()=>storyTest.fight.stats.blocks>0,null,{timeout:9000})
-  await p.screenshot({path:'qa/pulso-ring/bloqueo-'+offline+'.jpg'})
+  await capture(p,'bloqueo-'+offline)
   await p.evaluate(()=>{
     const {story,fight:f}=storyTest,box=story.cam.box
     story.options.pov=2
@@ -116,7 +118,7 @@ try{
     }
   })
   await p.waitForFunction(()=>storyTest.fight.stats.dodges>0,null,{timeout:9000})
-  await p.screenshot({path:'qa/pulso-ring/esquiva-'+offline+'.jpg'})
+  await capture(p,'esquiva-'+offline)
   console.log(await p.evaluate(()=>[storyTest.fight.stats,storyTest.fight.history.slice(-2)]))
   await p.evaluate(()=>{window.blank=true})
   await p.waitForTimeout(950)

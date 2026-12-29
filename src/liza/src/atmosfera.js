@@ -60,19 +60,30 @@ vec3 boveda(vec3 d,vec3 fondo){
 // la transmitancia. La composición limita el alcance en cada píxel de la espada.
 function pasoDeBruma(){
   return pass(`${field}
-    uniform sampler2D depth;
-    uniform mat4 inversa;
+    #include <packing>
+    uniform sampler2D depth,mapaSol;
+    uniform mat4 inversa,sombra;
+    uniform vec4 hogares[10];
     uniform vec3 origen,sol,niebla,tinte;
     uniform vec2 tanF;
     uniform float densidad,tiempo,intensidad;
     uniform int pasos;
+    float visibilidad(vec3 p){
+      vec3 q=(sombra*vec4(p,1.)).xyz;
+      float borde=max(abs(q.x-.5),abs(q.y-.5));
+      if(borde>=.5)return 1.;
+      float altura=unpackRGBAToDepth(texture2D(mapaSol,q.xy));
+      return mix(.18,1.,max(smoothstep(.43,.5,borde),smoothstep(-.004,.002,altura-q.z)));
+    }
     void main(){
       float z=11./(220.-219.95*texture2D(depth,u).r);
       vec3 v=(inversa*vec4((2.*u-1.)*tanF,-1.,0.)).xyz;
       float l=min(z,27.)*length(v);
       vec3 d=normalize(v);
       float ds=max(0.,l-1.6)/float(pasos);
-      float fase=.16+.84*pow(max(0.,dot(d,sol)),9.);
+      // Fase de Henyey-Greenstein normalizada para un medio poco denso.
+      float coseno=clamp(dot(d,sol),-1.,1.);
+      float fase=.085+.093*.64/pow(1.36-1.2*coseno,1.5);
       float T=1.;
       vec3 S=vec3(0.);
       for(int i=0;i<10;i++){
@@ -80,20 +91,40 @@ function pasoDeBruma(){
         vec3 p=origen+d*(1.6+(float(i)+.5)*ds);
         vec3 q=p*vec3(.24,.41,.24)+vec3(-tiempo*.053,0.,tiempo*.019);
         float vapor=.65*n3(q)+.35*n3(q*2.73);
-        float rho=densidad*(.18+1.15*smoothstep(.31,.71,vapor))*exp(-max(.0,p.y)*.53);
+        float bajo=exp(-max(.0,p.y)*.85);
+        float banco=smoothstep(.39,.67,vapor);
+        float rho=densidad*(.22+1.26*banco)*(.28+.72*bajo);
+        rho*=1.+bajo*banco*.48;
         float a=1.-exp(-rho*ds);
-        float luz=1.-.63*smoothstep(.28,.75,n3(q+sol*.66));
-        S+=T*a*(niebla+tinte*luz*intensidad*fase*1.23);
+        float luz=visibilidad(p)*(1.-.58*smoothstep(.28,.75,n3(q+sol*.66)));
+        S+=T*a*(niebla*(.60+.37*luz)+tinte*luz*intensidad*fase*1.73);
         T*=1.-a;
       }
+      // Integral de 1/(r² + radio²) en un tramo finito del rayo hasta la
+      // superficie opaca. Un radio de fuente evita singularidades en la llama.
+      float fuego=0.;
+      for(int i=0;i<10;i++){
+        vec3 q=hogares[i].xyz-origen;
+        float z0=dot(q,d);
+        vec3 radial=q-z0*d;
+        float b2=dot(radial,radial);
+        if(b2>=6.25||z0<-.6||z0>l+2.5)continue;
+        float b=sqrt(b2+(i<6?.034:.012));
+        float integral=(atan((l-z0)/b)+atan(z0/b))/b;
+        fuego+=integral*(i<6?.74:1.91)*hogares[i].w*(1.-smoothstep(.03,6.25,b2));
+      }
+      S+=vec3(1.,.309,.060)*fuego*T*densidad*.061;
       gl_FragColor=vec4(S,T);
-    }`,{tNoise:grano3D,depth:null,inversa:new THREE.Matrix4(),origen:V(),sol:V(),niebla:V(),tinte:V(),
+    }`,{tNoise:grano3D,depth:null,mapaSol:null,sombra:new THREE.Matrix4(),hogares:[...lumbres.focos,...luzPalco],
+      inversa:new THREE.Matrix4(),origen:V(),sol:V(),niebla:V(),tinte:V(),
       tanF:new THREE.Vector2(),densidad:0,tiempo:0,intensidad:0,pasos:6})
 }
 function integrarBruma(post,depth,am){
   if(!post.volumen)return
   const m=post.mVol||(post.mVol=pasoDeBruma()),u=m.uniforms
   u.depth.value=depth
+  u.mapaSol.value=Mundo.sun.shadow.map.texture
+  u.sombra.value.copy(Mundo.sun.shadow.matrix)
   u.inversa.value.copy(camera.matrixWorld)
   u.origen.value.setFromMatrixPosition(camera.matrixWorld)
   u.sol.value.copy(Mundo.sd)
@@ -101,7 +132,7 @@ function integrarBruma(post,depth,am){
   u.tinte.value.set(...am.sol)
   const p=camera.projectionMatrixInverse.elements
   u.tanF.value.set(p[0],p[5]);u.tiempo.value=Mundo.uT.value
-  u.densidad.value=.008+am.dens*.97
+  u.densidad.value=.006+am.dens*.84
   u.intensidad.value=am.rayo+.16*Mundo.uS.destello.value
   u.pasos.value=post.q===PERFILES.ultra?10:5
   post.run(m,post.volumen)
@@ -197,6 +228,5 @@ function ondear(f,t,dt,lluvia){
     x[c]-=dx*v;x[c+1]-=dy*v;x[c+2]-=dz*v
   }
   f.f.rotation.y=-.53+.21*Math.sin(t*.49+f.s)
-  geo.attributes.position.needsUpdate=true
-  geo.computeVertexNormals()
+  normalesDeTela(geo,W)
 }

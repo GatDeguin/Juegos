@@ -41,7 +41,7 @@ export async function testGolf(p,{menu,golf,fixture}){
   const name='Golf Serrano'
   assert.equal(await p.locator('nav a[href="'+golf+'"] h2').textContent(),name)
   await open(true)
-  assert.equal(await p.title(),name+' · 3 hoyos')
+  assert.equal(await p.title(),name+' · 8 hoyos')
   assert.equal(await p.textContent('#title h1'),name)
   assert.equal(await p.evaluate(()=>document.activeElement.id),'bKey')
   const fogChoice=(root,label)=>p.locator(root+' .gpFog').getByRole('radio',{name:label,exact:true})

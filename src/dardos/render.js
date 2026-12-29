@@ -16,7 +16,7 @@ const LPARS=C.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * d
  vec3 irradiance = dotNL * directLight.color;
 #endif`).replace('reflectedLight.directSpecular += irradiance * specularBRDF','reflectedLight.directSpecular += dotNL * directLight.color * specularBRDF');
 /** modo: 'lm' lightmap | 'vl' luz por vértice | 'dyn' tiempo real ; direct: además recibe luces */
-export function patch(m,{baked=null,lmx=1,direct=false,skin=false,glass=0,uB=null,trans=0,occl=1}={}){
+export function patch(m,{baked=null,lmx=1,direct=false,skin=false,cloth=false,glass=0,uB=null,trans=0,occl=1}={}){
  m.defines=m.defines||{};if(baked||direct)m.defines.BPC='';if(skin)m.defines.PIEL='';
  m.onBeforeCompile=s=>{
   s.uniforms.uLM={value:lmx*PI};s.uniforms.uB=uB||{value:1};s.uniforms.uT=U.t;
@@ -36,16 +36,40 @@ export function patch(m,{baked=null,lmx=1,direct=false,skin=false,glass=0,uB=nul
 #endif`);
    if(trans)f=f.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>\n reflectedLight.indirectDiffuse+=diffuseColor.rgb*bk*${trans.toFixed(2)};`)
   }
-  if(skin)f=f.replace('#include <opaque_fragment>',`
+  if(cloth||skin){
+    const attr='varying vec3 surfaceP;\n'
+    s.vertexShader=attr+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n surfaceP=position;')
+    f=attr+f
+  }
+  if(cloth)f=f.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float clothPhase=surfaceP.y*170.+sin(surfaceP.z*34.+surfaceP.x*37.)*3.;
+    float fabric=sin(clothPhase)+.43*sin(clothPhase*2.61);
+    float visibleFold=1.-smoothstep(1.2,3.3,fwidth(clothPhase));
+    diffuseColor.rgb*=1.+.077*fabric*visibleFold;
+  `).replace('#include <opaque_fragment>',`
+    float sheen=pow(1.-saturate(dot(normal,normalize(vViewPosition))),4.);
+    outgoingLight+=diffuseColor.rgb*sheen*.36;
+    #include <opaque_fragment>`)
+  if(skin)f=f.replace('#include <roughnessmap_fragment>',`
+    #include <roughnessmap_fragment>
+    vec3 poreCell=floor(surfaceP*685.);
+    float pore=fract(52.982*fract(dot(poreCell,vec3(.06711,.005838,.157))));
+    float poreMix=1.-smoothstep(.00093,.0035,length(fwidth(surfaceP)));
+    roughnessFactor=clamp(roughnessFactor+.18*(pore-.5)*poreMix,.34,.91);
+    diffuseColor.rgb*=1.+.106*(pore-.5)*poreMix;`)
+    .replace('#include <opaque_fragment>',`
     float rimSkin=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
     float softSkin=smoothstep(-.65,.32,normal.y);
     outgoingLight+=vec3(.48,.18,.095)*rimSkin*diffuseColor.rgb*(.64+softSkin);
     outgoingLight*=mix(vec3(.89,.84,.81),vec3(1.05,1.,.97),softSkin);
+    float faceFill=dot(normal,normalize(vec3(.36,.41,1.)));
+    outgoingLight+=diffuseColor.rgb*(.021+.046*smoothstep(-.55,.89,faceFill))*vec3(.96,.93,1.15);
     #include <opaque_fragment>
   `)
   if(glass)f=f.replace('#include <opaque_fragment>',`float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);float al=clamp(mix(diffuseColor.a,min(1.,diffuseColor.a+.55),fr),0.,1.);gl_FragColor=vec4((totalDiffuse+totalEmissiveRadiance)*al+totalSpecular,al);`);
   s.fragmentShader=f};
- m.customProgramCacheKey=()=>[baked,direct,skin,glass,!!uB,trans,occl].join();return m
+ m.customProgramCacheKey=()=>[baked,direct,skin,cloth,glass,!!uB,trans,occl].join();return m
 }
 //
 export function makeRenderer(cv){
@@ -63,7 +87,7 @@ export function buildScene(P,scene,aniso){
   if(d.n){m.normalMap=lin(d.n);m.normalScale.setScalar(n==='damero'?.8:1)}if(d.r)m.roughnessMap=lin(d.r);
   if(d.arm){const a=lin(d.arm);m.roughnessMap=a;m.roughness=1;m.metalnessMap=a;m.metalness=1}
   if(d.coat){m.clearcoat=d.coat;m.clearcoatRoughness=.09}
-  if(grp==='C'){m.userData.uB={value:1};if(d.alpha){m.transparent=false;m.alphaTest=.42;m.alphaToCoverage=true;m.side=T.DoubleSide;m.envMapIntensity=.55}if(n.endsWith('_eye')){m.envMapIntensity=1.5;m.userData.uB.value=0;m.userData.fijo=1;m.color.setScalar(1.45);m.emissiveMap=m.map;m.emissive=new T.Color(.045,.04,.035)}if(n.endsWith('_lash'))m.alphaTest=.78;if(n.endsWith('_clo'))m.envMapIntensity=.35;if(n.endsWith('_skin'))m.envMapIntensity=.8;patch(m,{baked:'vl',lmx:J.lm.v,uB:m.userData.uB,skin:!!d.skin});return M[key]=m}
+  if(grp==='C'){m.userData.uB={value:1};if(d.alpha){m.transparent=false;m.alphaTest=.42;m.alphaToCoverage=true;m.side=T.DoubleSide;m.envMapIntensity=.55}if(n.endsWith('_eye')){m.envMapIntensity=1.5;m.userData.uB.value=0;m.userData.fijo=1;m.color.setScalar(1.45);m.emissiveMap=m.map;m.emissive=new T.Color(.045,.04,.035)}if(n.endsWith('_lash'))m.alphaTest=.78;if(n.endsWith('_clo'))m.envMapIntensity=.35;if(n.endsWith('_skin'))m.envMapIntensity=.8;patch(m,{baked:'vl',lmx:J.lm.v,uB:m.userData.uB,skin:!!d.skin,cloth:n.endsWith('_clo')});return M[key]=m}
   if(d.glass){m.transparent=true;m.depthWrite=d.glass===2;m.blending=T.CustomBlending;m.blendSrc=T.OneFactor;m.blendDst=T.OneMinusSrcAlphaFactor;m.opacity=d.glass===2?.93:n==='vidrio_c'?.10:.74;m.envMapIntensity=1.5;m.color.multiplyScalar(n==='cerveza'?1:n==='vidrio_z'?.42:n==='vidrio_r'?.55:.8);if(n==='cerveza'){m.emissive=new T.Color().setRGB(.15,.05,.004);patch(m,{glass:1});return M[key]=m}patch(m,{baked:'vl',lmx:J.lm.v,glass:1,trans:.22,occl:0});return M[key]=m}
   if(n==='espuma'){m.emissive=new T.Color().setRGB(.05,.042,.03);patch(m,{});return M[key]=m}
   if(grp==='A'||grp==='P'){m.lightMap=lm[grp];if(n==='damero')m.envMapIntensity=.85;if(n==='espejo')m.envMapIntensity=.55;patch(m,{baked:'lm',lmx:J.lm['lm'+grp],direct:grp==='P'})}else patch(m,{baked:'vl',lmx:J.lm.v});

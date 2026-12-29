@@ -2,11 +2,20 @@
 
 **Convertí tu casa en un salón de arcade con solo la webcam.**
 
-[**Abrir FICHINES en privado con GitHub Codespaces**](https://codespaces.new/GatDeguin/Juegos?quickstart=1)
+[**Jugar a FICHINES en GitHub Pages**](https://gatdeguin.github.io/Juegos/)
+
+Abrí la biblioteca en Chrome o Edge y elegí uno de los 23 juegos. Podés jugar desde el navegador sin iniciar sesión ni activar Codespaces.
+
+<details>
+<summary>Abrir una sesión privada de desarrollo en Codespaces</summary>
+
+[Abrir GitHub Codespaces](https://codespaces.new/GatDeguin/Juegos?quickstart=1)
 
 Iniciá sesión con tu cuenta de GitHub. Elegí crear o reanudar el entorno. Cuando arranque, abrí **Puertos → Fichines (8080) → Abrir en el navegador** si la biblioteca no aparece sola. Mantené la visibilidad **Privada**. Podés guardar la dirección de la biblioteca en Favoritos y volver a usarla mientras ese entorno esté activo.
 
 Para jugar a distancia no hace falta dejar encendida tu PC. [Codespaces consume tiempo de cómputo y almacenamiento](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces). Cuando termines, detené el entorno desde [tus Codespaces](https://github.com/codespaces). Si volvés a un entorno anterior, actualizalo con `git pull --ff-only` y recargá la biblioteca.
+
+</details>
 
 También podés abrir la edición web en tu PC con Node.js 22 o posterior. Desde la carpeta del juego ejecutá `node tools/fichines-privado.mjs` y entrá en [FICHINES local](http://127.0.0.1:8080/). No necesitás compilar ni instalar dependencias para usar la edición incluida.
 

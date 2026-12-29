@@ -16,15 +16,29 @@ export function fabric(){
   }
   ctx.fillStyle='#f3ddae'
   for(let y=0;y<512;y+=8)for(const x of [4,122])ctx.fillRect(x,y,2,4)
-  for(let y=0;y<512;y+=3){ctx.fillStyle='#05192533';ctx.fillRect(0,y,128,1)}
+  const relief=document.createElement('canvas')
+  relief.width=c.width;relief.height=c.height
+  const w=relief.getContext('2d'),rnd=randomSource(167),pixels=w.createImageData(128,512)
+  for(let y=0;y<512;y++)for(let x=0;x<128;x++){
+    const edge=Math.min(x,127-x,y,511-y)
+    const thread=(x%2===y%2?1:-1)*(17+5*Math.sin(y*.6))
+    const fold=18*Math.sin(x*.184+.8*Math.sin(y*.043))
+    const seam=edge<3?-50:edge===5?38:0
+    const v=128+fold+thread+seam+rnd()*18
+    const j=4*(x+y*128)
+    pixels.data.set([v,v,v,255],j)
+  }
+  w.putImageData(pixels,0,0)
+  ctx.globalAlpha=.24;ctx.globalCompositeOperation='multiply';ctx.drawImage(relief,0,0)
+  const bumpMap=new T.CanvasTexture(relief);bumpMap.anisotropy=4
   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
-  return new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0x91fff7,emissiveIntensity:.88,side:T.DoubleSide,roughness:.9})
+  return new T.MeshStandardMaterial({map:tex,emissiveMap:tex,emissive:0x91fff7,emissiveIntensity:.49,bumpMap,bumpScale:.00064,side:T.DoubleSide,roughness:.79})
 }
 
 // Tela de las puertas con la primera columna cosida al mástil. El resto de
 // los puntos responde al viento, la gravedad y el rebufo al pasar la tabla.
 export function pennant(group,p,d,mat,s){
-  const nx=5,ny=12,geo=new T.PlaneGeometry(1,1,nx,ny)
+  const nx=8,ny=16,geo=new T.PlaneGeometry(1,1,nx,ny)
   const pts=[],prev=[],links=[]
   const origin=p(0,0)
   const link=(i,j)=>links.push([i,j,pts[i].distanceTo(pts[j])])
@@ -33,6 +47,7 @@ export function pennant(group,p,d,mat,s){
     const pos=p(.077+u*.51,2.43-v*(1.78-u*.16)).sub(origin)
     pts.push(pos);prev.push(pos.clone())
     if(j)link(index,index-1)
+    if(j>=2)link(index,index-2)
     if(i)link(index,index-nx-1)
     if(i&&j)link(index,index-nx-2)
     if(i&&j<nx)link(index,index-nx)
@@ -68,12 +83,12 @@ export function pennant(group,p,d,mat,s){
         const u=i%(nx+1)/nx
         if(!u)continue
         const q=pts[i],old=prev[i]
-        delta.copy(q).sub(old).multiplyScalar(.954)
+        delta.copy(q).sub(old).multiplyScalar(.958)
         old.copy(q)
         q.add(delta).addScaledVector(horizontal,dt*dt*31)
         q.y-=dt*dt*6.4
         const gust=5+16*Math.sin(t*9-u*4+i*.075+s)+6*Math.cos(t*14+q.y*6)
-        q.addScaledVector(wind,dt*dt*gust*blast)
+        q.addScaledVector(wind,dt*dt*(gust+6*Math.sin(11*t-q.y*8.7+s*.35-u*3.8))*blast)
       }
       for(let step=0;step<4;step++)for(const [i,j,len] of links){
         const a=pts[i],b=pts[j],pinned=i%(nx+1)===0,locked=j%(nx+1)===0

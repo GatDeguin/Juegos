@@ -6,7 +6,7 @@ import {gzipSync} from 'node:zlib'
 
 const base='src/liza/'
 const read=file=>fs.readFileSync(base+'src/'+file,'utf8')
-const parts=['a-base','r-render','retrato','r-material','r-trazado','atmosfera','agua','m-mundo','c-cuerpo','vestuario','c2-rival','g-gente','miembros','x-efectos','s-sonido','d-camara','pose','e-jugador','f-juego']
+const parts=['a-base','r-render','retrato','r-material','r-trazado','atmosfera','agua','lumbres','pabellon','m-mundo','c-cuerpo','vestuario','c2-rival','g-gente','miembros','x-efectos','s-sonido','brazos','d-camara','pose','e-jugador','f-juego']
 
 export function buildLiza({esbuild,modules,pack,preview,offlineFile}){
   const gnm=esbuild.buildSync({entryPoints:['src/gnm/gestos.js'],bundle:true,format:'iife',globalName:'GNM',minify:true,write:false}).outputFiles[0].text
@@ -33,7 +33,7 @@ export function buildLiza({esbuild,modules,pack,preview,offlineFile}){
       fs.copyFileSync(path.join(vision,'wasm',file),'docs/liza/'+file)
     }
   }
-  const tracker={js:'liza/vision.js',loader:'liza/vision_wasm_internal.js',wasm:'liza/vision_wasm_internal.wasm',mano:'models/hand.task',cara:'models/liza-face.tflite'}
+  const tracker={js:'liza/vision.js',loader:'liza/vision_wasm_internal.js',wasm:'liza/vision_wasm_internal.wasm',mano:'models/hand.task',cara:'models/liza-face.tflite',pose:'models/pose.task'}
   const template=read('page.html')
   const common={F1:font('grenze-gotisch',700),F2:font('grenze',400),F3:font('grenze',600),THREE:three,GAME:game}
   function write(file,offline){

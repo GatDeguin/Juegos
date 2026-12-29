@@ -9,7 +9,7 @@ const tau=Math.PI*2,v=(x,y,z)=>new T.Vector3(x,y,z)
 // también al reflejar desde el mar. La cresta se muestrea con más densidad
 // que el pie para conservar las aristas contra la luz del atardecer.
 function ridge(far){
-  const n=1456,rows=28,stride=n+1
+  const n=1728,rows=31,stride=n+1
   const positions=new T.BufferAttribute(new Float32Array(stride*(rows+1)*3),3)
   const colors=new T.BufferAttribute(new Float32Array(positions.array.length),3)
   const triangles=[],seed=far?32:71
@@ -17,21 +17,27 @@ function ridge(far){
     const angle=i/n*tau
     const x=Math.sin(angle),z=-Math.cos(angle)
     const valley=clamp((x*sunDir.x+z*sunDir.z-.79)*5.24)
-    const range=far?3720:2930
-    const profile=fbm(x*7+seed,z*7+seed)
+    // The NE island extends past 2.9 km from the centre of the bay.
+    // Set both foothills behind its coast, including in the sea mirror.
+    const outer=clamp((x*.85-z*.53-.82)/.16)
+    const clearance=outer*outer*(3-2*outer)
+    const range=(far?3720:2930)+clearance*946
+    const profile=.61*fbm(x*5+seed,z*5+seed)+.39*fbm(x*2.5+seed,z*2.5+seed)
+    const bench=.4+.6*fbm(x*12+seed,z*12+seed)
     const coast=1-.46*clamp((z+.34)*1.21)
     const mass=coast*((far?343:182)+profile*(far?930:695))*(1-.65*valley**2)
     for(let j=0;j<=rows;j++){
       const t=j/rows,idx=i+j*stride
-      const shape=1-Math.abs(t-.8)/.8
+      const shape=1-Math.pow(Math.abs(t-.8)/.8,1.37)
       const u=seed+x*19+1.23*t,w=seed+z*19+t*2.1
       let crest=0,frequency=1,weight=.54
       for(let k=0;k<5;k++){
         crest+=weight*(1-Math.abs(value(u*frequency,w*frequency)*2-1))
         frequency*=2.07;weight*=.52
       }
-      const r=range+(t-.8)*862+343*(profile-.4)+110*(crest-.5)
-      const h=(mass*(.64+.51*crest)*shape-51)*(1-clamp((t-.81)*5.3))
+      const r=range+(t-.8)*(946-clearance*331)+286*(profile-.4)+69*(crest-.5)
+      const gullies=fbm(x*54+t*1.4+seed,z*54+t*1.84+seed)
+      const h=(mass*(.53+.31*crest+.21*bench+.084*gullies)*shape-51)*(1-clamp((t-.81)*5.3))
       positions.setXYZ(idx,r*x,seaLevel+h-6,-926+r*z)
       if(i&&j)triangles.push(idx-stride-1,idx-1,idx,idx,idx-stride,idx-stride-1)
     }
@@ -45,7 +51,7 @@ function ridge(far){
     if(normal.y<0)normal.negate()
     const y=p.y-seaLevel,light=clamp(normal.dot(sunDir)*1.27-.05)
     const snow=clamp((y-515+110*normal.y+97*(fbm(p.x*.014,p.z*.014)-.6))*.022)
-    const rock=clamp(.31+normal.y*.28+normal.x*.51+normal.z*.27)*(far?.53:.92)
+    const rock=clamp(.25+normal.y*.3+normal.x*.48+normal.z*.19+.22*fbm(p.x*.018,p.z*.018))*(far?.53:.92)
     const scattering=clamp((p.x*sunDir.x+(p.z+926)*sunDir.z)/Math.hypot(p.x,p.z+926))**6
     const haze=clamp(Math.exp(-Math.max(0,y)*.006)+.52*scattering+.26*clamp(p.z*.001))
     const c=new T.Color(far?0x826880:0x394759).multiplyScalar(.61+rock*.56)

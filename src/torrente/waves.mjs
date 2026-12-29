@@ -10,13 +10,17 @@ const spectrum=[
  return [Math.sin(a),Math.cos(a),k,h,q,Math.sqrt(9.81*k)+k*flow]
 })
 export const waves=`
+vec2 gradientWave;
 void wave(inout vec3 offset,inout vec3 jac,vec2 p,float t,float amount,vec2 d,float k,float h,float q,float omega){
  float phase=k*dot(d,p)-omega*t;
  float y=amount*h*sin(phase);
- offset+=vec3(d.x,0.,-d.y)*q*amount*h*cos(phase)+vec3(0.,y,0.);
+ float c=amount*h*cos(phase);
+ gradientWave+=k*c*d;
+ offset+=vec3(d.x,0.,-d.y)*q*c+vec3(0.,y,0.);
  jac-=q*k*y*vec3(d.x*d.x,d.x*d.y,d.y*d.y);
 }
 vec3 swell(vec2 p,float t,float amount,out float determinantXZ){
+ gradientWave=vec2(0.);
  vec3 offset=vec3(0.),jac=vec3(1.,0.,1.);
  ${spectrum.map(([x,y,k,h,q,w])=>'wave(offset,jac,p,t,amount,vec2('+x+','+y+'),'+[k,h,q,w].join(',')+');').join('\n ')}
  determinantXZ=jac.x*jac.z-jac.y*jac.y;

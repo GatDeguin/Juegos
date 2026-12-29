@@ -6,17 +6,18 @@ import assert from 'node:assert/strict'
 
 const source=readFileSync('docs/tracker.js','utf8')
 
-async function exercise(role,fault){
+async function exercise(role,fault,failModel){
+  const fails=kind=>!failModel||failModel===kind
   const messages=[],models=[],runs=[],closed=[]
   const stub=kind=>({
     async createFromOptions(files,{baseOptions:{delegate}}){
       const tag=kind+'-'+delegate
       models.push(tag)
-      if(delegate==='GPU'&&fault==='setup')throw Error('GPU setup failed')
+      if(delegate==='GPU'&&fault==='setup'&&fails(kind))throw Error('GPU setup failed')
       return {
         detectForVideo(image,time){
           runs.push([tag,time])
-          if(delegate==='GPU'&&fault==='runtime')throw Error('GPU unavailable')
+          if(delegate==='GPU'&&fault==='runtime'&&fails(kind))throw Error('GPU unavailable')
           return {landmarks:[],faceLandmarks:[]}
         },
         close(){closed.push(tag)}
@@ -24,7 +25,7 @@ async function exercise(role,fault){
     }
   })
   const self={
-    location:{href:'https://example.invalid/tracker.js?ring=2'},
+    location:{href:'https://example.invalid/tracker.js?ring=4'},
     vision:{FilesetResolver:{forVisionTasks:async()=>({})},PoseLandmarker:stub('pose'),
       HandLandmarker:stub('hand'),FaceLandmarker:stub('face')}
   }
@@ -59,7 +60,25 @@ const secondary=await exercise('corner')
 assert.deepEqual(secondary.models,['hand-CPU','face-CPU'])
 assert.equal(secondary.runs.filter(([k])=>k==='face-CPU').length,2)
 assert.equal(secondary.runs.filter(([k])=>k==='hand-CPU').length,8)
-for(const role of ['hands','view','boxing','all','ring']){
+// On small devices all three models share one worker and one image.
+for(const fault of [null,'setup','runtime','unsupported']){
+  for(const kind of ['hand','pose',null]){
+    const {messages,models,runs,closed}=await exercise('boxing',fault,kind)
+    assert.equal(runs.filter(([name])=>name==='face-CPU').length,2)
+    for(const name of ['hand','pose']){
+      const fails=fault==='unsupported'||!!fault&&(!kind||kind===name)
+      assert.ok(models.includes(name+(fails?'-CPU':'-GPU')))
+      const calls=runs.filter(([k])=>k.startsWith(name))
+      if(fails&&fault==='runtime'){
+        assert.ok(closed.includes(name+'-GPU'))
+        assert.deepEqual(calls.shift(),[name+'-GPU',40])
+        assert.equal(messages[1].delegate,name==='pose'||!kind?'CPU':undefined)
+      }
+      assert.deepEqual(calls,Array.from({length:8},(_,i)=>[name+(fails?'-CPU':'-GPU'),(i+1)*40]))
+    }
+  }
+}
+for(const role of ['hands','view','all','ring']){
   const {models}=await exercise(role)
   assert.ok(!models.some(k=>k.endsWith('GPU')))
   if(role==='hands')assert.deepEqual(models,['hand-CPU'])

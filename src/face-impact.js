@@ -1,6 +1,7 @@
 // Soft tissue is cosmetic. Work in the rest frame of the head, in metres,
 // so that the deformation survives skinning without moving the hit boxes.
 import * as T from 'three'
+import {accumulateSurface} from './puerto/surface.mjs'
 import {swellingField} from './face-damage.js'
 
 const {clamp,smoothstep}=T.MathUtils
@@ -47,7 +48,7 @@ export function facialResponse(geometry,rest){
     area[i]+=len;area[j]+=len;area[k]+=len
     tri.push(i,j,k)
   }
-  const saved=position.array.slice()
+  const faceIndex=Uint32Array.from(tri),saved=position.array.slice()
   let active=false
   const state={peak:0,point:new T.Vector3(),pressure:new T.Vector4(0,0,0,0),shear:new T.Vector4(0,0,0,0)}
   function restore(){
@@ -66,17 +67,7 @@ export function facialResponse(geometry,rest){
   }
   function shade(){
     const pos=position.array
-    accumulated.fill(0)
-    for(let t=0;t<tri.length;t+=3){
-      const i=tri[t],j=tri[t+1],k=tri[t+2]
-      const n=cross(pos,i,j,k)
-      const x=n.x,y=n.y,z=n.z
-      cross(saved,i,j,k)
-      for(let q=t;q<t+3;q++){
-        const r=tri[q]*3
-        accumulated[r]+=x-a.x;accumulated[r+1]+=y-a.y;accumulated[r+2]+=z-a.z
-      }
-    }
+    accumulateSurface(accumulated,pos,faceIndex,saved)
     for(const v of used){
       const p=v.i*3
       a.fromArray(accumulated,p).multiplyScalar(.78/Math.max(1e-7,area[v.i])).clampLength(0,.52)
@@ -86,7 +77,7 @@ export function facialResponse(geometry,rest){
   }
   const basis=new T.Quaternion(),angles=new T.Euler(),centre=new T.Vector3(),drive=new T.Vector3()
   const swell=swellingField(used)
-  function apply(hit,age,swelling){
+  function apply(hit,age,swelling,preload=1,macro=false){
     const shock=hit?.high&&!hit.blocked&&hit.offset&&age>=0&&age<duration
     if(!shock&&!swelling)return
     const pos=position.array
@@ -114,8 +105,8 @@ export function facialResponse(geometry,rest){
     // The broad, yielding knuckle face loads before the jaw hinge. The
     // pad releases while the lifted cheek is still travelling. The return
     // is underdamped, with a slower period for the mandible.
-    const press=energy*(.28+.72*smoothstep(age,0,1.18))*Math.exp(-.121*Math.max(0,age-1.31)**2)
-    const flex=energy*Math.sin(.599*age)*Math.exp(-.153*age)
+    const press=(macro?1.32:1)*energy*(.28*preload+.72*smoothstep(age,0,1.18))*Math.exp(-.121*Math.max(0,age-1.31)**2)
+    const flex=(macro?1.22:1)*energy*Math.sin(.599*age)*Math.exp(-.153*age)
     const hinge=energy*Math.sin(.469*age)*Math.exp(-.129*age)*(.51+.49*low)
     const lipLag=energy*Math.sin(.926*age)*Math.exp(-.195*age)
     const release=energy*bell(age-4.57,1.86)
@@ -123,7 +114,7 @@ export function facialResponse(geometry,rest){
     const jawX=cross*(.033+.009*crush)*hinge
     const jawY=(.035*under-.011)*hinge-.013*release
     const pad=.063+.014*hit.square
-    const limit=.046+.011*crush
+    const limit=(macro?.056:.046)+.011*crush
     state.pressure.set(cx,cy,press,Math.max(0,flex+.5*release))
     state.shear.set(cross,under,age,energy)
     state.peak=0
@@ -139,9 +130,9 @@ export function facialResponse(geometry,rest){
       const load=press*seat
       // Volume displaced from the contact patch forms a moving ridge,
       // strongest towards the cheekbone, then travels to the far cheek.
-      const rim=press*bell(d-pad,.033)*v.mobileSkin
-      const transit=age-d*29
-      const wave=transit>0?energy*bell(d,.194)*Math.sin(transit*1.42)*Math.exp(-.297*transit):0
+      const rim=press*bell(d-pad,macro?.04:.033)*v.mobileSkin
+      const transit=age-d*(macro?19:29)
+      const wave=transit>0?(macro?1.58:1)*energy*bell(d,.194)*Math.sin(transit*1.42)*Math.exp(-.297*transit):0
       const roll=wave*v.cheek
       const slide=flex*(.73*v.buccal+.47*v.cheek+.34*v.lip)*(1+.22*crush)
       const purse=lipLag*v.lip
@@ -175,5 +166,19 @@ export function facialResponse(geometry,rest){
     }
     shade()
   }
-  return {restore,apply,state}
+  // Each selection starts from the author's normals, never the last
+  // opponent's cheek. Store the individual surface before any recoil.
+  function rebase(authored){
+    saved.set(rest)
+    baseN.set(authored)
+    shade()
+    for(const v of used){
+      const p=v.i*3
+      v.x=position.array[p]
+      v.y=position.array[p+1]-8.03*.159
+      v.z=position.array[p+2]-.59*.159
+      for(let i=p;i<p+3;i++)baseN[i]=normal.array[i]
+    }
+  }
+  return {restore,apply,state,rebase}
 }

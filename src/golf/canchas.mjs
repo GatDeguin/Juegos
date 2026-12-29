@@ -1,10 +1,18 @@
-// Cuatro escenarios de tres hoyos. Cada uno define su relieve, hora del día,
+// Cuatro escenarios de ocho hoyos. Cada uno define su relieve, hora del día,
 // paleta, niebla y tratamiento de color. N trae el ruido determinista del juego.
+import {completarVuelta} from './vuelta.mjs'
 const {sin,cos,max,abs,hypot,exp,floor}=Math
 
 // Muro de montaña y relieve lejano que cierran el horizonte.
 const rim=(x,z,N,h=28,v=34)=>{const i=N.smooth(235,460,max(abs(x),abs(z)));return i*i*(h+v*N.fbm(x/380+5,z/380,4))}
 const ridges=(x,z,N,h=90,v=330)=>N.smooth(700,2600,hypot(x,z))*(h+v*N.ridge(x/1700+.3,z/1700-.8,6))
+// Crestas secundarias y canales de erosión. Dejamos intacta toda la zona de juego.
+const relief=(x,z,N)=>{
+ const a=N.smooth(320,520,max(abs(x),abs(z)))
+ if(!a)return 0
+ const cut=N.fbm(x/230,z/270+2,3)
+ return a*(cut*22+N.ridge(x/94+cut,z/125,3)*9)
+}
 const micro=(x,z,N)=>.45*N.fbm(x/22+11,z/22,3)
 const terrace=(h,step,a=.3,b=.62)=>N=>{const f=h/step,i=floor(f);return (i+N.smooth(a,b,f-i))*step}
 
@@ -19,7 +27,7 @@ export const COURSES=[{
   {name:'Hoyo 3',par:4,tee:{c:[132,-118],hw:5,hl:8,raise:1.6},fairway:[[133,-84],[138,-30],[146,20],[146,90],[125,150]],fwW:15,green:{c:[112,175],r:[15,12],rot:.2,seed:5.7},pin:[108.5,179],bunkers:[{c:[127,60],r:[10,4.5],rot:1.5,seed:3.9,depth:.85},{c:[163,106],r:[8,4],rot:1.3,seed:1.7,depth:.85},{c:[128,168],r:[6,4],rot:.9,seed:4.4,depth:1},{c:[99,160],r:[7,3.5],rot:.4,seed:.9,depth:1}]}],
  ponds:[{c:[6,-156],r:[48,22],rot:.12,seed:3.3},{c:[-139,-74],r:[13,8.5],rot:.8,seed:6.1}],
  base:(x,z,N)=>9*N.fbm(x/300+3.1,z/300-1.7,4)+2.6*N.fbm(x/90,z/90+7,4),
- natural(x,z,N){return this.base(x,z,N)+micro(x,z,N)+rim(x,z,N)+ridges(x,z,N)},
+ natural(x,z,N){return this.base(x,z,N)+micro(x,z,N)+rim(x,z,N)+ridges(x,z,N)+relief(x,z,N)},
  sky:{elev:33,az:160,turbidity:2.6,rayleigh:1.35,mie:.0045,mieG:.86,cloudCoverage:.34,cloudDensity:.55,cloudElevation:.55,cloudScale:17e-5,cloudSpeed:1e-5},
  sun:{tint:[1,.96,.9],power:1.09},env:.78,exposure:.98,
  fog:{density:112e-6,falloff:1/900,base:0,mist:0,lowMist:0,color:[1,1,1],sunGlow:1,shafts:.28},
@@ -28,7 +36,7 @@ export const COURSES=[{
  grassy:1,strata:0,water:{deep:[.012,.034,.03],absorb:[.9,.42,.5],waves:1},
  trees:1400,pines:.16,far:16000,leaf:[1,1,1],forest:1,birds:'tero'
 },{
- id:'costa',name:'Costa',when:'Atardecer',tagline:'Tres hoyos sobre el acantilado, con el faro de fondo.',
+ id:'costa',name:'Costa',when:'Atardecer',tagline:'Desde el faro hasta las dunas, al filo del acantilado.',
  holes:[
   {name:'Hoyo 1',par:4,tee:{c:[104,-262],hw:5,hl:8,raise:1.8},fairway:[[116,-222],[138,-142],[152,-62],[158,-2]],fwW:15,green:{c:[152,50],r:[14,12],rot:.3,seed:2.2},pin:[149,53],bunkers:[{c:[121,-70],r:[9,4.5],rot:1.4,seed:2,depth:.95},{c:[173,-34],r:[7,4],rot:1.2,seed:3.4,depth:.9},{c:[134,44],r:[6.5,4],rot:.9,seed:1.1,depth:1.1},{c:[160,67],r:[7,3.6],rot:.1,seed:4.7,depth:1}]},
   {name:'Hoyo 2',par:3,tee:{c:[164,93],hw:5,hl:7,raise:1.6},fairway:[[150,226],[149,236]],fwW:11,green:{c:[147,250],r:[14,12],rot:-.2,seed:5.3},pin:[145,252],bunkers:[{c:[166,246],r:[6,4],rot:1.3,seed:1.9,depth:1.1},{c:[128,244],r:[6.5,3.6],rot:1.6,seed:.6,depth:1},{c:[146,270],r:[8,3.4],rot:0,seed:2.4,depth:1}]},
@@ -43,7 +51,7 @@ export const COURSES=[{
   return h},
  natural(x,z,N){
   const d=x-coast(z),land=1-N.smooth(-60,20,d)
-  return this.base(x,z,N)+micro(x,z,N)*land+(rim(x,z,N,20,22)+ridges(x,z,N,40,210))*(1-N.smooth(-260,40,x-.1*abs(z)))*land
+  return this.base(x,z,N)+micro(x,z,N)*land+(rim(x,z,N,20,22)+ridges(x,z,N,40,210)+relief(x,z,N)*.73)*(1-N.smooth(-260,40,x-.1*abs(z)))*land
    +9*exp(-(((x-262)/13)**2+((z+46)/10)**2))+7*exp(-(((x-251)/7)**2+((z-40)/9)**2))},
  sky:{elev:8.5,az:68,turbidity:5.5,rayleigh:2.3,mie:.006,mieG:.84,cloudCoverage:.46,cloudDensity:.6,cloudElevation:.5,cloudScale:15e-5,cloudSpeed:1.4e-5},
  sun:{tint:[1,.62,.35],power:1.15},env:1,exposure:.8,
@@ -60,7 +68,7 @@ export const COURSES=[{
   {name:'Hoyo 3',par:4,tee:{c:[202,162],hw:5,hl:8,raise:2},fairway:[[160,186],[90,206],[10,200],[-62,166]],fwW:14.5,green:{c:[-106,106],r:[14.5,12],rot:-.4,seed:4.9},pin:[-109,103],bunkers:[{c:[78,184],r:[9,4.4],rot:.1,seed:2.1,depth:.9},{c:[-22,206],r:[9,4.4],rot:.4,seed:3.9,depth:.9},{c:[-88,118],r:[6.5,3.8],rot:.6,seed:1.4,depth:1.05},{c:[-123,114],r:[7,3.6],rot:1.2,seed:.3,depth:1}]}],
  ponds:[{c:[-24,42],r:[58,36],rot:-.35,seed:2.2},{c:[165,36],r:[26,16],rot:.9,seed:4.4}],
  base:(x,z,N)=>7.5*N.fbm(x/240-6.1,z/240+2.7,4)+2.4*N.fbm(x/80+4,z/80,4)+4*N.smooth(80,260,hypot(x+20,z-40)),
- natural(x,z,N){return this.base(x,z,N)+micro(x,z,N)*1.5+rim(x,z,N,40,46)+ridges(x,z,N,130,300)},
+ natural(x,z,N){return this.base(x,z,N)+micro(x,z,N)*1.5+rim(x,z,N,40,46)+ridges(x,z,N,145,445)+relief(x,z,N)*2.05},
  sky:{elev:12.5,az:112,turbidity:6,rayleigh:1.9,mie:.007,mieG:.82,cloudCoverage:.28,cloudDensity:.4,cloudElevation:.6,cloudScale:14e-5,cloudSpeed:.6e-5},
  sun:{tint:[1,.76,.5],power:1.3},env:.95,exposure:.95,
  fog:{density:30e-5,falloff:1/260,base:0,mist:.8,mistTop:6,lowMist:.094,lowTop:2.1,color:[.92,1.02,1.1],sunGlow:1,shafts:.9},
@@ -84,7 +92,8 @@ export const COURSES=[{
  natural(x,z,N){
   const far=max(abs(x),abs(z)),open=N.smooth(225,330,far),river=N.smooth(26,44,abs(z-canyon(x)))
   const mesa=N.fbm(x/330+12,z/330-3,4),tall=N.smooth(.02,.2,mesa)
-  return this.base(x,z,N)+micro(x,z,N)*.7*river+open*river*(tall*(46+30*N.fbm(x/900,z/900,2))+terrace(N.smooth(.0,.5,mesa)*4,1)(N)*7)+ridges(x,z,N,20,170)*river},
+  const eroded=relief(x,z,N)*(.22+.47*tall)
+  return this.base(x,z,N)+micro(x,z,N)*.7*river+open*river*(tall*(46+30*N.fbm(x/900,z/900,2))+terrace(N.smooth(.0,.5,mesa)*4,1)(N)*7+eroded)+ridges(x,z,N,20,170)*river},
  sky:{elev:19,az:128,turbidity:4.2,rayleigh:1.25,mie:.005,mieG:.82,cloudCoverage:.2,cloudDensity:.4,cloudElevation:.62,cloudScale:19e-5,cloudSpeed:1.2e-5},
  sun:{tint:[1,.83,.6],power:1.12},env:.9,exposure:.88,
  fog:{density:16e-5,falloff:1/500,base:0,mist:.06,mistTop:4,lowMist:0,color:[1.12,.95,.8],sunGlow:1.2,shafts:.7},
@@ -94,4 +103,5 @@ export const COURSES=[{
  trees:0,pines:0,far:0,leaf:[1,1,1],forest:0,birds:'jote',wind:[1,5]
 }]
 
+COURSES.forEach(completarVuelta)
 export const N=(perlin,fbm,ridge,smooth)=>({perlin,fbm,ridge,smooth})

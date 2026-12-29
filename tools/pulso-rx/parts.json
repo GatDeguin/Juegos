@@ -1,0 +1,48 @@
+{
+  "source": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_BP3D_4.0_obj_99.zip",
+  "credit": "BodyParts3D, © The Database Center for Life Science licensed under CC Attribution 4.0 International",
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "version": "Blender 5.3, registro al rig de Pulso, tallado, reducción por zona, anclajes y oclusión por capa",
+  "output": "src/props/pulso-rx.bin",
+  "units": "mm, X lateral, Y arriba, Z hacia la cara",
+  "focus": {
+    "head": {"bone":5, "pivot":[0,1281,92], "lo":[-155,1072,-110], "hi":[155,1504,277], "maxTriangles":52500},
+    "thorax": {"bone":3,"pivot":[0,735,35],"lo":[-362,377,-170],"hi":[362,1080,286],"maxTriangles":46200}
+  },
+  "surfaces": ["cortical","dentina","cartilago","musculo","fascia","tendon","costilla","intercostal"],
+  "head": [
+    ["frontal", "cortical", 2200, [3200]],
+    ["parietal", "cortical", 490, [3274,3380]],
+    ["occipital", "cortical", 380, [3309]],
+    ["esfenoides", "cortical", 815, [3394]],
+    ["temporal", "cortical", 1420, [3281,3386]],
+    ["etmoides", "cortical", 670, [3199]],
+    ["lagrimal", "cortical", 260, [3265,3371]],
+    ["vómer", "cortical", 300, [3395]],
+    ["nasal", "cortical", 344, [3272,3378]],
+    ["cornete", "cortical", 350, [3263,3369]],
+    ["palatino", "cortical", 270, [3273,3379]],
+    ["malar", "cortical", 1410, [3287,3392]],
+    ["maxilar", "cortical", 2460, [3269,3375]],
+    ["mandíbula", "cortical", 3980, [3289]],
+    ["arcada inferior", "dentina", 260, [1254,1255,1256,1257,1258,1259,1260,1268,1269,1270,1271,1272,1273,1274]],
+    ["arcada superior", "dentina", 300, [1261,1262,1263,1264,1265,1266,1267,1275,1276,1277,1278,1279,1280,1281]],
+    ["cartílago nasal", "cartilago", 260, [2554,2555,2556,2557,2558]]
+  ],
+  "thorax": [
+    ["clavícula", "cortical", 824, [3237,3362]],
+    ["manubrio", "cortical", 874, [3290]],
+    ["esternón", "cortical", 1170, [3178]],
+    ["xifoides", "cartilago", 372, [3153]],
+    ["vértebra torácica", "cortical", 237, [3154,3155,3156,3158,3160,3163,3166,3169,3171,3173,3174,3175]],
+    ["costilla", "costilla", 565, [3225,3226,3227,3228,3229,3230,3231,3232,3233,3234,3235,3236,3330,3331,3332,3334,3336,3338,3340,3342,3344,3346,3347,3348]],
+    ["cartílago costal", "cartilago", 332, [3239,3242,3245,3248,3251,3254,3255,3333,3335,3337,3339,3341,3343,3345]],
+    ["intercostal externo", "intercostal", 3030, [1451,"1451M"]],
+    ["intercostal interno", "intercostal", 1810, [1455,"1455M"]],
+    ["serrato anterior", "musculo", 1150, [1459,"1459M"]],
+    ["pectoral menor", "musculo", 724, [1456,"1456M"]],
+    ["pectoral mayor clavicular", "musculo", 559, [1447,"1447M"]],
+    ["pectoral mayor esternal", "musculo", 1272, [1464,"1464M"]],
+    ["pectoral mayor abdominal", "musculo", 416, [1446,"1446M"]]
+  ]
+}

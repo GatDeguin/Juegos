@@ -202,6 +202,15 @@ export class Avatar{
   this.gnmSkin.morphTargetInfluences[0]=this.smile
   this.gnmSkin.morphTargetInfluences[1]=.53*(1-this.smile)
   const wind=env.wind||V(),caps=[[p.hip[0],p.knee[0],.087],[p.hip[1],p.knee[1],.087],[hm,sm,.13]]
+  // Retardo de la tela respecto del torso, con resorte amortiguado.
+  // La solución analítica se mantiene estable al cambiar el paso de cámara.
+  const twist=this.mats.uTw.value
+  if(this.fresh||dt>.1){this.fold=twist;this.foldSpeed=0}
+  const gap=this.fold-twist,drive=this.foldSpeed+14*gap,decay=exp(-14*dt)
+  this.fold=twist+(gap+drive*dt)*decay
+  this.foldSpeed=(this.foldSpeed-14*drive*dt)*decay
+  const gust=clamp(wind.dot(fwd)*.09,-.66,.66)*sin(this.time*5.7)
+  this.mats.uDrape.value.set(clamp(this.fold-twist,-1,1),gust)
   for(const c of this.cloths)c.update(dt,M[0],wind,caps,this.time,this.fresh)
   this.strands?.update(dt,M[7],wind,[[p.head,p.head,.098],[nb,sm,.075],[hm,sm,.128]],this.time,this.fresh)
   this.fresh=false;this.pose=p

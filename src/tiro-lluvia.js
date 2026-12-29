@@ -34,7 +34,7 @@ export function stadiumRain(surface){
     vec3 vel=vec3(drift.x,-speed,drift.y);
     float age=t-travel;
     vec3 anchor=vec3(loc.x,.012,loc.y);
-    float width=.00056+.00122*size;
+    float width=.00068+.00146*size;
     float exposure=min(shutter,mix(.0028,.007,smoothstep(.46,2.4,distance(cameraPosition,anchor))));
     // Intersección de la línea de caída con el alero de la cubierta.
     vec2 atRoof=loc-drift*(19.15/speed);
@@ -58,17 +58,26 @@ export function stadiumRain(surface){
     vec2 lateral=vec2(-dv.y,dv.x);
     lateral*=inversesqrt(max(.0001,dot(lateral,lateral)));
     float dist=length(view.xyz);
-    float w=max(width,.00117*dist/projectionMatrix[1][1]);
+    // El obturador integra una traza y no un punto, también en los
+    // rebotes. Reducir su energía al abrir el trazo en primer plano.
+    float nearBlur=(1.-smoothstep(.48,2.1,dist))*.0021;
+    float w=max(width+nearBlur,.00132*dist/projectionMatrix[1][1]);
     view.xy+=lateral*position.x*w;
     view.xyz+=dv*((position.y-.5)*exposure);
     gl_Position=projectionMatrix*view;
     shape=vec2(position.x,position.y*2.-1.);
-    float fade=smoothstep(.36,1.15,dist)*(1.-smoothstep(28.,62.,dist));
+    float fade=smoothstep(.36,1.15,dist)*(1.-smoothstep(21.,48.,dist));
     float alpha=openSky*wet*fade*min(1.,width/w)*(.36+.64*size);
     alpha*=1.+.42*(1.-smoothstep(.0007,.004,shutter));
-    float glint=.62+.55*pow(abs(dot(normalize(dv),normalize(view.xyz))),2.);
+    // El destello depende de la alineación con el alero y se desplaza
+    // en el mundo al cambiar de cámara. Distribución irregular por ráfaga.
+    vec3 beam=normalize(vec3(pos.x>0.?12.4:-12.4,18.56,-1.56)-pos);
+    float back=pow(max(0.,dot(beam,normalize(pos-cameraPosition))),4.);
+    float glint=.76+.55*pow(abs(dot(normalize(dv),normalize(view.xyz))),2.);
+    glint+=back*(1.-sunShare)*1.76;
+    alpha*=.94+.28*breeze+.28*seed.z;
     vec3 led=mix(west,east,smoothstep(-4.,4.,pos.x))*exp(-.3*max(0.,pos.z+4.));
-    ink=vec4(glint*light+led*(1.-sunShare),alpha*(.42+.31*rain));
+    ink=vec4(glint*light+led*(1.-sunShare),min(.86,alpha*(.53+.43*rain)));
    }`,
   fragmentShader:`
    varying vec2 shape;

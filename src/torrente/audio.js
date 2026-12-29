@@ -5,7 +5,7 @@ import paddleBytes from './paladas.wav'
 // The same stereo mix feeds the listener and the recording. All the inputs
 // are local game assets or synthesis. The camera never supplies audio.
 export function soundscape(){
- let ctx,out,immersion,limit,room,send,spray,deep,wind,jet,hull,flow,brake,paddle,ready,jetWater,noiseBuffer
+ let tubes,ctx,out,immersion,limit,room,send,spray,deep,wind,jet,hull,flow,brake,paddle,ready,jetWater,noiseBuffer
  let enabled=true,active=false,lastStroke=-1
  const live=new Set()
  const target=(param,value,lag=.065)=>param.setTargetAtTime(value,ctx.currentTime,lag)
@@ -84,6 +84,7 @@ export function soundscape(){
    const a=noise.getChannelData(k)
    for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1
   }
+  tubes=[layer(noise,'bandpass',418,.93,1.26,true),layer(noise,'bandpass',561,1.12,2.03,true)]
   deep=layer(noise,'lowpass',265,.83,.35)
   spray=layer(noise,'bandpass',1800,1.04,1.8,true)
   wind=layer(noise,'bandpass',440,.68,2.6)
@@ -147,6 +148,15 @@ export function soundscape(){
   target(spray.pan,-.53*lateral+.22*Math.sin(s*.4))
   target(hull.level,bow*(.06+q*v*.32*chop+.26*f.braking))
   target(hull.pan,-.42*lateral)
+  // Separate bow shoulders, almost silent in still water and in flight.
+  for(let i=0;i<2;i++){
+   const sign=i?1:-1,side=tubes[i]
+   const tension=clamp(.47+.43*sign*(lateral-bank*.5)+.16*Math.sin(s*.78+sign*1.25),0,1)
+   target(side.pan,sign*.76)
+   target(side.level,bow*tension*(.029+.119*q+.11*fast+.16*f.braking)*v,.033)
+   target(side.hz,310+tension*470+230*q+411*fast,.047)
+   target(side.rate,.72+v*.29+.09*tension,.1)
+  }
   target(wind.level,(.014+.057*v*v+.113*air)*(1-.75*c))
   target(wind.hz,330+178*v+310*fast+670*air+.7*radial)
   target(wind.pan,.26*f.turn)
@@ -172,7 +182,9 @@ export function soundscape(){
    const start=now+delay,b=filter('bandpass',hz*rate,.81)
    const src=ctx.createBufferSource(),env=gain(.0001)
    src.buffer=noiseBuffer;src.playbackRate.value=rate
-   env.gain.exponentialRampToValueAtTime(amp*energy,start+attack)
+   env.gain.setValueAtTime(.0001,start)
+   b.frequency.setValueAtTime(hz*rate,start)
+   env.gain.exponentialRampToValueAtTime(Math.max(.0001,amp*energy),start+attack)
    env.gain.exponentialRampToValueAtTime(.0001,start+life)
    b.frequency.exponentialRampToValueAtTime(hz*.49,start+life)
    b.connect(env).connect(voice(position))
@@ -182,6 +194,7 @@ export function soundscape(){
    const src=ctx.createOscillator(),env=gain(0),start=now+delay
    src.frequency.setValueAtTime(hz*rate,start)
    src.frequency.exponentialRampToValueAtTime(end*rate,start+life*.54)
+   env.gain.setValueAtTime(0,start)
    env.gain.linearRampToValueAtTime(amp*energy,start+.005)
    env.gain.exponentialRampToValueAtTime(.0001,start+life)
    env.connect(voice(position))
@@ -209,6 +222,10 @@ export function soundscape(){
     play(src,tone,now+delay,life,lastStroke*.8)
    }
    wash(395,.62,.52,side,delay,.079)
+   for(let i=0;i<3;i++){
+    const hz=420+Math.random()*525
+    resonance(hz,hz*1.42,.016,.052+Math.random()*.03,side*.86,(slow?.56:.36)+i*.049+.019*Math.random())
+   }
    wash(1990,.16,.35,side,delay+.052,.095)
    wash(3100,.083,.19,side,delay+(slow?.58:.32))
   }else if(type==='splash'||type==='surface'){
@@ -224,6 +241,8 @@ export function soundscape(){
    // Hull compression first, then the two shoulders of whitewater.
    const skew=side*.072
    resonance(126,46,.415,.46,side*.41)
+   wash(1440,.79,.125,side*.6,.007,.006)
+   resonance(89,52,.123,.34,-side*.37,.086)
    resonance(264,112,.147,.21,-side*.56,.028)
    wash(198,2.48,.88,0,0,.012)
    wash(868,1.74,.94,-.67,.051+skew*.56,.032)

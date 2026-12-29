@@ -317,7 +317,7 @@ function canyon(scene,maps,flow,anchors,cracks){
  }
  return (f,reverse)=>{
   meadow(f.s,flow.directScreen.value)
-  for(const {start,end,m} of pieces)m.visible=start<f.s+470&&end>f.s-(reverse?285:64)
+  for(const {start,end,m} of pieces)m.visible=start<f.s+620&&end>f.s-(reverse?620:64)
  }
 }
 function water(scene,ice,cracks){

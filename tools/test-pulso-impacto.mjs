@@ -3,6 +3,7 @@ import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import * as physics from '../src/vision/ring.mjs'
 import * as T from 'three'
+import {sculptBody,shoulderMotion} from '../src/boxing-muscles.js'
 import {facialResponse,duration} from '../src/face-impact.js'
 
 const source=readFileSync(new URL('../src/base/pu.js',import.meta.url),'utf8')
@@ -78,6 +79,37 @@ g.setIndex(tri)
 g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
 g.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
 const p=g.attributes.position.array,r=g.attributes.normal.array
+// Use the actual rig and all the UV seam duplicates. A shoulder moving
+// forward should affect neither the opposite arm nor the face solver.
+{
+  const rig=g.clone(),p=rig.attributes.position.array,n=rig.attributes.normal.array
+  const before=p.slice(),active=sculptBody(rig),move=shoulderMotion(rig,active)
+  const resting=p.slice(),normals=n.slice(),keys=new Map()
+  for(let i=0;i<p.length;i+=3){
+    const key=before.subarray(i,i+3).join(',')
+    if(!keys.has(key))keys.set(key,[])
+    keys.get(key).push(i)
+  }
+  let seams=0
+  for(const indices of keys.values())if(indices.length>1)seams++
+  assert.ok(seams>100)
+  for(let side=0;side<2;side++){
+    move(side,1,true)
+    let shoulder=0
+    for(let k=0;k<p.length;k+=3){
+      const d=Math.hypot(p[k]-resting[k],p[k+1]-resting[k+1],p[k+2]-resting[k+2])
+      if((before[k]>0)!==Boolean(side)||before[k+1]>1.08)assert.equal(d,0)
+      else shoulder=Math.max(shoulder,d)
+    }
+    assert.ok(shoulder>.005&&shoulder<.025)
+    for(const set of keys.values())for(let i=1;i<set.length;i++)
+      assert.deepEqual(p.subarray(set[0],set[0]+3),p.subarray(set[i],set[i]+3))
+    move(side,0,false)
+    assert.deepEqual(p,resting)
+    assert.deepEqual(n,normals)
+  }
+  console.log('Escápulas independientes, costuras cerradas y reposo exacto OK')
+}
 const resting=p.slice(),normals=r.slice()
 const tissue=facialResponse(g,resting)
 for(const side of [-1,1]){

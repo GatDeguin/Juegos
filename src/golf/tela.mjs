@@ -26,19 +26,39 @@ export class Cloth{
    if(j<rows-1)add(id(i,j),id(i,j+2),.3)
   }
   this.links=links
+  this.pins=this.rest.slice(0,cols+1).map(v=>v.clone())
+  this.prev=this.pins.map(v=>v.clone())
+  this.remainder=0
   const g=this.geo=new T.PlaneGeometry(1,1,cols,rows)
   g.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(3*n).fill(1),3))
   g.setAttribute('rest',new T.Float32BufferAttribute(this.rest.flatMap(v=>v.toArray()),3))
  }
  update(dt,M,wind,caps,time,reset){
   const {cols,rows,closed}=this.o,{p,q}=this,n=cols+1
-  const pins=[];for(let i=0;i<=cols;i++)pins.push(this.rest[i].clone().applyMatrix4(M))
-  if(reset||Math.hypot(pins[0].x-p[0],pins[0].z-p[2])>.8){this.rest.forEach((v,i)=>{t2.copy(v).applyMatrix4(M).toArray(p,3*i)});q.set(p)}
-  const steps=3,h=Math.min(dt,1/30)/steps
+  const {pins,prev}=this
+  for(let i=0;i<n;i++)pins[i].copy(this.rest[i]).applyMatrix4(M)
+  if(reset||!this.ready||dt>.10||pins[0].distanceTo(prev[0])>.36){
+   this.rest.forEach((v,i)=>t2.copy(v).applyMatrix4(M).toArray(p,3*i))
+   q.set(p);this.remainder=0;this.ready=true
+   for(let i=0;i<n;i++)prev[i].copy(pins[i])
+  }
+  // El paso de Verlet y su amortiguación son independientes del refresco.
+  // Interpolar los anclajes evita dar un tirón con cada cuadro de cámara.
+  const h=1/120,span=Math.min(.1,Math.max(0,dt)),elapsed=this.remainder+span
+  const steps=Math.floor(elapsed/h+1e-8)
+  this.remainder=Math.max(0,elapsed-steps*h)
   for(let s=0;s<steps;s++){
-   const g1=(.6+.5*Math.sin(time*2.3+s*.01))*h*h
-   for(let i=n;i<this.n;i++)for(let c=0;c<3;c++){const k=3*i+c,v=(p[k]-q[k])*.975;q[k]=p[k];p[k]+=v+(c===1?-9.81*h*h:(c?wind.z:wind.x)*g1*(.5+.5*Math.sin(i*1.7+time*5)))}
-   for(let i=0;i<n;i++)pins[i].toArray(p,3*i)
+   const lag=(steps-s-1)*h+this.remainder,t=time-lag
+   const g1=(.62+.43*Math.sin(t*2.3))*h*h
+   for(let i=n;i<this.n;i++){
+    const u=i%n/cols,v=Math.floor(i/n)/rows
+    const pressure=g1*(.63+.37*Math.sin(6.283*u+v*2.3-t*5))
+    for(let c=0;c<3;c++){
+     const k=3*i+c,velocity=(p[k]-q[k])*.966
+     q[k]=p[k];p[k]+=velocity+(c===1?-9.81*h*h:(c?wind.z:wind.x)*pressure)
+    }
+   }
+   for(let i=0;i<n;i++)t2.lerpVectors(prev[i],pins[i],1-lag/span).toArray(p,3*i)
    for(let it=0;it<5;it++){
     for(const [a,b,l,k] of this.links){
      const A=3*a,B=3*b,x=p[B]-p[A],y=p[B+1]-p[A+1],z=p[B+2]-p[A+2],d=Math.hypot(x,y,z)+1e-9,e=(d-l)/d*k,fa=a<n?0:b<n?1:.5,fb=b<n?0:a<n?1:.5
@@ -47,7 +67,10 @@ export class Cloth{
    }
    for(let i=n;i<this.n;i++)push(p,3*i,caps,.006)
   }
-  this.geo.attributes.position.array.set(p);this.geo.attributes.position.needsUpdate=true;this.geo.computeVertexNormals()
+  const attr=this.geo.attributes.position
+  attr.array.set(p)
+  for(let i=0;i<n;i++){prev[i].copy(pins[i]);pins[i].toArray(attr.array,3*i)}
+  attr.needsUpdate=true;this.geo.computeVertexNormals()
   if(closed){const N=this.geo.attributes.normal.array;for(let j=0;j<=rows;j++){const a=3*j*n,b=a+3*cols;for(let c=0;c<3;c++){const m=(N[a+c]+N[b+c])/2;N[a+c]=N[b+c]=m}}}
  }
 }

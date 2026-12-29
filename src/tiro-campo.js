@@ -48,7 +48,7 @@ function pitchSurface(grass,base,feet){
    float pass=vn(P*vec2(.115,.566))-.5;
    float tilt=sin((P.y+.26*pass+.24*vn(P*.078)+.035*cos(P.x*.51))*.60);
    float band=smoothstep(-.149,.149,tilt)*2.-1.;
-   float flip=1.+(.037+.092*clamp(Vd.z*1.7,-1.,1.))*band*(inP?1.:0.)*(1.+.55*pass);`)
+   float flip=1.+(.053+.142*clamp(Vd.z*1.7,-1.,1.))*band*(inP?1.:0.)*(1.+.44*pass);`)
   replace('float tilt=sin(P.y*.92+.19*vn(P*.61));','// El brillo sigue la misma pasada de la segadora.')
   replace('float pm=inP?paintMask(P):0.;',`
    float thread=(.29*clippings+.32*tracks+.39*cuts-.45);

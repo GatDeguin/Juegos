@@ -11,7 +11,7 @@ export class RingTravel{
   }
   get ropes(){return this.z>1.85}
   press(hit,incoming=false){
-    if(hit.blocked)return
+    if(hit.blocked||hit.contact==='glance')return
     const energy=clamp(hit.weight||hit.force,.1,1.42)
     const shift=incoming?-.31:.26
     this.goalZ=clamp(this.goalZ+shift*energy*(hit.high?1:1.38),-.67,2.24)

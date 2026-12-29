@@ -1,62 +1,129 @@
 # pu
-0|La última llave|The last key
-Inés|¿Te acordás de esta llave, Vega? El lunes nos cierran el gimnasio.|Remember this key, Vega? They’re closing our gym on Monday.
-Vega|La tengo desde los doce. Con el premio del circuito podemos comprar el local.|I’ve had it since I was twelve. With the circuit prize we can buy the place.
-Inés|Entonces, escuchá. Rocco marca el ritmo. Dejalo empezar a él.|Then listen. Rocco sets the rhythm. Let him start.
-1|Dos veces|Twice
-Vega|¿Por qué pegaste dos cintas en mi guante?|Why did you put two strips of tape on my glove?
-Inés|Para que te acuerdes de Nael. Cuando parece que terminó, repite.|To remind you of Nael. When he looks done, he goes again.
-2|El primer peso|The first coin
-Inés|Los chicos juntaron plata para el gimnasio. Mirá, hasta una moneda de hace veinte años.|The kids raised money for the gym. Look, even a twenty-year-old coin.
-Vega|Era mía. Se la di a mi hermana cuando aprendió a saltar la soga.|That was mine. I gave it to my sister when she learned to jump rope.
-3|El ruido del puerto|The roar of the docks
-Vega|En el fondo de la tribuna... ¡son los chicos del gimnasio!|In the back row... those are the kids from our gym!
-Inés|Vinieron a pie desde el barrio. Ahora, ojo con Dante. Amaga antes de entrar.|They walked all the way here. Now watch Dante. He likes to feint.
-4|El cartel|The sign
-Vega|¿Qué dice ese cartel al fondo? No llego a leer.|What does that sign at the back say? I can’t read it.
-Inés|Dice que aflojes los hombros. Te conocen bien.|It says to relax your shoulders. They know you well.
-5|La bisagra|The hinge
-Inés|Atlas cierra el circuito del puerto. Guardate una estrella para el final.|Atlas closes the harbor circuit. Save a star for the end.
-Vega|Una para la final y otra para la puerta. Sigue chirriando.|One for the final and another for the door. It’s still squeaking.
-6|Distrito Neón|Neon District
-Inés|Pasamos la primera rueda. Me ofrecen plata por llevarte a otro club.|We’re through the first circuit. They offered me money to move you to another club.
-Vega|Yo me quedo. ¿Quién le va a abrir la puerta a los pibes si nos vamos?|I’m staying. Who’ll open up for the kids if we leave?
-7|En casa|Home turf
-Vega|Bruno me prestaba los guantes cuando entrenábamos juntos.|Bruno used to lend me his gloves when we trained together.
-Inés|Y vos le enseñaste a esperar. A ver quién aguanta más.|And you taught him patience. Let’s see who waits longer.
-8|Redoble|Drumroll
-Inés|Escuchá cómo aplauden. Kael entra de a dos, igual que esas palmas.|Listen to the crowd. Kael moves in pairs, just like those claps.
-Vega|Una, dos. Y ahora yo.|One, two. Now it’s my turn.
-9|Otra esquina|A different corner
-Vega|Las piernas me pesan. En este estadio no te oigo, Inés.|My legs feel heavy. I can’t hear you in this arena, Inés.
-Inés|Buscá mi toalla amarilla. Cuando la levante, respirá y volvé a tu guardia.|Look for my yellow towel. When I lift it, breathe and reset your guard.
-10|La colecta|The collection
-Inés|Con lo de la colecta ya cubrimos los arreglos del techo.|The collection will cover the roof repairs.
-Vega|¿Y qué vamos a hacer con los baldes cuando llueva?|What will we do with all the buckets when it rains?
-11|A oscuras|In the dark
-Vega|Se apagó media tribuna. ¿Me ves?|Half the stands went dark. Can you see me?
-Inés|Sí. Y vos mirá a Volta. Si te distraés con las luces, te pasa por arriba.|Yes. Keep your eyes on Volta. Watch the lights and he’ll walk right over you.
-12|Gran Coliseo|Grand Coliseum
-Inés|Llegó el contrato del local. Nos respetan el precio hasta la final.|The contract came. They’ll hold the price through the final.
-Vega|Seis peleas más. Y esta vez hay lugar para todos en la tribuna.|Six more bouts. And this time there are seats for everyone.
-13|Una firma|A signature
-Vega|Hay dos renglones vacíos al pie del contrato.|There are two blank lines at the bottom of the contract.
-Inés|Uno para cada uno. Ya era hora de que fuéramos socios.|One for each of us. About time we became partners.
-14|Cuatro pasos|Four steps
-Inés|Damián puede hacer cuatro seguidos. Si te cansás, buscá mi toalla.|Damián can go four in a row. If you get tired, look for my towel.
-Vega|Ya la vi. Amarilla como la puerta del club.|I see it. Yellow like the club door.
-15|A contratiempo|Off beat
-Vega|Anoche soñé que abría la puerta. No había nadie adentro.|I dreamed I opened the door last night. Nobody was inside.
-Inés|Era temprano, Vega. Vos siempre llegás primero.|It was early, Vega. You always get there first.
-16|La copia|The spare
-Inés|Mandé a hacer otra llave. ¿A quién querés dársela?|I had another key made. Who should get it?
-Vega|A mi hermana. Mañana da su primera clase.|My sister. She teaches her first class tomorrow.
-17|La campana|The bell
-Inés|Titán cambia el ritmo cuando estás cansado. No corras detrás de él.|Titan changes tempo when you’re tired. Don’t chase him.
-Vega|Ya sé qué voy a escuchar. La campana de nuestro gimnasio.|I know what I’ll listen for. The bell back home.
-18|Lunes, seis de la mañana|Monday, six in the morning
-Vega|Firmé. Es nuestro. ¿Me das la llave, Inés?|I signed. It’s ours. Can I have the key, Inés?
-Inés|Ya abrí hace rato. Date vuelta, campeón. ¡Mirá cuántos vinieron!|I opened up a while ago. Turn around, champ. Look how many showed up!
+0|La bolsa|The purse
+Vega|¿Hace cuánto lo sabés?|How long have you known?
+Inés|Desde que empezó a faltar plata. Pensé que lo podía arreglar sola.|Since we started coming up short. I thought I could fix it on my own.
+Vega|¿Cuánto nos da la liga local por pelear el viernes?|How much is the local league paying for Friday’s fight?
+Inés|Por subirte, poco. Si le ganás a Rocco, cubrimos un mes.|Not much for showing up. Beat Rocco and we can cover one month.
+Vega|Anotame.|Sign me up.
+Inés|Ya te anoté. Dame la otra mano.|I already did. Give me your other hand.
+Inés|Rocco tira el primero para ver adónde salís. Cuando repita, salí por afuera y volvé al cuerpo.|Rocco throws the first one to see which way you go. When he repeats it, slip outside and go to the body.
+1|El vuelto|Small change
+Vega|Acá decía que al ganador le daban el doble.|It said here the winner got double.
+Inés|Menos el médico, el traslado y la comisión.|Less the doctor, the ride and the commission.
+Vega|¿Y tu parte?|What about your cut?
+Inés|La usé para pagarle al que nos trajo de vuelta.|I gave it to the guy who drove us back.
+Vega|¿Y esto?|And this?
+Inés|Nael. Anoche me quedé viendo su pelea con Bruno. Le vi hacer lo mismo seis veces.|Nael. I stayed up watching his fight with Bruno. Saw him do the same thing six times.
+Vega|¿Qué cosa?|Do what?
+Inés|El primer jab te lo deja en el guante. El segundo te agarra cuando lo bajás. Esperá los dos. Ahí entrás.|His first jab lands on your glove. The second catches you dropping it. Wait for both. Then get in.
+2|La tasación|The appraisal
+Vega|¿El dueño mandó a tasar el local?|Did the landlord send somebody to value the place?
+Inés|Al tipo lo llamé yo.|I called the guy.
+Vega|¿Qué estás vendiendo?|What are you selling?
+Inés|El ring. Con lo que ofrecen cubrimos los dos meses que faltan.|The ring. What they’re offering covers the two months we still owe.
+Vega|¿Y dónde entrenamos?|Where do we train then?
+Inés|Eso mismo le pregunté cuando me dijo el precio.|That’s what I asked him when he gave me the price.
+Inés|Mirá los pies. En ese patio aprendió a encerrarte sin dar un paso largo. Si te vas derecho para atrás, te come el cuerpo. Salí de costado apenas te toque abajo.|Watch his feet. That’s the yard where he learned to cut off the ring in little steps. Go straight back and he’ll eat you up downstairs. Step to the side as soon as he goes low.
+Vega|¿Cuánto tiempo tenemos?|How much time do we have?
+Inés|Le dije que me llame después de la pelea.|I told him to call me after the fight.
+3|Las horas muertas|The dead hours
+Inés|¿Qué hacés abriendo a las cinco de la mañana?|Why are you opening at five in the morning?
+Vega|Los del turno noche salen a las cuatro y media. Alguien les dijo que dábamos clase.|Night shift gets out at four thirty. Somebody told them we run a class.
+Inés|Quién habrá sido.|I wonder who.
+Vega|Con lo de Silvo y las cuotas pagamos otro mes. Si el sábado vuelven, me quedo yo a limpiar.|Silvo’s purse and the dues pay another month. If they come back Saturday, I’ll stay and clean up.
+Inés|Ya que estás, ayudame a sacar la camioneta de la puerta.|While you’re at it, help me get that truck out of the doorway.
+Vega|¿De dónde los conoce?|How does he know them?
+Inés|Él les pasó tu número. Y ahora te va a querer arrancar la cabeza. No le compres el primer amague. Esperá que apoye el pie de adelante.|He gave them your number. And now he’ll try to take your head off. Don’t bite on the first feint. Wait for his lead foot to plant.
+4|Los doce|All twelve
+Vega|Hoy vinieron once. El del fondo se quedó dormido en el colectivo.|Eleven today. The guy in the back fell asleep on the bus.
+Inés|Doce. Lo dejé dormir media hora en el banco y le di la clase después.|Twelve. I let him sleep on the bench for half an hour, then I gave him his lesson.
+Vega|¿Y a vos quién te paga esa hora?|Who’s paying you for the extra hour?
+Inés|Teo, si me hacés caso. Cuando te corta la salida con el gancho, pasá por abajo. Del otro lado te queda libre el hígado.|Teo, if you listen to me. When he shuts the door with his hook, roll under it. His liver’s open on the other side.
+5|A fin de mes|End of the month
+Inés|Tomá. El último recibo.|Here. The last receipt.
+Vega|¿Estamos al día?|Are we square?
+Inés|Hasta el treinta. El treinta y uno se vence el contrato.|Until the thirtieth. The lease runs out on the thirty-first.
+Vega|¿Y cuándo me lo ibas a decir?|When were you going to tell me?
+Inés|Te lo estoy diciendo.|I’m telling you now.
+Vega|Dale. Decime algo de Atlas que me sirva.|Fine. Tell me something useful about Atlas.
+Inés|Te toca abajo, espera medio segundo y te larga la derecha. Que esa pausa te agarre con la mano izquierda en la sien.|He touches the body, waits half a beat and lets his right go. Keep your left hand at your temple through that pause.
+6|La garantía|The deposit
+Vega|Tres años de contrato si dejamos dos meses en garantía. Hablé con el dueño.|Three years on the lease if we put two months down. I spoke to the landlord.
+Inés|¿Le contaste lo que tenemos en el banco?|Did you tell him what we have in the bank?
+Vega|Le conté lo que paga la liga de acá a la final.|I told him what the league pays between now and the final.
+Inés|Ivo también hizo la cuenta. Es zurdo. Pisá por afuera de su pie derecho y vas a ver venir la izquierda.|Ivo’s done the math too. He’s a southpaw. Get outside his right foot and you’ll see the left coming.
+7|La llave del fondo|The back door key
+Vega|Bruno todavía tiene la llave del fondo. Lo encontré arreglando el calefón.|Bruno still has the back door key. I caught him fixing the water heater.
+Inés|Le pagué con dos meses de gimnasio. Viene a la mañana, cuando vos no estás.|I paid him in two months of gym time. He comes in mornings when you’re out.
+Vega|¿Lo estás entrenando vos?|Are you training him?
+Inés|Le tomo el tiempo. Igual que a vos. Todavía carga la derecha mirando al piso. Apenas baje los ojos, corré la cabeza.|I run his clock. Same as yours. He still looks down to load his right. As soon as his eyes drop, move your head.
+8|La libreta|The ledger
+Vega|Me dijo Bruno que en la libreta hay un montón de cuotas marcadas con una cruz.|Bruno said there are a bunch of dues marked with a cross in the ledger.
+Inés|Los que no pueden pagar. ¿Querés que les diga que no vengan más?|People who can’t pay. Want me to tell them to stop coming?
+Vega|Quiero saber por qué la mía tiene una cruz desde el dos mil doce.|I want to know why mine’s had a cross next to it since 2012.
+Inés|Porque en esa época eras un desastre. Ahora agachate dos veces. Kael repite el mismo gancho con la misma mano.|Because you were a mess back then. Now duck twice. Kael throws the same hook twice with the same hand.
+9|A la vista|In plain sight
+Inés|¿Qué hacés con mi libreta?|What are you doing with my ledger?
+Vega|La pasé en limpio. Las horas que laburás también las anoté.|I made a clean copy. I put your hours in there too.
+Inés|Si me cobro eso, no llegamos.|We won’t make it if I take that much.
+Vega|Entonces fijate a cuánto hay que poner la cuota. Después de Nilo, me siento con vos.|Then work out what we need to charge. I’ll sit down with you after Nilo.
+Inés|Si me perdés en el ruido, mirá mi mano. Cuando cierre el puño, cerrá los codos. Nilo trabaja abajo de a dos.|If you lose me in the noise, watch my hand. When I make a fist, tuck your elbows in. Nilo doubles up downstairs.
+10|Cuota de socio|Membership dues
+Vega|Dante pidió doce carnets. Que digan socio, dice. Si sube la cuota quiere votar.|Dante asked for twelve cards. He wants them to say member. If dues go up, he wants a vote.
+Inés|Que venga el martes y se siente a hacer los números.|He can come Tuesday and sit down with the books.
+Vega|Ya le dije. Va a traer un contador.|Told him. He’s bringing an accountant.
+Inés|Mirá qué vivo. Bueno, mirame. Tito sale girando y vuelve por el otro lado. No lo sigas. Dejalo que vuelva.|Clever guy. All right, eyes here. Tito spins out and comes back the other way. Don’t chase. Let him come back.
+11|El corte|The cut
+Inés|El contador encontró una cosa. La liga te descuenta el seguro dos veces.|The accountant found something. The league charges you twice for insurance.
+Vega|¿Desde cuándo?|Since when?
+Inés|Desde Rocco. Presenté el reclamo. Me sacaron el pase de vestuario.|Since Rocco. I filed a claim. They took my locker room pass.
+Vega|¿Vas a poder llegar al rincón?|Can you get to my corner?
+Inés|Compré una entrada. A Volta no le des tiempo de armar la serie. Meté el recto apenas termine el primero.|I bought a ticket. Don’t give Volta time to build a combination. Fire your straight as soon as the first punch is over.
+12|Fila siete|Row seven
+Vega|Tengo una foto tuya saltando la baranda. La quiere comprar el diario.|Got a photo of you climbing the rail. The paper wants to buy it.
+Inés|Pediles lo que me salió la entrada.|Ask for the price of my ticket.
+Vega|La liga devolvió la plata. A mí solo.|The league gave the money back. Just to me.
+Inés|Pasale el formulario a Omar. Después de la pelea. Ahora mirale el pecho. Si se mueven los guantes solos, te está mintiendo.|Give Omar the form. After the fight. For now, watch his chest. If only his gloves move, he’s selling you a fake.
+13|La lista|The list
+Inés|Omar lo tradujo. Esta mañana había catorce firmas.|Omar translated it. There were fourteen signatures this morning.
+Vega|Quince. Arno firmó en el pesaje. Me pidió prestada la birome.|Fifteen. Arno signed at the weigh-in. Borrowed my pen.
+Inés|Mirá que para cobrar te va a pegar igual. Sale con la derecha alta y vuelve al medio. Hacelo errar la primera y contestá corto.|He still gets paid to hit you. High right, then back down the middle. Make the first miss and keep the counter short.
+14|El sobre|The envelope
+Vega|¿Y este sobre con mi nombre?|What’s this envelope with my name on it?
+Inés|Tu sueldo por las clases de los sábados. Así se votó el martes.|Your pay for the Saturday classes. That’s what we voted on Tuesday.
+Vega|A mí no me avisaron.|Nobody told me.
+Inés|A mí tampoco. Guardalo. Damián tira de a cuatro. Si salís a pelearle el segundo, te comés los otros dos.|Me neither. Put it away. Damián throws four at a time. Trade on the second and you’ll eat the next two.
+15|Hasta acá|Enough
+Inés|¿Cuántos dedos ves?|How many fingers?
+Vega|Dos. Me entró vaselina en el ojo.|Two. I got grease in my eye.
+Inés|El médico te va a mirar otra vez. Si no te da el pase, nos vamos.|The doctor’s checking you again. If you’re not cleared, we leave.
+Vega|¿Y el contrato?|And the lease?
+Inés|Se lo explico yo al dueño.|I’ll explain it to the landlord.
+Vega|Me dio el pase. Me hizo leer el cartel de la otra punta.|I’m cleared. Made me read the sign on the far wall.
+Inés|Bueno. Con Kenzo, codos pegados. Si bajás las manos para tapar el cuerpo, te encuentra arriba.|Good. Keep your elbows in against Kenzo. Drop your hands to cover the body and he’ll find you upstairs.
+16|El suplente|The stand-in
+Vega|Anoche vi a Bruno afuera del vestuario. Vino con el bolso.|I saw Bruno outside the locker room last night. He brought his kit.
+Inés|Se ofreció a cubrirte las clases hasta la final. Le dije cuánto pagamos.|He offered to cover your classes through the final. I told him what we pay.
+Vega|¿Y qué dijo?|What did he say?
+Inés|Que le anda mal el calefón. Escuchá los pasos de Dario. Siempre mete una corta entre las largas. Ahí lo parás con la de adelante.|His water heater’s acting up. Listen to Dario’s steps. There’s always a short one between the long ones. Stop him there with your lead hand.
+17|La firma|The signature
+Inés|Con lo que te pagan por subir ya tenemos la garantía.|Your appearance fee covers the rest of the deposit.
+Vega|¿Aunque pierda?|Even if I lose?
+Inés|Aunque pierdas. Firmamos el lunes.|Even if you lose. We sign on Monday.
+Vega|¿Por qué me lo decís ahora?|Why tell me now?
+Inés|Porque contra Titán necesito que puedas dar un paso atrás sin pensar en el alquiler.|Because against Titán I need you to take a step back without thinking about the rent.
+Vega|¿Y después del paso atrás?|And after the step back?
+Inés|Esperá. Siempre se guarda una mano. Cuando la saque, entrá vos.|Wait. He always holds one punch back. When he throws it, it’s your turn.
+18|Lunes, cuatro y media|Monday, four thirty
+Vega|¿Dónde está la llave?|Where’s the key?
+Inés|Adentro. Abrió Bruno.|Inside. Bruno opened up.
+Vega|A las nueve firmamos. ¿Trajiste el documento?|We sign at nine. Got your ID?
+Inés|Sí. ¿Trajiste el tuyo?|Yes. Got yours?
+Vega|Me lo dejé en casa.|I left it at home.
+Inés|Está en el bolsillo chico del bolso. Te lo guardé el viernes.|It’s in the side pocket of your bag. I put it there Friday.
+Vega|Hace años que no te veo ponerte las vendas.|I haven’t seen you put wraps on in years.
+Inés|Bruno dice que esta clase me la da gratis.|Bruno says this lesson’s on him.
+Vega|Dame la otra mano.|Give me your other hand.
 # ve
 0|Puerto Nácar|Nacre Harbor
 Mara|Puerto Nácar a Central. Ícaro acaba de cerrar las compuertas. Hay familias en el tren.|Nacre Harbor to Central. Icarus just sealed the gates. There are families on that train.

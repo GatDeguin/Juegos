@@ -60,6 +60,12 @@ export class BagMechanics{
     const impact=touch.bagContact
     return impact?impact.compression*leatherLoad(this.frame-impact.frame):touch.power*.024
   }
+  // Each glove follows its own dent, including two hits on the same tick.
+  // Release with the leather instead of stretching past the resting shape.
+  squeeze(side){
+    const hit=this.dents.findLast(d=>d.side===side)
+    return hit?hit.power/1.55*leatherLoad(this.frame-hit.frame):0
+  }
   support(arm,glove,touch,age){
     const {mass,inertia}=this
     const offset=add(arm.fist,this.center,-1)
@@ -84,11 +90,16 @@ export class BagMechanics{
       n=touch.normal
       depth=r+glove-dot(n,radial)
     }
-    const give=age<=5&&touch?this.give(touch):.008
+    // The impulse is ending, but the filling is still compressed. Take
+    // up sustained pressure gradually without forcing the wrist back at
+    // the end of the punch or giving a light brush an instant 8 mm dent.
+    const u=touch?Math.max(0,Math.min(1,(age-5)/5)):1
+    const hold=u*u*(3-2*u)
+    const give=Math.max(touch?this.give(touch):0,.008*hold)
     const correction=Math.max(0,depth-give)
-    if(age>5&&correction>0){
+    if(hold>0&&correction>0){
       const speed=dot(n,add(this.v,cross(this.omega,armAxis)))
-      const support=Math.min(57,Math.max(0,correction*740+speed*75))/60
+      const support=hold*Math.min(57,Math.max(0,correction*740+speed*75))/60
       this.v=add(this.v,n,-support/mass)
       this.omega=add(this.omega,cross(armAxis,n),-support/inertia)
     }
@@ -114,7 +125,7 @@ export class BagMechanics{
     const impulse=add(scale(normal,-j),tangent,shear)
     const turn=cross(d,impulse),yaw=dot(turn,this.axis)
     const strength=Math.min(1,j/19)
-    const hit={frame:this.frame,mass,side:h.side,point:h.point,height,angle,correct,
+    const hit={frame:this.frame,mass,side:h.side,point:h.point,height,angle,correct,dummy:!!this.dummy,zone:h.zone,
       power:strength*1.55,impulse:j,compression:Math.min(.054,.0029*j),slip:norm(slip),
       dv:scale(impulse,1/mass),dw:scale(add(turn,this.axis,-yaw),1/inertia),
       ds:-yaw/polar,step:0}

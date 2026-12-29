@@ -100,7 +100,23 @@ function foothills(outer){
    float gpSlope=.52*gpLand.g+.28*gpGully.b+.20*fn.r;
    vec3 gpStone=uPal[7]*vec3(.83,.82,.88)*(.39+.69*gpSlope);
    vec3 gpBrush=mix(uPal[8]*.67,uPal[1]*.98,smoothstep(.34,.73,gpSlope));
-   float gpRange=smoothstep(395.,1040.,length(P));
+   float gpRange=smoothstep(325.,570.,length(P));
+   if(uGrassy<.5){
+    // Afloramientos y bancos sedimentarios de la meseta. Las vetas siguen
+    // la altura del estrato en lugar de inclinarse con la pared.
+    float seam=vWPos.y+.07*gpSpur.x+gpGully.r*3.7;
+    vec3 bed=texture(uNoise,vec2(seam/73.,gpSpur.y/1320.)).rgb;
+    float scree=smoothstep(.18,.71,1.-gpUp.y+.31*gpLand.g);
+    gpRock=clamp(.33+scree,.0,1.);
+    gpStone=mix(vec3(.125,.047,.026),vec3(.46,.247,.137),smoothstep(.22,.77,bed.r+.13*gpSlope));
+    gpStone*=.65+.37*gpGully.b+.49*bed.b-.19*abs(gpUp.x);
+    gpBrush=uPal[1]*(.57+.56*gpSlope);
+   }
+   if(uForest>.98&&uPal[8].r<.02){
+    float drift=smoothstep(275.,360.,vWPos.y+48.*gpSlope+27.*gpUp.y)*(1.-smoothstep(.41,.84,abs(gpUp.x)));
+    gpStone=mix(gpStone,vec3(.68,.77,.82),drift);
+    gpRock=max(gpRock,smoothstep(149.,258.,vWPos.y));
+   }
    diffuseColor.rgb=mix(diffuseColor.rgb,mix(gpBrush,gpStone,gpRock),.89*gpRange);
   `).replace('dn += fN.xy * forestM * 1.6;',`
    dn+=fN.xy*forestM*mix(1.6,.24,gpRange)+(gpGully.rg-.5)*.25*gpRange;`)
@@ -112,8 +128,7 @@ function landscape(scene,api){
  const leaves=new Set(trees.group.children.map(o=>o.material).filter(m=>m.map===trees.variantsInfo.broadTex||m.map===trees.variantsInfo.pineTex))
  for(const m of leaves)foliage(m,null,st.quality!=='low')
  for(const p of imps)foliage(p.mat,p,st.quality!=='low')
- if(st.course.id!=='sierra')return
- if(st.quality!=='low')distantTrees(scene.getObjectByName('farForest'),imps)
+ if(st.course.far&&st.quality!=='low')distantTrees(scene.getObjectByName('farForest'),imps)
  foothills(scene.getObjectByName('terrainOuter'))
 }
 
@@ -165,6 +180,27 @@ function boat(k,x,y,z,e,paint,wreck){
  k.add(tf(rbox(1.0,.55,.05,.02).translate(0,.45,-L/2+.02)),paint,PINTURA,{rough:.65})
  for(const s of wreck?[1]:[-1,1]){const a=V(.35*s,.56,.9).applyEuler(q).add(o),b=V(.5*s,.6,-1.5).applyEuler(q).add(o);k.bar(a,b,.022,'#b08a5a',MADERA);k.add(rbox(.13,.5,.02,.01),'#b08a5a',MADERA,{at:b.toArray(),rot:[PI/2+e[0],e[1],0,'YXZ']})}
 }
+// Veleros de la costa lejana. Las dos velas se curvan sobre sus cabos.
+// Una malla por barco, compartida por el reflejo y la vista principal.
+function sailboat(trim){
+ const k=new Kit()
+ k.add(surface(10,16,(u,v)=>{
+  const a=PI*u,t=2*v-1,beam=1.62*(1-max(t,0)**2.3)*(.92+.08*t)
+  return V(-cos(a)*beam,.97+.3*t*t-1.43*sin(a),5.62*t)
+ }),'#efe7d6',PINTURA,{rough:.49})
+ k.bar(V(0,.7,1.3),V(0,15,1.3),.085,'#e1e3df',PINTURA,{metal:.61,rough:.37})
+ k.bar(V(0,1.81,1.3),V(0,1.81,-4.55),.084,'#624a36',MADERA)
+ for(const d of [-1,1]){
+  const point=(u,v)=>V((.33*u+.82*sin(u*PI))*(1-v),1.84+(d===1?11.6:12.87)*v,1.3+d*(d===1?4:5.72)*u*(1-v))
+  for(const [a,b,c] of [[.01,.49,'#ede4ca'],[.49,.56,trim],[.56,.985,'#f8f4e6']])
+   k.add(surface(7,3,(u,v)=>point(u,a+(b-a)*v)),c,PINTURA,{rough:.91})
+  k.bar(V(0,14.98,1.3),V(0,1,5*d),.023,'#615e54',PINTURA)
+ }
+ k.add(rbox(1.93,.74,3.15,.21),'#c5cbc7',PINTURA,{at:[0,1.14,-.62]})
+ k.add(rbox(2,.26,2.27,.11),'#23313b',PINTURA,{at:[0,1.23,-.79],rough:.23})
+ return k
+}
+
 function dock(k,x,z,a,level,len){
  const d=V(sin(a),0,cos(a)),s=V(d.z,0,-d.x),y=level+.5
  for(let i=0;i<len/.22;i++){const p=V(x,y,z).addScaledVector(d,i*.22);k.add(rbox(1.7+rnd()*.08,.05,.19,.012),'#77634b',MADERA,{at:[p.x,p.y+(rnd()-.5)*.012,p.z],rot:[0,a+(rnd()-.5)*.03,0]})}
@@ -264,14 +300,28 @@ const PLANTS={
 function holeSign(h,i,course){
  const c=document.createElement('canvas');c.width=768;c.height=480;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,480);g.addColorStop(0,'#1b4632');g.addColorStop(1,'#123324');x.fillStyle=g;x.fillRect(0,0,768,480)
  x.strokeStyle='#e9dfc4';x.lineWidth=6;x.strokeRect(14,14,740,452);x.fillStyle='#e9dfc4';x.font='600 30px Georgia';x.fillText('Golf Serrano · '+course.name,44,66);x.font='700 170px Georgia';x.fillText(i+1,44,236);x.font='600 44px Georgia';x.fillText('Par '+h.par,44,318);x.fillText(Math.round(h.length)+' m',44,374)
- x.font='400 25px Georgia';x.fillText(h.par===3?'Un solo tiro al green':h.par===5?'Largo: pensá el segundo':'Buscá el centro',44,430)
- const P=h.path,xs=P.map(p=>p[0]),zs=P.map(p=>p[1]),cx=(max(...xs)+min(...xs))/2,cz=(max(...zs)+min(...zs))/2,a=atan2(h.green.c[0]-h.tee.c[0],h.green.c[1]-h.tee.c[1]),L=hypot(h.green.c[0]-h.tee.c[0],h.green.c[1]-h.tee.c[1]),k=Math.min(380/(L+46),2.2)
+ x.font='italic 34px Georgia';x.fillText(h.name.split(' · ').at(-1),44,430,310)
+ // Encuadrar en el eje del golpe, incluyendo los codos de los pares cinco.
+ const P=h.path,a=atan2(h.green.c[0]-h.tee.c[0],h.green.c[1]-h.tee.c[1])
+ const path=[...P,...h.bunkers.map(b=>b.c)],xs=path.map(([u,v])=>-u*cos(a)+v*sin(a)),zs=path.map(([u,v])=>u*sin(a)+v*cos(a))
+ const midX=(max(...xs)+min(...xs))/2,midZ=(max(...zs)+min(...zs))/2
+ const cx=midZ*sin(a)-midX*cos(a),cz=midZ*cos(a)+midX*sin(a)
+ const k=min(320/(max(...xs)-min(...xs)+36),362/(max(...zs)-min(...zs)+36),2.2)
  const M=(px,pz)=>{const u=px-cx,w=pz-cz,f=u*sin(a)+w*cos(a),r=-u*cos(a)+w*sin(a);return [560+r*k,240-f*k]}
  x.save();x.beginPath();x.rect(390,34,344,412);x.clip();x.fillStyle=course.id==='desierto'?'#a5673f':'#2d6a3c';x.fillRect(390,34,344,412)
  const inv=(X,Y)=>{const r=(X-560)/k,f=(240-Y)/k;return [cx+f*sin(a)-r*cos(a),cz+f*cos(a)+r*sin(a)]}
  x.fillStyle='#4a90a8';for(let X=390;X<734;X+=6)for(let Y=34;Y<446;Y+=6){const [u,w]=inv(X+3,Y+3);if(abs(u)<318&&abs(w)<318&&st.api.surface(u,w)==='water')x.fillRect(X,Y,6.5,6.5)}
  x.lineCap=x.lineJoin='round';x.strokeStyle='#7fb35a';x.lineWidth=h.fwW*2*k;x.beginPath();(h.fairway.length?h.fairway:P).forEach((p,j)=>x[j?'lineTo':'moveTo'](...M(...p)));x.stroke()
- x.fillStyle='#a9d67c';x.beginPath();x.arc(...M(...h.green.c),13*k,0,7);x.fill();x.fillStyle='#ead9ae';for(const b of h.bunkers){x.beginPath();x.arc(...M(...b.c),5.6*k,0,7);x.fill()}
+ // El contorno irregular reproduce la misma perturbación polar que el motor.
+ for(const b of [h.green,...h.bunkers]){
+  x.fillStyle=b===h.green?'#a9d67c':'#ead9ae';x.beginPath()
+  for(let j=0;j<56;j++){
+   const angle=j*PI/28,s=b.seed,f=1+.07*sin(3*angle+s)+.045*sin(5*angle+1.7*s)+.025*sin(8*angle+2.3*s)
+   const u=cos(angle)*f*b.r[0],w=sin(angle)*f*b.r[1]
+   x.lineTo(...M(b.c[0]+cos(b.rot)*u-sin(b.rot)*w,b.c[1]+sin(b.rot)*u+cos(b.rot)*w))
+  }
+  x.closePath();x.fill()
+ }
  x.strokeStyle='#fff';x.lineWidth=3;x.setLineDash([10,9]);x.beginPath();P.forEach((p,j)=>x[j?'lineTo':'moveTo'](...M(...p)));x.stroke();x.setLineDash([]);const [fx,fy]=M(...h.pin);x.fillStyle='#e23b2e';x.fillRect(fx-1,fy-30,3,30);x.beginPath();x.moveTo(fx+2,fy-30);x.lineTo(fx+22,fy-22);x.lineTo(fx+2,fy-14);x.fill();x.fillStyle='#fff';x.fillRect(M(...h.tee.c)[0]-7,M(...h.tee.c)[1]-4,14,8);x.restore()
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
 }
@@ -303,14 +353,35 @@ export function buildProps({scene,world,Body}){
  const steep=(x,z)=>hypot(H(x+1,z)-H(x-1,z),H(x,z+1)-H(x,z-1))/2
 
  // --- Lo que hay en cada hoyo ---
- const signMats=[]
+ // Una regleta por cartel al amanecer y al atardecer. Una sola fuente
+ // local para el hoyo activo. El mapa modula la emisión de cada diodo.
+ const lamps=[],twilight=C.sky.elev<15
+ const light=twilight?new T.PointLight(0xffd49a,st.light.E*.13,2.4,2):null
+ let diffuser
+ if(light){
+  light.name='Luz del cartel';root.add(light)
+  const bytes=new Uint8Array(128*8*4)
+  for(let y=0;y<8;y++)for(let x=0;x<128;x++){
+   const t=.33+.67*Math.exp(-(((x%8)-3.5)**2+(y-3.5)**2)/8)
+   bytes.set([255*t,243*t,225*t,255],(128*y+x)*4)
+  }
+  const tex=new T.DataTexture(bytes,128,8)
+  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
+  diffuser=new T.MeshStandardMaterial({emissive:0xffc682,emissiveIntensity:st.light.E*2.3,emissiveMap:tex,roughness:.38})
+ }
  api.holes.forEach((h,i)=>{
   const t=V(sin(h.tee.ang),0,cos(h.tee.ang)),r=V(-t.z,0,t.x),c=V(h.tee.c[0],0,h.tee.c[1]),at=(R,F)=>{const p=c.clone().addScaledVector(r,R).addScaledVector(t,F);p.y=H(p.x,p.z);return p},back=h.tee.ang+PI,k=new Kit()
   let p=at(-h.tee.hw-1.7,8.6);const a=back+.5,d=V(cos(a),0,-sin(a))
   for(const s of [-1,1]){const q=p.clone().addScaledVector(d,s*.78),y=H(q.x,q.z);k.add(rbox(.1,2,.1,.015),'#5a4130',MADERA,{at:[q.x,y+.75,q.z],rot:[0,a,0]})}
   k.add(rbox(1.5,.95,.06,.02),'#5a4130',MADERA,{at:[p.x,p.y+1.15,p.z],rot:[0,a,0]});k.add(rbox(1.85,.07,.28,.02),'#46382c',TEJA,{at:[p.x,p.y+1.78,p.z],rot:[0,a,0]})
-  const tx=holeSign(h,i,C),sm=new T.MeshStandardMaterial({map:tx,roughness:.55,emissive:0xffffff,emissiveMap:tx,emissiveIntensity:st.light.E*.022}),sign=new T.Mesh(new T.PlaneGeometry(1.4,.875),sm);sign.position.set(p.x+sin(a)*.034,p.y+1.15,p.z+cos(a)*.034);sign.rotation.y=a;sign.receiveShadow=true;root.add(sign);signMats.push(sm);solid(p.x,p.z,.75,1.9)
-  p=at(h.tee.hw+2.8,4.2);bench(k,p.x,p.y,p.z,h.tee.ang-PI/2-.35);const g=at(h.tee.hw+2.5,2.5);bag(k,g.x,g.y,g.z,h.tee.ang+2.2,['#8f2f2c','#1f3350','#2f5a48'][i])
+  const tx=holeSign(h,i,C),sm=new T.MeshStandardMaterial({map:tx,roughness:.55,emissive:0xffffff,emissiveMap:tx,emissiveIntensity:st.light.E*.022}),sign=new T.Mesh(new T.PlaneGeometry(1.4,.875),sm);sign.position.set(p.x+sin(a)*.034,p.y+1.15,p.z+cos(a)*.034);sign.rotation.y=a;sign.receiveShadow=true;root.add(sign);solid(p.x,p.z,.75,1.9)
+  sign.name='Plano del hoyo '+(i+1)
+  if(light){
+   const lamp=new T.Mesh(new T.BoxGeometry(1.28,.031,.075),diffuser)
+   lamp.position.set(0,.57,.071);lamp.name='Regleta';sign.add(lamp)
+   lamps.push(V(0,.53,.35).applyQuaternion(sign.quaternion).add(sign.position))
+  }
+  p=at(h.tee.hw+2.8,4.2);bench(k,p.x,p.y,p.z,h.tee.ang-PI/2-.35);const g=at(h.tee.hw+2.5,2.5);bag(k,g.x,g.y,g.z,h.tee.ang+2.2,['#8f2f2c','#1f3350','#2f5a48'][i%3])
   const w=at(h.tee.hw+2.3,6);k.add(cyl(.045,.05,1,10),GREEN,PINTURA,{at:[w.x,w.y+.5,w.z]});k.add(rbox(.2,.34,.2,.05),'#b8322b',PINTURA,{at:[w.x,w.y+1.05,w.z],rot:[0,a,0],rough:.35});k.add(cyl(.012,.012,.3,6),'#c9cbc9',PINTURA,{at:[w.x,w.y+1.3,w.z],metal:1,rough:.3})
   const b=at(h.tee.hw+3.2,7.2);k.add(lathe([[0,0],[.2,0],[.24,.7],[.26,.72],[.22,.72],[.19,.1],[0,.08]],20),'#5d4630',MADERA,{at:b.toArray()})
   if(i!==1){const q=at(-h.tee.hw-4.4,-1.5),n=new Kit();cart(n,0,0,0,0,['#e9e6dc','','#2f5a48'][i]||'#e9e6dc');rest(n,q.x,q.z,h.tee.ang+.5);solid(q.x,q.z,.9,1.8)}
@@ -338,6 +409,17 @@ export function buildProps({scene,world,Body}){
   const v=new Kit();fence(v,[[-178,235],[-178,170],[-172,110],[-166,70]]);put(v)
  }
  if(C.id==='costa'){
+  let swell=0
+  const fleet=[[355,133,-.57,'#37668a'],[409,208,.8,'#af4d2d'],[482,129,-.12,'#244967'],[395,-170,1.18,'#457468']]
+   .map(([x,z,a,c],i)=>put(sailboat(c),{x,z,a,shadow:false,name:'Velero '+(i+1)}))
+  tick.push(dt=>{
+   swell+=dt
+   fleet.forEach((m,i)=>{
+    m.position.y=.07*sin(swell*1.55+2.39*i)
+    m.rotation.z=.055+.036*sin(swell*.9+3.4*i)
+    m.rotation.x=.024*sin(swell*1.38+i)
+   })
+  })
   rock(190,(x,z,y)=>y<3.2||steep(x,z)>.35||rnd()<.25,big(.3,2.6));lots(PLANTS.cortadera(),scatter(260,(x,z,y)=>near(x,z)>18&&y>4,()=>({s:.65+rnd()*.6})));lots(PLANTS.matorral(),scatter(220,(x,z,y)=>near(x,z)>16&&y>3,()=>({s:.8+rnd()*.7})))
   const q=V(262,H(262,-46),-46),k=new Kit();lighthouse(k);put(k,{x:q.x,y:q.y-.2,z:q.z,a:-1.9,name:'faro'});solid(q.x,q.z,2.5,18)
   const beam=new T.Mesh((()=>{const g=new T.CylinderGeometry(.5,9,90,28,1,true);g.translate(0,-45,0);g.rotateX(-PI/2+.015);const h=g.clone().rotateY(PI),n=new Kit();n.add(g,'#fff');n.add(h,'#fff');return n.geometry()})(),new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{c:{value:V(1,.82,.55).multiplyScalar(st.light.E*.035)}},vertexShader:'varying vec3 p,n,v;void main(){p=position;n=normalMatrix*normal;vec4 m=modelViewMatrix*vec4(position,1.);v=m.xyz;gl_Position=projectionMatrix*m;}',fragmentShader:'uniform vec3 c;varying vec3 p,n,v;void main(){float l=length(p)/90.,e=abs(dot(normalize(n),normalize(v)));gl_FragColor=vec4(c*pow(1.-min(l,1.),1.6)*smoothstep(0.,.9,e)*smoothstep(0.,.03,l),1.);}'}))
@@ -388,6 +470,9 @@ export function buildProps({scene,world,Body}){
  }
  return {
   hole(){for(const o of bodies){const {b}=o;o.m.position.copy(o.p);o.m.quaternion.copy(o.q);b.q.copy(o.q);b.p.copy(o.p).add(b.offset);b.v.set(0,0,0);b.w.set(0,0,0);b.sleep=true;b.still=0;o.m.updateMatrix()}},
-  update(dt,cam){wind.uT.value=st.time;wind.uW.value.set(st.wind.x,st.wind.z);for(const f of tick)f(dt,cam);flock(dt,api.holes[api.A.hole||0])}
+  update(dt,cam){
+   if(light)light.position.copy(lamps[api.A.hole||0])
+   wind.uT.value=st.time;wind.uW.value.set(st.wind.x,st.wind.z);for(const f of tick)f(dt,cam);flock(dt,api.holes[api.A.hole||0])
+  }
  }
 }

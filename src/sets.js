@@ -51,20 +51,17 @@ export function gym(scene){
   box(group,enamel(0xf5bf5a,.7),.204,.039,.038,1.118,1.15,.154)
   const logo=sign('CLUB   PULSO',group,'#ffdc7d','#15253d')
   logo.position.set(.65,1.99,.091);logo.scale.set(1.09,.231,1)
-  const banner=sign('¡VAMOS  VEGA!',scene,'#19244b','#ffc330')
-  banner.position.set(-.97,2.39,-2.029);banner.scale.set(1.97,.37,1)
   box(set,new T.MeshBasicMaterial({color:0xffe6ae}),7,4,.12,0,1.55,-3.54)
   const friends=[]
   const bench=box(scene,frame,.72,.086,.64,.36,1.312,.82)
   const leg=box(scene,frame,.21,1.31,.31,.36,.65,.82)
-  return (w,cut,t,bell,active)=>{
-    const end=!!cut?.end
+  return (w,cut,t,bell)=>{
+    const end=!!cut?.end&&!cut.award
     set.visible=end
     w.arena.root.visible=!end&&!w.inGym
-    banner.visible=!w.inGym&&active&&[3,4,5].includes(w.index)
     bench.visible=leg.visible=bell
     if(!end)return
-    const p=cut.index===1?T.MathUtils.smoothstep(cut.progress,.06,.54):0
+    const p=cut.index>1?1:cut.index===1?T.MathUtils.smoothstep(cut.progress,.06,.54):0
     group.rotation.y=-p*1.34
     light.material.opacity=.73*p
     if(!friends.length){

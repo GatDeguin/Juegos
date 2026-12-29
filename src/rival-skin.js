@@ -1,4 +1,78 @@
 import * as T from 'three'
+import {scattering,transmission,finish as glossFit,pores,relief} from './vision/dermis.mjs'
+
+// Measure only thin regions. Stored once on the bind geometry, shared
+// across boxers. A duplicated seam must give the same material thickness.
+export function earPath(g){
+  const {position:p,normal:n}=g.attributes,index=g.index.array
+  const point=i=>new T.Vector3().fromBufferAttribute(p,i)
+  const tri=[],vec=new T.Vector3(),hit=new T.Vector3(),ray=new T.Ray()
+  const values=new Float32Array(p.count)
+  const region=i=>Math.abs(p.getX(i))>.082&&p.getY(i)>1.20&&p.getY(i)<1.348&&p.getZ(i)<.143
+  for(let j=0;j<index.length;j+=3){
+    const a=index[j],b=index[j+1],c=index[j+2]
+    if(region(a)||region(b)||region(c))tri.push([point(a),point(b),point(c)])
+  }
+  const at=new Map()
+  for(let j=0;j<p.count;j++){
+    if(!region(j))continue
+    const start=point(j),x=Math.abs(start.x)
+    if(x<.106||x>.143||start.z<.036||start.z>.106||start.y<1.222||start.y>1.327||g.attributes.skinIndex.getX(j)!==5)continue
+    const mask=T.MathUtils.smoothstep(x,.106,.124)
+    const key=start.toArray().join()
+    if(!at.has(key)){
+      ray.origin.copy(start)
+      ray.direction.fromBufferAttribute(n,j).normalize().negate()
+      let path=.032
+      for(const [a,b,c] of tri){
+        if(a.x*start.x<0||!ray.intersectTriangle(a,b,c,false,hit))continue
+        const distance=vec.subVectors(hit,start).length()
+        if(distance>.00033&&distance<path)path=distance
+      }
+      at.set(key,mask*Math.exp(-Math.max(.0018,path)*145))
+    }
+    values[j]=at.get(key)
+  }
+  g.setAttribute('earLight',new T.BufferAttribute(values,1))
+  return values
+}
+
+// Match the direct lighting of the wet surface and the underlying tissue.
+// The directLight term already includes the shadow map and the occlusion
+// from nearby gloves. Only the diffuse part is broadened inside the skin.
+const triples=(table,i)=>'vec3('+table.slice(i,i+3).join(',')+')'
+const direct=T.ShaderChunk.lights_physical_pars_fragment.replace(
+  'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`
+    float cosine=dot(skinNormal,directLight.direction);
+    float front=max(cosine,0.),back=max(-cosine,0.);
+    vec3 edge=max(vec3(.0),1.-abs(cosine)/diffusionBand);
+    vec3 broad=(front+${triples(scattering,4)}*diffusionBand*edge*edge)*normalization;
+    vec3 directThrough=passThrough*back*mix(${transmission[6]},1.,back);
+    vec3 diffuseEnergy=mix(vec3(dotNL),broad,.74)+directThrough;
+    reflectedLight.directDiffuse+=directLight.color*diffuseEnergy*BRDF_Lambert(material.diffuseColor);`)
+
+const skinNormals=`
+  float smoothPeak;
+  {
+  normal=skinRelief(normal,-vViewPosition,height,point,poreSlope);
+  vec3 a=dFdx(nonPerturbedNormal),b=dFdy(nonPerturbedNormal);
+  vec3 s=dFdx(vViewPosition),t=dFdy(vViewPosition);
+  float curve=clamp(.001*sqrt((dot(a,a)+dot(b,b))/max(1.e-9,dot(s,s)+dot(t,t))),.012,.218);
+  skinNormal=normalize(mix(nonPerturbedNormal,normal,.41));
+  diffusionBand=${scattering[0]}+curve*${triples(scattering,1)};
+  normalization=1./(1.004+curve*curve*${triples(scattering,7)});
+  passThrough=thinSkin*max(vec3(0.),${triples(transmission,0)}+thinSkin*${triples(transmission,3)});
+  // Integrate subpixel slopes before evaluating GGX. Geometric roughness
+  // is added separately by Three. Count only the rest-space pore relief.
+  vec3 da=dFdx(normal)-a,db=dFdy(normal)-b;
+  float slopes=dot(da,da)+dot(db,db);
+  float alpha=roughnessFactor*roughnessFactor;
+  float width=min(.04,slopes*(${glossFit[0]}+${glossFit[1]}*alpha));
+  roughnessFactor=sqrt(sqrt(alpha*alpha+width));
+  smoothPeak=1./(1.+7.5*slopes);
+  }
+`
+
 
 // A repeatable volume in rest space keeps the small details attached through
 // skinning, blinking and breathing, including across the UV cuts of the atlas.
@@ -21,8 +95,11 @@ function grain(){
   return volume
 }
 
+const poreFit={microSlope:{value:new T.Vector4(...pores)},bumpScaleMM:{value:new T.Vector4(...relief)}}
 const common=`
 uniform highp sampler3D dermis;
+uniform vec4 microSlope,bumpScaleMM;
+vec3 skinNormal,diffusionBand,normalization,passThrough;
 uniform vec4 exertion;
 float falloff(vec2 d,vec2 radii){
   vec2 u=d/radii;
@@ -34,11 +111,13 @@ float band(float d,float width){
 }
 // Convert the height in metres to a surface gradient in view space.
 // Limit the slope on grazing triangles and the eyelids.
-vec3 skinRelief(vec3 n,vec3 pos,float height){
+vec3 skinRelief(vec3 n,vec3 pos,float height,vec3 anchor,vec3 slope){
   vec3 a=dFdx(pos),b=dFdy(pos);
   vec3 r1=cross(b,n),r2=cross(n,a);
   float det=dot(a,r1);
-  vec3 gradient=(dFdx(height)*r1+dFdy(height)*r2)*sign(det)/max(abs(det),1.e-8);
+  float dx=dFdx(height)+dot(dFdx(anchor),slope);
+  float dy=dFdy(height)+dot(dFdy(anchor),slope);
+  vec3 gradient=(dx*r1+dy*r2)*sign(det)/max(abs(det),1.e-8);
   return normalize(n-gradient*inversesqrt(1.+8.*dot(gradient,gradient)));
 }
 `
@@ -73,6 +152,7 @@ const regions=`
   float furrow=face*band(x-.093,.024)*band(y-8.363,.11);
   float wrinkle=face*band(y-8.623+.11*x*x+.012*sin(12.*h.x),.018)*band(x,.38);
   float lid=face*band(y-8.067+.075*band(x-.29,.233),.023)*band(x-.32,.17);
+  float thinSkin=vEarLight+.119*nose+.075*lip;
   float upper=falloff(side-vec2(2.83,4.66),vec2(.61,.65))*smoothstep(-.43,.32,h.z);
   float groove=upper*band(y-7.01+.89*x+.11*sin(4.*h.z),.092);
   float hollow=front*band(x-.52+.072*(y-3.47),.094)*band(y-3.62,.80);
@@ -129,7 +209,7 @@ const legsRegion=`
   float knee=band(vMapUv.y-.5,.095);
   float oily=.18+.21*knee,vascular=.18*knee,detail=1.;
   float occlusion=1.,relief=0.,pigment=.09,film=.29;
-  float beard=0.,ridge=0.,face=0.;
+  float beard=0.,ridge=0.,face=0.,thinSkin=0.;
 `
 
 // Move to finer bands with cyclic coordinate permutations so the octaves
@@ -154,7 +234,14 @@ const surface=`
   float trail=smoothstep(.738,.894,run.a+.13*grain.b)*film*smoothstep(.09,.76,heat);
   float damp=clamp(wet+.43*bead+.53*trail,0.,1.);
   float roughnessFactor=clamp(.585-.198*damp-.079*heat+.092*grain.g+.103*micro.a+.050*pores-.147*bead-.109*trail,.262,.74);
-  float height=relief+detail*(.00051*tint.b+.000304*grain.r+.000206*micro.g-.000076*pores)+.00052*bead+.00055*trail;
+  // The GPU differentiates neighbouring fragments in pairs. Use those
+  // derivatives for broad folds only. A per-pixel slope in undeformed
+  // coordinates retains pores on both sides of every pair as the face turns.
+  float fineRelief=.000304*grain.r+.000206*micro.g-.000076*pores;
+  float height=relief+detail*(.00051*bumpScaleMM.x*tint.b+bumpScaleMM.y*fineRelief)
+    +bumpScaleMM.z*(.00052*bead+.00055*trail);
+  vec3 poreSlope=detail*(microSlope.x*tint.gbr+microSlope.y*grain.brg+microSlope.z*micro.rgb)
+    *(1.-bumpScaleMM.w*bead)+microSlope.w*(bead+trail)*grain.gra;
 
   // Preserve the opponent's individual complexion while removing the
   // second coat of orange from multiplying two tinted base colours.
@@ -179,14 +266,11 @@ const finish=`
       vec3 L=directionalLights[k].direction;
       vec3 H=normalize(L+toEye);
       float nl=dot(nonPerturbedNormal,L);
-      float wrap=max(0.,(nl+.3)/1.30)-max(nl,0.);
-      float scatter=wrap+.17*edge*max(0.,-nl);
       float gloss=max(0.,dot(normal,H));
-      float shine=pow(gloss,90.);
-      float spread=pow(gloss,18.)*(.011+.022*wet);
-      glow+=directionalLights[k].color*(
-        diffuseColor.rgb*vec3(.194,.071,.041)*scatter+
-        max(nl,0.)*(spread+shine*(.018*damp+.22*bead+.15*trail)));
+      float shine=smoothPeak*pow(gloss,90.*smoothPeak);
+      float spread=pow(gloss,18.)*(.006+.015*wet);
+      glow+=directionalLights[k].color*max(nl,0.)*
+        (spread+shine*(.014*damp+.20*bead+.12*trail));
     }
   #endif
   float fill=dark*(.33+.82*face);
@@ -197,27 +281,84 @@ const finish=`
   outgoingLight+=peaks/(1.+peaks*2.05)-peaks;
 `
 
-export function rivalSkin(body,legs,impact){
+// The first-person arm has no torso atlas. Unroll its rest coordinates
+// around the glove, including the joined seam. Separate the flexor tendons
+// from the shallow branching veins and use the same sweat as the back.
+const armRegion=`
+  float phi=vSleeve.x*6.2831853;
+  float u=(vSleeve.y-.5)*2.7368421;
+  float x=-cos(phi)*handSign, z=-sin(phi);
+  float radius=.068-.027*smoothstep(.31,1.,u);
+  vec3 point=vec3(radius*x,u*.46,radius*z);
+  float wrist=band(u-.9,.225);
+  float elbow=band(u,.125);
+  float pad=band(u-.364,.36);
+  float flexor=1.-smoothstep(-.83,.13,z);
+  float inside=flexor*band(x-.11,.69);
+  float root=x-.04-.34*u+.063*sin(12.*u);
+  float cord=wrist*flexor*(band(root,.073)+.76*band(root+.37,.067));
+  float hollow=flexor*pad*band(x-.59+.29*u,.11);
+  float outer=pad*band(z+.14,.101)*smoothstep(.34,.91,x);
+  float stream=.44-.76*u+.117*sin(u*8.+handSign*.58)+.022*sin(u*26.);
+  float fork=stream-.83*(u-.31)+.047*sin(20.*(u-.32));
+  float ridge=flexor*band(u-.51,.39)*(band(x-stream,.065)
+    +.72*smoothstep(.28,.5,u)*band(x-fork,.048));
+  ridge+=.7*band(u-.35,.35)*band(z+.18+.37*u+.065*sin(u*13.),.071)*smoothstep(.44,.85,x);
+  float fold=band(u-.058-.043*x-.035*x*x,.016)*inside;
+  float vascular=.29*elbow+.088*pad+.154*fold;
+  float oily=.27+.13*elbow+.19*pad,detail=.75+.29*z;
+  float relief=.00109*cord+.00084*ridge-.00194*hollow-.00114*outer-.00089*fold;
+  float occlusion=1.-.208*fold-.132*hollow-.104*outer-.081*ridge-.074*band(u-.96,.053);
+  float pigment=.127+.092*z,film=.28+.23*pad;
+  float beard=0.,face=0.,thinSkin=0.;
+  diffuseColor.rgb*=vec3(1.-.072*ridge,1.+.068*inside,1.+.143*inside+.049*ridge);
+`
+export function forearmSkin(side){
+  const mat=new T.MeshStandardMaterial({color:0xc68362,vertexColors:true})
+  const state=new T.Vector4(0,side*.3,-.564,1.756)
+  mat.name='Piel de Vega · antebrazo'
+  mat.customProgramCacheKey=()=>'pulso-pov-arm'
+  mat.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,poreFit)
+    shader.uniforms.dermis={value:grain()}
+    shader.uniforms.exertion={value:state}
+    shader.uniforms.handSign={value:side}
+    shader.vertexShader='varying vec2 vSleeve;\n'+shader.vertexShader
+      .replace('#include <uv_vertex>','#include <uv_vertex>\nvSleeve=uv;')
+    shader.fragmentShader=common+'varying vec2 vSleeve; uniform float handSign;\n'+shader.fragmentShader
+      .replace('#include <lights_physical_pars_fragment>',()=>direct)
+      .replace('#include <roughnessmap_fragment>',armRegion+surface)
+      .replace('#include <normal_fragment_maps>',skinNormals)
+      .replace('#include <opaque_fragment>','float skinAccess=1.;'+finish+'\n#include <opaque_fragment>')
+  }
+  return {mat,warmth:state}
+}
+
+export function rivalSkin(body,legs,impact,hero=false){
   const state=new T.Vector4()
   const volumeMap=grain()
   for(const mat of [body,legs]){
     const torso=mat===body
-    mat.name=torso?'Piel del rival':'Piel del rival · piernas'
+    mat.name=(hero?'Piel de Vega':'Piel del rival')+(torso?'':' · piernas')
     mat.roughnessMap=mat.bumpMap=null
     mat.customProgramCacheKey=()=>torso?'pulso-rival-body':'pulso-rival-legs'
     const compile=mat.onBeforeCompile
     mat.onBeforeCompile=function(shader,renderer){
       compile.call(this,shader,renderer)
+      Object.assign(shader.uniforms,poreFit)
       shader.uniforms.dermis={value:volumeMap}
       shader.uniforms.exertion={value:state}
       if(torso){
         shader.uniforms.pressure={value:impact.pressure}
         shader.uniforms.shear={value:impact.shear}
-        shader.fragmentShader='uniform vec4 pressure,shear;\n'+shader.fragmentShader
+        shader.vertexShader='attribute float earLight; varying float vEarLight;\n'+shader.vertexShader
+          .replace('#include <begin_vertex>','#include <begin_vertex>\nvEarLight=earLight;')
+        shader.fragmentShader='varying float vEarLight; uniform vec4 pressure,shear;\n'+shader.fragmentShader
       }
       shader.fragmentShader=common+shader.fragmentShader
+        .replace('#include <lights_physical_pars_fragment>',()=>direct)
         .replace('#include <roughnessmap_fragment>',(torso?regions:legsRegion)+surface)
-        .replace('#include <normal_fragment_maps>','normal=skinRelief(normal,-vViewPosition,height);')
+        .replace('#include <normal_fragment_maps>',skinNormals)
         .replace('#include <opaque_fragment>',(torso?'float skinAccess=lightAccess;':'float skinAccess=1.;')+finish+'\n#include <opaque_fragment>')
     }
   }

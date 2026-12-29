@@ -16,3 +16,4 @@ console.log('GANCHO');for(const t of[{x:.18,ang:.5,v:8,rpm:300,eje:45},{x:.14,an
 {// determinismo por ritmo de pantalla
  const corr=hz=>{const m=new F.Mesa(RAPIER);m.armar();const s=F.lanzar({x:.14,ang:1.4,rpm:330,eje:55});let ac2=0,en=false;for(let f=0;f<hz*6;f++){ac2+=1/hz;while(ac2>=F.DT-1e-9){ac2-=F.DT;if(!en){F.pasoBola(s,ac);if(s.y>=17.75){m.bola(s);en=true}}else if(m.t<3)m.paso()}}return m.poses(new Float32Array(70)).join()};const a=corr(60);T('idéntico a 30, 60 y 120 Hz',a===corr(30)&&a===corr(120))}
 console.log(ok,'bien',mal,'mal');
+if(mal)process.exitCode=1

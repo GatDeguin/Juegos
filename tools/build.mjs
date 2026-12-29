@@ -24,6 +24,7 @@ import {copiarPortatil} from './biblioteca.mjs'
 import {buildArcade} from './feria-esgrima.mjs'
 import {buildDesnivel,localMenu} from './desnivel.mjs'
 import {portadas} from './fichines.mjs'
+import {manosPulso} from './pulso-glove/manos.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
@@ -53,7 +54,8 @@ for(const row of read('src/radio.txt').split(/\r?\n/)){
   const key=createHash('sha1').update([who,es,en].join('|')).digest('hex').slice(0,12)
   radio[id][cue]={who,es,en,audio:'data:audio/ogg;base64,'+fs.readFileSync('src/voces/'+key+'.ogg').toString('base64')}
 }
-const common=esbuild.buildSync({entryPoints:['src/story.js'],nodePaths:[path.resolve(modules)],target:'es2022',format:'iife',globalName:'JuegosTV',bundle:true,write:false,minify:true,legalComments:'inline',charset:'utf8'}).outputFiles[0].text
+const bundles={}
+const runtime=k=>bundles[k==='pu'?1:0]??=esbuild.buildSync({define:{__OTHER_SPORT__:String(k!=='pu')},entryPoints:['src/story.js'],nodePaths:[path.resolve(modules)],target:'es2022',format:'iife',globalName:'JuegosTV',bundle:true,write:false,minify:true,legalComments:'inline',charset:'utf8'}).outputFiles[0].text
 const style=read('src/story.css')
 let offline=''
 const pack=portable?{}:null
@@ -104,7 +106,8 @@ for(const [k,name] of Object.entries(games)){
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
   const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
   const boxer=k==='pu'?'const PLATEA_MAP="data:image/webp;base64,'+fs.readFileSync('src/props/platea.webp').toString('base64')+'",PULSO_FX="'+fs.readFileSync('src/props/pulso-fx.mp3').toString('base64')+'",RING_KIT="'+fs.readFileSync('src/props/esquina.bin').toString('base64')+'",RING_MESH="'+fs.readFileSync('src/props/ring.bin').toString('base64')+'",RING_SKIN='+read('src/props/ring-textures.json')+';':''
-  const js=boxer+common+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+',RADIO='+JSON.stringify(radio[k])+',PROP="'+model+'";\n'+base
+  const track=k==='pu'?'/*! '+read(path.resolve(modules,'meshoptimizer/LICENSE.md'))+' */\nconst PULSO_RX="'+fs.readFileSync('src/props/pulso-rx.bin').toString('base64')+'",PULSO_HAND='+manosPulso()+',PULSO_CLUB="'+fs.readFileSync('src/props/pulso-club.ogg').toString('base64')+'";':''
+  const js=boxer+track+runtime(k)+'\nconst createStory=JuegosTV.createStory,CHAPTERS='+JSON.stringify(scripts[k])+',RADIO='+JSON.stringify(radio[k])+',PROP="'+model+'";\n'+base
   new vm.Script(js,{filename:name})
   const html=read('src/base/'+k+'.html').replace('</style>',()=>'</style><style>'+style+'</style>')
   const code='<script>'+js.replaceAll('</script','<\\/script')+'</script>'

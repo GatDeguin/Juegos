@@ -405,7 +405,7 @@ function chunk(group,start,mats,foliage,rng,time,rays,shrubs){
 }
 function gate(group,g,cloth,flags){
   const b=new Batch(), {x,s,half:w}=g
-  const accent=new T.Color(.035,1.64,1.32)
+  const accent=new T.Color(.041,1.27,1.06)
   for(const d of [-1,1]){
     const a=x+d*w
     const p=(l,h,z=0)=>pt(s-z,a+d*l,h)
@@ -413,6 +413,13 @@ function gate(group,g,cloth,flags){
       [.3,.45,.069,0x182932],[.45,2.38,.046,accent],[2.38,2.45,.063,0x173439],[2.45,2.5,.062,0xffd498]]){
       b.rod(p(.058,lo),p(.058,hi),r,r,col,10)
     }
+    // Narrow steel retaining bands, rivets and a flexible collar.
+    for(const y of [.104,.195,.457,2.35]){
+      const radius=y<.23?.09:.051
+      b.rod(p(.058,y),p(.058,y+.013),radius,radius,0x526061,14)
+      b.rod(p(.058,y+.013),p(.058,y+.018),radius,radius,0xb9bdae,14)
+    }
+    for(let i=0;i<5;i++)b.rod(p(.058,.32+i*.023),p(.058,.33+i*.023),.074,.071,0x304148,12)
     flags.push(pennant(group,p,d,cloth,s))
     for(let i=0;i<4;i++)b.strip(s-.22-i*.34,s-.04-i*.34,a-d*.12,.135,.018,accent)
   }

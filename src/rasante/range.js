@@ -64,6 +64,7 @@ function rangeMaterial(stone){
    void main(){
     vec3 sight=world-cameraPosition;
     float dist=length(sight);
+    if(dist>2880.)discard;
     vec3 v=sight/max(1.,dist);
     vec3 n=normalize(N);
     vec3 light=normalize(vec3(-.83,.37,-.49));
@@ -87,32 +88,37 @@ function rangeMaterial(stone){
     float glow=pow(max(0.,dot(v,normalize(vec3(-.77,.08,-.67)))),7.);
     float valley=exp(-max(0.,height+170.)*.006);
     vec3 air=mix(vec3(.143,.236,.365),vec3(.99,.445,.189),glow);
-    float mist=1.-exp(-dist*(.00061+valley*.00142));
+    float mist=1.-exp(-dist*(.00049+valley*.00124));
     vec3 color=mix(base,air,mist*.83);
     color+=vec3(.31,.126,.035)*glow*(.36+mist);
-    if(moonlight)color=mix(color*vec3(.077,.14,.27),vec3(.018,.039,.083),smoothstep(374.,1240.,dist));
-    gl_FragColor=vec4(color,1.-smoothstep(638.,1680.,dist));
+    if(moonlight)color=mix(color*vec3(.077,.14,.27),vec3(.018,.039,.083),smoothstep(374.,2110.,dist));
+    gl_FragColor=vec4(color,1.-smoothstep(1000.,2880.,dist));
     #include <colorspace_fragment>
    }`
  })
 }
 export function ranges(scene,stone){
  const mat=rangeMaterial(stone),slices=[]
+ const pitch=s=>s< -1200||s>=6000?40:10
  function chunk(s0,dir){
-  const w=82,h=60,step=10
+  // Keep the original stations around the playable canyon. Widen only the
+  // outer skyline, using sparse samples outside the flight corridor.
+  const step=pitch(s0),w=105,h=600/step
   const geo=new T.PlaneGeometry(1,1,w,h),p=geo.attributes.position,n=geo.attributes.normal
   const map=new Float32Array((w+3)*(h+3)),stride=w+3
-  const x=i=>dir*(3*i+.19*i*i)
+  const x=i=>dir*(3*i+.19*i*i+1.32*max(0,i-82)**2)
   const at=(i,j)=>(j+1)*stride+i+1
   for(let j=-1;j<=h+1;j++)for(let i=-1;i<=w+1;i++){
-   const s=s0+j*step
+   // Both tiles sample the same neighbouring elevations at a change of LOD.
+   const s=j===-1?s0-pitch(s0-1):j===h+1?s0+600+pitch(s0+600):s0+j*step
    map[at(i,j)]=rangeHeight(x(i),s)
   }
   const curvature=new Float32Array(p.count),norm=new T.Vector3()
   for(let j=0,k=0;j<=h;j++)for(let i=0;i<=w;i++,k++){
    const q=at(i,j),y=map[q],s=s0+j*step
    p.setXYZ(k,x(i),y,-s)
-   norm.set((map[q-1]-map[q+1])/(x(i+1)-x(i-1)),1,(map[q+stride]-map[q-stride])/(step*2)).normalize()
+   const width=pitch(s-1)+pitch(s)
+   norm.set((map[q-1]-map[q+1])/(x(i+1)-x(i-1)),1,(map[q+stride]-map[q-stride])/width).normalize()
    n.setXYZ(k,norm.x,norm.y,norm.z)
    curvature[k]=clamp((4*y-map[q-1]-map[q+1]-map[q-stride]-map[q+stride])*.018,-1,1)
   }
@@ -121,9 +127,9 @@ export function ranges(scene,stone){
   obj.renderOrder=-9
   scene.add(obj);slices.push({s0,obj})
  }
- for(let s=-1200;s<6000;s+=600)for(const dir of [-1,1])chunk(s,dir)
+ for(let s=-3000;s<7200;s+=600)for(const dir of [-1,1])chunk(s,dir)
  return (f,cam)=>{
   const z=cam.matrixWorld.elements[10]
-  for(const {s0,obj} of slices)obj.visible=s0<f.s+(z<-.7?1030:1920)&&s0+600>f.s-(z>.7?1030:1920)
+  for(const {s0,obj} of slices)obj.visible=s0<f.s+(z<-.7?1330:3000)&&s0+600>f.s-(z>.7?1330:3000)
  }
 }

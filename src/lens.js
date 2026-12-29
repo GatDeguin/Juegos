@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {pullFocus} from './puerto/optica.js'
+import {disk,halo,grade} from './vision/pelicula.mjs'
 
 // Work on the resolved framebuffer so the native game keeps its antialiasing,
 // environment and existing shader colour conversions. The HUD stays sharp.
@@ -12,7 +14,10 @@ uniform vec2 px,focus;
 uniform float impact,t,film,habitat,boxing;
 uniform vec3 cool,warm;
 #ifdef PULSO
-uniform vec4 punch;
+uniform vec4 punch,retina,sensation;
+uniform bool lensOpen;
+uniform sampler2D circle,diffuseFrame;
+uniform vec4 taps[10],stock;
 #endif
 varying vec2 q;
 float light(vec3 v){return dot(v,vec3(.2126,.7152,.0722));}
@@ -33,32 +38,61 @@ void main(){
   vec3 bloom=vec3(0.);
   float bokeh=film*smoothstep(.09,.32,dot(from,from));
   #ifdef PULSO
-    // Spend the existing bloom taps on pulling the distant stands out
-    // of focus. Protect the moving head, glove, and nearby spray.
+    // Live hits keep their original timed peripheral response.
     vec2 field=(q-punch.xy)*vec2(punch.w,1.);
     float fall=punch.z*smoothstep(.057,.25,dot(field,field));
-    bokeh=max(bokeh,fall);
+    bokeh=lensOpen?0.:max(bokeh,fall);
   #endif
   vec2 radiusPx=px*(2.2+3.2*bokeh);
   #ifdef PULSO
-    float angle=hash(gl_FragCoord.xy)*6.2831853*fall;
-    radiusPx=px*(2.2+3.2*bokeh-3.07*fall);
+    float grainAngle=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005838))));
+    float angle=(grainAngle-.5)*.82;
+    mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
+    float coc=lensOpen?texture2D(circle,uv).r:0.;
+    vec4 gather=vec4(0.);
+    float maxRadius=clamp(.0126/px.y,5.,17.);
+    // The same ten samples serve both defocus and bloom. The radius
+    // scales with the viewport so perception is stable across quality tiers.
+    // A hit beside the ear softens just that side of the image. A direct
+    // blow briefly brings the centre into the same focus sweep as the rim.
+    float ear=abs(sensation.x)*smoothstep(-.06,.47,screen.x*sign(sensation.x));
+    float haze=min(1.,retina.x*mix(smoothstep(.0,.39,.16+radius),.93,sensation.w)+.66*ear);
+    radiusPx=px*(max(2.22,.00435/px.y)+.82*bokeh+haze*(.0055/max(px.y,.00024)));
+    bokeh=max(bokeh,min(1.32,haze*1.47));
   #endif
   for(int j=0;j<10;j++){
-    float a=float(j)*2.39996;
     #ifdef PULSO
-      a+=angle;
+      vec3 s=texture2D(frame,uv+(spin*taps[j].zw)*radiusPx).rgb;
+      if(coc>.03){
+        vec2 site=uv+(spin*taps[j].xy)*px*(maxRadius*coc);
+        vec4 lightSample=texture2D(diffuseFrame,site);
+        gather+=vec4(lightSample.rgb*lightSample.rgb,lightSample.a);
+      }
+    #else
+      float a=float(j)*2.39996;
+      vec2 k=vec2(cos(a),sin(a));
+      vec3 s=texture2D(frame,uv+k*radiusPx*(1.+float(j)*.245)).rgb;
     #endif
-    vec2 k=vec2(cos(a),sin(a));
-    vec3 s=texture2D(frame,uv+k*radiusPx*(1.+float(j)*.245)).rgb;
     // Reserve the halo for hot lamps, signage and reflected sunlight.
     bloom+=s*s*smoothstep(.58+.10*boxing,.96,max(light(s),boxing*.79*max(max(s.r,s.g),s.b)));
     blurred+=s;
   }
   rgb=mix(rgb,blurred*.1,bokeh*.64);
-  rgb+=bloom*(.021+.006*boxing)*(1.-.54*rgb);
-  float lum=light(rgb);
-  rgb*=mix(cool,warm,smoothstep(.02,.88,lum));
+  #ifdef PULSO
+    if(coc>.03){
+      vec3 defocus=sqrt(gather.rgb/max(.003,gather.a));
+      rgb=mix(rgb,defocus,smoothstep(.045,.76,coc)*smoothstep(.41,3.38,gather.a));
+    }
+    // Conserve headroom on white cloth, skin highlights and ring lamps.
+    float lum=light(rgb);
+    rgb+=bloom*.019*(1.-.74*rgb)*(1.-.62*coc);
+    vec3 tint=mix(cool,warm,smoothstep(.022,stock.y,lum));
+    rgb*=1.+(tint-1.)*(stock.x-stock.z*smoothstep(stock.w,1.,lum));
+  #else
+    rgb+=bloom*(.021+.006*boxing)*(1.-.54*rgb);
+    float lum=light(rgb);
+    rgb*=mix(cool,warm,smoothstep(.02,.88,lum));
+  #endif
   if(habitat==9.||habitat==1.){
     vec2 p=vec2(q.x*5.-t*.07,q.y*14.);
     float bank=cloud(p)+.4*cloud(p*2.41+vec2(t*.17,0.));
@@ -82,6 +116,22 @@ void main(){
   }
   #ifdef PULSO
     rgb*=1.-.318*fall;
+    if(abs(retina.w)>.00007){
+      vec2 split=vec2(retina.w*px.x/px.y,.26*retina.w);
+      rgb=mix(rgb,texture2D(frame,uv+split).rgb,min(.18+.11*smoothstep(.02,.18,radius),42.*abs(retina.w)));
+    }
+    // White fades into a short neutral afterimage. On a body shot the
+    // field narrows from below, leaving the opponent's hands readable.
+    rgb=mix(rgb,vec3(light(rgb)),sensation.y+.31*ear);
+    rgb=mix(rgb,vec3(.98,.985,.995),retina.z*(1.-1.18*radius));
+    float wind=sensation.z*smoothstep(.026,.304,radius+.31*max(0.,-screen.y));
+    rgb*=1.-.53*wind-.33*ear;
+    // Two arced lids, upper one closes first. The UI and the referee's
+    // count are composed after the scene and stay legible throughout.
+    float shut=retina.y;
+    float rim=abs(screen.y+.067*shut)+.24*screen.x*screen.x;
+    float lid=smoothstep(.52-.52*shut,.62-.46*shut,rim);
+    rgb*=1.-min(.97,lid*smoothstep(0.,.32,shut)*.94+haze*.44*radius);
   #endif
   rgb+=.083*(rgb-.5)*(1.-abs(2.*rgb-1.));
   rgb*=1.-radius*(.49+.28*film);
@@ -101,11 +151,23 @@ export class Lens {
       frame:{value:null},px:{value:new T.Vector2()},focus:{value:new T.Vector2(.5,.5)},
       boxing:{value:id==='pu'?1:0},impact:{value:0},film:{value:0},t:{value:0},habitat:{value:-1},cool:{value:new T.Vector3(...cool)},warm:{value:new T.Vector3(...warm)}
     }
-    if(id==='pu')uniforms.punch={value:this.punch=new T.Vector4(0,0,0,0)}
+    if(id==='pu'){
+      uniforms.punch={value:this.punch=new T.Vector4(0,0,0,0)}
+      uniforms.lensOpen={value:false}
+      uniforms.circle={value:null}
+      uniforms.diffuseFrame={value:null}
+      uniforms.taps={value:disk.map((v,i)=>new T.Vector4(...v,...halo[i]))}
+      uniforms.stock={value:new T.Vector4(...grade)}
+      uniforms.retina={value:this.retina=new T.Vector4(0,0,0,0)}
+      uniforms.sensation={value:this.sensation=new T.Vector4(0,0,0,0)}
+    }
     const defines=id==='pu'?{PULSO:1}:{}
     this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,defines,depthTest:false,depthWrite:false})))
   }
-  render(w,enabled,cut,time,flash,focus){
+  primeFocus(w,link){
+    (this.pullFocus??=pullFocus()).prime(w,link)
+  }
+  render(w,enabled,cut,time,flash,focus,quality,spray){
     const r=w.renderer||w.gl
     if(this.id==='vu'){
       const photo=w.photo
@@ -122,7 +184,27 @@ export class Lens {
       }else w.scene.background=null
     }
     if(w.inGym&&w.harbor)w.waterReflection?.()
-    r.render(w.scene,w.camera)
+    if(this.id==='pu'&&r.compile){
+      // Link the visible programs as a batch. Reading uniforms on the very
+      // first draw of each material otherwise serialises all shader builds.
+      // The target scene supplies its lights once. No mesh changes parent.
+      const pass=w.inGym?(w.harbor?4:8):w.previewHero?1:2
+      if(!(this.prepared&pass)){
+        const visible=new T.Group()
+        visible.traverse=visit=>w.scene.traverseVisible(node=>{
+          if(node.material&&node.layers.test(w.camera.layers))visit(node)
+        })
+        r.compile(visible,w.camera,w.scene)
+        this.prepared=(this.prepared||0)|pass
+      }
+    }
+    // Sweat already has its own depth-dependent circle of confusion.
+    // Render it once over the resolved scene, using the undisturbed depth
+    // buffer to keep the back of a glove or cheek in front of each bead.
+    const drops=enabled&&quality===2&&spray?.visible&&w.camera.userData.focusDistance>0
+    if(drops)spray.visible=false
+    try{r.render(w.scene,w.camera)}
+    finally{if(drops)spray.visible=true}
     this.stats={calls:r.info.render.calls,triangles:r.info.render.triangles}
     if(!enabled)return
     const {width:x,height:y}=r.domElement,u=this.u
@@ -139,9 +221,19 @@ export class Lens {
     u.focus.value.set(focus.x,1-focus.y)
     u.t.value=time;u.film.value=cut?1:0
     r.copyFramebufferToTexture(this.fb)
+    if(this.id==='pu'){
+      u.lensOpen.value=!!(quality===2&&w.camera.userData.focusDistance>0&&
+        (this.pullFocus??=pullFocus())(w,u))
+    }
     const auto=r.autoClear
     r.autoClear=false
-    r.render(this.scene,this.camera)
-    r.autoClear=auto
+    try{
+      r.render(this.scene,this.camera)
+      if(drops){
+        r.render(spray,w.camera)
+        this.stats.calls+=r.info.render.calls
+        this.stats.triangles+=r.info.render.triangles
+      }
+    }finally{r.autoClear=auto}
   }
 }

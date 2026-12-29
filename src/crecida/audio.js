@@ -8,7 +8,7 @@ import {delta,clamp} from './trayecto.js'
 export function ambiente(){
   let ctx,out,enabled=true,wind,stream,rain,lastStorm=0,muted=false,count=0,meters=[]
   const clips={},hits={}
-  let sand,horse,breathAt=0,duckUntil=0,breaths=0,nextBreath=0
+  let canopy,sand,horse,breathAt=0,duckUntil=0,breaths=0,nextBreath=0
   const active=new Set()
   function loop(hz,type,pan,len){
     const size=Math.floor(ctx.sampleRate*len),b=ctx.createBuffer(1,size,ctx.sampleRate),data=b.getChannelData(0)
@@ -45,6 +45,19 @@ export function ambiente(){
       dust+=((Math.random()*2-1)-dust)*.56
       grains[i]=dust*(.19+Math.random()**7)*Math.min(i/230,1)*Math.exp(-i/1540)
     }
+    // Short impacts off the canopy. Stereo timings are independent
+    // and the rain bed remains below the obstacle signal.
+    canopy=[-1,1].map(side=>{
+      const b=ctx.createBuffer(1,side<0?90437:103223,24000),v=b.getChannelData(0)
+      for(let i=0;i<260;i++){
+        const j=Math.floor(Math.random()*(v.length-1250)),f=.13+Math.random()*.76,amp=.26*Math.random()**3
+        for(let n=0;n<1152;n++)v[j+n]+=amp*Math.min(n/11,1)*Math.exp(-n/225)*(.64*Math.sin(f*n*(1+n*.00073))+Math.random()-.5)
+      }
+      const src=ctx.createBufferSource(),p=ctx.createStereoPanner(),gain=ctx.createGain()
+      src.buffer=b;src.loop=true;p.pan.value=side*.73;gain.gain.value=0
+      src.connect(p).connect(gain).connect(out);src.start()
+      return gain.gain
+    })
     rain=[loop(4250,'lowpass',-.81,4.1),loop(5100,'lowpass',.78,5.73)]
     wind=loop(255,'lowpass',-.2,6.7);stream=loop(850,'bandpass',.38,4.8)
     sand=loop(1810,'bandpass',.39,5.24)
@@ -53,7 +66,7 @@ export function ambiente(){
   function volume(){
     if(ctx)out.gain.setTargetAtTime(enabled&&!muted?.82:0,ctx.currentTime,.038)
   }
-  function sound(key,level,rate=1,pan=0,cutoff=0){
+  function sound(key,level,rate=1,pan=0,cutoff=0,delay=0){
     if(!ctx||!enabled||muted)return
     const src=ctx.createBufferSource(),gain=ctx.createGain(),p=ctx.createStereoPanner()
     src.buffer=clips[key];src.playbackRate.value=rate;gain.gain.value=level;p.pan.value=pan
@@ -62,7 +75,7 @@ export function ambiente(){
       f.frequency.value=cutoff;f.Q.value=.38
       src.connect(f).connect(gain)
     }else src.connect(gain)
-    gain.connect(p).connect(out);src.start();count++
+    gain.connect(p).connect(out);src.start(ctx.currentTime+delay);count++
     const voice={src,gain}
     active.add(voice);src.onended=()=>active.delete(voice)
   }
@@ -94,7 +107,7 @@ export function ambiente(){
     }else if(type==='patina')sound('agua',.46,.55)
     else if(type==='aviso'){
       // Un tirón de rienda del lado libre. Una rama se indica en el centro.
-      sound('tierra',.59,1.39,i*.84,3550)
+      sound('tierra',.674,1.39,i*.84,3550)
       duckUntil=g.clock+.54
     }
     else if(type==='pasajero'||type==='entrega'||type==='retoma')sound('tierra',.17,.56,-.36)
@@ -116,11 +129,17 @@ export function ambiente(){
     const space=g.clock<duckUntil?.52:1
     for(let i=0;i<2;i++)rain[i].setTargetAtTime(g.dry?0:space*(.047+.009*Math.sin(t*.42+i)+.014*g.clock/g.limit),k,space<1?.045:.19)
     const gust=.5+.5*Math.sin(t*.74+Math.sin(t*.37))
+    for(let i=0;i<2;i++)canopy[i].setTargetAtTime(g.dry?0:space*(.12+.25*gust**2+.061*Math.sin(t*1.25+i*2.5)),k,space<1?.039:.13)
     wind.setTargetAtTime(space*(.19+.18*gust+g.speed*.014),k,.18)
     sand.setTargetAtTime(g.dry?space*(.017+.046*gust**3+.002*g.speed):0,k,.25)
     stream.setTargetAtTime(space*(.35+.16*g.clock/g.limit)*front*front,k,space<1?.034:.22)
     const storm=Math.floor((t+7.4)/14.85)
-    if(!g.dry&&storm>lastStorm)sound('trueno',.64,.8+Math.random()*.24,Math.sin(t)*.54)
+    if(!g.dry&&storm>lastStorm){
+      const pan=Math.sin(storm*4.31)*.67
+      sound('trueno',.59,.82+Math.random()*.22,pan)
+      sound('trueno',.26,.58,-pan,570,.29)
+      sound('trueno',.17,.47,pan*.25,215,.76)
+    }
     lastStorm=storm
   }
   function measure(){

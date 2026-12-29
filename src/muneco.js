@@ -69,27 +69,35 @@ export function trainingDummy(group,scene,leatherNormal){
   line(stripe,[[s*.109,.305,.055],[s*.079,.323,.093],[s*.017,.327,.114]],.003)
   line(rubber,[[s*.126,.252,.041],[s*.108,.186,.063],[s*.078,.14,.078],[s*.024,.127,.09]],.009)
  }
- for(const [i,y,z,r] of [[0,.229,.133,.065],[1,-.174,.154,.082]]){
+ const chest=new T.Group()
+ body.add(chest)
+ for(const [i,y,z,r] of [[0,.229,.133,.065],[1,0,.154,.082]]){
+  if(i===1)flush(body)
   ball(rubber,0,y,z-.017,r+.018,r+.017,.029)
   ball(disc[i],0,y,z,r,r,.018)
   hoop(stripe,0,y,z+.009,r*.91,.0031)
   hoop(piping,0,y,z+.017,r*.43,.0023)
   ball(stripe,0,y,z+.018,.006,.006,.001)
  }
- flush(body)
+ flush(chest)
  return model=>{
   body.visible=base.visible=!!model
   if(!model)return
   const [x,y,z]=ringWorld(model.anchor)
   base.position.set(x,0,z)
   body.rotation.y=model.twist
+  const target=model.ribTarget
+  chest.rotation.y=target?.angle||0
+  chest.position.y=target?.height??-.174
+  chest.scale.set(target?target.radius/.082:1,target?target.radius/.082:1,1)
   // Anchor the spring in world space, including on a lateral hit.
   const a=group.position,length=Math.hypot(a.x-x,a.y-y,a.z-z)
   body.scale.set(1.58,length/.73,1.58)
   for(let i=0;i<2;i++){
    const d=model.last
-   const on=d&&!d.miss&&Number(!d.high)===i
-   disc[i].emissiveIntensity=.047+(on?.79*leatherLoad(model.frame-d.frame):0)
+   const on=d&&!d.miss&&Number(!d.high)===i&&(!target||d.correct)
+   disc[i].emissiveIntensity=(target&&i===1?.31:.047)+(on?.79*leatherLoad(model.frame-d.frame):0)
+   disc[i].emissive.setHex(target&&i===1?0xffab25:0xe05220)
   }
  }
 }

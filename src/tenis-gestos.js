@@ -17,7 +17,7 @@ export function closingGesture(p,clock,reduced){
  const lift=other?.6:1
  Object.assign(v,{
   x:start.x,z:start.z,clock,hop:0,stance:0,amp:0,lean:0,reach:0,contact:0,load:0,bank:0,
-  fon:0,open:0,hold:0,sad:0,cele:Math.max(.08,4.68-t),effort:.18*(1-ease(t/2.3)),strain:0,
+  fon:0,open:0,hold:0,sad:0,cele:Math.max(.08,4.68-t),effort:.18*(1-ease(t/2.3)),strain:0,torsion:0,
   shift:weight,crouch:.303+small*(.148*pulse(t,0,.16,.2,.48)-.095*wave+.06*nod),
   breath:.006*breath,blink:pulse(t,.95,1.025,1.037,1.119)+pulse(t,3.53,3.605,3.62,3.69),
   turn:sg*small*(.146*fist-.285*wave),yaw:-sg*.088,roll:-weight*1.28,recoil:.025*nod,
@@ -38,6 +38,40 @@ export function closingGesture(p,clock,reduced){
  v.flutter=small*sg*(.31*swing+.059*Math.sin(4.4*t))
 }
 
+// Una superficie desde el antebrazo hasta la base de los dedos. Las secciones
+// alargadas conservan el volumen de la muñeca al abrir la mano del saque.
+export function palmSurface(T,len,offset,side){
+ const positions=[],indices=[],uv=[],rings=26,sides=36
+ const gauss=x=>Math.exp(-x*x)
+ const round=x=>Math.sign(x)*Math.pow(Math.abs(x),.79)
+ for(let i=0;i<=rings;i++){
+  const t=i/rings,y=-len-.021+t*(len+.004)
+  const wrist=ease((y+len+.006)/(len-.034))
+  const cap=Math.sqrt(Math.max(.001,1-Math.max(0,1-t/.18,(t-.85)/.15)**2))
+  const x0=-offset*(1-wrist)
+  const width=(.027+.015*wrist+.003*gauss((y+.052)/.018))*cap
+  const depth=(.022-.006*wrist+.003*gauss((y+.071)/.022))*cap
+  for(let j=0;j<sides;j++){
+   const a=j*2*Math.PI/sides,c=round(Math.cos(a)),s=round(Math.sin(a))
+   const x=x0+c*width,thumb=gauss((c*side-.66)/.36)*gauss((y+.061)/.024)
+   const knuckles=gauss((y+.032)/.013)*(.5-.5*Math.cos(2*Math.PI*x/.019))
+   const back=s<0?1:0
+   const z=.005*wrist+s*(depth+cap*(.0044*thumb+.0027*knuckles*back))
+   positions.push(x,y,z);uv.push(j/sides,t)
+   if(i){
+    const a=i*sides+j,b=i*sides+(j+1)%sides
+    indices.push(a-sides,a,b-sides,a,b,b-sides)
+   }
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setIndex(indices)
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.computeVertexNormals()
+ return g
+}
+
 // Secciones de la falange en el sistema de la palma. El orden se conserva
 // al extender, flexionar o abrir la mano para poder interpolar toda la piel.
 export function finger(T,path,thumb=false){
@@ -54,8 +88,8 @@ export function finger(T,path,thumb=false){
   else across.addScaledVector(axis,-across.dot(axis)).normalize()
   radial.crossVectors(axis,across)
   const bend=thumb?Math.cos(6*Math.PI*t):Math.cos(10*Math.PI*t)
-  const r=width*(1.22-.41*t+.073*bend)*Math.sqrt(1-ease((t-.885)/.115)*.992)
-  if(i===rows)center.addScaledVector(axis,width*.59)
+  const r=width*(1.18-.35*t+.047*bend)*Math.sqrt(1-.994*sat((t-.923)/.077)**2)
+  if(i===rows)center.addScaledVector(axis,width*.19)
   for(let j=0;j<sides;j++){
    const phi=j*2*Math.PI/sides,c=Math.cos(phi),s=Math.sin(phi)
    const tip=center.clone().addScaledVector(across,c*r).addScaledVector(radial,s*r*(.92+.066*s))

@@ -55,7 +55,7 @@ try{
    const again=Game.ola===0
    Game.menu();Game.elegir('torneo');Game.pick('mouse')
    const rivals=[]
-   for(let i=0;i<7;i++){
+   for(let i=0;i<TOUR.length;i++){
      rivals.push(Game.en.spec.name)
      Game.end(true);Game.after()
      if(Game.st==='champ')break
@@ -81,7 +81,7 @@ try{
  })
  data.routes=res;save()
  test('supervivencia, derrota, revancha',res.wave&&res.dead&&res.again)
- test('7 rivales, botín y campeonato',new Set(res.rivals).size===7&&res.champ)
+ test('13 rivales, botín y campeonato',new Set(res.rivals).size===13&&res.rivals.at(-1)==='La Condestable'&&res.champ)
  test('objeto simulado, calibración y pérdida',res.key&&res.tracked&&res.cal&&res.absent)
  test('siete climas',res.sceneNames.length>=7)
  await p.evaluate(()=>{Game.menu();Game.elegir('maestro');$('#leccion').value='2';Game.pick('mouse')

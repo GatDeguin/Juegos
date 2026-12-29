@@ -25,6 +25,10 @@ try{
  const live=await p.evaluate(()=>{
   const t=__tenis,{S,ball}=t
   S.voice=false;S.wind='sin';t.startMatch()
+  // El objetivo de esta primera jugada es devolver desde la línea de fondo.
+  // La dejada no llega a ese plano. Ejercitarla aparte con la misma semilla.
+  const opponent=t.players.find(q=>q.cpu)
+  opponent.dc={...opponent.dc,drop:0}
   let seed=1
   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   t.tick(90)
@@ -92,6 +96,26 @@ try{
  if(!base){
   assert.ok(aimed&&aimed.delta<.12&&aimed.returned&&aimed.hidden&&aimed.side===1&&aimed.lead>.45)
   assert.deepEqual(timeline,[['0','—',true],...live.map(e=>e.display),aimed.display])
+  const short=await p.evaluate(()=>{
+   const t=__tenis,{S,ball}=t
+   S.paused=false;t.startMatch()
+   let seed=1
+   Math.random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+   t.tick(90)
+   for(let i=0;i<600&&S.rally<2;i++){
+    if(i===0||i===125)S.wantHit=0
+    t.tick(1,1/240)
+   }
+   const path=t.predictPath(4.8)
+   const peak=Math.max(...path.map(q=>q.y))
+   const events=path.filter(p=>p.event).map(p=>[p.event,p.t,p.z])
+   return {type:ball.hitter.strike.type,peak,events}
+  })
+  console.log('Respuesta corta desde el fondo',short)
+  assert.equal(short.type,'drop')
+  assert.ok(short.peak<4.5&&short.events.length>=2)
+  assert.ok(short.events.every(([event])=>event===1))
+  assert.ok(short.events[0][1]<2&&short.events[0][2]>0&&short.events[0][2]<5)
  }
  const turn=await p.evaluate(()=>{
   const t=__tenis,{S,ball}=t

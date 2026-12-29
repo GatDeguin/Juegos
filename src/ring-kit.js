@@ -1,6 +1,39 @@
 import * as T from 'three'
 import {hide} from './hide.js'
 
+// Tension the six rows of gathered elastic only along the weave. Preserve
+// their valleys, the gold piping and the two embroidered centre patches.
+function relaxElastic(pos,normal,faces,tint){
+  const links=[]
+  for(let k=0;k<faces.length;k++){
+    const i=faces[k],j=faces[k%3===2?k-2:k+1]
+    if(tint[i]!==1||Math.abs(pos[3*i])<.079)continue
+    const y=pos[3*i+1]
+    if(y<.016||y>.114)continue
+    ;(links[i]??=[]).push(j)
+  }
+  const ribs=[]
+  links.forEach((neighbors,i)=>{
+    const dy=j=>pos[3*j+1]-pos[3*i+1]
+    const row=neighbors.filter(j=>Math.abs(dy(j))<.0046)
+    if(row.length===2&&neighbors.some(j=>dy(j)>.0048)&&neighbors.some(j=>dy(j)<-.0048)){
+      ribs.push([3*i,3*row[0],3*row[1]])
+    }
+  })
+  const radius=i=>Math.hypot(pos[i],pos[i+2]-.027)
+  for(let pass=0;pass<2;pass++){
+    const radii=ribs.map(([i,j,k])=>.51*radius(i)+.245*(radius(j)+radius(k)))
+    const old=normal.slice()
+    ribs.forEach(([i,j,k],r)=>{
+      const scale=radii[r]/radius(i)
+      pos[i]*=scale;pos[i+2]=.027+(pos[i+2]-.027)*scale
+      for(let d=0;d<3;d++)normal[i+d]=.55*old[i+d]+.225*(old[j+d]+old[k+d])
+      const length=Math.hypot(normal[i],normal[i+1],normal[i+2])
+      for(let d=0;d<3;d++)normal[i+d]/=length
+    })
+  }
+}
+
 // Blender's three sections are local to the hip, thigh and ankle respectively.
 // Keep a single draw for all fabric, piping and embroidery on each section.
 let kit
@@ -21,6 +54,12 @@ function unpack(){
         const cinch=T.MathUtils.smoothstep(xyz[1],-.051,.14)
         xyz[0]*=1-.044*cinch
         xyz[2]*=1-(xyz[2]<0?.232:.068)*cinch
+        // The gusset hangs lower at its centre seam. The original flat
+        // underside made a straight ledge between the two moving thighs.
+        const crotch=T.MathUtils.smoothstep(-xyz[1],.145,.225)
+        const rise=T.MathUtils.smoothstep(Math.abs(xyz[0]),0,.106)
+        xyz[1]+=crotch*(.021*rise-.006)
+        xyz[2]+=Math.sign(xyz[2]-.031)*crotch*(1-rise)*.008
       }
       pos.push(...xyz)
       for(let j=6;j<9;j++)normal.push(dv.getInt8(p+j)/127)
@@ -33,6 +72,7 @@ function unpack(){
     }
     const geo=new T.BufferGeometry()
     const faces=new Uint16Array(bytes.buffer,p,indices).slice()
+    if(name==='Cintura')relaxElastic(pos,normal,faces,pigments)
     // Keep a hard edge on tightly rolled hems and laces. Averaging normals
     // across a near-right angle can reverse the highlight as the ankle bends.
     if(name!=='Cintura'){
@@ -61,7 +101,9 @@ function unpack(){
     // The hinge and the vertex indices do not change during a match.
     // Cache the deformation of each used, mobile vertex in binding space.
     const moving=[],used=new Uint8Array(geo.attributes.position.count)
-    const leg=name==='Satin',edge=leg?.110:.003,ease=leg?.046:.017
+    // Let the hip turn through several rows, keeping the same .133 m
+    // hinge used for the patella. The cuff and boot stay on their marks.
+    const leg=name==='Satin',edge=leg?.070:.003,ease=leg?.126:.017
     for(const i of faces)used[i]=1
     if(name!=='Cintura')for(let j=0;j<used.length;j++){
       const d=(leg?-1:1)*geo.attributes.position.getY(j)-edge
@@ -91,6 +133,7 @@ export function uniform(club){
     const surface=geo.clone()
     surface.setAttribute('color',new T.BufferAttribute(new Float32Array(geo.attributes.position.count*3),3))
     const part=new T.Mesh(surface,mat)
+    if(name==='Cintura'||name==='Satin')part.userData.patternNormal=geo.attributes.normal.array
     part.name=name;part.scale.x=side;part.castShadow=part.receiveShadow=true
     parent.add(part);pieces.push(part)
     paint(part,club)
@@ -132,7 +175,7 @@ export function dressLeg(part,boot,delta,lower,side,time,lift){
       cuff.dx=sx*side;cuff.dz=sz;cuff.dy=vertical
     }
     const flutter=leg?(.002+.071*lift)*Math.sin(time*.087+side*1.5):0
-    const p=dst.position.array,n=dst.normal.array,from=src.position.array,basis=src.normal.array
+    const p=dst.position.array,n=dst.normal.array,from=src.position.array,basis=m.userData.basis||src.normal.array
     const slope=vertical-1
     for(let j=0;j<moving.length;j+=3){
       const i=moving[j],k=moving[j+1],a=moving[j+2]

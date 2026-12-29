@@ -2,6 +2,105 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 
+// Palcos entre la última fila y la cubierta. Un atlas de luz lineal y
+// dos lotes de geometría para las cuatro tribunas.
+export function pressBoxes(scene,stands,sun,lamps,crowd){
+ const hash=i=>.5+.5*Math.sin(i*47.3+Math.cos(i*1.23)*17)
+ function texture(w,h,draw){
+  const canvas=document.createElement('canvas')
+  canvas.width=w;canvas.height=h
+  draw(canvas.getContext('2d'))
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  return map
+ }
+ lamps.map=texture(256,64,c=>{
+  c.fillStyle='#111720';c.fillRect(0,0,256,64)
+  for(let i=0;i<6;i++)for(let row=0;row<2;row++){
+   const x=(i+.5)*256/6,y=16+row*32
+   const g=c.createRadialGradient(x,y,4,x,y,20)
+   g.addColorStop(0,'#fff');g.addColorStop(.52,'#ecfaff');g.addColorStop(1,'#53657e')
+   c.fillStyle=g;c.fillRect(x-19,y-14,38,28)
+  }
+ })
+ lamps.needsUpdate=true
+ const glass=texture(1024,128,c=>{
+  c.fillStyle='#060b13';c.fillRect(0,0,1024,128)
+  for(let k=0;k<24;k++){
+   const x=1024*k/24,w=1024/24-2,warm=hash(Math.floor(k/3)+31)>.44
+   const light=c.createLinearGradient(0,8,0,122)
+   light.addColorStop(0,warm?'#ffcd93':'#afcde9')
+   light.addColorStop(.34,warm?'#ce8856':'#6094b3')
+   light.addColorStop(1,'#232d3e')
+   c.globalAlpha=.44+.56*hash(7*k+9)
+   c.fillStyle=light;c.fillRect(x,5,w,119)
+   c.fillStyle='#fffdec';c.fillRect(x+3,11,w-6,5)
+   for(let j=0;j<3;j++){
+    const u=x+hash(8*k+17*j)*w,y=65+hash(9*k+j)*39
+    c.fillStyle='#0a101c';c.fillRect(u-9,y+4,18,40)
+    c.beginPath();c.arc(u,y,6,0,Math.PI*2);c.fill()
+   }
+   c.fillStyle='#0d1824';c.fillRect(x,98,44,24)
+  }
+ })
+ const mat=new T.MeshStandardMaterial({color:0x142338,emissive:0xffffff,emissiveMap:glass,roughness:.24,metalness:.42})
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.day=sun
+  sh.vertexShader='varying float unit;\n'+sh.vertexShader
+   .replace('#include <uv_vertex>',`#include <uv_vertex>
+    unit=fract(float(gl_InstanceID)*.618034);
+    vEmissiveMapUv.x=(vEmissiveMapUv.x+floor(4.*unit))*.25;`)
+  sh.fragmentShader='varying float unit;uniform float day;\n'+sh.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   float power=fract(31.7*unit);
+   totalEmissiveRadiance*=mix(.021,1.71,power*power)*(1.-.89*day);
+   float facing=clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+   totalEmissiveRadiance*=.63+.37*facing;
+   reflectedLight.directSpecular*=1.+.42*(1.-facing);`)
+ }
+ const bays=[],frame=[],ribbon=[],item=new T.Object3D()
+ for(const st of stands){
+  const {P,y,D}=st.roof,n=Math.ceil(st.L/6.3),width=st.L/n
+  item.rotation.y=Math.atan2(-st.out.x,-st.out.z)
+  function add(list,s,d,h,w,b,l){
+   item.position.copy(P(s,d,h));item.scale.set(w,b,l);item.updateMatrix()
+   list.push(item.matrix.clone())
+  }
+  for(let i=0;i<n;i++){
+   const s=(i+.5)*width-st.L*.5
+   add(bays,s,D-.28,y-2.42,width-.16,2.36,1)
+   add(frame,s-width*.5,D-.42,y-2.42,.18,2.88,.42)
+   add(ribbon,s,D-1.15,y-3.74,width-.12,.149,1)
+  }
+  for(const h of [-1.1,-3.74])add(frame,0,D-.5,y+h,st.L,.32,1.28)
+ }
+ const led=new T.ShaderMaterial({
+  uniforms:{day:sun,time:crowd.uT,energy:crowd.uE},
+  vertexShader:`varying vec2 panel;
+   void main(){
+    panel=vec2(float(gl_InstanceID)+uv.x,uv.y);
+    gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`uniform float day,time,energy;
+   varying vec2 panel;
+   void main(){
+    float local=fract(panel.x);
+    float joint=smoothstep(.0,.053,min(local,1.-local));
+    float chase=.5+.5*cos(panel.x*.94-time*3.);
+    float pulse=smoothstep(.35,.95,energy)*chase*chase;
+    vec3 tint=mix(vec3(.27,.86,1.62),vec3(.96,1.24,1.58),step(.76,local));
+    float strip=(.63+2.4*pulse)*joint*(1.-.9*day);
+    gl_FragColor=vec4(tint*strip,1.);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`
+ })
+ for(const [cells,geo,m] of [[ribbon,new T.PlaneGeometry(),led],[bays,new T.PlaneGeometry(),mat],[frame,new T.BoxGeometry(),new T.MeshStandardMaterial({color:0x192539,roughness:.47,metalness:.49})]]){
+  const mesh=new T.InstancedMesh(geo,m,cells.length)
+  cells.forEach((matrix,i)=>mesh.setMatrixAt(i,matrix))
+  scene.add(mesh)
+ }
+}
+
 // Piezas que no se mueven entre sí. Hornear únicamente el transform local
 // de cada pieza conserva el seguimiento del conjunto (cámaras de prensa).
 export function combineRigid(group){
@@ -181,6 +280,17 @@ const clothUV=`
 // El reloj y la excitación ya viajan en cada cuadro de repetición.
 // Una misma grada comparte una tendencia, cada hincha conserva un desfase.
 const reaction=`
+ vec3 terraceLight(vec3 seat,float day){
+  // El alero protege las últimas filas. Las bocas de acceso dejan
+  // manchas de luz más cálida entre sectores, sin seguir a la cámara.
+  float section=seat.x+seat.z;
+  float aisle=abs(fract((section+1.6)/14.5)-.5);
+  float spill=exp(-28.*aisle*aisle-.105*(seat.y-6.6)*(seat.y-6.6));
+  float pool=.5+.5*cos(.39*section+.23*seat.y);
+  float roof=smoothstep(2.,15.,seat.y);
+  vec3 night=vec3(.67,.77,.98)*(.91-.63*roof+.28*pool)+vec3(.93,.52,.21)*spill;
+  return mix(night,vec3(.98-.39*roof),day);
+ }
  float crowdResponse(vec3 seat,float phase,float intensity,float moment){
   float group=.5+.5*sin(seat.x*.4+seat.z*.27+seat.y*.47);
   float onset=.128+group*.145+.35*phase;
@@ -197,9 +307,11 @@ export function fans(scene,material,uniforms,people,seats,atlas){
  const skin=[0x98644b,0xc58b63,0xd8a079,0x724533,0xc79d82,0x6d4d38,0xdda484]
  material.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms,{facesMap:{value:atlas}})
-  sh.vertexShader='attribute vec2 portrait;varying vec3 faceCoord,kitCoord;uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+reaction+sh.vertexShader
+  sh.uniforms.standDay=uniforms.day||{value:1}
+  sh.vertexShader='uniform float standDay;varying vec3 poolLight;attribute vec2 portrait;varying vec3 faceCoord,kitCoord;uniform float uT,uE;attribute float arm,part;attribute vec4 person;attribute vec3 skin;varying vec3 tint;\n'+reaction+sh.vertexShader
   .replace('#include <begin_vertex>',`#include <begin_vertex>
    float phase=person.x,amp=person.y,stand=person.w;
+   poolLight=terraceLight(instanceMatrix[3].xyz,standDay);
    float cheer=crowdResponse(instanceMatrix[3].xyz,phase,uE,uT);
    float beat=sin(uT*(4.+phase*5.)+amp*17.);
    float y=position.y-stand*.51;
@@ -246,12 +358,12 @@ export function fans(scene,material,uniforms,people,seats,atlas){
    tint*=mix(.24,.81,smoothstep(.22,1.35,y))*(.74+.26*person.z);
   `)
   .replace('#include <color_vertex>','vColor=vec3(1.);')
-  sh.fragmentShader='uniform sampler2D facesMap;varying vec3 faceCoord,tint,kitCoord;\n'+clothUV+sh.fragmentShader.replace('#include <color_fragment>',`
+  sh.fragmentShader='uniform sampler2D facesMap;varying vec3 faceCoord,tint,kitCoord,poolLight;\n'+clothUV+sh.fragmentShader.replace('#include <color_fragment>',`
    vec3 faceInk=texture2D(facesMap,faceCoord.xy).rgb;
    vec3 weave=texture2D(facesMap,jerseyAt(kitCoord.z,vec2(kitCoord.x*4.7,(kitCoord.y-.783)*4.3))).rgb;
    float weight=smoothstep(.53,.65,kitCoord.y)*(1.-smoothstep(.93,1.014,kitCoord.y))*(1.-smoothstep(.163,.218,abs(kitCoord.x)));
    vec3 tex=mix(tint,weave*.48,weight*(.38+.31*kitCoord.z));
-   diffuseColor.rgb*=mix(tex,faceInk*.94,faceCoord.z*.89);
+   diffuseColor.rgb*=mix(tex,faceInk*.94,faceCoord.z*.89)*poolLight;
   `)
  }
  const bins=new Map(),figures=[0,1,2].map(model),blocks=new Map()
@@ -344,9 +456,11 @@ function terrace(scene,blocks,atlas,rand,uniforms){
  const mat=new T.MeshStandardMaterial({map:atlas,alphaTest:.49,roughness:1,side:T.DoubleSide})
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,uniforms)
-  sh.vertexShader='attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level,localX; uniform float uE,uT;\n'+reaction+sh.vertexShader
+  sh.uniforms.standDay=uniforms.day||{value:1}
+  sh.vertexShader='uniform float standDay;varying vec3 poolLight;attribute vec4 place; attribute vec2 centerPx; attribute float raised; varying float cloth,level,localX; uniform float uE,uT;\n'+reaction+sh.vertexShader
    .replace('#include <uv_vertex>',`#include <uv_vertex>
     cloth=fract(2.71*place.y+place.w*3.27);
+    poolLight=terraceLight(instanceMatrix[3].xyz,standDay);
     level=position.y;localX=position.x;
     vMapUv=vec2(centerPx.x+(place.y<0.?-uv.x:uv.x)*139.,1024.-centerPx.y+uv.y*139.)/vec2(1536.,1024.);`)
    .replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -368,7 +482,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
     transformed.x+=.052*lean*sin(place.x+place.w*4.66+uT*(.45+.37*place.w));
     transformed.y+=wake*(.115+.205*place.w)*smoothstep(.52,1.19,position.y);
     transformed.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*(transformed.yz-vec2(.4,.045))+vec2(.4,.045);`)
-  sh.fragmentShader='varying float cloth,level,localX;\n'+clothUV+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  sh.fragmentShader='varying vec3 poolLight;varying float cloth,level,localX;\n'+clothUV+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
    float h=level-.411;
    float neck=smoothstep(.54,.598,h);
    float sleeve=smoothstep(.144,.181,abs(localX));
@@ -391,7 +505,7 @@ function terrace(scene,blocks,atlas,rand,uniforms){
    if(cloth>.909)dye=vec3(1.52,.54,.45);
    if(cloth<.101)dye=vec3(.5,.47,.42);
    diffuseColor.rgb*=mix(vec3(1.),dye,torso);
-   diffuseColor.rgb*=.17+.56*smoothstep(.08,.62,h);`)
+   diffuseColor.rgb*=poolLight*(.17+.56*smoothstep(.08,.62,h));`)
  }
  const m=new T.Object3D(),tone=new T.Color()
  // Distintas densidades por fila, sin cambios abruptos al mover la cámara.

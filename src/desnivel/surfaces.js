@@ -2,6 +2,7 @@ import * as T from 'three'
 import {relief} from './relief.js'
 import {plankFinish} from './berm.js'
 import {bouncedLight} from './lighting.js'
+import {ramps,lip} from './race.mjs'
 
 // Ruido periódico con octavas separadas para óxido, suciedad y poros.
 // Una sola textura, común a las cuatro superficies. Sin ruido de pantalla.
@@ -31,6 +32,9 @@ function weathering(){
 }
 
 export const grit=weathering()
+// Paint in the coordinates of the actual deck. Separate triangles would
+// hover above shallow ramps and intersect steeper ones, especially in POV.
+const nearestLip=[...ramps,lip].map(d=>'abs(ahead-'+d+'.)').reduce((a,b)=>'min('+a+','+b+')')
 // La película de agua es común a la iluminación y al neumático. Se evalúa
 // en el mundo para que la estela coincida con los charcos al tomar curvas.
 export const puddles=`
@@ -128,6 +132,20 @@ const variants={
     diffuseColor.rgb*=1.-.42*wet-.2*frayed-.11*joint*pores.y;
     roughnessFactor=clamp(.78+.11*n.r-.17*wear-.37*iron*resolve
       -.27*wet-.096*grain+.11*frayed+.075*joint+.23*split+.08*rust,.33,.95);
+    float alongDeck=-cityPos.z;
+    float acrossDeck=abs(deck.x-(abs(alongDeck-${lip}.)<7.?1.5:0.));
+    float ahead=alongDeck+2.84+.635*acrossDeck;
+    float chevron=max(abs(${nearestLip}-1.)-.186,acrossDeck-1.23);
+    float aaDeck=clamp(fwidth(ahead)*.56,.003,.14);
+    float maskDeck=1.-smoothstep(-aaDeck,aaDeck,chevron+.013*(pores.r-.5));
+    // The paint stays out of plank gaps and bolt heads. Weathered wood,
+    // tire wear and the underlying tangent-space normal still read through.
+    float chipped=resolve*smoothstep(.57,.84,.56*pores.g+.44*n.b)*(.39+.59*wear);
+    float paintDeck=maskDeck*(1.-.74*joint)*(1.-.72*split)*(1.-iron*resolve)*(1.-chipped);
+    vec3 signal=vec3(.864,.728,.079)*(.71+.25*grain+.13*pores.y-.2*wet-.11*wear);
+    diffuseColor.rgb=mix(diffuseColor.rgb,signal,.95*paintDeck);
+    roughnessFactor=mix(roughnessFactor,.59+.15*pores.x-.26*wet,paintDeck);
+    metalnessFactor=.61*iron*resolve;
     diffuseColor.rgb*=1.+.43*(1.-smoothstep(5.,14.,-cityPos.z));
   `,
   berm:plankFinish,

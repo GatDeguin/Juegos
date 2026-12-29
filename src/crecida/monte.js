@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {center,delta,ground,grade,FIN,RIO,seed,smooth,clamp} from './trayecto.js'
+import {center,delta,ground,grade,FIN,RIO,seed,smooth,clamp,obstacles} from './trayecto.js'
 import leaves from './monte.png'
 import dirt from '../liza/pack/barro_c.webp'
 import bump from '../liza/pack/barro_n.jpg'
@@ -30,6 +30,52 @@ float noise(vec2 p){
 }
 float canopy(vec2 p){return noise(.22*p)*.6+noise(.73*p)*.22+noise(2.6*p)*.12+noise(7.*p)*.06;}
 `
+// Low, wind-driven spray in world space. One draw call, no overlaid
+// camera quad. The forest, banks and branches occlude each pocket.
+function spray(root,U){
+  const rnd=seed(631),positions=[],tex=[],ids=[]
+  for(let s=2;s<FIN;s+=4+rnd()*5){
+    const side=rnd()<.5?-1:1,x=side*(2.7+rnd()*2.8),h=ground(s,x)
+    const size=1.6+2.3*rnd(),half=2.2+3.3*rnd()
+    const j=positions.length/3
+    for(const y of [0,1])for(const i of [-1,1]){
+      positions.push(center(s)+x+i*half,h-.55+size*y,-s+i*.87)
+      tex.push((i+1)*.5,y)
+    }
+    ids.push(j,j+1,j+2,j+2,j+1,j+3)
+  }
+  const geom=new T.BufferGeometry()
+  geom.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geom.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
+  geom.setIndex(ids)
+  const vapor=new T.Mesh(geom,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,uniforms:U,
+    vertexShader:`
+      uniform float time,squall;varying vec2 coord;varying vec3 at;
+      void main(){
+        coord=uv;at=position;
+        at.x+=sin(time*.9+position.z*.42)*.84+uv.y*squall*.73;
+        gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);
+      }`,
+    fragmentShader:perlin+`
+      uniform float time,squall,flash;uniform vec3 mist;
+      varying vec2 coord;varying vec3 at;
+      void main(){
+        float d=distance(at,cameraPosition);
+        float vis=smoothstep(2.,8.,d)*(1.-smoothstep(17.,39.,d));
+        if(vis<=.0)discard;
+        vec2 uv=at.xy*vec2(.58,1.65)+vec2(.31*at.z-.99*time,time*-.27);
+        vec2 xy=2.*coord-1.;
+        float envelope=max(0.,1.-dot(xy,xy));
+        float density=.64*noise(uv)+.36*noise(uv*2.6+time*.24);
+        float alpha=vis*envelope*envelope*(.22+.29*squall)*smoothstep(.14,.89,density);
+        gl_FragColor=vec4(mist*(1.19+.49*flash),alpha);
+        #include <colorspace_fragment>
+      }`
+  }))
+  vapor.renderOrder=3
+  root.add(vapor)
+}
 function path(t,U,shade){
   const pos=[],uv=[],ix=[]
   const columns=[-78,-50,-36,-26,-21,-18,-15,-13,-11,-9,-8,-7,-6,-5,-4,-3.5,-3,-2.5,-2,-1.5,-1,-.5,0,.5,1,1.5,2,2.5,3,3.5,4,5,6,7,8,9,11,13,15,18,21,26,36,50,78]
@@ -48,7 +94,7 @@ function path(t,U,shade){
    fragmentShader:perlin+`
    uniform sampler2D barro,relieve,pasto,shade;
    uniform vec3 mist;
-   uniform float time,flash,fogRate;
+   uniform float time,flash,fogRate,squall;
    varying vec3 P; varying vec2 st;
    void main(){
     vec2 p=P.xz;float d=length(P-cameraPosition);
@@ -88,7 +134,13 @@ function path(t,U,shade){
     float apron=max(1.-smoothstep(4.,7.,abs(st.x)),0.)*smoothstep(4.4,6.8,max(-st.y,st.y-384.));
     float cover=texture2D(shade,vec2(.5+st.x/64.,(st.y+64.)/512.)).r;
     color*=(1.-apron*.77)*(.3+.7*cover);
-    float fog=1.-exp(-fogRate*fogRate*d*d);
+    // Wind pushes loose spray along the saturated track and backlights
+    // the denser pockets under a flash. The footing boundary stays put.
+    vec2 drift=vec2(time*.64-.75*cos(.74*time),-.21*time);
+    float vapor=noise((p-drift)*vec2(.34,.69));
+    float scud=smoothstep(.37,.92,vapor)*(.18+.25*squall)*smoothstep(3.,10.,d)*way;
+    float fog=1.-(1.-scud)*exp(-fogRate*fogRate*d*d);
+    color+=vec3(.19,.22,.25)*pool*pow(max(0.,ring),2.)*(.66+flash*1.6+squall);
     gl_FragColor=vec4(mix(color*(1.+flash*1.3),mist,fog),1.);
     #include <colorspace_fragment>
    }`})
@@ -159,17 +211,21 @@ export function forest(root,t,U){
   grad.addColorStop(0,'#000d');grad.addColorStop(.4,'#0006');grad.addColorStop(1,'#0000')
   brush.fillStyle=grad;brush.fillRect(0,0,64,64)
   function darken(x,s,r){ctx.drawImage(patch,(x+32-r)*8,(s+64-r)*8,16*r,16*r)}
+  for(const {kind,s,side} of obstacles){
+    if(kind==='roca')for(let j=0;j<7;j++)darken(side*(.74+.49*j),s,1.53)
+    if(kind==='tronco')for(let j=0;j<7;j++)darken(side*j*.63,s,1.21)
+  }
   const shade=new T.CanvasTexture(field)
   shade.flipY=false
-  root.add(path(t,U,shade))
+  root.add(path(t,U,shade));spray(root,U)
   const rnd=seed(8149),vary=seed(4291),detail=seed(930),chunks=[]
   const leaf=new T.MeshBasicMaterial({map:t.leaves,alphaTest:.37,side:T.DoubleSide})
   leaf.onBeforeCompile=s=>{
     Object.assign(s.uniforms,U)
-    s.vertexShader='uniform float time; varying float sun;\n'+s.vertexShader.replace('#include <project_vertex>',`
+    s.vertexShader='uniform float time,squall; varying float sun;\n'+s.vertexShader.replace('#include <project_vertex>',`
       vec4 w=instanceMatrix*vec4(transformed,1.);
       float h=position.y;
-      w.x+=h*h*(.067*sin(w.x+time*2.1)+.047*sin(w.z*.61+time*3.3)+.12*sin(time*1.1+w.z*.1));
+      w.x+=h*h*(.067*sin(w.x+time*2.1)+.047*sin(w.z*.61+time*3.3)+(.12+.19*squall)*sin(time*1.1+w.z*.1));
       sun=(.45+.61*h)*(.93+.19*sin(w.x*1.6+w.z*.31)+.19*sin(.8*w.z));
       vec4 mvPosition=viewMatrix*w;
       gl_Position=projectionMatrix*mvPosition;`)

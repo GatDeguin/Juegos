@@ -176,7 +176,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
    vec3 alpenglow=mix(vec3(.215,.254,.354),vec3(1.,.435,.158),pow(max(0.,-normalize(shorePoint-cameraPosition).x),2.));
    outgoingLight=mix(outgoingLight,alpenglow,.59*smoothstep(127.,655.,dist));
    if(moonlight)outgoingLight*=vec3(.095,.176,.32);
-   diffuseColor.a=1.-smoothstep(370.,755.,dist);
+   diffuseColor.a=1.-smoothstep(525.,1130.,dist);
    #include <opaque_fragment>
   `)
  }
@@ -214,15 +214,23 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
   obj.renderOrder=-3;basin.add(obj)
  }
  bank(1);bank(-1);bank(-1,4210);bank(1,4500)
- const branches=new T.MeshBasicMaterial({map:leaf,alphaTest:.45,transparent:true,side:T.DoubleSide,forceSinglePass:true})
+ const branches=new T.MeshBasicMaterial({map:leaf,alphaTest:.45,transparent:true,side:T.DoubleSide,forceSinglePass:true,fog:false})
  branches.onBeforeCompile=shader=>{
   shader.uniforms.moonlight=moonlight
-  shader.fragmentShader='uniform bool moonlight;\n'+shader.fragmentShader
-  shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
-   float dist=vFogDepth;
-   gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.453,.507,.59),.89*smoothstep(80.,720.,dist));
-   if(moonlight)gl_FragColor.rgb*=vec3(.14,.26,.45);
-   gl_FragColor.a*=1.-smoothstep(310.,590.,dist);`)
+  shader.vertexShader='varying vec3 branchRay;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   branchRay=mvPosition.xyz*mat3(viewMatrix);`)
+  shader.fragmentShader='uniform bool moonlight; varying vec3 branchRay;\n'+shader.fragmentShader
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   // Use the same linear haze and sun direction as the escarpment. A
+   // separate fog colour makes the distant crowns look suspended in air.
+   float dist=length(branchRay);
+   vec3 haze=mix(vec3(.215,.254,.354),vec3(1.,.435,.158),pow(max(0.,-normalize(branchRay).x),2.));
+   outgoingLight*=.66+.34*smoothstep(.08,.73,vMapUv.y);
+   outgoingLight=mix(outgoingLight,haze,.56*smoothstep(127.,655.,dist));
+   if(moonlight)outgoingLight*=vec3(.095,.176,.32);
+   diffuseColor.a*=1.-smoothstep(435.,831.,dist);
+   #include <opaque_fragment>`)
  }
  const foliage=new T.InstancedMesh(new T.PlaneGeometry(),branches,trees.length)
  foliage.renderOrder=-2
@@ -241,7 +249,7 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
   time.value=f.t
   coarse.value=lite
   storm.value=reduce.matches?0:1-blend(Math.abs(f.s-3880),0,18)
-  basin.visible=f.s>3000
+  basin.visible=f.s>2300
   if(basin.visible)floes.update(f.t,trace.value)
   surface.setQuality(!lite&&basin.visible)
  }

@@ -347,9 +347,9 @@ export function stone(map,ice,flow,bed=false,cracks=null){
    vec3 beforeMist=gl_FragColor.rgb;
    #include <fog_fragment>
    float below=smoothstep(6.,88.,cameraPosition.y-mineralPoint.y);
-   float detailWindow=below*(1.-smoothstep(231.,380.,vFogDepth));
+   float detailWindow=below*(1.-smoothstep(310.,515.,vFogDepth));
    gl_FragColor.rgb=mix(gl_FragColor.rgb,beforeMist,.62*detailWindow);
-   float reach=1.-smoothstep(75.,245.,vFogDepth);
+   float reach=1.-smoothstep(105.,350.,vFogDepth);
    float station=-mineralPoint.z;
    float gorge=max(1.-smoothstep(150.,340.,station),smoothstep(2055.,2120.,station)*(1.-smoothstep(2380.,2660.,station)));
    #ifndef RIVERBED
@@ -433,10 +433,10 @@ export function stone(map,ice,flow,bed=false,cracks=null){
     }
    #endif
    #if defined(GLACIER) && !ICEBED
-    reach=1.-smoothstep(112.,284.,vFogDepth);
+    reach=1.-smoothstep(140.,390.,vFogDepth);
    #endif
    if(moonlight)gl_FragColor.rgb*=vec3(.148,.235,.408);
-   gl_FragColor.a=mix(reach,1.-smoothstep(212.,413.,vFogDepth),max(gorge,.61*detailWindow));
+   gl_FragColor.a=mix(reach,1.-smoothstep(282.,563.,vFogDepth),max(gorge,.61*detailWindow));
   `)
  }
  return mat

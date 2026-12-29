@@ -5,6 +5,7 @@ import {wipeout} from './wipeout.mjs'
 import {between} from './exposure.js'
 import {view} from './view.js'
 import {openCamera} from './camera.js'
+import {RaisedHands} from '../vision/raised-hands.mjs'
 import {sound} from './sound.js'
 
 import {photo,canRecord,record as capture} from './export.js'
@@ -27,6 +28,8 @@ const hand=()=>southpaw?'izquierda':'derecha'
 const free=()=>southpaw?'derecha':'izquierda'
 const duck=()=>seated?'Bajá los hombros':'Bajá la cadera'
 const qa=location.hash==='#qa',latencies=[]
+const raised=new RaisedHands()
+let releaseCamera
 const fmt=s=>Math.floor(s).toLocaleString('es-AR')
 const score=s=>fmt(s.score)
 const logo='<div class="brand">BRAVA</div>'
@@ -50,6 +53,7 @@ const prefs=()=>'<div class="prefs">'+check('guides','Ayudas',guides)+check('red
 const manual=()=>btn('manual',icon('keys')+' Usar teclado o táctil','secondary')
 const library='<a class="library" href="'+libraryPath+'">← Biblioteca</a>'
 function display(page,html){
+ clearTimeout(releaseCamera)
  if(exporting)finishClip(false)
  mode=page;main.dataset.page=page;main.innerHTML=html;main.scrollTop=0
  document.body.dataset.page=page
@@ -57,8 +61,18 @@ function display(page,html){
  keys.clear();touches.clear();last=performance.now();lag=0
  if(page!=='replay')main.classList.remove('clean')
  if(page!=='ride'&&page!=='replay'&&page!=='spill')sound.silence()
+ if(cam&&['pause','fall','result'].includes(page))handsHint()
 }
-function stopCamera(){cam?.close();cam=null;video.hidden=true}
+function stopCamera(){
+ clearTimeout(releaseCamera);$('bothHands')?.remove();raised.reset()
+ cam?.close();cam=null;video.hidden=true
+}
+function handsHint(){
+ const label={pause:'seguir',fall:'reintentar el tramo',cal:'entrar al agua',result:'otra ola'}[mode]
+ const target=$(({pause:'resume',fall:'retry',cal:'start',result:'restart'})[mode])
+ if(!label||!target)return
+ target.insertAdjacentHTML('beforebegin','<div id="bothHands">Levantá las dos manos para '+label+'<meter min="0" max="1" value="0" aria-label="Gesto de continuar"></meter></div>')
+}
 function setup(){
  count=read('players',1);wind=read('wind',false)
  entries=session(4,read('roster',[{southpaw,seated,short}]),wind).riders
@@ -154,6 +168,7 @@ function guide(){
  display('guide',options()+'<section>'+logo+'<h2>Leé la ola</h2><p>Una línea perfecta combina 3 s en el tubo, 1 s de roce continuo y un aéreo con recepción limpia. Tenés tres intentos en 45 s.</p><ul><li><kbd>← →</kbd> Girá para subir o bajar la pared.</li><li><kbd>Espacio</kbd> Agachate para entrar al tubo.</li><li><kbd>M</kbd> Rozá la pared o agarrá la tabla en el aire.</li><li><kbd>C</kbd> Alterná la cámara. <kbd>Esc</kbd> Pausa. Mando · stick, A y X.</li></ul><p>Para un cutback, girá fuerte medio segundo a la izquierda y volvé a la derecha. En la rampa, soltá Espacio y volvé a apretarlo para caer.</p>'+prefs()+btn('start','Entrar al agua →','primary')+'</section>'+back())
 }
 function cameraError(){
+ if(mode==='result'){stopCamera();return}
  if(mode==='ride'||mode==='pause'||mode==='fall'||mode==='spill'||mode==='replay'&&frame.failed)recover=true
  stopCamera()
  display('error','<section>'+logo+'<h2>Sin cámara</h2><p>No pudimos iniciar la webcam. Revisá el permiso de cámara y cerrá otras apps que la estén usando.</p>'+btn('cam','Reintentar','primary')+manual()+'</section>'+back())
@@ -164,6 +179,8 @@ function remember(k,v){
 }
 function resetPose(){
  cam.pose.reset()
+ raised.reset()
+ $('bothHands').hidden=true
  Object.assign(cam.pose,{seated,southpaw})
  $('start').disabled=true;main.querySelector('progress').value=0
  main.querySelector('section p').textContent=seated?'Sentate erguido. Mostrá hombros y caderas durante dos segundos.':'Mostrá hombros, caderas y rodillas durante dos segundos.'
@@ -174,8 +191,25 @@ function calibrate(){
  stopCamera();if(!init())return
  display('cal',options()+'<section>'+logo+'<div class="caption">Calibración</div><h2>Buscá tu centro</h2><p>'+(seated?'Sentate erguido. Mostrá hombros y caderas durante dos segundos.':'Separá los pies. Mostrá hombros, caderas y rodillas durante dos segundos.')+'</p><strong id="detect">Iniciando la cámara…</strong><progress max="1" value="0"></progress><div class="meters" id="meters" hidden><span>Giro</span><meter min="-1" max="1" id="lean"></meter><span>Flexión</span><meter id="squat"></meter><span>Mano</span><meter id="arm"></meter></div><p class="foot">'+duck()+'. Extendé la '+hand()+' para rozar. Levantá la '+free()+' para cambiar de vista. El video se procesa acá.</p>'+prefs()+btn('start','Entrar al agua →','primary')+manual()+'</section>'+back())
  $('start').disabled=true
- cam=openCamera(video,(pose,m,flip)=>{
-   if(flip&&(mode==='ride'||mode==='spill'||mode==='replay'&&frame.failed))toggle()
+ cam=openCamera(video,(pose,m,flip,points,at)=>{
+   const ready=mode!=='cal'||!!pose.base
+   const action=ready?({cal:'start',pause:'resume',spill:'skip',fall:'retry',result:'restart'})[mode]:null
+   const now=performance.now()
+   const live=m&&!pose.recovering&&now-at<=180
+   const proceed=ready&&raised.feed(action&&!live?null:points,at,action,now)
+   const hint=$('bothHands')
+   if(hint){
+     hint.hidden=!ready
+     hint.querySelector('meter').value=raised.progress
+   }
+   if(proceed){
+     // The held free hand belongs to the menu, not to a camera cut.
+     pose.latched=true;pose.hold=null
+     if(action==='restart'||action==='start')start()
+     else actions[action]()
+     return
+   }
+   if(flip&&!raised.latched&&(mode==='ride'||mode==='replay'&&frame.failed))toggle()
    trackTime=m?pose.at:0
    if(mode!=='cal')return
    const out=pose.read(performance.now())
@@ -185,6 +219,7 @@ function calibrate(){
    $('detect').textContent=!m?'Entrá en cuadro':!pose.base?'Quedate así…':out.low>.47?'Agachado':out.reach>.55?'Mano extendida':Math.abs(out.turn)>.25?(out.turn>0?'Derecha':'Izquierda'):'Postura detectada'
    main.querySelector('progress').value=pose.progress
  },cameraError)
+ handsHint();$('bothHands').hidden=true
  Object.assign(cam.pose,{short,seated,southpaw})
   main.querySelector('.prefs').outerHTML=prefs()
 }
@@ -228,11 +263,13 @@ function retry(){
  frames[tick]={...frame};ride()
 }
 function result(){
- if(cam)stopCamera()
+ if(contest())stopCamera()
  if(Math.floor(frame.score)>best){best=Math.floor(frame.score);save('best',best);record=true}
  display('result','<section><div class="caption">'+(record?'Nuevo récord':'Fin de la ola')+'</div><h2>'+score(frame)+' pts</h2><p class="summary">Líneas perfectas <b>'+frame.lines+' / 3</b><br>Tubos de 3 s <b>'+frame.tubes+'</b> · Roces de 1 s <b>'+frame.drags+'</b> · Aéreos <b>'+frame.landed+'</b> · Cutbacks <b>'+frame.cuts+'</b> · Grabs <b>'+frame.grabs+'</b><br>Mejor tubo <b>'+frame.best.toFixed(1).replace('.',',')+' s</b> · Mejor roce <b>'+(frame.longest/60).toFixed(1).replace('.',',')+' s</b><br>Récord local <b>'+fmt(best)+'</b></p>'+btn('best','Mejores 8 s →','primary')+btn('replay','Repetición completa','secondary')+(contest()?nextTurn():btn('restart',fromCam?'Otra ola con webcam':'Otra ola','secondary'))+btn('home','Inicio','secondary')+'</section>')
+ if(cam)releaseCamera=setTimeout(stopCamera,30000)
 }
 function repeat(highlight=false){
+ if(mode==='result')stopCamera()
  const range=frame.failed?{first:Math.max(0,frame.tick-90),final:film.length-1}:highlight?highlights(film):{first:0,final:film.length-1}
  first=range.first;final=range.final
  cinema=highlight&&!reduced;cuts=shots(film,first,final);replayPOV=pov;replaySpeed=1

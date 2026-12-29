@@ -1,6 +1,7 @@
 import {course,boards,routeLine,bestTurn,initial,simulate,dt,frameStep,clamp,mix,routes,zoneNames} from './mountain.js'
 import {createView} from './view.js'
 import {Coach,tracker,skeleton} from './pose.js'
+import {RaisedHands} from '../vision/raised-hands.mjs'
 import {sound} from './audio.js'
 const $=id=>document.getElementById(id),ui=(id,fn)=>$(id).onclick=fn
 const assets=JSON.parse($('assets').textContent)
@@ -10,6 +11,8 @@ const save=(key,v)=>{try{localStorage.setItem('filo.'+key,JSON.stringify(v))}cat
 const o={coat:'#d62e12',board:'#fff2d9',stance:'regular',seated:false,cam:0,stable:matchMedia('(prefers-reduced-motion:reduce)').matches,quality:innerWidth<700?'eco':'alta',assist:true,sens:100,...saved('options',{}),sound:true}
 if(!Number.isInteger(o.shape)||!boards[o.shape])o.shape=0
 const audio=sound()
+const continueHands=new RaisedHands()
+let endTimeout
 const lineOptions=['Suave','Clara','Oculta']
 if(!lineOptions.includes(o.lineHelp))o.lineHelp=lineOptions[0]
 const waiting=()=>delay>.15
@@ -42,6 +45,7 @@ function labels(){
  $('instructions').textContent=guideCam+' '+guideManual
 }
 function change(next){
+ clearTimeout(endTimeout)
  page=next
  document.body.dataset.page=next
  for(const el of document.querySelectorAll('.page'))el.hidden=el.id!==next
@@ -50,6 +54,16 @@ function change(next){
  $('top').hidden=game&&page!=='pausePage'&&page!=='settings'
  $('backdrop').hidden=game
  $('notice').hidden=true
+ $('handsNext').hidden=!cam||next!=='pausePage'&&next!=='end'
+ if(!$('handsNext').hidden){
+  const label=next==='end'?'otra bajada':fall?'rebobinar':'seguir'
+  const box=$(next).querySelector('.inner')
+  box.insertBefore($('handsNext'),$(next==='end'?'watch':fall?'rewind':'resume'))
+  $('handsLabel').textContent='Levantá las dos manos para '+label
+  $('handsMeter').value=0
+  // Give a solo rider time to launch another run without needing a mouse.
+  if(next==='end')endTimeout=setTimeout(stopCam,30000)
+ }
  if(next!=='hud'){keys.clear();jump=false;audio.play(null)}
  if(document.activeElement instanceof HTMLElement)document.activeElement.blur()
 }
@@ -121,10 +135,21 @@ ui('quality',()=>{o.quality=({eco:'alta',alta:'ultra',ultra:'eco'})[o.quality];v
 $('sens').oninput=e=>{o.sens=+e.target.value;save('options',o)}
 ui('done',()=>change(resumePage))
 let stamp=0,changing=false
-const device=tracker((points,now)=>{
+function feedCamera(points,now){
  if(!cam)return
  if(page==='cal')skeleton($('bones'),points)
  coach.feed(points,now)
+ const action=page==='pausePage'?(fall?'rewind':'resume'):page==='end'?'again':null
+ const live=now===coach.last&&!coach.recovering
+ const fire=continueHands.feed(action&&!live?null:points,now,action,performance.now())
+ if(action){
+  $('handsMeter').value=continueHands.progress
+  if(fire){
+   if(action==='again')begin(true)
+   else $(action).click()
+  }
+  return
+ }
  if(page==='cal'){
   const ok=coach.last===now
   $('ask').textContent=ok?['Quedate en el centro','Inclinate a la derecha →','← Inclinate a la izquierda','¡Listo!'][coach.step]:'Entrá en cuadro'
@@ -135,11 +160,16 @@ const device=tracker((points,now)=>{
    setTimeout(()=>{if(sequence===id&&page==='cal')begin(true)},550)
   }
  }
-},()=>{
+}
+const device=tracker(feedCamera,()=>{
+ if(page==='end'){stopCam();return}
  if(page==='hud'||page==='pausePage'||page==='settings'&&resumePage==='pausePage')changing=!fall
  stopCam();change('controls');notify('No pude iniciar el seguimiento. Revisá el permiso de cámara o usá el modo manual.')
 })
-function stopCam(){cam=false;device.stop();coach=null}
+function stopCam(){
+ clearTimeout(endTimeout);continueHands.reset();$('handsNext').hidden=true
+ cam=false;device.stop();coach=null
+}
 function controls(){
  sequence++;stopCam();change('controls')
 }
@@ -302,6 +332,10 @@ function status(now){
 }
 function update(now,h){
  if(cam&&now-coach.last>1700){pause('Postura perdida');return}
+ // Never coast into a tree or spend a jump during a camera dropout.
+ if(cam&&(now-coach.last>260||coach.recovering)){
+  bank=0;coach.v.jump=false;coach.armed=coach.flex=0;audio.play(null);status(now);return
+ }
  if(delay>0){delay=Math.max(0,delay-h);bank=0;status(now);return}
  const u=cam?coach.read(now):manualInput()
  if(page!=='hud')return
@@ -319,7 +353,6 @@ function update(now,h){
  audio.play(s,c.climate(s.d))
 }
 function results(){
- stopCam()
  change('end')
  const key='best-'+route,old=saved(key,null),time=s.t+penalty
  if(!old||time<old)save(key,time)
@@ -329,9 +362,10 @@ function results(){
  $('record').textContent=(c.gates.length?s.won+' de '+c.gates.length+' puertas   ·   ':'')+(old&&old<time?'Récord '+clock(old):'Mejor tiempo')
  mapLine(record)
 }
-ui('again',()=>change('controls'));ui('menu',menu)
+ui('again',controls);ui('menu',menu)
 const labelsReplay=['Seguimiento','POV','Cenital','Órbita']
 ui('watch',()=>{
+ stopCam()
  at=0;rate=1;stopped=false;orbit=0;replayMode=2
  $('orbit').textContent=labelsReplay[replayMode];$('seek').max=record.length-1;$('rate').textContent='1×';$('stop').textContent='Ⅱ'
  change('replay')
@@ -422,5 +456,5 @@ if(location.hash==='#qa')window.filoTest={
   }
   if(fall)pause(fall)
  },
- feed(p,t){coach.feed(p,t)}
+ feed(p,t){feedCamera(p,t)}
 }

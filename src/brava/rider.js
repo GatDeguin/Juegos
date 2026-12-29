@@ -114,17 +114,25 @@ hot.onBeforeCompile=program=>{
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.79,.661,.47),smoothstep(1.852,1.858,line)*(1.-smoothstep(1.881,1.887,line)));
    float seam=1.-smoothstep(.005,.04,abs(around+.49+.09*cos(line*5.)));
    float flex=exp(-39.*(line-1.)*(line-1.));
+   float gathered=exp(-116.*(line-1.76)*(line-1.76));
    vec2 weave=vec2(around*12.,line*82.);
    vec2 seed=floor(weave);
    float salt=fract(dot(fract(seed*.107),fract(seed.yx*.067))*39.3);
    vec2 drop=fract(weave)-.28-.44*vec2(salt,fract(salt*8.2));
-   float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt);
+   float pixel=max(fwidth(weave.x),fwidth(weave.y));
+   float bead=(1.-smoothstep(.067,.275,length(drop)))*smoothstep(.57,.92,salt)*(1.-smoothstep(.49,1.25,pixel));
    float pleat=sin(63.*line+sin(around*4.)*1.04)*sin(line*37.-2.*around);
-   roughnessFactor=clamp(roughnessFactor+.07*flex+.062*pleat-.21*bead,.14,.56);
-   diffuseColor.rgb*=.91+.083*cos(around*2.)-.59*seam-.19*bead+.081*pleat;
+   float ridges=sin(72.*line+2.7*cos(around)+sin(around*3.+line*5.));
+   float pleatDepth=pleat*(.28+1.38*flex)+.92*gathered*ridges;
+   float contact=1.-smoothstep(.0,.036,abs(line-1.849));
+   roughnessFactor=clamp(roughnessFactor+.07*flex+.071*pleatDepth-.24*bead+.11*contact,.14,.61);
+   diffuseColor.rgb*=.91+.083*cos(around*2.)-.48*seam-.19*bead+.134*pleatDepth-.33*contact;
    float wrinkle=sin(around*11.+line*7.+1.3*pleat)*cos(around*3.-line*16.);
-   normal=normalize(normal+vec3(.6,1.,.32)*(.084*pleat*(.37+2.45*flex)+.04*seam+.026*wrinkle)+bead*vec3(drop*2.3,.08));
    #include <normal_fragment_maps>
+   // Apply tailoring after the wet weave, in its tangent frame. Offsets
+   // in view space would rotate as the free camera circles the surfer.
+   vec2 shape=vec2(.122*pleatDepth-.035*contact,.047*seam+.032*wrinkle)+bead*drop*1.75;
+   normal=normalize(normal+tbn*vec3(shape,0.));
  `).replace('#include <opaque_fragment>', `
    outgoingLight+=vec3(.71,.91,1.)*bead*(.03+.27*smoothstep(.032,.13,drop.y));
    outgoingLight*=.8+.093*wrinkle;

@@ -159,11 +159,10 @@ export class Effects {
       this.drops=spray(scene)
       this.gym=gym(scene)
       this.bell=bell(scene)
-      this.flashesCrowd=Array.from({length:17},(_,i)=>{
-        const s=halo(scene,0xc8e4ff,.53,true)
-        s.position.set((i*.618%1-.5)*7,1.1+((i*2.7)%1)*1.9,-2.5-.7*(i%3))
-        return s
-      })
+      // Only one accredited camera fires at a time. Its position and
+      // exposure come from the seated photographer in ringside.js.
+      this.flashesCrowd=[halo(scene,0xd4eaff,.64,true)]
+      this.flashesCrowd[0].visible=false
     }else if(id==='ve'){
       this.train=new T.Group()
       scene.add(this.train)
@@ -449,15 +448,13 @@ export class Effects {
   ring(w,t,cut,active,fx){
     const n=cut?.scene.no
     const bell=this.bell
-    bell.visible=!!cut&&[5,8,11,15,17].includes(n)&&cut.index===0
+    bell.visible=!!cut?.corner&&n===17
     bell.position.set(.33,1.35,.82)
     bell.rotation.y=.15*t
     this.gym(w,cut,t,bell.visible,active||!!cut)
-    this.flashesCrowd.forEach((s,i)=>{
-      s.visible=!w.inGym&&fx&&this.stage.flash
-      const flash=Math.pow(Math.max(0,cos(t*(2.3+i*.1)+i*12.3)),90)
-      s.material.opacity=flash*(.25+.74*this.pulse)
-    })
+    this.stage.lowerStand?.project(w.camera)
+    if(!cut?.award&&(!active||!fx||!this.stage.flash||w.inGym||!this.stage.state?.duel||this.stage.state.replayShot))
+      this.flashesCrowd[0].visible=false
     const game=this.stage.state
     if(active&&game?.open>0&&game.state!=='count'&&!game.duel){
       const m=this.marker
@@ -478,6 +475,12 @@ export class Effects {
     const enabled=quality>0&&prefs.cinematic
     const fx=enabled&&!reduced
     this.air.update(w,t,cut,chapter,enabled,reduced,quality)
+    if(this.id==='pu'&&w.arena.cones){
+      // The two-dimensional ambient treatment remains for the story.
+      // Live fights use the actual emitters and their world-space motes.
+      this.air.shafts(t,false,cut,chapter)
+      this.air.dust(t,false)
+    }
     this.marker.visible=false
     if(active&&fx)for(const e of this.pending)this.burst(w.camera,e,pov,quality)
     this.pending.length=0
@@ -497,10 +500,86 @@ export class Effects {
       b.star.scale.set(b.size*k*2.1,b.size*k*.7,1)
       b.star.material.opacity=k**4*(this.id==="pu"?.48:1)
     }
-    if(this.id==='pu')this.ring(w,t,cut,active,fx)
+    if(this.id==='pu'){
+      this.ring(w,t,cut,active,fx)
+      const spray=this.stage.spray?.sprayMesh
+      const renderer=w.renderer
+      const showReel=!reduced&&prefs.cinematic&&prefs.replayPunch!==false
+      const waiting=!active&&!cut&&w.previewHero&&!w.previewLocker&&quality===2&&showReel
+      if((waiting||spray&&active&&this.stage.state?.duel)&&!w.inGym&&renderer.compile){
+        const jobs=this.linkQueue??=[]
+        const pending=this.dropPrograms??=new Set()
+        const link=(object,camera,context=object,target)=>{
+          // Program keys depend on render target colour space and lights.
+          // Link against the exact pass, then restore without a single draw.
+          const saved=target&&renderer.getRenderTarget()
+          try{
+            if(target)renderer.setRenderTarget(target)
+            for(const material of renderer.compile(object,camera,context)){
+              const variants=renderer.properties.get(material).programs
+              if(variants)for(const p of variants.values())pending.add(p)
+            }
+          }finally{if(target)renderer.setRenderTarget(saved)}
+        }
+        if(spray&&this.warmDrops!==spray){
+          this.warmDrops=spray
+          const batch=new T.Group(),flash=this.flashesCrowd[0]
+          batch.traverse=visit=>{visit(spray);visit(flash)}
+          jobs.push(()=>link(batch,w.camera,w.scene))
+        }
+        if(showReel){
+          const press=this.stage.press?.points
+          if(press&&this.warmPress!==press){
+            this.warmPress=press
+            jobs.push(()=>link(press,w.camera,w.scene))
+          }
+          if(quality===2){
+            if(spray&&spray!==this.warmBeads){
+              this.warmBeads=spray
+              // In a close-up the beads are rendered over the resolved
+              // image, independently of the arena's lights and haze.
+              jobs.push(()=>link(spray,w.camera))
+            }
+            if(!this.warmFocus){
+              this.warmFocus=true
+              jobs.push(()=>this.lens.primeFocus(w,link))
+            }
+          }
+          const scan=this.stage.fighters?.rival?.scan
+          if(scan?.prime&&prefs.anatomy!==false&&this.warmScan!==scan){
+            this.warmScan=scan
+            jobs.push(()=>scan.prime(link))
+          }
+        }
+        // Submit in small batches during the lead-in, then discover
+        // uniforms for one completed program at a time without blocking.
+        if(jobs.length)jobs.shift()()
+        if(pending.size){
+          const program=pending.values().next().value
+          if(!program?.isReady||!renderer.extensions?.has('KHR_parallel_shader_compile'))pending.clear()
+          else if(program.isReady()){
+            pending.delete(program)
+            program.getUniforms?.()
+            program.getAttributes?.()
+          }
+        }
+        // Some drivers finish building their vertex pipelines only on
+        // the first draw. Exercise them on two offscreen pixels while
+        // the boxer poses for the menu or waits for the opening bell.
+        // Never run this preparation in live combat or over a cutaway.
+        if(showReel&&quality===2&&!jobs.length&&!pending.size&&(waiting||this.stage.state?.state==='intro')){
+          const focus=this.lens.pullFocus
+          if(focus&&!focus.prepared&&this.lens.fb)focus(w,this.lens.u,true)
+          else if(prefs.anatomy!==false&&this.warmScan?.warm&&this.warmScan!==this.litScan){
+            this.litScan=this.warmScan
+            this.warmScan.warm(renderer)
+          }
+        }
+      }
+    }
     if(this.id==='ve')this.drones(w,t,cut,dt,active,fx)
     if(this.id==='vu')this.birds(w,t,cut,dt,active,fx)
     const center=cut?{x:this.id==='vu'?.38:.5,y:.45}:this.focus
-    this.lens.render(w,enabled,cut,t,fx&&this.stage.flash?this.flash:0,center)
+    this.lens.render(w,enabled,cut,t,fx&&this.stage.flash?this.flash:0,center,quality,this.stage.spray?.sprayMesh)
   }
 }

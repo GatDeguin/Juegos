@@ -436,7 +436,7 @@ const FX = {
   init() {
     Sangre.iniciar()
     this.astillas=new Astillas()
-    const n = this.n; this.im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 6), new THREE.MeshStandardMaterial({ color: 0x2c1f14, roughness: .22 }), n); this.im.frustumCulled = false; this.im.castShadow = true; scene.add(this.im); for (let i = 0; i < n; i++) { this.drops.push({ p: V(0, -5, 0), v: V(), s: 0, live: false }); _o.position.set(0, -5, 0); _o.scale.setScalar(0); _o.updateMatrix(); this.im.setMatrixAt(i, _o.matrix); }
+    const n = this.n; this.im = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 7, 6), new THREE.MeshStandardMaterial({ color: 0x2c1f14, roughness: .22 }), n); this.im.frustumCulled = false; this.im.castShadow = true; this.im.count=0;this.im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(this.im); for (let i = 0; i < n; i++) { this.drops.push({ p: V(0, -5, 0), v: V(), s: 0, live: false }); _o.position.set(0, -5, 0); _o.scale.setScalar(0); _o.updateMatrix(); this.im.setMatrixAt(i, _o.matrix); }
     const g = new THREE.BufferGeometry(); this.sp = new Float32Array(110 * 6); this.sc = new Float32Array(110 * 6); g.setAttribute('position', new THREE.BufferAttribute(this.sp, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('color', new THREE.BufferAttribute(this.sc, 3).setUsage(THREE.DynamicDrawUsage)); this.sl = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false })); this.sl.frustumCulled = false; scene.add(this.sl); for (let i = 0; i < 110; i++) this.sparks.push({ p: V(0, -9, 0), v: V(), l: 0 });
     this.luz = new THREE.PointLight(0xffc070, 0, 5, 2); scene.add(this.luz);
     // vapor, polvo y salpicado: sprites suaves con ruido
@@ -444,7 +444,7 @@ const FX = {
     // estela de la punta
     const e = new THREE.BufferGeometry(); this.en = 14; this.ep = new Float32Array(this.en * 6); this.ea = new Float32Array(this.en * 2); e.setAttribute('position', new THREE.BufferAttribute(this.ep, 3).setUsage(THREE.DynamicDrawUsage)); e.setAttribute('al', new THREE.BufferAttribute(this.ea, 1).setUsage(THREE.DynamicDrawUsage)); const ix = []; for (let i = 0; i < this.en - 1; i++) ix.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3); e.setIndex(ix); this.es = new THREE.Mesh(e, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'attribute float al;varying float a;void main(){a=al;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(vec3(.82,.86,.92),a*a*.20);}' })); this.es.frustumCulled = false; this.es.layers.set(1); scene.add(this.es); this.eh = [];
   },
-  clear() { Sangre.limpiar(); this.astillas.limpiar(); for (const d of this.drops) { d.live = false; d.p.y = -5; } for (const s of this.sparks) s.l = 0; for (const p of this.pufs) p.l = 0; this.eh.length = 0; },
+  clear() { Sangre.limpiar(); this.astillas.limpiar(); this.im.count=0; for (const d of this.drops) { d.live = false; d.p.y = -5; } for (const s of this.sparks) s.l = 0; for (const p of this.pufs) p.l = 0; this.eh.length = 0; },
   gota(p, v, s) { const i = this.di = (this.di + 1) % this.n, d = this.drops[i]; d.p.copy(p); d.v.copy(v); d.s = s; d.live = true; },
   barro(p, n, v = 3) { for (let i = 0; i < n; i++) { const a = rand(6.28), s = rand(.4, 1) * Math.min(3.2, v * .7); this.gota(_v2.set(p.x + Math.cos(a) * .15, .04, p.z + Math.sin(a) * .15), _w.set(Math.cos(a) * s, rand(.8, 2.6), Math.sin(a) * s), rand(.004, .015)); } if (n > 10) for (let i = 0; i < 4; i++) this.puf(_v2.set(p.x + rand(-.2, .2), .12, p.z + rand(-.2, .2)), _w.set(rand(-.4, .4), .25, rand(-.4, .4)), .35, .8, .32, .8, 1); },
   spark(p, n, rel, normal) { for (let i = 0; i < n; i++) { const s = this.sparks[this.si = (this.si + 1) % 110]; s.p.copy(p); s.v.set(rand(-3.4, 3.4), rand(-1, 4.4), rand(-3.4, 3.4)); if(rel){
@@ -457,7 +457,28 @@ const FX = {
   estela(b, on) { const sp = b.vt.length(), h = this.eh; if (on && sp > 5.5) h.unshift({ a: b.point(.55, V()), b: b.t.clone(), k: clamp((sp - 5.5) / 9, 0, 1) }); else if (h.length) h.pop(); if (h.length > this.en) h.length = this.en; for (let i = 0; i < this.en; i++) { const q = h[Math.min(i, h.length - 1)], o = i * 6; if (!q) { this.ea[i * 2] = this.ea[i * 2 + 1] = 0; continue; } this.ep.set([q.a.x, q.a.y, q.a.z, q.b.x, q.b.y, q.b.z], o); const f = i < h.length ? q.k * (1 - i / this.en) : 0; this.ea[i * 2] = 0; this.ea[i * 2 + 1] = f; } this.es.geometry.attributes.position.needsUpdate = this.es.geometry.attributes.al.needsUpdate = true; this.es.visible = h.length > 1; },
   update(dt) {
     this.astillas.avanzar(dt)
-    for (let i = 0; i < this.n; i++) { const d = this.drops[i]; if (!d.live && d.z) continue; if (d.live) { d.z = false; d.v.y -= 9.8 * dt; d.v.multiplyScalar(1 - dt * .6); d.p.addScaledVector(d.v, dt); if (d.p.y < .008) d.live = false; _o.position.copy(d.p); _o.lookAt(d.p.x + d.v.x, d.p.y + d.v.y, d.p.z + d.v.z); _o.scale.set(d.s, d.s, d.s * (1 + d.v.length() * .45)); } if (!d.live) { _o.scale.setScalar(0); d.z = true; } _o.updateMatrix(); this.im.setMatrixAt(i, _o.matrix); } this.im.instanceMatrix.needsUpdate = true;
+    // Mantener el orden de las partículas vivas sin dibujar 260 esferas
+    // de escala cero en la vista principal, la sombra y el reflejo.
+    let total=0
+    for(const d of this.drops){
+      if(!d.live)continue
+      d.v.y-=9.8*dt
+      d.v.multiplyScalar(1-dt*.6)
+      d.p.addScaledVector(d.v,dt)
+      if(d.p.y<.008){d.live=false;continue}
+      _o.position.copy(d.p)
+      _o.lookAt(d.p.x+d.v.x,d.p.y+d.v.y,d.p.z+d.v.z)
+      _o.scale.set(d.s,d.s,d.s*(1+d.v.length()*.45))
+      _o.updateMatrix()
+      this.im.setMatrixAt(total++,_o.matrix)
+    }
+    this.im.count=total
+    if(total){
+      const a=this.im.instanceMatrix
+      a.clearUpdateRanges()
+      a.addUpdateRange(0,16*total)
+      a.needsUpdate=true
+    }
     let any = 0; this.sparks.forEach((s, i) => { const o = i * 6; if (s.l > 0) { any = 1; s.l -= dt; s.v.y -= 9 * dt; s.p.addScaledVector(s.v, dt); if (s.p.y < .01) { s.p.y = .01; s.v.y *= -.4; } const f = clamp(s.l / s.L, 0, 1), k = .022; this.sp.set([s.p.x, s.p.y, s.p.z, s.p.x - s.v.x * k, s.p.y - s.v.y * k, s.p.z - s.v.z * k], o); this.sc.set([9 * f, 4.6 * f * f, 1.5 * f * f * f, 3 * f, 1 * f, .2 * f], o); } else if (this.sc[o]) this.sc.fill(0, o, o + 6); }); this.sl.visible = !!any; if (any) this.sl.geometry.attributes.position.needsUpdate = this.sl.geometry.attributes.color.needsUpdate = true; this.lk = Math.max(0, (this.lk || 0) - dt * 9); this.luz.intensity = this.lk * 9;
     this.pufs.forEach((q, i) => { const o = i * 4; if (q.l > 0) { q.l -= dt; q.v.multiplyScalar(1 - dt * 2.2); q.p.addScaledVector(q.v, dt); q.s += q.g * dt; const f = q.l / q.L; this.pd.set([q.p.x, q.p.y, q.p.z, q.s], o); this.pe.set([Math.max(0, f) * Math.min(1, (1 - f) * 7), q.a, q.r, q.k], o); } else this.pe[o] = 0; }); const A = this.pm.geometry.attributes; A.a.needsUpdate = A.b.needsUpdate = true;
   }

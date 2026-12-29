@@ -278,7 +278,7 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
       color*=vec3(.089,.165,.32);
       color+=vec3(.36,.65,1.)*shine*sunVisibility*(.21+sparkle*.64);
      }
-     gl_FragColor=vec4(color,max(1.-smoothstep(590.,951.,dist),shore));
+     gl_FragColor=vec4(color,max(1.-smoothstep(780.,1230.,dist),shore));
      #include <colorspace_fragment>
     }`
   }

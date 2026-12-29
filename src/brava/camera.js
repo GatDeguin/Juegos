@@ -10,7 +10,7 @@ export function openCamera(video,notify,failed){
  async function pump(){
    if(closed)return
    frame=requestAnimationFrame(pump)
-   if(busy||video.readyState<2||last===video.currentTime)return
+   if(document.hidden||busy||video.readyState<2||last===video.currentTime)return
    last=video.currentTime;busy=true
    try{
      const time=performance.now(),image=await createImageBitmap(video,{resizeWidth:512,resizeHeight:Math.round(512*video.videoHeight/video.videoWidth)})
@@ -33,9 +33,10 @@ export function openCamera(video,notify,failed){
        if(data.error){failed(data.error);return}
        if(data.ready){pump();return}
        busy=false
+       if(document.hidden)return
        const m=measure(data.points,pose)
        // Worker turnaround can exceed the tracking budget. Age from capture.
-       const flip=pose.feed(m,data.time);notify(pose,m,flip)
+       const flip=pose.feed(m,data.time);notify(pose,m,flip,data.points,data.time)
      }
      worker.postMessage({base:location.href,pack:JSON.parse(document.getElementById('assets').textContent)})
    }catch(e){if(!closed)failed(e)}

@@ -5,6 +5,7 @@ import {academia} from '../src/esgrima-academia.mjs'
 import {ambiente} from '../src/esgrima-ambiente.mjs'
 import {tocado} from '../src/esgrima-tocado.mjs'
 import {revision} from '../src/esgrima-revision.mjs'
+import {exchange} from '../src/esgrima-frase.mjs'
 
 // Anclajes únicos de la exportación original. El juego y sus pruebas
 // comparten el controlador, las articulaciones y la misma punta física.
@@ -201,7 +202,7 @@ class l2 extends foil.Pose {
       if(chest&&He.world?.shR&&reach>0){
         const target=D0().lerpVectors(chest.a,chest.b,.58).sub(He.world.shR).sub(r).normalize()
         const arc=target.angleTo(o)
-        const assist=reach*(1-Wt.smoothstep(arc,.11,.38))*(t.handFound?.36:.65)
+        const assist=reach*(1-Wt.smoothstep(arc,.08,.29))*(t.handFound?.08:.45)
         o.lerp(target,assist).normalize()
       }
       if(t.holdReach>.56&&t.move>=0&&i.lunge<.04&&He.root.z-ue.root.z>2.08)
@@ -278,5 +279,40 @@ class l2 extends foil.Pose {
 @media(max-width:480px){#hud .sb{grid-template-columns:65px 35px auto 35px 65px}#hud .sb div{padding:.5em}}
 </style>
 <div id="hud">`)
+  change('q.tocado=(',`q.exchange=(${exchange.toString()})(Ki,q,He,ue,nn,Ai,De),q.tocado=(`)
+  change('q.tocado.reset()', 'q.exchange.reset();q.tocado.reset()')
+  change('if(t){r.copy(t.hand)',`
+    if(!q.exchange.track(t,c)){q.t-=n;q.stateT-=n;return}
+    if(t){r.copy(t.hand)`)
+  change('function vE(n){q.state===','function vE(n){if(q.lost&&q.state==="fight")return;q.state===')
+  change('gt.farm,E0(.6,-1,.3),i.elR','gt.farm,q.exchange.pole(this,i.shR,F,M,E0(.6,-1,.3)),i.elR')
+  change('i.wrL.lerpVectors(z,H,k);','i.wrL.lerpVectors(z,H,k);q.exchange.free(this,i,M,i5,gt.uarm,gt.farm);')
+  change('e.mode="attack",e.t=0,e.feint=', 'e.mode="windup",e.t=0,e.feint=')
+  change('e.t>.22&&(e.mode="riposte",e.t=0,i.attackT=q.t)', 'e.t>.31&&(e.mode="retreat",e.t=0,e.cool=.8)')
+  change('(T-w)/.16','(T-w)/.215')
+  change('T>w+.08&&s>1.45','T>w+.13&&s>1.45')
+  change('T>w+.08&&(e.lunged','T>w+.13&&(e.lunged')
+  change('fE(n);let l=s.aim','fE(n);q.exchange.plan(n);let l=s.aim')
+  change('}i.prevBase.copy(f),i.prevDir.copy(v),s.prevBase.copy(m),s.prevDir.copy(g),q.tocado.dibuja()',
+    '}if(!e)q.exchange.bind(p,n,f,v);i.prevBase.copy(f),i.prevDir.copy(v),s.prevBase.copy(m),s.prevDir.copy(g),q.tocado.dibuja()')
+  change('Zu.emit(p.point,2,.21),pE(p)','Zu.emit(p.point,2,.21)')
+  // Limitar la transferencia de impulso a la muñeca. El contacto entre
+  // varillas a 600 Hz puede producir varios impulsos en el mismo gesto.
+  change('let k=q.t;if(p.speed>.35',`
+    i.angVel.clampLength(0,q.ai.mode==='open'?1.12:2.15)
+    i.offV.clampLength(0,.53)
+    s.angVel.clampLength(0,4.65)
+    s.offV.clampLength(0,1)
+    let k=q.t;if(p.speed>.35`)
+  section('function pE(n){','function mE()', '')
+  change('D0(0,.035,-.07)),i=D0().copy(ue.world.chest)','D0(0,.03,-.037)),i=D0().copy(ue.world.chest)')
+  change('i.lerp(D0(t.x,t.y-1.05,t.z-4),.5)','i.lerp(D0(t.x,t.y-1.52,t.z-4),.6)')
+  change('this===Ai ? .0018 : .00045','this===Ai ? .0015 : .00105')
+  change('<li>Solo el peto metálico','<li>Para desviar, cruzá la hoja rival con un barrido corto. Al ver «Hoja desviada», apuntá al peto y extendé el brazo.</li><li>Solo el peto metálico')
+  change('#hud.on{top:max(12px',`
+#cruce{position:absolute;top:calc(100% + 7px);left:50%;translate:-50%;color:#ffdfb1;pointer-events:none;background:#161923e8;border-radius:4px;overflow:hidden;padding:6px 11px 8px;font:600 clamp(12px,1vw,16px)/1.2 system-ui;white-space:nowrap}
+#cruce.turno{color:#aefbd0}
+#cruce::after{content:"";position:absolute;inset:auto 0 0;height:3px;background:currentColor;transform-origin:left;transform:scaleX(var(--resto))}
+#hud.on{top:max(12px`)
   return html
 }

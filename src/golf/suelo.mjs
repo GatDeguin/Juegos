@@ -3,6 +3,64 @@
 import * as T from 'three'
 import {st} from './estado.mjs'
 
+// La grilla lejana tenía celdas de 40 m incluso al lado de la cancha, y a
+// veces atravesaba el terreno del juego. Redistribuir los mismos 301 vértices
+// por eje deja pasos de 8 m en las primeras laderas y abre el centro.
+export function horizon(geo,terrain,height){
+ const n=301
+ // Cada tramo de 20 m del borde comparte los 19 puntos intermedios de
+ // la malla jugable. Sin esta costura aparece cielo entre las dos laderas.
+ const pos=new T.BufferAttribute(new Float32Array(3*(n*n+4*32*19)),3)
+ geo.setAttribute('position',pos)
+ geo.deleteAttribute('normal')
+ geo.deleteAttribute('uv')
+ let free=n*n
+ const rings=[[0,0],[16,320],[64,704],[104,1664],[130,3328],[150,6000]]
+ function project(value,axis){
+  const u=Math.abs(value)
+  for(let i=1;i<rings.length;i++){
+   const [a,b]=rings[i-1],[c,d]=rings[i]
+   if(!axis&&u<=c)return Math.sign(value)*(b+(u-a)*(d-b)/(c-a))
+   if(axis&&u<=d)return Math.sign(value)*(a+(u-b)*(c-a)/(d-b))
+  }
+  return Math.sign(value)*(axis?150:6000)
+ }
+ const coords=Array.from({length:n},(_,i)=>project(i-150,false))
+ const indices=[]
+ function fan(a,b,c){
+  const x=pos.getX(a),z=pos.getZ(a),dx=(pos.getX(b)-x)/20,dz=(pos.getZ(b)-z)/20
+  let prev=a
+  for(let k=1;k<20;k++){
+   const u=x+k*dx,v=z+k*dz
+   pos.setXYZ(free,u,height(u,v),v)
+   indices.push(prev,free,c);prev=free++
+  }
+  indices.push(prev,b,c)
+ }
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+  const x=coords[i],z=coords[j],p=j*n+i,r=Math.max(Math.abs(x),Math.abs(z))
+  pos.setXYZ(p,x,r<=320?height(x,z):terrain(x,z),z)
+ }
+ for(let j=0;j<n-1;j++)for(let i=0;i<n-1;i++){
+  const p=j*n+i,insideX=i>=134&&i<166,insideZ=j>=134&&j<166
+  if(insideX&&insideZ)continue
+  if(insideX&&j===166)fan(p+1,p,p+n)
+  else if(insideZ&&i===166)fan(p,p+n,p+1)
+  else indices.push(p,p+n,p+1)
+  if(insideX&&j===133)fan(p+n,p+n+1,p+1)
+  else if(insideZ&&i===133)fan(p+n+1,p+1,p+n)
+  else indices.push(p+1,p+n,p+n+1)
+ }
+ geo.setIndex(indices);geo.computeVertexNormals()
+ // El pie de cada árbol se interpola sobre el triángulo que se va a dibujar.
+ return (x,z)=>{
+  const u=150+project(x,true),v=150+project(z,true)
+  const i=Math.min(299,Math.floor(u)),j=Math.min(299,Math.floor(v)),a=u-i,b=v-j,p=j*n+i
+  const y=pos.getY(p),r=pos.getY(p+1),s=pos.getY(p+n),q=pos.getY(p+n+1)
+  return a+b<=1?y+(r-y)*a+(s-y)*b:q+(r-q)*(1-b)+(s-q)*(1-a)
+ }
+}
+
 export function courseUniforms(c){
  const p=c.pal,v=k=>new T.Vector3(...p[k])
  return {uPal:{value:['rough','dry','cut','fair','green','sand','dirt','rock','canopy'].map(v)},uGrassy:{value:c.grassy},uSea:{value:c.sea??-999},uStrata:{value:c.strata},uForest:{value:c.forest}}
@@ -47,23 +105,40 @@ function surfaceShader(source){
  return source
 }
 
-function turfBlades(material){
+function turfBlades({geometry,material}){
+ // Three activa FLAT_SHADED si falta este atributo. En ese caso descarta
+ // la normal de la hoja calculada abajo y deriva una cara casi vertical.
+ // Sólo hay una tira indexada por capa, compartida por todas las instancias.
+ geometry.computeVertexNormals()
  const base=material.onBeforeCompile
  material.onBeforeCompile=s=>{
   base(s)
+  s.uniforms.uBallP=near.uBallP
   s.vertexShader=surfaceShader(s.vertexShader)
+   .replace('uniform vec2 uCenter;', 'uniform vec3 uBallP; uniform vec2 uCenter;')
    .replace('bh *= (1.0 - S.sand);',`
-    float tuft=(n3.g-.5)*.75+(n2.g-.5)*.55;
+    float tuft=(n3.g-.5)*.95+(n2.g-.5)*.65;
     float stand=1.+tuft*(1.-.64*S.green);
-    bh*=stand*(1.-S.sand);`)
+    float wild=1.-clamp(S.green+S.tee+S.fw+S.fringe+S.cut,0.,1.);
+    vec3 offset=uBallP-vec3(pxz.x,gh,pxz.y);
+    float press=(1.-smoothstep(.022,.086,length(offset.xz)))*(1.-smoothstep(.026,.061,abs(offset.y)));
+    bh*=stand*(1.-S.sand)*(1.-press*.85)*mix(1.,uGrassy,wild);`)
+   .replace('float y = position.y;',`
+    // La mata comparte inclinación en las cuatro escalas. La pelota
+    // aparta las puntas al rodar, sin mover la raíz ni el suelo físico.
+    lean+=wild*(n3.rb-.5)*1.24-press*offset.xz*14.;
+    float y=position.y;`)
    .replace('if (bh <= 0.0) wid = 0.0;',`
-    wid*=clamp(stand,.62,1.38)*smoothstep(0.,.004,bh);
+    wid*=clamp(stand,.62,1.38)*smoothstep(0.,.004,bh)*(1.+.34*wild);
     if (bh <= 0.0) wid = 0.0;`)
+   .replace('vec3(0.0,1.0,0.0), 0.86','vec3(-bend.x*.18*y,1.,-bend.y*.18*y), .89-.14*wild')
+   .replace('mix(mix(0.45, 0.62, mown), 1.15*tip, pow(y, 0.8))', 'mix(mix(.48,.69,mown),tip,pow(y,.76))')
+  s.fragmentShader=s.fragmentShader.replace('(0.25 + 1.4*fwd)', 'vec3(1.,1.13,.59)*(.17+.68*fwd)')
  }
 }
 
 const FUN=`
-uniform vec3 uBallContact;
+uniform vec3 uBallContact,uClubContact,uClubAxis;
 float gpRockM=0.,gpRockRelief=0.,gpSandRelief=0.,gpTurfRelief=0.,gpCaustic=0.,gpDepth=0.; vec3 gpX=vec3(0.),gpY=vec3(0.);
 float gpRockH(vec3 p,vec3 w){
  float a=0.;
@@ -159,6 +234,27 @@ const GROUND=`
    float sh=1.-smoothstep(.07,1.22,disk);
    alb*=1.-.65*sh*exp(-dy*16.);
   }
+  // Sombra de contacto de la cabeza, orientada con la cara del palo.
+  // La sombra direccional proyectada por el sol se calcula por separado.
+  vec3 club=uClubContact-vWPos;
+  if(dot(club,club)<.12){
+   float dy=max(club.y-.013,0.);
+   vec2 q=mat2(uClubAxis.x,-uClubAxis.y,uClubAxis.y,uClubAxis.x)*club.xz;
+   q.x-=uClubAxis.z;
+   float dist=length(q/(vec2(uClubAxis.z+.013,.065)+dy*.48));
+   alb*=1.-.75*(1.-smoothstep(.18,1.38,dist))*exp(-dy*16.);
+  }
+  // El recorte sigue teniendo 108 mm de diámetro. El borde comprimido
+  // y la oclusión en la boca deben sobrevivir al escorzo del putt.
+  vec2 toCup=P-uCup.xy;
+  if(dot(toCup,toCup)<.09 && uCup.z>0.){
+   float edge=length(toCup)-uCup.z;
+   float soft=min(.045,.25*max(length(gpX.xz),length(gpY.xz)));
+   float lip=1.-smoothstep(.002,.014+soft,edge);
+   float contact=1.-smoothstep(.0,.079+soft,edge);
+   alb*=1.-.56*lip-.31*contact;
+   tRough=mix(tRough,.97,lip);
+  }
   gpRockM=(1.-smoothstep(.66,.86,nW.y+(texture(uNoise,P/5.3).r-.5)*.3))*(1.-play)*smoothstep(-.2,.6,vWPos.y-uSea+.4);
   if(gpRockM>.01){
    vec3 w=pow(abs(nW),vec3(3.)); w/=w.x+w.y+w.z; vec3 q=vWPos;
@@ -215,6 +311,8 @@ export function ground(mat,uniforms,opts){
  mat.onBeforeCompile=s=>{
   base(s)
   s.uniforms.uBallContact=near.uBallP
+  s.uniforms.uClubContact=near.uClubContact
+  s.uniforms.uClubAxis=near.uClubAxis
   const r=(a,b)=>{if(!s.fragmentShader.includes(a))throw Error('Suelo: falta '+a.slice(0,40));s.fragmentShader=s.fragmentShader.replace(a,()=>b)}
   r('void main() {',FUN+'void main() {');r('GP_GROUND',GROUND)
   r('normal = normalize(normal + mat3(viewMatrix) * vec3(dn.x, 0.0, dn.y));',`dn*=1.-gpRockM;
@@ -247,17 +345,23 @@ float hAt(vec2 p){vec2 g=clamp(p+320.,vec2(0.),vec2(639.999));vec2 i=floor(g),f=
    .replace('#include <begin_vertex>','vec3 transformed=vec3(pp.x,gh+.0015,pp.y)+objectNormal*vDisp;')
  }
 }
-const near={uPatch:{value:new T.Vector4(0,0,15,0)},uBallP:{value:new T.Vector3()},uHeight:{value:null}}
+const near={uPatch:{value:new T.Vector4(0,0,15,0)},uBallP:{value:new T.Vector3()},uHeight:{value:null},
+ uClubContact:{value:new T.Vector3(0,-1000,0)},uClubAxis:{value:new T.Vector3(1,0,.04)}}
 let patch
 export function nearPatch(mat,height){
  near.uHeight.value=height
- for(const layer of st.api?.grass||[])turfBlades(layer.mesh.material)
+ for(const layer of st.api?.grass||[])turfBlades(layer.mesh)
  const n={high:230,med:150,low:0}[st.quality]??230;if(!n){patch=null;return null}
  const g=new T.PlaneGeometry(30,30,n,n);g.rotateX(-Math.PI/2)
  patch=new T.Mesh(g,mat);patch.frustumCulled=false;patch.receiveShadow=true;patch.name='relieveCercano';patch.userData.cell=30/n;return patch
 }
 export function movePatch(cam,dir,ball){
  near.uBallP.value.copy(ball)
+ const d=st.api?.golfer,club=d?.clubs[d.kind]
+ if(club?.group.visible&&d.group.visible&&d.T){
+  club.face.getWorldPosition(near.uClubContact.value)
+  near.uClubAxis.value.set(d.T.x,d.T.z,d.kind==='wood'?.043:d.kind==='hybrid'?.029:.012)
+ }else near.uClubContact.value.y=-1000
  if(!patch)return
  const c=patch.userData.cell,x=cam.x+dir.x*9,z=cam.z+dir.z*9
  near.uPatch.value.set(Math.round(x/c)*c,Math.round(z/c)*c,15,0)

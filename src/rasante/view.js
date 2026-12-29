@@ -12,7 +12,7 @@ export async function makeView(canvas){
  const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  engine.shadowMap.enabled=true
  engine.shadowMap.type=T.PCFShadowMap
- const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,2240)
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(61,1,.035,3220)
  const sunField={value:null}
  const vapour=weather(),lens=flightLens(engine,sunField,vapour)
  const trace={value:false}

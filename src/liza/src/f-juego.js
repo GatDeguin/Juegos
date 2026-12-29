@@ -27,7 +27,12 @@ const Medir = { a: [], on: false, t0: 0, push(ms) { if (this.a.length > 7200) th
 /* ---------- Guardado ---------- */
 const store = { d: null, get() { if (!this.d) { try { this.d = JSON.parse(localStorage.getItem('liza2') || 'null'); } catch (e) { } this.d = Object.assign({ run: null, rec: { torneo: 0, supervivencia: 0, olas: 0 }, logros: {}, opc: {} }, this.d || {}); } return this.d; }, save() { try { localStorage.setItem('liza2', JSON.stringify(this.d)); } catch (e) { } } };
 const LOGROS = { sangre: ['Primera sangre', 'Ganá un duelo'], muro: ['Muro', 'Pará cinco golpes en un duelo'], limpio: ['Sin un rasguño', 'Ganá sin que te toquen'], medio: ['Media espada', 'Vencé a un rival con placa de una estocada a dos manos'], piedad: ['Piedad', 'Hacé que un rival se rinda'], reposta: ['Réplica', 'Herí dentro del segundo que sigue a una parada'], liza: ['La liza es tuya', 'Ganá el torneo'], diez: ['Diez en fila', 'Vencé a diez en Hasta caer'] };
-const START = () => ({ i: 0, gear: { head: 'nada', body: 'camisa', arms: 'nada', legs: 'nada' }, weapon: 'mellada', pts: 0, caidas: 0 });
+function partidaTorneo(run){
+  if(!run||!Number.isInteger(run.i)||run.i<=0)return START()
+  const i=run.tour===2?run.i:(run.i<7?TOUR.indexOf(run.i):-1)
+  return i>0&&i<TOUR.length?{...run,i,tour:2}:START()
+}
+const START = () => ({ i: 0, tour: 2, gear: { head: 'nada', body: 'camisa', arms: 'nada', legs: 'nada' }, weapon: 'mellada', pts: 0, caidas: 0 });
 
 /* ---------- Partida ---------- */
 const Game = {
@@ -38,7 +43,7 @@ const Game = {
     for(const co of Mundo.uG.uCo.value) co.y=9
     Miembros.limpiar()
     if (this.pl) this.pl.dispose(); if (this.en) this.en.dispose(); this.pl = this.en = null; if (this.av) { this.av.dispose(); this.av = null; } FX.clear(); Mundo.limpiar(); Post.golpe = 0; Post.foco = 0; Hud.sat = 1; $('#pain').style.opacity = 0; $('#say').style.opacity = 0; $('#obj').hidden = true; Hud.visor(null); },
-  menu(q) { this.lec=null;input.paso=false;Cam.stop();this.clean(); this.st = 'menu'; this.t = 0; document.body.classList.remove('foto'); const s = store.get(); this.run = s.run && s.run.i > 0 && s.run.i < RIVALS.length ? s.run : START(); Mundo.ambiente('ocaso'); Mundo.hypeA = Mundo.hypeB = 0; this.en = new Enemy(RIVALS[6]); this.en.zz = 0; this.en.colocar(); this.en.set('guardia'); Snd.reposo(); $('#resume').hidden = !(this.run.i > 0); if (this.run.i > 0) $('#resume span').textContent = `Seguís en el rival ${this.run.i + 1} de ${RIVALS.length}, ${RIVALS[this.run.i].name}. `; const r = s.rec; $('#records').textContent = r.torneo || r.olas ? `Mejor torneo ${r.torneo.toLocaleString('es-AR')} puntos. Hasta caer, ${r.olas} ${r.olas === 1 ? 'rival' : 'rivales'}.` : ''; this.show('menu'); },
+  menu(q) { this.lec=null;input.paso=false;Cam.stop();this.clean(); this.st = 'menu'; this.t = 0; document.body.classList.remove('foto'); const s = store.get(); this.run = partidaTorneo(s.run); Mundo.ambiente('ocaso'); Mundo.hypeA = Mundo.hypeB = 0; this.en = new Enemy(RIVALS[6]); this.en.zz = 0; this.en.colocar(); this.en.set('guardia'); Snd.reposo(); $('#resume').hidden = !(this.run.i > 0); if (this.run.i > 0) $('#resume span').textContent = `Seguís en el rival ${this.run.i + 1} de ${TOUR.length}, ${RIVALS[TOUR[this.run.i]].name}. `; const r = s.rec; $('#records').textContent = r.torneo || r.olas ? `Mejor torneo ${r.torneo.toLocaleString('es-AR')} puntos. Hasta caer, ${r.olas} ${r.olas === 1 ? 'rival' : 'rivales'}.` : ''; this.show('menu'); },
   elegir(modo) { this.modo = modo;
     $('#practica').hidden=modo!=='maestro'
     if(modo==='maestro'){
@@ -52,7 +57,7 @@ const Game = {
     try { if (mode === 'color') Cam.key = null; await Cam.start(mode, t => msg.textContent = t); if (this.st !== 'setup'||turn!==this.selection||Cam.mode!==mode) return; if (mode === 'color') { this.phase = 'key'; msg.textContent = 'Agarrá algo alargado y de color vivo: un fibrón, una regla, una botella. Ponelo dentro del círculo y capturá el color.'; btn.hidden = false; btn.focus(); } else this.toHold(); }
     catch (e) { if (this.st !== 'setup'||turn!==this.selection||Cam.mode!==mode) return; Cam.stop();msg.textContent = ''; $('#serr').hidden = false; $('#serr').firstElementChild.textContent = e.message; }
   },
-  toHold() { this.phase = 'hold'; this.hold = 0; this.hn = Cam.n; this.acc = null; $('#sgo').hidden = true; $('#smsg').textContent = Cam.mode === 'mano' ? 'Sentate o parate a un brazo largo de la cámara, con lugar a los costados. Cerrá el puño como si empuñaras una espada hacia arriba, a la altura del pecho, y quedate quieto.' : 'Ahora sostenelo parado, a la altura del pecho, y quedate quieto.'; },
+  toHold() { this.phase = 'hold'; this.hold = 0; this.hn = Cam.n; this.acc = null; $('#sgo').hidden = true; $('#smsg').textContent = Cam.mode === 'mano' ? 'Dejá espacio a los costados. Si podés, mostrá los dos hombros y los codos. Cerrá el puño de la espada a la altura del pecho, con el pulgar arriba, y quedate quieto.' : 'Ahora sostenelo parado, a la altura del pecho, y quedate quieto.'; },
   capture() { let n = 3; const b = $('#sgo'); b.disabled = true; const tick = () => { if (this.st !== 'setup') { b.disabled = false; return; } if (n) { b.textContent = `Capturando en ${n--}`; setTimeout(tick, 800); return; } b.disabled = false; b.textContent = 'Capturar color'; if (Cam.sample()) this.toHold(); else $('#smsg').textContent = 'Ese color es muy apagado para distinguirlo del fondo. Probá con rojo, verde, naranja o celeste, y con más luz.'; }; tick(); },
   setup(dt) {
     Cam.preview($('#big'), true); const a = $('#ring'); if (this.phase !== 'hold') { a.style.transform = 'scaleX(0)'; return; }
@@ -63,9 +68,9 @@ const Game = {
 
   /* ---- duelo ---- */
   rival() {
-    if (this.modo === 'caer') { const n = this.ola, b = RIVALS[(n * 3 + Math.floor(rand(3))) % 7], sk = Math.min(1, .08 + n * .085); return { ...b, skill: sk, says: pick(['El que sigue.', 'Vi cómo peleás.', 'No me vas a cansar.', 'Me toca a mí.']), amb: pick(['ocaso', 'noche', 'nublado', 'lluvia', 'niebla', 'nieve', 'manana']) }; }
+    if (this.modo === 'caer') { const n = this.ola, b = RIVALS[TOUR[(n * 3 + Math.floor(rand(3))) % TOUR.length]], sk = Math.min(1, .08 + n * .085); return { ...b, skill: sk, says: pick(['El que sigue.', 'Vi cómo peleás.', 'No me vas a cansar.', 'Me toca a mí.']), amb: pick(['ocaso', 'noche', 'nublado', 'lluvia', 'niebla', 'nieve', 'manana']) }; }
     if (this.modo === 'turnos') { const b = RIVALS[this.tur.riv]; return b; }
-    const r = RIVALS[this.run.i], f = Math.min(3, this.run.caidas || 0) * .08; return f ? { ...r, skill: Math.max(0, r.skill - f) } : r;
+    const r = RIVALS[TOUR[this.run.i]], f = Math.min(3, this.run.caidas || 0) * .08; return f ? { ...r, skill: Math.max(0, r.skill - f) } : r;
   },
   nuevo(r, gear, weapon, o = {}) {
     this.clean(); Mundo.ambiente(o.amb || r.amb); this.pl = new Player(gear, weapon); this.en = new Enemy(r); if (o.ge) this.en.ge = o.ge; this.en.next = 1.4; this.en.set('saluda'); this.stats = { hits: 0, parries: 0, replicas: 0, taken: 0, best: 0, t: 0 }; this.lastHurt = null; this.slow = this.stop = 0; this.combo = 0; this.repo = -9; $('#replica').hidden=true; input.lmb = input.rmb = false; input.swing = input.th = input.tt = 0; input.prev.copy(input.h); Combat.time = 0; Combat.gcd = -9; Combat.bb.last = -9; Combat.bb.on = Combat.bb.inside = false; Hud.visor(gear.head); Grab.ini(); Mundo.hypeA = Mundo.hypeB = .4; $('#rname').textContent = r.name; $('#rtitle').textContent = r.title; $('#cam').hidden = input.mode === 'mouse'; $('#camwarn').textContent = Cam.mode === 'color' ? 'No veo el objeto' : 'No veo tu mano';
@@ -73,6 +78,7 @@ const Game = {
   fight() {
     tomaLimpia(false)
     const r = this.rival(); this.nuevo(r, this.run.gear, this.run.weapon); if (this.vida) Object.assign(this.pl.body, this.vida); this.st = 'intro'; this.t = 0; if (this.modo !== 'torneo' || !this.run.i) if (this.modo !== 'caer' || !this.ola) this.pts = 0; if (this.modo === 'torneo') this.pts = this.run.pts || 0; this.pts0 = this.pts;
+    $('#ronda').textContent = this.modo==='torneo' ? `Combate ${this.run.i+1} de ${TOUR.length}` : '';
     $('#iname').textContent = r.name + ', ' + r.title; $('#isay').textContent = '«' + r.says + '»'; $('#intro').hidden = false; this.show(null); Snd.drum(); setTimeout(() => Snd.drum(.5), 420); Snd.cheer(.5); Mundo.vitorea(.6);
   },
   puntos(n, t) { if (this.st !== 'fight') return; this.combo = Math.min(5, (this.combo || 0) + 1); this.ct = 3.2; const q = Math.round(n * (1 + (this.combo - 1) * .25) / 5) * 5; this.pts += q; const e = document.createElement('div'); e.textContent = `${t} +${q}` + (this.combo > 1 ? `  por ${this.combo}` : ''); const F = $('#feed'); F.prepend(e); while (F.children.length > 4) F.lastChild.remove(); setTimeout(() => e.remove(), 2600); },
@@ -93,11 +99,13 @@ const Game = {
     Snd.reposo(); if (this.lec) return this.finLeccion(); if (this.modo === 'turnos') return this.finTurno(); const S = store.get();
     if (this.modo === 'caer') { if (this.win) { this.ola++; const b = this.pl.body; if (this.ola >= 10) this.logro('diez'); this.vida = { vit: Math.min(100, b.vit + 28), bleed: 0, shock: 0, z: Object.fromEntries(Object.entries(b.z).map(([k, v]) => [k, Math.min(ZONES[k].hp, v + ZONES[k].hp * .35)])) }; const g = this.en.spec.gear, my = this.run.gear, up = ['head', 'body', 'arms', 'legs'].filter(s => GEAR[g[s]].tier > GEAR[my[s]].tier); if (up.length) { const s = pick(up); my[s] = g[s]; } if (this.ola % 2 === 0) this.run.weapon = this.en.spec.weapon; return this.fight(); } const rec = this.ola > S.rec.olas || this.pts > S.rec.supervivencia; S.rec.olas = Math.max(S.rec.olas, this.ola); S.rec.supervivencia = Math.max(S.rec.supervivencia, this.pts); store.save(); return this.caida(`Venciste a ${this.ola} ${this.ola === 1 ? 'rival' : 'rivales'} y sumaste ${this.pts.toLocaleString('es-AR')} puntos.` + (rec ? ' Es tu mejor marca.' : '')); }
     if (!this.win) { this.run.pts = this.pts0; if (this.run.i) { S.run = this.run; store.save(); } return this.caida(''); }
-    this.run.pts = this.pts; this.run.caidas = 0; if (this.run.i >= RIVALS.length - 1) { this.logro('liza'); const rec = this.pts > S.rec.torneo; S.rec.torneo = Math.max(S.rec.torneo, this.pts); S.run = null; store.save(); this.st = 'champ'; $('#ctext').textContent = `Venciste a los siete con ${this.pts.toLocaleString('es-AR')} puntos.` + (rec ? ' Nadie hizo más.' : '') + ` Te quedás con ${WEAPONS[this.run.weapon].name.toLowerCase()} en mano y la liza a tu nombre.`; return this.show('champ'); }
+    this.run.pts = this.pts; this.run.caidas = 0; if (this.run.i >= TOUR.length - 1) { this.logro('liza'); const rec = this.pts > S.rec.torneo; S.rec.torneo = Math.max(S.rec.torneo, this.pts); S.run = null; store.save(); this.st = 'champ'; $('#ctext').textContent = `Venciste a los ${TOUR.length} rivales con ${this.pts.toLocaleString('es-AR')} puntos.` + (rec ? ' Nadie hizo más.' : '') + ` Te quedás con ${WEAPONS[this.run.weapon].name.toLowerCase()} en mano y la liza a tu nombre.`; return this.show('champ'); }
     this.st = 'loot'; const r = this.en.spec, g = r.gear, my = this.run.gear, L = $('#items'); L.innerHTML = ''; const opt = [];
     if (r.weapon !== this.run.weapon) { const a = WEAPONS[r.weapon]; opt.push({ n: a.name, d: a.note + ` Deja tu ${WEAPONS[this.run.weapon].name.toLowerCase()}.`, f: () => this.run.weapon = r.weapon }); }
     for (const s of ['head', 'body', 'arms', 'legs']) if (GEAR[g[s]].tier > GEAR[my[s]].tier) opt.push({ n: GEAR[g[s]].name, d: GEAR[g[s]].note, f: () => my[s] = g[s] });
     opt.push({ n: 'Nada', d: 'Seguís con lo tuyo.', f: () => { } }); $('#lhead').textContent = this.en.st === 'rendido' ? `${r.name} se rindió` : `Venciste a ${r.name}`; const q = this.stats; $('#lstats').textContent = `${q.hits} ${q.hits === 1 ? 'golpe dado' : 'golpes dados'}, ${q.parries} ${q.parries === 1 ? 'parada' : 'paradas'}, ${q.taken} ${q.taken === 1 ? 'recibido' : 'recibidos'}. Réplicas ×${q.replicas}. ${this.pts.toLocaleString('es-AR')} puntos. Podés llevarte una sola cosa.`;
+    const rival=RIVALS[TOUR[this.run.i+1]]
+    $('#lstats').textContent+=` Sigue ${rival.name} con ${WEAPONS[rival.weapon].name.toLowerCase()} (${this.run.i+2}/${TOUR.length}).`
     opt.forEach((o, i) => { const b = document.createElement('button'); b.className = 'row'; if (!i) b.dataset.first = ''; const s = document.createElement('strong'), p = document.createElement('span'); s.textContent = o.n; p.textContent = o.d; b.append(s, p); b.onclick = () => { Snd.ui(1); o.f(); this.run.i++; S.run = this.run; store.save(); this.fight(); }; L.append(b); }); this.show('loot');
   },
   caida(extra) { this.st = 'dead'; const h = this.lastHurt, r = this.en.spec; $('#dtext').textContent = `Te venció ${r.name}, ${r.title}. ` + (h ? { punta: 'Una estocada', filo: 'Un tajo', golpe: 'Un golpe' }[h.kind] + ' en ' + ZONES[h.zone].name + (this.pl.body.bleed > .3 ? ', y la sangre que perdiste hizo el resto.' : '.') : '') + (extra ? ' ' + extra : ''); $('#dtip').textContent = this.stats.parries < 2 ? 'Cuando arma el golpe, cruzá tu hoja en el camino de la suya. Después de una parada queda abierto.' : r.gear.body === 'coraza' ? 'Contra la placa el filo no sirve. Media espada y de punta al vientre, al cuello o a los brazos.' : r.skill > .4 ? 'Aprende: si repetís el mismo tajo, lo espera. Cambiá de lado o hacé una finta.' : 'Guardá aliento: los tajos amplios seguidos te dejan la espada pesada.'; this.show('dead'); },
@@ -327,16 +335,30 @@ $('#rematch').onclick = () => { if (Game.modo === 'caer') { Game.empezar(); } el
 document.querySelectorAll('[data-repe]').forEach(b => b.onclick = () => Repe.abrir(b.dataset.repe)); document.querySelectorAll('[data-foto]').forEach(b => b.onclick = () => Foto.abrir()); $('#rexit').onclick = () => Repe.salir(); $('#rcruce').onclick=()=>Repe.saltar(); $('#rcam').onclick = () => { Repe.libre = false; Repe.cam = (Repe.cam + 1) % 4; }; $('#rpin').onclick = () => { Repe.pin = !Repe.pin; $('#rpin').textContent = Repe.pin ? 'Reproducir' : 'Pausar'; }; $('#rslow').onclick = () => { Repe.auto = false; Repe.v = Repe.v > .5 ? .25 : Repe.v > .2 ? .1 : 1; $('#rslow').textContent = `Velocidad ${String(Repe.v).replace('.', ',')}`; }; $('#rrec').onclick = () => Repe.grabar(); $('#rfoto').onclick = () => Foto.abrir(); $('#fsave').onclick = () => Foto.guardar(); $('#fexit').onclick = () => Foto.salir(); $('#ffov').oninput = e => Foto.fov = +e.target.value; $('#ffoc').oninput = e => Foto.foco = e.target.value / 100;
 $('#tstart').onclick = () => Game.turnos(); $('#tgo').onclick = () => { if (Game.fin) { Game.fin = false; $('#tgo').textContent = 'Listo'; Object.assign(Game.tur, { k: 0, riv: 1, ron: 1 }); Game.tur.j.forEach(j => { j.p = j.g = 0; }); return Game.turno(); } Game.lec = null; const j = Game.tur.j[Game.tur.k]; if (input.mode !== 'mouse') { if (j.cal) Cam.cal = j.cal; else if (Game.tur.ron === 1 && Game.tur.k) { Game.st = 'setup'; Game.show('setup'); $('#stitle').textContent = `Calibrá a ${j.n}`; $('#serr').hidden = true; const e = Game.empezar; Game.empezar = () => { Game.empezar = e; Game.fight(); }; return Game.toHold(); } } Game.fight(); };
 /* opciones */
-function perfil(k) { Opc.perfil = k; const auto = k === 'auto'; let p = PERFILES[auto ? Game.pa || 'alto' : k]; Post.q = p; Mundo.sun.shadow.mapSize.set(p.sombra, p.sombra); if (Mundo.sun.shadow.map) { Mundo.sun.shadow.map.dispose(); Mundo.sun.shadow.map = null; } Mundo.cuantos(p.gente); Post.scale = 1; onResize(); }
-const OP = { trazado: v => { Opc.trazado=v; Game._pf=null; }, perfil: v => perfil(v), sangre: v => { Opc.sangre = v; Game._pf=null; }, estable: v => Opc.estable = v, lefty: v => { Opc.lefty = Cam.lefty = v; Cam.last = null; }, vol: v => { Opc.vol = v / 100; Snd.volumen(); }, fov: v => { Opc.fov = +v; if (Game.pl) Game.fv = 1; }, sens: v => input.sens = v / 100 };
+function perfil(k){
+  Opc.perfil=k
+  const p=PERFILES[k==='auto'?Game.pa||'alto':k]
+  const sombra=Mundo.sun.shadow
+  if(sombra.mapSize.x!==p.sombra){
+    sombra.mapSize.set(p.sombra,p.sombra)
+    if(sombra.map){sombra.map.dispose();sombra.map=null}
+  }
+  Post.q=p
+  Mundo.cuantos(p.gente)
+  Post.scale=1
+  onResize()
+}
+const OP = { trazado: v => { Opc.trazado=v; Game._pf=null; }, perfil: v => perfil(v), sangre: v => { Opc.sangre = v; Game._pf=null; }, estable: v => Opc.estable = v, lefty: v => { Opc.lefty = Cam.lefty = v; Cam.etiqueta=null; Cam.reset(); }, vol: v => { Opc.vol = v / 100; Snd.volumen(); }, fov: v => { Opc.fov = +v; if (Game.pl) Game.fv = 1; }, sens: v => input.sens = v / 100 };
 document.querySelectorAll('[data-op]').forEach(e => e.addEventListener(e.tagName === 'SELECT' || e.type === 'checkbox' ? 'change' : 'input', () => { const v = e.type === 'checkbox' ? e.checked : e.value; OP[e.dataset.op](v); store.get().opc[e.dataset.op] = v; store.save(); }));
 
 /* ---------- Arranque y bucle ---------- */
-let last = performance.now(), slowN = 0, frN = 0, ult = 0;
+let last = performance.now(), ult = 0;
 function loop(now) {
   requestAnimationFrame(loop); if (preparando) return; if (Post.q.fps === 30 && now - ult < 1000 / 30 - 4) return; ult = now; const real = (now - last) / 1000; last = now; Medir.push(real * 1000); const c0 = performance.now(); Game.tick(clamp(real, .001, 1 / 20), now); if (Game.st !== 'pause' || Game._pf !== Post.key || Game._ps) { dibujar(real); Game._pf = Post.key; } Medir.cpu = lerp(Medir.cpu || 4, performance.now() - c0, .05);
-  // resolución dinámica: baja de a poco si faltan cuadros, vuelve si sobran
-  if (['fight', 'menu'].includes(Game.st) && real < .25 && !document.hidden) { frN++; if (real > 1 / (Post.q.fps === 30 ? 26 : 50)) slowN++; if (frN >= 100) { if (slowN > 45) { if (Post.scale > .62) { Post.scale = Math.max(.6, Post.scale * .86); Post.size(); } else if (Opc.perfil === 'auto' && Post.q !== PERFILES.eco) { const o = ['ultra', 'alto', 'medio', 'eco'], i = o.findIndex(k => PERFILES[k] === Post.q); Game.pa = o[i + 1]; perfil('auto'); Post.scale = .85; Post.size(); } } else if (slowN < 3 && Post.scale < 1) { Post.scale = Math.min(1, Post.scale * 1.07); Post.size(); } frN = slowN = 0; } }
+  // La escala del perfil se mantiene fija. Recrear los destinos HDR en
+  // mitad de un golpe por un pico de tiempo provocaba otro pico y, en
+  // algunas máquinas, desactivaba también el trazado y el espejo.
+
 }
 window.LISTO = false;
 let preparando=false,temporizador

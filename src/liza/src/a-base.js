@@ -77,7 +77,27 @@ const RIVALS = [
     gear: { head: 'yelmo', body: 'coraza', arms: 'guanteletes', legs: 'nada' }, weapon: 'maza' },
   { name: 'La Condestable', cuerpo: 'condestable', title: 'dueña de la liza', says: 'Buscá las juntas. No vas a llegar.', skill: .95, scale: 1.12, amb: 'ocaso', voz: 1.42, tint: 0x3a4452, hose: 0x343a44,
     gear: { head: 'yelmo', body: 'coraza', arms: 'guanteletes', legs: 'grebas' }, weapon: 'mandoble' },
+  { name: 'Bastián', cuerpo: 'tome', title: 'esquilador', says: 'Hasta el más bravo agacha la cabeza cuando oye la tijera.', skill: .08, scale: .96, amb: 'ocaso', voz: 1.09, sucio: .38, tint: 0x647978, hose: 0x533f37,
+    temper: { ag: 1.15, gu: .24, fi: 0, co: .21, ne: .75 }, fav: ['derecha','derecha','reves'], stance: [.02,-.09,-.26],
+    gear: { head: 'nada', body: 'camisa', arms: 'nada', legs: 'nada' }, weapon: 'bracamarte' },
+  { name: 'Alda', cuerpo: 'bruna', title: 'guardia del puente', says: 'La última vez que me apuré me cosieron la ceja.', skill: .24, scale: .99, amb: 'lluvia', voz: 1.28, tint: 0x36546a, hose: 0x495653,
+    temper: { ag: .76, gu: .83, fi: .17, co: .13, ne: .42 }, fav: ['estoque','estoque','reves'], stance: [-.07,.045,-.24],
+    gear: { head: 'cofia', body: 'gambeson', arms: 'nada', legs: 'nada' }, weapon: 'armas' },
+  { name: 'Mateu', cuerpo: 'inigo', title: 'cazador de jabalíes', says: 'Ese paso largo te va a costar una rodilla.', skill: .39, scale: 1.055, amb: 'nieve', voz: .88, tint: 0xa37438, hose: 0x443139,
+    temper: { ag: 1.22, gu: .43, fi: .13, co: .41, ne: .37 }, fav: ['pierna','pierna','derecha'], stance: [.015,-.13,.16],
+    gear: { head: 'capelina', body: 'gambeson', arms: 'nada', legs: 'nada' }, weapon: 'bracamarte' },
+  { name: 'Beltrán', cuerpo: 'fray', title: 'portador del estandarte', says: 'El baluarte cayó. La bandera volvió conmigo.', skill: .53, scale: .98, amb: 'noche', voz: 1.03, tint: 0x78414d, hose: 0x383440,
+    temper: { ag: .87, gu: .86, fi: .38, co: .25, ne: .08 }, fav: ['reves','reves','estoque'], stance: [-.085,.082,-.1],
+    gear: { head: 'cofia', body: 'malla', arms: 'nada', legs: 'nada' }, weapon: 'armas' },
+  { name: 'Ferrán', cuerpo: 'lope', title: 'maestro de fragua', says: 'Con tres golpes le doy forma a una chapa. Contalos.', skill: .68, scale: 1.09, amb: 'manana', voz: .84, tint: 0x3c6159, hose: 0x473833,
+    temper: { ag: 1.27, gu: .56, fi: .16, co: .68, ne: .16 }, fav: ['alto','alto','derecha'], stance: [.01,.11,.23],
+    gear: { head: 'capelina', body: 'malla', arms: 'guanteletes', legs: 'nada' }, weapon: 'maza' },
+  { name: 'La Vigía', cuerpo: 'condestable', title: 'capitana de la muralla', says: 'La Condestable me enseñó a mirar los pies. Ya sé por dónde venís.', skill: .86, scale: 1.02, amb: 'niebla', voz: 1.18, tint: 0x633040, hose: 0x534943,
+    temper: { ag: .99, gu: .98, fi: .62, co: .4, ne: .07 }, fav: ['pierna','estoque','estoque'], stance: [-.068,.04,-.19],
+    gear: { head: 'yelmo', body: 'coraza', arms: 'guanteletes', legs: 'grebas' }, weapon: 'armas' },
 ];
+// Los índices históricos también identifican adversarios en Maestro y Turnos.
+const TOUR = [0,7,1,8,2,9,3,10,4,11,5,12,6]
 
 
 const Opc = { sangre: true, estable: false, perfil: 'auto', fov: 70, lefty: false, vol: .8 };

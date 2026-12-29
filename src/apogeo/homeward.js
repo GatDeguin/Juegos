@@ -366,6 +366,17 @@ function instruments(frame,side){
  bank.rotation.y=-side*.41
  box(bank,black,0,0,.008,.407,.675,.066,.029)
  for(const x of [-.178,.178])for(const y of [-.309,.309])disk(bank,steel,x,y,.048,.009,.011,6)
+ // Four recessed rails cast a narrow shadow on the flush glass.
+ for(const s of [-1,1]){
+  box(bank,steel,s*.187,0,.047,.007,.589,.01,.002)
+  box(bank,dark,0,s*.296,.049,.37,.009,.012,.002)
+  for(let j=-2;j<=2;j++){
+   const x=j*.059,y=s*.317
+   box(bank,dark,x,y,.046,.049,.025,.014,.004)
+   box(bank,steel,x,y,.054,.039,.018,.004,.001)
+   box(bank,j===-2?go:black,x,y,.056,.014,.002,.001)
+  }
+ }
  const map=surface(448,768,()=>{})
  map.generateMipmaps=false;map.minFilter=T.LinearFilter
  const c=map.image.getContext('2d')
@@ -384,10 +395,14 @@ function instruments(frame,side){
    c.fillRect(32+i*13.9,y+94,10,14)
   }
  }
- let last=-1
+ const glass=c.createLinearGradient(0,0,448,768)
+ for(const [x,a] of [[0,.15],[.18,.046],[.44,.016],[.445,.027],[.8,0],[1,.058]])glass.addColorStop(x,'rgba(136,203,231,'+a+')')
+ const glare=c.createRadialGradient(side<0?468:-20,384,0,side<0?468:-20,384,350)
+ glare.addColorStop(0,'rgba(255,123,52,.28)');glare.addColorStop(1,'rgba(222,46,10,0)')
+ let last=-1,page
  return (q,t)=>{
-  if(t>=last&&t-last<.085)return
-  last=t
+  if(page===q.segment&&t>=last&&t-last<.085)return
+  last=t;page=q.segment
   const flight=q.flight,k=q.segment,d=q.descent
   const landing=!!d||['escape','out'].includes(k)
   const drop=k==='canopy'
@@ -397,6 +412,15 @@ function instruments(frame,side){
   c.fillStyle='#04121d';c.fillRect(0,0,448,768)
   c.fillStyle='#18344a';c.fillRect(0,0,448,75)
   text(side<0?'APG   /   NAV':'APG   /   SYS',29,51,36)
+  text(side<0?'01':'02',413,50,28,cyan,'right')
+  c.fillStyle='#1d3d51'
+  for(const y of [139,328]){
+   for(let j=0;j<=28;j++)c.fillRect(31+13.9*j,y+113,2,j%7?5:12)
+   c.fillRect(30,y+127,389,2)
+  }
+  const progress=clamp(q.progress||0)
+  c.fillStyle='#37677e';c.fillRect(0,74,448,3)
+  c.fillStyle=cyan;c.fillRect(0,73,448*progress,4)
   const lit=heat>.24?amber:cyan
   if(side<0){
    meter('ALTITUD',138,h<1000?h.toFixed(1):(h/1000).toFixed(1),h<1000?'M':'KM',Math.sqrt(h/(landing?99:orbitalHeight)),cyan)
@@ -411,7 +435,19 @@ function instruments(frame,side){
    c.restore()
    c.fillStyle='#ffbe63'
    for(const s of [-1,1])c.fillRect(219+40*s,574,s*47,7)
-   const phase=flight?(h>120000?'TRÁNSITO ACELERADO':'REENTRADA'):'ÓRBITA'
+   c.save();c.translate(219,577);c.rotate(angle)
+   for(let j=0;j<36;j++){
+    c.fillStyle=j%3?'#54859e':ink;c.fillRect(-1.6,-114,3.2,j%3?6:12)
+    c.rotate(pi/18)
+   }
+   c.restore()
+   for(const s of [-1,1]){
+    for(let j=-4;j<=4;j++){
+     c.fillStyle=j?'#447290':ink
+     c.fillRect(219+s*164,576+j*20,s*(j%2?13:26),2)
+    }
+   }
+   const phase=flight?(h>120000?'TRÁNSITO ACELERADO':'REENTRADA'):k==='depart'?'SEPARACIÓN':k==='burn'?'RETROFRENADO':'ÓRBITA'
    text(drop?'PARACAÍDAS':landing?'A FLOTE':phase,224,738,34,ink,'center')
   }else{
    const load=drop?d.load:landing?q.load??1:flight?.load||0
@@ -419,12 +455,18 @@ function instruments(frame,side){
    meter(landing?'VELAS':'FLUJO TÉRMICO',327,String(Math.round(100*(drop?d.fills.reduce((x,y)=>x+y)/3:heat))),'%',drop?.98:heat,lit)
    text('RADIO',32,513,28,cyan)
    const radio=heat<=.24
+   text('UHF',416,513,24,lit,'right')
+   c.fillStyle='#17394a'
+   for(let i=0;i<11;i++)c.fillRect(31+i*38.7,524,2,133)
+   for(let j=-2;j<=2;j++)c.fillRect(31,589+j*32,389,2)
    for(let j=0;j<42;j++){
     const n=radio?(.21+.76*Math.sin(j*5+t*13)**2)*(.5+.5*Math.sin(j*.45+t*7)):.018
     c.fillStyle=lit;c.fillRect(32+9.3*j,588-49*n,5,5+98*n)
    }
    text(radio?'ENLACE ACTIVO':'SIN SEÑAL',224,733,34,lit,'center')
   }
+  c.fillStyle=glass;c.fillRect(0,0,448,768)
+  if(heat){c.globalAlpha=Math.min(1,heat*2.6);c.fillStyle=glare;c.fillRect(0,0,448,768);c.globalAlpha=1}
   map.needsUpdate=true
  }
 }
@@ -452,8 +494,11 @@ function atmosphere(){
     vec2 pane=(2.2*st-ray*.11-vec2(0.,.078))/.474;
     float rim=smoothstep(.68,1.,length(pane));
     vec2 p=ray*2.08-vec2(0.,.118)+pane*.011*rim;
-    p.y+=.075*p.x+(.035+.145*smoothstep(4.,280.,km))*p.x*p.x;
-    p.y+=.21*smoothstep(95.,394.,km);
+    // Match the tangent and height of the orbital sky until the capsule
+    // begins pitching into the corridor. Never show two horizons.
+    float arc=1.-smoothstep(0.,.44,d);
+    p.y+=(.075+.11*arc)*p.x+(.035+.145*smoothstep(4.,280.,km))*p.x*p.x;
+    p.y+=.21*smoothstep(95.,394.,km)-arc*(.317+.21*smoothstep(95.,394.,km));
     float h=p.y+.12;
     float low=smoothstep(.45,.94,d);
     vec3 air=mix(vec3(.002,.007,.026),vec3(.055,.31,.67),low);
@@ -466,7 +511,9 @@ function atmosphere(){
     vec3 ground=mix(sea,vec3(.99,.97,.92)*(.54+.64*detail),smoothstep(.39,.74,c+.27*(detail-.5))*(1.-.8*low));
     ground=mix(air*.67+vec3(.045,.12,.22),ground,smoothstep(0.,.12,-h));
     vec3 col=mix(ground,air,smoothstep(-.023,.022,h));
-    col+=vec3(.32,.57,.86)*exp(-abs(h)*(27.-15.*low));
+    vec3 limb=mix(vec3(.32,.57,.86),vec3(1.17,.33,.082),arc);
+    col+=limb*exp(-abs(h)*(34.-19.*low));
+    col+=arc*exp(-abs(h)*9.)*vec3(.36,.091,.026)*smoothstep(-.38,.53,p.x);
     // Broad, slower flow behind faster wisps close to the pane. Keep a
     // view of the cloud deck through the cooler middle of the wake.
     vec2 wind=mat2(.906,-.423,.423,.906)*p;
@@ -485,7 +532,7 @@ function atmosphere(){
     col=mix(col,col*.58+vec3(.087,.173,.234)*gleam+flame*vec3(.38,.16,.047),rim);
     float cloud=smoothstep(.68,.8,d)*(1.-smoothstep(.81,.96,d));
     col=mix(col,vec3(1.2,1.18,1.14),cloud*smoothstep(.18,.64,fbm(p*3.+time*.72)));
-    gl_FragColor=vec4(col,1.-smoothstep(132.,408.,km));
+    gl_FragColor=vec4(col,1.-smoothstep(136.,408.,km));
    }`
  })
 }
@@ -573,7 +620,13 @@ export function cockpit(scene,afloat=false){
     label(bank,.09*i,y+.037,.102,.074,.022,marks[i+1])
     for(const dx of [-1,1])disk(bank,silver,.09*i+dx*.034,y-.089,.095,.006,.012,6)
     ring(bank,silver,.09*i,y-.033,.112,.037,.003)
-    disk(bank,black,.09*i,y-.033,.116,.036,.05,18)
+    disk(bank,black,.09*i,y-.033,.116,.036,.05,32)
+    disk(bank,steel,.09*i,y-.033,.142,.023,.004,12)
+    disk(bank,black,.09*i,y-.033,.146,.017,.006,24)
+    for(let k=-3;k<=3;k++){
+     const a=k*.46
+     box(bank,k===0?ivory:steel,.09*i+.032*Math.sin(a),y-.033+.032*Math.cos(a),.142,.002,.007,.002).rotation.z=-a
+    }
     rod(bank,silver,[.09*i,y-.033,.127],[.09*i,y-.01,.179],.011)
    }
   }

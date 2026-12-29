@@ -196,7 +196,20 @@ export function animarPublico(sh,seat){
     vCrowd=mix(vCrowd,vec3(.76,.73,.66),.38*panel);
     vCrowd*=.79+.21*smoothstep(.05,.16,abs(position.x)+abs(position.y-neck));
    }
-   vCrowd*=mix(.38,.95,smoothstep(uShL.y-.84,uShL.y,position.y))*(.86+.14*sin(aPhase*3.));
+   // Al fondo del voladizo se ve menos cielo. Los espectadores de un
+   // mismo sector comparten la luz, pero reaccionan en instantes distintos.
+   vec3 seat=instanceMatrix[3].xyz;
+   float depth=smoothstep(11.,20.,abs(seat.x));
+   float sector=.5+.5*cos(1.06*seat.z+seat.y*.4);
+   float occlusion=.32+.68*smoothstep(uShL.y-.84,uShL.y+.1,position.y);
+   vCrowd*=occlusion*(.83+.17*sin(aPhase*3.))*(1.-depth*(.56-.14*sector));
+   vCrowd*=mix(vec3(1.),vec3(.79,.88,1.04),depth);
+   float coat=step(.5,aPid)*step(aPid,1.5);
+   float trim=1.-smoothstep(.009,.023,abs(position.y-neck+.08));
+   vCrowd*=1.-coat*trim*.35;
+   // Filete de luz de pasillo sobre el costado de la ropa.
+   float rail=pow(max(0.,cos(seat.z*.873+3.14)),14.);
+   vCrowd+=vec3(.064,.036,.013)*rail*coat*max(0.,objectNormal.x);
    float chin=(1.-smoothstep(.055,.16,length(vFace.xz)))*(1.-smoothstep(.027,.126,abs(vFace.y+.14)));
    vCrowd*=1.-.38*chin;`)
  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vCrowd,vFace;')

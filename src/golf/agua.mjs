@@ -63,14 +63,33 @@ void main(){
  if(uWaveBox.w>.5){vec2 q=(p-uWaveBox.xy)/uWaveBox.z+.5; if(all(greaterThan(q,vec2(.01)))&&all(lessThan(q,vec2(.99))))wv=texture(uWave,q).rgb;}
  n-=wv.yz*1.6;
  vec3 N=normalize(vec3(n.x,1.,n.y));
- vec2 uv=mirrorCoord.xy/mirrorCoord.w; float spread=.10+.9/(1.+dist*.12);
- uv+=N.xz*vec2(1.,1.4)*spread*.6; vec3 R=texture(mirrorSampler,clamp(uv,.002,.998)).rgb;
+ vec2 uv=mirrorCoord.xy/mirrorCoord.w; float spread=.072+.78/(1.+dist*.15);
+ // En el borde del espejo no repetir la última columna del paisaje.
+ vec2 guard=min(uv,1.-uv);
+ uv+=N.xz*vec2(.68,1.)*spread*.56*smoothstep(.0,.075,min(guard.x,guard.y));
+ vec3 R=texture(mirrorSampler,clamp(uv,.002,.998)).rgb;
  float nv=max(dot(N,V),0.02),F=.02+.98*pow(1.-nv,5.); F=min(F,.94);
  float sh=getShadowMask();
  // Brillo del sol con rugosidad que crece con la distancia.
  vec3 H=normalize(V+sunDirection); float ro=mix(.035,.16,smoothstep(4.,500.,dist))*(1.+uAmp*.25),a2=ro*ro,nh=max(dot(N,H),0.),dd=nh*nh*(a2*a2-1.)+1.;
  float spec=min(a2*a2/(3.1416*dd*dd)*.25,60.)*max(dot(N,sunDirection),0.);
- float path=depth*(1.+.75/(V.y+.22)); vec3 Tr=exp(-uAbsorb*path);
+ // Refracción aire/agua. Reproyectar sobre el lecho, corregir una vez
+ // con su altura y dejar que el fondo real contribuya en la orilla.
+ vec3 ray=refract(-V,N,1./1.333);
+ float path=max(depth,0.)/max(.45,-ray.y);
+ vec3 bottom=vec3(0.); float bedMix=0.;
+ if(dist<105. && depth<4. && inside>.5){
+  vec2 hit=p+ray.xz*path;
+  float bedDepth=clamp(uLevel-bedAt(hit),.0,depth*2.+.05);
+  path=mix(path,bedDepth/max(.45,-ray.y),.72);
+  hit=p+ray.xz*path;
+  vec2 silt=nt(hit*.65)+.47*nt(hit*3.9);
+  float veins=pow(1.-abs(sin(dot(hit,vec2(4.7,8.1))+silt.x*3.4+t*.83)),5.);
+  bottom=mix(vec3(.089,.106,.054),vec3(.32,.253,.156),clamp(.55+.63*silt.y,0.,1.));
+  bottom*=.84+.45*silt.x+.36*veins*sh;
+  bedMix=.86*smoothstep(.015,.26,depth)*(1.-smoothstep(2.3,4.,depth))*(1.-smoothstep(64.,105.,dist));
+ }
+ vec3 Tr=exp(-uAbsorb*path*1.6);
  vec3 light=sunColor*max(sunDirection.y,.05)*mix(.4,1.,sh)*.32+uSky;
  float crest=uIsSea*pow(max(dot(-V,sunDirection),0.),3.)*max(0.,.5-N.y+.5+length(n)*.9);
  vec3 scatter=uDeep*light*(1.+crest*5.);
@@ -84,7 +103,8 @@ void main(){
  }else foam=(1.-smoothstep(0.,.07,depth))*.12;
  foam=clamp(foam+clamp(abs(wv.x)*6.-.4,0.,.38)*smoothstep(.2,.6,texture(normalSampler,p*1.7+t*.05).x),0.,1.);
  vec3 fc=vec3(.78,.82,.82)*(sunColor*max(sunDirection.y,.12)*mix(.3,1.,sh)*.32+uSky);
- float al=1.-(1.-F)*dot(Tr,vec3(.3333)); float edge=smoothstep(-.015,.05,depth);
+ col+=bottom*light*Tr*bedMix*(1.-F);
+ float al=1.-(1.-F)*dot(Tr,vec3(.3333))*(1.-bedMix); float edge=smoothstep(-.015,.05,depth);
  col=mix(col,fc,foam*.85); al=max(al,foam*.85);
  gl_FragColor=vec4(col*edge,al*edge);
 }`
@@ -98,11 +118,23 @@ export function makeWater({normals,height,hide,Mirror,blob}){
    uSky:{value:new T.Vector3(light.skyAvg.r,light.skyAvg.g,light.skyAvg.b).multiplyScalar(2)},uLevel:{value:level},uAmp:{value:w.waves},uIsSea:{value:sea&&course.id==='costa'?1:0}})
   mat.fragmentShader=FRAG;mat.transparent=true;mat.blending=T.CustomBlending;mat.blendEquation=T.AddEquation;mat.blendSrc=T.OneFactor;mat.blendDst=T.OneMinusSrcAlphaFactor;mat.depthWrite=true
   m.rotation.x=-Math.PI/2;m.position.set(x,level,z);m.receiveShadow=true;m.renderOrder=-1;m.name=sea?'mar':'laguna'
-  const mirror=m.onBeforeRender;let frame=0
+  const mirror=m.onBeforeRender,last=new T.Matrix4(),projection=new T.Matrix4()
+  let stamp=-Infinity,frame=0
   m.onBeforeRender=function(r,s,c){
    mat.uniforms.eye.value.setFromMatrixPosition(c.matrixWorld)
-   if(c.userData.noMirror||frame++%skip&&frame>3)return
-   const off=[...hide,...(st.hideInMirror||[])].filter(o=>o.visible);off.forEach(o=>o.visible=false);mirror.call(this,r,s,c);off.forEach(o=>o.visible=true)
+   if(c.userData.noMirror||c.position.y<level)return
+   const elapsed=st.time-stamp
+   if(elapsed<.12 && c.matrixWorld.equals(last)&&c.projectionMatrix.equals(projection))return
+   if(frame++%skip && frame>3 && elapsed<.067 && projection.equals(c.projectionMatrix) &&
+    Math.hypot(last.elements[12]-c.position.x,last.elements[13]-c.position.y,last.elements[14]-c.position.z)<.6)return
+   // Evitar que dos espejos vuelvan a dibujarse entre sí con cámaras
+   // invertidas y sobrescriban la posición del ojo del pase principal.
+   const off=[...list,...hide,...(st.hideInMirror||[])].filter(o=>o!==this&&o.visible)
+   off.forEach(o=>o.visible=false)
+   try{
+    mirror.call(this,r,s,c)
+    last.copy(c.matrixWorld);projection.copy(c.projectionMatrix);stamp=st.time
+   }finally{off.forEach(o=>o.visible=true)}
   }
   list.push(m)
  }

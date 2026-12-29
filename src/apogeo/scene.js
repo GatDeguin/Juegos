@@ -150,6 +150,10 @@ export async function createScene(root,onLost){
  const finish=optics(renderer,compact),solarDir=v(),sunAxis=v(),up=v(0,1,0)
  const sky=createSky({landMap,cloudMap,cityMap,skyMap,moonMap,lightsMap},compact)
  scene.add(sky.mesh,iss)
+ // Keep the full-size EVA model and its acceleration structure in station
+ // coordinates. The distant copy shares the exact buffers and materials.
+ let receding
+ const limbPoint=v()
  environment(renderer,scene)
  await new Promise(resolve=>setTimeout(resolve,0))
  const lights=lighting(scene)
@@ -317,6 +321,21 @@ export async function createScene(root,onLost){
     cam.rotateX(q.pack.pitch)
     cam.rotateZ(-.176*(1-u)+q.speed*turn.x*.25)
    }
+  }
+  // Compress distance optically before RETRO. Translate the far end
+  // toward the limb in capsule coordinates, independent of head shake.
+  const escape=aboard&&story.segment==='depart'
+  const drift=escape?smooth(clamp((story.progress-.15)/.85)):0
+  iss.visible=!domeView&&(!aboard||story.segment==='undock'||escape&&!drift)
+  if(receding)receding.visible=false
+  if(drift>0&&drift<.999){
+   if(!receding){receding=iss.clone();scene.add(receding)}
+   receding.visible=true
+   const angular=(1-drift)/(1+1.85*drift)
+   limbPoint.set(5,30.5,-202).applyQuaternion(pod.root.quaternion).add(pod.root.position)
+   receding.position.copy(limbPoint).multiplyScalar(1-angular)
+   receding.scale.setScalar(angular)
+   receding.updateMatrixWorld(true)
   }
   orbiting=free
   // The sky, solar light and ray directions share the station's frame.

@@ -1,4 +1,5 @@
 import {physics} from './ragdoll.js'
+import {gates} from './route.js'
 import {stance} from './stance.js'
 import recording from './rodaje.wav'
 
@@ -71,6 +72,8 @@ export class Audio {
       noise.start(0,offset)
       return {noise,filter,gain:gain.gain,pan:pan.pan}
     }
+    this.streamers=[layer('bandpass',1200,-.84,buf,.271),layer('bandpass',910,.84,buf,1.43)]
+    this.gravel=layer('highpass',3800,.3,buf,2.49)
     this.air=layer('lowpass',330,-.52)
     this.wind=layer('lowpass',380,.52,buf,.672)
     this.wheel=layer('bandpass',125,0,buf,1.26)
@@ -101,7 +104,7 @@ export class Audio {
     const t=this.ctx.currentTime, k=r?r.v/25:0
     if(!r){
       this.previous=null
-      for(const layer of [this.air,this.wind,this.wheel,this.skid,this.breakers,this.body,this.hiss,this.rubber,this.sole,this.front,this.rear]){
+      for(const layer of [...this.streamers,this.gravel,this.air,this.wind,this.wheel,this.skid,this.breakers,this.body,this.hiss,this.rubber,this.sole,this.front,this.rear]){
         if(layer)approach(layer.gain,0,t,.026)
       }
       approach(this.send.gain,0,t,.022)
@@ -115,6 +118,21 @@ export class Audio {
     const gust=.89+.1*Math.sin(.122*s)+.06*Math.sin(.42*s)
     const flow=k*k*(1-.46*tuck)*(1-.45*cover)*gust
     const airHz=(290+490*k)*(1-.23*tuck)*pitch
+    // Air from each fabric panel sweeps independently, even on a miss.
+    let next=gates[0]
+    for(const gate of gates)if(Math.abs(gate.s-s)<Math.abs(next.s-s))next=gate
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,dx=next.x+side*next.half-(r.x||0),dz=next.s-s
+      const d=Math.hypot(dx,dz,.57),pass=dz/d,sheet=this.streamers[i]
+      const flutter=.7+.26*Math.sin((r.t??t)*41+i*3)+.16*Math.sin((r.t??t)*78+i)
+      approach(sheet.gain,k*.21*flutter/(1+.72*d*d),t,.017)
+      approach(sheet.filter.frequency,pitch*(1120+615*pass+120*flutter),t,.018)
+      approach(sheet.pan,.85*dx/d,t,.016)
+    }
+    const load=Math.min(1,Math.abs(force))
+    approach(this.gravel.gain,k*(.007+.056*grit+.018*load*brake)*(.7+.3*Math.cos(s*4.72)),t,.018)
+    approach(this.gravel.pan,.71*force,t,.024)
+    approach(this.gravel.filter.frequency,(3500+770*k-1300*grit)*pitch,t)
     approach(this.air.gain,flow*(.35+.09*force),t,.11)
     approach(this.wind.gain,flow*(.35-.09*force),t,.11)
     approach(this.air.filter.frequency,airHz,t,.1)
@@ -169,6 +187,11 @@ export class Audio {
     env.gain.setTargetAtTime(0,t+.11/rate,.034)
     hit.connect(env).connect(pan).connect(this.master);pan.connect(this.send)
     hit.start(t,5.35,.24)
+    const deck=c.createOscillator(),body=c.createGain()
+    deck.frequency.setValueAtTime(174*rate,t);deck.frequency.exponentialRampToValueAtTime(68*rate,t+.081)
+    body.gain.setValueAtTime(0,t);body.gain.linearRampToValueAtTime(power*.17,t+.003)
+    body.gain.exponentialRampToValueAtTime(.0001,t+.143)
+    deck.connect(body).connect(pan);deck.start(t);deck.stop(t+.147)
   }
   touch(name,{side,impact}){
     const force=clamp(.47+.15*impact)

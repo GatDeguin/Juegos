@@ -5,10 +5,10 @@ import {hide,leatherNormal,leatherAO} from './hide.js'
 import {ringWorld} from './vision/ring.mjs'
 import {padHeight} from './vision/heavy-bag.mjs'
 
-function texture(draw){
+function texture(draw,size=1024){
   const canvas=document.createElement('canvas')
-  canvas.width=canvas.height=1024
-  draw(canvas.getContext('2d'))
+  canvas.width=canvas.height=size
+  draw(canvas.getContext('2d',{willReadFrequently:draw===leatherTexture}))
   const tex=new T.CanvasTexture(canvas)
   tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
   return tex
@@ -115,7 +115,7 @@ export function createBag(scene,rays){
   const cap=new T.CylinderGeometry(.268,.268,.022,40)
   const trim=new T.TorusGeometry(.292,.012,8,48)
   for(const side of [-1,1]){
-    add(bag,cap,strap,0,h*side,0)
+    add(bag,cap,strap,0,h*side,0).castShadow=true
     add(bag,trim,strap,0,(h-.066)*side,0).rotation.x=Math.PI/2
   }
   const aim=texture(badge),hangers=[]
@@ -147,11 +147,12 @@ export function createBag(scene,rays){
   }
   mesh.castShadow=true;mesh.receiveShadow=true
   const shadowTex=texture(ctx=>{
-    const g=ctx.createRadialGradient(512,512,0,512,512,510)
-    g.addColorStop(0,'#07091df0');g.addColorStop(1,'#07091d00')
-    ctx.fillStyle=g;ctx.fillRect(0,0,1024,1024)
-  })
-  const shadow=add(scene,new T.PlaneGeometry(1.52,1.52),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false,opacity:.67}),0,.018,0)
+    const g=ctx.createRadialGradient(64,64,0,64,64,63)
+    g.addColorStop(0,'#07091df0');g.addColorStop(.23,'#07091dc9')
+    g.addColorStop(.63,'#07091d3d');g.addColorStop(1,'#07091d00')
+    ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
+  },128)
+  const shadow=add(scene,new T.PlaneGeometry(1.52,1.52),new T.MeshBasicMaterial({map:shadowTex,transparent:true,depthWrite:false}),0,.002,0)
   shadow.rotation.x=-Math.PI/2
   let dented=false,dummy=null
   const hook=new T.Vector3(),linkAxis=new T.Vector3()
@@ -163,17 +164,24 @@ export function createBag(scene,rays){
     group.position.set(...ringWorld(model.point(0)))
     const dir=new T.Vector3(...ringWorld(model.point(.60))).sub(group.position)
     group.quaternion.setFromUnitVectors(up,dir.normalize())
-    shadow.position.x=group.position.x;shadow.position.z=group.position.z
     if(model.dummy){
       dummy??=trainingDummy(group,scene,leather.normalMap)
       dummy(model)
-      shadow.position.set(0,.018,ringWorld(model.anchor)[2])
+      shadow.position.set(0,.002,ringWorld(model.anchor)[2])
+      shadow.scale.setScalar(1);shadow.material.opacity=.67
       if(rays.enabled){
         group.updateWorldMatrix(true,false)
         rays.local(group,bottom,top,.224,3)
       }
       return
     }
+    // The key already casts a directional shadow. Ambient occlusion
+    // follows the bottom cap and its solid angle as the bag swings.
+    shadow.position.copy(group.position).addScaledVector(dir,-h)
+    const clearance=Math.max(0,shadow.position.y-.011)
+    shadow.position.y=.002
+    shadow.scale.setScalar((r+1.24*clearance)/.76)
+    shadow.material.opacity=(rays.enabled?.68:.93)*r*r/(r*r+clearance*clearance)
     bag.rotation.y=model.twist
     if(rays.enabled){
       group.updateWorldMatrix(true,false)
@@ -188,10 +196,11 @@ export function createBag(scene,rays){
       hanger.quaternion.setFromUnitVectors(up,linkAxis.normalize())
     }
     targets.forEach((material,i)=>{
-      const active=!model.drill||i===(model.goal>>1)
-      material.opacity=active?(model.drill?1:.69):.26
-      material.emissiveIntensity=model.drill&&active?(reduced?.32:.42+.12*Math.sin(model.frame*.116)):0
-      if(model.drill&&age<9&&Math.abs(impact.height-padHeight[i])<.15)material.emissiveIntensity=.82
+      const marked=model.drill||model.marked
+      const active=!marked||i===(model.goal>>1)
+      material.opacity=active?(marked?1:.69):.26
+      material.emissiveIntensity=marked&&active?(reduced?.32:.42+.12*Math.sin(model.frame*.116)):0
+      if(marked&&age<9&&Math.abs(impact.height-padHeight[i])<.15)material.emissiveIntensity=.82
     })
     if(model.dents.length||dented){
       for(const panel of surfaces)bendLeather(panel,model)

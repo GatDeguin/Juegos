@@ -71,7 +71,18 @@ export function landscape(U){
    indirect+=vec3(.02,.14,.17)*exp(-abs(f.x)*.55)*(1.-max(n.y,0.));
    float ao=clamp(.72+detail.r*.43+.15*grit.g,.63,1.);
    vec3 col=stone*((indirect+bounced)*ao+k*vec3(1.05,.93,.76)*pools*sunlit)*f.z;
-   col*=1.-wet*.37;
+   // Light returned by the river along the wet mineral shelf. Leave
+   // the cave on the helmet light and preserve the dark lower seam.
+   float shore=(1.-f.y)*exp(-abs(f.x-.34)*1.35);
+   float slick=wet*shore*(.7+.3*grit.g);
+   float edgeWet=pow(1.-clamp(dot(V,micro),0.,1.),3.);
+   vec3 reflected=reflect(-V,micro);
+   col*=1.-wet*.31;
+   col+=shore*(.39+.6*detail.r)*(.12+.63*max(0.,1.-n.y))*vec3(.083,.168,.174)*ao;
+   col+=slick*(.08+.7*edgeWet)*mix(vec3(.042,.18,.2),vec3(.44,.63,.81),smoothstep(-.02,.7,reflected.y));
+   float mineralBand=layer*.6+grit.r*.64;
+   float vein=1.-smoothstep(.006,.051+fwidth(mineralBand)*.3,abs(sin(mineralBand)));
+   col+=vec3(.16,.142,.112)*shore*vein*(.28+.72*grit.r);
    float spec=pow(max(0.,dot(micro,normalize(sun+V))),20.);
    col+=wet*(.114*max(micro.y,0.)+spec*.69*sunlit)*vec3(.92,.97,1.);
    col+=vec3(.02,.32,.44)*f.y*exp(-abs(f.x)*.62)*(.7+detail.g);

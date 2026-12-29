@@ -2,32 +2,41 @@ import {approach,clamp} from './mountain.js'
 const at=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2})
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 const visible=p=>p&&p.v>.43&&p.x>.005&&p.x<.995&&p.y>.005&&p.y<.995
-export function metrics(p,seated){
- if(!p||![11,12,...seated?[]:[23,24,25,26]].every(i=>visible(p[i])))return null
+export function metrics(p,seated,bridge=false){
+ if(!p||![11,12,...seated?[]:[23,24]].every(i=>visible(p[i])&&Number.isFinite(p[i].z)))return null
+ const partial=!seated&&!(visible(p[25])&&visible(p[26]))
+ if(partial&&!bridge)return null
  const a=p[11],b=p[12],shoulder=at(a,b),hip=seated?shoulder:at(p[23],p[24]),span=dist(a,b)
  if(span<.061||span>.8||!seated&&hip.y-shoulder.y<.08)return null
- const knees=seated?shoulder:at(p[25],p[26]),lean=(a.y-b.y)*Math.sign(a.x-b.x)/span
+ const knees=seated||partial?shoulder:at(p[25],p[26]),lean=(a.y-b.y)*Math.sign(a.x-b.x)/span
  const roll=lean*.53+(seated?0:.47*(shoulder.x-hip.x)/span)
  const twist=(a.z-b.z)-(seated?0:p[23].z-p[24].z)
  const bend=seated?shoulder.y:(shoulder.y-knees.y)
  const hands=[p[15],p[16]].filter(visible)
- const grab=hands.some(k=>k.y>(seated?shoulder.y+span*.55:knees.y-span*.49))
+ const grab=!partial&&hands.some(k=>k.y>(seated?shoulder.y+span*.55:knees.y-span*.49))
  const brake=hands.length===2&&hands.every(k=>k.y<shoulder.y-span*.34)
- return {x:shoulder.x,span,roll,twist,bend,grab,brake}
+ return {x:shoulder.x,span,roll,twist,bend,grab,brake,partial}
 }
 export class Coach{
  constructor(seated){
   this.seated=seated;this.step=0;this.stable=0;this.last=-Infinity;this.v={turn:0,tuck:0,brake:0,spin:0,skid:0,grab:false,jump:false}
  }
  feed(points,now){
-  const m=metrics(points,this.seated)
+  if(!Number.isFinite(now)||now<=this.last)return
+  // Keep steering while the knees dip out of a narrow frame. A partial
+  // posture cannot calibrate, arm a jump, trigger a grab or release a jump.
+  const m=metrics(points,this.seated,this.step===3&&now-this.full<720)
   if(!m)return
+  if(!m.partial)this.full=now
+  if(m.partial||now-this.last>190){this.armed=this.flex=0;this.v.jump=false}
+  if(now-this.last>190)this.stable=0
   const h=clamp((now-this.last)/1000,.01,.15)
-  if(now-this.last>320){
+  if(now-this.last>260){
    this.stable=0;this.armed=0;this.flex=0
    // Never turn a reacquired upright pose into a release from the previous tracking epoch.
    Object.assign(this.v,{turn:0,tuck:0,brake:0,spin:0,skid:0,grab:false,jump:false})
   }
+  this.recovering=now-this.last>260
   this.last=now
   if(this.step===0){
    if(!this.stable)this.origin={...m}
@@ -50,9 +59,9 @@ export class Coach{
   }
   const v=this.v,turn=lean/(lean>0?this.right:this.left)
   v.turn=approach(v.turn,clamp((Math.abs(turn)-.095)/.85)*Math.sign(turn),16,h)
-  const tuck=clamp(((m.bend-a.bend)/a.span-.05)/(this.seated?.24:.46))
+  const tuck=m.partial?v.tuck:clamp(((m.bend-a.bend)/a.span-.05)/(this.seated?.24:.46))
   v.tuck=approach(v.tuck,tuck,14,h)
-  this.flex=tuck>.55?this.flex+1:0
+  this.flex=!m.partial&&tuck>.55?this.flex+1:0
   if(v.tuck>.59&&this.flex>=2)this.armed=now
   if(v.tuck<.26&&this.armed){if(now-this.armed<620)v.jump=true;this.armed=0}
   v.spin=clamp((m.twist-a.twist)/a.span,-1,1)
@@ -99,7 +108,7 @@ export function tracker(callback,error){
     if(data.error){fail(data.error);return}
     if(data.ready){clearTimeout(timeout);clock=-1;busy=false;sample();return}
     busy=false
-    callback(data.points,performance.now())
+    if(!document.hidden)callback(data.points,data.t)
    }
    worker.postMessage({root:new URL('.',location.href).href,pack:JSON.parse(document.querySelector('#pack').textContent)})
   }catch(e){fail(e)}
@@ -141,7 +150,7 @@ export function skeleton(cv,points){
   for(const i of [11,12,24,23])g.lineTo(points[i].x*w,points[i].y*h)
   g.fill()
  }
- if(visible(points[0])){
+ if(visible(points[0])&&visible(points[11])&&visible(points[12])){
   const radius=clamp(dist(points[11],points[12])*w*.28,22,52)
   if(visible(points[11])&&visible(points[12]))line(points[0],{x:(points[11].x+points[12].x)/2,y:(points[11].y+points[12].y)/2,v:1},radius*.95,'#08182b')
   g.beginPath();g.ellipse(points[0].x*w,points[0].y*h,radius,radius*1.29,0,0,Math.PI*2);g.fill()

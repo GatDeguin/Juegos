@@ -11,7 +11,7 @@ const unitY=new T.Vector3(0,1,0)
 function surface(width,height,draw){
   const canvas=document.createElement('canvas')
   canvas.width=width;canvas.height=height
-  const c=canvas.getContext('2d')
+  const c=canvas.getContext('2d',{willReadFrequently:true})
   let seed=73
   const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
   draw(c,rand)
@@ -127,6 +127,40 @@ function tiles(c,rand,open=false){
     contact.addColorStop(0,'#0f0e15d9');contact.addColorStop(1,'#100d1600')
     c.fillStyle=contact;c.fillRect(-90,-90,180,180);c.restore()
   }
+  // Project the fixed kit onto the same mat as the athlete. Occlusion at
+  // a support stays sharp. The penumbra broadens away from the feet.
+  c.save();c.translate(768,640);c.scale(128,128)
+  function contact(x,z,w,d,opacity=.78,edge=.14){
+    c.save();c.translate(x,z)
+    for(let i=0;i<5;i++){
+      const b=edge*(i/4)**1.6
+      c.fillStyle='rgba(6,10,17,'+(1-Math.pow(1-opacity,.2))+')'
+      c.beginPath();c.roundRect(-w*.5-b,-d*.5-b,w+b*2,d+b*2,Math.min(w*.25,.035)+b);c.fill()
+    }
+    c.restore()
+  }
+  function projected(x,z,w,d,h,alpha){
+    for(let i=0;i<6;i++){
+      const f=h*(.68+.063*i)
+      c.fillStyle='rgba(8,13,25,'+(alpha/6)+')'
+      c.beginPath();c.moveTo(x-w/2,z-d/2);c.lineTo(x+w/2,z-d/2)
+      c.lineTo(x+w/2,z+d/2);c.lineTo(x+w/2-.76*f,z+d/2+.96*f)
+      c.lineTo(x-w/2-.76*f,z+d/2+.96*f);c.lineTo(x-w/2-.76*f,z-d/2+.96*f);c.fill()
+    }
+  }
+  for(const x of [-4.05,-1.38])contact(x,-3.94,.154,.94)
+  for(const x of [-.96,-.44])contact(x,-4.08,.104,.69)
+  for(const x of [1.51,4.33])contact(x,-3.86,.27,.65,.81,.18)
+  for(const s of [-1,1])for(const z of [-4.65,-1.65,.1565,3.58])contact(5.82*s,z,.22,.27)
+  for(let j=0;j<4;j++)contact(5.18,-.37+.49*j,.58,.47,.8,.105)
+  contact(5.44,-2.89,.77,2.32,.86,.25);contact(-5.44,-1.79,.77,2.90,.86,.25)
+  projected(5.36,-2.87,.53,2.28,1.57,.38)
+  projected(5.17,.365,.5,1.92,.43,.42)
+  projected(-2.715,-3.92,2.93,.47,1.12,.45)
+  projected(-.70,-4,.79,.36,1.05,.47)
+  projected(2.92,-3.89,3.42,.56,.565,.63)
+  for(const x of [1.83,2.2,3.15,3.71])projected(x,-3.89,x===3.15?.14:x<3?.32:.62,.32,.83,.38)
+  c.restore()
   const falloff=c.createRadialGradient(810,545,130,810,545,784)
   falloff.addColorStop(0,'#191d2600');falloff.addColorStop(1,'#080d19db')
   c.fillStyle=falloff;c.fillRect(0,0,1536,1280)
@@ -148,10 +182,12 @@ function club(c,rand){
 }
 
 // Haze, rooftops, fire escapes, antennae and condensation on the glass.
-function daylight(c,rand,right){
+function daylight(c,rand,right,early=false){
   if(right)for(let n=0;n<37;n++)rand()
   const sky=c.createLinearGradient(0,0,0,512)
-  sky.addColorStop(0,'#405971');sky.addColorStop(.58,right?'#e6a56e':'#ffd29d');sky.addColorStop(1,'#b0775a')
+  sky.addColorStop(0,early?'#0d162c':'#405971')
+  sky.addColorStop(.58,early?right?'#4a6481':'#62839e':right?'#e6a56e':'#ffd29d')
+  sky.addColorStop(1,early?'#ad7164':'#b0775a')
   c.fillStyle=sky;c.fillRect(0,0,512,512)
   for(let i=0;i<290;i++){
     c.fillStyle=rand()<.5?'#ffd8b315':'#46587812'
@@ -160,7 +196,7 @@ function daylight(c,rand,right){
   for(let row=0;row<3;row++){
     for(let x=-20;x<512;){
       const h=267+row*62+rand()*112,w=20+rand()*(35+32*row)
-      const paint=['#ab7563','#77575a','#393b45'][row]
+      const paint=early?['#38465d','#293344','#151a27'][row]:['#ab7563','#77575a','#393b45'][row]
       c.fillStyle=paint
       c.fillRect(x,h,w,270);c.fillRect(x-2,h-3,w+4,5)
       c.fillRect(x+6,h-15,12,19)
@@ -170,7 +206,7 @@ function daylight(c,rand,right){
       }
       c.fillStyle='#1c233945';c.fillRect(x,h+2,w*.26,250)
       for(let j=h+9;j<512;j+=15)for(let i=x+5;i<x+w-7;i+=10){
-        c.fillStyle=rand()<.09?'#ffd38e80':'#171d2d55'
+        c.fillStyle=rand()<.09?early?'#ffce7f':'#ffd38e80':'#171d2d55'
         c.fillRect(i,j,6,9)
       }
       x+=w+rand()*7
@@ -186,7 +222,7 @@ function daylight(c,rand,right){
     g.addColorStop(0,'#3f312200');g.addColorStop(1,'#23161399')
     c.fillStyle=g;c.fillRect(x,y,128,171)
   }
-  if(!right){
+  if(!right&&!early){
     const sun=c.createRadialGradient(335,238,12,335,238,225)
     sun.addColorStop(0,'#fffef2');sun.addColorStop(.13,'#ffefbfca');sun.addColorStop(1,'#ff9b4300')
     c.fillStyle=sun;c.fillRect(0,0,512,512)
@@ -252,10 +288,12 @@ export function createTrainingRoom(w,model,tracer){
   for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)*6.9/12)
   for(const s of [-1,1])panel(s*6,2.25,0,10,4.5,wall,-s*Math.PI/2)
   panel(0,2.25,5,12,4.5,wall,Math.PI)
-  const floorMap=surface(1536,1280,tiles)
-  const floor=panel(0,0,0,12,10,new T.MeshStandardMaterial({map:floorMap,bumpMap:floorMap,bumpScale:.001,roughness:.81}))
+  // Both rooms use this mesh, but each bakes its own window light. Keep
+  // one texture per visited lighting setup and share it with the bump map.
+  const floors=[]
+  const floor=panel(0,0,0,12,10,new T.MeshStandardMaterial({bumpScale:.001,roughness:.81}))
   floor.rotation.x=-Math.PI/2;floor.receiveShadow=true
-  tracer.receive(floor.material)
+  tracer.receive(floor.material,false,true)
   box(0,4.48,0,12,.12,10,0x202a34)
   // The first drill can be a floor-mounted trainer. Its pivot must never
   // determine the ceiling fixture in this shared room.
@@ -278,6 +316,7 @@ export function createTrainingRoom(w,model,tracer){
   bar(anchor,[0,3.51,anchor[2]],.037,chrome);rim(0,anchor[1],anchor[2],.071,brass)
   for(const x of [-.13,.13])for(const z of [-.10,.10])ball(x,3.475,anchor[2]+z,.023,steel)
   instances=shutter
+  const panes=[]
   for(const x of [1.79,4.41]){
     const windows=lit(surface(512,512,(c,r)=>daylight(c,r,x>3)),1.22)
     indoor.push(panel(x,2.694,-4.922,2.24,2.48,windows))
@@ -287,6 +326,7 @@ export function createTrainingRoom(w,model,tracer){
     const sun=halo(room,0xffcd90,4.6)
     indoor.push(sun)
     sun.position.set(x+.35,2.8,-4.61);sun.material.opacity=x<3?.66:.15
+    panes.push({windows,sun,day:windows.map,right:x>3})
   }
   instances=permanent
   const logo=new T.MeshStandardMaterial({map:surface(1024,448,club),roughness:.72})
@@ -340,7 +380,7 @@ export function createTrainingRoom(w,model,tracer){
   panel(5.798,2.04,-.75,1.42,.56,lit(clockMap,1.24),-Math.PI/2)
   let displayed=-1
   function updateTimer(bag){
-    const secs=bag.drill?Math.ceil((bag.limit-bag.elapsed)/60):Math.floor(bag.elapsed/60)
+    const secs=bag.beforeSunrise||(bag.drill?Math.ceil((bag.limit-bag.elapsed)/60):Math.floor(bag.elapsed/60))
     if(secs===displayed)return
     displayed=secs
     clock.fillStyle='#100f16';clock.fillRect(0,0,512,192)
@@ -406,7 +446,7 @@ export function createTrainingRoom(w,model,tracer){
     const lockers=s>0?4:5
     for(let j=0;j<lockers;j++){
       const z=s>0?-3.76+.58*j:-2.95+.58*j
-      box(5.64*s,1.19,z,.64,2.35,.585,steel)
+      box(5.64*s,1.18,z,.64,2.36,.579,steel)
       const door=j===1?0x80371e:[0x2d494d,0x2c5153,0x284046][j%3]
       box(5.303*s,1.19,z,.055,2.27,.55,door)
       for(const side of [-1,1]){
@@ -422,14 +462,16 @@ export function createTrainingRoom(w,model,tracer){
       for(let k=0;k<4;k++)box(s*5.269,2.11-.056*k,z,.023,.024,.33,rubber)
       box(s*5.244,1.235,z+.174,.062,.18,.045,chrome)
       box(s*5.213,1.779,z,.028,.092,.161,0xdecba4)
-      box(s*5.15,.06,z,.18,.1,.57,rubber)
+      box(s*5.223,.05,z,.224,.1,.575,rubber)
     }
   }
   // Medicine balls, bumper plates and their storage pegs.
   for(let j=0;j<4;j++){
-    const z=-.37+j*.49
-    ball(5.17,.26,z,.255,[0x244458,0xa44625,0x24343c,0x867342][j])
-    rim(5.17,.26,z,.248,steel,j*.4)
+    const z=-.37+j*.49,r=[.237,.222,.238,.211][j],y=.073+r
+    ball(5.17,y,z,r,[0x244458,0xa44625,0x24343c,0x867342][j])
+    rim(5.17,y,z,r*.948,rubber,.25+j*.56)
+    for(const s of [-1,1])box(5.17+s*.189,.107,z,.058,.068,.49,rubber)
+    bar([5.17,.078,z],[5.17,.086,z],r*.64,0x0c0e14)
     box(5.18,.039,z,.59,.078,.49,steel)
   }
   for(const x of [-.96,-.44]){
@@ -468,7 +510,12 @@ export function createTrainingRoom(w,model,tracer){
     [new T.Vector3(3,1.7,2),new T.Color(0xffd4ac),.71]
   ]
   room.visible=false
-  let quay,last,quayFloor
+  const morning=[
+    [new T.Vector3(3.9,2.86,-4.8),new T.Color(0x7298de),2.35],
+    [new T.Vector3(-2.7,3.9,1.19),new T.Color(0xffd7a7),1.56],
+    [new T.Vector3(3,1.7,2),new T.Color(0xcfe0ff),.41]
+  ]
+  let quay,last,dawn
   return (bag,reduced,quality,dt,flash)=>{
     if(bag&&!reduced)fan.rotation.z=-.021*bag.frame
     const visible=!!bag
@@ -476,14 +523,28 @@ export function createTrainingRoom(w,model,tracer){
     const open=visible&&w.harbor
     if(open&&!quay)quay=harbor(w,room)
     quay?.(open,bag,quality,reduced,dt,flash)
-    if(room.visible===visible&&last===open)return
+    const early=!!bag?.beforeSunrise
+    if(room.visible===visible&&last===open&&dawn===early)return
+    if(dawn!==early){
+      dawn=early
+      for(const pane of panes){
+        const {windows,right,sun}=pane
+        windows.map=early?(pane.dawn??=surface(512,512,(c,r)=>daylight(c,r,right,true))):pane.day
+        sun.material.opacity=early?0:right?.15:.66
+      }
+      light.material.opacity=early?0:.58
+      floor.material.color.set(early?0x596986:0xffffff)
+    }
     last=open
     indoor.forEach(item=>item.visible=!open)
     left.visible=!!open
-    if(open&&!quayFloor)quayFloor=surface(1536,1280,(c,r)=>tiles(c,r,true))
-    floor.material.map=floor.material.bumpMap=open?quayFloor:floorMap
+    if(visible){
+      const index=Number(!!open)
+      floors[index]??=surface(1536,1280,(c,r)=>tiles(c,r,!!open))
+      floor.material.map=floor.material.bumpMap=floors[index]
+    }
     room.visible=visible
-    const rig=visible?sunlight:normal
+    const rig=visible?early?morning:sunlight:normal
     lights.forEach((light,i)=>{
       const [p,c,intensity]=rig[i]||normal[i]
       light.position.copy(p);light.color.copy(c);light.intensity=intensity
