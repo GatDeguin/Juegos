@@ -112,6 +112,34 @@ function sandstone(){
 export function surfaces(){
   const material=options=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,...options})
   const stone=textures(true),road=textures(false)
+  // Wind cuts through adjoining strata. Use the actual altitude of the wall
+  // rather than restarting the bedding at every 100 m mesh boundary.
+  const bluff=material(sandstone())
+  bluff.customProgramCacheKey=()=>'coastal-beds'
+  bluff.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 headlandPos;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\nheadlandPos=position;')
+    shader.fragmentShader='varying vec3 headlandPos;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 pCliff=headlandPos;
+      vec2 sediment=vec2(.49*pCliff.x-.85*pCliff.z,pCliff.y+.086*pCliff.z+.052*pCliff.x);
+      float erosion=texture2D(map,sediment*vec2(.066,.243)).r;
+      vec3 grains=texture2D(map,vMapUv.yx*vec2(2.14,1.47)+erosion*.069).rgb;
+      float bed=sediment.y*1.9+.54*erosion+.145*grains.g+.21*sin(sediment.x*.82);
+      float span=min(.7,fwidth(bed));
+      float weathered=1.-smoothstep(.06,.52,span);
+      float seam=abs(fract(bed)-.5);
+      float shelf=(1.-smoothstep(.019,.074+span,seam))*weathered;
+      float lip=(1.-smoothstep(.022,.12+span,abs(fract(bed)-.63)))*weathered;
+      float mica=smoothstep(.43,.83,grains.b+.12*erosion);
+      float rust=smoothstep(.18,.84,erosion+.087*sin(bed*2.41)+.16*grains.r);
+      diffuseColor.rgb*=mix(vec3(.75,.71,.68),vec3(1.18,1.26,1.39),rust);
+      diffuseColor.rgb*=.79+.41*grains-.40*shelf+.23*lip*mica;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+.15*shelf-.19*mica*lip,.54,1.);
+    `)
+  }
   // Dos escalas independientes de desgaste. Las rodadas se orientan en
   // coordenadas de ruta para acompañar las curvas, también sobre la pintura.
   const pavement=(paint=false)=>{
@@ -174,9 +202,9 @@ export function surfaces(){
     road:pavement(),
     paint:pavement(true),
     cliff:material(stone),
-    sandstone:material(sandstone()),
+    sandstone:bluff,
     ground:material({roughness:.87}),
-    shingle:new T.MeshStandardMaterial({roughness:.9}),
+    shingle:new T.MeshStandardMaterial({roughness:.9,vertexColors:true}),
     steel:material({metalness:.69,roughness:.39}),
     cones:material({roughness:.54}),
     lamp:new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})

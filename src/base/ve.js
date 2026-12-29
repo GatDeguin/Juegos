@@ -13905,11 +13905,13 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
     c = [];
     uv = [];
     i = [];
+    casing=[];
     add(e, t, n, s, r, a = true) {
       let { position: o, normal: c, uv: l } = e.attributes, h = new Nc(s), d = this.p.length / 3, u = new ks(), f = new ks(), g = new Nc();
       for (let y = 0; y < o.count; y++) {
         f.fromBufferAttribute(o, y), f.set(f.x * n[0], f.y * n[1], f.z * n[2]).applyQuaternion(r), this.p.push(f.x + t[0], f.y + t[1], f.z + t[2]), u.fromBufferAttribute(c, y).applyQuaternion(r);
         let m = 0.89 + 0.15 * f.y / Math.max(0.05, n[1]) + 0.26 * Math.min(1, Math.max(-1, f.y * 1.08)), p = a ? Math.max(0.17, 0.81 + u.y * 0.64 - u.x * 0.39 + u.z * 0.05) * m : 1;
+        this.casing.push(u.x,u.y,u.z,a?1:0)
         g.copy(h).multiplyScalar(p), this.c.push(g.r, g.g, g.b), !a || Math.max(...n) > 0.62 ? this.uv.push(l.getX(y), l.getY(y)) : this.uv.push(0.5, 0.5);
       }
       if (e.index) for (let y = 0; y < e.index.count; y++) this.i.push(d + e.index.getX(y));
@@ -13918,6 +13920,8 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
     draw(e, t) {
       let n = new Pt();
       n.setIndex(this.i), n.setAttribute("position", new rt(this.p, 3)), n.setAttribute("color", new rt(this.c, 3)), t.map && n.setAttribute("uv", new rt(this.uv, 2));
+      if(t.map&&t.vertexColors&&!t.transparent)n.setAttribute('casing',new rt(this.casing,4))
+      this.casing=[]
       let s = new nt(n, t);
       return e.add(s), this.p = [], this.c = [], this.uv = [], this.i = [], s;
     }
@@ -14004,7 +14008,23 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
         let te = J * Bs / 12;
         re(R + T * 0.61 * Math.cos(te), b + T * 0.61 * Math.sin(te), A, T * 0.74, T * 0.21, 0.17, l, te + 0.34);
       }
-      O(R, b, A + 0.17, T, h), O(R, b, A + 0.18, T * 0.88, u), O(R, b, A + 0.23, T * 0.33, f), X(R, b, A + 0.25, T * 0.38, T * 0.38, u, T * 1.7);
+      O(R, b, A + 0.17, T, h), O(R, b, A + 0.18, T * 0.88, u), O(R, b, A + 0.23, T * 0.33, f)
+      // Retén, protección y buje con pilotos embutidos. Se hornean en
+      // el lote de la máquina y en su reflejo, sin sumar pasadas.
+      const z=A+.32
+      ne([R,b,A],[R,b,z],T*.291,f,true)
+      O(R,b,z,T*.265,h)
+      O(R,b,z+.012,T*.17,u)
+      if(r){
+        for(let k=0;k<4;k++)O(R,b,z,T*(.4+.116*k),f)
+        for(let k=0;k<12;k++){
+          const a=Bs*k/12,x=Math.cos(a),y=Math.sin(a)
+          re(R+T*.63*x,b+T*.63*y,z+.032,T*.68,.032,.046,f,a)
+          re(R+T*.961*x,b+T*.961*y,z+.032,T*.084,T*.084,.081,l,a)
+          ne([R+T*.963*x,b+T*.963*y,z+.06],[R+T*.963*x,b+T*.963*y,z+.109],T*.021,h,true)
+          if(k%2===0)X(R+T*.214*x,b+T*.214*y,z+.055,.055,.055,u,.25)
+        }
+      }
     }
     if (s < 2) {
       let R = -24 + e * 1.3;
@@ -14058,7 +14078,15 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
         for (let T = 0; T < 4; T++) {
           let J = A + b * (T - 1.5) * 0.94;
           ne([J, 0, -14], [J, 8.6 - T * 0.34, -14], 0.35, T % 2 ? h : d, true), ne([J, 8.6 - T * 0.34, -14], [J, 8.6 - T * 0.34, -27], 0.35, T % 2 ? h : d, true);
-          for (let te = 0; te < 4; te++) ne([J, 1 + 2 * te, -14], [J, 1.18 + 2 * te, -14], 0.41, f, true);
+          for (let te = 0; te < 4; te++){
+            const y=1+2*te
+            ne([J,y,-14],[J,y+.18,-14],.41,f,true)
+            if(r){
+              for(const dy of [-.036,.16])ne([J,y+dy,-14],[J,y+dy+.055,-14],.438,h,true)
+              for(const side of [-1,1])re(J+.265*side,y+.09,-13.69,.076,.29,.09,l)
+              ne([J,y+.31,-14],[J,y+.369,-14],.355,h,true)
+            }
+          }
         }
         re(b * 7.9, 5.5, -15.5, 0.51, 11, 0.71, f), X(b * 7.9, 4.2, -15, 0.13, 5.3, u, 2.36), ne([b * 7.9, 3, -15.5], [b * 3.9, 7.8, -15.5], 0.35, h), we([b * 7.8, 7.7, -15], [b * 12, 8.3, -14], 2.15, 0.07);
       }
@@ -14230,6 +14258,38 @@ ntShadowMap", Zt.state.pointShadowMap, oe)), j.isSkinnedMesh) {
       for (let b = 0; b < 780; b++) R.fillStyle = b % 4 ? "#15263510" : "#ffffff48", R.fillRect(I() * 256, I() * 256, I() * 91, 1);
       R.strokeStyle = "#04122642", R.lineWidth = 3, R.strokeRect(1, 1, 254, 254), R.strokeStyle = "#ffffffce", R.lineWidth = 1, R.strokeRect(3, 3, 250, 250), R.fillStyle = "#ffffff", R.fillRect(123, 123, 10, 10);
     }), _t = new Qt({ vertexColors: true, map: r ? dt : null });
+    if(r){
+      // Los emisores conservan su color. El metal usa las luces rasantes
+      // del sector, juntas y oclusión sobre la geometría ya combinada.
+      const hot=new Nc(u),cold=new Nc(c)
+      _t.onBeforeCompile=shader=>{
+        shader.uniforms.bank={value:hot}
+        shader.uniforms.ambientCard={value:cold}
+        shader.vertexShader='attribute vec4 casing; varying vec4 faceV; varying vec3 localPanel;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+          #include <begin_vertex>
+          faceV=vec4(normalMatrix*casing.xyz,casing.w);
+          localPanel=position;
+        `)
+        shader.fragmentShader='varying vec4 faceV; varying vec3 localPanel; uniform vec3 bank,ambientCard;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+        `).replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 N=normalize(faceV.xyz);
+          vec2 uvSafe=abs(vMapUv-.5),width=max(fwidth(vMapUv),vec2(.002));
+          vec2 border=(.5-uvSafe)/width;
+          float edge=(1.-smoothstep(.0,1.45,min(border.x,border.y)))*faceV.w;
+          float contact=smoothstep(-.04,.48,localPanel.y);
+          float tool=sin(localPanel.x*4.8+localPanel.z*3.7+1.4*sin(localPanel.y*2.6));
+          float polish=pow(max(0.,dot(N,vec3(-.53,.29,.796))),14.);
+          float fill=pow(max(0.,dot(N,vec3(.73,.22,.647))),7.);
+          vec3 skylight=mix(vec3(.36,.59,.83),ambientCard,.24);
+          vec3 stripe=skylight*(.17*polish+.02*max(0.,N.y))+bank*.087*fill;
+          float wet=1.+.08*tool;
+          diffuseColor.rgb=diffuseColor.rgb*mix(1.,wet*(.58+.42*contact),faceV.w)
+            +faceV.w*stripe*wet+edge*(.039*skylight+.05*bank);
+        `)
+      }
+    }
     me.p.length && me.draw(n, new Qt({ vertexColors: true, transparent: true, depthWrite: false, opacity: 0.16 }));
     let V = Z.draw(n, _t);
     if (r > 0) {

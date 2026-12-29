@@ -1,6 +1,6 @@
 // Esqueleto procedural: IK analítica de dos huesos, torsión repartida, dedos con agarre precalculado, pasos con apoyo.
 import * as THREE from 'three'
-import {sastreria,estampa,costura,dermis} from './equipo.js'
+import {sastreria,estampa,costura,dermis,dorso} from './equipo.js'
 import {prepararTorso,perfilar} from './rostros.js'
 import {A,vista,I3,mm,mv,tr,rot,rotvec,fromvec,frame,between,nrm,add,sub,mul,mad,dot,cross,len,lerp,clamp,mix,Spring,V,smooth,rng} from './util.js'
 export class Rig{
@@ -53,6 +53,7 @@ export class Cuerpo{
  constructor(key,tex,o={}){const J=A[key+'.json'].m;this.key=key;this.rig=new Rig(J.skel);this.g=new THREE.Group();const D=detalle(),K={...J.K,...o};this.K=K;this.pov={value:0};const E=new Esq(this.rig);this.E=E;this.parts={}
   const mesh=(n,m,cast=true)=>{const geo=geom(key,n)
    if(n==='piel'&&!geo.userData.seccion)prepararTorso(geo,J)
+   if(n==='piel'&&!geo.hasAttribute('articulacion'))dorso(geo,this.rig)
    if(n==='jersey')sastreria(geo,J)
    const s=new THREE.SkinnedMesh(geo,m);s.bind(E,new THREE.Matrix4());s.frustumCulled=false;s.castShadow=cast;s.receiveShadow=true;this.g.add(s);this.parts[n]=s;return s}
   const pov=this.pov,piel=new THREE.MeshPhysicalMaterial({map:tex,roughness:.5,normalMap:D.p,normalScale:new THREE.Vector2(.29,.29),specularIntensity:.69,sheen:.25,sheenRoughness:.5,sheenColor:new THREE.Color('#ff9a70'),vertexColors:false});piel.color.set(o.tinte||'#fff');this.sudor={value:.2}

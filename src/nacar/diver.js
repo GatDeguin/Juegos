@@ -269,6 +269,11 @@ export function diver(camera,gem,bottle){
       item.position.y+=Math.sin(catchUp*Math.PI)*.048
       item.scale.setScalar(lerp(pick.scale??Math.max(.001,Math.min(1,-pick.z*.74)),scale*(tank?.226:.083),catchUp))
       item.rotation.set(.18*lift,-.22*side*lift,-side*catchUp*(.28+.54*lift))
+      if(!tank){
+        offset.set(.001,-.008,-.076).multiply(mesh.scale).applyQuaternion(mesh.quaternion)
+          .add(mesh.position).sub(item.position).normalize()
+        gem.material.uniforms.palm.value.set(offset.x,offset.y,offset.z,grip*catchUp)
+      }
     })
   }
 }

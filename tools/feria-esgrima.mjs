@@ -3,7 +3,7 @@ import path from 'node:path'
 import {gunzipSync,gzipSync} from 'node:zlib'
 import {integrateFoil} from './esgrima.mjs'
 import {boleteria} from '../src/feria-puntaje.mjs'
-import {talleres} from '../src/feria-oficios.mjs'
+import {talleres,cristaleria} from '../src/feria-oficios.mjs'
 import {decorarCaseta} from '../src/feria-luces.mjs'
 
 // Los originales son exportaciones completas. Si cambia el formato, detener
@@ -155,6 +155,7 @@ function feria(source,modules,pack){
   // Keep the duck lanes periodic, including the shorter water trough.
   // All shots share a cork mesh resource. Arc and tumble depend on flight time.
   const duck=(a,b)=>{html=patch(html,a,b)}
+  duck('let p=new G.InstancedMesh(t,S.m,y.length)',`(${cristaleria.toString()})(S.m,w);let p=new G.InstancedMesh(t,S.m,y.length)`)
   // Las detonaciones simultáneas de las casetas pueden exceder 0 dBFS.
   duck('RE.gain.value=.8,RE.connect(mA.destination)', `RE.gain.value=.61,(()=>{
     const control=mA.createDynamicsCompressor()

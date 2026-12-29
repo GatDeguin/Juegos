@@ -34,6 +34,28 @@ void main(){
   float radius=dot(screen,screen);
   vec2 uv=q-from*impact*.018*exp(-10.*dot(from,from));
   vec3 rgb=texture2D(frame,uv).rgb;
+  #ifdef VECTOR
+    // The drone renderer resolves to a single-sample buffer. Estimate the
+    // local contour from four half-pixel footprints and filter along it,
+    // leaving the reticle, flat paint and axis-aligned trim alone.
+    vec2 halfStep=px*.55;
+    float nw=light(texture2D(frame,uv+vec2(-halfStep.x,halfStep.y)).rgb);
+    float ne=light(texture2D(frame,uv+halfStep).rgb);
+    float sw=light(texture2D(frame,uv-halfStep).rgb);
+    float se=light(texture2D(frame,uv+vec2(halfStep.x,-halfStep.y)).rgb);
+    float hi=max(max(nw,ne),max(sw,se));
+    float lo=min(min(nw,ne),min(sw,se));
+    float range=hi-lo;
+    vec2 tangent=vec2(nw+ne-sw-se,nw+sw-ne-se);
+    vec2 span=abs(tangent);
+    float angleRatio=min(span.x,span.y)/max(.01,max(span.x,span.y));
+    float mask=smoothstep(.056,.245,range)*smoothstep(.02,.36,angleRatio);
+    if(mask>.01){
+      vec2 axis=tangent*inversesqrt(max(dot(tangent,tangent),.0001))*px*.864;
+      vec3 aligned=(texture2D(frame,uv+axis).rgb+texture2D(frame,uv-axis).rgb)*.5;
+      rgb=mix(rgb,aligned,.68*mask);
+    }
+  #endif
   vec3 blurred=vec3(0.);
   vec3 bloom=vec3(0.);
   float bokeh=film*smoothstep(.09,.32,dot(from,from));
@@ -161,7 +183,7 @@ export class Lens {
       uniforms.retina={value:this.retina=new T.Vector4(0,0,0,0)}
       uniforms.sensation={value:this.sensation=new T.Vector4(0,0,0,0)}
     }
-    const defines=id==='pu'?{PULSO:1}:{}
+    const defines=id==='pu'?{PULSO:1}:id==='ve'?{VECTOR:1}:{}
     this.scene.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,defines,depthTest:false,depthWrite:false})))
   }
   primeFocus(w,link){

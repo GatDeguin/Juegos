@@ -399,7 +399,7 @@ import {gorra} from './src/tenis-gorra.js'
 import {marcador,tejido,armarBancos,animarPublico} from './src/tenis-tribuna.js'
 import {torso,rostroTenis,gesto} from './src/tenis-rostro.js'
 import {gnmRetarget} from './src/gnm/gestos.js'
-import {dressSurface,debris} from './src/tenis-pista.js'
+import {dressSurface,debris,footwork} from './src/tenis-pista.js'
 import {createVenues,venues} from './src/tenis-sedes.js'
 import {closingGesture,finger,palmTone,palmSurface} from './src/tenis-gestos.js'
 import {balance,sportsFabric,lowerFabric,dressLight} from './src/tenis-movimiento.js'
@@ -643,6 +643,7 @@ function paintCourt(canvas){
  if(clay){
   for(let i=0;i<91000;i++){x.fillStyle=random()<.5?'#ffb48320':'#5626142a';x.fillRect(random()*w,random()*h,rnd(.15,1.12),rnd(.15,1.4))}
  }
+ footwork(x,S.surface,K,L);
  courtLines(x,'#eceee6');
  x.save();x.fillStyle='rgba(236,238,230,.6)';x.font='800 110px "Barlow Condensed",sans-serif';x.textAlign='center';x.textBaseline='middle';
  for(const sz of[-1,1]){const [px,pz]=P(0,sz*(L+3.4));x.save();x.translate(px,pz);x.rotate(sz>0?0:Math.PI);x.fillText('NORVA',0,0);x.restore();}
@@ -653,7 +654,7 @@ function paintCourt(canvas){
  x.restore();
 }
 const courtC=document.createElement('canvas');courtC.width=2048;courtC.height=4096;paintCourt(courtC);
-const roughC=cnv(1024,2048,(x,w,h)=>{x.save();x.fillStyle='rgb(170,170,170)';x.fillRect(0,0,1024,2048);for(const s of[-1,1])wear(x,0,s*(L+.7),3.4,1.7,'rgba(90,90,90,.6)');courtLines(x,'rgb(105,105,105)');x.restore();});
+const roughC=cnv(1024,2048,(x,w,h)=>{x.save();x.fillStyle='rgb(170,170,170)';x.fillRect(0,0,1024,2048);for(const s of[-1,1])wear(x,0,s*(L+.7),3.4,1.7,'rgba(90,90,90,.6)');footwork(x,'duro',K,L,true);courtLines(x,'rgb(105,105,105)');x.restore();});
 const courtMat=phys({map:tex(courtC),roughnessMap:tex(roughC,{srgb:false}),roughness:1,normalMap:grainN.clone(),normalScale:new THREE.Vector2(.23,.23),envMapIntensity:.7,clearcoat:.056,clearcoatRoughness:.54});
 courtMat.defines.ARENA_PCSS=1;
 courtMat.normalMap.wrapS=courtMat.normalMap.wrapT=THREE.RepeatWrapping;courtMat.normalMap.repeat.set(30,60);courtMat.normalMap.needsUpdate=true;

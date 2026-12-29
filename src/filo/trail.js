@@ -121,8 +121,11 @@ export function makeLandscape(scene,m,tex){
   const key=[v.x,v.y,v.z].map(x=>Math.round(x*1e4)).join(',')
   keys.push(key)
   if(!shared.has(key))shared.set(key,V())
-  v.multiplyScalar(.954+.105*Math.sin(v.x*6+v.z*5)*Math.cos(v.y*4)+.034*Math.sin(v.x*13+v.y*9-v.z*5))
-  v.y*=1.13-.19*Math.abs(v.y)
+  const rib=Math.cos(7*v.x+2.4*v.y-4*v.z)
+  const bed=Math.sin(14*v.y-3*v.z+v.x*3.2)
+  v.multiplyScalar(.939+.09*Math.sin(v.x*6+v.z*5)*Math.cos(v.y*4)+.072*rib+.046*bed)
+  v.y*=1.09-.08*Math.abs(v.y)+.079*rib
+  v.z+=.089*v.y
   verts.setXYZ(i,v.x,v.y,v.z)
  }
  stone.computeVertexNormals()
@@ -130,7 +133,7 @@ export function makeLandscape(scene,m,tex){
  keys.forEach((key,i)=>shared.get(key).add(tmp.fromBufferAttribute(norm,i)))
  for(const n of shared.values())n.normalize()
  keys.forEach((key,i)=>{
-   tmp.fromBufferAttribute(norm,i).lerp(shared.get(key),.92).normalize()
+   tmp.fromBufferAttribute(norm,i).lerp(shared.get(key),.67).normalize()
    norm.setXYZ(i,tmp.x,tmp.y,tmp.z)
  })
  const parts=new Map(),jobs=new Map(),step=40

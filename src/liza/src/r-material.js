@@ -48,11 +48,26 @@ function pbr(o) {
   U.uOx = { value: o.oxido === undefined ? .28 : o.oxido }; U.uT = Mundo.uT; U.uMoja = Mundo.uMoja; if (o.un) Object.assign(U, o.un);
   const D = []; if(o.forja)D.push('FORJA'); if (o.t) D.push('MAPA'); if (o.g) D.push('CUERPO'); if (tipo) D.push('T_' + tipo.toUpperCase()); if (o.tri) D.push('TRI'); if (o.alfa) D.push('ALFA'); if (o.pliegue) D.push('PLIEGUE'); if (o.uvm) D.push('UVM');
   if(o.key==='ban'||o.key==='raya'||o.key==='dosel')D.push('LONA')
+  if(o.manga)D.push('MANGA')
   m.defines = { ...m.defines }; for (const d of D) m.defines[d] = 1; m.customProgramCacheKey = () => 'liza' + D.join() + (o.key || '');
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U); s.uniforms.tNoise = {value: grano3D};
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vR;varying vec3 vWp;varying vec3 vRn;varying vec2 vU;\n#ifdef UVM\n#endif`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvR=position;vRn=normal;vU=uv;`).replace('#include <project_vertex>', `#include <project_vertex>\n{vec4 q=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;\n#endif\nvWp=(modelMatrix*q).xyz;}`);
-    if (!s.vertexShader.includes('attribute vec2 uv;')) s.vertexShader = s.vertexShader.replace('varying vec2 vU;', 'varying vec2 vU;');
+    if(o.manga){
+      s.vertexShader='uniform vec3 uMuneL,uMuneR; uniform vec2 uFlexion; varying vec3 costura;\n'+s.vertexShader.replace('vU=uv;',`
+        vU=uv;
+        vec2 wrist=vec2(distance(position,uMuneL),distance(position,uMuneR));
+        float d=min(wrist.x,wrist.y);
+        float flex=wrist.x<wrist.y?uFlexion.x:uFlexion.y;
+        float edge=smoothstep(.048,.082,d)*(1.-smoothstep(.264,.345,d));
+        float phase=d*104.+position.z*24.+sin(position.y*46.+position.z*21.)*1.6;
+        float fold=cos(phase+flex*2.6);
+        float tension=.42+.58*flex;
+        transformed+=normal*edge*tension*(.0045*fold+.0015*cos(phase*2.1));
+        costura=vec3(d,phase+flex*2.6,tension);
+      `)
+      s.fragmentShader='varying vec3 costura;\n'+s.fragmentShader
+    }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vR;varying vec3 vWp;varying vec3 vRn;varying vec2 vU;uniform float uT,uMoja;${field}
 #ifdef MAPA
@@ -108,6 +123,20 @@ vec3 bmp(vec3 N,float h){vec3 a=dFdx(-vViewPosition),b=dFdy(-vViewPosition);vec3
    diffuseColor.rgb*=cav*(.55+.74*pano+.28*roce);
    diffuseColor.rgb+=hilo*vec3(.086,.056,.032);
    gRug=.79+.12*grano;
+ }
+#endif
+#ifdef MANGA
+ {
+   float d=costura.x;
+   float wrinkle=.5+.5*cos(costura.y+1.65*sin(vR.z*97.+vR.y*38.));
+   float arm=1.-smoothstep(.23,.335,d);
+   float fold=arm*costura.z*wrinkle*wrinkle;
+   float band=abs(d-.086);
+   float seam=1.-smoothstep(.0007,.0036+fwidth(d),band);
+   float shadow=(1.-smoothstep(.058,.108,d))*.56;
+   diffuseColor.rgb*=1.-fold*.32-seam*.235-shadow;
+   cav*=1.-fold*.27-shadow*.65;
+   gRug=mix(gRug,.82-.17*uMoja,.72*arm);
  }
 #endif
 #ifdef T_MALLA
@@ -352,6 +381,11 @@ ${rostroGLSL}
   normal=bmp(normal,tejido+pliegue+urdimbre*.000091*hiloVisible);
   roughnessFactor=clamp(roughnessFactor+.054*apoyo-.071*uMoja,.29,1.);
  }
+#endif
+#ifdef MANGA
+ float sleeveFold=.5+.5*cos(costura.y+1.65*sin(vR.z*97.+vR.y*38.));
+ float cuff=1.-smoothstep(.23,.335,costura.x);
+ normal=bmp(normal,-.0025*cuff*costura.z*sleeveFold*sleeveFold-.0011*exp(-abs(costura.x-.086)*422.));
 #endif
 #ifdef T_ACERO
  float brushed=n3(vR*vec3(70.,570.,62.));

@@ -618,7 +618,15 @@ ta tensión", "High voltage"], 118, 10, 4, [[3, 0], [1, 4], [2, 5], [3, 1, 5], [
   }
   function Zg(i) {
     return Rn(512, 256, (e) => {
-      ln(e, 256, 128, 255, ["#bdeaff55", i.a + "39", i.a + "1a", i.a + "00"], 0.5);
+      // Diffusion from a rectangular bank. Pool the cores, but keep the
+      // louvres between the lamps legible and the falloff smooth at the rim.
+      e.globalCompositeOperation="lighter"
+      ln(e,256,128,255,["#cdedff44","#b7dcff33",i.a+"0b",i.a+"00"],.49)
+      for(let x=0;x<8;x++){
+        const at=177.5+x*22.45
+        ln(e,at,128,73,["#d7ecff1c","#b5d9ff0e","#97c6ff04","#77acff00"],.86)
+        ln(e,at,128,102,["#ffffff08","#b0daff06","#a0ccff00"],.18)
+      }
     });
   }
   function Jg(i) {

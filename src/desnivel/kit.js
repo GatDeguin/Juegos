@@ -33,6 +33,43 @@ function panels(profile,steps,folds,limb=false,gatherCuff=false){
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(indices);geo.computeVertexNormals()
+  if(gatherCuff){
+    // Two wave quadratures and the folds at full compression. The same
+    // deformed silhouette casts shadows, without re-meshing every frame.
+    const base=geo.attributes.position,normal=geo.attributes.normal
+    const stitch=norm=>{
+      for(let i=0;i<=steps;i++){
+        const a=i*(n+1),b=a+n
+        const dir=new T.Vector3().fromBufferAttribute(norm,a)
+        dir.add(new T.Vector3().fromBufferAttribute(norm,b)).normalize()
+        for(const j of [a,b])norm.setXYZ(j,dir.x,dir.y,dir.z)
+      }
+    }
+    stitch(normal)
+    const target=new T.BufferGeometry().setIndex(geo.index)
+    geo.morphTargetsRelative=true
+    geo.morphAttributes.position=[];geo.morphAttributes.normal=[]
+    for(let k=0;k<3;k++){
+      const deformed=base.clone()
+      for(let i=0;i<base.count;i++){
+        const t=uv[i*2+1],a=uv[i*2]*Math.PI*2
+        const slack=Math.sin(Math.PI*t)**.88*(.67+.33*Math.cos(2*a-.38))
+        const wave=29*t+2.3*Math.sin(a*2+5*t)+.54*Math.cos(a*5-2*t)
+        const crease=Math.sin(44*t-3.2*Math.cos(a-.49)+1.8*Math.sin(3*a+4*t))
+        const amplitude=k===2?(.027+.071*crease):.036*Math.sin(wave+k*Math.PI/2)
+        const inflate=1+amplitude*slack
+        deformed.setXYZ(i,base.getX(i)*inflate,base.getY(i)+(k===2?.026*slack:0),base.getZ(i)*inflate)
+      }
+      target.setAttribute('position',deformed);target.computeVertexNormals()
+      const slope=target.attributes.normal.clone();stitch(slope)
+      for(let i=0;i<deformed.array.length;i++){
+        deformed.array[i]-=base.array[i]
+        slope.array[i]-=normal.array[i]
+      }
+      geo.morphAttributes.position.push(deformed);geo.morphAttributes.normal.push(slope)
+    }
+    target.dispose()
+  }
   return geo
 }
 

@@ -16,7 +16,7 @@ const halls=[
 ].map(row=>row.map(k=>temperature(k)))
 // Keep the louvres darker than the cores after lens bloom. The gold
 // lining of the Coliseum has a much warmer red channel than the dock.
-export const practicals=[[1.305,.258],[1.245,.29],[.963,.303]]
+export const practicals=[[1.35,.47],[1.29,.42],[1.01,.46]]
 
 // Cheap first angular moment of the spill on the audience. The broad
 // overhead bounce and the four actual banks are sampled once per seat
@@ -58,9 +58,17 @@ export function lamps(w,room,lights,uniforms){
     for(let i=0;i<lights.length;i++){
       const l=lights[i][0],[color,level]=lights.preset[i]
       l.color.copy(color);l.intensity=level
-      if(!room||i>1)continue
+      if(!room)continue
+      if(i===2){
+        // The opposite bank rakes the shadow cheek and the wrist tape.
+        // Keep its fill distinct from the warm key in every hall.
+        l.color.copy(rig[3])
+        l.intensity*=1.42+.21*room.fill
+        continue
+      }
+      if(i>1)continue
       l.color.lerp(rig[i],i?.53:.61)
-      l.intensity*=i?.87+.14*room.fill:1+.035*room.fill
+      l.intensity*=i?1.12+.14*room.fill:1+.035*room.fill
     }
   }
   uniforms.front.value.copy(rig[0])
@@ -110,6 +118,7 @@ void main(){
   gl_Position=projectionMatrix*modelViewMatrix*vec4(point,1.);
 }`
 const volumeFragment=`
+uniform float drift;
 varying vec3 p,eye;
 varying vec4 shade;
 varying vec3 cone;
@@ -132,7 +141,16 @@ void main(){
   float t=clamp(bound/max(abs(ray.z),.0001),0.,dist);
   if(a>.0001)t=min(t,max(0.,sqrt(max(0.,b*b-a*c))-b)/a);
   float optical=t*.5*(density(p+${chordSample}*t*ray)+density(p+${1-chordSample}*t*ray));
-  float veil=1.-exp(-.051*optical*shade.w);
+  // Broad forward scattering, strongest looking up at the actual bank.
+  // Integrate spatial variations at the centroid of the visible chord.
+  // Never move the pattern with the image plane or with a cut.
+  vec3 m=p+.5*t*ray;
+  float haze=.90+.10*sin(5.2*m.x+2.7*m.y+drift)*sin(7.1*m.y+1.7*m.z-drift*.4);
+  float alignment=max(ray.z,0.);
+  float phase=.082+.33*alignment*alignment*alignment;
+  // El aire sólo devuelve una fracción del flujo de la lámpara. La
+  // saturación suave evita saltos junto al borde ocluido de la carcasa.
+  float veil=.13*(1.-exp(-8.*phase*optical*shade.w*haze));
   gl_FragColor=vec4(shade.rgb,veil);
 }`
 
@@ -190,7 +208,7 @@ export function ringAir(scene){
   g.setIndex(cylinder.index)
   for(const name of ['bulb','foot','gel'])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(16),4))
   const m=new T.ShaderMaterial({
-    vertexShader:volumeVertex,fragmentShader:volumeFragment,side:T.BackSide,
+    vertexShader:volumeVertex,fragmentShader:volumeFragment,side:T.BackSide,uniforms:{drift:{value:0}},
     transparent:true,depthWrite:false,blending:T.AdditiveBlending
   })
   const shaft=new T.Mesh(g,m),motes=dust()
@@ -227,6 +245,7 @@ export function ringAir(scene){
       for(const key of ['bulb','foot','gel'])g.attributes[key].needsUpdate=true
     }
     g.instanceCount=w.quality===2?4:2
+    m.uniforms.drift.value=reduced?0:t*.004
     motes.geometry.setDrawRange(0,96*g.instanceCount)
     u.clock.value=t/60;u.pixels.value=w.renderer.domElement.height
     shaft.position.copy(arena.root.position)

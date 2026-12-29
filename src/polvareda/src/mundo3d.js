@@ -28,13 +28,46 @@ vec3 r1=texture2D(tRoc,wp.zy*vec2(.11,.075)).rgb*aw.x+texture2D(tRoc,wp.xy*vec2(
 vec3 rb=texture2D(tRoc,wp.zy*.021,5.).rgb*aw.x+texture2D(tRoc,wp.xy*.021,5.).rgb*aw.z+vec3(.5)*aw.y;vec3 r2=texture2D(tRoc,wp.zy*.021).rgb*aw.x+texture2D(tRoc,wp.xy*.021).rgb*aw.z+vec3(.5)*aw.y;
 vec3 sand=mix(cS0,cS1,sr(.35,.65,n1));sand=mix(sand,cS2,.6*sr(.52,.72,n2));
 float dk=clamp(mk.b*1.1+sr(.45,.68,n1)*.35,0.,1.);vec3 tr=mix(cT0,cT1,sr(.38,.66,n2));tr=mix(tr,cT2,dk);tr=mix(tr,cT2*.8,mk.a*.75);
-float wz=wp.y+(rb.r-.5)*26.+(r1.r-.5)*.4;vec3 st=texture2D(tSt,vec2(fract(wz/34.),.5)).rgb;st=mix(st,mix(vec3(.112,.018,.0085),vec3(.14,.055,.04),uSal),.33*sr(.55,.95,fract(wz/2.3)));
+// Cañadón. Las fallas continúan de un estrato al siguiente y a través
+// de los cambios de teselado. En cada orientación proyectamos la roca
+// desde el costado, incluso sobre una pared casi vertical.
+vec2 downCut=vec2(wp.x*.71+wp.z*.84,wp.y*.13);
+float gullyUV=downCut.x+2.6*(r2.r-.5)+.55*(r1.r-.5);
+float splitRock=texture2D(tRoc,vec2(gullyUV,downCut.y)*.043).r;
+float rib=gullyUV*.074+splitRock*.51+.09*sin(.35*wp.y+.16*wp.x)+.043*(r1.g-.5);
+float joint=fract(rib+.21*sin(.083*gullyUV+.036*wp.y));
+float erosionLine=min(joint,1.-joint);
+float seamRock=(1.-sr(.018,.145,erosionLine))*(1.-sr(.19,.75,fwidth(rib)));
+float fault=sr(.42,.58,splitRock);
+float ravine=max(seamRock*(.75+.24*fault),sr(.22,.53,abs(splitRock-.5)*2.+.22*(r2.g-.5)));
+float strataMask=mk.g*(1.-sr(.53,.89,nG.y));
+float wz=wp.y+(rb.r-.5)*26.+(r1.r-.5)*.77+2.3*(fault-.5)+.41*(n2-.5);
+vec3 st=texture2D(tSt,vec2(wz/34.,.5)).rgb;
+st=mix(st,mix(vec3(.112,.018,.0085),vec3(.14,.055,.04),uSal),.27*sr(.55,.95,fract(wz/2.3)));
 float vz=texture2D(tRoc,vec2(wp.x+wp.z,wp.y*.09)*.034).r;st=mix(st,mix(vec3(.07,.014,.008),vec3(.1,.045,.034),uSal),.5*sr(.56,.74,vz));// Vetas discontinuas, canales verticales de erosión y oquedades.
 float erosion=texture2D(tRoc,vec2(wp.x+wp.z*1.27+(r1.r-.5)*1.9,wp.y*.18)*.107).r;
 float veta=sr(.43,.55,erosion+.11*(r2.g-.5))*(1.-sr(.55,.885,erosion));
 float junta=1.-sr(.008,.095,abs(fract((wz+r2.g*2.)*.46)-.55));
 st=mix(st,sand,.15+.24*veta);
 st*=mix(.55,1.28,sr(.22,.73,r1.g*.31+erosion*.44+r2.r*.25))*(1.-junta*.37*sr(.22,.77,erosion));
+// Corrosión diferencial. Una cornisa sobresale al erosionarse el lecho
+// inferior. Su hueco oscurece la luz indirecta y recoge el polvo al pie.
+float shelf=fract((wz+1.2*r2.r)*.187);
+float ledge=sr(.16,.31,shelf)*(1.-sr(.45,.95,shelf));
+float dip=1.-sr(.035,.17,abs(shelf-.15));
+float shelfWidth=1.-sr(.18,.75,fwidth(wz)*.187);
+float outcrop=sr(.27,.64,.47*r2.r+.30*erosion+.23*r1.r);
+float cavity=strataMask*(.52*ravine+.48*dip*shelfWidth*(.46+.54*outcrop));
+st*=.65+.43*outcrop+.25*ledge*shelfWidth+.16*fault;
+st*=1.-.48*ravine;
+st=mix(st,sand,.23*sr(.39,.74,nG.y)*outcrop);
+gAo*=1.-.77*cavity;
+gSol*=1.-.49*cavity;
+float shelfH=strataMask*((ledge*.25-dip*.098)*shelfWidth+.44*outcrop-.91*ravine);
+vec3 rockDx=dFdx(wp),rockDy=dFdy(wp);
+vec3 sU=cross(rockDy,nG),sV=cross(nG,rockDx);
+float sDet=dot(rockDx,sU);
+vec3 shelfGradient=(dFdx(shelfH)*sU+dFdy(shelfH)*sV)*sign(sDet)/max(.00001,abs(sDet));
 st=mix(st,sand,sr(.57,.90,nG.y));
 vec3 col=mix(sand,st,mk.g);float tk=sr(.25,.75,mk.r);col=mix(col,tr,tk);
 float al=mix(mix(s1.r,.5,1.-cer),r1.r,mk.g);col*=mix(.74,1.26,al);
@@ -88,6 +121,7 @@ vec2 dn=(s1.gb*2.-1.)*cer*mix(1.05,.95,tk)+(s2.gb*2.-1.)*.5;dn*=(1.-mk.g)*(1.-ag
 dn+=stone*gravel*6.+treadGrad;
 vec3 nF=normalize(nG+vec3(dn.x,0.,dn.y)*.71);
 if(mk.g>.02){vec2 a=(r1.gb*2.-1.)*1.1+(r2.gb*2.-1.)*.9;vec3 rn=vec3(a.y*aw.z,-a.x,a.y*aw.x);nF=normalize(mix(nF,normalize(nG+rn*.75),mk.g));}
+if(strataMask>.02)nF=normalize(nF-clamp(shelfGradient,-.53,.53)*strataMask);
 if(agua>.0)nF=normalize(mix(nF,vec3(0.,1.,0.),agua));
 gAo*=mix(1.,mix(.72,1.12,al),.8);
 `

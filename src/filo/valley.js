@@ -117,10 +117,16 @@ export function valley(scene,data){
     vec3 fold=texture2D(atlas,tile(uv*vec2(.009,.016)+crag.rg*.055)).rgb;
     vec3 grit=texture2D(atlas,tile(uv*vec2(.106,.071)+fold.rg*.11)).rgb;
     n=normalize(n+vec3(grit.r-.5,crag.r-.5,fold.b-.5)*vec3(.36,.61,.54));
-    float light=smoothstep(-.44,1.,dot(n,normalize(vec3(31.,13.5,-21.)))+.41*(crag.r-.5)+.58*(fold.r-.5));
-    float snow=smoothstep(.48,.88,n.y+.81*(frost.r-.5)+.66*(fold.r-.5)+.25*(grit.r-.5));
-    vec3 rock=crag*crag*mix(vec3(.15,.22,.41),vec3(.85,.54,.37),light);
-    vec3 col=mix(rock,frost*mix(vec3(.19,.31,.55),vec3(1.,.72,.55),light),snow);
+    // A warm broken rim on the exposed ridge, blue light returned by
+    // the valley on the lee. Snow piles on ledges instead of coating
+    // steep faces uniformly up to the silhouette.
+    float aspect=dot(n,normalize(vec3(31.,13.5,-21.)));
+    float ravine=smoothstep(.31,.71,.68*fold.r+.34*crag.g+.21*(grit.r-.5));
+    float light=smoothstep(-.23,.81,aspect+.41*(crag.r-.5)+.58*(fold.r-.5))*(.54+.46*ravine);
+    float snow=smoothstep(.32,.68,n.y+.75*(frost.r-.5)+.81*(fold.r-.5)+.32*(grit.r-.5));
+    vec3 rock=crag*crag*mix(vec3(.093,.158,.31),vec3(.96,.49,.27),light);
+    vec3 col=mix(rock,frost*mix(vec3(.135,.246,.47),vec3(1.18,.65,.36),light),snow);
+    col*=.66+.52*ravine;
     col*=.15+.77*fold+.7*grit;
     float distanceToEye=length(eye);
     float mist=smoothstep(65.,828.,distanceToEye);
@@ -128,7 +134,9 @@ export function valley(scene,data){
     float seam=smoothstep(.23,.64,fold.r*.75+grit.g*.25);
     col*=.78+.27*seam+.15*windward;
     col+=vec3(.076,.073,.081)*pow(1.-max(0.,dot(n,normalize(-eye))),3.)*windward;
-    col=mix(col,vec3(.34,.42,.60),.043+.51*mist);
+    float altitude=clamp(-normalize(eye).y+.12,0.,1.);
+    float airDepth=1.-exp(-distanceToEye*(.00053+.00212*altitude));
+    col=mix(col,vec3(.223,.326,.526),.021+.42*mist+.37*airDepth);
     col=mix(col,col*vec3(.09,.14,.28),climate.x);
     float haze=clamp(max(climate.w,climate.z)+.84*climate.y,0.,1.);
     col=mix(col,skyline(eye),max(haze,smoothstep(430.,895.,distanceToEye)));

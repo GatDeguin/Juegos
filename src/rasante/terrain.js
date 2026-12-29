@@ -244,13 +244,16 @@ function canyon(scene,maps,flow,anchors,cracks){
  function wave(s,j){return sin(s*.11+4*j)*.54+.21*cos(s*.7)+sin(s*.038+j)*.73}
  for(const [s,x,r,H] of needles){
   const g=surface(49,64,(u,v)=>{
-   const a=2*PI*u,h=lerp(-65,H,v)
+   // Reuse the same triangle count. A compressed vertical grid at the
+   // summit resolves scree steps instead of tapering into a smooth cone.
+   const a=2*PI*u,h=lerp(-65,H,1-(1-v)**1.55)
    // Broaden and split the summit above the flight path. The obstacle at
    // wing level retains the radius used by the collision code.
    const summit=blend(h,3,H*.87)
    const crag=field(sin(a)*4+h*.083,cos(a)*4+s*.17)
    const strata=field(sin(a)*9+h*.17,cos(a)*9+s*.41)
-   const profile=widthAt(r,H,h)*(1-.058*crag+.025*cos(a*9))
+   const exposed=blend(Math.abs(h),2.9,6.5)
+   const profile=widthAt(r,H,h)*(1+exposed*(-.058*crag+.025*cos(a*9)))
    // Generate a continuous angular field across the seam. Erosion and
    // slanted fracture planes create a split crown and a scree apron.
    const tilt=a+.006*s
@@ -259,11 +262,18 @@ function canyon(scene,maps,flow,anchors,cracks){
    const skirt=blend(-h,4,Math.min(19,valley(s)[2]))
    const crest=blend(h,3.2,H*.65)
    const spall=blend(strata,.33,.5)*blend(crag,.17,.78)
+   // Two tilted fracture planes. A hard lip and softer cut fall away
+   // differently on each pinnacle but meet at its apex and angular seam.
+   const facet=sin(tilt*4+.047*h+.73*crag)
+   const split=blend(facet,-.44,.18),rake=sin(tilt*2+1.16+s*.017)
+   const bench=Math.tanh(3.7*sin(h*1.96+.66*rake+.57*strata))
+   const top=blend(h,H*.51,H)
    const w=profile*(1+summit*(.52*crag+.27*strata-.35)+crest*(.47*shear+.29*spall-.26)
-    +skirt*(.18+.51*rib+.37*spall))
-   const y=h-crest*(1-blend(h,H-5,H))*(.88*crag+strata*.61+H*.26*(1-shear)+.65*spall)
-   const l=.39+v*.37+.29*crag+.29*strata
-   return [x+w*sin(a)+summit*r*(.13+.55*sin(s)),path(s)+y,-s+w*cos(a)-summit*(1.35+1.9*cos(s*.37)),u*2,v*4,l,l*1.03,l*1.1]
+    +skirt*(.18+.51*rib+.37*spall)+crest*(.23*rake+.24*split-.13+.063*bench)-.29*top)
+   const y=h-crest*(1-blend(h,H-5,H))*(.88*crag+strata*.61+H*.23*(1-shear)+.65*spall+1.17*(1-split))
+   const l=(.39+v*.37+.29*crag+.29*strata)*(1+crest*(.28*split-.23+.11*bench))
+   const lean=r*(summit*(.13+.55*sin(s))+top*.52*cos(s*.37))
+   return [x+w*sin(a)+lean,path(s)+y,-s+w*cos(a)-summit*(1.35+1.9*cos(s*.37)),u*2,v*4,l,l*1.03,l*1.1]
   })
   const m=add(s-10,s+10,g,s>=900&&s<1500?glacier:rock);m.castShadow=true
  }

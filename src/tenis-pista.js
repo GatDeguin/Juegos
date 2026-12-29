@@ -1,3 +1,44 @@
+// Desgaste en metros de cancha, horneado antes de pintar las líneas.
+// Compartir semilla entre color y rugosidad del acrílico evita que un
+// cambio de sede altere el dibujo o el azar de la simulación.
+export function footwork(ctx,surface,scale,baseline,rough=false){
+  const clay=surface==='arcilla',grass=surface==='pasto'
+  let seed=clay?761:grass?851:371
+  const next=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
+  const dark=rough?'#282828':clay?'#571d10':grass?'#634427':'#0b2134'
+  const edge=rough?'#dfdfdf':clay?'#f6ba88':grass?'#d3bf77':'#96bbcd'
+  ctx.save()
+  ctx.translate(9*scale,18*scale);ctx.scale(scale,scale)
+  ctx.lineCap='round'
+  for(const side of [-1,1])for(let i=0;i<184;i++){
+    const direction=next()<.5?-1:1, lateral=direction*(.16+next()**1.5*4.44)
+    const depth=i%6===0?5.25+next()*2.4:i%3===0?7.2+next()*3.7:baseline+.14+(next()+next()-1)*2.66
+    const drag=(.086+next()**2*.48)*(clay?1.98:grass?.52:1)
+    const bend=(next()-.5)*.13,pressure=(.19+next()*.28)*(clay?.93:grass?.68:.73)
+    ctx.save()
+    ctx.translate(lateral,side*depth)
+    ctx.rotate((direction<0?Math.PI:0)+side*direction*(next()-.42)*1.38)
+    // La goma arrastra partículas a un lado. En arcilla el borde
+    // se acumula al final de un barrido más largo.
+    for(let j=0;j<6;j++){
+      const shift=(j-2.5)*.016
+      const start=next()*.22*drag, end=drag*(.76+next()*.24)
+      ctx.strokeStyle=j===0||j===5?edge:dark
+      ctx.globalAlpha=pressure*(.26+.62*next())*(rough?1.55:1)
+      ctx.lineWidth=.012+next()*.015
+      ctx.beginPath();ctx.moveTo(start,shift)
+      ctx.quadraticCurveTo(.49*drag,shift+bend,end,shift+bend*.41)
+      ctx.stroke()
+    }
+    ctx.globalAlpha=pressure*(grass?.55:.78)
+    ctx.strokeStyle=clay?edge:dark
+    ctx.lineWidth=.012
+    ctx.beginPath();ctx.arc(drag-.037,bend*.45,.062,-1.16,.42+next());ctx.stroke()
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
 // La misma altura alimenta la geometría y la oclusión por paralaje. El relieve
 // no mueve las coordenadas reglamentarias de las líneas ni las del rebote.
 export function dressSurface(T,court,heights){

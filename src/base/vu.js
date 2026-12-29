@@ -17294,7 +17294,52 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
   function tv() {
     let e = new ht(), t = new Float32Array(486);
     e.setAttribute("position", new Et(t, 3));
-    let n = new xs({ size: 3, sizeAttenuation: false, color: 16774323, transparent: true, opacity: 0.8, depthWrite: false }), s = new dr(e, n);
+    // Mismo lote para polen, hojas de otoño, luciérnagas y nieve. Cada
+    // semilla conserva la fase de giro y el tono al cruzar la pantalla.
+    const weather={phase:{value:0},habitat:{value:0},scalePx:{value:1}}
+    const n=new Wt({transparent:true,depthWrite:false,uniforms:weather,vertexShader:`
+      uniform float phase,habitat,scalePx;
+      varying vec4 spin;
+      varying vec2 detail;
+      void main(){
+        float rnd=fract(float(gl_VertexID)*.618034+.13);
+        float angle=rnd*31.4+phase*(1.9+1.2*rnd);
+        float flutter=.38+.62*abs(sin(angle*1.67));
+        spin=vec4(cos(angle),sin(angle),flutter,rnd);
+        float nearLayer=smoothstep(14.,20.,-position.z);
+        float width=habitat==4.?mix(6.,14.,nearLayer):habitat==5.?mix(2.5,7.,rnd):habitat==6.?9.:5.;
+        vec3 at=position;
+        at.x+=.13*sin(angle*.83);
+        if(habitat==4.)at.y+=.17*sin(1.2*angle);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(at,1.);
+        gl_PointSize=max(2.,scalePx*width);
+        detail=vec2(1./gl_PointSize,1.-smoothstep(.83,1.,abs(gl_Position.y/gl_Position.w)));
+      }`,fragmentShader:`
+      varying vec4 spin;
+      varying vec2 detail;
+      uniform float habitat;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        float r=dot(p,p);
+        vec3 color=vec3(1.,.8,.41);
+        float alpha=.56*exp(-4.*r)*(.55+.45*spin.z);
+        if(habitat==4.){
+          vec2 q=mat2(spin.x,spin.y,-spin.y,spin.x)*p;
+          float ridge=q.x/spin.z-.15*(q.y*q.y-.2);
+          float shape=abs(ridge)-.48*(1.-pow(abs(q.y*1.15),1.6))*(1.+.19*cos(q.y*16.));
+          float aa=detail.x*1.2;
+          alpha=.87*(1.-smoothstep(-aa,aa,shape));
+          color=mix(vec3(.61,.095,.016),vec3(1.,.62,.072),spin.w);
+          color*=.79+.32*spin.z+.23*smoothstep(-aa,aa,ridge);
+        }else if(habitat==5.){
+          color=vec3(.84,.94,1.);
+          alpha=(1.-smoothstep(.07,.82,r))*(.33+.49*spin.w);
+        }else if(habitat==6.){
+          color=vec3(.91,1.,.32);
+          alpha=(.5+.5*spin.y)*(.49*exp(-3.8*r)+.76*exp(-20.*r));
+        }
+        gl_FragColor=vec4(color,alpha*detail.y);
+      }`}),s=new dr(e,n);
     s.frustumCulled = false;
     let r = new Float32Array(972), a = new ht();
     a.setAttribute("position", new Et(r, 3));
@@ -17303,8 +17348,11 @@ kompHsPd9usQE464p/+Txo+WDmBZACOfeqx2oCw0ta31uJNPwpVVMrDi3PCxMdTagGVguduvv3YoD05I
     let c = new vt();
     return c.add(s, o), { root: c, update(l, h, u, d) {
       if (o.visible = d > 0 && h === 7, s.visible = d > 0 && h !== 7, !!d) {
-        n.color.set(h === 4 ? 16755234 : h === 5 || h === 7 ? 14680063 : 16772498), n.size = h === 5 ? 4 : h === 4 ? 5 : 2.3, n.opacity = h === 6 ? 0.95 : 0.69, e.setDrawRange(0, (d === 1 ? 0.55 : 1) * (h === 7 || h === 5 ? 162 : h === 4 ? 51 : 26) | 0);
-        for (let f = 0; f < 162; f++) {
+        weather.phase.value=l; weather.habitat.value=h
+        weather.scalePx.value=Math.min(2,Math.max(.64,innerHeight/660)*Math.min(devicePixelRatio,d===1?1:1.75))
+        const count=h===7?(d===2?162:81):((d===1?.55:1)*(h===5?162:h===4?51:26)|0)
+        e.setDrawRange(0,count)
+        for (let f = 0; f < count; f++) {
           let g = 14 + 6 * (f % 11) / 10, x = g * 0.80805, m = h === 7 ? 0.74 : h === 5 ? 0.128 : h === 4 ? 0.11 : 0.025;
           t[f * 3] = (((f * 0.31415 + l * 0.022) % 1 - 0.5) * u + Math.sin(f + l) * 0.023) * x, t[f * 3 + 1] = (0.5 - (f * 0.7123 + l * m * (1 + f % 5 * 0.1)) % 1) * x, t[f * 3 + 2] = -g, h === 7 && r.set([t[f * 3], t[f * 3 + 1], -g, t[f * 3] + 3e-3 * x, t[f * 3 + 1] + 0.018 * x, -g], f * 6);
         }

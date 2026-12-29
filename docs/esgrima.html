@@ -5621,7 +5621,20 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  loop(chest,.169,.003,.008,trim,0,.71)
  loop(chest,.17,.0013,.014,gilt,0,.704)
  const mask=opponent.mask,grille=mask.children[1]
- const backing=attach(mask,grille.geometry,metal(0x0c1726,.15,.73),0,0,.003)
+ // La careta comprime el canto junto al babero y marca una arista sobre
+ // la nariz. Construir los vivos a partir de ese mismo borde evita que
+ // se despeguen de la rejilla al cambiar de guardia.
+ const grid=grille.geometry.clone(),gp=grid.attributes.position
+ const cols=grid.parameters.widthSegments+1, last=gp.count-cols
+ for(let i=0;i<gp.count;i++){
+  const x=gp.getX(i),y=gp.getY(i),z=gp.getZ(i)
+  const visor=1-fade(abs(y),.044,.130)
+  gp.setXYZ(i,x*(1+.09*visor-.11*fade(-y,.04,.134)),y,
+    z-(.011*Math.pow(1-fade(abs(x),0,.093),1.25)+.006)*visor)
+ }
+ grid.computeVertexNormals()
+ grille.geometry=grid
+ const backing=attach(mask,grid,metal(0x0c1726,.15,.73),0,0,.003)
  backing.scale.setScalar(.99)
  grille.material.roughness=.51
  // Una segunda trama oblicua permite leer los hilos de la careta de cerca.
@@ -5640,23 +5653,36 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  net.wrapS=net.wrapT=T.RepeatWrapping;net.repeat.set(.91,.88);net.anisotropy=8
  // One diagonal grid, with its own recesses. Overlaying the original alpha
  // grid and a second weave merged into a flat highlight at guard distance.
- grille.material=metal(0xc4d0dc,.48,.52)
+ grille.material=metal(0x9eaab7,.48,.52)
  grille.material.map=grille.material.bumpMap=net
  grille.material.bumpScale=.00072
  // La trama metálica refleja la sala sobre el paño interior oscuro.
  // Sin interpolar otra rejilla: los huecos no devuelven brillo de acero.
  grille.material.onBeforeCompile=sh=>{
+  sh.vertexShader='varying vec3 maskP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nmaskP=position;')
+  sh.fragmentShader='varying vec3 maskP;\n'+sh.fragmentShader
   sh.fragmentShader=sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    vec3 wire=texture2D(map,vMapUv).rgb;
    float steel=smoothstep(.013,.17,wire.g);
-   roughnessFactor=mix(.93,.43,steel);
-   diffuseColor.rgb*=.56+.61*steel;
+   float brow=smoothstep(.035,.114,maskP.y);
+   float lip=smoothstep(.048,.135,-maskP.y);
+   float worn=smoothstep(.068,.107,abs(maskP.x));
+   roughnessFactor=mix(.89,.38,steel)+.052*lip;
+   diffuseColor.rgb*=(.39+.72*steel)*(1.-.42*brow-.33*lip+.41*worn);
   `).replace('#include <metalnessmap_fragment>',`
    float metalnessFactor=.68*steel;
   `)
  }
- grille.material.customProgramCacheKey=()=>'acero-trenzado'
+ grille.material.customProgramCacheKey=()=>'acero-trenzado-contorneado'
+ const rim=[]
+ for(let i=0;i<cols;i++)rim.push(i)
+ for(let i=cols*2-1;i<gp.count;i+=cols)rim.push(i)
+ for(let i=gp.count-2;i>=last;i--)rim.push(i)
+ for(let i=last-cols;i>0;i-=cols)rim.push(i)
+ const edging=rim.map(i=>v().fromBufferAttribute(gp,i))
+ tube(mask,edging,trim,.0072,true,68)
+ tube(mask,edging.map(p=>p.clone().multiplyScalar(1.049)),joint,.00215,true,68)
  for(let s of [-1,1]){
   const cheek=attach(mask,new T.CylinderGeometry(.0175,.0175,.003,24),trim,s*.111,.005,-.043)
   cheek.rotation.z=PI/2
@@ -5665,9 +5691,30 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  const strap=mask.children[3];strap.material=trim
  const bib=mask.children[0]
  bib.material=bib.material.clone()
- bib.material.color.set(0xd2caba)
+ bib.material.color.set(0xcac4b8)
  bib.material.roughness=.94
- tube(bib,Array.from({length:38},(_,i)=>{const a=PI*(-.586+1.172*i/37);return v(.1352*sin(a),-.124,-.1352*cos(a))}),trim,.0029)
+ const drape=(a,t)=>{
+  const x=sin(a),z=cos(a)
+  const fold=.0062*sin(9*a+.41*t)+.0029*cos(19*a-2*t)
+  // La costura alta entra debajo del aro incluso al inclinar la careta.
+  const r=.075+.069*t+fold*(.25+.75*t)
+  return v(r*x,.039-.161*t-.035*t*t*z*z,-r*z)
+ }
+ const bp=[],bu=[],bc=[],bi=[]
+ // Las ondas corren a lo ancho. Bastan seis intervalos longitudinales
+ // para conservar la caída, incluso en el pase de sombras.
+ const across=46,down=6
+ for(let j=0;j<=down;j++)for(let i=0;i<=across;i++){
+  const t=j/down,a=PI*(-.59+1.18*i/across),q=drape(a,t)
+  const sh=(.48+.52*fade(t,.1,.69))*(.95+.05*sin(9*a+.41*t))
+  bp.push(...q.toArray());bu.push(i/across,t);bc.push(sh,sh,sh)
+  if(i&&j){const k=j*(across+1)+i,l=k-across-1;bi.push(l-1,l,k,l-1,k,k-1)}
+ }
+ const cloth=new T.BufferGeometry()
+ for(const [key,values,size] of [['position',bp,3],['uv',bu,2],['color',bc,3]])cloth.setAttribute(key,new T.Float32BufferAttribute(values,size))
+ cloth.setIndex(bi);cloth.computeVertexNormals()
+ bib.geometry=cloth;bib.material.vertexColors=true
+ tube(bib,Array.from({length:across+1},(_,i)=>drape(PI*(-.59+1.18*i/across),1)),trim,.0038,false,across)
  for(let s of [-1,1]){
   const label=s===1?'R':'L'
   const f=opponent.m

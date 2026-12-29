@@ -146,8 +146,11 @@ export function hand(parent,sign,material){
      outgoingLight*=mix(vec3(1.),vec3(.83,.99,.96),dorsal*(1.-smoothstep(.0,1.29,tendril)));
      float folds=abs(mm.z+80.+2.1*sin(mm.x*.3));
      float crease=(1.-smoothstep(.35,2.2,folds))*smoothstep(44.,83.,-mm.z);
-     float palmEdge=smoothstep(31.,54.,mm.z);
-     outgoingLight*=1.-.24*crease-.25*palmEdge;
+     float palmEdge=smoothstep(27.,46.,mm.z);
+     float damp=smoothstep(.34,.75,net)*(.45+.55*dorsal);
+     outgoingLight*=1.-.24*crease-.42*palmEdge;
+     outgoingLight+=vec3(.006,.032,.045)*damp*(1.-palmEdge);
+     outgoingLight+=hotLight*(.13+.09*damp)*pow(max(0.,dot(R,L)),116.)*(1.-palmEdge);
      outgoingLight+=vec3(.029,.009,.004)*joint;
      outgoingLight+=vec3(.034,.021,.009)*dorsal*max(0.,tendons);
      vec3 cell=localSurface*359.;

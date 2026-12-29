@@ -16,7 +16,7 @@ const LPARS=C.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * d
  vec3 irradiance = dotNL * directLight.color;
 #endif`).replace('reflectedLight.directSpecular += irradiance * specularBRDF','reflectedLight.directSpecular += dotNL * directLight.color * specularBRDF');
 /** modo: 'lm' lightmap | 'vl' luz por vértice | 'dyn' tiempo real ; direct: además recibe luces */
-export function patch(m,{baked=null,lmx=1,direct=false,skin=false,cloth=false,glass=0,uB=null,trans=0,occl=1}={}){
+export function patch(m,{baked=null,lmx=1,direct=false,skin=false,grasp=null,cloth=false,glass=0,uB=null,trans=0,occl=1}={}){
  m.defines=m.defines||{};if(baked||direct)m.defines.BPC='';if(skin)m.defines.PIEL='';
  m.onBeforeCompile=s=>{
   s.uniforms.uLM={value:lmx*PI};s.uniforms.uB=uB||{value:1};s.uniforms.uT=U.t;
@@ -67,9 +67,27 @@ export function patch(m,{baked=null,lmx=1,direct=false,skin=false,cloth=false,gl
     outgoingLight+=diffuseColor.rgb*(.021+.046*smoothstep(-.55,.89,faceFill))*vec3(.96,.93,1.15);
     #include <opaque_fragment>
   `)
+  if(grasp){
+    s.uniforms.gripCentre=grasp.centre
+    s.uniforms.gripAxis=grasp.axis
+    // La luz del bar apenas alcanza las yemas que cierran la pinza. La
+    // sombra ancha recoge los otros dedos y la estrecha sigue el dardo.
+    f='uniform vec4 gripCentre;uniform vec3 gripAxis;\n'+f.replace('#include <opaque_fragment>',`
+      vec3 radial=vWP-gripCentre.xyz;
+      float along=dot(radial,gripAxis);
+      radial-=gripAxis*clamp(along,-.035,.033);
+      float gap=length(radial);
+      float inward=smoothstep(-.55,.84,dot(normal,mat3(viewMatrix)*(-radial/max(.00001,gap))));
+      float pocket=1.-smoothstep(.004,.052,gap);
+      float shadow=gripCentre.w*(.55*(1.-smoothstep(.003,.012,gap))+.63*inward*pocket);
+      vec3 fill=vec3(.51,.58,.70)+vec3(.41,.35,.28)*smoothstep(-.32,.84,normal.y-.28*normal.x);
+      outgoingLight*=fill*(1.-vec3(.78,.88,.93)*min(1.,shadow));
+      outgoingLight+=vec3(.086,.025,.014)*pocket*(1.-shadow)*gripCentre.w*rimSkin;
+      #include <opaque_fragment>`)
+  }
   if(glass)f=f.replace('#include <opaque_fragment>',`float fr=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);float al=clamp(mix(diffuseColor.a,min(1.,diffuseColor.a+.55),fr),0.,1.);gl_FragColor=vec4((totalDiffuse+totalEmissiveRadiance)*al+totalSpecular,al);`);
   s.fragmentShader=f};
- m.customProgramCacheKey=()=>[baked,direct,skin,cloth,glass,!!uB,trans,occl].join();return m
+ m.customProgramCacheKey=()=>[baked,direct,skin,!!grasp,cloth,glass,!!uB,trans,occl].join();return m
 }
 //
 export function makeRenderer(cv){

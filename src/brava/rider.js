@@ -533,7 +533,7 @@ export function rider(scene){
        elbow.copy(hinge(shoulder,wrist,poleArm,.315,.29))
      }
      arm.shoulder=shoulder;arm.elbow=elbow;arm.wrist=wrist
-     arm.pose(socketView,elbow,wrist)
+     arm.pose(socketView,elbow,wrist,hand.quaternion)
      hand.position.copy(palm)
      if(i&&s.touch)arm.hand.graze(s,trace)
    }

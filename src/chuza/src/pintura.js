@@ -206,7 +206,21 @@ export const mPalo=(chico,inst)=>mat(/*glsl*/`${VP}varying float vS;void main(){
  float st=1.-smoothstep(.003,.004+.62*fw,abs(abs(z-.269)-.0065));
  st*=min(1.,.012/fw);
  float ra=n3(vec3(an*2.2,z*150.,sd*3.)),pz=smoothstep(.07,.10,z)*(1.-smoothstep(.14,.175,z));float sc=pz*smoothstep(.60,.78,ra)*n3(vec3(an*7.,z*30.,sd));c=mix(c,vec3(.25,.23,.22),sc*.65);c=mix(c,vec3(.62,.55,.43),.25*n3(vL*vec3(40.,40.,22.)+sd));c=mix(c,vec3(.62,.022,.016),st);c=mix(c,vec3(.09,.08,.07),step(z,.011));
- float r=.16+.3*sc;vec3 A=mix(amb(n),amb(normalize(n+V*.6)),.35);float ao=smoothstep(-.02,.16,vP.z)*.45+.55;
+ // La laca se marca a la altura del eje de la bola. Los arañazos
+ // siguen el palo durante el vuelco y también en el reflejo de la pista.
+ float desgaste=0.;
+ ${inst?'':`
+ float cerca=1.-smoothstep(.0016,.0059,length(fwidth(vL)));
+ vec2 arco=vec2(vL.x+.48*vL.y,z+.19*vL.x-.06*vL.y);
+ float estria=n2(arco*vec2(61.,545.)+sd*8.2);
+ float huella=n2(vL.xy*49.+vec2(.8,23.)*z+sd);
+ float marca=smoothstep(.49,.79,huella)*smoothstep(.54,.82,estria);
+ desgaste=cerca*marca*(.21+.79*pz);
+ c*=1.-desgaste*vec3(.56,.52,.47);
+ c*=1.-.09*cerca*smoothstep(.85,1.,estria);
+ c+=vec3(.16,.073,.04)*st*desgaste;
+ `}
+ float r=.136+.32*sc+.33*desgaste;vec3 A=mix(amb(n),amb(normalize(n+V*.6)),.35);float ao=smoothstep(-.02,.16,vP.z)*.45+.55;
  vec3 L=uLuzP+vec3(floor(vP.x/1.8+.5)*1.8,0.,0.)-vP;float ld=length(L);L/=ld;float nl=max(dot(n,L),0.);
  float nv=clamp(dot(n,V),.02,1.),F=fres(nv,.05,r);vec3 R=reflect(-V,n);vec3 e=envS(vP,R,r);e+=uLuzC*ggx(n,V,L,.24)*nl*1.4;
  // rebote de la madera
@@ -219,7 +233,11 @@ export const mPalo=(chico,inst)=>mat(/*glsl*/`${VP}varying float vS;void main(){
  // Laca blanca. Franja larga de la boca y relleno frío de la cara opuesta.
  vec2 tube=vec2(17.42,.618)-vP.yz;
  float line=pow(max(0.,dot(normalize(tube),R.yz)),72.);
- e+=tubos(vP,R,r);
+ e+=tubos(vP,R,r)*1.34;
+ // Reflejo de las lámparas del salón, desenfocado según la rugosidad.
+ // Respetar la boca del foso para que no atraviese el techo.
+ float delante=smoothstep(.0,.44,-R.y-.84*max(R.z,.0));
+ e+=luces(vP,R,r)*delante*.81;
  // Luz devuelta por la pintura de las defensas y la boca al fondo del foso.
  vec3 lado=mix(vec3(.06,.157,.19),vec3(.076,.153,.216),uSede.y);
  A+=(1.-uSede.z)*uPotencia*(lado*abs(n.x)*.82+vec3(.135,.105,.067)*max(0.,n.y));
@@ -228,15 +246,15 @@ export const mPalo=(chico,inst)=>mat(/*glsl*/`${VP}varying float vS;void main(){
  float v=1./(1.+.62*ld*ld);
  vec3 wrap=vec3(.092,.048,.021)*max(0.,dot(-n,L))*v;
  A*=vec3(.87,.92,.98)/(1.+.32*max(0.,max(A.r,A.g)-.65));
- vec3 light=c*(A*(.50+.49*nl)*shoulder*rowLight+uPotencia*(wrap+mad*.038*max(-n.z,0.)))*(1.-F)
-     +e*F*(.31+.41*ao)+uPotencia*(edge*rim*.152+uLuzC*v*line*(1.-sc)*.39*(1.-uSede.z));
+ vec3 light=c*(A*(.51+.49*nl)*shoulder*rowLight+uPotencia*(wrap+mad*.082*max(-n.z,0.)))*(1.-F)
+     +e*F*(.36+.55*ao)+uPotencia*(edge*rim*.118+uLuzC*v*line*(1.-sc)*.39*(1.-uSede.z));
  // Dos defensas laterales proyectan una línea sobre la laca.
  float signoX=sign(R.x);
  float localX=vP.x-1.8*floor(vP.x/1.8+.5);
  float t=(.748-signoX*localX)/max(.001,abs(R.x));
  float d=abs(vP.z+R.z*t-.58);
  float luzLateral=exp(-d/(.006+.94*r*r*t)-1.6*abs(vP.y+R.y*t-18.18));
- light+=uPotencia*(1.-uSede.z)*uLuzC*luzLateral*(.12+.7*F)*(1.-sc);
+ light+=uPotencia*(1.-uSede.z)*uLuzC*luzLateral*(.23+.89*F)*(1.-sc)*(1.-desgaste);
  ${inst?'':`
  // Oclusión local entre pinos y resina. Los centros se actualizan antes
  // del espejo y de la toma principal, incluso al recorrer una repetición.

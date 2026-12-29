@@ -80,7 +80,9 @@ try{
   await page.close()
  }
 }finally{
- mkdirSync('informes/liza/forja-luz',{recursive:true})
- writeFileSync('informes/liza/forja-luz/brazos.json',JSON.stringify(data,null,2))
+ if(!process.env.MEMORIA){
+  mkdirSync('informes/liza/forja-luz',{recursive:true})
+  writeFileSync('informes/liza/forja-luz/brazos.json',JSON.stringify(data,null,2))
+ }
  await browser.close()
 }

@@ -18,6 +18,49 @@ function glowMap(){
   ctx.fillStyle=g;ctx.fillRect(0,0,128,128)
   return new T.CanvasTexture(c)
 }
+// Cinta de sarga de señalización tensada por la corteza. Todas las ramas
+// reutilizan la misma malla. La doble vuelta tiene dos orillos más claros.
+function trailBand(){
+  const geo=new T.CylinderGeometry(1,1,1,48,18,true),p=geo.attributes.position
+  const uv=geo.attributes.uv,color=[]
+  for(let k=0;k<p.count;k++){
+    const u=uv.getX(k),v=uv.getY(k),a=u*2*PI
+    const fold=sin(9*a+3.4*v+sin(3*a))+sin(15*a-2.1*v)*.45
+    const selvedge=abs(2*v-1)
+    const r=1.007+.015*fold+.009*sin(4*a+v*8)+.012*smooth((selvedge-.75)/.24)
+    const tilt=.039*sin(2*a+.3)+.013*cos(5*a)
+    p.setXYZ(k,sin(a)*r,v-.5+tilt,cos(a)*r)
+    const shade=.85+.087*fold+.05*cos(a*5)
+    color.push(shade,shade,shade)
+  }
+  geo.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  geo.computeVertexNormals()
+  const fabric=document.createElement('canvas');fabric.width=512;fabric.height=96
+  const ctx=fabric.getContext('2d'),rng=seed(819)
+  ctx.fillStyle='#ff902a';ctx.fillRect(0,0,512,96)
+  for(let i=0;i<512;i++){
+    ctx.fillStyle='rgba(82,34,9,'+(.025+.11*rng())+')'
+    ctx.fillRect(i,0,1,96)
+  }
+  for(let i=0;i<96;i+=2){
+    ctx.fillStyle=i%4?'#862e142a':'#ffd7a244';ctx.fillRect(0,i,512,1)
+  }
+  for(const y of [5,89]){
+    ctx.fillStyle='#702b12';ctx.fillRect(0,y-3,512,7)
+    ctx.fillStyle='#ffe1a6';ctx.fillRect(0,y-2,512,4)
+    for(let i=0;i<512;i+=8){
+      ctx.fillStyle='#773a1588';ctx.fillRect(i,y-2,2,4)
+    }
+  }
+  for(let j=0;j<200;j++){
+    ctx.fillStyle='rgba(80,37,13,'+(.04+.24*rng())+')'
+    ctx.fillRect(rng()*512,rng()*96,1+rng()*6,1+rng()*2)
+  }
+  const map=new T.CanvasTexture(fabric)
+  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.anisotropy=4
+  return new Batch(geo,new T.MeshStandardMaterial({map,vertexColors:true,bumpMap:map,
+    bumpScale:.00091,roughness:.53,emissive:0x5f3118,emissiveMap:map,side:T.DoubleSide}))
+}
 function landmarks(scene,t,glow){
   const wood=new T.MeshLambertMaterial({map:t.planks}),bark=new T.MeshStandardMaterial({map:t.bark,bumpMap:t.bark,bumpScale:.008,roughness:.53})
   const board=new Batch(new T.BoxGeometry(),wood),logs=new Batch(new T.CylinderGeometry(.94,1,1,14),bark)
@@ -45,7 +88,7 @@ function landmarks(scene,t,glow){
   const stone=new Batch(boulder,basalt)
   const shoots=new Batch(lance(),new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
   const forks=new Batch(new T.CylinderGeometry(.43,1,1,8),bark)
-  const ribbon=new Batch(new T.CylinderGeometry(1,1,1,16,1,true),new T.MeshStandardMaterial({color:0xf49d38,roughness:.68,emissive:0x572103}))
+  const ribbon=trailBand()
   const markers=new Batch(new T.BoxGeometry(),new T.MeshBasicMaterial({color:0xffeeb2}))
   const flare=new T.SpriteMaterial({map:glow,color:0xff852a,opacity:.77,depthWrite:false,blending:T.AdditiveBlending})
   const rnd=seed(101)
@@ -83,9 +126,12 @@ function landmarks(scene,t,glow){
         const u=j*.447-3.52
         logs.between(stem(u-.019),stem(u+.478),.19-.0052*j,0x998375)
       }
-      for(const a of [-1,1]){
-        const u=a*1.37
-        ribbon.between(stem(u-.084),stem(u+.084),a===1?.151:.189)
+      // Rodear los segmentos que se dibujan, incluso cuando la curva
+      // ideal se aparte de la cuerda recta entre muestras.
+      for(const j of [4,10]){
+        const u=j*.447-3.52,from=stem(u-.019),to=stem(u+.478)
+        const mark=v=>from.clone().lerp(to,v)
+        ribbon.between(mark(.42),mark(.76),(.19-.0052*j)*1.007)
       }
       for(let j=0;j<7;j++){
         const u=-3.22+j+.33*rnd(),base=stem(u),sign=limb()<.5?1:-1
@@ -329,7 +375,7 @@ export async function scene3d(canvas,lost,restored){
   const warm=new T.PointLight(lampColor,4,5);scene.add(warm)
   const updateActor=actor(scene,person,glow)
   const neck=steed.getObjectByName('Cuello'),ears=['OrejaL','OrejaR'].map(n=>steed.getObjectByName(n))
-  const grip=reins(neck),groom=forelock(neck,U)
+  const grip=reins(neck,U),groom=forelock(neck,U)
   const legs=['DelanteraL','DelanteraR','TraseraL','TraseraR'].map(n=>steed.getObjectByName(n))
   let budget=1,frames=0,frameCost=0
   function resize(){

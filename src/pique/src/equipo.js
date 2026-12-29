@@ -125,22 +125,68 @@ export function unirCuello(s,color,zn,cy){
   outgoingLight=mix(outgoingLight,uBasePiel*diffuseNeck,neckBlend*.96);
   #include <opaque_fragment>`)
 }
+// Coordenadas anatómicas en reposo. Se construyen una vez por malla:
+// flexión de las falanges y giro de muñeca no deslizan tendones ni pliegues.
+export function dorso(g,rig){
+ const p=g.attributes.position,data=new Float32Array(p.count*4)
+ const v=a=>new T.Vector3().fromArray(a)
+ const tmp=new T.Vector3(),point=new T.Vector3()
+ for(const side of ['L','R']){
+  const bone=n=>v(rig.h[rig.ix[n+'.'+side]])
+  const base=bone('wrist'),inside=v(rig.palm[side]),rays=[]
+  for(let j=1;j<=5;j++){
+   const root=bone('finger'+j+'-1')
+   const joints=[root,bone('finger'+j+'-2'),bone('finger'+j+'-3')]
+   const axis=joints[2].clone().sub(root).normalize()
+   const tendon=new T.Line3(base.clone().lerp(root,.11),root)
+   rays.push({joints,axis,tendon})
+  }
+  for(let i=0;i<p.count;i++){
+   point.fromBufferAttribute(p,i)
+   if(point.distanceToSquared(base)>.064)continue
+   let heat=0,relief=0,phase=0,nearest=1
+   const normal=g.attributes.normal
+   const dorsal=fade(-tmp.fromBufferAttribute(normal,i).dot(inside),.1,.84)
+   for(const {joints,axis,tendon} of rays){
+    tendon.closestPointToPoint(point,true,tmp)
+    const depth=tmp.sub(point).dot(inside)
+    const d=tmp.addScaledVector(inside,-depth).length()
+    const along=tendon.closestPointToPointParameter(point,true)
+    relief=Math.max(relief,(1-fade(d,.002,.012))*fade(along,.06,.42)*(1-fade(along,.74,1)))
+    for(const joint of joints){
+     tmp.copy(point).sub(joint)
+     const offset=tmp.dot(axis),r=tmp.lengthSq()
+     if(r<nearest){
+      nearest=r
+      phase=offset
+      heat=(1-fade(Math.abs(offset),.004,.018))*(joint===joints[0]?.14:.36+.64*dorsal)
+     }
+    }
+   }
+   const o=i*4
+   data[o]=phase;data[o+1]=heat*(1-fade(nearest,.00012,.0005))
+   data[o+2]=relief*dorsal;data[o+3]=1-fade(point.distanceTo(base),.197,.25)
+  }
+ }
+ g.setAttribute('articulacion',new T.BufferAttribute(data,4))
+}
 export function dermis(m,base,tono,zn,cy){
  const color=new T.Color(tono)
  color.perfil=new T.Matrix3()
  const pelota={value:new T.Vector3(0,0,-3)}
- m.customProgramCacheKey=()=> 'pique-piel-3'
+ m.customProgramCacheKey=()=> 'pique-piel-4'
  m.onBeforeCompile=s=>{
   base(s)
   unirCuello(s,color,zn,cy)
   s.uniforms.uBalon=pelota
   s.uniforms.uPiel={value:color}
   s.uniforms.uCut={value:zn}
-  s.vertexShader='varying vec3 reposo,mundo;\n'+s.vertexShader.replace('#include <project_vertex>',`
+  s.vertexShader='attribute vec4 articulacion;varying vec4 vJunta;varying vec3 reposo,mundo;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   vJunta=articulacion;
    reposo=position;
    mundo=(modelMatrix*vec4(transformed,1.)).xyz;
    #include <project_vertex>`)
-  s.fragmentShader='uniform vec3 uBalon,uPiel;uniform float uCut;varying vec3 reposo,mundo;\n'+s.fragmentShader
+  s.fragmentShader='uniform vec3 uBalon,uPiel;uniform float uCut;varying vec4 vJunta;varying vec3 reposo,mundo;\n'+s.fragmentShader
    .replace('#include <roughnessmap_fragment>',`
     vec2 poreUV=vec2(reposo.x+.51*reposo.y,reposo.z+.21*reposo.y)*.88;
     vec3 muestra=texture2D(normalMap,poreUV).xyz-.5;
@@ -152,12 +198,27 @@ export function dermis(m,base,tono,zn,cy){
     diffuseColor.rgb=mix(diffuseColor.rgb,uPiel,mix(cobertura,.945,nuca));
     diffuseColor.rgb*=1.+(.168*muestra.b+.18*muestra.r)*cerca+.080*mancha;
     float roughnessFactor=clamp(.526-uSu*.132+.057*vC.g+.25*muestra.x+.098*mancha,.315,.76);
+    float handDetail=cerca*vJunta.w;
+    float jointWidth=fwidth(vJunta.x);
+    float jointLine=vJunta.x+.0021*mancha+.00096*muestra.g+.00083*sin(171.*reposo.y);
+    float folds=min(abs(jointLine-.00062),abs(jointLine+.0025)*1.9);
+    float lines=(1.-smoothstep(.00012,.00071+.5*jointWidth,folds))*(1.-smoothstep(.0009,.0027,jointWidth));
+    float flush=vJunta.y*handDetail;
+    float tendon=vJunta.z*handDetail;
+    diffuseColor.rgb*=1.+flush*(vec3(.078,-.119,-.110)-lines*.15)
+                      +tendon*vec3(.05,.09,.11)+(.21*muestra.r+.15*mancha)*handDetail;
+    roughnessFactor=clamp(roughnessFactor-.068*flush-.034*tendon+.055*lines*flush,.30,.78);
     float radio=length(mundo-uBalon);
     float ao=1.-smoothstep(.118,.148,radio);
     diffuseColor.rgb*=mix(vec3(1.),vec3(.41,.31,.26),ao);
    `)
    .replace('#include <normal_fragment_maps>',`
-    normal=normalize(normal+tbn*vec3(muestra.xy*.38*cerca,0.));
+    float reliefH=.00073*tendon+.00036*flush-.00018*lines*flush;
+    vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition);
+    vec3 dx=cross(sy,normal),dy=cross(normal,sx);
+    float det=dot(sx,dx);
+    vec3 slope=(dFdx(reliefH)*dx+dFdy(reliefH)*dy)*sign(det)/max(abs(det),1.e-9);
+    normal=normalize(normal+tbn*vec3(muestra.xy*(.38+.43*handDetail)*cerca,0.)-clamp(slope,-.22,.22));
    `)
    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
     reflectedLight.indirectDiffuse*=vec3(.95,.97,1.035);

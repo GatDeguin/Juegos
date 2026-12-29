@@ -21,9 +21,11 @@ const webOrigin='https://arcade.test'
 const faces=new Set(['pu','pi','ur','li','gf','tt','tl','te'])
 // Solo en memoria, en la copia de prueba. Comprobar que la transferencia
 // mueve vértices en las mallas reales y que todos sus datos sean finitos.
-function inspectGNM(source){
+function inspectGNM(source,id){
  // La topología nativa de GNM conserva cinco canales con sus nombres.
- if(source.includes('.userData.gnm=')){
+ // Pulso empaqueta las dos rutas. En combate los boxeadores usan
+ // gnmRetarget, aunque Inés no aparezca en el encuadre del asalto.
+ if(id!=='pu'&&source.includes('.userData.gnm=')){
   const m=/([\w$]+)\.userData\.gnm=\{version:4,/.exec(source)
   if(!m)throw Error('Revisar el punto de medición de la malla GNM')
   return source.slice(0,m.index)+'window.__gnmTest('+m[1]+'),'+source.slice(m.index)
@@ -58,7 +60,7 @@ async function localWeb(p,id){
   const file=path.resolve(docs,'.'+decodeURIComponent(url.pathname))
   if(!file.startsWith(docs+path.sep)||!fs.statSync(file,{throwIfNoEntry:false})?.isFile())return route.fulfill({status:404})
   if(file.endsWith('.html')&&faces.has(id)){
-   const body=inspectGNM(fs.readFileSync(file,'utf8'))
+   const body=inspectGNM(fs.readFileSync(file,'utf8'),id)
    return route.fulfill({contentType:'text/html; charset=utf-8',body})
   }
   return route.fulfill({path:file})

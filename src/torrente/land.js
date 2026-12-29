@@ -54,14 +54,27 @@ export function landscape(U){
    stone*=mix(vec3(.91,.93,1.),vec3(1.14,1.03,.94),smoothstep(.29,.67,detail.r+.18*sin(layer)));
    stone*=1.-joint*.24*smoothstep(.15,.73,grit.r)*(1.-abs(n.y));
    float foliage=smoothstep(.64,1.1,n.y*.5+detail.r*.69+grit.g*.56)*smoothstep(.23,1.55,f.x)*(1.-f.y);
-   vec3 moss=mix(vec3(.034,.111,.054),vec3(.51,.597,.164),smoothstep(.14,.62,detail.b*grit.g*2.));
+   // Break up the moss at fingertip scale on nearby boulders. The
+   // long fissures continue across the top, where the rain pools.
+   vec2 cutUV=vec2(.93*P.x+.36*P.z+.23*P.y,P.y-.52*P.z+.18*P.x);
+   vec4 speck=texture2D(grain,cutUV*1.37+.036*detail.bg);
+   float localRock=1.-smoothstep(4.,17.,length(cameraPosition-P));
+   float strata=cutUV.y*2.6-.36*cutUV.x+.53*detail.r+.11*speck.r;
+   float fracture=abs(fract(strata)-.5);
+   float footprint=clamp(fwidth(strata),.001,.25);
+   float fault=(1.-smoothstep(.009,.035+footprint,fracture))*localRock*(1.-smoothstep(.045,.19,footprint));
+   fault*=smoothstep(.28,.68,grit.r+detail.b*.36);
+   vec3 moss=mix(vec3(.031,.084,.028),vec3(.287,.349,.084),smoothstep(.14,.64,detail.b*grit.g*2.));
+   foliage*=mix(1.,smoothstep(.28,.73,.65*speck.r+.37*detail.g+.24*grit.b),localRock);
+   moss*=1.+localRock*(speck.b+speck.g-1.)*.53;
    stone=mix(stone,moss,foliage*.92);
+   stone*=1.-.57*fault+.37*localRock*(speck.r-.5);
    // Reorient the triplanar derivative maps to the three cliff faces.
    vec2 gx=texture2D(grain,P.zy*.43).gb-.5;
    vec2 gy=texture2D(grain,P.xz*.43).gb-.5;
    vec2 gz=texture2D(grain,P.xy*.43).gb-.5;
    vec3 slope=weights.x*vec3(0.,gx.y,gx.x)+weights.y*vec3(gy.x,0.,gy.y)+weights.z*vec3(gz,0.);
-   vec3 micro=normalize(n+slope*.79+(detail.yzw-.5)*.36);
+   vec3 micro=normalize(n+slope*.79+(detail.yzw-.5)*.36+localRock*.29*(speck.gbr-.5));
    vec3 sun=sunlight;
    float sunlit=sunAt(P,n);
    float k=max(0.,dot(sun,micro));
@@ -83,7 +96,9 @@ export function landscape(U){
    float mineralBand=layer*.6+grit.r*.64;
    float vein=1.-smoothstep(.006,.051+fwidth(mineralBand)*.3,abs(sin(mineralBand)));
    col+=vec3(.16,.142,.112)*shore*vein*(.28+.72*grit.r);
-   float spec=pow(max(0.,dot(micro,normalize(sun+V))),20.);
+   float spec=pow(max(0.,dot(micro,normalize(sun+V))),20.+64.*wet*localRock*speck.r);
+   float beads=localRock*wet*smoothstep(.46,.81,speck.b+.16*grit.g)*(1.-foliage);
+   col+=beads*(.04+.31*edgeWet+.65*sunlit*spec)*vec3(.37,.54,.64);
    col+=wet*(.114*max(micro.y,0.)+spec*.69*sunlit)*vec3(.92,.97,1.);
    col+=vec3(.02,.32,.44)*f.y*exp(-abs(f.x)*.62)*(.7+detail.g);
    col*=1.-.23*f.y;
@@ -169,7 +184,7 @@ export function landscape(U){
   }
   return {points,faces}
  }
- const baseRock=rockTopology(3),smallRock=rockTopology(1)
+ const baseRock=rockTopology(3),smallRock=rockTopology(1),riverRock=rockTopology(9)
  return function* terrain(group,from,to){
   const random=rng(from+183)
   const pos=[],traits=[],indices=[],plants=[],grass=[],scatter=rng(from+23427)
@@ -191,11 +206,14 @@ export function landscape(U){
   function boulder(s,u,r,h,base,rz,detail=true){
    const x0=centre(s)+u,phase=random()*8,shade=.67+random()*.55,depth=cave(s)
    const offset=pos.length/3
-   const {points,faces}=detail?baseRock:smallRock,alt=river(s)+base
+   const {points,faces}=detail==='channel'?riverRock:detail?baseRock:smallRock,alt=river(s)+base
    for(let i=0;i<points.length;i+=3){
     const x=points[i],y=points[i+1],z=points[i+2]
     const a=1+.095*sin(x*5+phase)*cos(y*4.7)+.058*sin(z*8+x*7+phase)+.032*cos(y*11-z*14)
-    const ty=(y*a+.12*x+.076*z)*h
+    // Keep the collision envelope. Weather only the exposed upper face.
+    const beds=detail==='channel'?smooth(.04,.55,y)*(.025*sin(z*19+x*23+phase)
+       -.035*Math.abs(cos(y*17+z*9+phase))+.014*cos(x*26-z*19)):0
+    const ty=(y*a+.12*x+.076*z+beds)*h
     pos.push(x0+(x*a+.16*z)*r,alt+ty,-s+z*rz*a)
     traits.push(base+ty,depth,shade)
    }
@@ -207,7 +225,7 @@ export function landscape(U){
     boulder(s,sign*(width(s)+7),4.58,h*.72,h*.37,span*.34)
    }
   }
-  for(const r of rocks)if(r.s>=from&&r.s<to)boulder(r.s,r.u,r.r,r.h,-.035,r.r)
+  for(const r of rocks)if(r.s>=from&&r.s<to)boulder(r.s,r.u,r.r,r.h,-.035,r.r,'channel')
   for(const side of [-1,1]){
    const bank=(s,v)=>{
     const a=s*side

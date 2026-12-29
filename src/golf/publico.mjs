@@ -15,11 +15,12 @@ function spectator(){
   k.add(cyl(r1,r0,a.distanceTo(b),8),0xffffff,part,{at:a.clone().lerp(b,.5).toArray(),rot:e.toArray()})
  }
  oval(LOWER,0,.888,0,.183,.143,.125)
- k.add(lathe([[0,.938],[.171,.938],[.18,.971],[.179,1.02],[.17,1.107],[.187,1.244],[.194,1.325],[.19,1.397],[.165,1.427],[.078,1.465],[0,1.465]],14),0xffffff,POLO,{scale:[1,1,.69]})
+ k.add(lathe([[0,.938],[.174,.938],[.191,.96],[.197,.989],[.182,1.016],[.181,1.04],[.185,1.058],[.176,1.11],[.175,1.16],[.194,1.244],[.205,1.31],[.204,1.352],[.193,1.397],[.165,1.427],[.078,1.465],[0,1.465]],14),0xffffff,POLO,{scale:[1,1,.69]})
  k.add(cyl(.18,.18,.035,12),0x463731,0,{at:[0,.939,0],scale:[1,1,.72]})
  k.add(cyl(.099,.084,.051,12),0xe5dfcc,POLO,{at:[0,1.46,0]})
  limb(SKIN,V(0,1.43,0),V(0,1.56,.025),.068,.063)
  oval(SKIN,0,1.61,.033,.092,.122,.104)
+ oval(SKIN,0,1.553,.064,.077,.065,.073)
  oval(SKIN,0,1.602,.137,.016,.021,.021)
  oval(HAIR,0,1.657,-.001,.098,.094,.104)
  oval(TAIL,0,1.535,-.108,.066,.137,.042)
@@ -35,7 +36,7 @@ function spectator(){
   oval(0,ankle.x,.023,ankle.z+.047,.069,.024,.147,0x33322e)
   const shoulder=V(s*.191,1.37,0),elbow=V(s*.234,1.084,.095),hand=V(s*.084,1.208,.308)
   oval(POLO,shoulder.x,shoulder.y,0,.072,.077,.082)
-  limb(POLO,shoulder,shoulder.clone().lerp(elbow,.62),.076,.063)
+  limb(POLO,shoulder,shoulder.clone().lerp(elbow,.62),.081,.069)
   limb(SKIN,shoulder.clone().lerp(elbow,.56),elbow,.054,.042)
   oval(SKIN,elbow.x,elbow.y,elbow.z,.042,.046,.046)
   const arm=s<0?LEFT:RIGHT
@@ -70,6 +71,8 @@ const vertex=`
    if(manner.y<.28 || (manner.y>.71 && phase*s>0.))
     idle=vec3(-s*.028,-.266,-.046+.03*sin(galleryTime*1.8+phase));
    else if(manner.y>.58)idle=vec3(-s*.249,.101+s*.041,.121);
+   else if(manner.y>.42)idle=vec3(-s*.17,.214+s*.024,.113);
+   idle.y+=.018*sin(phase+galleryTime*1.9+s*1.61);
    float cheer=smoothstep(.0,.58,applause-.32*manner.z);
    float clap=.5+.5*cos(galleryTime*(14.+manner.y*6.)+phase);
    vec3 clapping=vec3(-s*(.124+.081*clap),.14+sway,.179-.049*clap);
@@ -88,11 +91,29 @@ const vertex=`
    v.yz=rx*(v.yz-vec2(1.535,.02))+vec2(1.535,.02);
    v.xz=ry*v.xz;n.yz=rx*n.yz;n.xz=ry*n.xz;
   }
-  if(part==2. && abs(v.x)<.18)v.x*=1.-.16*step(manner.z,.4)*smoothstep(.94,1.09,v.y)*(1.-smoothstep(1.09,1.3,v.y));
+  // Variación de complexión, respiración y caída de la tela. Se usa
+  // también al dibujar la profundidad para mantener la silueta en el piso.
+  float ribs=smoothstep(.94,1.09,v.y)*(1.-smoothstep(1.19,1.37,v.y));
+  float chest=smoothstep(.85,1.19,v.y)*(1.-smoothstep(1.32,1.49,v.y));
+  if(part==2. && abs(v.x)<.18){
+   float fold=sin(v.y*44.+phase+6.*v.x)*.012*ribs;
+   v.x*=1.+(manner.z-.54)*.36*ribs;
+   v.z+=sign(v.z)*(.006*chest*sin(phase+galleryTime*2.14)+fold);
+  }
   float leg=1.-smoothstep(.1,.88,v.y);
   v.z+=leg*sign(v.x)*(.21*sin(phase)-.04);
   v.x+=leg*sign(v.x)*(.055*cos(phase));
-  v.x+=(sway+.094*sin(phase))*smoothstep(.08,1.5,v.y);
+  // Pie de carga y cadera contraria. Las plantas permanecen fijas.
+  float support=sin(phase+.84);
+  float shift=smoothstep(.14,.89,v.y);
+  float torso=smoothstep(.81,1.5,v.y);
+  float bend=.095*(.08+manner.x*.14)+sway*1.62;
+  v.x+=support*(.114*shift-.078*torso)+sway*torso;
+  v.y-=chest*support*v.x*.15;
+  v.z+=bend*torso+.06*support*shift;
+  float twist=torso*(.31*support+sway*3.2);
+  mat2 turn=mat2(cos(twist),sin(twist),-sin(twist),cos(twist));
+  v.xz=turn*v.xz;n.xz=turn*n.xz;
   return v;
  }
 `
@@ -101,8 +122,21 @@ const color=`
  if(surf.x==1.||surf.x==6.||surf.x==7.)dye=complexion;
  if(surf.x==2.){
   dye*=instanceColor;
+  vec3 trim=manner.w<.54?vec3(.78,.76,.66):vec3(.024,.049,.069);
+  float seam=position.y+position.x*.067*sin(manner.x);
+  float panel=1.-smoothstep(.018,.091,abs(seam-1.312));
+  if(manner.y>.49)dye=mix(dye,trim,panel*.72);
+  if(manner.w>.64&&seam<1.19)dye=mix(dye,trousers,.4);
+  if(abs(position.x)>.21&&position.y<1.218)dye=mix(dye,trim,.81);
+  dye*=.78+.22*max(normal.z,abs(normal.x));
+  dye*=.84+.16*smoothstep(.96,1.12,position.y);
   if(position.y>1.42 && manner.y>.56)dye=mix(dye,vec3(.76,.74,.69),.6);
   if(position.y<1.1)dye*=.84;
+ }
+ if(surf.x==1.){
+  float chin=1.-smoothstep(.034,.11,abs(position.y-1.49));
+  float brim=smoothstep(1.58,1.64,position.y)*step(.28,manner.w);
+  dye*=1.-.49*chin-.59*brim;
  }
  if(surf.x==3.)dye=position.y<.51&&manner.z<.26?complexion:trousers;
  if(surf.x==4.)dye=manner.y>.36?vec3(.81,.8,.74):instanceColor;

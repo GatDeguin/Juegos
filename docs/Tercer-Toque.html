@@ -4639,24 +4639,40 @@ vW=position;`),C.fragmentShader=C.fragmentShader.replace("#include <common>",`
 `+t.fragmentShader,t.fragmentShader=t.fragmentShader.replace("#include <emissivemap_fragment>",`
       vec3 w=cameraPosition-vViewPosition*mat3(viewMatrix);
       vec3 n=normal*mat3(viewMatrix);
-      vec2 uv=abs(n.z)>.7?w.xy:w.yz;
+      vec2 uv=abs(n.z)>.7?w.xy:(abs(n.y)>.7?w.xz:w.yz);
       vec4 veta=texture2D(tPolvo,uv*vec2(.165,.095));
       vec3 frente=-normalize(vViewPosition)*mat3(viewMatrix);
-      vec3 vidrioN=normalize(n+.058*(veta.rgb-.5));
+      // Cada pa\xF1o est\xE1 ligeramente vencido. Las divisiones siguen la
+      // herrer\xEDa de sedes.py, no una rejilla pegada a la c\xE1mara.
+      bool lado=abs(n.x)>.9;
+      float hueco=abs(w.y)<5.4?2.75:(abs(w.y)<10.9?8.2:13.6);
+      vec2 hoja=lado?vec2((abs(w.y)-hueco+1.35)/.54,(w.z-1.75)/.55):uv*.78;
+      vec2 cel=floor(hoja);
+      vec2 filo=min(fract(hoja),1.-fract(hoja));
+      float mugre=lado?1.-smoothstep(.01,.09,min(filo.x,filo.y)):0.;
+      float tinte=fract(52.982*fract(dot(cel,vec2(.06711,.00584))+hueco*.83));
+      float escurrido=texture2D(tPolvo,uv*vec2(2.73,.18)).g;
+      vec3 vidrioN=normalize(n+.022*(veta.rgb-.5)+vec3(.0,.012,-.007)*(tinte-.5));
       vec3 dentro=refract(frente,vidrioN,1./1.51);
       vec3 fuera=refract(dentro,n,1.51);
+      if(dot(fuera,fuera)<.5)fuera=reflect(dentro,n);
       float F=.04+.96*pow(1.-saturate(-dot(n,frente)),5.);
       vec3 fondo=w+fuera*16.+dentro*.016;
       float nubes=texture2D(tPolvo,fondo.xy*.011+fondo.z*.018).g;
       float borde=texture2D(tPolvo,fondo.xy*.045).r;
-      float horizonte=smoothstep(-1.,3.2,fondo.z-5.*borde);
-      vec3 cielo=mix(vec3(1.96,2.07,2.32),vec3(.51,1.08,2.13),smoothstep(.0,.82,fuera.z));
-      vec3 lejos=mix(vec3(.21,.31,.32),vec3(.69,.77,.73),borde);
-      float impureza=clamp(.2+.72*(veta.g-.5)+.15*veta.b,.04,.7);
+      // Dos masas difusas de follaje con paralaje, bajo el cielo de tarde.
+      float follaje=texture2D(tPolvo,fondo.xy*.161+fondo.z*.09).r;
+      float horizonte=smoothstep(-1.32,1.32,fondo.z-1.6-4.95*borde-1.22*follaje);
+      vec3 cielo=mix(vec3(1.54,1.61,1.72),vec3(.34,.73,1.27),smoothstep(.04,.57,fuera.z));
+      vec3 lejos=mix(vec3(.063,.135,.112),vec3(.49,.56,.37),.63*borde+.37*follaje);
+      float impureza=clamp(.17+.46*(veta.g-.5)+.13*veta.b+.23*mugre,.06,.72);
       float sol=pow(saturate(dot(fuera,vec3(-.872,.185,.454))),13.);
       vec3 exterior=mix(lejos,cielo,horizonte)*(.42+.95*nubes);
       exterior+=vec3(4.,2.65,1.16)*sol;
-      totalEmissiveRadiance=mix(exterior,vec3(1.67,1.52,1.31),impureza)*(1.-.83*F);
+      float paso=lado?mix(.34,.72,tinte):.61;
+      paso*=1.-.47*mugre+.16*(escurrido-.5);
+      totalEmissiveRadiance=mix(exterior,vec3(.72,.65,.52),impureza)*paso*(1.-.82*F);
+      roughnessFactor=clamp(.21+.47*impureza+.07*escurrido,.18,.76);
     `)},e}function eC(i,A,e){let t=new Te({emissiveMap:i,emissive:16777215,emissiveIntensity:A,color:1118745,side:De,roughness:.39,transparent:!e,map:e?null:i});return e&&(t.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace("#include <emissivemap_fragment>",`
       #include <emissivemap_fragment>
       vec2 diodo=vEmissiveMapUv*vec2(640.,40.);

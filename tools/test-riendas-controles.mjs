@@ -123,7 +123,9 @@ for(const dir of [-1,1]){
   for(let i=0;i<45;i++)tick(g,{},1/60)
   assert.equal(g.skips,1)
 }
-const dir='qa/crecida/contraste'
-fs.mkdirSync(dir,{recursive:true})
-fs.writeFileSync(dir+'/controles.json',JSON.stringify({checks,trials,stability},null,2))
+if(!process.env.MEMORIA){
+  const dir='qa/crecida/contraste'
+  fs.mkdirSync(dir,{recursive:true})
+  fs.writeFileSync(dir+'/controles.json',JSON.stringify({checks,trials,stability},null,2))
+}
 console.log(checks.length,'combinaciones de cámara y sensibilidad,',trials.length,'frenadas y salidas, 8 casos de tiempo agotado OK')

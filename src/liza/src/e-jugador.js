@@ -95,7 +95,8 @@ class Player {
   dispose() { scene.remove(this.group); this.cu.dispose(); }
   build() { // brazos con anatomía real, manga y guante según el equipo
     const g = this.gear, C = this.cu = new Cuerpo('jugador', 1.03, { sucio: .55 }), cap = { sombra: false }, G = C.un; if (g.body === 'camisa') { C.piel(cap); } const t = { camisa: 'camisa', gambeson: 'gambeson', coraza: 'gambeson', malla: 'malla' }[g.body];
-    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1 }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1 }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G, doble:true }), cap); if(g.body!=='camisa'){
+    G.uFlexion={value:new THREE.Vector2()}
+    const mt = { camisa: { t: 'lino', esc: 6, tono: 0xcdbd98, tipo: 'tela', pliegue: 1, manga:true }, gambeson: { t: 'lino', esc: 7, tono: 0x8a7652, tipo: 'acolchado', pliegue: 1, manga:true }, malla: { tipo: 'malla', metal: .92, tono: 0xb4b8bc, env: 1.25 } }; if (t === 'malla') C.add('gambeson', pbr({ ...mt.gambeson, tono: 0x7d6f58, g: G }), cap); C.add(t, pbr({ ...mt[t], g: G, doble:true }), cap); if(g.body!=='camisa'){
       if(g.arms==='guanteletes')C.add('guantes',pbr({t:'cuero',esc:6,tono:0x9c7a58,tipo:'cuero',pliegue:1,g:G}),cap)
       else guanteDeEspada(C,cap)
     }

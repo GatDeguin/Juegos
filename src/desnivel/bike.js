@@ -476,7 +476,16 @@ export function makeBike(scene,footprint){
       lower.visible=pov&&(!fall||fall.t<.17)
       upper.visible=!lower.visible
       const sleeve=t=>hand.clone().lerp(elbow,t)
-      if(lower.visible)setBone(lower,elbow,sleeve(.078))
+      if(lower.visible){
+        setBone(lower,elbow,sleeve(.078))
+        // Reconstruct the phase from recorded travel; scrubbing a replay
+        // backwards yields the same fabric and the same shadow.
+        const wave=r.s*.43+r.t*7.1+1.58*a
+        const load=clamp(.19+.46*ride.brake+.53*r.shock+.18*a*r.lean+.21*r.load)
+        const flutter=clamp(r.v/22)*(.94-.58*load)
+        const w=lower.morphTargetInfluences
+        w[0]=flutter*Math.cos(wave);w[1]=flutter*Math.sin(wave);w[2]=load
+      }
       if(upper.visible||!upper.geometry.attributes.normal)upper.geometry.bend(joint.shoulder,elbow,hand,a)
       setBone(cuff,sleeve(.116),hand);setBone(band,sleeve(.154),sleeve(.137))
       const angle=r.crank

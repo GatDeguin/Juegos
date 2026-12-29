@@ -279,12 +279,22 @@ function pebbles(group,mat,start){
   const rng=randomSource(71994+start)
   const geometry=new T.DodecahedronGeometry(1)
   const pos=geometry.attributes.position
+  const tint=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
-    const k=1+.21*Math.cos(5*x+7*z+1.8*y)
-    pos.setXYZ(i,x*k,y*k,z*k)
+    const k=1+.13*Math.cos(5*x+7*z+1.8*y)+.054*Math.sin(6*z-3*y+x)
+    pos.setXYZ(i,(x+.21*y)*k,y*k*.81,(z+.13*x)*k)
+    const occlusion=.69+.34*y+.16*(k-1)
+    tint.setXYZ(i,occlusion,occlusion*(.96+.08*z),occlusion*(.95+.11*x))
   }
+  geometry.setAttribute('color',tint)
   geometry.computeVertexNormals()
+  const v=V(),n=V(),normals=geometry.attributes.normal
+  for(let i=0;i<pos.count;i++){
+    v.fromBufferAttribute(pos,i).normalize()
+    n.fromBufferAttribute(normals,i).lerp(v,.67).normalize()
+    normals.setXYZ(i,n.x,n.y,n.z)
+  }
   const stones=new T.InstancedMesh(geometry,mat,400),pivot=new T.Object3D()
   stones.castShadow=stones.receiveShadow=true
   group.add(stones)

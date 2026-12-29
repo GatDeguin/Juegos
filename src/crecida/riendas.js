@@ -4,7 +4,29 @@ import {smooth} from './trayecto.js'
 
 // Cuero curtido y ante en la palma. El puño cerrado rodea el mismo
 // tiento del caballo. El eje Z pasa entre las falanges y el pulgar.
-function gauntlet(){
+// El pliegue nace en el puño. Los dos perfiles comparten los bordes y
+// se interpolan en la GPU al tensar las riendas, sin mover la muñeca.
+function drape(axis,stress){
+  const cols=32,rows=48,g=new T.CylinderGeometry(1,1,1,cols,rows,true)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+    const v=1-Math.floor(i/(cols+1))/rows,a=2*Math.PI*(i%(cols+1))/cols
+    const s=.048+.386*v,edge=smooth((s-.077)/.032),loose=Math.exp(-v*3.1)
+    const roll=s*106+1.87*Math.sin(a*2+v*9)+.68*Math.cos(3*a-v*4)+stress*(.2+v)*3
+    const crease=Math.sin(roll)+.48*Math.sin(roll*1.93+.6)+.18*Math.cos(3*roll)
+    const r=.054+.045*v+.014*edge*loose+edge*(.0053*crease*(.36+loose)+.0034*Math.cos(6*a+v*6+stress*v))
+    p.setXYZ(i,Math.sin(a)*r,s,Math.cos(a)*r*(.94+.04*Math.sin(v*4)))
+  }
+  g.computeVertexNormals()
+  const n=g.attributes.normal,avg=new T.Vector3(),b=new T.Vector3()
+  for(let row=0;row<=rows;row++){
+    const i=row*(cols+1)
+    avg.fromBufferAttribute(n,i).add(b.fromBufferAttribute(n,i+cols)).normalize()
+    n.setXYZ(i,avg.x,avg.y,avg.z);n.setXYZ(i+cols,avg.x,avg.y,avg.z)
+  }
+  return g.applyQuaternion(axis).translate(.034,0,.04).toNonIndexed()
+}
+function gauntlet(wet){
   const all=[],tmp=new T.Color()
   function part(g,color){
     if(g.index)g=g.toNonIndexed()
@@ -38,28 +60,53 @@ function gauntlet(){
     const at=arm.clone().multiplyScalar(s).add(new T.Vector3(.034,0,.04))
     part(new T.CylinderGeometry(r1,r0,len,26).applyQuaternion(q).translate(at.x,at.y,at.z),c)
   }
-  sleeve(.23,.4,.053,.099,canvas)
   sleeve(.046,.088,.046,.065,leather)
   for(const [d,r] of [[.025,.052],[.068,.063],[.087,.067]]){
     sleeve(d,.006,r,r+.0015,crease)
     sleeve(d+.004,.0021,r+.0016,r+.0025,welt)
   }
-  bead(.047,.038,.089,.009,.006,.01,0x9a743b)
-  for(let k=0;k<4;k++)sleeve(.103+.024*k,.013,.065+.002*k,.061+.003*k,0x2f4846)
-  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.64})
+  // Solapa acolchada, costura del índice y botón de presión.
+  cord([[-.029,.041,.046],[-.042,.039,.021],[-.050,.022,-.003],[-.049,.010,-.013]],.0013,crease)
+  cord([[-.019,.041,.051],[-.008,.052,.057],[.018,.051,.062],[.039,.041,.077]],.0016,welt)
+  bead(.047,.038,.089,.011,.006,.011,crease)
+  bead(.047,.041,.089,.008,.006,.008,0xc89651)
+  const cloth=drape(q,0),taut=drape(q,1)
+  part(cloth,canvas)
+  const geo=mergeGeometries(all)
+  for(const key of ['position','normal']){
+    const target=geo.attributes[key].clone(),tail=taut.attributes[key].array
+    target.array.set(tail,target.array.length-tail.length)
+    geo.morphAttributes[key]=[target]
+  }
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.55})
   material.onBeforeCompile=s=>{
+    s.uniforms.rainCoat=wet
     s.vertexShader='varying vec3 hidePos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n hidePos=position;')
-    s.fragmentShader='varying vec3 hidePos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+    s.fragmentShader='uniform float rainCoat; varying vec3 hidePos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      vec3 h=hidePos*vec3(820.,950.,232.);
-      float leather=sin(h.x+h.z+1.9*sin(h.y))*sin(h.y-h.z);
-      diffuseColor.rgb*=1.+.118*leather*(1.-smoothstep(1.6,4.,length(fwidth(h))))+.09*sin(h.x*.14+sin(h.z*.45));
+      float fabric=step(diffuseColor.r,diffuseColor.b);
+      vec3 h=hidePos*vec3(690.,850.,540.);
+      float grain=sin(h.x+h.z+1.9*sin(h.y))*sin(h.y-h.z);
+      float tool=cos(h.z*.21+sin(h.x*.12+h.y*.16)*1.8);
+      float ridges=sin(h.x*.24-h.z*.17+tool)*tool;
+      float relief=.39*ridges+.61*grain*(1.-smoothstep(2.,6.,length(fwidth(h))));
+      diffuseColor.rgb*=1.08+.26*relief+.12*ridges-.15*rainCoat;
+    `).replace('#include <roughnessmap_fragment>',`
+      #include <roughnessmap_fragment>
+      roughnessFactor=clamp(.49+.28*fabric+.16*relief-rainCoat*(.135+.12*tool),.23,.93);
+    `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 dx=dFdx(-vViewPosition),dy=dFdy(-vViewPosition);
+      vec3 b0=cross(dy,normal),b1=cross(normal,dx);
+      float area=dot(dx,b0);
+      vec3 bump=b0*dFdx(relief)+b1*dFdy(relief);
+      normal=normalize(normal-.00047*sign(area)*bump/max(abs(area),1.e-9));
     `)
   }
-  return new T.Mesh(mergeGeometries(all),material)
+  return new T.Mesh(geo,material)
 }
-export function reins(neck){
-  const hands=[gauntlet()]
+export function reins(neck,U){
+  const wet={value:0},hands=[gauntlet(wet)]
   hands.push(hands[0].clone())
   hands[0].scale.x=-1
   const straps=[]
@@ -76,12 +123,14 @@ export function reins(neck){
   for(const h of hands)neck.add(h)
   return (g,turn,bob)=>{
     const show=g.stage==='viaje'||g.stage==='sube'
+    wet.value=g.dry?0:.48+.52*U.squall.value
     for(let i=0;i<2;i++){
       const h=hands[i],side=i?1:-1
       const lift=.314-.41*bob+.043*side*turn-.07*g.duck
       const pull=.041*side*turn+.026*g.load+.044*g.duck
       const spread=.083-.034*turn*side
       h.visible=show
+      h.morphTargetInfluences[0]=smooth(.23+.41*g.load+side*.35*turn+.32*g.duck+3.5*bob)
       h.position.set(side*(.222+spread),1.68+lift-neck.position.y,-.60+pull-neck.position.z)
       h.rotation.set(.08-.18*g.load,-.096*side,-side*.22+.16*turn)
       for(const v of straps)if(v.x*side>0){

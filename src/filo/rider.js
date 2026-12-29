@@ -184,8 +184,24 @@ export function rider(scene,env,fabric,folds=fabric){
    const m=box(deck,stripe,0,y,sign*.536,.276,.003,.068,.001);m.rotation.y=-.32
   }
  }
- sew(body,jacket,[[-.128,.135,.16],[-.105,.269,.194],[-.044,.268,.19],[.01,.247,.182],[.056,.236,.172],[.079,.219,.146],[.16,.226,.16],[.19,.211,.156],[.25,.228,.16],[.32,.242,.181],[.41,.249,.17],[.49,.23,.142],[.55,.125,.12],[.56,.04]],.098)
- ball(body,pants,0,-.017,0,.183,.142,.131)
+ // Turn the hem inwards all the way to the bib. A tucked rider exposes the
+ // underside, so an open cylinder (even with piping) shows snow through it.
+ const hem=sew(body,jacket,[[-.069,.107,.082],[-.101,.184,.14],[-.109,.207,.169],
+   [-.101,.226,.178],[-.091,.237,.184],[-.081,.235,.182],[-.06,.25,.196],
+   [-.044,.252,.193],[.01,.247,.182],[.056,.236,.172],[.079,.219,.146],[.16,.226,.16],
+   [.19,.211,.156],[.25,.228,.16],[.32,.242,.181],[.41,.249,.17],[.49,.23,.142],[.55,.125,.12],[.56,.04]],.085,40)
+ // Cut the tail lower at the back, bunch the front over the thighs. Stitch
+ // on the actual folded edge, otherwise the trim floats outside the cloth.
+ const lining=standard(0x191f2d,.98)
+ const hemPos=hem.geometry.attributes.position,stitches=[]
+ for(let i=0;i<9*41;i++){
+  const tail=hemPos.getZ(i),u=i%41
+  hemPos.setY(i,hemPos.getY(i)-tail*.182*(1-smooth(Math.floor(i/41)/9)))
+  if(i>=4*41&&i<5*41&&u<40)stitches.push(V().fromBufferAttribute(hemPos,i))
+ }
+ hem.geometry.computeVertexNormals()
+ mesh(body,new T.TubeGeometry(new T.CatmullRomCurve3(stitches,true),64,.0027,5,true),lining)
+ ball(body,pants,0,-.025,.014,.19,.145,.146)
  // Ivory chevrons follow the rounded back and front panels.
  for(const sign of [-1,1])for(let j=0;j<2;j++){
   const pts=[],tri=[],uv=[]
@@ -212,7 +228,6 @@ export function rider(scene,env,fabric,folds=fabric){
  sew(head,shell,[[-.055,.113,.126],[.009,.143,.155],[.077,.14,.148],[.12,.107,.117],[.153,.055,.067],[.162,.003]],.002)
  sew(head,dark,[[-.024,.145,.159],[.021,.147,.165]],0)
  const trim=standard(0x3c454e,.48,.35)
- const lining=standard(0x191f2d,.98)
  const red=standard(0xeb3e19,.5)
  for(const k of [-1,1]){
   ball(head,lining,k*.109,-.067,-.001,.037,.061,.06)
@@ -252,8 +267,6 @@ export function rider(scene,env,fabric,folds=fabric){
  // Shell construction, storm flap, hem piping and pocket pulls.
  for(const k of [-1,1]){
   cord(body,lining,[[k*.016,-.099,-.201],[k*.016,.041,-.179],[k*.016,.154,-.169],[k*.016,.33,-.188],[k*.016,.502,-.166]],.00165)
-  cord(body,trim,[[k*.22,-.092,-.114],[k*.15,-.097,-.172],[k*.008,-.098,-.2]],.0027)
-  cord(body,lining,[[k*.22,-.092,.114],[k*.15,-.097,.169],[k*.008,-.098,.201]],.003)
   box(body,steel,k*.18,.176,-.126,.012,.022,.012,.003)
   cord(body,rubber,[[k*.18,.17,-.126],[k*.178,.151,-.131],[k*.175,.133,-.143]],.0035)
   cord(body,lining,[[k*.135,.514,.095],[k*.147,.468,.206],[k*.045,.387,.214],[0,.382,.215]],.004)

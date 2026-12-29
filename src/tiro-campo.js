@@ -24,6 +24,12 @@ function sortCells(seeds,count){
 // Los pies ya proyectan sombra. En la fibra sólo se suma la oclusión corta
 // de los tallos comprimidos y se libera al despegar la suela.
 const pitchWear=`
+ vec2 reelAt(vec2 p){
+  // Alternancia de ida y vuelta. La primera pasada atraviesa el ancho
+  // de la cancha y la segunda queda marcada en el sentido del arco.
+  return sin(vec2((p.y+.043*cos(.58*p.x)+.063*cos(.21*p.x))*.5984,
+                  (p.x+.072*sin(.32*p.y)+.042*cos(.67*p.y))*.462));
+ }
  float wearAt(vec2 p){
   vec2 goal=vec2(p.x,min(abs(p.y-1.4),abs(p.y-103.6)));
   vec2 spot=vec2(p.x,min(abs(p.y-11.),abs(p.y-94.)));
@@ -46,16 +52,30 @@ function pitchSurface(grass,base,feet){
   replace(/float band=smoothstep[^\n]+/, `
    vec3 Vd=normalize(cameraPosition-vWp);
    float pass=vn(P*vec2(.115,.566))-.5;
-   float tilt=sin((P.y+.26*pass+.24*vn(P*.078)+.035*cos(P.x*.51))*.60);
-   float band=smoothstep(-.149,.149,tilt)*2.-1.;
-   float flip=1.+(.053+.142*clamp(Vd.z*1.7,-1.,1.))*band*(inP?1.:0.)*(1.+.44*pass);`)
+   vec2 reel=reelAt(P);
+   vec2 mowerWidth=vec2(.069,.105)+.55*fwidth(reel);
+   vec2 comb=2.*smoothstep(-mowerWidth,mowerWidth,reel)-1.;
+   float tilt=reel.x;
+   float band=comb.x;
+   float transverse=(.031+.113*clamp(Vd.x*1.81,-1.,1.))*comb.y;
+   float flip=1.+((.074+.189*clamp(Vd.z*1.7,-1.,1.))*band+transverse)*(inP?1.:0.)*(1.+.36*pass);`)
   replace('float tilt=sin(P.y*.92+.19*vn(P*.61));','// El brillo sigue la misma pasada de la segadora.')
   replace('float pm=inP?paintMask(P):0.;',`
    float thread=(.29*clippings+.32*tracks+.39*cuts-.45);
-   float useMark=wearAt(P)*(.22+.72*brushed);
+   vec2 goalDistance=vec2(P.x,min(abs(P.y),abs(P.y-105.)));
+   // Las atajadas desplazan césped lateralmente y los tapones arrancan
+   // tierra en los dos apoyos frecuentes del arquero.
+   float postRun=1.-smoothstep(2.6,4.32,abs(P.x));
+   float keeperLane=abs(goalDistance.y-.85-.57*tracks-.31*abs(P.x));
+   float footfall=(1.-smoothstep(.12,1.06,keeperLane))*postRun;
+   float friction=clamp(.63*brushed+.23*cuts+.23*tracks+.37*churn,.0,1.);
+   float slideWear=footfall*smoothstep(.38,.81,friction);
+   float useMark=max(wearAt(P)*(.22+.72*brushed),slideWear);
    float furrow=(tracks-.5)*(.15+.11*stubble)+.22*thread;
-   diffuseColor.rgb*=vec3(.99,1.,1.07)*(1.+furrow*(1.-.57*useMark));
+   float edgeFold=1.-smoothstep(.018,.094+fwidth(tilt),abs(tilt));
+   diffuseColor.rgb*=vec3(.99,1.,1.07)*(1.+(furrow-.063*edgeFold)*(1.-.57*useMark));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.072,.068,.037),useMark*.39);
+   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.082,.047,.019)*(.77+.69*brushed),.64*slideWear);
    // El pigmento se deposita en las puntas y deja entrever zonas pisadas.
    // Filtrar la fibra en cuanto ocupa menos de un píxel.
    float pigment=mix(.91,.69+.31*smoothstep(.14,.68,coverage),proximity);
@@ -66,18 +86,21 @@ function pitchSurface(grass,base,feet){
    float contactShade=1.-.65`)
   replace('roughnessFactor=mix(roughnessFactor,.191',`
    contactShade*=1.-.18*max(sole,toe);
-   roughnessFactor=clamp(roughnessFactor+.068*thread-.054*useMark,.35,1.);
+   roughnessFactor=clamp(roughnessFactor+.068*thread-.094*useMark+.043*comb.y,.35,1.);
    roughnessFactor=mix(roughnessFactor,.191`)
  }
  grass.onBeforeCompile=(s,r)=>{
   leaves.call(grass,s,r)
   s.vertexShader=pitchWear+s.vertexShader.replace('float cluster=vn(cell*14.);',`
    float cluster=vn(cell*14.);
+   vec2 reel=reelAt(cell);
+   vec2 comb=2.*smoothstep(vec2(-.085),vec2(.085),reel)-1.;
    float wear=wearAt(cell)*(.26+.68*cluster);`)
    .replace('size*=1.+fringe',`size*=1.-.4*wear;
     size*=1.+fringe`)
    .replace('grassHue=mix(grassHue,vec3(6.8,2.91,8.),pigment);',`
     grassHue*=mix(vec3(1.),vec3(1.17,.81,.65),wear);
+    grassHue*=1.+.077*comb.x+.043*comb.y;
     grassHue=mix(grassHue,vec3(6.8,2.91,8.),pigment*(1.-.16*wear));`)
    .replace('*(1.-smoothstep(.11,.24,leather.y));',`*(1.-smoothstep(.11,.24,leather.y));
     contactShade*=1.-.145*bend*(1.-.64*t);`)

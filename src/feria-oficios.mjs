@@ -1,3 +1,49 @@
+// Cada instancia comparte la transmisión del vidrio. La pared del
+// envase mide milímetros. La base y la boca absorben más que los flancos.
+export function cristaleria(material,kind){
+  const tone=[[.062,.39,.123],[.53,.151,.024],[.78,.855,.88],[.039,.27,.59]][kind]
+  material.thickness=.009
+  material.attenuationDistance=kind===2?.26:.048
+  material.roughness=.082
+  material.clearcoatRoughness=.051
+  material.customProgramCacheKey=()=>'vidrio-caseta-2'
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.tintBottle={value:tone}
+    shader.vertexShader='varying vec3 glassPoint;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      glassPoint=position;
+    `)
+    shader.fragmentShader='varying vec3 glassPoint; uniform vec3 tintBottle;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        float heightGlass=glassPoint.y;
+        float seam=1.-smoothstep(.0004,.0016,abs(glassPoint.x));
+        float stripe=1.-smoothstep(.001,.004,abs(heightGlass-.231));
+        roughnessFactor+=.12*seam+.19*stripe;
+      `).replace('#include <opaque_fragment>',`
+        // Luz de las bombillas reflejada en el hombro y reenviada a
+        // través del borde grueso. El centro conserva la escena refractada.
+        vec3 glassView=normalize(vViewPosition);
+        float fresnel=pow(1.-clamp(dot(normal,glassView),0.,1.),2.);
+        float shoulder=smoothstep(.139,.176,heightGlass)*(1.-smoothstep(.188,.212,heightGlass));
+        float ring=1.-smoothstep(.001,.006,abs(heightGlass-.247));
+        float heel=1.-smoothstep(.002,.036,heightGlass);
+        float body=1.-smoothstep(.03,.24,heightGlass);
+        vec3 reflection=reflect(-glassView,normal);
+        float card=1.-smoothstep(.022,.16,abs(reflection.x+.56-.19*reflection.y));
+        float light=1.-smoothstep(.035,.14,abs(reflection.x-.62+.12*reflection.y));
+        // Attenuate the straight-through ray near the foot. Separate
+        // highlights from the dark centre of the thicker green bottles.
+        float row=.75+.25*cos(glassPoint.y*44.+reflection.y);
+        vec3 glint=vec3(1.,.79,.47)*(.28*card+.15*light)*(.65+.35*reflection.z)*row;
+        outgoingLight*=mix(vec3(.29),vec3(.81),tintBottle)*(1.-.51*heel);
+        outgoingLight+=tintBottle*(.082+.24*shoulder+.43*fresnel+.34*ring+.064*body);
+        outgoingLight+=glint+vec3(1.,.73,.35)*(.16*stripe+.039*seam+.124*ring);
+        #include <opaque_fragment>
+      `)
+  }
+}
+
 // Escenografía de Feria Nocturna. Se inserta junto a la exportación original
 // sin librerías globales adicionales. Un lote por geometría y acabado.
 export function talleres(G,q,atracciones,objetos){

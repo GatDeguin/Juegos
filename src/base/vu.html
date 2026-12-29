@@ -767,6 +767,13 @@ body.cal #world {
   max-width: 60%;
   font-size: 1.15em;
 }
+/* Usar una sola línea de avisos en las rondas con desafío. */
+body:has(#hint:not(:empty)) #journey[data-game=vu] #medal:not(.won) {
+  visibility: hidden;
+}
+body:has(#journey[data-game=vu] #medal.won:not([hidden])) #hint:not(:empty) {
+  bottom: calc(4% + 2.35rem);
+}
 #cap {
   bottom: 17%;
   max-width: min(92vw,36em);

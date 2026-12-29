@@ -224,13 +224,28 @@ export function stone(map,ice,flow,bed=false,cracks=null){
      // durante el vuelo rasante y se extingue al mirar de canto.
      vec3 eyeIce=normalize(cameraPosition-mineralPoint);
      float incidence=abs(dot(eyeIce,macroNormal));
-     vec2 slip=mix(eyeIce.xy,eyeIce.zy,eastFace);
-     vec2 layerUV=mix(southUV,eastUV,eastFace)*vec2(.052,.041)+offsetUV;
-     vec3 deeper=texture2D(seracMap,layerUV+.026*slip/max(.32,incidence)).rgb;
+     // Project a *single refracted point* onto both mineral planes. Mixing
+     // their world UVs first stretched a metre of ice across hundreds of
+     // texture repeats as the normal turned around the arch.
+     vec3 crystalRay=refract(-eyeIce,macroNormal,1./1.31);
+     vec3 subIce=m+crystalRay*(.32+.58*clear)/max(.48,-dot(macroNormal,crystalRay));
+     vec2 deepSouth=vec2(subIce.x+.16*subIce.y-.06*subIce.z,subIce.y-.23*subIce.x);
+     vec2 deepEast=vec2(subIce.z-.14*subIce.y+.08*subIce.x,subIce.y+.28*subIce.z);
+     vec3 deepS=texture2D(seracMap,deepSouth*vec2(.056,.047)+offsetUV).rgb;
+     vec3 deepE=texture2D(seracMap,deepEast*vec2(.049,.041)+offsetUV).rgb;
+     vec3 deeper=mix(deepS,deepE,eastFace);
      float fracture=smoothstep(.44,.87,deeper.r+.35*pressureEast.g-.18*flake.b);
      float edgeIce=pow(1.-incidence,3.);
      float layerFade=(1.-smoothstep(28.,97.,length(vViewPosition)))*(1.-capWeight);
+     // A narrow air seam whitens at the front edge. The recess behind
+     // it absorbs warm light, with the strongest contrast in clear ice.
+     float fissureDepth=deeper.r-.61+.16*(frostMap.g-.5);
+     float pxIce=clamp(fwidth(fissureDepth),.002,.28);
+     float flint=(1.-smoothstep(.004,.026+pxIce,abs(fissureDepth)))*(1.-smoothstep(.039,.17,pxIce));
+     float nearIce=layerFade*(.38+.62*clear);
      outgoingLight*=1.-.23*fracture*layerFade;
+     outgoingLight*=1.+nearIce*(.64*(deeper.g-.5)-.21*fracture);
+     outgoingLight+=vec3(.22,.43,.57)*nearIce*flint*(.24+.76*skyLight);
      outgoingLight+=vec3(.015,.095,.137)*layerFade*(skyLight+.23)*(fracture+.69*edgeIce)*(.41+.59*deeper.g);
      // Blue skylight in the occluded wall. Thin fissures scatter the low
      // warm sun where the source is still visible over the opposite ridge.
@@ -253,10 +268,7 @@ export function stone(map,ice,flow,bed=false,cracks=null){
      // irradiance at two footprint radii, attenuating red most strongly.
      float opticalDepth=.18+2.75*bright+1.4*grooves;
      vec3 transmission=exp(-opticalDepth*vec3(2.61,.53,.29));
-     vec2 sunStep=vec2(.008,.019);
-     vec2 lightUV=mix(southUV*vec2(.056,.047),eastUV*vec2(.049,.041),eastFace)+offsetUV;
-     float diffusion=.48*flake.b+.32*texture2D(seracMap,lightUV+sunStep).b
-                    +.20*texture2D(seracMap,lightUV+sunStep*2.8).b;
+     float diffusion=.48*flake.b+.32*deeper.b+.20*buried.b;
      float backlit=max(0.,dot(-viewWorld,normalize(vec3(-.71,.68,-.38))));
      outgoingLight+=transmission*(.12+.28*backlit)*diffusion*(.16*aperture+.84*direct)*(1.-.68*faceLight);
      outgoingLight+=vec3(.024,.068,.076)*capWeight*passage*(1.-grooves);

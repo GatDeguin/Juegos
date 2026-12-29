@@ -51,7 +51,18 @@ class Cuerpo {
     }
     if (R) v.reposo = this.wl.L ? 0 : 1; return M;
   }
-  pose(p) { this.huesos(p, this.B); for (let i = 0; i < 21; i++) this.bones[i].matrixWorld.copy(this.B[i]); this.bones[21].matrixWorld.copy(this.B[4]); this.bones[22].matrixWorld.copy(this.B[4]); }
+  pose(p) {
+    this.huesos(p,this.B)
+    // Compresión por articulación, incluso al reproducir una pose sin reloj.
+    if(this.un.uFlexion){
+      const flex=this.un.uFlexion.value
+      for(const i of [4,7]){
+        const dot=_u.subVectors(p[i+1],p[i]).normalize().dot(_s.subVectors(p[i+2],p[i+1]).normalize())
+        flex[i===4?'x':'y']=clamp(.74*(1-dot),0,1)
+      }
+    }
+    for (let i = 0; i < 21; i++) this.bones[i].matrixWorld.copy(this.B[i]); this.bones[21].matrixWorld.copy(this.B[4]); this.bones[22].matrixWorld.copy(this.B[4]);
+  }
   geo(n) {
     const P = Pack.bin.gente, r = this.d.partes.find(q => q.n === n); if (!r) return null; const g = new THREE.BufferGeometry(), p = Pack.arr(P, r.p), f = new Float32Array(p.length); for (let i = 0; i < p.length; i++) f[i] = p[i] / 32767 * 2.4; g.setAttribute('position', new THREE.BufferAttribute(f, 3)); const n4 = Pack.arr(P, r.nr), N = new Float32Array(r.v * 3); for (let i = 0; i < r.v; i++) for (let k = 0; k < 3; k++) N[i * 3 + k] = n4[i * 4 + k] / 127; g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (r.uv) { const u = Pack.arr(P, r.uv), U = new Float32Array(u.length); for (let i = 0; i < u.length; i++) U[i] = u[i] / 32767 * 8; g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); } if (r.c) g.setAttribute('color', new THREE.BufferAttribute(Pack.arr(P, r.c).slice(), 4, true)); g.setAttribute('skinIndex', new THREE.BufferAttribute(Pack.arr(P, r.si).slice(), 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(Pack.arr(P, r.sw).slice(), 4, true)); g.setIndex(new THREE.BufferAttribute(Pack.arr(P, r.i).slice(), 1));
     if (r.m) { g.morphAttributes.position = r.m.map(m => { const a = Pack.arr(P, m), b = new Float32Array(a.length); for (let i = 0; i < a.length; i++) b[i] = a[i] / 32767 * .06; return new THREE.BufferAttribute(b, 3); }); g.morphTargetsRelative = true; }

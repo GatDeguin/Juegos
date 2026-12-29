@@ -245,7 +245,8 @@ export function sleeve(parent,material){
  const loft=[[-.27,.017],[-.2,.048],[-.1,.074],[0,.083],[.13,.083],[.24,.078],
  [.36,.073],[.49,.07],[.63,.066],[.76,.06],[.84,.059],[.91,.058],[.965,.058],
  [1,.059],[1.05,.058],[1.11,.059],[1.19,.064],[1.28,.063],[1.43,.057],
- [1.58,.05],[1.72,.045],[1.84,.042],[1.89,.042],[1.96,.039],[2,.035],[2.02,.032],[2.05,.028]]
+ [1.58,.05],[1.72,.045],[1.84,.042],[1.89,.042],[1.93,.039],[1.968,.037],
+ [1.993,.036],[2.006,.037],[2.013,.0375],[2.019,.0365],[2.025,.031],[2.027,.021]]
  const count=24,geo=new T.BufferGeometry(),index=[],uv=[]
  const pos=new T.BufferAttribute(new Float32Array(loft.length*count*3),3).setUsage(T.DynamicDrawUsage)
  const circle=Array.from({length:count},(_,j)=>[Math.cos(j*Math.PI/12),Math.sin(j*Math.PI/12)])
@@ -261,9 +262,16 @@ export function sleeve(parent,material){
  obj.name='sleeve'
  const upper=vector(),lower=vector(),u=vector(),side=vector(),out=vector(),p=vector(),point=vector()
  const rotation=new T.Quaternion(),rest=new T.Vector3(0,-1,0)
- return (socket,elbow,wrist)=>{
+ const palmAxis=vector(),dorsal=vector(),direction=vector()
+ return (socket,elbow,wrist,hand)=>{
    upper.subVectors(elbow,socket).normalize()
    lower.subVectors(wrist,elbow).normalize()
+   // The wrist seal follows the palm, not a circular extrusion of the elbow.
+   // Slide the folded lip a few mm over the narrower carpal section of the mesh.
+   if(hand){
+     palmAxis.set(0,0,-1).applyQuaternion(hand)
+     dorsal.set(0,1,0).applyQuaternion(hand)
+   }
    const bend=1-upper.dot(lower)
    // A down-pointing arm is common in the aerial. Projecting a nearly
    // vertical reference onto that arm used to flip the shoulder seam.
@@ -272,11 +280,17 @@ export function sleeve(parent,material){
    for(let k=0;k<loft.length;k++){
      const [t,r]=loft[k]
      u.copy(upper).lerp(lower,smooth(.77,1.26,t)).normalize()
+     const fit=hand?smooth(1.84,2.006,t):0
+     if(fit)u.lerp(palmAxis,fit).normalize()
      rotation.setFromUnitVectors(upper,u)
      out.copy(side).applyQuaternion(rotation)
      point.crossVectors(out,u)
      if(t<=1)p.lerpVectors(socket,elbow,t)
      else p.lerpVectors(elbow,wrist,t-1)
+     if(fit){
+       p.lerp(direction.copy(wrist).addScaledVector(palmAxis,(t-2)*.29),fit)
+       p.addScaledVector(dorsal,-.0012*fit)
+     }
      const flex=Math.exp(-51*(t-1)**2)*bend
      const deltoid=Math.exp(-21*(t-.11)**2)
      const biceps=Math.exp(-31*(t-.55)**2)
@@ -291,7 +305,9 @@ export function sleeve(parent,material){
          +forearm*(.062*x-.036*z*z)
        const R=r*(1+muscle+.038*x+.032*z*x+.041*flex*(x*x-.5)+.027*flex*Math.sin(64*t+2*x))
        const at=k*count+j
-       pos.setXYZ(at,p.x+R*(x*out.x+z*point.x),p.y+R*(x*out.y+z*point.y),p.z+R*(x*out.z+z*point.z))
+       direction.copy(out).multiplyScalar(x).addScaledVector(point,z)
+       if(fit)direction.addScaledVector(dorsal,-.323*fit*direction.dot(dorsal))
+       pos.setXYZ(at,p.x+R*direction.x,p.y+R*direction.y,p.z+R*direction.z)
      }
    }
    pos.needsUpdate=true;geo.computeVertexNormals()
