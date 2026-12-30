@@ -1,0 +1,6 @@
+# 60_hound
+Cuadrúpedo de búsqueda. Gold para esmalte amarillo, metal oscuro expuesto y gomas. Seguí parts.json y RULES.md. Hasta 14000 triángulos en total, priorizá las masas y siluetas que se leen a distancia de combate. Biseles captando luz, solapes de fabricación, sellos contra polvo, tornillos insertados. Evitá objetos sueltos y caras coincidentes. Usá el prefijo de cada item y un guion bajo. Cada pivot es el centro absoluto en el plano posterior de apoyo a Y=0. Los tres ejes de size abarcan todos los detalles de relieve hacia -Y. Verificá el conjunto en Blender con --parts 60 --views hound --res 480 --samples 4. No agregar texto ni logos.
+
+- **radiator**. Cada costado del lomo. Radiador trapezoidal grande con costillas oblicuas de metal bruñido, dos tapas amarillas con cierres, larguero con conectores de diagnóstico. 10 mm embebidos.
+- **tendon**. Cada cara externa del muslo. Base ingresa 5 mm. Actuador alargado, camisa negra, vástago central mecanizado, bridas y protectores amarillos, terminales concéntricos.
+- **brow**. Aro poligonal de protección de la óptica, paso libre rectangular central 250 x 134 mm todo el espesor. Apoyo a cara, entra 12 mm. Visera amarilla arriba, dos carrilleras oblicuas, puente inferior y apoyos blandos negros.

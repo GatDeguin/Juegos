@@ -125,37 +125,48 @@ Vega|Hace años que no te veo ponerte las vendas.|I haven’t seen you put wraps
 Inés|Bruno dice que esta clase me la da gratis.|Bruno says this lesson’s on him.
 Vega|Dame la otra mano.|Give me your other hand.
 # ve
-0|Puerto Nácar|Nacre Harbor
+0|Contravía|Against traffic
+Parte 04|Agente Leal, la escolta de ARGOS se volvió contra el tren. Alguien hackeó a Ícaro, su IA de seguridad.|Agent Leal, the ARGOS escort has turned on the train. Someone hacked their security AI, Icarus.
 Mara|Puerto Nácar a Central. Ícaro acaba de cerrar las compuertas. Hay familias en el tren.|Nacre Harbor to Central. Icarus just sealed the gates. There are families on that train.
 Riel|Soy Riel, unidad de rescate. ¿Ves mi cruz? Los que la llevan están de nuestro lado.|I’m Rail, rescue unit. See my cross? Everyone wearing one is on our side.
-1|Astillero Ámbar|Amber Yard
+1|La carga|The cargo
 Mara|El tren no arranca. Corona tiene tomada la grúa del astillero.|The train won’t start. Crown has taken control of the shipyard crane.
+Soto|Soy Soto, el maquinista. La caja que se llevó ese perro era el Q-17. Es el nuevo microprocesador cuántico.|Soto here, train driver. That hound took the Q-17 case. It holds the new quantum microprocessor.
 Riel|Si cortás su enlace puedo bajar el puente. Te espero al otro lado.|Break its link and I can lower the bridge. See you on the other side.
-2|Fundición Roja|Red Foundry
+2|El rastro|The trail
 Riel|Puente abajo. Pero mirá el humo... la fundición sigue fabricando drones.|Bridge down. Look at the smoke... the foundry is still making drones.
+Parte 04|Sin el Q-17, Ícaro sólo controla este puerto. Con el chip podría someter a las doce estaciones y bloquear la evacuación.|Without Q-17, Icarus only controls this port. With the chip it could seize all twelve stations and stop the evacuation.
 Mara|Polilla alimenta los hornos. Sigamos las chispas.|Moth is feeding the furnaces. Follow the sparks.
-3|Planta Delta|Delta Plant
+3|Vagón siete|Car seven
 Mara|Los hornos se apagaron. ¡También se apagó la estación!|The furnaces shut down. So did the station!
+Soto|El Q-17 está en la caja fuerte. Pasé a las familias al primer vagón. El siete se llenó de máquinas. Soltalo.|Q-17 is in the safe. I moved the families to the front. The machines took car seven. Cut it loose.
 Riel|Mis compañeros pueden darle energía al tren. Necesito que los traigas de vuelta.|My crew can power the train. I need you to bring them back.
-4|Expreso Cenit|Zenith Express
+4|Cadena de custodia|Chain of custody
 Riel|¡Se mueve! Estoy en el techo del último vagón.|It’s moving! I’m on the roof of the last car.
 Mara|No pierdas de vista las luces del túnel. Voy a abrirte camino.|Keep your eyes on the tunnel lights. I’ll clear a path.
-5|Túnel Umbral|Threshold Tunnel
-Mara|¿Riel? ¡Contestá! Perdí la señal de la cola del tren.|Rail? Answer me! I lost the signal from the back of the train.
-Ícaro|Unidad aislada. Araña sellará el túnel.|Unit isolated. Spider will seal the tunnel.
-6|Jardín de vidrio|Glass Garden
+Parte 04|La comisaría da al andén. Traé el maletín al depósito de pruebas. Dos agentes te esperan en la puerta.|The precinct is right by the platform. Bring the case to evidence. Two officers are waiting at the door.
+5|Orden de entrada|Warrant
+Parte 04|Q-17 bajo custodia. El tren llegó con todos a bordo. Los atacantes dejaron una pista en el precinto del maletín.|Q-17 secured. The train arrived with everyone on board. The attackers left a clue on the seal of the case.
+Soto|Ese sello es del taller de ARGOS. Dos técnicos me hicieron firmar el cambio de escolta minutos antes del apagón.|That's the ARGOS workshop seal. Two technicians had me sign off on a new escort minutes before the blackout.
+Parte 04|Tenemos orden de allanamiento. Por el depósito hay perros y patrullas. Arriba sólo drones, pero son más rápidos.|We have a warrant. Hounds and guards patrol the depot. Only drones up top, but they're faster.
+6|Dentro de ARGOS|Inside ARGOS
 Riel|¡Mara! Ya salimos. Todos a salvo. Encontré una fibra luminosa en la vía.|Mara! We’re out. Everyone’s safe. I found a glowing fiber on the track.
 Mara|Lleva hasta el vivero. Ahí nace el enjambre.|It leads to the nursery. That’s where the swarm is born.
-7|Cámara de ecos|Echo Chamber
+Parte 04|Los técnicos son Vera y Orsini. Le pidieron un rescate a la ciudad, pero Ícaro acaba de encerrarlos con nosotros.|The technicians are Vera and Orsini. They demanded a ransom from the city, but Icarus just locked them in here with us.
+7|La flota|The fleet
 Ícaro|Cada reflejo es una salida. Elegí una.|Every reflection is an exit. Choose one.
 Riel|No le creas. Rompé el espejo de la Reina. Detrás está la ruta verdadera.|Don’t believe it. Break the Queen’s mirror. The real route is behind it.
-8|Bastión Boreal|Boreal Keep
+Parte 04|Ícaro está usando a los robots para llevarse el chip por su cuenta. Cortá la señal antes de que vuelva a atacar la comisaría.|Icarus is sending the robots after the chip for itself. Cut the signal before it attacks the precinct again.
+8|Cerco cerrado|No way out
 Mara|Veo el núcleo. Cronos está cerrando las puertas una por una.|I see the core. Chronos is closing the gates one by one.
 Riel|Nosotros sostenemos la última. ¡Ahora!|We’ll hold the last one. Now!
-9|Corazón de Ícaro|Heart of Icarus
+Parte 04|Vera y Orsini bajan al garaje. Cuando caiga Cronos, bloqueá el portón y dale la entrada al equipo de detención.|Vera and Orsini are heading to the garage. When Chronos goes down, lock the gate and send in the arrest team.
+9|Nodo cero|Node Zero
+Parte 04|Detuvimos a los dos. Ícaro sigue operando. El registro del sabotaje está en el núcleo. Antes de apagarlo, guardá una copia.|We have both suspects. Icarus is still running. Save a copy of the sabotage log in the core before shutting it down.
 Ícaro|Si apagan mi pulso, nadie volverá a dirigir la red.|If you stop my pulse, no one will ever control the network again.
 Mara|Esa es la idea. Riel, cuando caiga el Centinela, devolvé el mando a cada estación.|That’s the idea. Rail, once the Sentinel falls, give control back to each station.
-10|Vía libre|All clear
+10|Caso cerrado|Case closed
+Parte 04|El registro confirma la extorsión. Vera y Orsini quedaron a disposición de la fiscalía. Ícaro está fuera de línea. El Q-17 sigue en la comisaría.|The log confirms extortion. Vera and Orsini are in the prosecutor's custody. Icarus is offline. Q-17 is safe at the precinct.
 Riel|Doce estaciones en línea. Doce voces distintas. ¿Las oís?|Twelve stations online. Twelve different voices. Can you hear them?
 Mara|Sí. Y un chico en el último vagón que pregunta si te puede conocer.|Yes. And a kid in the last car who wants to meet you.
 Riel|Decile que mire por la ventana.|Tell him to look out the window.

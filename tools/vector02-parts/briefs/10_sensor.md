@@ -1,0 +1,3 @@
+10 | eye | hasta 6400 tris idealmente. Ojo concéntrico rojo y de vidrio oscuro en máscara, par de cámaras asimétricas internas, ranuras y herrajes visibles, carenado nacarado. Mantener cortes de facetas controlados, usar diámetros de anillos como radios en rings. Todos optic_.
+Óptica modular de la escolta, cuerpo cerámico perlado con laterales oscurecidos. Lente central asférica con iris radiante rojo, sensor estereoscópico lateral, disipador fino.
+Referencia de forma en parts.json, montaje desde origin. Materiales y prefijos de RULES.md. Mantené todas las piezas dentro del límite, unidas, con biseles. Ejecutá una vista real con el nombre indicado en segunda columna. Informá triángulos, nombres y cotas al coordinador.

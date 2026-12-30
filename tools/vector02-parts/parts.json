@@ -1,0 +1,2019 @@
+{
+ "name": "Vector Zero 0.2 · componentes para el motor web",
+ "source": "Geometrías y pivotes de src/vector02/actor-alloy.js, view.js y world.js. Diseño previo de Gastón. Prevalecen estas medidas. Despiece de módulos independientes, no un vehículo. Bastidor secundario de los robots de actor-alloy.js y actor-warden.js.",
+ "units": "metres",
+ "root": "VZ02",
+ "axis": "Z",
+ "origin_height": 0,
+ "tolerance": 0.0006,
+ "conventions": {
+  "root_space": "X derecha, Y hacia dentro, Z arriba. Posiciones en items relativas a la base origin de cada módulo. El plano frontal mira -Y. Los tamaños son totales XYZ. La plantilla preview es un despiece, las raíces se separan al exportar.",
+  "angles": "grados",
+  "symmetry": "eje central de cada módulo en X=0 local. Los objetos se nombran con su prefijo más guion bajo."
+ },
+ "bounds": {
+  "min": [
+   -12,
+   -1,
+   0
+  ],
+  "max": [
+   12,
+   0.01,
+   14.22
+  ]
+ },
+ "stations": {
+  "back": 0,
+  "base": 0
+ },
+ "parts": {
+  "10_sensor": {
+   "what": "Óptica modular de la escolta, cuerpo cerámico perlado con laterales oscurecidos. Lente central asférica con iris radiante rojo, sensor estereoscópico lateral, disipador fino.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     -0.405,
+     -0.043,
+     0.021
+    ],
+    "max": [
+     -0.215,
+     0.001,
+     0.121
+    ]
+   },
+   "prefix": "optic",
+   "origin": [
+    -0.31,
+    0,
+    0.071
+   ],
+   "items": [
+    {
+     "id": "shell",
+     "at": [
+      0,
+      -0.009,
+      0
+     ],
+     "size": [
+      0.174,
+      0.018,
+      0.078
+     ],
+     "bevel": 0.006
+    },
+    {
+     "id": "mask",
+     "at": [
+      0,
+      -0.021,
+      0
+     ],
+     "size": [
+      0.152,
+      0.006,
+      0.064
+     ],
+     "bevel": 0.0025
+    },
+    {
+     "id": "eye",
+     "at": [
+      0,
+      -0.031,
+      0
+     ],
+     "size": [
+      0.058,
+      0.014,
+      0.058
+     ],
+     "rings": [
+      0.029,
+      0.024,
+      0.019,
+      0.014,
+      0.008
+     ],
+     "segments": 24,
+     "note": "anillos concéntricos y lente que ocupan este volumen total"
+    },
+    {
+     "id": "pair",
+     "count": 2,
+     "dx": 0.053,
+     "at": [
+      0,
+      -0.027,
+      0
+     ],
+     "size": [
+      0.026,
+      0.006,
+      0.026
+     ],
+     "segments": 16
+    },
+    {
+     "id": "vents",
+     "count": 2,
+     "dx": 0.047,
+     "at": [
+      0,
+      -0.025,
+      -0.022
+     ],
+     "size": [
+      0.026,
+      0.002,
+      0.007
+     ],
+     "slats": 5
+    },
+    {
+     "id": "screws",
+     "count": 4,
+     "dx": 0.066,
+     "dz": 0.025,
+     "at": [
+      0,
+      -0.0258,
+      0
+     ],
+     "size": [
+      0.005,
+      0.0036,
+      0.005
+     ]
+    }
+   ]
+  },
+  "20_vector": {
+   "what": "Colimador policial con óptica de cristal y brazal de guante articulado con dial holográfico. Dos módulos independientes, del mismo lenguaje visual.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     -0.202,
+     -0.025,
+     0.016
+    ],
+    "max": [
+     -0.024,
+     0.001,
+     0.136
+    ]
+   },
+   "prefix": "kit",
+   "origin": [
+    -0.11,
+    0,
+    0.076
+   ],
+   "items": [
+    {
+     "id": "sight",
+     "prefix": "sight",
+     "pivot": [
+      -0.158,
+      0,
+      0.076
+     ],
+     "at": [
+      -0.048,
+      -0.005,
+      0
+     ],
+     "size": [
+      0.044,
+      0.01,
+      0.036
+     ],
+     "bevel": 0.003
+    },
+    {
+     "id": "range",
+     "prefix": "sight",
+     "at": [
+      -0.048,
+      -0.012,
+      0
+     ],
+     "size": [
+      0.029,
+      0.004,
+      0.028
+     ],
+     "rings": [
+      0.014,
+      0.012,
+      0.009,
+      0.006
+     ],
+     "segments": 24,
+     "reticle": "canal cian de tres arcos, índice ámbar"
+    },
+    {
+     "id": "ears",
+     "prefix": "sight",
+     "count": 2,
+     "dx": 0.018,
+     "at": [
+      -0.048,
+      -0.012,
+      0
+     ],
+     "size": [
+      0.005,
+      0.004,
+      0.027
+     ],
+     "cuts": 4
+    },
+    {
+     "id": "cuff",
+     "prefix": "cuff",
+     "pivot": [
+      -0.068,
+      0,
+      0.076
+     ],
+     "at": [
+      0.042,
+      -0.005,
+      0
+     ],
+     "size": [
+      0.069,
+      0.01,
+      0.092
+     ],
+     "bevel": 0.004,
+     "guards": 4,
+     "note": "protector dorsal lobulado en tres tramos, goma y costuras"
+    },
+    {
+     "id": "dial",
+     "prefix": "cuff",
+     "at": [
+      0.042,
+      -0.014,
+      -0.009
+     ],
+     "size": [
+      0.047,
+      0.008,
+      0.047
+     ],
+     "rings": [
+      0.0235,
+      0.02,
+      0.017,
+      0.014
+     ],
+     "segments": 24,
+     "ticks": 12
+    },
+    {
+     "id": "tabs",
+     "prefix": "cuff",
+     "at": [
+      0.042,
+      -0.011,
+      0.027
+     ],
+     "size": [
+      0.049,
+      0.002,
+      0.012
+     ],
+     "count": 3,
+     "note": "tres segmentos en ese volumen total"
+    }
+   ]
+  },
+  "30_station": {
+   "what": "Módulo de emergencia ferroviario apoyado sobre bastidor o pared. Nicho de pantalla turquesa, escudos protectores, señalética en relieve, conectores, conductos, respiración inferior y esquinas de fundición.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     0.034,
+     -0.24,
+     0.004
+    ],
+    "max": [
+     0.59,
+     0.001,
+     0.76
+    ]
+   },
+   "prefix": "station",
+   "origin": [
+    0.31,
+    0,
+    0.38
+   ],
+   "items": [
+    {
+     "id": "case",
+     "at": [
+      0,
+      -0.073,
+      0
+     ],
+     "size": [
+      0.5,
+      0.146,
+      0.724
+     ],
+     "bevel": 0.024
+    },
+    {
+     "id": "frame",
+     "at": [
+      0,
+      -0.164,
+      0.126
+     ],
+     "size": [
+      0.425,
+      0.036,
+      0.36
+     ],
+     "bevel": 0.014
+    },
+    {
+     "id": "lcd",
+     "at": [
+      0,
+      -0.188,
+      0.126
+     ],
+     "size": [
+      0.37,
+      0.012,
+      0.283
+     ],
+     "bevel": 0.005,
+     "pictogram": "flecha de evacuación o cruz, 8 testigos, luz cian y ámbar"
+    },
+    {
+     "id": "grille",
+     "at": [
+      0,
+      -0.155,
+      -0.231
+     ],
+     "size": [
+      0.382,
+      0.018,
+      0.137
+     ],
+     "vents": 7
+    },
+    {
+     "id": "bumper",
+     "dx": 0.228,
+     "count": 2,
+     "at": [
+      0,
+      -0.167,
+      -0.185
+     ],
+     "size": [
+      0.036,
+      0.042,
+      0.246
+     ],
+     "bevel": 0.008
+    },
+    {
+     "id": "socket",
+     "at": [
+      0,
+      -0.169,
+      -0.108
+     ],
+     "size": [
+      0.085,
+      0.046,
+      0.085
+     ],
+     "count": 3,
+     "dx": 0.135,
+     "segments": 16
+    },
+    {
+     "id": "screws",
+     "dx": 0.221,
+     "dz": 0.327,
+     "count": 4,
+     "at": [
+      0,
+      -0.152,
+      0
+     ],
+     "size": [
+      0.019,
+      0.012,
+      0.019
+     ]
+    }
+   ]
+  },
+  "40_hardware": {
+   "what": "Tres accesorios con microbiseles para articulaciones independientes. Presupuesto conjunto 13000 triángulos, espalda en Y=0, geometría hacia -Y.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     -0.4,
+     -0.032,
+     0.17
+    ],
+    "max": [
+     -0.027,
+     0.001,
+     0.255
+    ]
+   },
+   "prefix": "hardware",
+   "origin": [
+    -0.21,
+    0,
+    0.212
+   ],
+   "items": [
+    {
+     "id": "keel",
+     "prefix": "keel",
+     "pivot": [
+      -0.316,
+      0,
+      0.212
+     ],
+     "at": [
+      -0.106,
+      -0.011,
+      0
+     ],
+     "size": [
+      0.15,
+      0.022,
+      0.057
+     ],
+     "note": "Cartucho torácico de robot. Coraza marfil en dos mitades biseladas, juntas de goma y dos tensores de metal, óptica ámbar o roja central encastrada."
+    },
+    {
+     "id": "brake",
+     "prefix": "brake",
+     "pivot": [
+      -0.175,
+      0,
+      0.212
+     ],
+     "at": [
+      0.035,
+      -0.004,
+      0
+     ],
+     "size": [
+      0.102,
+      0.008,
+      0.029
+     ],
+     "note": "Radiador lateral de pistola. Caja de metal oscuro satinado, aletas oblicuas con canto desnudo, un perno de anclaje, testigos cian y precinto dorado."
+    },
+    {
+     "id": "knuckle",
+     "prefix": "knuckle",
+     "pivot": [
+      -0.077,
+      0,
+      0.212
+     ],
+     "at": [
+      0.133,
+      -0.0055,
+      0
+     ],
+     "size": [
+      0.069,
+      0.011,
+      0.035
+     ],
+     "note": "Protección de cuero negro para los nudillos, base lobulada con nervaduras, cuatro escudos en fibra oscura y costura contrastada."
+    }
+   ]
+  },
+  "50_guard": {
+   "what": "Escolta humanoide. Exoesqueleto industrial de cerámica marfil y grafito. Mantener el gesto del visor.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     -2.23,
+     -0.17,
+     1.12
+    ],
+    "max": [
+     -1.17,
+     0.001,
+     1.98
+    ]
+   },
+   "prefix": "guard",
+   "origin": [
+    -1.7,
+    0,
+    1.55
+   ],
+   "items": [
+    {
+     "id": "cuirass",
+     "prefix": "cuirass",
+     "pivot": [
+      -1.7,
+      0,
+      1.71
+     ],
+     "at": [
+      0,
+      -0.024,
+      0.16
+     ],
+     "size": [
+      0.338,
+      0.048,
+      0.144
+     ],
+     "note": "Sobre tórax curvo. Raíz hasta 21 mm embebida en el centro, poco en extremos. Pectorales angulosos perlados, solapados sobre chasis oscuro con ventilas oblicuas de canto desnudo, hendidura central, junta y bloqueo de latón."
+    },
+    {
+     "id": "greave",
+     "prefix": "greave",
+     "pivot": [
+      -1.91,
+      0,
+      1.435
+     ],
+     "at": [
+      -0.21,
+      -0.021,
+      -0.115
+     ],
+     "size": [
+      0.102,
+      0.042,
+      0.238
+     ],
+     "note": "Frontal de cada tramo inferior de la pierna. Primeros 18 mm al centro embebidos. Funda perlada en dos cachetes convergentes sobre cremallera negra, guía tubular central con émbolo de acero, seguros y fijaciones."
+    },
+    {
+     "id": "clutch",
+     "prefix": "clutch",
+     "pivot": [
+      -1.7,
+      0,
+      1.435
+     ],
+     "at": [
+      0,
+      -0.0205,
+      -0.115
+     ],
+     "size": [
+      0.138,
+      0.041,
+      0.138
+     ],
+     "note": "Articulación externa del hombro. Tambor coaxial sobre junta, dentado de titanio, aro parcial perlado, tornillería visible, marca roja. Base penetra 10 mm."
+    },
+    {
+     "id": "aural",
+     "prefix": "aural",
+     "pivot": [
+      -1.49,
+      0,
+      1.435
+     ],
+     "at": [
+      0.21,
+      -0.018,
+      -0.115
+     ],
+     "size": [
+      0.108,
+      0.036,
+      0.117
+     ],
+     "note": "Audición a cada sien, 9 mm embebidos. Brida oscura, carenado perlado en media luna y pastilla circular con rejilla, testigo fino cálido."
+    }
+   ]
+  },
+  "60_hound": {
+   "what": "Cuadrúpedo de búsqueda. Gold para esmalte amarillo, metal oscuro expuesto y gomas.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     -1.08,
+     -0.17,
+     1.12
+    ],
+    "max": [
+     -0.02,
+     0.001,
+     1.98
+    ]
+   },
+   "prefix": "hound",
+   "origin": [
+    -0.55,
+    0,
+    1.55
+   ],
+   "items": [
+    {
+     "id": "radiator",
+     "prefix": "radiator",
+     "pivot": [
+      -0.55,
+      0,
+      1.728
+     ],
+     "at": [
+      0,
+      -0.021,
+      0.178
+     ],
+     "size": [
+      0.445,
+      0.042,
+      0.147
+     ],
+     "note": "Cada costado del lomo. Radiador trapezoidal grande con costillas oblicuas de metal bruñido, dos tapas amarillas con cierres, larguero con conectores de diagnóstico. 10 mm embebidos."
+    },
+    {
+     "id": "tendon",
+     "prefix": "tendon",
+     "pivot": [
+      -0.82,
+      0,
+      1.441
+     ],
+     "at": [
+      -0.27,
+      -0.0175,
+      -0.109
+     ],
+     "size": [
+      0.088,
+      0.035,
+      0.281
+     ],
+     "note": "Cada cara externa del muslo. Base ingresa 5 mm. Actuador alargado, camisa negra, vástago central mecanizado, bridas y protectores amarillos, terminales concéntricos."
+    },
+    {
+     "id": "brow",
+     "prefix": "brow",
+     "pivot": [
+      -0.499,
+      0,
+      1.45
+     ],
+     "at": [
+      0.051,
+      -0.0325,
+      -0.1
+     ],
+     "size": [
+      0.323,
+      0.065,
+      0.244
+     ],
+     "note": "Aro poligonal de protección de la óptica, paso libre rectangular central 250 x 134 mm todo el espesor. Apoyo a cara, entra 12 mm. Visera amarilla arriba, dos carrilleras oblicuas, puente inferior y apoyos blandos negros."
+    }
+   ]
+  },
+  "70_drone": {
+   "what": "Interceptor aéreo, grafito y aluminio de aviación. Máximo 3300 triángulos el estator repetido cuatro veces.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     0.07,
+     -0.17,
+     1.12
+    ],
+    "max": [
+     1.13,
+     0.001,
+     1.98
+    ]
+   },
+   "prefix": "drone",
+   "origin": [
+    0.6,
+    0,
+    1.55
+   ],
+   "items": [
+    {
+     "id": "stator",
+     "prefix": "stator",
+     "pivot": [
+      0.316,
+      0,
+      1.747
+     ],
+     "at": [
+      -0.284,
+      -0.0385,
+      0.197
+     ],
+     "size": [
+      0.179,
+      0.077,
+      0.179
+     ],
+     "note": "Centrado al eje, tapa inferior del motor con 14 mm de solape. Caja ventilada, bobinados cobre a la vista, anillo oscuro, pernos y piloto cálido central."
+    },
+    {
+     "id": "gimbal",
+     "prefix": "gimbal",
+     "pivot": [
+      0.644,
+      0,
+      1.713
+     ],
+     "at": [
+      0.044,
+      -0.0275,
+      0.163
+     ],
+     "size": [
+      0.339,
+      0.055,
+      0.339
+     ],
+     "note": "Collar cardán del sensor de nariz. Aro circular de luz libre interior radio 124 mm, 16 mm solape trasero. Segmentos metálicos, topes mecánicos y guías pulidas, acentos en rojo."
+    },
+    {
+     "id": "spine",
+     "prefix": "spine",
+     "pivot": [
+      0.5,
+      0,
+      1.38
+     ],
+     "at": [
+      -0.1,
+      -0.027,
+      -0.17
+     ],
+     "size": [
+      0.388,
+      0.054,
+      0.18
+     ],
+     "note": "Dorso fuselaje. Largo en X. Primeros 19 mm embebidos. Disipador longitudinal aleteado, escotilla de grafito biselado, cierres enrasados, franja perla y luz cálida."
+    }
+   ]
+  },
+  "75_warden": {
+   "what": "Centinela final de asedio. Acero industrial, titanio bruñido y cerámica oscura, señales ámbar. Máximo 1600 triángulos la escama repetida 12 veces.",
+   "attaches_to": [],
+   "envelope": {
+    "min": [
+     1.22,
+     -0.17,
+     1.12
+    ],
+    "max": [
+     2.28,
+     0.001,
+     1.98
+    ]
+   },
+   "prefix": "warden",
+   "origin": [
+    1.75,
+    0,
+    1.55
+   ],
+   "items": [
+    {
+     "id": "mantlet",
+     "prefix": "mantlet",
+     "pivot": [
+      1.513,
+      0,
+      1.55
+     ],
+     "at": [
+      -0.237,
+      -0.079,
+      0
+     ],
+     "size": [
+      0.53,
+      0.158,
+      0.53
+     ],
+     "note": "Manguito exterior en ambas armas, circular, diámetro libre interno 380 mm, diámetro exterior 530, trasera solapa 53 mm. Segmentos refrigerados, puentes, fijaciones, banda de aviso dorada, respiraderos en sombra, hierro ennegrecido."
+    },
+    {
+     "id": "scute",
+     "prefix": "scute",
+     "pivot": [
+      1.996,
+      0,
+      1.815
+     ],
+     "at": [
+      0.246,
+      -0.0435,
+      0.265
+     ],
+     "size": [
+      0.266,
+      0.087,
+      0.175
+     ],
+     "note": "Escama radial a las doce del rotor. Pie ancho oscuro apoya con 15 mm embebidos. Cerámica facetada con un corte transversal y pestillo de acero, dos bulones y acento fino rojo."
+    },
+    {
+     "id": "yoke",
+     "prefix": "yoke",
+     "pivot": [
+      1.99,
+      0,
+      1.458
+     ],
+     "at": [
+      0.24,
+      -0.0305,
+      -0.092
+     ],
+     "size": [
+      0.31,
+      0.061,
+      0.41
+     ],
+     "note": "Hombro de ambas armas, ocupa el plano frontal con 12 mm embebidos. Ventilas horizontales anchas con chapa, estructura robusta, bisagra y franjas industriales."
+    }
+   ]
+  },
+  "76_bastion": {
+   "what": "Hombreras móviles del Centinela de carga, la Reina de ensamblaje e Ícaro. Se montan por pares en los cojinetes altos del bastidor de asedio.",
+   "attaches_to": [],
+   "origin": [4,0,1.5],
+   "prefix": "bastion",
+   "budget": 14000,
+   "envelope": {"min":[2.78,-0.2,1.04],"max":[5.22,0.001,1.96]},
+   "items": [
+    {"id":"loader","prefix":"loader","pivot":[3.18,0,1.5],"at":[-0.82,-0.093,0],"size":[0.72,0.186,0.816],"note":"Cuna de amarre con corona de izado, dientes de trinquete y cuña de advertencia."},
+    {"id":"hive","prefix":"hive","pivot":[4,0,1.5],"at":[0,-0.0945,0],"size":[0.65,0.189,0.844],"note":"Células de recarga de drones, borde de porcelana y conectores de inducción."},
+    {"id":"quench","prefix":"quench","pivot":[4.82,0,1.5],"at":[0.82,-0.097,0],"size":[0.632,0.194,0.876],"note":"Intercambiador de calor, disipadores de carbono y colector térmico de Ícaro."}
+   ]
+  },
+  "41_rail": {
+   "what": "Escenografía rígida · rail",
+   "origin": [
+    0,
+    0,
+    3.1
+   ],
+   "envelope": {
+    "min": [
+     -7,
+     -0.89,
+     2.12
+    ],
+    "max": [
+     7,
+     0,
+     4.08
+    ]
+   },
+   "attaches_to": [],
+   "items": [
+    {
+     "id": "truss",
+     "prefix": "truss",
+     "at": [
+      -5.25,
+      -0.16,
+      0
+     ],
+     "pivot": [
+      -5.25,
+      0,
+      3.1
+     ],
+     "size": [
+      2.8,
+      0.32,
+      1.28
+     ],
+     "count": 5,
+     "what": "Cartela calada de marquesina ferroviaria. Perfil triangular curvo escalonado, ala superior horizontal, jamba izquierda, dos arcos concéntricos decrecientes con 5 celosías en abanico, tirante de bronce, bridas y placas remachadas. Centro vacío, nada de fondo sólido.",
+     "mount": "pilares del andén"
+    },
+    {
+     "id": "hoist",
+     "prefix": "hoist",
+     "at": [
+      -1.75,
+      -0.36,
+      0
+     ],
+     "pivot": [
+      -1.75,
+      0,
+      3.1
+     ],
+     "size": [
+      2.4,
+      0.72,
+      1.2
+     ],
+     "count": 2,
+     "what": "Polipasto de carro de carga con viga en I arriba, dos ruedas con buje, 1 tambor acanalado de cable con bridas, doble ramal tensado a polea inferior y orejetas amarillas de seguridad, huecos reales.",
+     "mount": "vigas del ramal de carga"
+    },
+    {
+     "id": "vent",
+     "prefix": "vent",
+     "at": [
+      1.75,
+      -0.16,
+      0
+     ],
+     "pivot": [
+      1.75,
+      0,
+      3.1
+     ],
+     "size": [
+      2.2,
+      0.32,
+      0.86
+     ],
+     "count": 2,
+     "what": "Módulo de climatización ferroviaria marfil y petróleo. Capó ochavado con costuras y goma, dos turbinas empotradas con eje, 6 aspas inclinadas por rotor y anillos, rejilla de lamas en el medio, pilotos pequeños.",
+     "mount": "panel de techo del coche de pasajeros"
+    },
+    {
+     "id": "doglock",
+     "prefix": "doglock",
+     "at": [
+      5.25,
+      -0.19,
+      0
+     ],
+     "pivot": [
+      5.25,
+      0,
+      3.1
+     ],
+     "size": [
+      1.46,
+      0.38,
+      1.46
+     ],
+     "count": 6,
+     "what": "Cerrojo blindado octogonal. Yugo oscuro calado, volante de acero y latón, cubo central y seis brazos de bloqueo radiales con actuadores espaciados 60 grados.",
+     "mount": "caja fuerte del vagón"
+    }
+   ]
+  },
+  "42_district": {
+   "what": "Escenografía rígida · district",
+   "origin": [
+    0,
+    0,
+    5.25
+   ],
+   "envelope": {
+    "min": [
+     -7,
+     -0.89,
+     4.27
+    ],
+    "max": [
+     7,
+     0,
+     6.23
+    ]
+   },
+   "attaches_to": [],
+   "items": [
+    {
+     "id": "awning",
+     "prefix": "awning",
+     "at": [
+      -5.25,
+      -0.435,
+      0
+     ],
+     "pivot": [
+      -5.25,
+      0,
+      5.25
+     ],
+     "size": [
+      2.8,
+      0.87,
+      1.12
+     ],
+     "count": 9,
+     "what": "Marquesina de café porteño. Toldo curvado en cuarto de cilindro de dos tonos (lona tostada y crema), nueve paños con festones curvos y nervios, dos ménsulas laterales que lo sostienen, tubos finos y faldón colgante.",
+     "mount": "fachadas de la estación central"
+    },
+    {
+     "id": "crest",
+     "prefix": "crest",
+     "at": [
+      -1.75,
+      -0.12,
+      0
+     ],
+     "pivot": [
+      -1.75,
+      0,
+      5.25
+     ],
+     "size": [
+      1.44,
+      0.24,
+      1.68
+     ],
+     "count": 8,
+     "what": "Escudo ficticio de comisaría. Silueta heráldica en relieve azul esmaltado con borde bronce, estrella de ocho puntas facetada y dos ramas de laurel simétricas, botones de fijación de latón. Sin letras.",
+     "mount": "muro comisaría"
+    },
+    {
+     "id": "winch",
+     "prefix": "winch",
+     "at": [
+      1.75,
+      -0.395,
+      0
+     ],
+     "pivot": [
+      1.75,
+      0,
+      5.25
+     ],
+     "size": [
+      2.36,
+      0.79,
+      1.4
+     ],
+     "count": 6,
+     "what": "Cabrestante naval rojo óxido (usar gold) y acero grafito sobre cuna plana. Carrete abierto con cable enrollado, dos grandes flancos perforados, motor aleteado a la derecha, arco de tubo protector, 6 pernos por eje visible.",
+     "mount": "apoyo en grúa de muelle"
+    },
+    {
+     "id": "array",
+     "prefix": "array",
+     "at": [
+      5.25,
+      -0.36,
+      0
+     ],
+     "pivot": [
+      5.25,
+      0,
+      5.25
+     ],
+     "size": [
+      1.8,
+      0.72,
+      1.84
+     ],
+     "count": 12,
+     "what": "Antena de microondas con parábola cóncava metálica de 12 nervios, cabezal receptor en tres varillas, pivote, horquilla metálica y base de soporte robusta en muro.",
+     "mount": "repetidor de azotea"
+    }
+   ]
+  },
+  "43_argos": {
+   "what": "Escenografía rígida · argos",
+   "origin": [
+    0,
+    0,
+    7.4
+   ],
+   "envelope": {
+    "min": [
+     -7,
+     -0.89,
+     6.42
+    ],
+    "max": [
+     7,
+     0,
+     8.38
+    ]
+   },
+   "attaches_to": [],
+   "items": [
+    {
+     "id": "pump",
+     "prefix": "pump",
+     "at": [
+      -3.5,
+      -0.23,
+      0
+     ],
+     "pivot": [
+      -3.5,
+      0,
+      7.4
+     ],
+     "size": [
+      1.26,
+      0.46,
+      1.9
+     ],
+     "count": 2,
+     "what": "Cámara de intercambio del biorreactor. Dos depósitos cilíndricos verticales de fluido turquesa con abrazaderas cerámicas, tubo en U, válvulas, indicador de presión y dos líneas de retorno.",
+     "mount": "tanques del laboratorio"
+    },
+    {
+     "id": "fiber",
+     "prefix": "fiber",
+     "at": [
+      0,
+      -0.18,
+      0
+     ],
+     "pivot": [
+      0,
+      0,
+      7.4
+     ],
+     "size": [
+      1.5,
+      0.36,
+      1.48
+     ],
+     "count": 8,
+     "what": "Repartidor óptico abierto. Bandejas, dos hileras de 8 puertos con testigos, seis latiguillos azul y cobre formando bucles hacia peines de sujeción, ventilación calada.",
+     "mount": "racks de operaciones"
+    },
+    {
+     "id": "coil",
+     "prefix": "coil",
+     "at": [
+      3.5,
+      -0.275,
+      0
+     ],
+     "pivot": [
+      3.5,
+      0,
+      7.4
+     ],
+     "size": [
+      1.42,
+      0.55,
+      1.8
+     ],
+     "count": 8,
+     "what": "Estator de Ícaro en forma de herradura abierta. Paquetes de cobre bobinado e intercalado a lo largo del arco, entrehierro y anillo interno luminoso, 8 segmentos alrededor de 240 grados, conectores laterales y zócalo.",
+     "mount": "refrigeración del núcleo"
+    }
+   ]
+  },
+  "44_infrastructure": {
+   "what": "Escenografía rígida · infrastructure",
+   "origin": [
+    0,
+    0,
+    9.55
+   ],
+   "envelope": {
+    "min": [
+     -7,
+     -0.89,
+     8.57
+    ],
+    "max": [
+     7,
+     0,
+     10.53
+    ]
+   },
+   "attaches_to": [],
+   "items": [
+    {
+     "id": "guide",
+     "prefix": "guide",
+     "at": [
+      -5.25,
+      -0.0565,
+      0
+     ],
+     "pivot": [
+      -5.25,
+      0,
+      9.55
+     ],
+     "size": [
+      0.185,
+      0.113,
+      1.96
+     ],
+     "count": 3,
+     "what": "Guía vertical de persiana. Marco amortiguador continuo con canal, ejes, muelle, 3 rodillos moleteados, tornillos embutidos y topes de caucho arriba y abajo.",
+     "mount": "jamba frontal de bahía"
+    },
+    {
+     "id": "slat",
+     "prefix": "slat",
+     "at": [
+      -1.75,
+      -0.0245,
+      0
+     ],
+     "pivot": [
+      -1.75,
+      0,
+      9.55
+     ],
+     "size": [
+      1.6,
+      0.049,
+      0.36
+     ],
+     "count": 2,
+     "what": "Lama de persiana machihembrada. Relieve estampado central acanalado, 2 bisagras en extremos, bandas de goma, remaches, tirador ovalado embutido.",
+     "mount": "cara de lama móvil"
+    },
+    {
+     "id": "drain",
+     "prefix": "drain",
+     "at": [
+      1.75,
+      -0.0175,
+      0
+     ],
+     "pivot": [
+      1.75,
+      0,
+      9.55
+     ],
+     "size": [
+      2,
+      0.035,
+      0.42
+     ],
+     "count": 24,
+     "what": "Rejilla de drenaje con marco en L y canal oscuro, 24 traviesas planas de chapa paralelas con huecos, 2 ranuras de izado y placas de registro. Eje largo local X, normal frontal -Y.",
+     "mount": "pavimento"
+    },
+    {
+     "id": "runner",
+     "prefix": "runner",
+     "at": [
+      5.25,
+      -0.037,
+      0
+     ],
+     "pivot": [
+      5.25,
+      0,
+      9.55
+     ],
+     "size": [
+      1.88,
+      0.074,
+      0.2
+     ],
+     "count": 6,
+     "what": "Carril de luminaria empotrada al ras de pared. 6 difusores traslúcidos cortos en celdas profundas, biseles, junta y tornillería, acento cyan.",
+     "mount": "pavimento o techo"
+    }
+   ]
+  },
+  "47_servo": {
+   "origin": [0, 0, 14.1],
+   "budget": 3500,
+   "what": "Transmisiones de los robots. Cara exterior hacia -Y. Asiento en y=0, disipación a través del soporte.",
+   "envelope": {"min":[-0.19,-0.042,13.988],"max":[0.16,0,14.212]},
+   "items": [
+    {"id":"actuator","prefix":"actuator","at":[-0.12,-0.021,0],"pivot":[-0.12,0,14.1],"size":[0.122,0.042,0.122],"count":1,
+     "what":"Corona motriz de tres anillos, seis bulones, tres estrías de seguridad y asiento concéntrico de acero. 2000 triángulos.",
+     "mount":"eje de hombro, rodilla o motor"},
+    {"id":"piston","prefix":"piston","at":[0.12,-0.019,0],"pivot":[0.12,0,14.1],"size":[0.064,0.038,0.221],"count":1,
+     "what":"Vástago telescópico con dos canales, dos grapas y dos anclajes. 1500 triángulos.",
+     "mount":"tendones de antebrazo y transmisiones"}
+   ]
+  },
+  "46_terminal": {
+   "origin": [
+    0,
+    0,
+    12.45
+   ],
+   "budget": 6800,
+   "what": "Señalética de la estación y amarres del muelle. Cara visible hacia -Y.",
+   "envelope": {
+    "min": [
+     -2.15,
+     -0.23,
+     11.36
+    ],
+    "max": [
+     2.15,
+     0,
+     13.54
+    ]
+   },
+   "items": [
+    {
+     "id": "board",
+     "prefix": "board",
+     "at": [
+      -0.78,
+      -0.11,
+      0
+     ],
+     "pivot": [
+      -0.78,
+      0,
+      12.45
+     ],
+     "size": [
+      2.64,
+      0.22,
+      1.54
+     ],
+     "count": 1,
+     "what": "Indicador ferroviario. Caja grafito biselada con esquinas achaflanadas, visera, aletas disipadoras, tapas de registro, pernos y colisas. Dejar ventana central limpia de 2.40 × 1.28, a profundidad d=.16 m (base oscura). El motor dibuja la información a d=.166. Nada dentro de esa ventana por delante de .16. Acento ámbar escaso en canto. Sin soportes de pared.",
+     "mount": "pared de andén y pasarela industrial"
+    },
+    {
+     "id": "camlock",
+     "prefix": "camlock",
+     "at": [
+      1.36,
+      -0.073,
+      0
+     ],
+     "pivot": [
+      1.36,
+      0,
+      12.45
+     ],
+     "size": [
+      0.56,
+      0.146,
+      1.984
+     ],
+     "count": 1,
+     "what": "Una barra vertical de bloqueo de puerta de contenedor con levas y topes, casquillos en abrazaderas, bulones y manija articulada horizontal plegada y asegurada en el tercio inferior. Eje algo a la izquierda para que el cierre ocupe el ancho. Acero usado, junta oscura, precinto dorado.",
+     "mount": "sobre puerta exterior de carga"
+    }
+   ],
+   "attaches_to": []
+  },
+  "45_fittings": {
+   "origin": [
+    0,
+    0,
+    11.22
+   ],
+   "what": "Herrajes de mobiliario rompible",
+   "envelope": {
+    "min": [
+     -1.15,
+     -0.04,
+     11.17
+    ],
+    "max": [
+     1.15,
+     0,
+     11.27
+    ]
+   },
+   "items": [
+    {
+     "id": "lifter",
+     "prefix": "lifter",
+     "at": [
+      -0.9,
+      -0.0125,
+      0
+     ],
+     "pivot": [
+      -0.9,
+      0,
+      11.22
+     ],
+     "size": [
+      0.368,
+      0.025,
+      0.085
+     ],
+     "count": 2,
+     "what": "Asa abatible empotrada, bandeja con esquinas redondas, arco plegado de acero cepillado en neoprene, 2 bisagras con bulones, junta de goma y 4 tornillos.",
+     "mount": "zócalo bajo de carga"
+    },
+    {
+     "id": "splice",
+     "prefix": "splice",
+     "at": [
+      -0.3,
+      -0.0115,
+      0
+     ],
+     "pivot": [
+      -0.3,
+      0,
+      11.22
+     ],
+     "size": [
+      0.374,
+      0.023,
+      0.066
+     ],
+     "count": 4,
+     "what": "Cantonera horizontal ferroviaria con esquinas biseladas. Placa de tensión, taladros con arandelas profundas y 4 tornillos hexagonales, 3 costillas centrales de refuerzo.",
+     "mount": "cabezal del parapeto"
+    },
+    {
+     "id": "latch",
+     "prefix": "latch",
+     "at": [
+      0.3,
+      -0.013,
+      0
+     ],
+     "pivot": [
+      0.3,
+      0,
+      11.22
+     ],
+     "size": [
+      0.154,
+      0.026,
+      0.087
+     ],
+     "count": 2,
+     "what": "Hebilla de transporte. Cierre de palanca con cuerpo de acero, pasador transversal y asa estampada, 2 flancos de aluminio anodizado.",
+     "mount": "zócalo de valijas y equipamiento"
+    },
+    {
+     "id": "valve",
+     "prefix": "valve",
+     "at": [
+      0.9,
+      -0.016,
+      0
+     ],
+     "pivot": [
+      0.9,
+      0,
+      11.22
+     ],
+     "size": [
+      0.25,
+      0.032,
+      0.087
+     ],
+     "count": 2,
+     "what": "Toma de servicio doble e industrial para potencia de ARGOS. Placa ochavada, 2 conectores hembra circulares empotrados con pin y anillo, junta y testigo cyan descentrado.",
+     "mount": "zócalo de racks"
+    }
+   ],
+   "attaches_to": []
+  },
+  "21_display": {
+   "what": "Instrumentos traseros ficticios para las tres armas de Vector. Distinción por silueta y material, anclaje directo con el contador. Tope conjunto 10800 triángulos, máx 3700 por módulo.",
+   "attaches_to": [],
+   "origin": [
+    1.1,
+    0,
+    0.48
+   ],
+   "envelope": {
+    "min": [
+     0.9400000000000001,
+     -0.02,
+     0.33
+    ],
+    "max": [
+     1.26,
+     0.001,
+     0.63
+    ]
+   },
+   "items": [
+    {
+     "id": "bezel",
+     "prefix": "bezel",
+     "pivot": [
+      1.008,
+      0,
+      0.48
+     ],
+     "at": [
+      -0.092,
+      -0.0054,
+      0
+     ],
+     "size": [
+      0.054,
+      0.0108,
+      0.0366
+     ],
+     "note": "V-9, cerco compacto de pavón satinado, esquinas recortadas, remaches embutidos y detalles cian."
+    },
+    {
+     "id": "hawk",
+     "prefix": "hawk",
+     "pivot": [
+      1.1,
+      0,
+      0.48
+     ],
+     "at": [
+      0,
+      -0.005900000000000001,
+      0
+     ],
+     "size": [
+      0.059,
+      0.011800000000000001,
+      0.037
+     ],
+     "note": "Fulgor, marco deportivo con enfriadores laterales y pestañas de acero, detalle azul."
+    },
+    {
+     "id": "ram",
+     "prefix": "ram",
+     "pivot": [
+      1.195,
+      0,
+      0.48
+     ],
+     "at": [
+      0.095,
+      -0.0060999999999999995,
+      0
+     ],
+     "size": [
+      0.064,
+      0.012199999999999999,
+      0.0376
+     ],
+     "note": "Trueno, cantoneras de grafito y acero, doble testigo de cobre cálido."
+    }
+   ]
+  },
+  "22_cassettes": {
+   "what": "Placas laterales expresivas para cassettes de energía ficticios. Tres diseños inequívocos. Hasta 9000 triángulos en conjunto, máx 3100 cada uno.",
+   "attaches_to": [],
+   "origin": [
+    1.53,
+    0,
+    0.48
+   ],
+   "envelope": {
+    "min": [
+     1.37,
+     -0.02,
+     0.33
+    ],
+    "max": [
+     1.69,
+     0.001,
+     0.63
+    ]
+   },
+   "items": [
+    {
+     "id": "pulse",
+     "prefix": "pulse",
+     "pivot": [
+      1.438,
+      0,
+      0.48
+     ],
+     "at": [
+      -0.092,
+      -0.0024500000000000004,
+      0
+     ],
+     "size": [
+      0.043,
+      0.004900000000000001,
+      0.0175
+     ],
+     "note": "V-9. Indicadores bajo vidrio cian, metal pavonado rayado, leyenda abstracta en cobre."
+    },
+    {
+     "id": "flux",
+     "prefix": "flux",
+     "pivot": [
+      1.53,
+      0,
+      0.48
+     ],
+     "at": [
+      0,
+      -0.0026,
+      0
+     ],
+     "size": [
+      0.043,
+      0.0052,
+      0.0175
+     ],
+     "note": "Fulgor. Siete aletas diagonales de aluminio, pequeñas marcas de carga azul, goma oscura."
+    },
+    {
+     "id": "twin",
+     "prefix": "twin",
+     "pivot": [
+      1.622,
+      0,
+      0.48
+     ],
+     "at": [
+      0.092,
+      -0.0027,
+      0
+     ],
+     "size": [
+      0.043,
+      0.0054,
+      0.0175
+     ],
+     "note": "Trueno. Dos celdas luminosas ámbar, protección de titanio, separadores marfil y goma oscura."
+    }
+   ]
+  },
+  "23_capsules": {
+   "what": "Cargas de distorsión ambiental del videojuego. Objetos totalmente ficticios, únicamente carcasa de utilería de robot. Máximo 6200 triángulos en conjunto.",
+   "attaches_to": [],
+   "origin": [
+    2.03,
+    0,
+    0.48
+   ],
+   "envelope": {
+    "min": [
+     1.7399999999999998,
+     -0.156,
+     0.33
+    ],
+    "max": [
+     2.32,
+     0.001,
+     0.63
+    ]
+   },
+   "items": [
+    {
+     "id": "vapor",
+     "prefix": "vapor",
+     "pivot": [
+      1.86,
+      -0.0775,
+      0.48
+     ],
+     "at": [
+      -0.17,
+      -0.0775,
+      0
+     ],
+     "size": [
+      0.155,
+      0.155,
+      0.262
+     ],
+     "note": "Cápsula de humo visible en mano robótica y en vuelo. Blanco gris azulado, bandas azules luminosas y protección de goma."
+    },
+    {
+     "id": "prism",
+     "prefix": "prism",
+     "pivot": [
+      2.2,
+      -0.0775,
+      0.48
+     ],
+     "at": [
+      0.17,
+      -0.0775,
+      0
+     ],
+     "size": [
+      0.155,
+      0.155,
+      0.242
+     ],
+     "note": "Cápsula de destello de ciencia ficción perlada. Ópticas ámbar, estrías, detalles cobrizos y grafito."
+    }
+   ]
+  },
+  "24_zero": {
+   "what": "Zero, dron aliado de la portada de Vector Zero 0.2. Silueta de interceptor ancho y achatado, sin hélices expuestas. Barniz carmín sobre blindaje facetado, separaciones grafito, metal en aristas y tren ventral. Único ojo de cristal carmesí. El eje largo es Y.",
+   "attaches_to": [],
+   "origin": [-1,-0.24,0.50],
+   "envelope": {"min":[-1.35,-0.49,0.35],"max":[-0.65,-0.04,0.66]},
+   "items": [
+    {"id":"frame","prefix":"zbody","pivot":[-1,-0.24,0.50],"at":[0,0,0],
+     "limits":[[-0.146,-0.192,-0.123],[0.146,0.17,0.141]],
+     "stations_y_halfwidth_top_bottom":[[-0.182,0.054,0.023,-0.050],[-0.113,0.089,0.06,-0.062],[-0.035,0.125,0.078,-0.058],[0.056,0.133,0.068,-0.054],[0.148,0.088,0.039,-0.031]],
+     "details":"Dorso rojo de tres paños, lomo central escalonado y tragaluces ahumados. Tomas laterales oscuras, placas color vino y juntas. Dos derivas inclinadas hacia afuera y atrás desde ±0.099,0.07,0.035 hasta ±0.141,0.16,0.137. Dos góndolas sustentadoras de grafito hasta z -0.117 en x ±0.074 y=-0.037 con microtoberas y luz ámbar. Pivotes laterales en ±0.13,0.015,0.004. Escote bajo la nariz para el sensor circular. Proyector ventral de 12 mm de diámetro con lente cyan centrada en 0,-0.149,-0.101, visible mirando hacia -Y, bajo el ojo."},
+    {"id":"gimbal","prefix":"zeye","pivot":[-1,-0.423,0.472],"at":[0,-0.183,-0.028],
+     "radius":0.048,"back":0.018,"front":0.044,"iris":0.027,"pupil":0.009,
+     "details":"Ojo único móvil, cuello trasero embutido en el escote. Aros concéntricos biselados de metal negro y rojo, lente convexa roja, núcleo emisor brillante y aro rojo perimetral. Giro local en yaw y pitch de ±8 grados totales."},
+    {"id":"wing","prefix":"zwing","pivot":[-0.87,-0.225,0.504],"at":[0.13,0.015,0.004],
+     "planform":[[0.137,-0.058],[0.33,0.051],[0.338,0.078],[0.184,0.084],[0.137,0.072]],"root_thickness":0.026,"tip_thickness":0.006,
+     "details":"Semiala derecha afilada, volumen aerodinámico. Extradós rojo y borde rojo, intradós grafito, alerón, estrecha luz de navegación. Pivota ±9 grados alrededor de Y. Solo una semiala en Blender, espejada en motor."}
+   ]
+  },
+  "25_vector_head": {
+   "what":"Cabeza de Vector según el arte de portada de la edición 0.2. Perfil heroico mirando a la izquierda en pantalla, cara humana adulta joven, nariz y mandíbula visibles, sin barba. El casco envuelve frente y orejas, deja boca y mentón libres.",
+   "origin":[-3,-0.52,0.70],"attaches_to":["26_vector_mantle"],
+   "envelope":{"min":[-3.133,-0.687,0.562],"max":[-2.867,-0.36,0.85]},
+   "items":[
+    {"id":"helmet","prefix":"vhelm","pivot":[-3,-0.52,0.70],"at":[0,0,0],
+     "radii":[0.106,0.142,0.132],"front":-0.151,"temple":[0.107,0.003,0.005],"temple_radius":0.021,
+     "visor_width":0.186,"visor_height":0.051,"slot_height":0.014,"slot_z_front_side":[-0.020,0.009],"temple_thickness":0.008,
+     "details":"Casco muy aerodinámico y angular de cerámica marfil, franjas de laca carmín diagonales subiendo hasta atrás, canal sagital negro, nervaduras, juntas hundidas, tornillos, finas ranuras luminosas cyan y eje metálico circular en la sien. Visor NEGRO curvo en V continua sobre los ojos con una sola rendija ROJA luminosa horizontal plegada hacia las sienes, muy reconocible de perfil. Mandíbulas mecánicas laterales hasta Z=-.105 que abrazan los pómulos. El frente del casco más adelantado que la nariz. Sin cuernos ni boca tapada."},
+    {"id":"head","prefix":"vface","pivot":[-3,-0.52,0.70],"at":[0,0,0],
+     "profile_z_front_halfwidth":[[0.058,-0.095,0.079],[0,-0.098,0.078],[-0.023,-0.101,0.076],[-0.047,-0.128,0.071],[-0.057,-0.107,0.069],[-0.07,-0.103,0.065],[-0.078,-0.104,0.062],[-0.089,-0.096,0.058],[-0.109,-0.099,0.047],[-0.119,-0.088,0.028]],
+     "details":"Perfil de guía por alturas, no tornear la nariz. Modelar piel suave, labio superior e inferior, surco bajo el labio, aletas nasales y fosas, mentón definido, mechones negros curvos a los lados y en la nuca. No crear cuello. Incluir volumen craneal interior que encaje sobre el cuello centrado en (0,.012) desde z=-.114. Material complexion, shadow_skin, lips, hair, rubber."}
+   ]
+  },
+  "26_vector_mantle":{
+   "what":"Busto en plano medio corto de Vector. Coraza marfil y carmín de precisión sobre traje oscuro, larga bufanda escarlata plegada sobre el pecho y hacia atrás como en la portada.",
+   "origin":[-3,-0.52,0.432],"attaches_to":["25_vector_head"],
+   "fitted_envelope":{"min":[-3.37,-0.795,0.006],"max":[-2.63,0.012,0.856]},
+   "envelope":{"min":[-3.37,-0.737,0.025],"max":[-2.63,-0.015,0.84]},
+   "items":[
+    {"id":"torso","prefix":"vchest","pivot":[-3,-0.52,0.432],"at":[0,0,0],
+     "collar":[0,0.012,0.125],"neck_radius":0.052,"neck_top":0.201,
+     "shoulder":[0.221,0,-0.041],"cap_radii":[0.103,0.14,0.121],"base_z":-0.38,
+     "details":"Escafandra negra en el cuello con pliegues de goma. Hombreras voluminosas redondeadas de placas blancas escalonadas y solapadas, juntas y paneles oscuros con ventilación, amplias diagonales carmín, anclajes de titanio y pernos como en la portada. Pecho y arranque del brazo completos. Base plana fuera de cámara."},
+    {"id":"scarf","prefix":"vscarf","pivot":[-3,-0.52,0.432],"at":[0,0,0],
+     "drape_z":[0.012,0.140],"neck_center_xy":[0,0.012],"neck_inner":0.057,"neck_outer":0.117,"tail_end":[0.136,0.455,0.148],
+     "details":"Bufanda carmesí brillante, de tela pesada, envuelta diagonalmente en dos o tres pliegues anchos irregulares con crestas, valles, frunce y bordes doblados. Flota desde el hombro +X hacia atrás (+Y), cola de sección ondulada ancha con volumen y forma en S. Rojo intenso con tonos rubí en los pliegues, sin nudos gigantes. Usar vermilion y garnet. En el motor el viento se aplica a partir de Y=.118."}
+   ]
+  },
+  "27_vector_bracer":{
+   "budget":8200,
+   "what":"Guantelete de primera persona de Vector. Segmento entre muñeca y codo. Las manos, dedos, reloj, nudillos y arma ya existen.",
+   "origin":[-3.75,-0.16,0.55],"attaches_to":[],
+   "envelope":{"min":[-3.807,-0.214,0.236],"max":[-3.693,-0.106,0.562]},
+   "items":[
+    {"id":"vambrace","prefix":"vbracer","pivot":[-3.75,-0.16,0.55],"at":[0,0,0],
+     "stations_z_rx_ry":[[0.005,0.032,0.023],[-0.018,0.035,0.026],[-0.045,0.039,0.029],[-0.072,0.042,0.033],[-0.155,0.049,0.04],[-0.217,0.05,0.04],[-0.247,0.047,0.037],[-0.302,0.045,0.035]],
+     "details":"Dorso mira hacia -Y. Puño flexible negro al inicio y anillos, cierre de muñeca con luz cyan fina, antebrazo ovalado anatómico, placa blanca marfil curva en el dorso, diagonal carmín MUY visible también en ambos flancos como la hombrera del arte. Juntas entre placas, biseles, pernos hundidos, cortes, branquias negras, acentos de acero, blanco brillante y grafito. Final de tela oscura acanalada que se une al forro existente en z=-.285. Máx 8200 triángulos."}
+   ]
+  },
+  "28_vector_hardware":{
+   "budget":5200,
+   "what":"Herrajes que se asientan sobre los paneles ya perfilados en hero.py. Se construyen en Blender durante la exportación.",
+   "origin":[-3,-0.52,0.432],"attaches_to":["25_vector_head","26_vector_mantle"],
+   "envelope":{"min":[-3.37,-0.737,0.025],"max":[-2.63,-0.015,0.87]},
+   "items":[
+    {"id":"temple","prefix":"vhinge","pivot":[-3,-0.52,0.70],"at":[0,0,0],"center_px":[1360,225],"radius":0.019},
+    {"id":"inserts","prefix":"vrivet","pivot":[-3,-0.52,0.432],"at":[0,0,0],"details":"Respiraderos y pernos embutidos en la hombrera. Máximo 5200 triángulos entre ambos módulos."}
+   ]
+  },
+  "29_vector_patina":{
+   "budget":2700,
+   "what":"Desgaste en relieve sobre el perfil tras ajustar las placas en Blender.",
+   "origin":[-3,-0.52,0.432],"attaches_to":["25_vector_head","26_vector_mantle"],
+   "envelope":{"min":[-3.37,-0.795,0.006],"max":[-2.63,0.012,0.87]},
+   "items":[
+    {"id":"nicks","prefix":"vnick","pivot":[-3,-0.52,0.70],"at":[0,0,0],"relief_max":0.00045},
+    {"id":"wear","prefix":"vwear","pivot":[-3,-0.52,0.432],"at":[0,0,0],"relief_max":0.00045}
+   ]
+  }
+ },
+ "interfaces": {
+  "vector":"Todas las cotas son metros locales a la base de cada sección, medidas de detalle ajustables dentro de la envolvente. En pose neutra, cabeza a 268 mm por encima del torso. En primer plano gira 44° hacia el hombro derecho con 14° de inclinación y 22 mm de avance. El viento puede alzar el paño a 408 mm de la base. El cuello negro de 26 entra en la cabeza 25, dejar libre el frente hasta Z local de torso .140. Base craneal posterior de radio 61 mm en Z=-.114 a -.067 alrededor del cuello, adaptar al contorno del mentón. Giro relativo en vertical ±7°, inclinación ±3°. En Three el perfil presenta el lado +X del personaje. vbracer se monta por el pivot de muñeca con escala 100. Probar las uniones a 60000 unidades por metro.",
+  "zero": "24_zero. Coordenadas de detalle en metros locales respecto a origin. Límites de la carcasa sin ala ni ojo. Bisagra hasta X=0.140. Escote R0.052 centrado en X=0,Z=-0.028 de Y=-0.192 a -0.154, soporte central R0.007 hasta Y=-0.169. Soporte del proyector Y de -0.143 a -0.132, Z de -0.105 a -0.052. zbody, zeye y zwing son lotes independientes con pivotes absolutos.",
+  "robot": "optic_ a la cabeza de guardia, sabueso, dron y al bastidor del Centinela. Apoyo en y=0.",
+  "pov": "sight_ y cuff_ se separan según pivots absolutos. Apoyo en y=0, sin uniones entre sí.",
+  "set": "station_ encaja contra pared y=0 local. No se apoya en los otros dos grupos.",
+  "palette": "Usar únicamente claves de kit.mat descritas en RULES.md.",
+  "hardware": "Tres espaldas planas en Y=0. keel al núcleo desprendible, brake al costado del arma, knuckle al dorso de la mano. Separar por prefijo y pivot.",
+  "scenery": "41–46 montajes independientes a dorso Y=0. Origen de pivote en coordenadas absolutas. Cada at es centro relativo a origin, tamaño XYZ total. count se refiere al motivo principal descrito, 1 instancia de cada módulo en el despiece con rotación 0. Las dimensiones de detalles internos y sus uniones quedan a diseño del constructor. Cada portador se integra en el motor."
+ },
+ "views": {
+  "vprofile":{"dir":[1,-0.38,-0.053],"ortho":true,"zoom":35,"focus":[-3,-0.52,0.70]},
+  "varmor":{"dir":[1,-0.69,0.12],"ortho":true,"zoom":17,"focus":[-3,-0.52,0.49]},
+  "varm":{"dir":[0.71,-1,0.32],"ortho":true,"zoom":36,"focus":[-3.75,-0.16,0.40]},
+  "zero": {"dir":[-0.64,-1,0.21],"ortho":true,"zoom":21,"focus":[-1,-0.24,0.50]},
+  "eye": {
+   "dir": [
+    0.46,
+    -1,
+    0.24
+   ],
+   "ortho": true,
+   "zoom": 17.382,
+   "focus": [
+    -0.31,
+    -0.02,
+    0.071
+   ]
+  },
+  "operator": {
+   "dir": [
+    0.44,
+    -1,
+    0.35
+   ],
+   "ortho": true,
+   "zoom": 20.086,
+   "focus": [
+    -0.112,
+    -0.008,
+    0.076
+   ]
+  },
+  "station": {
+   "dir": [
+    0.55,
+    -1,
+    0.35
+   ],
+   "ortho": true,
+   "zoom": 5.06,
+   "focus": [
+    0.31,
+    -0.088,
+    0.38
+   ]
+  },
+  "hardware": {
+   "dir": [
+    0.26,
+    -1,
+    0.38
+   ],
+   "ortho": true,
+   "zoom": 9.464,
+   "focus": [
+    -0.213,
+    -0.011,
+    0.212
+   ]
+  },
+  "guard": {
+   "dir": [
+    0.35,
+    -1,
+    0.29
+   ],
+   "ortho": true,
+   "zoom": 7.9,
+   "focus": [
+    -1.7,
+    -0.03,
+    1.55
+   ]
+  },
+  "hound": {
+   "dir": [
+    0.35,
+    -1,
+    0.29
+   ],
+   "ortho": true,
+   "zoom": 6.1,
+   "focus": [
+    -0.55,
+    -0.03,
+    1.55
+   ]
+  },
+  "drone": {
+   "dir": [
+    0.35,
+    -1,
+    0.29
+   ],
+   "ortho": true,
+   "zoom": 6.05,
+   "focus": [
+    0.52,
+    -0.03,
+    1.55
+   ]
+  },
+  "bastion": {
+   "dir": [0.35,-1,0.29],"ortho":true,"zoom":2.5,"focus":[4,-0.09,1.5]
+  },
+  "warden": {
+   "dir": [
+    0.35,
+    -1,
+    0.29
+   ],
+   "ortho": true,
+   "zoom": 5.1,
+   "focus": [
+    1.75,
+    -0.03,
+    1.55
+   ]
+  }
+ },
+ "materials": {
+  "complexion":{"base":"#ce886c","rough":0.58,"metallic":0.0,"wear_amount":0,"grime":0.1},
+  "shadow_skin":{"base":"#995348","rough":0.58,"metallic":0.0,"wear_amount":0,"grime":0.1},
+  "lips":{"base":"#ad574f","rough":0.49,"metallic":0.0,"wear_amount":0,"grime":0.1},
+  "hair":{"base":"#17121c","rough":0.39,"metallic":0.0,"wear_amount":0,"grime":0.1},
+  "vermilion":{"base":"#dc081e","rough":0.78,"metallic":0.0,"wear_amount":0,"grime":0.12},
+  "garnet":{"base":"#c8071a","rough":0.79,"metallic":0.0,"wear_amount":0,"grime":0.12},
+  "carmine": {"base":"#c22133","rough":0.29,"metallic":0.39,"scale":166,"edge":0.00075,"crevice":0.004,"grime":0.12,"wear_amount":0.18},
+  "oxblood": {"base":"#641522","rough":0.37,"metallic":0.46,"scale":166,"edge":0.0006,"crevice":0.004,"grime":0.16,"wear_amount":0.16},
+  "pearl": {
+   "base": "#c6d8df",
+   "rough": 0.25,
+   "metallic": 0.18,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1
+  },
+  "blue": {
+   "base": "#067087",
+   "rough": 0.32,
+   "metallic": 0.25,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1
+  },
+  "gold": {
+   "base": "#ca6a10",
+   "rough": 0.42,
+   "metallic": 0.5,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1
+  },
+  "lens": {
+   "base": "#04162c",
+   "rough": 0.11,
+   "metallic": 0.44,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1
+  },
+  "cyan": {
+   "base": "#42deff",
+   "rough": 0.25,
+   "metallic": 0.16,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1,
+   "emission": "#42deff",
+   "emission_strength": 2
+  },
+  "red": {
+   "base": "#ff3415",
+   "rough": 0.22,
+   "metallic": 0.11,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1,
+   "emission": "#ff3415",
+   "emission_strength": 2.6
+  },
+  "warm": {
+   "base": "#ffa129",
+   "rough": 0.25,
+   "metallic": 0.28,
+   "scale": 166,
+   "edge": 0.00055,
+   "crevice": 0.005,
+   "grime": 0.22,
+   "wear_amount": 0.1,
+   "emission": "#ffa129",
+   "emission_strength": 1.8
+  }
+ },
+ "version": "9. Transmisiones de los robots. 8. Panel ferroviario y cerrojo de carga. 7. Vector de portada. Eje de cuello a 12 mm, asiento de la sien, frente del pañuelo a 140 mm. 6. Zero con raíz alar a 137 mm, soporte de proyección y holgura del cardán. 5. Instrumentos, cassettes y cápsulas de Vector. 4. Arquitectura de las dos rutas. 3. Despiece por articulación de guardia, sabueso, interceptor y centinela. 2. Respiraderos a 47 mm, ancho 26. Defensas a Z local −185 mm, altura 246 para separar marco y fijaciones."
+}

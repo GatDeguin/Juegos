@@ -1,0 +1,7 @@
+# 50_guard
+Escolta humanoide. Exoesqueleto industrial de cerámica marfil y grafito. Mantener el gesto del visor. Seguí parts.json y RULES.md. Hasta 14000 triángulos en total, priorizá las masas y siluetas que se leen a distancia de combate. Biseles captando luz, solapes de fabricación, sellos contra polvo, tornillos insertados. Evitá objetos sueltos y caras coincidentes. Usá el prefijo de cada item y un guion bajo. Cada pivot es el centro absoluto en el plano posterior de apoyo a Y=0. Los tres ejes de size abarcan todos los detalles de relieve hacia -Y. Verificá el conjunto en Blender con --parts 50 --views guard --res 480 --samples 4. No agregar texto ni logos.
+
+- **cuirass**. Sobre tórax curvo. Raíz hasta 21 mm embebida en el centro, poco en extremos. Pectorales angulosos perlados, solapados sobre chasis oscuro con ventilas oblicuas de canto desnudo, hendidura central, junta y bloqueo de latón.
+- **greave**. Frontal de cada tramo inferior de la pierna. Primeros 18 mm al centro embebidos. Funda perlada en dos cachetes convergentes sobre cremallera negra, guía tubular central con émbolo de acero, seguros y fijaciones.
+- **clutch**. Articulación externa del hombro. Tambor coaxial sobre junta, dentado de titanio, aro parcial perlado, tornillería visible, marca roja. Base penetra 10 mm.
+- **aural**. Audición a cada sien, 9 mm embebidos. Brida oscura, carenado perlado en media luna y pastilla circular con rejilla, testigo fino cálido.

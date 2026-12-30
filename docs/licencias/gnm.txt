@@ -19,3 +19,6 @@ coordenadas de albedo y dos niveles de detalle para planos abiertos.
 La conversión desde los pesos oficiales está en tools/gnm-anatomia.py.
 El público de Polvareda utiliza seis mallas reducidas con color por vértice,
 derivadas del mismo modelo mediante tools/gnm-publico.mjs.
+En Vector Zero 0.2 los civiles usan seis identidades en una topología común
+con ojos, orejas, interior de boca y cinco gestos. Se redujeron las mallas y
+se cuantizaron los desplazamientos por eje mediante tools/vector02-face.mjs.

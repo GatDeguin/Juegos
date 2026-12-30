@@ -1,0 +1,3 @@
+# Aceptación previa
+Check A. Límites declarados, bases de montaje en plano Y=0, conexión de insertos con sus portadores. No se unen módulos de exhibición. Componentes no degenerados, normales finitas y pivotes correctos. Límite 14000 triángulos por sección, 1 draw por tipo tras empaquetado. Apertura de la campaña sin fallos WebGL.
+Evaluación ciega sin referencia externa. Dos jueces nuevos sobre las mismas imágenes. Meta de dirección artística de producto industrial utilizado en una estación nocturna, cerámica, metal y vidrio legibles. Cada juez al menos 7/10 global y 6/10 en coherencia geométrica, legibilidad, materiales, contacto e integración visual. No certifica fotorrealismo.

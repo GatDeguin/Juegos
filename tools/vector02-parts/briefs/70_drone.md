@@ -1,0 +1,6 @@
+# 70_drone
+Interceptor aéreo, grafito y aluminio de aviación. Máximo 3300 triángulos el estator repetido cuatro veces. Seguí parts.json y RULES.md. Hasta 14000 triángulos en total, priorizá las masas y siluetas que se leen a distancia de combate. Biseles captando luz, solapes de fabricación, sellos contra polvo, tornillos insertados. Evitá objetos sueltos y caras coincidentes. Usá el prefijo de cada item y un guion bajo. Cada pivot es el centro absoluto en el plano posterior de apoyo a Y=0. Los tres ejes de size abarcan todos los detalles de relieve hacia -Y. Verificá el conjunto en Blender con --parts 70 --views drone --res 480 --samples 4. No agregar texto ni logos.
+
+- **stator**. Centrado al eje, tapa inferior del motor con 14 mm de solape. Caja ventilada, bobinados cobre a la vista, anillo oscuro, pernos y piloto cálido central.
+- **gimbal**. Collar cardán del sensor de nariz. Aro circular de luz libre interior radio 124 mm, 16 mm solape trasero. Segmentos metálicos, topes mecánicos y guías pulidas, acentos en rojo.
+- **spine**. Dorso fuselaje. Largo en X. Primeros 19 mm embebidos. Disipador longitudinal aleteado, escotilla de grafito biselado, cierres enrasados, franja perla y luz cálida.

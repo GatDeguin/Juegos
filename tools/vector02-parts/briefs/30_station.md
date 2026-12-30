@@ -1,0 +1,3 @@
+30 | station | hasta 8200 tris. Módulo de salida de emergencia con señal arquetípica legible (flecha, cruz, testigos), tiradores, tornillería y ranuras que resistan luz rasante. Cubierta de fundición con desgaste contenido y acentos ámbar/cian. Todo station_.
+Módulo de emergencia ferroviario apoyado sobre bastidor o pared. Nicho de pantalla turquesa, escudos protectores, señalética en relieve, conectores, conductos, respiración inferior y esquinas de fundición.
+Referencia de forma en parts.json, montaje desde origin. Materiales y prefijos de RULES.md. Mantené todas las piezas dentro del límite, unidas, con biseles. Ejecutá una vista real con el nombre indicado en segunda columna. Informá triángulos, nombres y cotas al coordinador.

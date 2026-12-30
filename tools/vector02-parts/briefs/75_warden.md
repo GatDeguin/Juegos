@@ -1,0 +1,6 @@
+# 75_warden
+Centinela final de asedio. Acero industrial, titanio bruñido y cerámica oscura, señales ámbar. Máximo 1600 triángulos la escama repetida 12 veces. Seguí parts.json y RULES.md. Hasta 14000 triángulos en total, priorizá las masas y siluetas que se leen a distancia de combate. Biseles captando luz, solapes de fabricación, sellos contra polvo, tornillos insertados. Evitá objetos sueltos y caras coincidentes. Usá el prefijo de cada item y un guion bajo. Cada pivot es el centro absoluto en el plano posterior de apoyo a Y=0. Los tres ejes de size abarcan todos los detalles de relieve hacia -Y. Verificá el conjunto en Blender con --parts 75 --views warden --res 480 --samples 4. No agregar texto ni logos.
+
+- **mantlet**. Manguito exterior en ambas armas, circular, diámetro libre interno 380 mm, diámetro exterior 530, trasera solapa 53 mm. Segmentos refrigerados, puentes, fijaciones, banda de aviso dorada, respiraderos en sombra, hierro ennegrecido.
+- **scute**. Escama radial a las doce del rotor. Pie ancho oscuro apoya con 15 mm embebidos. Cerámica facetada con un corte transversal y pestillo de acero, dos bulones y acento fino rojo.
+- **yoke**. Hombro de ambas armas, ocupa el plano frontal con 12 mm embebidos. Ventilas horizontales anchas con chapa, estructura robusta, bisagra y franjas industriales.

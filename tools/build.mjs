@@ -25,6 +25,7 @@ import {buildArcade} from './feria-esgrima.mjs'
 import {buildDesnivel,localMenu} from './desnivel.mjs'
 import {portadas} from './fichines.mjs'
 import {manosPulso} from './pulso-glove/manos.mjs'
+import {buildVector02} from './vector02.mjs'
 
 const modules=process.env.GAMES_DEPS||'node_modules'
 const esbuild=createRequire(import.meta.url)(path.resolve(modules,'esbuild'))
@@ -42,6 +43,12 @@ for(const line of read('src/guion.txt').split(/\r?\n/)){
   const [who,es,en]=line.split('|')
   if(!isNaN(+who)){chapter={no:+who,title:es,en,lines:[]};scripts[id].push(chapter);continue}
   const k=createHash('sha1').update(line).digest('hex').slice(0,12)
+  // Partes de operaciones de Contravía. Dejá explícitas las líneas
+  // escritas, de modo que una voz extraviada aún falle la compilación.
+  if(id==='ve'&&['Parte 04','Soto'].includes(who)){
+    chapter.lines.push({who,es,en,time:Math.max(es.length,en.length)*.047,dispatch:true})
+    continue
+  }
   const audio='data:audio/ogg;base64,'+fs.readFileSync('src/voces/'+k+'.ogg').toString('base64')
   if(!(times[k]>0))throw Error('Falta duración '+line)
   chapter.lines.push({who,es,en,audio,time:times[k]})
@@ -102,6 +109,10 @@ if(portable)copiarPortatil('Chuza.html')
 }
 for(const [k,name] of Object.entries(games)){
   if(partial&&!selection.some(([,id])=>id===k))continue
+  if(k==='ve'&&!process.argv.includes('--beta01')){
+    buildVector02({esbuild,offline,portable,modules,chapters:scripts.ve,radio:radio.ve})
+    continue
+  }
   const raw=read('src/base/'+k+'.js')
   const base=esbuild.transformSync(raw,{minify:true,target:'es2022',charset:'utf8',legalComments:'inline'}).code
   const model=fs.readFileSync('src/props/'+k+'.glb').toString('base64')
@@ -111,6 +122,11 @@ for(const [k,name] of Object.entries(games)){
   new vm.Script(js,{filename:name})
   const html=read('src/base/'+k+'.html').replace('</style>',()=>'</style><style>'+style+'</style>')
   const code='<script>'+js.replaceAll('</script','<\\/script')+'</script>'
+  if(k==='ve'){
+    if(!portable)throw Error('La beta 0.1 se conserva como edición local')
+    fs.writeFileSync('VectorZero-0.1.html',html.replace('<!--MODULE-->',()=>offline+code))
+    continue
+  }
   fs.writeFileSync('docs/'+name,html.replace('<!--MODULE-->',()=>code))
   if(portable)fs.writeFileSync(name,html.replace('<!--MODULE-->',()=>offline+code))
   console.log(name,scripts[k].length,'escenas',Math.round(fs.statSync('docs/'+name).size/1024),'KiB web')
