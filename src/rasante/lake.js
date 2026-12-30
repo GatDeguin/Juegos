@@ -315,13 +315,27 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
  }
  surface.material.transparent=true
  const reflect=surface.onBeforeRender
+ // The raised wave can project beyond the original mirror frustum when the
+ // glove is centimetres from the water. Allow a wider offscreen view so
+ // a high crest does not drag edge texels across the reflected pilot.
+ const expanded={projectionMatrix:new T.Matrix4()}
  surface.onBeforeRender=function(renderer,scene,camera){
   planar.value=surface.userData.planar
   if(!planar.value)return
+  let source=camera
+  if(surface.geometry===detail){
+   expanded.matrixWorld=camera.matrixWorld
+   expanded.far=camera.far;expanded.viewport=camera.viewport
+   const p=expanded.projectionMatrix.copy(camera.projectionMatrix).elements
+   // Bias the extra field toward the near shore, where the wave
+   // occupies the largest angle. Keep the distant shore in frame.
+   p[0]*=.66;p[5]*=.59;p[9]-=.39
+   source=expanded
+  }
   // Don't leave a second, flat reflection behind a ray-traced floe.
   const visible=floes.obj.visible
   if(trace.value)floes.obj.visible=false
-  try{reflect.call(this,renderer,scene,camera)}
+  try{reflect.call(this,renderer,scene,source)}
   finally{floes.obj.visible=visible}
  }
  return surface

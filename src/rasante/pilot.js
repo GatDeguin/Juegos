@@ -154,7 +154,7 @@ function glove(root,sunField){
 function arm(root,stripe,sunField=null){
  const g=group(root)
  if(sunField)return {joint:g,hand:glove(g,sunField)}
- const rows=[[.03,0,0,.09,.065],[.1,0,0,.143,.096],[.19,.012,0,.131,.098],[.27,.02,0,.122,.083],
+ const rows=[[-.025,0,0,.055,.044],[.03,0,0,.09,.065],[.1,0,0,.143,.096],[.19,.012,0,.131,.098],[.27,.02,0,.122,.083],
   [.365,.025,0,.119,.081],[.389,.026,.002,.111,.077],[.42,.028,0,.114,.078],[.49,.039,0,.098,.071],
   [.55,.043,0,.084,.067],[.57,.045,0,.088,.066],[.59,.047,0,.078,.056],[.61,.05,0,.068,.054],
   [.625,.05,0,.063,.051],[.632,.05,.001,.059,.048],[.653,.05,0,.058,.046]]
@@ -198,7 +198,7 @@ function wing(root,j){
  geo.setAttribute('color',new T.Float32BufferAttribute(cols,3))
  const m=mesh(root,geo,material);m.frustumCulled=false
  const cloth=membraneGrid(10,5,false)
- return (tuck,time,deploy,load=0,sweep=0,pressure=0)=>{
+ return (tuck,time,deploy,load=0,sweep=0,pressure=0,shoulder)=>{
   cloth.solve(time+j*.059,pressure*(1-.67*tuck),0,0)
   m.scale.x=1-.49*deploy
   for(let r=0,i=0;r<=ny;r++)for(let c=0;c<=nx;c++,i++){
@@ -211,8 +211,10 @@ function wing(root,j){
    const folded=.145+.70*u*cos(sweep)+.057*v*(1-u)
    const z=lead+(end-lead)*v
    const closed=-.441+.71*u*sin(sweep)+v*(.784-.758*u)
-   pos.setXYZ(i,j*(normal+(folded-normal)*load),
-    .006+puff*(1-.68*tuck)*(1-.92*load)+ripple+load*.019*sin(48*u+7*v+time*6)*v,z+(closed-z)*load)
+   const seam=u*(1-v*(1-u))
+   pos.setXYZ(i,j*(normal+(folded-normal)*load+seam*shoulder.x),
+    .006+puff*(1-.68*tuck)*(1-.92*load)+ripple+load*.019*sin(48*u+7*v+time*6)*v+seam*shoulder.y,
+    z+(closed-z)*load+seam*shoulder.z)
   }
   pos.needsUpdate=true;geo.computeVertexNormals()
  }
@@ -366,9 +368,17 @@ export function makePilot(scene,cam,env,sunField){
    const spread=armSweep(f.tuck)*(1-deploy)-.86*deploy
    const sweep=spread+fold*(1.39-.31*(a?.push||0)+.045*j-spread)
    const load=(1-fold)*(1-deploy)
-   const pressure=load*T.MathUtils.smoothstep(f.speed,33,67)
+   const pressure=load*T.MathUtils.smoothstep(f.reset&&f.hit?f.hit.speed:f.speed,33,67)
    const trim=pressure*(j*.135*f.roll+.028*sin(4*f.t+1.4*j)+.017*sin(11*f.t-.7*j))
    const flex=load*(.019*sin(f.t*9+j*.4)+.032*sin(f.t*3.9+j)+j*.088*f.roll)
+   // The high shoulder reaches out and rolls forward as the suit fills.
+   // Blend it out on tuck and before the risers take the load. These
+   // offsets depend only on pose, including when scrubbing a replay.
+   const shoulder=arms[k].joint.position
+   const high=T.MathUtils.smoothstep(-j*f.roll,.05,.85)
+   const low=T.MathUtils.smoothstep(j*f.roll,0,.61)
+   const spreadLoad=(1-fold)*(1-f.tuck)*(1-low)*(1-T.MathUtils.smoothstep(deploy,0,.25))
+   shoulder.set(.054-.009*high,.011-.064*high,-.012+.046*high).multiplyScalar(spreadLoad)
    arms[k].joint.rotation.y=-sweep
    const pull=T.MathUtils.clamp(brake+j*f.roll*1.42,0,1)
    arms[k].solve(deploy,pull,grips[k])
@@ -379,16 +389,18 @@ export function makePilot(scene,cam,env,sunField){
       open*(.235-.29*bank+.042*sin(3.36*f.t+j)))
    }
    else{
+    // Torso compression also translates the wrists inside the harness.
     grips[k].x=j*(.145+grips[k].x)
+    grips[k].y+=body.position.y
     grips[k].z-=.445
     grips[k].applyQuaternion(root.quaternion)
    }
    const tension=Math.max(fold,f.tuck,deploy,.18*pressure+.25*loadBias)
    arms[k].hand.grip(f.t,tension,f.roll,j)
-   wings[k](f.tuck,f.t,deploy,fold,sweep,pressure)
+   wings[k](f.tuck,f.t,deploy,fold,sweep,pressure,shoulder)
    if(!cam)continue
    if(root.visible&&deploy<.08&&mode!=='display'){
-    hand.set(.806,0,.096).applyQuaternion(arms[k].joint.quaternion)
+    hand.set(.806,0,.096).applyQuaternion(arms[k].joint.quaternion).add(shoulder)
     hand.x=j*(.145+hand.x);hand.z-=.445
     trails[k](f,hand)
    }else trails[k]({...f,speed:0},hand)
@@ -702,7 +714,7 @@ export function equipment(scene){
    }
    for(let i=0;i<sides.length;i++){
     const {side,shoulder,hand}=sides[i]
-    shoulder.set(.18*side,.141,-.41).applyEuler(harness)
+    shoulder.set(.18*side,.141-.007*q,-.41).applyEuler(harness)
     hand.copy(grips?.[i]||shoulder)
    }
    for(const {from,ends,fraction,point} of junctions){

@@ -240,7 +240,8 @@ export function impactPose(f){
  const release=impactTicks*dt
  const veil=blend(age,.25,release-.08)*(1-blend(age,release,release+.34))
  if(!f.reset)return {veil,recoil:0,body:f}
- const {side,speed}=f.hit
+ const {side,speed,pose}=f.hit
+ if(pose)f={...f,...pose}
  const recoil=blend(age,0,.16)*(.61+.39*Math.exp(-Math.max(0,age-.16)*8))
  const power=(.44+.56*clamp(speed/62))*recoil
  const body={...f,tuck:lerp(f.tuck,1,recoil),
@@ -271,6 +272,7 @@ export function step(f,{turn=0,dive=0}){
  }
  if(f.hit&&f.t-f.hit.t>impactTicks*dt+.78)delete f.hit
  const last=envelope(f),oldS=f.s,oldY=f.y
+ const oldX=f.x,oldRoll=f.roll,oldTuck=f.tuck,oldYaw=f.yaw,oldPitch=f.pitch
  const free=f.trial?.key==='free',air=f.trial?currents(f.trial,f.s):null
  if(air)f.air=air
  const v=f.speed,pressure=clamp((v/55)**2,.12,1.55)
@@ -317,6 +319,15 @@ export function step(f,{turn=0,dive=0}){
  if(f.gap<=0){
   const side=measure(f.x+.1,f.y,f.s)<measure(f.x-.1,f.y,f.s)?1:-1
   f.hit={t:f.t,side,speed:f.speed,...contact(last,next,measure)}
+  // At flight speed the last part of one tick can carry the glove half
+  // a metre beyond the impact. Store the pose at first contact for the
+  // renderer. Do not change the scored tick, time or recovery state.
+  const u=f.hit.fraction
+  if(u!=null&&f.id!=='lake')f.hit.pose={
+   x:lerp(oldX,f.x,u),y:lerp(oldY,f.y,u),s:lerp(oldS,f.s,u),
+   roll:lerp(oldRoll,f.roll,u),tuck:lerp(oldTuck,f.tuck,u),
+   yaw:lerp(oldYaw,f.yaw,u),pitch:lerp(oldPitch,f.pitch,u)
+  }
   if(f.id==='lake')Object.assign(f.hit,{part:f.waterMargin<=0?'Cuerpo':'Límite',material:'agua'})
   if(f.id==='trees'&&woodGap(f.x,f.y,f.s,path)<1.6)f.hit.material='madera'
   // A wall or arch can stop us over ice without touching the bed. Retain

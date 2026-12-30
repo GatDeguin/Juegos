@@ -82,6 +82,7 @@ export async function makeView(canvas,initial='auto'){
   const probe=['trees','lake','landing','pass'].includes(f.id)?(x,y,s)=>terrainAt(f.id,x,y,s):gap
   stable=stable||setup.comfort
   const hit=impactPose(f)
+  if(f.reset&&f.hit?.pose)f={...f,...f.hit.pose}
   const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
   if(fin){
    f=underCanopy(f,fin,options.sail)
