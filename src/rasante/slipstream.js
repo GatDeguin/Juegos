@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {rng,blend,floor,grade,mirrorStart,mirrorEnd} from './flight.mjs'
+import {rng,blend,floor,grade,mirrorStart,mirrorEnd,path,eye} from './flight.mjs'
 
 // The suit stops at contact, but the ice fragments keep moving. Solve each
 // arc from the recorded hit time so that pausing and seeking never emit more.
@@ -44,20 +44,45 @@ function iceBurst(scene){
  cloud.name='RS-Escarcha';cloud.frustumCulled=false;cloud.renderOrder=4
  scene.add(cloud)
  return f=>{
-  const contact=f.hit?.ice
+  const contact=f.hit?.ice||(f.hit?.material==='hielo'?f.hit.point:null)
   cloud.visible=!!(contact&&f.reset&&f.t-f.hit.t<.45)
   if(!cloud.visible)return
   age.value=f.t-f.hit.t
   power.value=.62+.5*blend(f.hit.speed,18,76)
   cloud.position.set(contact.x,contact.y,-contact.s)
-  cloud.rotation.x=Math.atan(grade(contact.s))
+  cloud.rotation.x=f.hit.ice?Math.atan(grade(contact.s)):0
+ }
+}
+
+// Non-interactive fragments shed well above either route. Their age belongs
+// to simulation time, so a rewind or a pause reproduces the same fall.
+function calving(scene){
+ const rand=rng(1912),n=62
+ const geo=new T.OctahedronGeometry(1)
+ const material=new T.MeshStandardMaterial({color:0xb8e7fa,roughness:.19,flatShading:true})
+ const stones=new T.InstancedMesh(geo,material,n),item=new T.Object3D()
+ stones.frustumCulled=false;stones.name='RS-Cencellada'
+ scene.add(stones)
+ const seed=Array.from({length:n},(_,i)=>[i%3===0?-23:i%3===1?-8:17,rand(),rand(),rand(),rand()])
+ return f=>{
+  stones.visible=f.s>1530&&f.s<1825
+  if(!stones.visible)return
+  for(let i=0;i<n;i++){
+   const [origin,a,b,c,d]=seed[i],t=(f.t+5.74*a)%2.97
+   const size=(.032+.145*b**3)*blend(t,.09,.39)*(1-blend(t,.8,1.08))
+   item.position.set(origin+(d-.5)*4+.38*t,path(eye)+11.16+2.6*c-4.905*t*t,-eye+1.2+6.5*b+.74*t)
+   item.rotation.set(d*7+3.61*t,1.43*t+5.77*a,b*5+.9*t)
+   item.scale.set(size*(.53+d),size*(.57+b),size*.65);item.updateMatrix()
+   stones.setMatrixAt(i,item.matrix)
+  }
+  stones.instanceMatrix.needsUpdate=true
  }
 }
 
 // Project both ends of each exposure through the current camera. The flecks
 // remain fixed to the valley as the player banks, cuts to the helmet or seeks.
 export function slipstream(scene){
- const rand=rng(752),count=1800,burst=iceBurst(scene)
+ const rand=rng(752),count=1800,burst=iceBurst(scene),shed=calving(scene)
  const geo=new T.InstancedBufferGeometry().copy(new T.PlaneGeometry(1,1))
  const seeds=[]
  for(let i=0;i<count;i++)seeds.push(rand(),rand(),rand(),rand())
@@ -112,7 +137,7 @@ export function slipstream(scene){
  spray.frustumCulled=false;spray.renderOrder=5
  scene.add(spray)
  return (f,velocity)=>{
-  burst(f)
+  burst(f);shed(f)
   spray.visible=velocity.z<0&&f.speed>29
   if(!spray.visible)return
   uniforms.air.value.copy(velocity)
@@ -120,6 +145,6 @@ export function slipstream(scene){
   uniforms.clock.value=f.t
   uniforms.rush.value=blend(f.speed,29,55)*(.78+.32*blend(f.s,870,1170))
   uniforms.veil.value=blend(f.s,mirrorStart-8,mirrorStart+5)*(1-blend(f.s,mirrorEnd-10,mirrorEnd))*(1.-blend(f.gap,.3,2.5))
-  uniforms.leaves.value=blend(f.s,2670,2850)*(1-blend(f.s,3590,3680))
+  uniforms.leaves.value=f.id==='pass'?0:blend(f.s,2670,2850)*(1-blend(f.s,3590,3680))
  }
 }

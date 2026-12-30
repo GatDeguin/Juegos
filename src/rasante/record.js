@@ -6,14 +6,14 @@ export function recorder(canvas,notify,gameAudio){
   sound?.release();sound=null
   stream?.getVideoTracks().forEach(t=>t.stop());stream=null
  }
- function begin(includeCamera){
+ function begin(includeCamera,portrait=false){
   if(encoder){notify('Terminando el clip anterior…');return false}
   if(!window.MediaRecorder||!target.captureStream){notify('Este navegador no permite grabar clips.');return}
   const type=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))
   if(!type){notify('Este navegador no permite exportar WebM.');return}
   personal=includeCamera
-  target.width=Math.min(1920,canvas.width)&~1
-  target.height=Math.round(target.width*canvas.height/canvas.width)&~1
+  target.width=portrait?720:Math.min(1920,canvas.width)&~1
+  target.height=portrait?1280:Math.round(target.width*canvas.height/canvas.width)&~1
   ctx=target.getContext('2d',{alpha:false})
   parts=[]
   try{
@@ -62,7 +62,8 @@ export function recorder(canvas,notify,gameAudio){
   if(closing||encoder?.state!=='recording'||time-last<29)return
   last=time
   const w=target.width,h=target.height
-  ctx.drawImage(canvas,0,0,w,h)
+  const sw=Math.min(canvas.width,canvas.height*w/h),sh=Math.min(canvas.height,canvas.width*h/w)
+  ctx.drawImage(canvas,(canvas.width-sw)/2,(canvas.height-sh)/2,sw,sh,0,0,w,h)
   const video=document.querySelector('video')
   if(personal&&video.readyState>=2){
    const ww=Math.min(.24*w,.44*h),hh=ww*9/16

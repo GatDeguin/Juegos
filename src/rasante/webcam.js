@@ -1,9 +1,15 @@
-import {measure,Wings} from './pose.mjs'
+import {Framing,Wings} from './pose.mjs'
+// Only samples acquired since calibration are used. Keep the estimate
+// constant for a flight so a slow packet cannot make a cue flicker.
+function cueDelay(lag){
+ const times=lag.slice(-21).map(v=>v.processed-v.camera).filter(t=>t>=0&&t<=190).sort((a,b)=>a-b)
+ return times.length<5?0:Math.min(160,(times[times.length>>1]+times[(times.length-1)>>1])/2)
+}
 const video=document.querySelector('video'),canvas=document.querySelector('#bones')
 const ctx=canvas.getContext('2d'),tip=document.querySelector('#angle')
 export function tracker(onError){
  let session=0,stream,worker,url,busy=false,model=false,last=0,assist=false
- let control=new Wings(),callback=null,fresh=false,changed=0
+ let guard=new Framing(),lag=[],control=new Wings(),callback=null,fresh=false,changed=0
  let direct=typeof VideoFrame!=='undefined',queuedAt=0
  function frameAvailable(now){
   fresh=true;queuedAt=now||0
@@ -20,10 +26,11 @@ export function tracker(onError){
   stream?.getTracks().forEach(t=>t.stop());stream=null
   video.srcObject=null;ctx.clearRect(0,0,640,360)
  }
- async function open(shoulders){
+ async function open(shoulders,previous){
   stop()
   const id=session
-  assist=shoulders;control=new Wings()
+  assist=shoulders;control=new Wings();guard=new Framing();lag=[];changed=0
+  if(previous)Object.assign(control,{zero:previous.zero,L:previous.L,R:previous.R,range:[...previous.range],stage:3})
   try{
    const media=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:360},facingMode:'user'},audio:false})
    if(session!==id){media.getTracks().forEach(t=>t.stop());return}
@@ -47,8 +54,12 @@ export function tracker(onError){
     const points=data.points,aspect=video.videoWidth/video.videoHeight
     // Do not apply an old steering command after recalibration or a stalled inference.
     if(data.time<changed||performance.now()-data.time>190)return
-    const sample=measure(points,aspect)
+    const sample=guard.check(points,data.count,aspect)
     control.feed(sample,data.time,assist)
+    if(sample&&control.stage>=1&&!guard.lock)guard.accept()
+    if(guard.hint)control.hint=guard.hint
+    lag.push({camera:data.time,inference:data.inference,processed:performance.now(),valid:!!sample&&!guard.blocked})
+    if(lag.length>240)lag.shift()
     draw(sample?points:null)
    }
    worker.postMessage({base:document.baseURI,pack:JSON.parse(document.querySelector('#assets').textContent)})
@@ -85,7 +96,7 @@ export function tracker(onError){
   const a=Math.round((control.angle||0)*180/Math.PI)
   const phase=document.body.dataset.state
   if(phase==='pull'){
-   tip.textContent=control.contact===null?'MANO AL HOMBRO':'MANTENÉ'
+   tip.textContent=assist?'ESPACIO O TOCÁ':control.contact===null?'MANO AL HOMBRO':'MANTENÉ'
    return
   }
   if(phase==='canopy'){
@@ -122,11 +133,19 @@ export function tracker(onError){
  }
  function recalibrate(){
   changed=performance.now()
-  control=new Wings()
+  lag=[]
+  const gain=control.gain
+  control=new Wings();control.gain=gain;guard=new Framing()
  }
  function setAssist(value){
   assist=value
   if(control.stage<3)recalibrate()
  }
- return {open,stop,pump,recalibrate,setAssist,get pose(){return control},get ready(){return model},get active(){return !!stream}}
+ return {open,stop,pump,recalibrate,setAssist,
+  presented(now){const last=lag.at(-1);if(last&&!last.rendered)last.rendered=now},
+  get latency(){return lag.slice()},
+  get cueDelay(){return cueDelay(lag.filter(v=>v.valid))},
+  get blocked(){return guard.blocked},
+  get hint(){return guard.hint},
+  get pose(){return control},get ready(){return model},get active(){return !!stream}}
 }

@@ -1,3 +1,4 @@
+import {currents,cut,cutGap,woodGap,lakeHeight,atWater,waveY} from './variants.mjs'
 // Metres, seconds. World coordinates (x, y, -s). Keep the simulation independent of Three.
 export const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(v,b))
 export const lerp=(a,b,f)=>a+(b-a)*f
@@ -13,7 +14,16 @@ export const names=['La Aguja','Ojo de Hielo','Las Lengas']
 export const sector=s=>s<1130?0:s<lip?1:2
 export const routes={
   valley:{name:'Vuelo completo',start:0,end:4000,steps:[0,455,897,1130,1470,1750,2080,2680,3010,3260,3610]},
-  ice:{name:'Ojo de Hielo',start:1360,end:2140,steps:[1360,1470,1750,2080]}
+  ice:{name:'Ojo de Hielo',start:1360,end:2140,steps:[1360,1470,1750,2080]},
+  needle:{name:'La Aguja',start:315,end:1130,steps:[315,455,697,897]},
+  trees:{name:'Las Lengas',start:2680,end:3640,steps:[2680,3010,3260,3460]},
+  turn:{name:'Giro · columna',start:1480,end:1750,steps:[1480],drill:true},
+  dive:{name:'Picada · espejo',start:1750,end:2020,steps:[1750],drill:true},
+  flare:{name:'Reapertura · salida',start:1790,end:2090,steps:[1790],drill:true},
+  pass:{name:'Paso del Cóndor',start:2110,end:3430,steps:[2110,2490,2760,3040,3310],drill:true},
+  lake:{name:'Bajo el viento',start:4010,end:4380,steps:[4010,4120],drill:true},
+  landing:{name:'Blanco en la isla',start:4091,end:4310,steps:[4091],drill:true},
+  leave:{name:'Salida · paracaídas',start:3720,end:4000,steps:[3720]}
 }
 export function rng(i=seed){return ()=>((i=Math.imul(i,1664525)+1013904223>>>0)/4294967296)}
 const {sin,cos,sqrt,abs,hypot,atan}=Math
@@ -26,6 +36,19 @@ function integral(s,a,b){
 export function path(s){
  return -.3*s-178*(1-Math.exp(-s/152))+.19*(integral(s,1450,1670)-integral(s,2050,2190))
    -.29*(integral(s,2050,2220)-integral(s,2450,2690))+.12*integral(s,3510,3920)
+}
+export const lakeLevel=()=>path(4000)-139
+export function trackHeight(id,s){
+ if(id==='lake')return lakeLevel()+lakeHeight(s)
+ if(id==='pass')return path(s)+cut(s)[3]
+ return path(s)
+}
+export function terrainAt(id,x,y,s){
+ if(id==='pass')return cutGap(x,y,s,path(s))
+ if(id==='lake')return Math.min(9-Math.abs(x-13),y-lakeLevel())
+ if(id==='landing')return y-lakeLevel()
+ if(id==='trees'&&s>3080&&s<3315)return Math.min(woodGap(x,y,s,path),gap(x,y,s))
+ return gap(x,y,s)
 }
 export const grade=s=>(path(s+.25)-path(s-.25))*2
 // Left face, right face, clearance to the valley floor. Broad outside lines at both forks.
@@ -145,7 +168,7 @@ export function sweep(prev,next,measure=gap){
   const n=Math.max(1,Math.ceil(len/.055))
   const final=measure(...b)-b[3]
   d=Math.min(d,final)
-  if(final>len*3+.25 && measure===gap)continue
+  if(final>len*3+.25 && (measure===gap||measure.accelerated))continue
   for(let k=0;k<n;k++){
    const u=k/n
    d=Math.min(d,measure(lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u))-b[3])
@@ -153,19 +176,58 @@ export function sweep(prev,next,measure=gap){
  }
  return d
 }
-function launch(s){
- return {s,x:0,y:path(s),speed:s?58:5,vx:0,fall:0,h:0,roll:0,tuck:0,pitch:atan(grade(s)),yaw:0,gap:12}
+const parts=['Casco','Pecho','Cadera','Pierna izq.','Bota izq.','Codo izq.','Guante izq.','Pierna der.','Bota der.','Codo der.','Guante der.']
+// Only on a hit. Locate the first intersecting sphere, then bisect in time and
+// move from its centre to the contacted surface along the measured normal.
+export function contact(prev,next,measure=gap){
+ let best=2,hit={}
+ for(let i=0;i<next.length;i++){
+  const a=prev[i],b=next[i],r=b[3]
+  const at=t=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)]
+  const n=Math.max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.055))
+  for(let k=0;k<=n&&k/n<best+1/n;k++){
+   if(measure(...at(k/n))>r)continue
+   let l=Math.max(0,(k-1)/n),u=k/n
+   for(let j=0;j<9;j++){
+    const m=(l+u)*.5
+    if(measure(...at(m))<=r)u=m
+    else l=m
+   }
+   if(u>=best)break
+   const [cx,cy,cs]=at(u),e=.001
+   const nx=measure(cx+e,cy,cs)-measure(cx-e,cy,cs)
+   const ny=measure(cx,cy+e,cs)-measure(cx,cy-e,cs)
+   const nz=measure(cx,cy,cs+e)-measure(cx,cy,cs-e)
+   const scale=r/Math.max(1e-8,hypot(nx,ny,nz))
+   const x=cx-scale*nx,s=cs-scale*nz,y=cy-scale*ny
+   const bed=icyBed(s)&&Math.abs(y-floor(s,x))<.08
+   best=u
+   const material=bed?'lecho':icyBed(s)&&(s<1550||s>1750||x<20)?'hielo':'roca'
+   hit={part:parts[i],index:i,point:{x,y,s},material,fraction:u}
+   if(bed)hit.ice={x,y:floor(s,x),s}
+   break
+  }
+ }
+ return hit
 }
-export function start(id='valley'){
+function launch(s,id){
+ const slope=(trackHeight(id,s+.25)-trackHeight(id,s-.25))*2
+ return {s,x:id==='lake'?13:0,y:trackHeight(id,s),speed:s?58:5,vx:0,fall:0,h:0,roll:0,tuck:0,pitch:atan(slope),yaw:0,gap:12}
+}
+export function start(id='valley',test=null){
  const route=routes[id]
- const f={...launch(route.start),id,t:0,ticks:0,penalty:0,crashes:0,checkpoint:route.start,
+ const f={...launch(route.start,id),id,t:0,ticks:0,penalty:0,crashes:0,checkpoint:route.start,
   best:Infinity,bestAt:0,fastest:0,arc:'',candidates:[],done:false,reset:0,pass:0}
- f.gap=sweep(envelope(f),envelope(f))
+ if(test)f.trial=test
+ if(id==='landing')Object.assign(f,{x:-119,y:lakeLevel()+68,speed:44,pitch:-.225,approach:true})
+ if(id==='flare'){f.tuck=.8;f.fall=-1.5}
+ f.gap=sweep(envelope(f),envelope(f),measureFor(id))
  return f
 }
 export function retry(f){
  if(!f.reset)delete f.hit
- Object.assign(f,launch(f.checkpoint))
+ Object.assign(f,launch(f.checkpoint,f.id))
+ if(f.id==='lake'){delete f.splash;delete f.spray;f.left=f.right=false}
  f.reset=0;f.pass++;f.penalty+=2;f.candidates.length=0
  if(f.s<eye)f.arc=''
 }
@@ -193,6 +255,12 @@ export function impactPose(f){
  }
  return {veil,recoil,body}
 }
+function measureFor(id){
+ if(id!=='trees'&&id!=='pass'&&id!=='lake'&&id!=='landing')return gap
+ const fn=(x,y,s)=>terrainAt(id,x,y,s)
+ fn.accelerated=true
+ return fn
+}
 export function step(f,{turn=0,dive=0}){
  if(f.done)return
  f.t=++f.ticks*dt
@@ -202,7 +270,9 @@ export function step(f,{turn=0,dive=0}){
   return
  }
  if(f.hit&&f.t-f.hit.t>impactTicks*dt+.78)delete f.hit
- const last=envelope(f),oldS=f.s
+ const last=envelope(f),oldS=f.s,oldY=f.y
+ const free=f.trial?.key==='free',air=f.trial?currents(f.trial,f.s):null
+ if(air)f.air=air
  const v=f.speed,pressure=clamp((v/55)**2,.12,1.55)
  f.roll=approach(f.roll,.88*clamp(turn,-1,1),5.1+1.9*pressure,dt)
  f.tuck=approach(f.tuck,clamp(dive),5.3,dt)
@@ -210,39 +280,48 @@ export function step(f,{turn=0,dive=0}){
  // The valley provides the trim glide path. Banking loses vertical lift.
  // Reopening a loaded wing arrests a dive and trades speed back for height.
  const flare=Math.max(0,f.tuck-clamp(dive))*pressure*blend(-f.h,1.4,5)
- const accel=-.89*f.h-1.56*f.fall+2*(lift-1)-10*f.tuck-3.04*bank*pressure+6.4*flare
+ const accel=-(free?.54:.89)*f.h-(free?1.15:1.56)*f.fall+2*(lift-1)-10*f.tuck-(free?4.65:3.04)*bank*pressure+6.4*flare+(air?.lift||0)
  f.fall+=accel*dt
  f.h+=f.fall*dt
  const drag=(.00087+.00042*bank-.00015*f.tuck+.00051*flare)*v*v
- const slope=grade(f.s+.5*v*dt)
+ const mid=f.s+.5*v*dt
+ const slope=f.id==='lake'||f.id==='pass'?(trackHeight(f.id,mid+.25)-trackHeight(f.id,mid-.25))*2:grade(mid)
  // The running launch supplies the initial 5 m/s. During the drop only
  // gravity along the actual descent can accelerate the suit. Blend in the
  // arcade trim and dive assistance once the wing carries the pilot.
  const down=-(slope*sqrt(Math.max(0,(v*v-f.vx*f.vx)*(1+slope*slope)-f.fall*f.fall))+f.fall)/(1+slope*slope)
  const gravity=9.81*clamp(down/v,-1,1)
- const trim=blend(v,36,54)*(1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))
+ const trim=free?0:blend(v,36,54)*(1.8*f.tuck+clamp((56-v)*.11,-.6,3.5))
  f.speed=clamp(v+(gravity-drag+trim)*dt,5,79)
  const authority=blend(v,5,30)*(1-.21*f.tuck)
- f.vx=approach(f.vx,sin(f.roll)*(12+v*.106)*authority,2.9+.65*pressure,dt)
+ f.vx=approach(f.vx,sin(f.roll)*(12+v*.106)*authority+(air?.wind||0),2.9+.65*pressure,dt)
  // Solve |velocity|² = vx² + ds² + (grade*ds + fall)² in the valley frame.
  const along=Math.max(0,f.speed*f.speed-f.vx*f.vx)
  const forward=(sqrt(Math.max(0,along*(1+slope*slope)-f.fall*f.fall))-slope*f.fall)/(1+slope*slope)
  f.s+=forward*dt
  f.x+=f.vx*dt
- const nextY=path(f.s)+f.h
+ const nextY=trackHeight(f.id,f.s)+f.h
+ if(free)f.speed=Math.min(f.speed,sqrt(Math.max(25,v*v+19.62*(oldY-nextY))))
  f.yaw=Math.atan2(f.vx,forward)
  const pitch=Math.atan2((nextY-f.y)/dt,hypot(forward,f.vx))
  f.pitch=approach(f.pitch,pitch,6,dt)
  f.y=nextY
  const next=envelope(f)
- f.gap=sweep(last,next)
+ const measure=measureFor(f.id)
+ if(f.id==='lake'){
+  const water=atWater(f,next,lakeLevel())
+  f.gap=Math.min(water.body,9-abs(f.x-13),Math.max(.001,water.margin))
+  f.waterMargin=water.margin
+ }else f.gap=sweep(last,next,measure)
  f.fastest=Math.max(f.fastest,f.speed)
  if(f.gap<=0){
-  const side=gap(f.x+.1,f.y,f.s)<gap(f.x-.1,f.y,f.s)?1:-1
-  f.hit={t:f.t,side,speed:f.speed}
+  const side=measure(f.x+.1,f.y,f.s)<measure(f.x-.1,f.y,f.s)?1:-1
+  f.hit={t:f.t,side,speed:f.speed,...contact(last,next,measure)}
+  if(f.id==='lake')Object.assign(f.hit,{part:f.waterMargin<=0?'Cuerpo':'Límite',material:'agua'})
+  if(f.id==='trees'&&woodGap(f.x,f.y,f.s,path)<1.6)f.hit.material='madera'
   // A wall or arch can stop us over ice without touching the bed. Retain
   // an actual point of contact for the spray, including on replay.
-  for(const [x,y,s,r] of next)if(icyBed(s)){
+  for(const [x,y,s,r] of next)if(!f.hit.point&&icyBed(s)){
    const surface=floor(s,x)
    if(y-surface<=r*hypot(1,grade(s))){
     f.hit.ice={x,y:surface,s}
@@ -276,7 +355,7 @@ export function deployment(f,t){
   pitch,yaw:f.yaw*brake,tuck:lerp(f.tuck,1,blend(t,0,.96))}
 }
 export const frame=f=>({s:f.s,x:f.x,y:f.y,speed:f.speed,roll:f.roll,tuck:f.tuck,pitch:f.pitch,yaw:f.yaw,
- t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset,...f.hit&&{hit:f.hit}})
+ t:f.t,gap:f.gap,pass:f.pass,penalty:f.penalty,arc:f.arc,reset:f.reset,...f.hit&&{hit:f.hit},...(['pass','lake','trees','landing'].includes(f.id)||f.trial)&&{id:f.id,air:f.air,trial:f.trial,splash:f.splash,...f.spray&&{spray:f.spray},touchCount:f.touchCount}})
 // Interpolate slow motion between simulation ticks. Keep cuts at checkpoint resets.
 const continuous=['s','x','y','speed','roll','tuck','pitch','yaw','t','gap']
 export function replaySample(frames,tick){

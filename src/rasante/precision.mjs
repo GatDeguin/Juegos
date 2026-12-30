@@ -26,6 +26,6 @@ export function rankRun(f,pass){
  return {score:Math.max(0,Math.floor(pass)-30*Math.round(f.penalty/2)),time:f.t+f.penalty}
 }
 export function winner(a,b){
- const delta=a.score-b.score||Math.round(100*b.time)-Math.round(100*a.time)
+ const delta=(a.badge||0)-(b.badge||0)||a.score-b.score||Math.round(100*b.time)-Math.round(100*a.time)
  return delta===0?-1:delta>0?0:1
 }

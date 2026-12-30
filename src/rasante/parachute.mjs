@@ -7,7 +7,7 @@ export function newCanopy(){
  return {ticks:0,x:0,s:0,drop:0,heading:0,bank:0,brake:0}
 }
 export function steer(c,turn,brake=0){
- if(c.ticks>=finalTick)return
+ if(c.ticks>=(c.landing?2880:finalTick))return
  const t=++c.ticks*dt
  const authority=blend(t,.22,inflation)
  c.bank=approach(c.bank,.31*authority*clamp(turn,-1,1),3.4,dt)

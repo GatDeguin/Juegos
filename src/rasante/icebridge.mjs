@@ -15,8 +15,8 @@ export function iceBridge(noise){
  const range=(a,count,step)=>Array.from({length:count},(_,i)=>a+i*step)
  // Keep the playable belt at centimetric precision, but spend fewer
  // vertices on submerged buttresses and the back of the summit.
- const xs=[...range(-91,24,3),...range(-19,14,.8),...range(-7.8,46,.4),...range(10.6,14,1),...range(24.6,35,.4),...range(38.6,9,1.8)]
- const ys=[...range(-90,13,6),...range(-12,5,1.6),...range(-4,9,.4),...range(-.4,12,.125),...range(1.1,8,.3625),...range(4,8,1.2),...range(13.6,22,2.2)]
+ const xs=[...range(-91,24,3),...range(-19,14,.8),...range(-7.8,46,.4),...range(10.6,28,.5),...range(24.6,35,.4),...range(38.6,9,1.8)]
+ const ys=[...range(-90,13,6),...range(-12,5,1.6),...range(-4,9,.4),...range(-.4,12,.125),...range(1.1,8,.3625),...range(4,16,.6),...range(13.6,22,2.2)]
  const zs=[...range(-24,8,2),...range(-8,40,.4),...range(8,10,2)]
  const nx=xs.length,ny=ys.length,nz=zs.length,plane=nx*ny
  const grid=new Float32Array(plane*nz).fill(40)
@@ -34,6 +34,11 @@ export function iceBridge(noise){
   const crown=32+ridge*10+step*4+3*chip
   const thickness=6+3.2*ridge+4*shear+.75*chip
   const exposure=blend(abs(h),3.3,10)
+  // Freeze/thaw follows oblique joints in the shelf. Keep the notches
+  // above both flight paths, including their clearance margin.
+  const lip=blend(h,4.1,8)*(1-blend(h,13,19))
+  const joint=noise((x-.21*h)*.43+2.4,.072*h)
+  const tooth=blend(joint,.36,.62)*(.56+.44*ridge)
   const front=3.7*shear+1.6*step+1.3*chip-1.7
   for(let k=0;k<nz;k++){
    const z=zs[k]
@@ -43,9 +48,13 @@ export function iceBridge(noise){
    const shaft=abs(x-34)+.68*abs(z)-9.3
    const column=x< -17||h>31?40:min(archGap(x,h,eye-z),max(shaft,h+18,-h-78))
    const foot=column+exposure*(.94*spur-.85*step-.63*shear+.39*chip-3.7*skirt)
-   const ledge=max(ceiling-h+abs(z)*.43+spur,h-crown+abs(z)*.57,
+   const fracture=lip*(1.49*tooth-.32-.67*spur+.35*(n-.5))
+   const ledge=max(ceiling-h+abs(z)*.43+spur-fracture,h-crown+abs(z)*.57,
     abs(z-front)-thickness+spur*1.62,abs(x+18)-64)
-   grid[i+j*nx+k*plane]=join(foot,ledge,6.6)
+   // Ice builds up in the sheltered junction on the left. Fill only the
+   // narrow through-hole above the abutment, leaving the main eye clear.
+   const shoulder=lip*(1-blend(abs(x+4),3.2,8.2))*(1-blend(abs(z),3.2,7.5))
+   grid[i+j*nx+k*plane]=join(foot-fracture*.68,ledge,6.6+6.4*shoulder)
   }
  }
  // Surface nets. One shared vertex per crossing cell gives continuous

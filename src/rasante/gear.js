@@ -34,9 +34,12 @@ function unpack(name,glass){
  return geo
 }
 const surfaces=new Map()
+// Decals operate on existing material coordinates. No extra collision mesh.
+export const stitches={value:new T.Vector3()}
 const material=new T.MeshStandardMaterial({vertexColors:true})
 material.onBeforeCompile=shader=>{
- const io='varying vec2 surface; varying vec3 localPoint;\n'
+ shader.uniforms.ribbons=stitches
+ const io='uniform vec3 ribbons; varying vec2 surface; varying vec3 localPoint;\n'
  shader.vertexShader=io+'attribute vec2 finish;\n'+shader.vertexShader.replace('#include <begin_vertex>',
   '#include <begin_vertex>\n surface=finish;localPoint=position;')
  shader.fragmentShader=io+shader.fragmentShader
@@ -56,6 +59,43 @@ material.onBeforeCompile=shader=>{
    float grain=thread*(1.-smoothstep(.82,2.9,length(fwidth(weave))));
    diffuseColor.rgb*=1.+grain*surface.x*.28;
    roughnessFactor+=.047*grain;
+   #ifdef CHIN_PANEL
+    // Banda y entradas de aire solidarias al casco, en su espacio local.
+    vec3 chin=localPoint*vec3(1.,1.,-1.);
+    float rail=abs(chin.y+.078-.025*pow(abs(chin.x)*6.,2.));
+    float rimWidth=max(.001,fwidth(rail));
+    float band=1.-smoothstep(.002,.003+rimWidth,rail);
+    float visorLip=smoothstep(.011,.05,chin.z);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.65,.385,.052),band*visorLip);
+    float slot=abs(fract((chin.x+.011)/.022)-.5)*.022;
+    float vent=max(slot-.006,abs(chin.y+.103)-.011);
+    float ventMask=smoothstep(.069,.106,chin.z)*(1.-smoothstep(.058,.068,abs(chin.x)));
+    float air=(1.-smoothstep(-.001,.002,vent))*ventMask;
+    diffuseColor.rgb*=1.-.94*air;
+    diffuseColor.rgb+=vec3(.13,.14,.16)*ventMask*(1.-smoothstep(0.,.003,abs(vent-.0015)));
+    roughnessFactor+=.24*air;
+    // White summit ridges swept along the helmet shell.
+    float ridge=abs(chin.x)-.047-.016*cos(18.*chin.z)-.026*max(0.,chin.z);
+    float line=1.-smoothstep(.006,.009+fwidth(ridge),abs(ridge));
+    float echo=1.-smoothstep(.002,.005+fwidth(ridge),abs(ridge-.018));
+    float stripe=(line+.6*echo)*smoothstep(-.085,.045,chin.y)*ribbons.x;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.83,.9),stripe);
+    roughnessFactor+=.17*stripe;
+   #endif
+   #ifdef CONTAINER
+    // The roundel is stitched onto the rear flap, following the flap angle.
+    vec2 badge=vec2(localPoint.x,localPoint.y-.182);
+    float radius=length(badge);
+    float aa=clamp(fwidth(radius),.001,.006);
+    float circle=1.-smoothstep(.048-aa,.048+aa,radius);
+    float threadRing=1.-smoothstep(.002,.003+aa,abs(radius-.042));
+    float peak=abs(badge.y-.019+1.16*abs(badge.x));
+    float crest=(1.-smoothstep(.004,.007+aa,peak))*step(-.017,badge.y);
+    vec3 badgeColor=mix(vec3(.003,.078,.15),vec3(.49,.9,1.),max(threadRing,crest));
+    float flap=smoothstep(.019,.072,localPoint.z)*ribbons.y;
+    diffuseColor.rgb=mix(diffuseColor.rgb,badgeColor,circle*flap);
+    roughnessFactor=mix(roughnessFactor,.74,circle*flap);
+   #endif
   `).replace('#include <metalnessmap_fragment>','float metalnessFactor=surface.y;')
   .replace('#include <opaque_fragment>',`
    float rim=pow(1.-max(0.,dot(normal,normalize(vViewPosition))),3.);
@@ -66,10 +106,16 @@ material.onBeforeCompile=shader=>{
    #include <opaque_fragment>
   `)
 }
+const chin=material.clone()
+chin.defines={...material.defines,CHIN_PANEL:1}
+chin.onBeforeCompile=material.onBeforeCompile
+const badge=material.clone()
+badge.defines={...material.defines,CONTAINER:1}
+badge.onBeforeCompile=material.onBeforeCompile
 export function attach(parent,key,visor=null){
  const id=key+(visor?'-glass':'')
  if(!surfaces.has(id))surfaces.set(id,unpack(key,!!visor))
- const piece=new T.Mesh(surfaces.get(id),visor||material)
+ const piece=new T.Mesh(surfaces.get(id),visor||(key==='10_shell'?chin:key==='20_container'?badge:material))
  piece.name=id
  parent.add(piece)
  return piece

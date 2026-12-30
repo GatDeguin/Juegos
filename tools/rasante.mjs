@@ -7,7 +7,7 @@ const read=f=>fs.readFileSync(f,'utf8')
 export function buildRasante({esbuild,modules,pack}){
  const opts={nodePaths:[path.resolve(modules)],bundle:true,minify:true,charset:'utf8',target:'es2022',write:false,loader:{'.woff2':'dataurl','.webp':'dataurl','.jpg':'dataurl'}}
  const bundle=entry=>esbuild.buildSync({...opts,entryPoints:['src/rasante/'+entry]}).outputFiles[0].text.replace(/[ \t]+$/gm,'')
- const css=bundle('game.css'),js=bundle('main.js')
+ const css=bundle('game.css')+'\n'+bundle('precision.css'),js=bundle('main.js')
  const worker=read('docs/vision/tasks.js')+'\n'+read('src/rasante/worker.js')
  const esc=s=>s.replace(/<\/script/gi,'<\\/script')
  for(const portable of pack?[false,true]:[false]){

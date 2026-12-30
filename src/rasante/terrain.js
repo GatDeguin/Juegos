@@ -1,3 +1,6 @@
+import {wood} from './lengas.js'
+import {copse} from './variants.mjs'
+import {precisionBelt} from './belt.mjs'
 import {moonlight} from './luna.js'
 import * as T from 'three'
 import {bakeSun,lightField} from './sunlight.js'
@@ -212,6 +215,7 @@ function canyon(scene,maps,flow,anchors,cracks){
     flanks[k]?.(coords,h,b)
     return g?coords.map((c,i)=>lerp(c,g[i],exit)):coords
    })
+   precisionBelt(geo,s0,j,rows,columns)
    add(s0,s1,geo,blue?glacier:rock).name='Ladera-'+j+'-'+s0
   }
   const geo=surface(20,32,(u,v)=>{
@@ -326,8 +330,9 @@ function canyon(scene,maps,flow,anchors,cracks){
   }
  }
  return (f,reverse)=>{
-  meadow(f.s,flow.directScreen.value)
-  for(const {start,end,m} of pieces)m.visible=start<f.s+620&&end>f.s-(reverse?620:64)
+  const original=f.id!=='pass'&&f.id!=='lake'&&f.id!=='landing'
+  meadow(original?f.s:7000,flow.directScreen.value)
+  for(const {start,end,m} of pieces)m.visible=original&&start<f.s+620&&end>f.s-(reverse?620:64)
  }
 }
 function water(scene,ice,cracks){
@@ -342,10 +347,13 @@ function water(scene,ice,cracks){
  scene.add(refl)
  mirrorFinish(refl,ice,cracks)
  return f=>{
-  refl.visible=f.s>mirrorStart-165&&f.s<mirrorEnd+55
+  refl.visible=f.id!=='pass'&&f.s>mirrorStart-165&&f.s<mirrorEnd+55
  }
 }
-function forestLayer(scene,map,flow){
+function forestLayer(scene,maps,flow){
+ const map=maps[3]
+ const foreground=wood(scene,maps,flow,forest)
+ const slalom=wood(scene,maps,flow,copse,true)
  const material=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.5,transparent:true,forceSinglePass:true})
  material.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,{sunField:flow.sun,clock:flow.clock})
@@ -369,6 +377,8 @@ function forestLayer(scene,map,flow){
    float copper=smoothstep(-.67,.83,canopyLight.y);
    leaf.g+=leaf.r*(.025+.15*copper);
    leaf.b+=leaf.r*.035;
+   float foliage=smoothstep(.37,.83,sin(canopyLight.y*5.2+.3));
+   leaf=mix(leaf,vec3(.11,.24,.044)*(leaf.r+leaf.g),foliage*.82);
    vec3 cold=vec3(.006,.013,.024)+leaf*vec3(.31,.38,.47)*(.39+.78*top);
    outgoingLight=cold+leaf*vec3(1.47,1.3,.84)*lit;
    if(moonlight)outgoingLight*=vec3(.29,.48,.78);
@@ -379,7 +389,7 @@ function forestLayer(scene,map,flow){
   `)
  }
  const rand=rng(775)
- const trees=forest.map(([s,x,l,y])=>[s,x,l,y])
+ const trees=[]
  for(let i=0;i<4800;i++){
   const s=2610+rand()*1040,b=valley(s),j=i%2,d=j*2-1
   let x=b[j]+d*rand()*75,h=floor(s,x,b)
@@ -407,12 +417,16 @@ function forestLayer(scene,map,flow){
    p.updateMatrix();obj.setMatrixAt(i*3+k,p.matrix);obj.setColorAt(i*3+k,tint)
   }
  })
- obj.renderOrder=1;scene.add(obj);return f=>obj.visible=f.s>2360&&f.s<3800
+ obj.renderOrder=1;scene.add(obj)
+ return f=>{
+  foreground(f);slalom(f)
+  obj.visible=f.id!=='pass'&&f.s>2360&&f.s<3800
+ }
 }
 export function terrain(scene,maps,sun,vapour,trace){
  const distant=horizon(scene,maps,vapour,trace),anchors=[]
  const flow={value:V(),sun,directScreen:{value:false},clock:{value:0},stone:{value:schist()},ice:iceOptics(maps[2],maps[7])},cracks=fractureMap()
- const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps[3],flow)
+ const fx=atmosphere(scene,maps[0]),draw=canyon(scene,maps,flow,anchors,cracks),river=water(scene,maps[0],cracks),trees=forestLayer(scene,maps,flow)
  const ledge=promontory(scene,maps[1],anchors)
  return (f,cam,motion,directScreen)=>{
   flow.directScreen.value=directScreen

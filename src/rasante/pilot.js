@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {lightField} from './sunlight.js'
-import {attach} from './gear.js'
+import {attach,stitches} from './gear.js'
+import {moonlight} from './luna.js'
 import {fitPOV} from './pov.js'
 import {support,membrane} from './stance.js'
 import {launchPose} from './exit.mjs'
@@ -21,11 +22,14 @@ function mesh(parent,geo,mat,x=0,y=0,z=0){
 }
 const paint=(color,roughness=.62,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
 const gold=paint(0xf59b08,.64),yellow=paint(0xffd22a),trim=paint(0x353741),boot=paint(0x141621),carbon=paint(0x0c1220,.3,.45)
+const garment={value:new T.Vector4()}
 // Use the panel coordinates for seams so they flex with the wing and the tuck.
 function ripstop(mat,cells,style=0){
  mat.defines={...mat.defines,USE_UV:'',CELLS:cells,CUT:style}
  mat.onBeforeCompile=shader=>{
-  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.uniforms.garment=garment
+  shader.uniforms.ribbons=stitches
+  shader.fragmentShader='uniform vec4 garment; uniform vec3 ribbons;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 cloth=vUv;
    float along=cloth.x*float(CELLS);
@@ -33,12 +37,16 @@ function ripstop(mat,cells,style=0){
    float w=max(fwidth(along),.001);
    float thread=1.-smoothstep(.012,.022+w*.48,seam);
    float piping=sin(6.28318*along);
-   float folds=sin(48.*cloth.y+sin(12.*along)+7.*cloth.x);
+   float load=clamp(garment.y*(1.-.67*garment.z),.0,1.);
+   float envelope=sin(3.14159*clamp(cloth.y,0.,1.));
+   float flutter=sin(36.*garment.x+7.*cloth.y+15.*cloth.x)*envelope;
+   float folds=sin(48.*cloth.y+sin(12.*along)+7.*cloth.x+(.16+.51*garment.z)*flutter);
+   folds*=1.17-.73*load;
    float hem=1.-smoothstep(.006,.017+fwidth(cloth.y),min(cloth.y,1.-cloth.y));
    float field=cloth.y*12.+cloth.x*2.;
    float pinch=sin(7.*field+1.7*sin(19.*cloth.x+cloth.y));
    float panel=pow(max(0.,1.-2.*seam),4.);
-   float crease=pow(max(0.,pinch),6.)*(1.-smoothstep(.03,.1,fwidth(field)));
+   float crease=(1.11-.63*load)*pow(max(0.,pinch),6.)*(1.-smoothstep(.03,.1,fwidth(field)));
    float shade=.82-.34*thread-.46*hem+.064*folds+.068*piping-.19*panel-.16*crease;
    shade+=.08*sin(2.*field+along*.73);
    float grain=sin(440.*cloth.x)*sin(385.*cloth.y);
@@ -67,6 +75,13 @@ function ripstop(mat,cells,style=0){
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.010,.015,.022)*shade,black);
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.76,.59)*shade,silver*min(1.,.007/delta));
    diffuseColor.rgb*=shadow;
+   #if CUT == 2 || CUT == 3
+    float hemLine=abs(cloth.y-.932-.031*cos(cloth.x*6.28318));
+    float tape=(1.-smoothstep(.018,.026+fwidth(hemLine),hemLine))*ribbons.z;
+    float wear=clamp(.47+.33*grain+.25*folds,0.,1.);
+    vec3 copper=mix(vec3(.31,.019,.007),vec3(.92,.133,.015),wear);
+    diffuseColor.rgb=mix(diffuseColor.rgb,copper,tape);
+   #endif
   `).replace('#include <normal_fragment_maps>',`
    #include <normal_fragment_maps>
    // Gradient of the fabric height in the current tangent plane.
@@ -108,7 +123,9 @@ function panels(g,m,rows,alongX=false,reinforced=false){
  const p=[],uv=[],idx=[],N=24
  rows.forEach(([z,x,y,a,b],i)=>{
   for(let j=0;j<=N;j++){
-   const t=2*PI*j/N,r=1+.022*cos(t*10+i*.9)+(m===gold?.036*sin(7*t-i*.74):0),u=x+a*cos(t)*r
+   const t=2*PI*j/N,coat=alongX&&m===gold
+   const bias=coat?z*19:i*.9
+   const r=1+(coat?.012:.022)*cos(t*10+bias)+(m===gold?(coat?.019:.036)*sin(7*t-bias*.82):0),u=x+a*cos(t)*r
    p.push(alongX?z:u,y+b*sin(t)*r,alongX?u:z);uv.push(j/N,i/(rows.length-1))
    const k=i*(N+1)+j
    if(i&&j)idx.push(k-N-2,k-N-1,k,k-N-2,k,k-1)
@@ -141,10 +158,26 @@ function arm(root,stripe,sunField=null){
   [.365,.025,0,.119,.081],[.389,.026,.002,.111,.077],[.42,.028,0,.114,.078],[.49,.039,0,.098,.071],
   [.55,.043,0,.084,.067],[.57,.045,0,.088,.066],[.59,.047,0,.078,.056],[.61,.05,0,.068,.054],
   [.625,.05,0,.063,.051],[.632,.05,.001,.059,.048],[.653,.05,0,.058,.046]]
- panels(g,gold,rows,true)
+ // El fuelle en el codo recoge las arrugas bajo el ala y descarga
+ // sobre la muñeca. Las mismas secciones se deforman al tirar del freno.
+ const gathered=[]
+ for(let i=1;i<rows.length;i++){
+  const start=rows[i-1],end=rows[i],n=Math.ceil((end[0]-start[0])/.014)
+  for(let j=0;j<n;j++){
+   const q=start.map((x,a)=>x+(end[a]-x)*j/n)
+   const s=q[0],elbow=Math.exp(-(((s-.37)/.066)**2))
+   const fold=Math.sin(149*s+.81*Math.cos(25*s))*(.001+.0029*elbow)
+   q[2]+=.023*Math.sin(Math.PI*(s-.03)/.623)**2
+   q[3]+=fold-.011*elbow
+   q[4]+=fold-.008*elbow
+   gathered.push(q)
+  }
+ }
+ gathered.push(rows.at(-1))
+ panels(g,gold,gathered,true)
  for(const x of stripe?[.391,.505]:[]){
   const r=.165-x*.125
-  panels(g,carbon,[[x,x*.075,0,r,r*.735],[x+.042,x*.075+.004,0,r-.004,r*.715],[x+.061,x*.075+.006,0,r-.007,r*.69]],true)
+  panels(g,carbon,[[x,x*.075,.02,r,r*.735],[x+.042,x*.075+.004,.013,r-.004,r*.715],[x+.061,x*.075+.006,.008,r-.007,r*.69]],true)
  }
  const hand=glove(g,false)
  // Rigid pieces on the wrist stay grouped while the wrist rotates.
@@ -199,8 +232,8 @@ function lightSuit(root,sunField){
   m.customProgramCacheKey=()=>program+'-gorge'
   m.onBeforeCompile=function(shader,renderer){
    previous.call(this,shader,renderer)
-   shader.uniforms.sunField=sunField
-   shader.fragmentShader=lightField+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.uniforms.sunField=sunField;shader.uniforms.suitNight=moonlight
+   shader.fragmentShader='uniform bool suitNight;\n'+lightField+shader.fragmentShader.replace('#include <opaque_fragment>',`
     {
     vec3 rayToEye=normalize(vViewPosition);
     vec3 point=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -211,6 +244,13 @@ function lightSuit(root,sunField){
     vec3 wrap=mix(vec3(.62,.72,.89),vec3(.96,.91,.845),direct);
     outgoingLight*=wrap;
     outgoingLight+=suitRim*(vec3(.055,.105,.17)*(1.-key)+vec3(.54,.272,.117)*direct*key);
+    float glacier=smoothstep(850.,1150.,-point.z)*(1.-smoothstep(2000.,2120.,-point.z));
+    float bounce=1.-smoothstep(-.86,.44,(normal*mat3(viewMatrix)).y);
+    outgoingLight+=diffuseColor.rgb*vec3(.043,.172,.33)*bounce*glacier;
+    if(suitNight){
+     outgoingLight+=vec3(.086,.125,.198)*(.26+.74*direct)*diffuseColor.rgb;
+     outgoingLight+=vec3(.061,.103,.173)*suitRim;
+    }
     }
     #include <opaque_fragment>
    `)
@@ -218,7 +258,8 @@ function lightSuit(root,sunField){
  }
 }
 export function makePilot(scene,cam,env,sunField){
- const root=group(scene),body=group(root),helmet=group(body,0,.169,-.736)
+ const root=group(scene),body=group(root),helmet=group(body,0,.129,-.724)
+ root.name=cam?'RS-Piloto':'RS-Rival';helmet.name='RS-Casco'
  panels(body,gold,[[-.66,0,0,.09,.08],[-.53,0,.014,.213,.129],[-.4,0,.014,.254,.151],[-.21,0,0,.22,.138],[0,0,0,.165,.126],[.14,0,0,.185,.139],[.23,0,0,.12,.081]])
  // The collar sits between the shell and the shoulders. Run the load
  // straps from shoulder to hip so the container follows the torso.
@@ -236,13 +277,23 @@ export function makePilot(scene,cam,env,sunField){
  const visor=paint(0x9e521e,.19,.51)
  if(env){
   visor.onBeforeCompile=shader=>{
-   shader.uniforms.summit={value:env}
-   shader.fragmentShader='uniform sampler2D summit;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+   shader.uniforms.summit={value:env};shader.uniforms.visorMoon=moonlight
+   shader.fragmentShader='uniform sampler2D summit; uniform bool visorMoon;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
     vec3 eye=normalize(vViewPosition);
     vec3 reflected=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
     vec3 sky=texture2D(summit,vec2(.53-.39*reflected.x,.54+.44*reflected.y)).rgb;
     float edge=pow(1.-abs(dot(normal,eye)),2.);
-    outgoingLight=vec3(.028,.012,.004)+sky*vec3(1.29,.81,.51)+.24*outgoingLight+edge*vec3(.48,.18,.023);
+    vec3 reflectedAir=sky*vec3(1.29,.81,.51);
+    vec3 pointVisor=cameraPosition-vViewPosition*mat3(viewMatrix);
+    float blue=smoothstep(930.,1320.,-pointVisor.z)*(1.-smoothstep(2020.,2150.,-pointVisor.z));
+    float aperture=smoothstep(.05,.63,abs(reflected.x));
+    vec3 iceBlue=mix(vec3(.013,.104,.165),vec3(.49,.81,.95),sky.g);
+    reflectedAir=mix(reflectedAir,iceBlue,blue*aperture*.72);
+    outgoingLight=vec3(.028,.012,.004)+reflectedAir+.24*outgoingLight+edge*vec3(.48,.18,.023);
+    if(visorMoon){
+     vec3 moonglow=vec3(.36,.65,1.)*pow(max(0.,dot(reflected,normalize(vec3(-.51,.42,-.58)))),188.);
+     outgoingLight=vec3(.011,.026,.045)+vec3(.38,.62,1.)*(.48*sky.g+.095*edge)+.11*outgoingLight+moonglow;
+    }
     #include <opaque_fragment>
    `)
   }
@@ -257,6 +308,7 @@ export function makePilot(scene,cam,env,sunField){
   box(leg,carbon,.173,.129,.218,.023,.005,.032,.002).rotation.z=-.37
   panels(leg,carbon,[[.905,.307,.006,.084,.083],[.93,.311,.006,.079,.081],[.976,.319,.002,.073,.073]])
   const foot=group(leg,.319,0,.971)
+  foot.scale.set(.99,.915,.965)
   foot.rotation.y=.145
   oval(foot,boot,0,-.047,.028,.073,.137,.094)
   oval(foot,trim,0,-.066,.097,.072,.127,.039)
@@ -296,14 +348,19 @@ export function makePilot(scene,cam,env,sunField){
  const grips=[V(),V()]
  return (f,mode,deploy=0,gaze=null,brake=0)=>{
   const a=launchPose(f),fold=a?1-a.open:0
-  root.visible=mode!=='pov'
+  root.visible=mode!=='pov';helmet.visible=mode!=='eyes'
   root.position.set(f.x,f.y,-f.s)
   root.rotation.set(a?.pitch??(f.pitch+incidence(f.tuck)),-f.yaw,-f.roll,'YXZ')
-  helmet.position.y=.169-.224*fold
+  const turnLoad=(1-fold)*(1-deploy),loadBias=turnLoad*Math.abs(f.roll)
+  if(cam)garment.value.set(f.t,T.MathUtils.smoothstep(f.speed,29,67)*turnLoad,f.tuck,f.roll)
+  helmet.position.y=.129-.184*fold-.022*turnLoad*f.tuck+.008*loadBias
   helmet.rotation.set(.14-.046*f.tuck-fold*(1.72-.47*(a?.crouch||0)),-f.roll*.39-.27*f.yaw+.083*(a?.breath||0),f.roll*.41)
-  body.position.y=(a?.breath||0)*.006
-  for(let k=0;k<2;k++)stance[k](f,a)
-  adjustTail(a)
+  body.position.y=(a?.breath||0)*.006-.007*deploy
+  pack.position.y=-.014-.008*loadBias+.013*deploy
+  pack.rotation.z=-.029*f.roll*turnLoad
+  pack.rotation.x=.052-.034*f.tuck*turnLoad+.018*deploy
+  for(let k=0;k<2;k++)stance[k](f,a,deploy,brake)
+  adjustTail(a,f,deploy)
   for(let k=0;k<2;k++){
    const j=k*2-1
    const spread=armSweep(f.tuck)*(1-deploy)-.86*deploy
@@ -315,21 +372,26 @@ export function makePilot(scene,cam,env,sunField){
    arms[k].joint.rotation.y=-sweep
    const pull=T.MathUtils.clamp(brake+j*f.roll*1.42,0,1)
    arms[k].solve(deploy,pull,grips[k])
-   if(deploy<=.25)arms[k].hand.rotation.set(flex+trim,0,0)
+   if(deploy<=.25){
+    const open=load*(1-f.tuck)*(.55+.45*pressure)*T.MathUtils.smoothstep(.25-deploy,0,.18)
+    const bank=T.MathUtils.clamp(j*f.roll,-1,1)
+    arms[k].hand.rotation.set(flex+trim+.13*bank*open,-.1*open*bank,
+      open*(.235-.29*bank+.042*sin(3.36*f.t+j)))
+   }
    else{
     grips[k].x=j*(.145+grips[k].x)
     grips[k].z-=.445
     grips[k].applyQuaternion(root.quaternion)
    }
-   const tension=Math.max(fold,f.tuck,deploy)
+   const tension=Math.max(fold,f.tuck,deploy,.18*pressure+.25*loadBias)
    arms[k].hand.grip(f.t,tension,f.roll,j)
    wings[k](f.tuck,f.t,deploy,fold,sweep,pressure)
    if(!cam)continue
-   if(root.visible&&deploy<.08){
+   if(root.visible&&deploy<.08&&mode!=='display'){
     hand.set(.806,0,.096).applyQuaternion(arms[k].joint.quaternion)
     hand.x=j*(.145+hand.x);hand.z-=.445
     trails[k](f,hand)
-   }else if(deploy)trails[k]({...f,speed:0},hand)
+   }else trails[k]({...f,speed:0},hand)
    const armView=pov[k].joint;armView.visible=mode==='pov'
    if(armView.visible){
     pov[k].hand.grip(f.t,tension,f.roll,j)

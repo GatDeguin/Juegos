@@ -70,6 +70,16 @@ function waterGrid(cols,rows){
 
 // The screen projection is recomputed from the reflected camera, including
 // head parallax. Only wave slopes move through the world-space shoreline.
+function contactGrid(){
+ const geo=new T.PlaneGeometry(1,1,172,1456)
+ const p=geo.attributes.position
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)*2,y=p.getY(i)*2
+  // 20 cm cells through the glove corridor, expanding to the open lake.
+  p.setXY(i,13+14*x+1210*x**29,210+216*y+850*y**51)
+ }
+ return geo
+}
 export function glacialLake(ice,sky,time,bed,floes,trace){
  const spectrum=waves.map(w=>new T.Vector4(w.x,w.z,w.k,w.omega))
  const amplitudes=waves.map(w=>new T.Vector2(w.height,w.travel))
@@ -116,6 +126,7 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
     uniform bool moonlight;
     uniform float time;
     uniform bool planar;
+    uniform vec3 glove;
     varying vec3 world,swellField;
     varying float elevation;
     varying vec4 projected;
@@ -174,6 +185,12 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
      vec2 detail=.135*chop.rg+.095*(fine.rg*crosswind)+.077*cap.rg;
      float exposure=(.36+wind*.87)*(.56+.44*offshore);
      vec2 slope=(detail+.38*swellField.xy)*exposure;
+     if(glove.z>=0.&&glove.z<1.8){
+      vec2 radial=p-glove.xy;
+      float r=length(radial);
+      float front=r-2.4*glove.z;
+      slope+=radial/max(.08,r)*.28*sin(26.*front)*exp(-8.*front*front)*(1.-smoothstep(.18,1.8,glove.z));
+     }
      vec3 normal=normalize(vec3(-slope.x,1.,-slope.y));
      float incidence=clamp(dot(normal,-ray),.0,1.);
      float fresnel=.0204+.9796*pow(1.-incidence,5.);
@@ -283,13 +300,17 @@ export function glacialLake(ice,sky,time,bed,floes,trace){
     }`
   }
  })
- const planar={value:false}
- Object.assign(surface.material.uniforms,{moonlight,ripples:{value:rippleMap()},ice:{value:ice},sky:{value:sky},time,planar,
+ const planar={value:false},glove={value:new T.Vector3(0,0,-1)}
+ let detail
+ Object.assign(surface.material.uniforms,{moonlight,glove,ripples:{value:rippleMap()},ice:{value:ice},sky:{value:sky},time,planar,
   traceEnabled:trace,iceBVH:{value:floes.tree.texture},iceEnd:{value:floes.tree.first},
   spectrum:{value:spectrum},amplitudes:{value:amplitudes},bed:{value:bed}})
  surface.name='RS-Lago'
- surface.setQuality=full=>{
-  surface.geometry=full?high:low
+ surface.setQuality=(full,f)=>{
+  const contact=f?.spray?.at(-1)||f?.splash
+  if(f?.id==='lake'&&contact)glove.value.set(contact.x,-contact.s,f.t-contact.t)
+  else glove.value.z=-1
+  surface.geometry=f?.id==='lake'?(detail??=contactGrid()):full?high:low
   surface.userData.planar=full
  }
  surface.material.transparent=true

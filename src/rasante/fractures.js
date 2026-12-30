@@ -32,7 +32,22 @@ export function fractureMap(){
   ctx.fillStyle='#0000da'
   for(let k=0;k<22;k++){
    const r=.5+rand()**7*1.8
-   ctx.fillRect(x+(rand()-.5)*26,y+(rand()-.5)*53,r,r*1.4)
+   const cx=x+(rand()-.5)*26,cy=y+(rand()-.5)*53
+   ctx.beginPath();ctx.ellipse(cx,cy,r,r*.81,.4,0,Math.PI*2)
+   ctx.fillStyle='#000066';ctx.fill();ctx.lineWidth=.58;ctx.strokeStyle='#0000be';ctx.stroke()
+  }
+ }
+ // Air freezes in tight stacks under the clear surface. Store an edge
+ // rather than a white dot so the reflections inside the bubbles survive.
+ for(let i=0;i<54;i++){
+  const x=rand()*n,y=rand()*n,theta=rand()*Math.PI*2
+  for(let j=0;j<10;j++){
+   const r=1+5.4*rand()**3,a=theta+j*2.39,d=rand()*28
+   const cx=x+Math.cos(a)*d,cy=y+Math.sin(a)*d*1.4
+   ctx.beginPath();ctx.ellipse(cx,cy,r,r*.85,.22,0,Math.PI*2)
+   ctx.fillStyle='#000039';ctx.fill();ctx.lineWidth=.87;ctx.strokeStyle='#0000ba';ctx.stroke()
+   ctx.beginPath();ctx.ellipse(cx-.26*r,cy-.38*r,.4*r,.15*r,-.5,0,Math.PI*2)
+   ctx.fillStyle='#0000f4';ctx.fill()
   }
  }
  const tex=new T.CanvasTexture(canvas)

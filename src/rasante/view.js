@@ -1,3 +1,6 @@
+import {fittingRoom,rimMask} from './fitting.js'
+import {stitches} from './gear.js'
+import {extras} from './expedition-scene.js'
 import {moonlight} from './luna.js'
 import * as T from 'three'
 import {flightLens} from './lens.js'
@@ -6,9 +9,9 @@ import {makePilot,V,equipment} from './pilot.js'
 import {launchPose,ledgeY} from './exit.mjs'
 import {makeRival} from './rival.js'
 import {terrain,textures} from './terrain.js'
-import {clamp,blend,gap,impactPose} from './flight.mjs'
+import {clamp,blend,gap,terrainAt,impactPose,incidence} from './flight.mjs'
 import {underCanopy} from './parachute.mjs'
-export async function makeView(canvas){
+export async function makeView(canvas,initial='auto'){
  const engine=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  engine.shadowMap.enabled=true
  engine.shadowMap.type=T.PCFShadowMap
@@ -31,27 +34,11 @@ export async function makeView(canvas){
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.067
  sun.shadow.bias=-.00023
- // Warm the main surface programs and height textures before launch.
- const surfaces=new Map()
- for(const mesh of scene.children){
-  const flags=mesh.material?.defines
-  if(flags?.GLACIER||flags?.RIVERBED||flags?.GRANITE)surfaces.set(mesh.material,mesh.geometry)
- }
- const warm=new T.Group()
- for(const [material,geometry] of surfaces)warm.add(new T.Mesh(geometry,material))
- for(const map of [maps[0],maps[1],maps[4],maps[5],maps[7],sunField.value])engine.initTexture(map)
- // The main pass writes linear light into a half-float target. Compiling
- // against the default sRGB canvas would warm the wrong program variants.
- const preflight=lens?new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType}):null
- try{
-  engine.setRenderTarget(preflight)
-  await engine.compileAsync(warm,cam,scene)
- }finally{
-  engine.setRenderTarget(null)
-  preflight?.dispose()
- }
+ // Compile the actual material variants for the selected render target.
+ // On low quality there is neither an HDR target nor a shadow map.
+ for(const map of [...maps,sunField.value])engine.initTexture(map)
  const env=maps[2].clone();env.mapping=T.EquirectangularReflectionMapping
- const rival=makeRival(scene)
+ const rival=makeRival(scene),mountain=extras(scene,maps)
  const pilot=makePilot(scene,cam,env,sunField),gear=equipment(scene)
  // Only adjust the suit fabric and sail, never the terrain or ghost.
  const cloth=new Set()
@@ -64,23 +51,36 @@ export async function makeView(canvas){
   requested=!!on
   trace.value=requested&&!lite&&!!lens
  }
+ const setup={wide:false,comfort:false,angle:0,gates:false,decor:[0,0,0],eyes:false}
+ function configure(options){
+  Object.assign(setup,options)
+  if(options.decor)stitches.value.fromArray(options.decor)
+ }
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)')
  // Render over the scene, also in captured video and when scrubbing a replay.
  const curtain=new T.Scene(),flat=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const fade=new T.MeshBasicMaterial({color:0x0a2031,transparent:true,depthTest:false,depthWrite:false})
  curtain.add(new T.Mesh(new T.PlaneGeometry(2,2),fade))
+ const preview=fittingRoom(scene,engine,pilot),rimPass=rimMask(engine,flat)
  const pos=V(),offset=V(),orient=new T.Euler(),keyOffset=V(-66,65,-36)
  function resize(mode){
   lite=mode==='lite'
   setRayTracing(requested)
   sun.castShadow=!lite
-  const w=canvas.clientWidth,h=canvas.clientHeight
-  const scale=Math.min(devicePixelRatio,Math.sqrt((mode==='lite'?750000:2180000)/Math.max(1,w*h)))
+  const vertical=canvas.dataset.portrait==='true',w=vertical?720:canvas.clientWidth,h=vertical?1280:canvas.clientHeight
+  const scale=vertical?1:Math.min(devicePixelRatio,Math.sqrt((mode==='lite'?750000:2180000)/Math.max(1,w*h)))
   engine.setSize(Math.max(1,w*scale),Math.max(1,h*scale),false)
   cam.aspect=w/h
   lens?.resize(!lite)
  }
  function render(f,mode,stable=false,fin=0,options={}){
+  if(f.id==='landing'&&f.approach?.s&&f.steering){
+   fin=f.steering.ticks/120
+   options={...options,sail:f.steering}
+   f=f.approach
+  }
+  const probe=['trees','lake','landing','pass'].includes(f.id)?(x,y,s)=>terrainAt(f.id,x,y,s):gap
+  stable=stable||setup.comfort
   const hit=impactPose(f)
   const launch=launchPose(f),q=blend(fin,0,1.54),flightPitch=f.pitch
   if(fin){
@@ -96,7 +96,8 @@ export async function makeView(canvas){
   const pitch=flightPitch-.108+.105*blend(-flightPitch,.28,.81)+.044*blend(f.s,1510,1615)*(1-blend(f.s,1656,1695))-.072*low-.17*blend(f.s,2020,2090)*(1-blend(f.s,2200,2340))-.065*blend(f.s,1990,2070)*(1-blend(f.s,2250,2400))
   // Keep the camera boom clear of the lines while the torso rotates upright.
   orient.set(flightPitch,-f.yaw,0,'YXZ')
-  cam.fov=(front?56:61)+clamp((f.speed-43)*.22,0,8)
+  cam.fov=(front?56:61)+(setup.comfort?3:clamp((f.speed-43)*.22,0,8))
+  if(!front&&mode!=='orbit'&&!setup.comfort)cam.fov+=setup.angle*(1-q)
   cam.fov+=rush*(6.6+f.tuck*3.4)
   if(cam.aspect<1.27)cam.fov+=Math.min(36,(1.27-cam.aspect)*49)
   cam.updateProjectionMatrix()
@@ -107,7 +108,7 @@ export async function makeView(canvas){
    let distance=radius
    for(let r=.25;r<radius+.15;r+=.15){
     const d=Math.min(r,radius)
-    if(gap(f.x+offset.x*d,f.y+offset.y*d,f.s-offset.z*d)<.16){distance=Math.max(.24,d-.2);break}
+    if(probe(f.x+offset.x*d,f.y+offset.y*d,f.s-offset.z*d)<.16){distance=Math.max(.24,d-.2);break}
    }
    cam.position.copy(pos).addScaledVector(offset,distance)
    cam.lookAt(pos)
@@ -122,13 +123,25 @@ export async function makeView(canvas){
    const lift=(1-low)*(.315-.15*bank)
    const arc=dynamic?(.137+.31*f.roll)*(1-low)*blend(cam.aspect,.65,1.4)*(1-q):0
    offset.set(pov?0:1.53*side+arc*(1-room),pov?.105:.87-.35*low+lift,pov?-.82:2.94+1.11*low+.45*bank+.57*side*side).applyEuler(orient)
-   cam.position.copy(pos).add(offset)
-   if(!pov){
-    for(let i=0;i<5&&gap(cam.position.x,cam.position.y,-cam.position.z)<.21;i++){
-     offset.multiplyScalar(.85);cam.position.copy(pos).add(offset)
+   const wide=!pov&&setup.wide?(1-q)*blend(f.speed,6,42):0
+   if(wide){
+    // The line of sight follows the inertial bank, not a second steering input.
+    offset.z+=wide*(1.96+.67*rush)
+    offset.y+=wide*(.47-.42*Math.sin(flightPitch))
+    offset.x-=wide*(.72*f.yaw+.34*f.roll)
+   }
+   if(!pov&&f.gap<offset.length()*1.6+.6){
+    // A thin ice post can sit between the pilot and a clear camera endpoint.
+    const n=Math.max(2,Math.ceil(offset.length()/.14))
+    for(let i=1;i<=n;i++){
+     const u=i/n
+     if(probe(f.x+offset.x*u,f.y+offset.y*u,f.s-offset.z*u)<.19){
+      offset.multiplyScalar(Math.max(.09,(i-1.25)/n));break
+     }
     }
    }
-   cam.rotation.set(pitch-lift*.19,arc*.23-f.yaw*.61,stable||reduced.matches?0:-f.roll*.096,'YXZ')
+   cam.position.copy(pos).add(offset)
+   cam.rotation.set(pitch-lift*.19-.028*wide,arc*.23-f.yaw*.61-wide*(.22*f.yaw+.105*f.roll),stable||reduced.matches?0:-f.roll*.096,'YXZ')
   }
   if(launch){
    const {t,blend:weight,pitch:body,crouch,breath}=launch
@@ -171,24 +184,34 @@ export async function makeView(canvas){
    cam.lookAt(pos.x+2.1*turn+reveal*3.8*wide,pos.y+2.45+reveal*2.2,pos.z)
    cam.quaternion.slerp(from,1-follow)
   }
+  // In the anatomical view the eye is carried by the same root as the
+  // external pilot. Looking around exposes the actual limbs under the helmet.
+  const attached=pov&&setup.eyes
+  if(attached&&!launch){
+   orient.set(f.pitch+incidence(f.tuck),-f.yaw,-f.roll,'YXZ')
+   offset.set(0,.127-.022*f.tuck,-.79).applyEuler(orient)
+   cam.position.copy(pos).add(offset)
+   cam.rotation.set(f.pitch-.097,-f.yaw-(stable?0:.083*f.roll),stable||reduced.matches?0:-f.roll*.68,'YXZ')
+   cam.fov=Math.min(112,cam.fov+16);cam.updateProjectionMatrix()
+  }
   // Actual camera translation yields different motion on nearby rock and
   // distant ridges. Keep head orientation out of the pilot's flight state.
   const gaze=options.gaze
   if(gaze&&!front&&mode!=='orbit'){
    const gain=(stable||reduced.matches) ? .54 : 1
    offset.set(gaze.x*(pov?.245:fin?1.45:.85),gaze.y*(pov?.16:.46),-gaze.depth*(pov?.16:.55))
-   offset.multiplyScalar(gain).applyQuaternion(cam.quaternion)
+   offset.multiplyScalar(gain*(attached?.28:1)).applyQuaternion(cam.quaternion)
    // Sweep the additional camera movement, never move the player.
    const n=Math.ceil(offset.length()/.05)
    for(let i=1;i<=n;i++){
     const h=i/n
-    if(gap(cam.position.x+offset.x*h,cam.position.y+offset.y*h,-cam.position.z-offset.z*h)<.12){
+    if(probe(cam.position.x+offset.x*h,cam.position.y+offset.y*h,-cam.position.z-offset.z*h)<.12){
      offset.multiplyScalar((i-1)/n);break
     }
    }
    cam.position.add(offset)
-   cam.rotateY(-gain*((pov?.43:.26)*gaze.yaw+.085*gaze.x))
-   cam.rotateX(gain*((pov?.29:.17)*gaze.pitch+.047*gaze.y))
+   cam.rotateY(-gain*((attached?(gaze.manual?1.92:1.27):gaze.manual?.91:pov?.43:.26)*gaze.yaw+.085*gaze.x))
+   cam.rotateX(gain*((attached?(gaze.manual?1.47:.84):gaze.manual?.82:pov?.29:.17)*gaze.pitch+.047*gaze.y))
   }
   if(hit?.recoil&&!stable&&!reduced.matches&&mode!=='orbit'){
    cam.rotateX(-.09*hit.recoil)
@@ -220,11 +243,15 @@ export async function makeView(canvas){
   cam.updateMatrixWorld()
   const brake=options.sail?.brake||0
   const body=hit?.body||f
-  const grips=pilot(body,mode,q,pov?gaze:null,brake)
+  const grips=pilot(body,attached?'eyes':mode,q,pov?gaze:null,brake)
   gear(body,launch,pov,q,brake,grips)
+  const visibility=f.trial?.key==='cloud'?(f.air?.weather||0):0
+  scene.fog.near=27-17*visibility;scene.fog.far=267-152*visibility
   draw(f,cam,dynamic&&!lite,lite||!lens)
+  mountain(f,setup)
   if(lens&&!lite)lens.render(scene,cam,f,dynamic,trace.value)
   else engine.render(scene,cam)
+  if(pov)rimPass()
   if(hit?.veil>0){
    fade.opacity=hit.veil
    const clear=engine.autoClear
@@ -233,6 +260,41 @@ export async function makeView(canvas){
    engine.autoClear=clear
   }
  }
- resize('high')
- return {engine,cam,render,resize,suit,setRayTracing,get rayTracing(){return trace.value},canTrace:!!lens}
+ function splitScreen(lanes,stacked){
+  const w=canvas.width,h=canvas.height,ww=stacked?w:Math.floor(w/2),hh=stacked?Math.floor(h/2):h
+  cam.aspect=ww/hh
+  engine.setScissorTest(true)
+  try{
+   for(let i=0;i<2;i++){
+    const x=stacked?0:i*ww,y=stacked?(1-i)*hh:0
+    engine.setScissor(x,y,ww,hh);engine.setViewport(x,y,ww,hh)
+    suit(lanes[i].pilot.suit)
+    render(lanes[i].f,'chase',true)
+   }
+  }finally{
+   engine.setScissorTest(false);engine.setViewport(0,0,w,h);cam.aspect=w/h
+  }
+ }
+ resize(initial)
+ const preflight=lens&&!lite?new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType}):null
+ try{
+  // Include hidden meshes. Otherwise ANGLE can stall on the very first
+  // appearance of the bridge, the pilot's arms, the trees or the canopy.
+  engine.setRenderTarget(preflight)
+  await engine.compileAsync(scene,cam)
+  if(!preflight){
+   // Even in low quality the mirror draws the world in linear colour.
+   // Compiling only the output canvas left a second set of programs to
+   // link during the approach to the mirror.
+   const mirror=scene.getObjectByName('RS-Espejo')
+   if(mirror){
+    engine.setRenderTarget(mirror.getRenderTarget())
+    await engine.compileAsync(scene,cam)
+   }
+  }
+ }finally{
+  engine.setRenderTarget(null)
+  preflight?.dispose()
+ }
+ return {engine,cam,render,resize,suit,configure,splitScreen,preview,ground:scene.getObjectByName('RS-Isla')?.userData.ground,setRayTracing,get rayTracing(){return trace.value},canTrace:!!lens}
 }

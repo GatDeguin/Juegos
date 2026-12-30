@@ -13,24 +13,30 @@ function valid(track,id){
  return frames[0][0]===start*1000&&Math.abs(frames.at(-1)[0]-end*1000)<1000&&frames.every((a,i)=>
   Array.isArray(a)&&a.length===values.length&&a.every(x=>Number.isSafeInteger(x)&&Math.abs(x)<5000000)&&(!i||a[0]>frames[i-1][0]))
 }
-export function ghosts(storage){
+export function ghosts(storage,category='time'){
+ const slot=id=>category==='chain'?'rasante-chain-2-'+id:key(id)
  const recent=new Map()
  function get(id){
   if(recent.has(id))return recent.get(id)
   try{
-   const track=JSON.parse(storage?.getItem(key(id))||'null')
-   if(valid(track,id)){recent.set(id,track);return track}
+   const track=JSON.parse(storage?.getItem(slot(id))||'null')
+   if(valid(track,id)&&(category!=='chain'||Number.isFinite(track.chain)&&track.chain>=0)){
+    recent.set(id,track);return track
+   }
   }catch{}
   return null
  }
- function save(f,history){
-  if(!f.done||f.crashes||f.penalty||f.pass||history.length!==f.ticks+1||get(f.id)?.time<=f.t)return false
+ function save(f,history,distance=0){
+  if(!f.done||f.crashes||f.penalty||f.pass||history.length!==f.ticks+1)return false
+  const old=get(f.id)
+  if(category==='chain'?old&&(old.chain>distance||old.chain===distance&&old.time<=f.t):old?.time<=f.t)return false
   const track={time:f.t,frames:[]}
+  if(category==='chain')track.chain=distance
   for(let i=0;i<history.length;i+=stride)track.frames.push(pack(history[i]))
   if(f.ticks%stride)track.frames.push(pack(history.at(-1)))
   if(!valid(track,f.id))return false
   recent.set(f.id,track)
-  try{storage?.setItem(key(f.id),JSON.stringify(track))}catch{}
+  try{storage?.setItem(slot(f.id),JSON.stringify(track))}catch{}
   return true
  }
  return {save,get}

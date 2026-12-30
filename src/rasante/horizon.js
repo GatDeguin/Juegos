@@ -243,7 +243,20 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
   foliage.setColorAt(i,tint)
  })
  basin.add(foliage)
+ const island=basin.getObjectByName('RS-Isla')
+ const nearby=[]
+ trees.forEach(([x,y,z],i)=>{
+  if(Math.hypot(x+119,z+4265)<24){const m=new T.Matrix4();foliage.getMatrixAt(i,m);nearby.push([i,m])}
+ })
+ let wasLanding=false
  return (f,cam,lite)=>{
+  const landing=f.id==='landing'
+  if(landing!==wasLanding){
+   island.userData.prepare(landing)
+   for(const [i,m] of nearby)foliage.setMatrixAt(i,landing?new T.Matrix4().makeScale(0,0,0):m)
+   foliage.instanceMatrix.needsUpdate=true
+   wasLanding=landing
+  }
   ridges(f,cam)
   dome.position.copy(cam.position);lake.value=blend(f.s,2750,4000)
   time.value=f.t
@@ -251,6 +264,6 @@ export function horizon(scene,[ice,rock,sky,leaf,,,summit],vapour,trace){
   storm.value=reduce.matches?0:1-blend(Math.abs(f.s-3880),0,18)
   basin.visible=f.s>2300
   if(basin.visible)floes.update(f.t,trace.value)
-  surface.setQuality(!lite&&basin.visible)
+  surface.setQuality(!lite&&basin.visible,f)
  }
 }

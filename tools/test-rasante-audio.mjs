@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import {buildSync} from 'esbuild'
 import {chromium} from 'playwright'
 import {run} from './rasante-flight.mjs'
+import {Pass} from '../src/rasante/coach.mjs'
+import {crossing} from '../src/rasante/signals.mjs'
 import {dt} from '../src/rasante/flight.mjs'
 import {newCanopy,steer,finalTick} from '../src/rasante/parachute.mjs'
 
@@ -18,8 +20,13 @@ while(sail.ticks<finalTick){
  steer(sail,t>2&&t<3.5?1:t>4&&t<5.6?-1:0,+(t>5&&t<6.5))
  states.push({...sail})
 }
+const pass=new Pass(),signals={last:-1}
+for(const [i,f] of frames.entries())if(i){
+ pass.add(f)
+ f.chain=pass.length;f.signal=crossing(frames[i-1],f,f.chain,signals)
+}
 const js=buildSync({entryPoints:['src/rasante/sound.js'],bundle:true,write:false,format:'iife',globalName:'Sound'}).outputFiles[0].text
-const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome'})
+const browser=await chromium.launch({channel:process.env.CHANNEL||'chrome',args:['--mute-audio']})
 try{
  const p=await browser.newPage()
  await p.addScriptTag({content:js})
@@ -28,6 +35,7 @@ try{
   const air=Sound.air(()=>ctx)
   air.start()
   for(let i=0;i<frames.length;i+=2)air.update(frames[i],true,i*dt,i*dt>4&&i*dt<9?'pov':'chase')
+  for(const f of frames)if(f.signal)air.signal(f.signal,f,f.t)
   const at=15.5
   air.deploy(at)
   for(const {ticks,bank,brake} of states){
@@ -62,6 +70,7 @@ try{
  header.writeUInt16LE(16,34);header.write('data',36);header.writeUInt32LE(pcm.length,40)
  fs.writeFileSync(dir+label+'.wav',Buffer.concat([header,pcm]))
  console.table(stats)
+ fs.writeFileSync(dir+label+'.json',JSON.stringify(stats,null,2))
  if(label==='ahora'){
   assert.ok(stats.full.peak<.97&&stats.full.peak>.14,'Pico fuera del margen')
   assert.ok(stats.flight.rms>.02&&stats.flight.correlation<.9,'Viento estéreo')
@@ -87,7 +96,9 @@ try{
   })
   await p.goto(pathToFileURL('docs/Rasante.html').href+'?qa=1')
   const click=k=>p.click('[data-do="'+k+'"]')
-  await click('ice');await click('sound');await click('keys');await p.waitForSelector('.ready')
+  await click('ice');await p.waitForFunction(()=>level()>.001)
+  await click('sound');await p.waitForFunction(()=>level()<.0001)
+  await click('sound');await click('keys');await p.waitForSelector('.ready')
   await p.keyboard.press('Space');await p.waitForFunction(()=>level()>.02)
   await p.keyboard.press('e');await p.waitForSelector('#rec:visible')
   await p.waitForTimeout(650);await p.keyboard.press('p')

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {noise} from './range.js'
 import {blend,clamp,lerp,rng} from './flight.mjs'
+import {target} from './landing.mjs'
 
 // Refine only the island nearest the canopy camera. Keep the original relief
 // as the broad uplift and the same candidate trees as the other headlands.
@@ -106,5 +107,31 @@ export function nearIslet(source,level,rock,basin,trees,first){
   rocks.setColorAt(i,color)
  }
  rocks.renderOrder=-3;basin.add(rocks)
- return new T.Mesh(geo,mat)
+ const island=new T.Mesh(geo,mat)
+ island.name='RS-Isla'
+ const baseY=Array.from({length:p.count},(_,i)=>p.getY(i))
+ const pad=new T.Group()
+ for(const [a,b,color] of [[0,1.1,0xffc221],[1.1,1.38,0x121c29],[1.38,5.55,0xf1f0d9],[5.55,6.67,0xe65423],[6.67,target.radius,0xfffbd9]]){
+  const m=new T.Mesh(new T.RingGeometry(a,b,72),new T.MeshBasicMaterial({color,side:T.DoubleSide}))
+  m.rotation.x=-Math.PI/2;pad.add(m)
+ }
+ pad.position.set(target.x,level+target.height+.022,-target.s)
+ basin.add(pad);pad.visible=false
+ island.userData.prepare=active=>{
+  if(active===pad.visible)return
+  for(let i=0;i<p.count;i++){
+   const d=Math.hypot(p.getX(i)-target.x,p.getZ(i)+target.s)
+   if(d<23)p.setY(i,active?lerp(level+target.height,baseY[i],blend(d,11,23)):baseY[i])
+  }
+  p.needsUpdate=true;pad.visible=active
+ }
+ // Same diagonal as PlaneGeometry, even when a landing misses the target.
+ island.userData.ground=(x,s)=>{
+  const col=(x-west)*w*3/width,row=(-s-south+depth)*h*3/depth
+  const i=Math.floor(col),j=Math.floor(row),u=col-i,v=row-j
+  if(i<0||j<0||i>=w*3||j>=h*3)return level
+  const k=i+j*stride,a=p.getY(k),b=p.getY(k+1),c=p.getY(k+stride),d=p.getY(k+stride+1)
+  return Math.max(level,u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v))
+ }
+ return island
 }

@@ -276,6 +276,19 @@ export function stone(map,ice,flow,bed=false,cracks=null){
      float under=1.-smoothstep(.04,.56,aperture+.19*vColor.r+.27*direct+.13*(flake.b-.5));
      outgoingLight*=mix(vec3(1.),vec3(.093,.46,.56),under);
      outgoingLight+=under*vec3(.002,.023,.037)*bright;
+     // A second population of air pockets just below the rind, projected
+     // through the same sight line as the deep crevasses. The contrast
+     // falls off with distance and local thickness.
+     vec3 pocketPoint=m+crystalRay*.127;
+     vec3 occludedAir=texture2D(faults,(pocketPoint.xy+.18*pocketPoint.z)*.134).rgb;
+     vec3 frozenAir=texture2D(faults,(pocketPoint.zy-.21*pocketPoint.x)*.172).rgb;
+     vec3 airLayer=mix(occludedAir,frozenAir,eastFace);
+     float detailWeight=1.-smoothstep(12.,44.,length(vViewPosition));
+     float fadeIce=detailWeight*(1.-capWeight)*(.27+.66*scatter);
+     outgoingLight+=vec3(.39,.73,.81)*fadeIce*(.23*airLayer.r+.51*airLayer.b)*(.4+.6*skyLight);
+     float chipsIce=smoothstep(.48,.86,incision+.51*recess+.2*airLayer.g);
+     outgoingLight*=1.-chipsIce*.088*passage;
+     outgoingLight+=passage*vec3(.065,.155,.178)*chipsIce*pow(max(.0,edgeIce),.68)*(.43+.67*step(.35,aperture));
      // Compress specular whites without clipping away warm detail on the rim.
      float peak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
      // A direct sRGB surface has no HDR resolve to roll off the
@@ -461,10 +474,14 @@ export function mirrorFinish(refl,ice,cracks){
  m.transparent=true
  m.depthWrite=false
  m.uniforms.halfLength={value:refl.geometry.parameters.height*.5}
+ m.uniforms.coldNight=moonlight
  m.uniforms.ice={value:ice}
  m.uniforms.faults={value:cracks}
- m.vertexShader='varying vec2 sheet;\n'+m.vertexShader.replace('vUv = textureMatrix','sheet=position.xy; vUv = textureMatrix')
- m.fragmentShader='varying vec2 sheet; uniform sampler2D ice; uniform sampler2D faults; uniform float halfLength;\n'+m.fragmentShader
+ m.vertexShader='varying vec2 sheet; varying vec3 toEye;\n'+m.vertexShader.replace('vUv = textureMatrix',`
+  sheet=position.xy;
+  toEye=(cameraPosition-(modelMatrix*vec4(position,1.)).xyz)*mat3(modelMatrix);
+  vUv = textureMatrix`)
+ m.fragmentShader='varying vec2 sheet; varying vec3 toEye; uniform bool coldNight; uniform sampler2D ice; uniform sampler2D faults; uniform float halfLength;\n'+m.fragmentShader
  m.fragmentShader=m.fragmentShader.replace('vec4 base = texture2DProj( tDiffuse, vUv );',`
   vec2 uv=sheet*vec2(.055,.096);
   vec3 veins=texture2D(ice,uv).rgb;
@@ -474,10 +491,27 @@ export function mirrorFinish(refl,ice,cracks){
   vec4 base=texture2D(tDiffuse,vUv.xy/vUv.w+drift);
  `).replace('gl_FragColor = vec4( blendOverlay( base.rgb, color ), 1.0 );',`
   float fleck=smoothstep(.28,.69,rough);
-  float shaft=exp(-.17*abs(sheet.x+6.4+1.6*veins.b));
+  float shaft=exp(-.17*abs(sheet.x+6.4+1.6*veins.b))*(coldNight?.13:1.);
+  vec3 transmitted=refract(-normalize(toEye),vec3(0.,0.,1.),.763);
+  vec2 refracted=transmitted.xy/max(.45,-transmitted.z);
+  vec2 under=sheet+.142*refracted;
+  vec2 under2=sheet+.427*refracted;
+  // Material-space parallax on two stationary, buried layers. The
+  // surface is not animated. The only motion is the observer's.
+  vec3 sliver=texture2D(faults,mat2(.83,-.56,.56,.83)*under2*.073+.014*veins.br).rgb;
+  vec3 air=texture2D(faults,under*.111+vec2(.31,.5)).rgb;
+  float rim=1.-smoothstep(1.2,9.2,abs(abs(sheet.x)-12.4-3.4*veins.g));
+  float frostCluster=smoothstep(.31,.73,.64*veins.b+.42*chips.r+.33*rim);
+  float close=1.-smoothstep(6.,23.,length(toEye));
   vec3 splinter=texture2D(faults,sheet*.098+veins.bg*.006).rgb;
   vec3 glass=base.rgb*vec3(.76,.85,.92)+vec3(.001,.009,.019);
-  glass+=vec3(.38,.78,.92)*(.13*splinter.r+.11*splinter.g+.17*splinter.b);
+  float holes=(.56*air.b+.29*sliver.b+.28*splinter.b)*close;
+  float vein=.55*sliver.r+.16*sliver.g+.38*splinter.r+.17*splinter.g;
+  vec3 white=coldNight?vec3(.19,.42,.75):vec3(.63,.875,1.06);
+  glass*=1.-.31*sliver.g-.18*air.g-.09*close;
+  glass+=white*(vein*(.64+.39*close)+.53*holes);
+  glass=mix(glass,white*(.4+.4*chips.r+.13*air.b),(.08+.58*rim)*frostCluster);
+  glass+=vec3(.002,.026,.039)*close*(.5+frostCluster);
   glass+=vec3(.049,.095,.12)*fleck*(.14+chips.g);
   glass+=vec3(1.,.52,.22)*shaft*(.04+.82*fleck+.17*chips.b);
   float cut=smoothstep(.41,.85,veins.r+.47*chips.g);

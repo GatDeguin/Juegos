@@ -27,7 +27,7 @@ try{
  const p=await browser.newPage({viewport:{width:960,height:540}})
  const errors=[]
  p.on('pageerror',e=>errors.push(e.message))
- p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(-300))})
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,640))})
  await p.goto(pathToFileURL('Rasante-Offline.html').href+'?qa=1')
  const f=run('valley').frames.find(a=>a.s>=1652)
  const jpg=await p.evaluate(async f=>{

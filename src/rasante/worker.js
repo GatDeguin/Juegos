@@ -10,7 +10,7 @@ async function init(pack,base){
   const files={wasmLoaderPath:await asset(prefix+'.js','text/javascript'),wasmBinaryPath:await asset(prefix+'.wasm','application/wasm')}
   const modelAssetPath=await asset('models/pose.task','application/octet-stream')
   return self.vision.PoseLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath,delegate:'CPU'},runningMode:'VIDEO',
-    numPoses:1,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.44,minTrackingConfidence:.5})
+    numPoses:2,minPoseDetectionConfidence:.45,minPosePresenceConfidence:.44,minTrackingConfidence:.5})
 }
 let detector
 self.onmessage=async({data:{base,pack,image,time,direct}})=>{
@@ -19,8 +19,8 @@ self.onmessage=async({data:{base,pack,image,time,direct}})=>{
       detector=await init(pack,base)
       postMessage({ready:true});return
     }
-    const p=detector.detectForVideo(image,time)
-    postMessage({points:p.landmarks[0]?.slice(0,21),time})
+    const now=performance.now(),p=detector.detectForVideo(image,time)
+    postMessage({points:p.landmarks[0]?.slice(0,21),count:p.landmarks.length,inference:performance.now()-now,time})
   }catch(e){postMessage(direct?{retryBitmap:true}:{error:String(e)})}
   finally{image?.close()}
 }

@@ -47,6 +47,7 @@ export function atmosphere(scene,tex){
   const m=new T.Mesh(new T.PlaneGeometry(w,h),cloud);m.position.set(x,path(s)+y,-s);m.renderOrder=5;fog.add(m)
  }
  return (f,flow)=>{
+  fog.visible=f.id!=='pass'
   spray(f,flow);falls(f)
   time.value=f.t
   origin.value.set(f.x,f.y,-f.s-8)

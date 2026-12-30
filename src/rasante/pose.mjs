@@ -40,7 +40,7 @@ function median(samples){
 const headAxes=[['x',.255,.015],['y',.19,.014],['depth',.081,.009],['yaw',.098,.008],['pitch',.076,.008]]
 export class Wings {
  constructor(){
-  this.stage=0;this.hold=0;this.zero=0;this.L=.95;this.R=.95;this.range=[.32,.32]
+  this.gain=1;this.stage=0;this.hold=0;this.zero=0;this.L=.95;this.R=.95;this.range=[.32,.32]
   this.turn=0;this.dive=0;this.time=-Infinity;this.open=false
   this.noise={}
   this.contact=null;this.origin=null;this.head={x:0,y:0,depth:0,yaw:0,pitch:0}
@@ -105,7 +105,7 @@ export class Wings {
   const range=this.range[a<0?0:1],dead=Math.min(.051,range*.32)
   // Wrist trim follows an intentional tilt. Moving a hand alone cannot start a turn.
   const trim=arms&&!assist&&this.open?clamp((m.wrist-m.angle)*.14,-.026,.026)*clamp((Math.abs(a)-dead)/.086):0
-  const target=Math.sign(a)*clamp((Math.abs(a+trim)-dead)/(range-dead))
+  const target=Math.sign(a)*clamp((Math.abs(a+trim)-dead)*this.gain/(range-dead))
   // Limit isolated spikes, then follow a confirmed bank or a counter-turn promptly.
   const reversing=target*this.turn<-.1
   const jump=Math.abs(target-this.lastTarget)>.57&&Math.abs(this.turn)<.28
@@ -124,7 +124,38 @@ export class Wings {
   const fade=clamp(1-(age-135)/185)
   const gaze=Object.fromEntries(headAxes.map(([k])=>[k,this.head[k]*fade]))
   return {gaze,pull:fresh?clamp((this.time-this.contact)/125):0,since:fresh?this.contact:null,
-   turn:age>240?0:this.turn,dive:age>180?0:this.dive,lost:age>650,
+   turn:age>180?0:this.turn,dive:age>180?0:this.dive,lost:age>330,
    ready:age<=200&&this.stage===3&&Math.abs(this.turn)<.15&&this.open}
  }
+}
+
+// Geometry only. Refuse a sudden change in shoulder centre or size instead of
+// steering with the next detection. No camera frame or landmark is persisted.
+export class Framing {
+ constructor(){this.lock=null;this.blocked=false;this.hint='Buscando hombros'}
+ check(points,count=1,ratio=16/9){
+  if(count>1){
+   this.hint='Hay más de una persona. Dejá el cuadro libre.'
+   if(this.lock)this.blocked=true
+   return null
+  }
+  const m=measure(points,ratio)
+  if(!m){this.hint='Mostrá ambos hombros con luz de frente.';return null}
+  const a=points[11],b=points[12],x=(a.x+b.x)/2,y=(a.y+b.y)/2
+  const span=Math.hypot((a.x-b.x)*ratio,a.y-b.y)
+  if(this.lock){
+   const l=this.lock
+   const dx=Math.hypot((x-l.x)*ratio,y-l.y)/l.span
+   if(dx>1.06||span/l.span<.52||span/l.span>1.77)this.blocked=true
+  }
+  if(this.blocked){this.hint='Cambió el encuadre. Recalibrá para retomar.';return null}
+  if(!this.lock&&(x<.18||x>.82||y<.13||y>.88)){
+   this.hint='Centrate y dejá espacio para los dos hombros.'
+   return null
+  }
+  this.hint=span<.15?'Acercate un poco a la cámara.':''
+  this.candidate={x,y,span}
+  return m
+ }
+ accept(){this.lock=this.candidate}
 }

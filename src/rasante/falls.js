@@ -104,6 +104,6 @@ export function waterfalls(scene,tex,time){
  fall(-46,2175,38,221,27,22,32,9200)
  fall(-40,2171,32,201,12,18,27,3400)
  return f=>{
-  for(const {s,root} of falls)root.visible=Math.abs(f.s-s)<295
+  for(const {s,root} of falls)root.visible=f.id!=='pass'&&Math.abs(f.s-s)<295
  }
 }
