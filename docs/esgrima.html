@@ -5715,20 +5715,56 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
  cloth.setIndex(bi);cloth.computeVertexNormals()
  bib.geometry=cloth;bib.material.vertexColors=true
  tube(bib,Array.from({length:across+1},(_,i)=>drape(PI*(-.59+1.18*i/across),1)),trim,.0038,false,across)
+ const knees=[]
  for(let s of [-1,1]){
   const label=s===1?'R':'L'
   const f=opponent.m
+  // El parche cubre la rótula y se orienta entre fémur y tibia. La
+  // costura lateral baja con la pierna y la tela comprime detrás.
+  const cap=f['knee'+label]
+  cut(cap,woven,[[-.082,.046,.044],[-.063,.058,.055],[-.048,.062,.063],
+   [-.033,.065,.069,0,.002],[-.027,.067,.071,0,.002],[-.021,.066,.07,0,.003],
+   [-.01,.067,.072,0,.003],[.002,.067,.074,0,.004],[.015,.066,.073,0,.004],
+   [.026,.065,.07,0,.003],[.038,.063,.068],[.046,.062,.066],[.056,.058,.059],
+   [.071,.043,.04]],(y,a)=>{
+    const back=fade(-cos(a),-.22,.89)
+    const tension=sin(a*3+.8)*.004
+    return [back*.004*sin(241*(y+tension))+.0015*cos(4*a+28*y),tension]
+   },(y,a)=>.97-.13*fade(-cos(a),.06,.93)-.12*exp(-((y+.021)**2)/.000019))
+  knees.push({cap,hip:'hip'+label,knee:'kn'+label,ankle:'an'+label,
+   pole:s===1?v(.15,.2,-1):v(-1,.15,.15)})
   const leg=[[0,.083,.094],[.029,.096,.104],[.063,.101,.108],[.105,.098,.108],[.14,.094,.105],[.174,.087,.102],[.194,.09,.1],[.213,.088,.096],[.239,.083,.092],[.269,.08,.087],[.293,.077,.082],[.317,.073,.08],[.34,.068,.078],[.371,.067,.076],[.397,.065,.073],[.419,.066,.07],[.439,.066,.069],[.458,.054,.057]]
   cut(f['th'+label],woven,leg,(y,a,t)=>{
    const crease=fade(t,.44,.89)*(.003*sin(182*y+3*cos(a))+.002*cos(122*y+7*a))
    return [crease+.0017*cos(5*a-10*y+s),.0016*sin(2*a+8*y)]
   },(y,a,t)=>abs(a-1.57)<.103&&t<.89?[.15,.23,.32]:t>.94?.82:1)
-  cut(f['sh'+label],socks,[[0,.061],[.018,.063],[.042,.067],[.057,.066],[.062,.067],[.068,.067],[.081,.066],[.09,.065],[.1,.066],[.12,.064,.076],[.164,.06,.073],[.212,.052,.064],[.268,.047,.051],[.323,.039,.046],[.36,.038,.044],[.37,.039,.043],[.392,.035,.037],[.411,.036],[.439,.035]],(y,a)=>[.0013*cos(9*a)+.0011*sin(178*y+6*a)],(y,a)=>y>.054&&y<.069?[.043,.112,.17]:y>.076&&y<.091?[.71,.48,.14]:1)
+  // La pantorrilla se ensancha hacia atrás. Tobillo y tendón entran
+  // bajo el cuello de la zapatilla incluso al inclinar la tibia.
+  const lower=[[0,.061],[.018,.063],[.042,.067],[.057,.066],[.062,.067],[.068,.067],
+   [.081,.066],[.09,.065],[.10,.066],[.126,.067,.073],[.157,.066,.074],
+   [.186,.063,.071],[.209,.058,.066],[.238,.053,.062],[.277,.048,.057],
+   [.313,.043,.053],[.344,.04,.05],[.373,.041,.049],[.391,.043,.05],
+   [.411,.044,.048],[.434,.043,.047],[.45,.043,.043],[.463,.032,.036]]
+  cut(f['sh'+label],socks,lower,(y,a)=>{
+   const calf=exp(-((y-.163)**2)/.009),ankle=fade(y,.31,.414)
+   const back=s===1?cos(a):-sin(a)
+   const belly=.007*calf*back+.0024*cos(3*a+2*y+s)*calf
+   const gather=ankle*.0023*sin(262*y+3*sin(a))
+   return [belly+gather+.00085*cos(10*a)+.00075*sin(178*y+6*a)]
+  },(y,a)=>y>.054&&y<.069?[.043,.112,.17]:y>.076&&y<.091?[.71,.48,.14]:
+    .99-.23*fade(y,.388,.449)+.026*cos(16*a))
   const foot=f['foot'+label]
   for(const side of [-1,1]){
    tube(foot,[v(side*.044,.024,.032),v(side*.048,.045,-.015),v(side*.045,.028,-.07),v(side*.046,.034,-.119)],trim,.0032,false,16)
   }
   loop(f['cuff'+label],.066,.0015,.041,trim)
+  // El pie trasero abre desde el talón sin mover el punto de apoyo.
+  if(s===-1){
+   const heel=new T.Group()
+   for(const item of [...foot.children])heel.add(item)
+   foot.add(heel)
+   heel.rotation.y=-.19
+  }
  }
  for(const fencer of [opponent,player]){
   const outfit=fencer.m
@@ -5751,8 +5787,19 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
    mesh.updateMorphTargets()
    bends.push({mesh,a,b,c})
   }
-  const first=v(),second=v()
+  const first=v(),second=v(),axis=v(),front=v(),side=v(),frame=new T.Matrix4()
   fencer.ajustarTela=()=>{
+   if(fencer===opponent)for(const {cap,hip,knee,ankle,pole} of knees){
+    const j=fencer.j
+    first.subVectors(j[knee],j[hip]).normalize()
+    second.subVectors(j[ankle],j[knee]).normalize()
+    axis.addVectors(first,second).normalize()
+    front.subVectors(first,second).addScaledVector(pole,.035)
+    side.crossVectors(axis,front).normalize()
+    front.crossVectors(side,axis)
+    cap.quaternion.setFromRotationMatrix(frame.makeBasis(side,axis,front))
+    cap.scale.z=.93+.07*fade(1-first.dot(second),.08,.87)
+   }
    for(const {mesh,a,b,c} of bends){
     first.subVectors(fencer.j[a],fencer.j[b]).normalize()
     second.subVectors(fencer.j[c],fencer.j[b]).normalize()
@@ -5761,15 +5808,44 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
   }
   for(let s of ['L','R']){
    const fold=(y,a)=>[.0022*sin(137*y+3*cos(a*2))+.0016*cos(6*a+28*y),.0015*cos(3*a+24*y)]
-   cut(outfit['ua'+s],woven,[[0,.059],[.02,.063],[.043,.061],[.08,.058],[.11,.061],[.13,.063],[.17,.062],[.19,.058],[.211,.056],[.237,.055],[.247,.053],[.258,.055],[.275,.051],[.297,.048]],fold)
+   const rowsUA=[[0,.059],[.02,.063],[.043,.061],[.08,.058],[.11,.061],[.13,.063],[.17,.062],[.19,.058],[.211,.056],[.237,.055],[.247,.053],[.258,.055],[.275,.051],[.297,.048]]
+   if(fencer===opponent){
+    // Una sola copa de manga desde la sisa hasta el bíceps. Gira con
+    // el húmero, sin la esfera rígida ni un borde abierto al extender.
+    outfit['shd'+s].visible=false
+    // El galón se teje sobre la curva final de la manga. Los cilindros
+    // rectos originales se enterraban en el deltoides al levantar el brazo.
+    for(const band of outfit['ua'+s].children)if(band.geometry?.type==='CylinderGeometry')band.visible=false
+    rowsUA.splice(0,4,[-.068,.004],[-.064,.027,.031],[-.051,.047,.052],
+      [-.033,.063,.066],[-.009,.072,.073],[.014,.074,.073],[.03,.071,.07],
+      [.034,.069,.068],[.037,.071,.07],[.039,.071,.07],[.059,.066,.065],
+      [.066,.065],[.068,.065],[.071,.064],[.073,.064],[.077,.064],[.079,.063],[.082,.062])
+    cut(outfit['ua'+s],woven,rowsUA,(y,a)=>{
+      const cap=1-fade(y,.006,.105), edge=fade(y,-.066,-.012)
+      const seam=sin(a*2+.55)+.41*cos(a*4)
+      const [r,dy]=fold(y,a)
+      return [(r+.0027*cap*cos(5*a+29*y))*edge,dy+edge*cap*.008*seam]
+    },(y,a)=>y>=.039&&y<=.066?[.038,.108,.215]:y>=.073&&y<=.077?[.78,.44,.145]:
+      .99-.23*exp(-((y-.034)**2)/.000021)-.28*(1-fade(y,-.056,.018))+.026*cos(a*10))
+   }else cut(outfit['ua'+s],woven,rowsUA,fold)
    cut(outfit['fa'+s],woven,[[0,.044],[.017,.046],[.034,.047],[.046,.049],[.057,.045],[.085,.049],[.107,.048],[.134,.047],[.166,.043],[.179,.043],[.188,.041],[.214,.039],[.236,.038],[.258,.037],[.271,.037]],fold)
    gather(outfit['ua'+s],true,.008,'sh'+s,'el'+s,'wr'+s)
-   gather(outfit['fa'+s],false,.006,'sh'+s,'el'+s,'wr'+s)
+   gather(outfit['fa'+s],false,fencer===player?.013:.006,'sh'+s,'el'+s,'wr'+s)
    if(fencer===opponent)gather(outfit['th'+s],true,.009,'hip'+s,'kn'+s,'an'+s)
   }
   // Cuero doblado, presilla de velcro y ribete interior de la cazoleta.
   const cuff=outfit.gauntlet
-  cut(cuff,warm,[[0,.039],[.007,.053],[.022,.055],[.026,.052],[.05,.049],[.062,.05],[.067,.052],[.078,.057],[.083,.059],[.105,.06],[.118,.062],[.125,.058],[.135,.05]],(y,a)=>[.002*sin(5*a+y*37)+.0016*cos(2*a+y*181)])
+  // Los cantos metálicos y la tira de color comparten la deformación
+  // del guante. Dos cilindros lisos cortaban el cuero en primera persona.
+  for(const band of cuff.children)if(band.geometry?.type==='CylinderGeometry')band.visible=false
+  cut(cuff,warm,[[0,.039],[.007,.053],[.022,.055],[.026,.052],[.05,.049],[.062,.05],
+   [.067,.052],[.078,.057],[.083,.059],[.091,.059],[.092,.06],[.0955,.06],
+   [.0965,.059],[.0975,.061],[.105,.062],[.114,.063],[.115,.061],
+   [.118,.062],[.125,.058],[.135,.05]],
+   (y,a)=>[.002*sin(5*a+y*37)+.0016*cos(2*a+y*181),.0014*sin(3*a+19*y)],
+   (y,a)=>y>=.092&&y<=.0955?[.91,.63,.23]:
+      y>=.0975&&y<=.114?[.052,.111,.202]:
+      1.-.21*exp(-((y-.057)**2)/.000051)+.026*sin(a*20))
   loop(cuff,.053,.002,.01,trim)
   loop(cuff,.057,.0015,.079,joint)
   const flap=attach(cuff,new T.BoxGeometry(.042,.021,.005),trim,0,.061,.052)
@@ -5779,8 +5855,14 @@ drawPreview(e,t,i){if(!this.video)return;e.save(),e.translate(t,0),e.scale(-1,1)
   attach(fencer.guard,new T.BoxGeometry(.012,.015,.003),gilt,.006,.054,.003)
   for(let i=0;i<4;i++){
    const y=(i-1.5)*.02
-   const finger=attach(fencer.fist,new T.CapsuleGeometry(.011,.024,4,8),leather,.017,y,-.041)
-   finger.rotation.z=PI*.5-.09*(i-1.5)
+   const k=abs(i-1),len=.027-.003*k
+   const finger=attach(fencer.fist,new T.CapsuleGeometry(.0118-.0005*k,len,4,10),leather,.017-.001*k,y,-.041+.002*k)
+   finger.rotation.set(.053*(i-1.5),.17-.042*i,PI*.5-.09*(i-1.5))
+   // Falange media plegada alrededor del mango, con la costura de
+   // la articulación en vez de cuatro cápsulas rectas idénticas.
+   const middle=attach(finger,new T.CapsuleGeometry(.0106-.00038*k,.012,4,9),leather,0,-len*.78,.007)
+   middle.rotation.x=-.90+.053*i
+   loop(finger,.0116-.0004*k,.00078,-len*.33,trim)
   }
   const rim=attach(fencer.guard,new T.TorusGeometry(.0635,.0027,10,56),joint,0,0,-.009)
   rim.castShadow=true

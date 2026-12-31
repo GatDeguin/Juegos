@@ -4251,7 +4251,15 @@ const Post = {
       #include <tonemapping_pars_fragment>
       void main(){vec2 c=u-.5;float r2=dot(c,c);vec2 q=u;vec3 col;float ab=.00013+hit*.006;
         col=vec3(texture2D(tC,q+c*r2*ab*4.).r,texture2D(tC,q).g,texture2D(tC,q-c*r2*ab*4.).b);
-        if(hit>.02){for(float i=1.;i<6.;i++)col+=texture2D(tC,q-c*hit*.045*i+dir*hit*.012*i).rgb;col/=6.;}
+        if(hit>.02){
+          // La sacudida de la cabeza ya viene del cuerpo. Limitar la
+          // estela en píxeles evita multiplicar el filo y la cara rival.
+          vec2 shake=(-c*rs+dir*rs*.32)*min(hit,1.)*.029;
+          shake*=min(1.,11./max(length(shake),.001));
+          vec3 streak=col*6.;
+          for(float i=1.;i<6.;i++)streak+=texture2D(tC,q+shake*i/(5.*rs)).rgb*(6.-i);
+          col=mix(col,streak/21.,smoothstep(.012,.175,r2)*.67+.33);
+        }
         if(sk!=0.||aa>0.){
           vec2 o=radio/rs;vec3 n=texture2D(tC,q+vec2(o.x,0.)).rgb+texture2D(tC,q-vec2(o.x,0.)).rgb+texture2D(tC,q+vec2(0.,o.y)).rgb+texture2D(tC,q-vec2(0.,o.y)).rgb;vec3 centro=col, media=n*.25;
           vec3 df=centro-media;
@@ -4497,8 +4505,15 @@ const rostroGLSL = `
    float bosque=(1.-smoothstep(-8.,9.,y+71.-x*.64+capa*10.))*(1.-smoothstep(107.,123.,-y));
    float bigote=smoothstep(50.,60.,-y)*(1.-smoothstep(15.,27.,x))*(1.-smoothstep(68.,74.,-y));
    float barba=clamp(bosque+bigote,0.,1.)*(1.-labios)*uRasgos.y;
-   float puntos=smoothstep(.53,.75,n3(vR*vec3(1640.,1120.,1640.)));
-   color=mix(color,uPelo*(1.15+capa),barba*(.34+.54*puntos));
+   // Cuando una raíz cae bajo un píxel integrar la cobertura en la
+   // piel. Se conserva el dibujo en el retrato sin el salpicado brillante
+   // entre las hebras durante un duelo a varios metros.
+   float lejos=smoothstep(.00051,.0023,length(fwidth(vR)));
+   float raices=n3(vR*vec3(1640.,1120.,1640.));
+   float puntos=mix(smoothstep(.53,.75,raices),.23,lejos);
+   float mecha=n3(vR*vec3(137.,46.,130.));
+   float densidad=mix(.34+.54*puntos,.49+.31*mecha,lejos);
+   color=mix(color,uPelo*(.91+capa),barba*densidad);
    float brillo=exp(-x*x*.004)*.7+smoothstep(14.,36.,y)*.5;
    // Zonas de espesor distinto. La nariz y las mejillas dejan pasar más luz roja.
    float puente=exp(-pow(x*.064,2.)-.0009*(y+29.)*(y+29.));
@@ -4725,7 +4740,7 @@ function fibras(cuerpo,nombre){
       side.multiplyScalar((.000128+random()*.000095)*(.6+.4*density))
       pos.push(origin.x-side.x,origin.y-side.y,origin.z-side.z,origin.x+side.x,origin.y+side.y,origin.z+side.z,tip.x,tip.y,tip.z)
       const base=tri[w[0]>w[1]&&w[0]>w[2]?0:w[1]>w[2]?1:2]
-      const tint=.58+random()*.66+(random()<.032?1.04:0)
+      const tint=.58+random()*.66+(random()<.032?(barba?.37:1.04):0)
       for(let v=0;v<3;v++){
         norm.push(normal.x,normal.y,normal.z)
         const lum=tint*(v===2?1.02:.59)
@@ -5157,13 +5172,20 @@ ${rostroGLSL}
     float entre=pow(abs(dot(vRn,eje)),2.)*palma;
     float curv=clamp(dot(radial,vRn)/max(.001,r),-1.,1.);
     float hueco=palma*(1.-smoothstep(-.65,.45,curv));
-    float oclusion=clamp(presion*.61+entre*.37+sombra*.69+hueco*.36,0.,.85);
+    // Transición de las falanges hacia el mango. La presión sobre
+    // la empuñadura forma un pliegue dentro y descarga los nudillos.
+    float falange=(1.-smoothstep(.033,.061,r))*(1.-smoothstep(.033,.056,abs(axial)));
+    float pliegue=pow(entre,1.42)*falange;
+    float oclusion=clamp(presion*.63+entre*.36+sombra*.69+hueco*.36+pliegue*.24,0.,.85);
     cav*=1.-oclusion;
     diffuseColor.rgb*=1.-oclusion*.60;
     #ifdef T_PIEL
       float suciedad=fb(vR*vec3(64.,112.,65.));
       vec3 matiz=mix(vec3(.64,.42,.31),vec3(.98,.87,.79),smoothstep(.19,.75,suciedad));
       diffuseColor.rgb*=mix(vec3(1.),matiz,1.-smoothstep(.090,.129,length(desde)));
+      float carga=falange*smoothstep(-.16,.71,curv);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(1.06,.91,.82),carga);
+      diffuseColor.rgb*=1.-.39*pliegue;
       gRug=mix(gRug,.43+.21*suciedad,palma);
     #endif
  }
@@ -8425,7 +8447,10 @@ class Cuerpo {
       .replace('#include <color_fragment>',`
         vec3 d=normalize(vR);
         float a=acos(clamp(d.z,-1.,1.)),an=atan(d.y,d.x);
-        float ir=1.-smoothstep(.386,.433,a),pu=1.-smoothstep(.147,.169,a);
+        // Integrar limbo y pupila en la huella proyectada. A distancia
+        // de estocada una transición menor que un píxel titila con la mirada.
+        float aaOjo=clamp(.48*fwidth(a),.023,.13);
+        float ir=1.-smoothstep(.407-aaOjo,.407+aaOjo,a),pu=1.-smoothstep(.17-aaOjo,.17+aaOjo,a);
         float giro=.7*sin(an*7.)+.3*sin(an*19.);
         vec2 rad=vec2(cos(an),sin(an));
         float st=.39+.98*n3(vec3(rad*15.,a*11.))+.32*n3(vec3(rad*49.,a*4.));
@@ -8448,8 +8473,13 @@ class Cuerpo {
         vec3 cielo=mat3(viewMatrix)*normalize(vec3(-.28,.58,.76));
         // El reflejo migra con la cámara sobre la cúpula de la córnea.
         vec2 ventana=normal.xy-normalize(vViewPosition).xy-vec2(-.084,.075);
-        float reflejo=.33*smoothstep(.987,.998,dot(refleja,cielo))+
-            .68*exp(-dot(ventana,ventana)*825.);
+        float brillo=.0027+aaOjo*aaOjo;
+        float reflejo=.26*smoothstep(.978,.998,dot(refleja,cielo))+
+            .46*(.0027/brillo)*exp(-dot(ventana,ventana)/brillo);
+        // La irradiancia llega a la película húmeda con la misma
+        // exposición que a la cara, también cuando el cielo está gris.
+        float luzOjo=dot(outgoingLight,vec3(.21,.72,.07));
+        reflejo*=smoothstep(.0003,.037,luzOjo)*.79;
         outgoingLight*=1.-.65*uRetrato.x*sombra;
         reflejo*=1.-smoothstep(.38,.76,a);
         outgoingLight+=vec3(.78,.90,1.)*reflejo*(1.-smoothstep(.19,.42,d.y));
@@ -8486,17 +8516,32 @@ class Cuerpo {
         float surco=(1.-smoothstep(.001,.0018+fw,dy))*(1.-smoothstep(.001,.004,fw));
         float hilo=(1.-smoothstep(.00044,.00082+fw,length(vec2(dx*.27,dy))))*surco;
         float filo=smoothstep(.020,.025,abs(vR.y+.0325));
-        diffuseColor.rgb*=1.-surco*.67+filo*.4;
+        // El contrafuerte interior es cuero sin encerar, oculto bajo el vivo.
+        float forro=1.-smoothstep(-.068,-.060,vR.y);
+        float pliegue=.5+.5*cos(cy*2.199+vR.y*84.+.84*sin(cy*.942));
+        diffuseColor.rgb*=1.-surco*.67+filo*.25;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.081,.038,.019)*(.65+.57*pliegue),forro);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.22,.10),hilo*.88);
-        gRug*=1.-filo*.26;
+        gRug=mix(gRug*(1.-filo*.17),.92,forro);
         float moj=`)})
     for(const k of 'LR'){
-      const b=HI['tw'+k], q=lino?.92:.985
-      const pieza=lathe([[.029,-.063],[.049*q,-.064],[.052*q,-.061],[.052*q,-.056],
-        [.049*q,-.054],[.044*q,-.011],[.046*q,-.009],[.046*q,-.005],[.043*q,-.003],
-        [.036*q,.006],[.026,.006],[.026,-.063]],mat,40)
+      const b=HI['tw'+k], q=lino?.825:.95
+      // El reborde vuelve hacia la manga y se pliega sobre ella. Los
+      // últimos milímetros entran en el puño para que la muñeca no flote.
+      const pieza=lathe([[.021,-.074],[.038*q,-.074],[.043*q,-.072],[.044*q,-.069],
+        [.044*q,-.065],[.049*q,-.064],[.051*q,-.062],[.051*q,-.059],
+        [.049*q,-.056],[.047*q,-.054],[.044*q,-.011],[.046*q,-.009],
+        [.046*q,-.005],[.044*q,-.003],[.036*q,.006],[.021,.006],[.021,-.074]],mat,48)
+      const pos=pieza.geometry.attributes.position
+      for(let j=0;j<pos.count;j++){
+        const x=pos.getX(j), y=pos.getY(j), z=pos.getZ(j), a=Math.atan2(x,z)
+        const fuelle=Math.max(0,Math.min(1,(-y-.062)/.009))
+        const frunce=1+fuelle*(.038*Math.cos(a*14+.8*Math.sin(a*6))+.019*Math.sin(a*9))
+        pos.setXYZ(j,x*frunce,y+fuelle*.0012*Math.sin(a*5+.5),z*frunce)
+      }
+      pieza.geometry.computeVertexNormals()
       for(let i=0;i<8;i++){
-        const a=i*Math.PI/4, r=.0462*q
+        const a=i*Math.PI/4, r=.0457*q
         const clavo=mesh(new THREE.SphereGeometry(.0037,10,6),M.brass,Math.sin(a)*r,-.0325,Math.cos(a)*r)
         clavo.rotation.y=a; clavo.scale.z=.55; pieza.add(clavo)
       }
